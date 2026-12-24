@@ -1,6 +1,8 @@
 # Notion to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads a Notion database every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your Notion and never holds your Notion login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) and [Microsoft Excel](excel-feed.md) templates, and it is built on the same shared steps and tested by the same checks.
+This n8n workflow reads a Notion database every morning and records its numbers as the values of your Metrics. Use it when your team keeps the numbers in Notion.
+
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your Notion and never holds your Notion login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
 
 <!-- tried:start n8n/notion (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,21 +12,25 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`notion-feed.json`](notion-feed.json) | Notion to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the database, checks each row, sends the good ones to the Feed endpoint, and fails the run if Ziffr refuses a value. |
+| [`notion-feed.json`](notion-feed.json) | Notion to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the database, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
 
 ## The database
 
-Make a Notion database (a table) with these properties. The order does not matter, other properties are ignored and never leave Notion, and capitals in a property name do not matter:
+Make a Notion database (a table). The order of the properties does not matter, capitals do not matter, and other properties never leave Notion.
 
 | Property | Type | What it holds |
 |---|---|---|
-| `metric` | Title, Text or Select | The Metric's slug, as Ziffr shows it in the Metric's address (`headcount`, `monthly-absence`): lower case letters, digits and hyphens. |
-| `value` | Number (or a Formula that gives a number) | A plain number: `42`, `3.5`, `-12`. A property of another type, or an empty one, is refused. |
-| `period` | Date | Optional. The first day of the period the value is for, such as `2026-10-01`. Only the day is used; a time or an end date is dropped. Left empty, the value is for the current period. Use it to fill past months. |
+| `metric` | Title, Text or Select | The Metric's slug, the last part of the Metric's address. |
+| `value` | Number, or a Formula that gives a number | A plain number. Another type, or an empty one, is refused. |
+| `period` | Date | Optional. The first day of the period. Only the day is used; a time or end date is dropped. Empty means the current period. |
 
-A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day, the same Metric and period twice) is skipped, and the run's output says which row and why. At most 500 rows are read and sent in one run.
+Northwind's support lead keeps one row a week, for example `tickets-closed`, `212`, `2026-11-30` (a Monday).
+
+A row Ziffr would refuse (not a slug, not a number, not a day, or the same Metric and period twice) is skipped, and the run's output says which row and why. At most 500 rows are read in one run.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/notion (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -50,19 +56,23 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
-## What it does with a value
+## What happens to a value
 
-- **A past period that already has a value is not sent again.** The first node asks Ziffr which periods are filled, so rerunning never overwrites or doubles what is there. A past period with no value is an **Import**, recorded without the Unusual Value check. To correct a past value, change it in Ziffr.
-- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a Submission Rule that adds (`add`) or keeps both (`keep_both`) a row that stays in the database is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
-- **Running twice records nothing twice.** The same rows send the same key, so a retried run replays Ziffr's first answer.
-- **A refused value fails the run**, so n8n shows it as failed and whoever watches it looks. The other values of the run were recorded all the same.
+- A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
+- A **past period with no value** is an Import: recorded without the Unusual Value check.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, so for a Metric whose values add up or are all kept, keep only new rows, or use a Metric that takes the latest value.
+- Running twice records nothing twice. A **refused value** fails the run; the other values are recorded.
 
 ## Limits
 
-- **Numbers only.** Text in the `value` property is not read as a number: use a Number property, or a Formula that returns one.
-- **One database.** For several, import the workflow again for each.
-- **500 rows a run.** Rows after the 500th are not read.
-- **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
-- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Connectors → Coming in → Feeds** and make another.
-- **The database's editors decide what is sent.** Whoever can edit it can change a Metric's value. Share it as you would share the numbers.
-- **Notion and n8n can change.** If the Notion node of a newer n8n asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.
+- Numbers only.
+- One database per workflow. For more, import it again.
+- Rows after the 500th are not read.
+- A Feed may record 10,000 values a day unless your Installation sets another limit.
+- The Feed Key can only write values for its Feed's Metrics. If it leaks, revoke it in Ziffr under **Connections**, **Coming in**, **Feeds**.
+- Whoever can edit the database can change a Metric's value.
+- If a newer n8n asks for other node settings, import the file again or fix the node.
+
+## Related
+
+[Feeds](../guides/feeds.md) · [Google Sheets](google-sheets-feed.md) · [All Automation Templates](README.md)

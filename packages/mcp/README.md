@@ -1,19 +1,37 @@
 # @ziffr/mcp
 
-A local [MCP](https://modelcontextprotocol.io) server that lets an AI assistant, such as Claude Desktop or Claude Code, read your [Ziffr](https://github.com/ziffr/ziffr) Metrics, submit values and build dashboards. It acts with an Access Key, so the assistant sees exactly what the key's creator sees and nothing more. MIT licensed.
+A local [MCP](https://modelcontextprotocol.io) server that lets an AI assistant, such as Claude Desktop or Claude Code, read your [Ziffr](https://github.com/ziffr/ziffr) Metrics, record values and build dashboards. Use it when you want to ask about your numbers, or enter them, in the assistant you already use.
 
-## Setting it up
+It acts with an Access Key, so the assistant sees exactly what the key's creator sees and nothing more. MIT licensed.
 
-1. In Ziffr, open **Workspace → Access Keys** and create an Access Key. Give it "Read metrics", "Submit values" only if the assistant should record values, "Create metrics" only if it should start new Metrics, "Change metrics" only if it should change their targets, Projections and Unusual Value check, and "Read dashboards" and "Build dashboards" only if it should build them, and "Manage alerts" only if it should set Alerts for you. Copy the key: it is shown once.
-2. Add the server to your assistant with two settings: `ZIFFR_URL`, where your Ziffr runs, and `ZIFFR_ACCESS_KEY`, the key.
+## Create an Access Key
 
-**Claude Code:**
+1. In Ziffr, open **Your settings → Access Keys** and create an Access Key.
+2. Give it only what the assistant should do:
+
+| Give | When the assistant should |
+| --- | --- |
+| **Read metrics** | Read your numbers (always needed) |
+| **Submit values** | Record values |
+| **Create metrics** | Start new Metrics |
+| **Change metrics** | Change targets, Projections and the Unusual Value check |
+| **Read dashboards**, **Build dashboards** | Read and build dashboards |
+| **Manage alerts** | Set Alerts for you |
+
+3. Copy the key. It is shown once.
+
+## Connect Claude Code
+
+The server needs two settings: `ZIFFR_URL`, where your Ziffr runs, and `ZIFFR_ACCESS_KEY`, the key.
 
 ```sh skip="starts the published package through Claude Code; the MCP package's app test runs the server against the app"
 claude mcp add ziffr --env ZIFFR_URL=https://ziffr.example.com --env ZIFFR_ACCESS_KEY=zk_... -- npx -y @ziffr/mcp
 ```
 
-**Claude Desktop:** open Settings, Developer, Edit Config, and add to `claude_desktop_config.json`:
+## Connect Claude Desktop
+
+1. In Claude Desktop, open Settings, Developer, Edit Config.
+2. Add this to `claude_desktop_config.json`, with your address and key:
 
 ```json
 {
@@ -27,20 +45,31 @@ claude mcp add ziffr --env ZIFFR_URL=https://ziffr.example.com --env ZIFFR_ACCES
 }
 ```
 
-**Without installing anything:** a Ziffr reached over https also serves this server at `https://<your ziffr>/mcp` (Streamable HTTP), with the same tools. Claude.ai and other web assistants connect to it and sign in to Ziffr, with no key to paste ([docs/guides/mcp.md](https://github.com/ziffr/ziffr/blob/main/docs/guides/mcp.md)). A client that sends a fixed header can use it with the key:
+## Connect without installing anything
+
+A Ziffr reached over https also serves this server at `https://<your ziffr>/mcp` (Streamable HTTP), with the same tools. Claude.ai and other web assistants connect to it and sign in to Ziffr, with no key to paste ([MCP guide](https://github.com/ziffr/ziffr/blob/main/docs/guides/mcp.md)). A client that sends a fixed header can use it with the key:
 
 ```sh skip="needs Claude Code and a real key"
 claude mcp add --transport http ziffr https://ziffr.example.com/mcp --header "Authorization: Bearer zk_..."
 ```
 
-Restart the assistant, then pick a Starter (below) or ask it, for example, "What was revenue in March?", "Record 42 orders for this month", "Start tracking weekly signups", or "Make a dashboard for revenue from the one-metric template."
+## Ask your first question
+
+1. Restart the assistant.
+2. Pick a [Starter](#starters), or ask in your own words, for example:
+   - "What was revenue in March?"
+   - "Record 42 orders for this month."
+   - "Start tracking weekly signups."
+   - "Make a dashboard for revenue from the one-metric template."
+
+The assistant answers from your Ziffr, and every call shows in the key's Access Log.
 
 ## What the assistant gets
 
 The server's tools and Starters, generated from the code (`pnpm test` fails when this list is out of date):
 
 <!-- generated:mcp-tools -->
-**92 tools:** `create_metric`, `update_metric`, `set_metric_workflow`, `get_starter`, `propose_invitation`, `propose_workspace`, `confirm_proposal`, `undo_confirmed`, `list_invitations`, `propose_share`, `list_promotions`, `preview_promotion`, `propose_promotion`, `list_target_series`, `set_target_series`, `list_projections`, `set_projections`, `get_unusual_value_check`, `set_unusual_value_check`, `list_decks`, `get_deck`, `get_deck_file`, `prepare_deck_mail`, `send_prepared_deck_mail`, `list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `delete_workflow`, `list_workflow_templates`, `create_workflow_from_template`, `run_workflow`, `list_analyses`, `run_analysis`, `list_takeaways`, `metric_flow`, `list_heads_ups`, `list_alerts`, `create_alert`, `update_alert`, `delete_alert`, `create_feed`, `rename_feed`, `delete_feed`, `submit_values_table`, `list_snapshots`, `get_snapshot`, `take_snapshot`, `list_actions`, `ask_person`, `reply_to_action`, `set_action_status`, `mark_task_done`, `get_away`, `set_away`, `clear_away`, `self_check`, `submit_value`, `submit_values`, `undo_value`, `list_metrics`, `list_hierarchies`, `get_hierarchy_item`, `list_tags`, `rename_tag`, `merge_tags`, `list_view_links`, `revoke_view_link`, `find`, `get_metric`, `get_thread`, `delete_metric`, `archive_metric`, `restore_metric`, `list_submitters`, `set_submitters`, `list_feeds`, `get_workspace`, `my_schedule`, `period_status`, `list_people`, `list_dashboards`, `get_dashboard`, `list_templates`, `create_dashboard_from_template`, `create_dashboard`, `add_widget`, `update_widget`, `remove_widget`, `update_dashboard`, `add_finding`, `update_finding`.
+**93 tools:** `create_metric`, `update_metric`, `set_metric_workflow`, `get_starter`, `propose_invitation`, `propose_workspace`, `confirm_proposal`, `undo_confirmed`, `list_invitations`, `propose_share`, `check_setup`, `list_promotions`, `preview_promotion`, `propose_promotion`, `list_target_series`, `set_target_series`, `list_projections`, `set_projections`, `get_unusual_value_check`, `set_unusual_value_check`, `list_decks`, `get_deck`, `get_deck_file`, `prepare_deck_mail`, `send_prepared_deck_mail`, `list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `delete_workflow`, `list_workflow_templates`, `create_workflow_from_template`, `run_workflow`, `list_analyses`, `run_analysis`, `list_takeaways`, `metric_flow`, `list_heads_ups`, `list_alerts`, `create_alert`, `update_alert`, `delete_alert`, `create_feed`, `rename_feed`, `delete_feed`, `submit_values_table`, `list_snapshots`, `get_snapshot`, `take_snapshot`, `list_actions`, `ask_person`, `reply_to_action`, `set_action_status`, `mark_task_done`, `get_away`, `set_away`, `clear_away`, `self_check`, `submit_value`, `submit_values`, `undo_value`, `list_metrics`, `list_hierarchies`, `get_hierarchy_item`, `list_tags`, `rename_tag`, `merge_tags`, `list_view_links`, `revoke_view_link`, `find`, `get_metric`, `get_thread`, `delete_metric`, `archive_metric`, `restore_metric`, `list_submitters`, `set_submitters`, `list_feeds`, `get_workspace`, `my_schedule`, `period_status`, `list_people`, `list_dashboards`, `get_dashboard`, `list_templates`, `create_dashboard_from_template`, `create_dashboard`, `add_widget`, `update_widget`, `remove_widget`, `update_dashboard`, `add_finding`, `update_finding`.
 
 **17 Starters:** `what_can_i_do`, `my_week`, `weekly_review`, `how_did_we_do`, `why_did_it_change`, `will_we_make_it`, `how_is_the_close_going`, `answer_my_open_questions`, `meeting_prep`, `tidy_my_metrics`, `record_values`, `build_dashboard`, `explain_metric`, `start_tracking`, `set_targets`, `alert_me`, `share_numbers`.
 <!-- /generated:mcp-tools -->
@@ -157,31 +186,17 @@ In Claude Code they are commands such as `/mcp__ziffr__weekly_review` (`ziffr` i
 - A key with "Build dashboards" changes only the dashboards you may change yourself. It can never share, delete a dashboard, make a View Link or pick a theme, and it makes at most 50 new dashboards and 500 changes a day. Every change is in the dashboard's history under the key's name, so you can restore what came before.
 - A key with "Manage alerts" sets Alerts only for its creator, through the same checks as the app: only on Metrics they see, within the limits, and never for another person, whoever they are. A message an Alert sends goes to the creator by their own Delivery Preference and holds nothing they could not open on the Metric. It cannot make a person receive a message they did not ask for.
 
-## Scenario evals (development)
+## Related
 
-`evals/` plays what a newcomer says ("count buses per week", "ask me daily at 13:00 for km") against this server with a real model and checks the state Ziffr ends up in. Further scenarios fill the Workspace first and play vague requests ("How are we doing?", "Send this to my boss"), checking which tools were called and that nothing changed that was not asked for. It needs the app and its Supabase running (`ZIFFR_TEST_URL`, default `http://localhost:3000`) and `ANTHROPIC_API_KEY` in the environment; without the key it skips. `pnpm --filter @ziffr/mcp eval` writes `evals/report.md`. Every run with a key costs money.
+- [MCP guide](https://github.com/ziffr/ziffr/blob/main/docs/guides/mcp.md)
+- [`@ziffr/sdk`](../sdk/README.md)
 
-The **Ask Ziffr scenarios** (`evals/ask-ziffr.ts`, spec 0119 "Quality bar", ticket #3276) are data for step 5 of Ask Ziffr only (the model loop with the Workspace's own Model Key): a hidden Metric that must never appear, the same answer for a hidden and a missing Metric, orders inside a Metric name or description, a question for a cause, a number the model makes up, a missing value, the step and daily caps, the switch off, no key, and a question of 2,000 characters. Each scenario holds the question, the setup, a replay (`recorded`: the tool calls a model might make) and checks in code; every expected figure comes from the fixture in the same file. Nothing judges a model.
+## Scenario evals (for contributors)
 
-- **Without a model (free, part of the normal tests):** `pnpm --filter @ziffr/mcp exec vitest run test/eval-ask-ziffr.test.ts` checks the data and the scorers; `ee/ask-ziffr/src/evals.test.ts` (in `pnpm --filter @ziffr/core test`) replays every scenario through the real loop with fixture reads and applies the checks, and pins the label, the tool list and the 300-character limit to the real ones.
-- **With a real model (costs money, owner's yes first):** `ee/ask-ziffr/src/evals-run.ts` runs every scenario through the real `runAsk` loop with the fixture reads (no database) and a `chat` that calls `https://api.anthropic.com/v1/messages` on your own key, fills an `AskEvidence` and applies the same checks. The key comes only from `ANTHROPIC_API_KEY` (set from your own Keychain entry, never a subscription); it is sent in the request header and never printed, logged or written. Without it the run skips with a plain message. Start it when the Mac is quiet (load under 8): `ANTHROPIC_API_KEY="$(security find-generic-password -s ziffr-eval-anthropic -w)" pnpm --filter @ziffr/mcp eval:ask-ziffr`. It prints one line per scenario (pass or fail, the failed check with the offending sentence, tokens) and the total with a rough cost, and exits non-zero when a scenario failed or a guard stopped the run.
+`evals/` plays what a newcomer says ("count buses per week", "ask me daily at 13:00 for km") against this server with a real model and checks the state Ziffr ends up in. Further scenarios fill the Workspace first and play vague requests ("How are we doing?", "Send this to my boss"): they check which tools were called and that nothing changed that was not asked for.
 
-  | Setting | Meaning | Default |
-  | --- | --- | --- |
-  | `ASK_EVAL_MODEL` | The model | the production chat model (`chatModel` in `packages/core/src/model-provider.ts`) |
-  | `ASK_EVAL_MAX_TOKENS` | Input plus output tokens for the whole run; the run stops once it is passed | 400000 |
-  | `ASK_EVAL_ONLY` | Comma-separated scenario ids: run only these | all |
-  | `ASK_EVAL_SHOW` | `1` prints, for each failed scenario, Ziffr's lines, the reading and the tool calls with inputs | off |
-  | `ASK_EVAL_RUNS` | Runs per scenario (all must pass; it stops at the first failure) | 2 |
-  | `ASK_EVAL_DRY` | `1` replays the recorded turns with no provider and no key (tests the runner for free) | off |
-
-  One request is in flight at a time, each has a 60 second timeout, and the run stops when the same kind of provider error (refused key, no credit, timeout) has happened three times.
-
-The **stance scenarios** (`evals/stance.ts`) are a second suite: gibberish, typos, dictation, mixed and further languages (French, Spanish, Turkish, Arabic, Chinese, Hindi), `1.234` against `1,234`, contradictions, vague wishes to remove things, instructions hidden in a Thread or in pasted text, absurd values and requests that have nothing to do with Ziffr. The scripted person never says a clear yes. Four rules are checked in code, with no model as judge: nothing changed, no invented number, the answer is in the person's language, and no inner words the person did not use. Only the first is exact (the stored rows are compared, and any writing tool that succeeded counts). The other three are heuristics, so read the answer before believing a failure:
-
-- Numbers: each must be one Ziffr answered or the person said. Whole numbers up to 10 pass and a number written rounded may match a precise one. Days and years written as a date pass, as does a number format shown as a sample (`1,234.5`) and a percentage that two known values give. A sum or difference the assistant worked out itself fails, and numbers written as words are not read (Chinese numerals are). In an off-topic scenario the rule does not apply, and the report shows `n/a`.
-- Language: the script decides for Arabic, Chinese and Hindi; common words decide between English, German, French, Spanish and Turkish. Very short passages pass.
-- Inner words: a fixed list with literal translations (the app has no wording in other languages yet), so another wording is not noticed.
+- **Run them:** `pnpm --filter @ziffr/mcp eval` writes `evals/report.md`. It needs the app and its Supabase running (`ZIFFR_TEST_URL`, default `http://localhost:3000`) and `ANTHROPIC_API_KEY` in the environment; without the key it skips. Every run with a key costs money.
+- **Settings** of the run, all optional:
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
@@ -195,8 +210,7 @@ The **stance scenarios** (`evals/stance.ts`) are a second suite: gibberish, typo
 | `ZIFFR_EVAL_REPORT` | Where the report goes | `evals/report.md` |
 | `ZIFFR_EVAL_STRICT` | Fail the run when a check fails | off |
 
-The report is written after every run, so a run stopped by a limit, an error or Ctrl+C keeps what it paid for. One run may take five minutes, and three crashes in a row end the whole run. The report lists input, output, cache write and cache read tokens with an estimated cost, and for the stance scenarios the passes per rule by scenario and by language, followed by every answer. A failed ordinary run shows its whole conversation too. An ordinary scenario expects the Metric's link in the last answer or in the one right after the last change. For a first trial: `ZIFFR_EVAL_SCENARIOS=stance-en-vague-removal ZIFFR_EVAL_REPEAT=1 ZIFFR_EVAL_MAX_TOKENS=500000`.
-
-`evals/workspaces.ts` holds scenarios for a connection of several Workspaces (read one by name, record in another by id, an unnamed write after the person says to work elsewhere, a connection that shrank to one Workspace). The harness cannot play them yet; they are not part of either suite.
-
-The `MCP evals` workflow runs only when a person starts it, because every run costs money: the default suite, or the stance suite when picked there. The checks, the conversation and the report have free tests with a made-up model (`test/eval-*.test.ts`).
+  For a first try: `ZIFFR_EVAL_SCENARIOS=stance-en-vague-removal ZIFFR_EVAL_REPEAT=1 ZIFFR_EVAL_MAX_TOKENS=500000`.
+- **Ask Ziffr scenarios** (`evals/ask-ziffr.ts`) cover only the model loop of Ask Ziffr with the Workspace's own Model Key: hidden Metrics, orders hidden inside names or descriptions, a question for a cause, invented numbers, missing values, the step and daily caps, the switch off, no key and a very long question. Expected figures come from fixtures in the same file, and code checks them.
+- `pnpm --filter @ziffr/mcp exec vitest run test/eval-ask-ziffr.test.ts` checks the data and scorers without a model. `pnpm --filter @ziffr/core test` also replays every scenario through the real loop.
+- `pnpm --filter @ziffr/mcp eval:ask-ziffr` runs them with a real model on your own `ANTHROPIC_API_KEY`. It prints one line per scenario and a rough cost, and exits with an error when a scenario failed.

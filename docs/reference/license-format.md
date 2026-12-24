@@ -1,6 +1,18 @@
 # The License file
 
-A License is one line of text: a compact signed token (JWS, RFC 7515) with three parts joined by dots, `header.payload.signature`, each written in base64url. It says which features an Installation has and until when. It names the Installation ID and no person, company or address. Spec 0087 explains why; this page is the format.
+A License is one line of text that says which paid features an Installation has and until when. Read this page to install one, to read its contents or to find out why a file was refused.
+
+The text is a compact signed token (JWS, RFC 7515) with three parts joined by dots, `header.payload.signature`, each in base64url. It names the Installation ID and no person, company or address. Spec 0087 explains why.
+
+## Install a License
+
+Only an Installation Admin can do this.
+
+1. Open [License](https://app.ziffr.net/installation/license). Copy the **Installation ID** if you need one for a new License.
+2. Under **Upload a License**, choose the **License file** or use **Or paste its text**, then choose **Install**.
+3. The page shows **Valid**, the License's number and end date, and what it gives. If the file is refused, the reason shows at the top and under **Last file refused**.
+
+While a version does not enforce licensing, the page says so and every feature stays on.
 
 ## Header
 
@@ -57,3 +69,7 @@ A stored License is verified again on every read. Any refusal, or any error whil
 | `older_number`, `number_reused` | A lower serial than the installed one, or the same serial with another `jti`. |
 | `too_many` | More than 50 grants or packs. |
 | `bad_grant`, `duplicate_grant`, `wrong_value` | A code outside the allowed characters, a grant key twice, or a value of the wrong kind or range. |
+
+## Related
+
+- [Self-hosting guide](../guides/self-hosting.md)

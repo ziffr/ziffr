@@ -84,7 +84,7 @@ export async function assertMembersIn(actor: Actor, personIds: string[]) {
 
 /** The thing to be shared, if the actor owns it in their workspace; a shared deck must only show Metrics its
  * owner sees, because whoever it is shared with sees them too. */
-async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role: ShareRole | null) {
+export async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role: ShareRole | null) {
   assertType(type);
   assertCan(actor, "share");
   if (role !== null && role !== "viewer" && role !== "editor") throw new Forbidden();

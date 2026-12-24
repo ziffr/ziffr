@@ -1,6 +1,8 @@
 # Stripe to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads your Stripe subscriptions once a month and sends three figures to Ziffr as values of your Metrics: **monthly recurring revenue**, **customers with a subscription** and **customers who cancelled**. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your Stripe key; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`.
+This n8n workflow reads your Stripe subscriptions once a month and records monthly recurring revenue, subscribing customers and cancelled customers in Ziffr. Use it when your subscriptions are billed through Stripe.
+
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Stripe key. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
 
 <!-- tried:start n8n/stripe (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,21 +12,25 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`stripe-feed.json`](stripe-feed.json) | Stripe to Ziffr | On the 1st of every month at 9 (UTC): asks Ziffr which months are filled, reads the subscriptions (read only), works out the three figures for the month that has just ended, sends them to the Feed endpoint, and fails the run if Ziffr refuses one. |
+| [`stripe-feed.json`](stripe-feed.json) | Stripe to Ziffr | On the 1st of every month at 9 (UTC): asks Ziffr which months are filled, reads the subscriptions (read only), works out the three figures for the month that has just ended, sends them, and fails the run if Ziffr refuses one. |
 
 ## The figures
 
-All three are for the **month that has just ended** (the run on 1 November sends the values for 1 October), so each Metric gets one value a month. A month that already has a value is not sent again, so a rerun, a manual run on another day or a second Feed never overwrites, adds to or doubles it, whatever the Metric's In-period Aggregation. Make the Metrics **monthly**; a Metric of another period refuses the value.
+All three are for the month that has just ended (the run on 1 November sends values for 1 October). Make the Metrics **monthly**. A month that already has a value is never sent again.
 
 | Figure | How it is worked out |
 |---|---|
-| Monthly recurring revenue | Every `active` or `past_due` subscription's plain recurring prices: amount times quantity, brought to one month (a week is 52/12 of a month, a year is a twelfth), in the one currency you name, in whole units (euros, not cents). Discounts, coupons, tax and one-off charges are not counted. |
-| Customers | The number of different customers with an `active` or `past_due` subscription. A trial is not yet a customer. |
-| Customers who cancelled | Customers whose subscription ended in that month (for one cancelled "at the end of the period", the day it ended, not the day it was asked for) and who have no subscription now. A customer who cancelled one plan and kept another is not counted. |
+| Monthly recurring revenue | The plain recurring prices of every `active` or `past_due` subscription: amount times quantity, brought to one month (a week is 52/12 of a month, a year a twelfth), in the one currency you name, in whole units (euros, not cents). Discounts, coupons, tax and one-off charges are not counted. |
+| Customers | Different customers with an `active` or `past_due` subscription. A trial is not yet a customer. |
+| Customers who cancelled | Customers whose subscription ended that month (for "cancel at end of period", the day it ended) and who have no subscription now. Cancelling one plan and keeping another does not count. |
 
-A price the template cannot add up is left out of the revenue, and the run's output says how many: tiered or volume prices (no single amount), metered prices, prices in another currency, prices without a fixed interval. Customers are still counted. For several currencies, import the workflow again for each and name another Metric.
+Tiered, volume and metered prices, prices in another currency and prices without a fixed interval are left out of revenue, and the run's output says how many. Their customers still count. For several currencies, import the file once per currency and name another Metric.
+
+Only the three numbers leave your n8n: no customer, email or amount of a single customer is sent. A Northwind subscription business would name its monthly Metrics for revenue, customers and cancellations in **Settings**.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/stripe (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -51,10 +57,12 @@ On the first run, watch for:
 
 ## Limits
 
-- **It reads at most 5,000 current and 5,000 cancelled subscriptions** (every cancellation ever made is listed, not only last month's, so an account with a long history may reach the limit). If Stripe has more, or a subscription has more items than Stripe lists with it, the run fails and sends nothing, rather than send a number that is too low.
-- **Times are UTC.** The workflow runs in UTC, so the month is the same wherever your n8n runs.
-- **Past months are not filled.** Use the assistant text on a Metric ("Fill past periods with my assistant…") or a sheet for the history.
-- **A refused value fails the run**, so n8n shows it as failed. Last month has no value yet, so it is an Import: it is recorded without the Unusual Value check. Look at the first run's numbers yourself.
-- **The restricted key can only read subscriptions**, and it stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (Stripe: the key; Ziffr: **Connectors → Coming in → Feeds**).
-- **Only the three numbers leave Stripe's side.** No customer, email, id or amount of a single customer is sent to Ziffr.
-- **Stripe can change.** If a newer API version asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.
+- It reads at most 5,000 current and 5,000 cancelled subscriptions, counting every cancellation ever made. Beyond that, or if a subscription has more items than Stripe lists with it, the run fails and sends nothing instead of a number that is too low.
+- Past months are not filled. On a Metric, **Fill past periods with my assistant…** gives you a text for the history, or use a sheet.
+- A refused value fails the run. Last month had no value yet, so it is an Import without the Unusual Value check: look at the first numbers yourself.
+- The restricted Stripe key can only read subscriptions and stays in n8n. The Feed Key can only write values. If one leaks, revoke it (Stripe: the key; Ziffr: **Connections**, **Coming in**, **Feeds**).
+- If a newer Stripe API version asks for other settings, import the file again or fix the node.
+
+## Related
+
+[Feeds](../guides/feeds.md) · [All Automation Templates](README.md)

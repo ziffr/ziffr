@@ -101,7 +101,7 @@ async function seen(actor: Actor, metricId: unknown): Promise<Metric> {
 
 /** Refuses a condition the Metric cannot give: a malformed one, a share of target without a target, "not in by its Due
  * Date" without a Workflow. Plain Errors in Ziffr's words, so a person reads why. */
-async function checkPossible(actor: Actor, metric: Metric, c: AlertCondition): Promise<void> {
+export async function checkPossible(actor: Actor, metric: Metric, c: AlertCondition): Promise<void> {
   if (!validCondition(c)) throw new AlertRefused("That is not a condition an Alert can wait for.");
   if (c.kind === "share_of_target") {
     const range = { min: metric.target_min ?? null, max: metric.target_max ?? null };
@@ -125,7 +125,7 @@ function checkOptions(delivery: unknown, include: unknown): { delivery: AlertDel
 }
 
 /** A way of delivery the person can be reached on here, or refused in plain words. A way an Alert already has is kept as it is. */
-async function checkReachable(actor: Actor, delivery: AlertDelivery, stored?: string | null): Promise<void> {
+export async function checkReachable(actor: Actor, delivery: AlertDelivery, stored?: string | null): Promise<void> {
   if (delivery === "usual" || delivery === "email" || delivery === stored) return;
   if (!(await alertDeliveriesFor(actor)).includes(delivery)) throw new AlertRefused(`You are not connected to ${DELIVERY_NAME[delivery]} in this Workspace, so an Alert cannot tell you there. Connect it under Your channels first.`);
 }

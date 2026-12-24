@@ -1,8 +1,8 @@
 # Pipedrive sales forecast to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads your Pipedrive deals every day and sends the **Closed** and **Pipeline** figures of any Metric to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It follows the Feed's schedule (when you get it from Ziffr, the Schedule node has the timing you set there) and fills the **last ended period** of each Metric the Feed may fill: a day, week, month, quarter or year. Read [what the CRM forecast templates have in common](crm-forecast-feeds.md) for reruns and salespeople.
+With this n8n workflow, won deals and the open pipeline arrive in Ziffr from Pipedrive without anyone typing them. It runs on your [Feed](../guides/feeds.md)'s schedule (every day unless you change it) and fills the **last ended period** of each Metric: a day, week, month, quarter or year.
 
-**No commit and no best case:** Pipedrive's deals have no forecast category, so a person sends those, as the Pack expects.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. There is **no commit and no best case**, because Pipedrive's deals have no forecast category: a person sends those. Reruns, salespeople and late figures work as in [the CRM forecast templates](crm-forecast-feeds.md).
 
 <!-- tried:start n8n/pipedrive-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,48 +10,11 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 <!-- tried:end -->
 
-**How far it was checked:** The requests are written after Pipedrive's OpenAPI description of API v2, and the workflow's code is tested against made-up answers (a month, a quarter, a salesperson, a bad figure text, pages, a second currency). The first run on your own account is therefore a trial: see [Trying it for the first time](#trying-it-for-the-first-time).
-
-| File | Direction | What it does |
-|---|---|---|
-| [`pipedrive-forecast-feed.json`](pipedrive-forecast-feed.json) | Pipedrive to Ziffr | Every day (or as the Feed says): asks Ziffr which Metrics the Feed may fill and which periods hold a value, picks the ended, still empty periods, lists the won and the open deals it needs (read only, every page), adds them up per team and owner, sends the figures to the Feed endpoint, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
-
-## The figures
-
-The Feed tells the template which figure each Metric is. In Ziffr you set it on the Metric's Feed line as the **figure text**; it is data, never code.
-
-| Figure text | Kind | What is added up |
-|---|---|---|
-| `closed` | range | Deals won in the period: their `won_time` falls on one of its days, in your time zone. Read for the period itself, so it is exact however late it is filed. |
-| `closed-qtd` | as without `-qtd` | The same, with the won deals counted **quarter to date**: from the first day of the quarter up to the end of the period, starting again with each quarter (a week that spans two quarters counts for the one it starts in). |
-| `pipeline-qtd` | snapshot | The open deals that close by the end of the quarter. |
-| `pipeline` | snapshot | All open deals as they stand when the run reads them (also those without an expected close date). Inside the first days after the period ended (`closingDays`, 2) it is filed as it is; after that it is still filed, with a Value Note that it is approximate and how many days late it was. |
-| `closed:owner=<id>` | range | The same for one salesperson. `<id>` is the Pipedrive user id (a number without a leading zero). |
-| `pipeline:owner=<id>` | snapshot | The same for one salesperson. |
-
-**Which closed figure?** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack, use the figure with `-qtd`, such as `closed-qtd` or `closed-qtd:owner=<id>`. For a Metric that counts each period by itself, such as won amount per week or month, use the one without. The old settings mean quarter to date for a weekly Metric and the period itself for any other.
-
-**Open deals by quarter.** With `-qtd` (`pipeline-qtd`) the open deals are only those that close by the end of the quarter the period starts in; overdue ones count, one without an expected close date does not (the run's report says how many). This is what the Sales forecast Pack's **Pipeline value** means. Without `-qtd`, every open deal counts, whatever its close date.
-
-Anything else (an unknown name, such as `commit`, an id that is not a number, a text with a quote or a semicolon) is skipped with its reason in the run report and never reaches a request: the owner id is not put into any request, the template reads the deals and picks the owner's own by the whole id. An id is never cut or lower-cased, so `12` is never `123`.
-
-A Metric the Feed gives no figure text is looked up in the old settings: the slugs `closedMetric` and `pipelineMetric` in **Settings**, and the table in the **Owners** node (`owner`, `closed`, `pipeline`). That keeps a template you set up before working.
-
-## How Pipedrive is read
-
-| What | How |
-|---|---|
-| Won | Deals with the status `won`, listed when changed since two days before the earliest day a closed figure needs (a deal marked won was changed then or later). The day is the `won_time` in your time zone; a time Pipedrive writes without a zone is UTC. |
-| Open | All deals with the status `open`. |
-| Amount and currency | `value`. Pipedrive's list does not convert, so every counted deal must be in the currency of the setting `currency`. One deal in another currency stops the run, rather than send a sum that is too low or mixed. A deal with no value counts as 0 and the Value Note says how many. |
-| Owner | `owner_id`. |
-| Pages | 500 deals a page, up to 100 pages (50,000 deals) for each of the two lists. More stops the run. A read nobody needs asks for deals changed in the far future and answers empty at once. |
-
-**No deal means nothing is sent, not 0:** when no deal counts for a figure (for the team, or for that owner), the figure is skipped and the run report says so. More often that is a missing right or a wrong owner id than a real nothing.
-
-**n8n receives whole deals.** Pipedrive's list cannot be cut down to the fields the sums need: each deal comes with its title, the ids of its person and organisation, its custom fields and the rest, which may hold personal data. Only the figures are sent to Ziffr, but n8n can keep all of it in its saved runs: turn that off, or delete old runs, as [What n8n keeps](crm-forecast-feeds.md#what-n8n-keeps) says. Archived and deleted deals are not counted.
+**How far it was checked:** the requests follow Pipedrive's OpenAPI description of API v2, and the workflow's code is tested against made-up answers (a month, a quarter, a salesperson, a bad figure text, pages, a second currency). Your first run is a trial: see [Trying it for the first time](#trying-it-for-the-first-time).
 
 ## Set up
+
+Before the steps, [create the Feed in Ziffr](crm-forecast-feeds.md#set-up-the-part-in-ziffr) at [app.ziffr.net/connectors/coming-in/feeds](https://app.ziffr.net/connectors/coming-in/feeds) (you need to be a Workspace Owner or Admin). Where the steps say the **Sales forecast** Starter Kit, they mean the **Sales forecast** Starter Kit.
 
 <!-- steps:start n8n/pipedrive-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -77,17 +40,68 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+**About late figures:** the steps mention a note for a pipeline read late. A Feed you make with **New Feed** saves no Value Notes: the figure is filed as it stands, and only the run's output in n8n says it was late. See [When it runs](crm-forecast-feeds.md#when-it-runs-and-which-period-it-fills).
+
+**About "Closed this quarter":** take `closed-qtd`; `closed` counts only the deals won within the Metric's own period. See [The figures](crm-forecast-feeds.md#the-figures).
+
+Example: Northwind gives the monthly Metric "Closed-won value" the figure `closed` and the monthly Metric "Pipeline value" the figure `pipeline`. The first run in December sends November's won deals and the pipeline as it stands.
+
 ## Trying it for the first time
 
-This template has not run against a real Pipedrive. On your own account go in this order:
+This template has not run against a real Pipedrive. On your own account, go in this order:
 
-1. Import the file, fill **Settings**, add both credentials ([how](crm-forecast-feeds.md#set-up-the-part-in-ziffr)).
+1. Import the file, fill **Settings** and add both credentials ([how](crm-forecast-feeds.md#set-up-the-part-in-ziffr)).
 2. Run the workflow by hand (**Execute workflow**). Nothing is sent until the reads have answered.
-3. Open **Read won deals** in n8n. Look for: `success: true`, a `data` list of deals with `won_time`, `value`, `currency` and `owner_id`, and `additional_data.next_cursor` on every page but the last.
-4. Open **Figures** and add up the won deals of the period by hand in Pipedrive (**Deals**, filter by won date). The totals must match.
-5. Check the Metrics in Ziffr show the period's values, and that the pipeline's Value Note says approximate when it was filed late.
+3. Open **Read won deals** in n8n. Look for `success: true`, a `data` list of deals with `won_time`, `value`, `currency` and `owner_id`, and `additional_data.next_cursor` on every page but the last.
+4. Open **Figures**, and in Pipedrive add up the won deals of the period by hand (**Deals**, filter by won date). The totals must match.
+5. Check that the Metrics in Ziffr show the period's values. If the pipeline was read late, the run's output says so.
+
+## The figures
+
+Set each Metric's figure on its Feed line in Ziffr (the field **Figure**). It is data, never code.
+
+| Figure | What is added up |
+|---|---|
+| `closed-qtd` | Closed this quarter: won since the quarter began, up to the end of the period. |
+| `pipeline-qtd` | The pipeline as it stands now, only deals closing by the end of the quarter. |
+| `closed` | Deals won in the period: their `won_time` falls on one of its days, in your time zone. Exact however late it is filed. |
+| `pipeline` | All open deals as they stand when the run reads them, also those without an expected close date. Within `closingDays` (2) after the period ended it is filed as it is; later it is still filed, and the run says how many days late. |
+| `closed:owner=<id>` | `closed` for one salesperson. `<id>` is the Pipedrive user id (a number without a leading zero). |
+| `pipeline:owner=<id>` | `pipeline` for one salesperson. |
+
+Anything else (such as `commit`, an id that is not a number, a text with a quote or a semicolon) is skipped with its reason and never reaches a request. The owner id is not put into any request: the template reads the deals and picks the owner's by the whole id, never cut or lower-cased, so `12` is never `123`.
+
+A Metric without a figure is looked up in the older settings: the slugs `closedMetric` and `pipelineMetric` in **Settings**, and the table in the **Owners** node (`owner`, `closed`, `pipeline`).
+
+**Which closed figure?** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack, use the `-qtd` figure, such as `closed-qtd` or `closed-qtd:owner=<id>`; for a Metric counting each period by itself, leave `-qtd` off. The older settings mean quarter to date for a weekly Metric, and the period itself for any other.
+
+**Open deals by quarter.** With `-qtd`, open deals are only those closing by the end of the quarter the period starts in. An overdue deal counts; one without an expected close date does not, and the run's report says how many. This is what the Pack's Pipeline value means. Without `-qtd`, every open deal counts.
+
+## How Pipedrive is read
+
+| What | How |
+|---|---|
+| Won | Deals with the status `won`, listed when changed since two days before the earliest day a closed figure needs (a deal marked won was changed then or later). The day is the `won_time` in your time zone; a time Pipedrive writes without a zone is UTC. |
+| Open | All deals with the status `open`. |
+| Amount and currency | `value`. Pipedrive's list does not convert, so every counted deal must be in the currency of the setting `currency`. One deal in another currency stops the run. A deal with no value counts as 0 and the run says how many. |
+| Owner | `owner_id`. |
+| Pages | 500 deals a page, up to 100 pages (50,000 deals) for each of the two lists; more stops the run. |
+| Deals left out | Archived and deleted deals are not counted. |
+
+When no deal counts for a figure (for the team or for an owner), nothing is sent for it, not 0, and the run says so. Usually a right is missing or the owner id is wrong.
+
+**n8n receives whole deals.** Pipedrive's list cannot be cut down to the fields the sums need: each deal comes with its title, the ids of its person and organisation, its custom fields and the rest, which may hold personal data. Only the figures are sent to Ziffr, but n8n can keep all of it in its saved runs: turn that off or delete old runs, as [What n8n keeps](crm-forecast-feeds.md#what-n8n-keeps) says.
+
+| File | Direction | What it does |
+|---|---|---|
+| [`pipedrive-forecast-feed.json`](pipedrive-forecast-feed.json) | Pipedrive to Ziffr | Asks Ziffr which Metrics the Feed fills and which periods hold a value, picks the ended, still empty periods, lists the won and open deals it needs (read only, every page), adds them up per team and owner, sends the figures, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
 
 ## Limits
 
 - **One currency.** For several, convert in the node **Figures** with your own rates, or send the figures another way.
 - The token stays in n8n; make a new one in Pipedrive if it leaks.
+
+## Related
+
+- [What the CRM forecast templates have in common](crm-forecast-feeds.md)
+- [Feeds](../guides/feeds.md)
