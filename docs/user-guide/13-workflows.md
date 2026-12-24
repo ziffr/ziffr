@@ -252,7 +252,7 @@ The reason shows in the history. Locking, unlocking and closing are in the Audit
 
 - A value for a period still running is checked and published but not locked. The first run after the period ends locks it.
 - A period somebody unlocked is not locked again by a run. Neither is one published while the Publish step did not lock, or whose Metric changed Workflow or was archived.
-- A value for a locked period becomes a proposed **Correction**: the Metric Owner chooses **Accept** or **Decline**. An accepted one keeps the earlier value as a **Superseded Value**. A late value on a Metric that adds up or keeps all values is [added or kept](11-adding-values.md#locks-and-corrections-on-a-metric), and the period goes through the Workflow again.
+- A value for a locked period becomes a proposed **Correction**: the Metric Owner chooses **Accept** or **Decline**. An accepted one keeps the earlier value as a **Superseded Value**. A late value on a Metric that adds up, keeps all values or uses Average, Min or Max is [added, kept or counted](11-adding-values.md#locks-and-corrections-on-a-metric), and the period goes through the Workflow again.
 
 A dashboard can take its [Snapshot](18-findings-and-sharing.md#snapshots) by itself once every Metric on it is locked.
 

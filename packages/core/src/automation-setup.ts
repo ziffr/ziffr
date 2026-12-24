@@ -40,9 +40,9 @@ export type AutomationResult = {
   check?: { ok: boolean; error?: string };
 };
 
-// The person's own Workspaces they manage, oldest first: the same ones the app lists, without the demo, Practice, closed,
-// still importing and blocked Organisations' ones.
-async function managedWorkspaces(personId: string): Promise<{ id: string; name: string; role: "owner" | "admin" }[]> {
+/** The person's own Workspaces they manage, oldest first: the same ones the app lists, without the demo, Practice, closed,
+// still importing and blocked Organisations' ones. For the server operator's commands only: it checks no permission. */
+export async function managedWorkspaces(personId: string): Promise<{ id: string; name: string; role: "owner" | "admin" }[]> {
   const { data, error } = await db().from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at, practice_for)")
     .eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).is("workspaces.practice_for", null).order("created_at");
   const { data: paused, error: pausedError } = await db().rpc("organisation_blocks_of", { p_person: personId });

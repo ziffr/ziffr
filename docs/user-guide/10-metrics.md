@@ -387,6 +387,7 @@ Two settings sound alike and answer two different questions. Do not mix them up.
 
 - **Last** (the newer value replaces the older): March shows the newer one.
 - **Sum** (all values are added up): "three deals", then "two more": March shows 5.
+- **Average**, **Min** or **Max**: March shows the average, the lowest or the highest of all the values.
 - **First** (a second value is refused): March keeps the first one.
 - **Last, every value kept**: both are stored, and March shows the newest one.
 
@@ -397,7 +398,7 @@ Two settings sound alike and answer two different questions. Do not mix them up.
 - **Last value** (headcount): the quarter is March's value.
 - **Does not combine** (a rate): there is no quarter figure.
 
-So keeping every value does **not** average or add the values of a period, and **How periods add up** does not decide what a period's value is. Each period has one figure first (by **How a period's value is made**); only then do the periods combine.
+So keeping every value with **Last** does **not** average or add the values of a period, and **How periods add up** does not decide what a period's value is. Each period has one figure first (by **How a period's value is made**); only then do the periods combine.
 
 #### Average of averages
 
@@ -407,14 +408,21 @@ When **How periods add up** is **Average**, the quarter is the plain average of 
 
 So that a period with very many readings stays fast, Ziffr keeps its newest readings and folds the older ones into one summary (their sum, count, lowest, highest, first and last), so the figure stays exact. The trade-off: a folded reading cannot be taken back on its own. Undo works on a reading that is not folded; after that, a wrong figure is put right with a **Correction**. The form says this under the field.
 
-The four choices for **How a period's value is made** (they are the four settings Ziffr always had, in the words of the two levels):
+The choices for **How a period's value is made**:
 
 | Choice | What happens to a second value | Good for |
 | --- | --- | --- |
 | **First: a second value is refused** | It is refused; the first value is final. | Numbers that must not change once given. |
 | **Last: the newer value replaces the older** | It replaces the first. The first is kept as a **Superseded Value**. | Figures reported again in full, where the latest report wins. |
 | **Sum: all values are added up** | It is added to the first. Values that arrive at the same moment all count. | Counts reported in pieces: "3 deals", then "2 more". |
+| **Average: the average of all values** | It is kept, and the period shows the plain average of all its values. | Readings of the same thing, such as a temperature or a daily score. |
+| **Min: the lowest of all values** | It is kept, and the period shows the lowest one. | A floor, such as the lowest stock level. |
+| **Max: the highest of all values** | It is kept, and the period shows the highest one. | A peak, such as the most visitors at once. |
 | **Last: every value is kept, the newest shows** | It is stored as one more value for the period. The period's figure, on every chart, comparison and Widget, is the **newest** one; the older ones are not averaged or added in. They stay in the record: **Download values** has a row for each, and so does a Widget's History panel. | When you want a full record of every report, and the newest one is the answer: for example, a status that is reported several times in a month. If you want the pieces to count together, use **Sum**. |
+
+A Rating offers only **First** and **Last: the newer value replaces the older**, one check-in per period.
+
+You can change the choice later. Every figure already recorded stays as it is, locked and approved ones too. From the next value on the new way applies, and in a period that already has a figure, that figure counts as one value.
 
 #### When a running total counts
 

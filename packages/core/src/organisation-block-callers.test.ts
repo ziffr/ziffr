@@ -38,11 +38,14 @@ const IN_CORE = core([
   "hierarchy-submitters",
   // The server operator's command acts as the named person in the chosen Workspace: a person blocked there is refused.
   "automation-setup",
+  // The server operator's usage set-up acts as the named Installation Admin in their Workspace: a person blocked there is refused.
+  "usage-server-set-up",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/automation-setup.ts": "asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it acts in",
+  "packages/core/src/usage-server-set-up.ts": "asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it acts in",
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",
   "packages/core/src/onboarding-reminders.ts": "asks the account-wide answer first, then personBlockedIn for the person's Workspace; a paused account gets no reminder either way",
   "packages/core/src/welcome-mail.ts": "a mail about the account, before any Workspace",

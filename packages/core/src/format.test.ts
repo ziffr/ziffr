@@ -279,6 +279,9 @@ describe("RULE_LABEL", () => {
       reject: "First: a second value is refused",
       overwrite: "Last: the newer value replaces the older",
       add: "Sum: all values are added up",
+      average: "Average: the average of all values",
+      min: "Min: the lowest of all values",
+      max: "Max: the highest of all values",
       keep_both: "Last: every value is kept, the newest shows",
     });
   });
@@ -293,6 +296,9 @@ describe("RULE_PLAIN", () => {
       reject: "a second value is not taken",
       overwrite: "a new value replaces it",
       add: "a new value is added to it",
+      average: "the average of all values counts",
+      min: "the lowest value counts",
+      max: "the highest value counts",
       keep_both: "a new value is kept next to it",
     });
   });
