@@ -98,7 +98,7 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
     <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0"><Checkbox checked={on} onCheckedChange={(c) => change(c === true)} />{label}</label>
   );
   const role = (key: string, label: string, map: Record<string, Role>, change: (m: Record<string, Role>) => void) => (
-    <div key={key} className="flex items-center justify-between gap-2">
+    <div key={key} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
       <span className="min-w-0 break-words text-sm">{label}</span>
       <NativeSelect aria-label={`Share with ${label}`} value={map[key] ?? ""} onChange={(e) => change({ ...map, [key]: e.target.value as Role })}>
         <option value="">Not shared</option><option value="viewer">Can view</option><option value="editor">Can edit</option>
