@@ -69,7 +69,7 @@ COPY --chown=node:node supabase/config.toml ./supabase/config.toml
 COPY --chown=node:node supabase/migrations ./supabase/migrations
 COPY --chown=node:node docker/entrypoint.sh docker/init.mjs docker/migrate.mjs docker/demo-seed.mjs docker/clock.mjs docker/clock-schedule.mjs docker/showcase-admin.mjs docker/auth-allow-list.mjs docker/organisation-name.mjs docker/showcase-only.mjs docker/pdf-render.mjs ./docker/
 COPY --from=build --chown=node:node /repo/packages/feed-usage/dist/usage-feed.mjs ./docker/usage-feed.mjs
-COPY --from=build --chown=node:node /repo/packages/core/dist/automation-setup.mjs ./docker/automation-setup.mjs
+COPY --from=build --chown=node:node /repo/dist/automation-setup.mjs ./docker/automation-setup.mjs
 # The keys volume takes this folder's owner when Docker first makes it, so node can write the keys.
 RUN mkdir -p /keys && chown node:node /keys && chmod 755 /app/docker/entrypoint.sh
 USER node

@@ -45,7 +45,7 @@ export function parseArgs(args: string[]): AutomationRequest & { check: boolean 
 
 // Over HTTP to the app in this container, so the check covers the running app, not only the database.
 const sendOverHttp: SendValue = async (secret, item) => {
-  const base = process.env.ZIFFR_CHECK_URL ?? `http://127.0.0.1:${process.env.PORT ?? 3000}`;
+  const base = `http://127.0.0.1:${process.env.PORT ?? 3000}`;
   const res = await fetch(`${base}/api/v1/feed/observations`, {
     method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
     body: JSON.stringify({ items: [item] }), signal: AbortSignal.timeout(30_000),
