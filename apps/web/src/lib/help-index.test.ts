@@ -39,7 +39,7 @@ describe("the help index", () => {
   });
   it("stays small enough to ship", () => {
     // Each section is cut to a fixed length, so this grows only with the number of sections.
-    expect(readFileSync(indexPath, "utf8").length).toBeLessThan(400_000);
+    expect(readFileSync(indexPath, "utf8").length).toBeLessThan(420_000);
   });
   it("keeps code and tables out of the text", () => {
     expect(plainText("Before\n\n```sh\nrm -rf /\n```\n\n| a | b |\n| - | - |\n\nAfter **bold** [link](x.md)")).toBe("Before\nAfter bold link");

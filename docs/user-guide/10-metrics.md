@@ -54,14 +54,14 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 
 ### Change many Metrics at once
 
-Tick the Metrics, press **Change…** in the bar and pick what to change. A sheet opens on the right (on a phone it fills the screen), and your ticks stay. Guests have no **Change…**, and the demo does not offer it.
+Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
 
-- **Tags…**: add Tags to all of them, or take Tags off. Their other Tags stay. You need the same right as on a Metric's page: its owner or an Editor.
-- **Archive…**: as on the Metric's page, for Owners, Admins and the Metric's owner. Under **Archived**, **Change…** offers only **Restore…**.
+- **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
+- **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
 
-Before you press **Apply to … Metrics**, **What happens** says how many will change, how many already have it, and which cannot and why. Those that cannot are left as they are; the others change. One go takes at most 200 Metrics.
+**What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
 
-A message then says what happened, with **See which** for the skipped ones and **Undo** (or ⌘Z, Ctrl+Z). After an Undo it offers **Redo** (⇧⌘Z or Ctrl+Y). Only your last change can be undone, once, until you close the message, make another change, leave the list or reload. Undo leaves a Metric alone that was changed since. Archiving and restoring are in the Audit Log, with a number that joins the Metrics of one change; Tag changes show in each Metric's versions.
+Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving and restoring.
 
 ### Use in a spreadsheet
 
