@@ -56,6 +56,7 @@ export const AUDIT_KINDS = {
   "release_import_link.revoked": "stopped an Import Link on a Release List in",
   "calendar_link.names_changed": "changed whether the Calendar Link shows names, of",
   "assistant.connected": "connected the assistant",
+  "assistant.workspace_created": "created a Workspace through an assistant or a program",
   "assistant.disconnected": "disconnected the assistant",
   "assistant.scopes_changed": "changed what the assistant may do, for",
   "feed.created": "created the Feed",

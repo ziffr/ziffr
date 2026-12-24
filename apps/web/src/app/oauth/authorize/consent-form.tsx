@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
-import type { Scope } from "@ziffr/core/actor";
+import { NEW_WORKSPACE_SCOPES, type Scope } from "@ziffr/core/actor";
+import { NewWorkspaceTicks } from "@/components/assistant-new-workspaces";
 import { READING, SCOPE_HINT, SCOPE_LABEL } from "@/lib/assistant-scopes";
 import { answerConsent, type ConsentState } from "./actions";
 import { AFTER_YES_SCOPES, allowedLine, appliesTo, blocker, chosenWorkspaces, isNarrowed, narrow, offeredScopes, offers, OUTWARD_SCOPES, rows, selectAllScopes, selectAllWorkspaces, widen, type Choice, type ConsentWorkspace } from "./consent-choice";
@@ -89,6 +90,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
   const here = workspaces.some((w) => w.id === currentWorkspace) ? currentWorkspace : workspaces[0]?.id ?? "";
   const [choice, setChoice] = useState<Choice>(() => ({ workspaces: here ? [here] : [], scopes: first.length ? first : ["metrics:read"], only: {} }));
   const [chosenDefault, setChosenDefault] = useState(here);
+  const [forNew, setForNew] = useState<Scope[]>(NEW_WORKSPACE_SCOPES);
   // Ticks clicked before the page is live would not be sent, so Connect waits for it.
   const live = useSyncExternalStore(() => () => {}, () => true, () => false);
   const sent = rows(workspaces, choice);
@@ -97,6 +99,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
   const several = workspaces.length > 1;
   const why = blocker(workspaces, choice, maxWorkspaces);
   const listed = offeredScopes(workspaces);
+  const creates = sent.some((r) => r.scopes.includes("workspaces:create"));
   // Sent without the form's own action, which would reset the ticks on screen after a refusal.
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -153,6 +156,12 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
           {listed.map((s) => <Permission key={s} scope={s} workspaces={workspaces} choice={choice} onChange={setChoice} />)}
         </ul>
       </section>
+      {creates && (
+        <>
+          <NewWorkspaceTicks scopes={forNew} onChange={setForNew} />
+          <input type="hidden" name="new_scopes" value={forNew.join(" ")} />
+        </>
+      )}
       <label className="flex flex-col text-xs text-muted-foreground">Until (the end of this day, UTC)<Input type="date" name="ends_on" defaultValue={endsOn} max={latest} className="mt-1 w-44" /></label>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <div className="space-y-2">

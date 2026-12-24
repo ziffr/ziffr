@@ -5,7 +5,7 @@
 // key and checks again that each key, connection and Workspace is theirs, so an assistant has no route to widen a grant
 // or add a Workspace. What comes from the browser is only an id or a list of scope names, checked in the core.
 import { revalidatePath } from "next/cache";
-import { addWorkspaceToConnection, disconnectEverywhere, disconnectMine, setConnectionDefault, setConnectionWorkspaceScopes } from "@ziffr/core/assistant-connections";
+import { addWorkspaceToConnection, disconnectEverywhere, disconnectMine, setConnectionDefault, setConnectionWorkspaceScopes, setNewWorkspaceScopes } from "@ziffr/core/assistant-connections";
 import { thisWasNotMe, undoAssistantAction } from "@ziffr/core/assistant-held";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
@@ -34,6 +34,14 @@ export async function disconnectAssistantEverywhere(connectionId: string) {
 export async function setAssistantScopes(keyId: number, scopes: string[]) {
   return attempt(async () => {
     await setConnectionWorkspaceScopes(await currentActor(), Number(keyId), names(scopes));
+    refresh();
+  });
+}
+
+/** Changes what an assistant gets in Workspaces it creates from now on. */
+export async function setAssistantNewWorkspaceScopes(connectionId: string, scopes: string[]) {
+  return attempt(async () => {
+    await setNewWorkspaceScopes(await currentActor(), String(connectionId), names(scopes));
     refresh();
   });
 }

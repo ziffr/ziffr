@@ -39,6 +39,7 @@ const REVIEW: [string, string, number, number, number][] = [
   // What assistants may do after a spoken yes (spec 0134, section 9): the maker's numbers are the most, an Operator may only lower them.
   ["assistantInvitationsPerPerson", "ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY", 1, 5, 5],
   ["assistantSharesPerPerson", "ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY", 1, 20, 20],
+  ["assistantWorkspacesPerMonth", "ZIFFR_LIMIT_ASSISTANT_WORKSPACES_PER_PERSON_PER_MONTH", 1, 3, 3],
   ["assistantAddressesPerPerson", "ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY", 1, 5, 5],
 ];
 

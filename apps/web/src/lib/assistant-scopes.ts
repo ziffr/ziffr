@@ -7,7 +7,7 @@ export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metric
 /** What a scope covers, where its label alone does not say. */
 export const SCOPE_HINT: Partial<Record<Scope, string>> = {
   // Acting after a yes (spec 0134). The one sentence about what remains stands beside the widest tick.
-  "workspaces:create": "After your yes, in the chat.",
+  "workspaces:create": "After your yes, in the chat. An assistant that is tricked could create a Workspace you did not want; you are told by email, and you can delete it.",
   "people:invite": "As Member or Guest only, after your yes. Owners and Admins only.",
   "shares:confirm": "With Members, Guests and Groups of the Workspace, where “Assistants act after a yes” is on.",
   "figures:send": "To people who may already see them.",

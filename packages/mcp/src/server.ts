@@ -873,6 +873,19 @@ function registerSpokenYesTools(server: McpServer, ziffr: Ziffr): void {
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   }, (input) => guarded(async () => answer(await ziffr.assistant.proposeInvitation(input))));
+  server.registerTool("propose_workspace", {
+    title: "Propose a new Workspace",
+    description: "Prepares a new Workspace with the user as its Owner. It makes nothing. Ask for the time zone if you do not know it; the week starts Monday and the year in January unless the user says otherwise. Where it says to ask which Organisation, ask. Then say all of `readBack` in the user's language; only after a clear yes call confirm_proposal (with the same `workspace` as this answer's in_workspace, where there is one). It never starts a plan or buys anything, and it cannot delete a Workspace.",
+    inputSchema: {
+      name: z.string().max(200).describe("The Workspace's name, as the user says it."),
+      organisation: z.string().max(120).optional().describe("Only where the user administers several Organisations: the one they chose."),
+      timeZone: z.string().max(64).optional().describe('Such as "Europe/Berlin". Ask where it is not known.'),
+      weekStart: z.enum(["monday", "sunday"]).optional(),
+      yearStartMonth: z.number().int().min(1).max(12).optional(),
+      currency: z.string().max(8).optional().describe('Such as "EUR", only if the user names one.'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+  }, (input) => guarded(async () => answer(await ziffr.assistant.proposeWorkspace(input))));
   server.registerTool("confirm_proposal", {
     title: "Confirm after the user's yes",
     description: "Only after you read the proposal's `readBack` to the user and they said a clear yes (not \"maybe\", silence or a change of subject). Takes the confirm id and nothing else; a correction is a new proposal. `state` \"held\" means it leaves in 5 minutes and can still be stopped with undo_confirmed: say so, and that Ziffr emailed them.",
@@ -1496,7 +1509,9 @@ function perWorkspace(server: McpServer, hooks: WorkspaceHooks): void {
     const write = (config.annotations as { readOnlyHint?: boolean } | undefined)?.readOnlyHint !== true;
     return register(name, { ...config, inputSchema: { ...shape, workspace: z.string().max(200).optional().describe(WORKSPACE_ARGUMENT) } }, async (...a: unknown[]) => {
       const { workspace: given, ...args } = a[0] as Record<string, unknown>;
-      const chosen = hooks.resolve(given, write);
+      // A new Workspace is in none yet: without one named, it is asked for where the connection may create.
+      const creator = name === "propose_workspace" && given === undefined ? hooks.workspaces.find((w) => w.working && w.scopes.includes("workspaces:create") && w.isDefault) ?? hooks.workspaces.find((w) => w.working && w.scopes.includes("workspaces:create")) : undefined;
+      const chosen = creator ? { ok: true as const, workspace: { id: creator.id, name: creator.name } } : hooks.resolve(given, write);
       if (!chosen.ok) return { isError: true, content: [{ type: "text", text: chosen.message }] } satisfies CallToolResult;
       const rest = config.inputSchema === undefined ? [a[1]] : [args, a[1]];
       const result = await hooks.run(chosen.workspace.id, async () => (await cb(...rest)) as CallToolResult);

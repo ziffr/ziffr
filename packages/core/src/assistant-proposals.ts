@@ -67,6 +67,11 @@ export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outsi
 /** A kind of change counted against a day's limit. */
 export type AssistantLimit = keyof typeof ASSISTANT_LIMITS;
 
+/** The most invitations by spoken yes into a Workspace in its first 24 hours, when an assistant made it. */
+export const NEW_WORKSPACE_INVITATIONS_MAX = 3;
+/** Why such an invitation is refused. */
+export const NEW_WORKSPACE_INVITATIONS = `A Workspace an assistant made takes ${NEW_WORKSPACE_INVITATIONS_MAX} invitations by spoken yes in its first 24 hours. Wait a day, or invite in Ziffr.`;
+
 /** The limits in force: an Installation Admin may lower some (never switch one off). */
 export async function assistantLimits(): Promise<Record<AssistantLimit, number>> {
   const [invitations, shares, new_addresses] = await Promise.all([sendingLimit("assistantInvitationsPerPerson"), sendingLimit("assistantSharesPerPerson"), sendingLimit("assistantAddressesPerPerson")]);
@@ -258,6 +263,7 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     if (fingerprintOf(id, checked) !== row.fingerprint) throw refuse("changed");
     const taken = await db().rpc("assistant_limit_take", { p_id: row.id, p_uses: handler.uses?.(args, checked.facts) ?? {}, p_max: await assistantLimits() });
     if (taken.error) throw new Error("The day's limits could not be read.");
+    if (taken.data === "new_workspace_invitations") throw refuse("limit", NEW_WORKSPACE_INVITATIONS);
     if (taken.data !== "ok") throw refuse("limit", "That is as many of these as a day allows. Try again tomorrow, or do it in Ziffr.");
     note = handler.notice?.(args, checked.facts);
     if (handler.holdMinutes) {

@@ -1030,6 +1030,19 @@ export const ProposeInvitation = z.object({
   shares: z.array(z.object({ type: z.enum(["metric", "dashboard"]), id: z.number().int().positive() }).strict()).max(10).optional().describe("Up to 10 Metrics or dashboards the person owns, which the invited person will see."),
 }).strict();
 
+/** POST /workspaces and /assistant/proposals/workspace. */
+export const NewWorkspace = z.object({
+  name: z.string().min(1).max(200).describe("The Workspace's name. Links are taken out of it."),
+  organisation: z.string().max(120).optional().describe("Where you administer several Organisations: the one it joins, by id or name."),
+  timeZone: z.string().max(64).describe('The time zone, such as "Europe/Berlin": it decides what day it is and when people are asked.'),
+  weekStart: z.enum(["monday", "sunday"]).optional().describe("Monday unless said otherwise."),
+  yearStartMonth: z.number().int().min(1).max(12).optional().describe("The month the year starts in; January unless said otherwise."),
+  currency: z.string().max(8).optional().describe('A currency code such as "EUR", from the list the Workspace settings offer.'),
+}).strict();
+
+/** POST /workspaces answers this. */
+export const CreatedWorkspace = z.object({ workspaceId: z.string(), name: z.string(), reached: z.boolean().describe("Whether the calling connection reaches it now."), note: z.string() });
+
 /** What a proposal answers: the words to read back and the confirm id. */
 export const AssistantProposal = z.object({ id: z.string(), readBack: z.string(), facts: z.unknown(), expiresAt: z.string() });
 
