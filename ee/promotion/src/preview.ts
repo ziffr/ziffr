@@ -45,6 +45,8 @@ export type PromotionPreview = {
   parts: PreviewPart[];
   /** Same kind and name, not paired yet. A person confirms one (confirmPair); Ziffr never pairs on its own. */
   proposedPairs: { kind: PromotionKind; sourceId: string; targetId: string; name: string }[];
+  /** Parts of the target that are paired with none, to pick another pair from. */
+  unpaired: { kind: PromotionKind; targetId: string; name: string }[];
   /** Promoted before, now gone or archived in the source. Nothing is ticked. */
   noLongerInSource: { kind: PromotionKind; targetId: string; name: string }[];
   /** Parts the person may not see, on each side. */
@@ -215,6 +217,7 @@ export async function comparison(actor: Actor, input: { targetWorkspaceId: strin
     source: { id: ends.source.workspaceId, name: ends.names.source },
     target: { id: ends.target.workspaceId, name: ends.names.target },
     parts, proposedPairs, noLongerInSource, settings,
+    unpaired: free.map((t) => ({ kind: t.kind, targetId: t.id, name: t.name })),
     hidden: { source: hidden(source), target: hidden(target) },
     token: fingerprint(source, target, bases, [settings, parts.map((p) => [p.breaking, p.refusals, p.warnings, p.takingSource])]),
   };
