@@ -60,7 +60,7 @@ Ziffr remembers which part in one Workspace is which in the other, so a renamed 
 4. If a new part is made and there is a choice, pick its owner under **Owner of the new parts**.
 5. Choose **Apply**. Either everything is applied or nothing is. If either Workspace changed since you compared, Ziffr asks you to look again.
 
-The result lists what was made and updated, and under **Still to do there** what needs a person, such as naming who submits or connecting a chat app.
+The result lists what was made and updated, and what still needs a person, such as naming who submits or connecting a chat app.
 
 Removing something does not travel. A part that was promoted before and is now gone or archived in the source is listed under **No longer in this Workspace**; you can tick a Metric there to archive it in the other one. Nothing is ticked for you.
 
