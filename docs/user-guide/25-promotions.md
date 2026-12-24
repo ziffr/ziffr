@@ -34,7 +34,9 @@ A new part belongs to the person you choose as its owner and is shared with nobo
 
 ## Compare first
 
-Open the Workspace that has the changes and go to **Settings**, then **Promotions**. Choose the other Workspace under **Promote into**. Ziffr compares the two and writes nothing.
+Open the Workspace that has the changes and go to **Settings**, then **Promotions**. Choose the other Workspace under **Promote into**; where there is only one, it is already chosen. Ziffr compares the two and writes nothing.
+
+You can also start from a part: **Promote…** on a Metric, a Dashboard, a Deck or a Workflow opens the same page with that part ticked.
 
 Each part is listed with what it is:
 
@@ -56,9 +58,9 @@ Ziffr remembers which part in one Workspace is which in the other, so a renamed 
 
 1. Tick what to bring over. What a part needs is ticked with it, and the line under it says what needs it.
 2. Where something was changed only in the other Workspace, it stays as it is there. Tick **Also replace what was changed** to take yours instead. You choose this for a whole part, not field by field.
-3. A change that can break numbers, for example a change of unit on a Metric that has values, needs a tick of its own. So does a change that lets more people see something.
+3. A change that can break numbers, for example a change of unit on a Metric that has values, needs a tick of its own (**Change it anyway**). Where a change would let more people see something, Ziffr asks for a tick after you choose **Apply**; then choose **Apply** again.
 4. If a new part is made and there is a choice, pick its owner under **Owner of the new parts**.
-5. Choose **Apply**. Either everything is applied or nothing is. If either Workspace changed since you compared, Ziffr asks you to look again.
+5. Choose **Apply to** (the other Workspace's name). Either everything is applied or nothing is. If either Workspace changed since you compared, Ziffr asks you to look again.
 
 The result lists what was made and updated, and what still needs a person, such as naming who submits or connecting a chat app.
 
@@ -66,7 +68,7 @@ Removing something does not travel. A part that was promoted before and is now g
 
 ## History and undo
 
-**History** on the same page lists the Promotions from and into this Workspace. In the Workspace that received one, choose **Undo**, then **Undo this Promotion**. The last 20 Promotions into a Workspace can be undone.
+**History** on the same page lists the Promotions from and into this Workspace, with the name and kind of each part. Parts that are gone or hidden from you are only counted. In the Workspace that received one, choose **Undo**, then **Undo this Promotion**. The last 20 Promotions into a Workspace can be undone.
 
 Undo puts the definitions back as they were. A new Metric that has values by then is archived, not deleted, and anything changed since the Promotion is left alone.
 

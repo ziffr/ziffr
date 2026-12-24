@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { isActionError, shown } from "@/lib/action-error";
 import { undoAction, type NeedsConfirm } from "./actions";
+import { KIND_WORDS } from "./words";
 
 /** One Promotion with its Undo: asked twice, and ticked where more people would see something. */
 function Row({ record }: { record: PromotionRecord }) {
@@ -21,7 +22,7 @@ function Row({ record }: { record: PromotionRecord }) {
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   const [left, setLeft] = useState<{ skipped: string[]; archived: string[] } | null>(null);
   // A part Undo took away has no name here any more, so it is counted with the hidden ones and neither is claimed.
-  const named = record.parts.flatMap((p) => (p.name === null ? [] : [p.name]));
+  const named = record.parts.flatMap((p) => (p.name === null ? [] : [`${p.name} (${KIND_WORDS[p.kind]})`]));
   const rest = record.parts.length - named.length;
   const names = rest ? [...named, `${rest} ${rest === 1 ? "part that is" : "parts that are"} gone or hidden from you`] : named;
 

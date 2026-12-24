@@ -7,6 +7,12 @@ export const KIND_HEADINGS: Record<PromotionKind, string> = {
   deck: "Decks", template: "Templates", theme: "Themes", view_design: "View Designs", analysis: "Analyses",
 };
 
+/** One part's kind, beside its name. */
+export const KIND_WORDS: Record<PromotionKind, string> = {
+  metric: "Metric", tag: "Tag", hierarchy: "Hierarchy", workflow: "Workflow", dashboard: "Dashboard",
+  deck: "Deck", template: "Template", theme: "Theme", view_design: "View Design", analysis: "Analysis",
+};
+
 /** What a status says. */
 export const STATUS_WORDS: Record<PromotionStatus, string> = {
   new: "New", changed: "Changed", same: "Same", changed_in_both: "Changed in both", refused: "Cannot be promoted",
