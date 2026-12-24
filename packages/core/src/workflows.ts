@@ -46,7 +46,7 @@ const day = (v: unknown) => {
 
 /** Steps as they may be stored: known types, sane numbers, approvers who are members, at most one check, approval and
  * publish, and publishing last. */
-async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false, workflowId: number | null = null): Promise<WorkflowConfig> {
+export async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false, workflowId: number | null = null): Promise<WorkflowConfig> {
   const { data: people } = await db().from("memberships").select("user_id, role").eq("workspace_id", actor.workspaceId);
   const ids = new Set((people ?? []).map((p) => p.user_id as string));
   const roles = new Map((people ?? []).map((p) => [p.user_id as string, p.role as string]));
@@ -391,7 +391,7 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
 
 /** A Hierarchy cell takes no Workflow whose named Approvers cannot see it: the Approval task would show them its value
  * (spec 0131). Asked when the Workflow is attached and when it is saved; every send checks again (workflow-engine). */
-async function refuseUnseeingApprovers(ws: string, metricIds: number[], config: WorkflowConfig | undefined) {
+export async function refuseUnseeingApprovers(ws: string, metricIds: number[], config: WorkflowConfig | undefined) {
   const approvers = config?.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve")?.approvers ?? [];
   if (!approvers.length || !metricIds.length) return;
   const cells = [...(await cellsAmong(ws, metricIds))];

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Pin, PinOff, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Pin, PinOff, Rocket, Send, Trash2 } from "lucide-react";
 import { createDashboardNamed } from "@/app/canvas-actions";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { told } from "@/lib/action-toast";
@@ -50,6 +50,8 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   /** `totals` are the Totals that count it from now on and that they may change: archiving asks up to when. */
   archive: { allowed: boolean; archived: boolean; totals?: CountingTotal[] };
   canDelete: boolean;
+  /** Where Promote leads, for an Owner with another Workspace to promote to. */
+  promote?: string | null;
 };
 
 /** The Analysis Canvas with this Metric on it as the one to explain (the canvas checks that the person sees it). */
@@ -85,7 +87,9 @@ export function MetricToolbar(p: MetricToolbarProps) {
     setPinning(false);
   }
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
+  const promote = p.promote;
   const menu: MenuEntry[] = [
+    ...(promote ? [{ label: "Promote…", icon: <Rocket aria-hidden />, onSelect: () => router.push(promote) }] : []),
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
     // On a computer Analyze is a button of its own; the menu has it for the phone only.
     ...(phone && !hides("/analyze") ? [{ label: "Analyze", icon: <ChartColumn aria-hidden />, onSelect: () => router.push(ANALYZE_HREF(p.metric.slug)) }] : []),

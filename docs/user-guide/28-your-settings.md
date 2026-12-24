@@ -366,7 +366,8 @@ A clear value ("I sold 3 coffees today") is recorded at once and read back; you 
 | Read your questions and tasks, Answer questions and tasks for you | List, reply, close what you asked, mark Tasks done; confirm your Self-check with Submit values |
 | Build workflows | Make, change and delete your own Workflows (not who approves or is told) |
 | Manage alerts | Manage your Alerts |
-| Propose sharing a dashboard of yours | Prepare a share you confirm on the Schedule (needs Read dashboards) |
+| Propose sharing a dashboard or Metrics of yours | Prepare a share of a dashboard or up to 10 Metrics, which you confirm on the Schedule (needs Read dashboards) |
+| Prepare Promotions | Compare two Workspaces you own in the same Organisation and give you the page to apply it; never applies or undoes one (needs Read metrics, dashboards and decks in both) |
 
 #### What the assistant cannot do
 

@@ -22,7 +22,7 @@ The chapters are in four parts, one per thing a reader wants to do (spec 0137), 
 | Start here | 01 to 08: what Ziffr is, getting started, [How do I …](03-how-do-i.md) and the ideas behind it |
 | Numbers | 09 to 16: giving and managing numbers, Workflows, Actions, Hierarchies, Offered Metrics |
 | Present and understand | 17 to 22: Dashboards, Findings, Analyses, Decks, Release Lists, questions |
-| Run your Workspace | 23 to 31: Starter Kits, settings, members, Connections, moving, how numbers are kept |
+| Run your Workspace | 23 to 32: Starter Kits, settings, members, Connections, moving, how numbers are kept, Promotions |
 
 A new task also gets a row in `03-how-do-i.md`. The docs site puts these chapters into its **Start here** and **User guide** sets (`apps/docs/scripts/sync.mjs`); guides for other readers are in [`docs/guides`](../guides/).
 

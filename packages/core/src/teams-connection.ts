@@ -59,7 +59,7 @@ export async function startTeamsConnect(actor: Actor): Promise<{ code: string; m
   mayManage(actor);
   const app = await teamsAppNow();
   if (!app) throw new Forbidden("Microsoft Teams is not set up here.");
-  await assertMayLeave(actor.workspaceId, "teams");
+  await assertMayLeave(actor.workspaceId, "teams", { setup: true });
   const bytes = randomBytes(10);
   let bits = 0, value = 0, code = "";
   for (const b of bytes) {
@@ -95,7 +95,7 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
   const workspaceId = c.workspace_id as string;
   const personId = c.person_id as string;
   if (Date.now() - new Date(c.created_at as string).getTime() > TEAMS_CODE_MINUTES * 60_000) return refused(workspaceId);
-  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams")) || (await trialEnded(workspaceId)) || (await personBlockedIn(personId, workspaceId))) return refused(workspaceId);
+  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams", { recipientId: personId })) || (await trialEnded(workspaceId)) || (await personBlockedIn(personId, workspaceId))) return refused(workspaceId);
   const member = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (member.error) throw new Error("The membership could not be read.");
   const role = member.data?.role;

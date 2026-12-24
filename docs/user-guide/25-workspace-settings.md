@@ -74,6 +74,23 @@ The Stage shows as a small mark at the top of every page, in the Workspace switc
 | Workspace Export | It carries the Stage as a label; an import applies it where the new Workspace's Plan has Promotion |
 | Demo | The demo has no Stages |
 
+### Hold what goes out
+
+While you build or test, you can keep a Workspace from sending anything to people. An Owner turns on **Hold what goes out** on **General**; Ziffr suggests it when the Stage is Build or Test. It is part of **Promotion** (the Business plan and the trial; always there on a self-hosted Ziffr). Turning it off, and removing made-up numbers, always works.
+
+While it is on:
+
+- Messages by email, Slack, Teams, Telegram and WhatsApp wait in the Outbox unless the person who would receive them is a **tester**. An Owner picks the testers among the Members.
+- Webhooks (and with them the automations that listen to them), Release Lists, chat Round-ups, Offered Metrics to other Workspaces, View Links, calendar and spreadsheet links of people who are not testers, scheduled exports and import links are all kept back. Offers already made show nothing to the other Workspace meanwhile and serve again when you turn it off; until then you cannot make a new Offer or widen one.
+- Nobody new gets in: an invitation cannot be accepted and a request to join cannot be approved.
+- Ziffr's own account emails, billing and your Members' own reading of the Workspace are not affected.
+
+Turning it off asks you to confirm and lists what would now be sent or opened again. **Nothing that was held is sent afterwards.**
+
+You can fill chosen Metrics with **made-up numbers** for past periods that have no value. A Metric with such numbers says so on its page, and **Remove made-up numbers** takes them out again, also while the hold is off or your plan no longer has Promotion. A made-up number that somebody changes is an ordinary value from then on and stays; undoing the change marks it as made up again. A Workspace Export leaves them out, and an import of a held Workspace starts held.
+
+Metrics in a held Workspace do not count toward your plan's Metric limit, as long as there are no more of them than your plan allows.
+
 ### About your business
 
 This is the **Workspace Profile**: what kind of business you are, so Ziffr can suggest fitting Metrics and Starter Kits.
@@ -411,6 +428,7 @@ The fields open within half a minute, or at once when you close **Record a value
 - **Ask Ziffr with your own key**: included or not.
 - **Metrics in this Workspace**, archived ones not counted: a bar such as "38 of 50 Metrics" with a limit, a booked change ("Changes to Team on 1 December 2026", or "Changes to yearly payment on …" / "Changes to Team, paid monthly, on …"), "7 of 25 in the trial" and what Free holds afterwards. If a payment failed while an end is booked later, one line names both days.
 - **Download your values**: the Metrics you see as CSV (UTF-8, with `period_end`, `condensed_from` and `state` **final** or **not approved yet**; for a trial's Owner next to **Try it**). The warning before an unused Workspace is deleted links here.
+- **Promotions**, on the Business plan and in the trial: you can try a change in one Workspace and then bring it into another ([Promotions](32-promotions.md)). On Free, Founder and Team the card says they are included in the Business plan.
 
 **Over the limit,** you have 14 days with room for 10 % more new Metrics; values keep arriving. Owners and Admins see a line above every page, and Owners are emailed at start and end. This happens at most once in 90 days; after that new Metrics, and bringing back an archived one, wait at once, and the page says from which day the next 14 days are possible. Archiving always works. From 90 % on, **New metric** shows how many you hold ("48 of 50 Metrics"), and says so before you fill in the form if new ones wait.
 

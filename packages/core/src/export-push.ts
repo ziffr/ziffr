@@ -4,6 +4,7 @@
 // SECURITY: a push sends only what openExportRunFile hands out, so visibility, expiry and the Workspace are judged again
 // right before every file, and the Installation's switch is read again too. The job is nobody: no person's rights are used.
 // Nothing about the destination, the storage's answer or an address is logged or mailed.
+import { holdsBack } from "./held-sending";
 import { db } from "./db";
 import { openExportTarget, PUSH_PROBLEM_WORDS } from "./export-destinations";
 import { openExportRunFile } from "./export-runs";
@@ -32,10 +33,12 @@ export const pushFolder = (prefix: string, run: { createdAt: string; number: num
 type Run = { id: string; workspace_id: string; export_id: string; number: number; created_at: string; files: { name: string }[] | null };
 /** `stopped`: nothing was wrong with the storage (destination changed, files withdrawn, this call's time used up); try
  * again later. `off`: the Installation has switched sending off. */
-type Outcome = "pushed" | "stopped" | "off" | S3Problem | SftpProblem;
+type Outcome = "pushed" | "stopped" | "off" | "held" | S3Problem | SftpProblem;
 
 /** Sends the files of one run to its S3-compatible storage or SFTP server, none of them past `until`. */
 async function send(run: Run, until: number): Promise<Outcome> {
+  // A Workspace that holds what goes out sends no run to storage, and never sends it later (spec 0136).
+  if (await holdsBack(run.workspace_id, "webhook")) return "held";
   let target = await openExportTarget(run.workspace_id, run.export_id);
   if (!target) return "stopped";
   const version = target.updatedAt;
@@ -86,7 +89,9 @@ export async function pushExportRuns(now = new Date(), until = Date.now() + 240_
       console.error("An Export Run could not be pushed:", run.id, e instanceof Error ? e.name : "unknown");
     }
     const released = { push_claim: null, push_claimed_until: null };
-    const set = outcome === "pushed"
+    const set = outcome === "held"
+      ? { ...released, push_state: "cancelled", push_problem: null }
+      : outcome === "pushed"
       ? { ...released, push_state: "pushed", pushed_at: new Date().toISOString(), push_problem: null }
       // A changed host key stops the push: nothing is tried again, and the Owners are told.
       : { ...released, ...(outcome === "sftp_host_key" ? { push_state: "failed" } : {}), push_next_at: new Date(now.getTime() + pushWaitMs(claim.attempts)).toISOString(), ...(outcome === "stopped" ? {} : { push_problem: outcome }) };

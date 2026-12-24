@@ -75,7 +75,7 @@ const sets = [
   { label: "User guide", items: [
     { label: "Numbers", items: between(9, 16) },
     { label: "Present and understand", items: [...between(17, 22), ...guide("reading-a-takeaway")] },
-    { label: "Run your Workspace", items: between(23, 31) },
+    { label: "Run your Workspace", items: between(23, 32) },
     ...between(90, 90),
   ] },
   { label: "Integration guide", items: [

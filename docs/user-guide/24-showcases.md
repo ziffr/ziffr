@@ -17,7 +17,7 @@ A Showcase Installation has no password and sends no mail. You sign in with a on
 
 If you are signed in to the Installation with your own account and hold a role in the Partner, the screen opens without a link.
 
-You see the page headed "Showcases of" your Partner, with how many Showcases you use. It stays open for eight hours; **Sign out** ends it at once. It can do what your Key can do, nothing more.
+You see the page headed "Showcases of" your Partner, with how many Showcases you use. It stays open for eight hours; **Sign out** ends it at once. It can do what your Key can do, nothing more: it makes no Key, manages no people and lists neither (the Showcase command does that).
 
 ## Give a prospect an Access Word
 

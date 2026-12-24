@@ -130,6 +130,8 @@ If a Metric is not shared with you, its address says "not found", the same as fo
 
 The round **i** beside the name (**About** and the name) opens a panel with **How it is defined** and plain sentences: how often it is counted, what a second value does, who sends it and when it is asked for, who sees it, unit and decimals, target, your Alerts and Workflow, or "No target, Alert or Workflow yet" with **Add a target**. Right after you make a Metric it opens by itself as **What you set up**. Who is asked is told to the Metric's owner only.
 
+A Metric whose values were partly made up, to try a Workspace out while it [holds what goes out](25-workspace-settings.md#hold-what-goes-out), says so above its figures. These numbers are not real, and an Owner can remove them under **Settings > Workspace**.
+
 ### The buttons at the top
 
 A Metric's page has one main button, **Record a value** for whoever submits the Metric, then **Pin to Home**, **Analyze**, **Edit** for those who may change the Metric, **Share** for its owner, and the rest in the **⋯** menu. On a phone, **Edit**, **Analyze** and **Pin to Home** are in **⋯** too. On a phone, **Record a value** is a wide button at the foot of the screen, above the tab bar, and stays there while you scroll.

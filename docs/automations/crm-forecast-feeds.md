@@ -27,25 +27,28 @@ A **Feed figure** is a short text that tells the template what a Metric takes. Y
 
 | Figure text | What is added up |
 |---|---|
+| `closed-qtd` | Closed this quarter: deals won since the quarter began, up to the end of the period. A week spanning two quarters counts for the one it starts in. |
 | `closed` | Deals won within the Metric's own period. |
-| `pipeline` | Open deals as they stand now, including those in Commit. Won deals are not in it. |
-| `commit` (HubSpot, Salesforce) | `closed` for the period, plus the open deals in the forecast category **Commit**. |
-| `best-case` (HubSpot), `bestcase` (Salesforce) | `closed` for the period, plus the open deals in **Commit**, **Best case** and **Most likely**. |
+| `pipeline-qtd` | Pipeline value: open deals that can still close this quarter, those in Commit included. |
+| `pipeline` | All open deals as they stand now, whatever their close date. |
+| `commit-qtd` (HubSpot, Salesforce) | `closed-qtd` plus the open deals in the forecast category **Commit** closing by the quarter's end. |
+| `best-case-qtd` (HubSpot), `bestcase-qtd` (Salesforce) | `closed-qtd` plus the open deals in **Commit**, **Best case** and **Most likely** closing by the quarter's end. |
+| `commit`, `best-case` (Salesforce `bestcase`) | Deals won in the Metric's own period, plus **all** open deals of those categories. |
 
-Watch the spelling: HubSpot takes `best-case`, Salesforce takes `bestcase`. Pipedrive and Zoho CRM offer `closed` and `pipeline` only. Attio has its own names and definitions.
+Won deals are not in either pipeline figure. Watch the spelling: HubSpot takes `best-case`, Salesforce takes `bestcase`. Pipedrive and Zoho CRM offer the `closed` and `pipeline` figures only. Attio has its own names and definitions.
 
-**A weekly Metric gets that week's wins**, not the quarter so far. The Starter Kit's weekly "Closed this quarter" is described as the total since the quarter began, so `closed` and `commit` do not match it: put them on a Metric whose period is the span you want (a quarterly Metric gets the quarter's total once the quarter has ended).
+**Which to take.** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack, use `-qtd`; the Pack's weekly Metrics take it. For a Metric counting each period by itself, leave it off (`closed` on a quarterly Metric gives the quarter's total once the quarter has ended). The older settings (`closedMetric` and so on) count closed, pipeline, commit and best case quarter to date for a weekly Metric. With `-qtd`, open deals are those with a close date no later than the quarter's end, as the Pack's definitions say; later ones are left out. An open deal without a close date is left out of the `-qtd` figures, and the run's report says how many.
 
 In the Starter Kit, **Commit** is the call each salesperson makes. A figure from the CRM replaces that call with what the deals' forecast categories say, so ask for it only if that is how your team calls its quarter. The team's figures in the Starter Kit are [Totals](../user-guide/12-managing-metrics.md#adding-up-metrics-a-total), which take no values: give figures to the salespeople's Metrics only. The calculated Metrics need nothing.
 
 ## Each salesperson's own figures
 
-Name the person in the figure: `closed:owner=1234567` (their CRM user id). The first run lists the ids that have deals in its output, which is how you find one.
+Name the person in the figure: `closed-qtd:owner=1234567` (their CRM user id). The first run lists the ids that have deals in its output, which is how you find one.
 
 - A figure with `owner=` can be typed only by an **Owner or Admin**, because a Feed Key sees every person's data. A Metric Editor asks one of them.
-- A figure for the whole team, such as `closed`, can be set by the Metric's owner or an Editor.
+- A figure for the whole team, such as `closed-qtd`, can be set by the Metric's owner or an Editor.
 - If your team figure is a Total of the salespeople's Metrics, give the team Metric no figure. The Total then counts only salespeople who have Metrics; the run's output lists the ids of other deal owners.
-- A team Metric with the figure `closed` adds up **all** deals.
+- A team Metric with the figure `closed-qtd` adds up **all** deals.
 - One Feed fills at most 100 Metrics with these templates (with four figures each: the team and 24 salespeople). For more, import the template again with a second Feed.
 
 **The older way still works.** The node **Owners** in n8n holds a table, empty as shipped, that maps a CRM owner to that person's Metrics by slug. A Metric without a figure is looked up there, and in the older settings (`closedMetric`, `pipelineMetric` and so on):
@@ -67,7 +70,7 @@ A Metric's slug is shown on its page under **Settings** as **Name in Feeds and t
 - **Won deals** can be asked for any ended period, so they are exact however late the run is.
 - **The pipeline** cannot be read for the past: a CRM only says what it is now. In the first two days after a period ended (the setting `closingDays`) today's figure is filed as usual. Later it is still filed, so the period is not left empty, and the run's report in n8n says it was late.
 - **Value Notes for late figures** depend on the Feed. One you make with **New Feed** updates as State and saves no notes. A Feed made for you by a Starter Kit set-up or by **Fill from n8n** saves a note such as "Approximate: filed 4 days late, read as it stood on 17 Dec" on the period's page.
-- Open deals dated before the quarter are in the pipeline when they are open now. A deal without a close date counts in no closed figure.
+- Open deals dated before the quarter are in the pipeline when open now. A deal without a close date counts in no closed figure.
 
 ## No value is not 0
 

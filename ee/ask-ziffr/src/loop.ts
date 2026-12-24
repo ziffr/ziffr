@@ -13,8 +13,9 @@ import { composeAnswer, foundSoFar, parsePlan, uncheckedLine, type Writer } from
 import { checkDialogText, neutraliseBraces, type MarkerWriter } from "./markers";
 import { languageOf } from "@ziffr/core/chat-router";
 import type { ProposalSummary } from "@ziffr/core/chat-proposal-summary";
+import { hierarchyAnswer, readForAsker, visibleStarts } from "./hierarchy-answer";
 import { propose, proposalLine, type ProposalSource, type ProposeEnv } from "./propose";
-import { CAPS, newFacts, OutOfTime, PROPOSE_DEFS, PROPOSE_TOOLS, TOOL_DEFS, type RunTool } from "./tools";
+import { CAPS, newFacts, OutOfTime, PROPOSE_DEFS, PROPOSE_TOOLS, TOOL_DEFS, type Facts, type RunTool } from "./tools";
 
 /** Said to a second question while the first of the same person is still being answered. */
 export const BUSY_WORDS = "One moment, I am still answering your last question.";
@@ -28,7 +29,9 @@ const SYSTEM = [
   // The real chat commands (packages/core chat-router.ts), so the model never denies one.
   "The asker writes to you in a chat app. There Ziffr itself understands these messages: help; my metrics (the Metrics they see); how are we doing; my week; a Metric's name with a month; why a Metric changed; a Metric's name followed by a number (records it, for someone who sends that Metric); undo (takes back the last value they sent from that chat, also the Undo button; not in WhatsApp); stop (stops the messages). Never say Ziffr cannot undo or stop. When you cannot do what was asked, end with the exact message to send, such as: To take back your last value, send undo. To record, say: send the Metric's name followed by the number, without writing a number or angle brackets yourself.",
   "Never invent or compute a number, and never state a cause. If something is missing, say it is missing.",
-  "To answer a question about a value, call get_metric once, first, with the Metric's name in lower case as its slug (revenue, orders); only if that is not found call find once; do not call list_metrics. Then answer, in the next step; a marker uses the slug exactly as the tools returned it, never the display name.",
+  "A Hierarchy is items one below another, such as a sales organisation by region and country. For any question about a region, country, team, branch or another such item, about 'our' figures by region, a total at the top, who has not delivered or is missing, how an item changed against the period before, or which is biggest: call list_hierarchies, then get_hierarchy_item (never find, get_metric or period_status). The asker's view may start below the top: answer from where it starts and say so. get_hierarchy_item also returns `missing` (who has not delivered), `changes` (against the period before) and `highest`: show their refs. An item the tools do not give you is one the asker may not see: say only that it is not among what they can see.",
+  "Start with the answer: no preamble such as 'Perfect' or 'Let me'. In German, address the asker with Sie, never du.",
+  "To answer a question about a value of a Metric that is not such an item, call get_metric once, first, with the Metric's name in lower case as its slug (revenue, orders); only if that is not found call find once; do not call list_metrics. Then answer, in the next step; a marker uses the slug exactly as the tools returned it, never the display name.",
   "Finish by writing the answer in plain words, in English, or in German if the asker wrote German, in a few sentences. Every figure goes in as a marker that Ziffr replaces by the value it read in this turn: {{figure:SLUG:YYYY-MM-DD}} (the period start, or latest), {{change:SLUG:YYYY-MM-DD}} (the change against the period before), {{target:SLUG:YYYY-MM-DD}}, and {{takeaway:REF}} for a Takeaway the tools returned (REF as returned). Use only slugs and refs the tools returned in this turn.",
   "Every year, date or period you name goes in as a period marker too, never typed: {{period:YYYY-MM-DD}} (the period start; Ziffr writes it as the Workspace's own label, such as November 2026 or Q4 2026) or {{period:SLUG:YYYY-MM-DD}} for a Metric you read. Write 'revenue in {{period:2026-11-01}}', not 'revenue in 2026'. Month names without a year and words such as 'last month' may be written plainly.",
   "Never type a figure yourself: no digits for values, percentages, money or dates of values, and no number words above ten. A marker for a Metric you did not read is dropped. No links, no images, no mentions. If you have no figure to give, just answer in words. Alternatively you may still call give_answer with the figures to show.",
@@ -114,6 +117,14 @@ export type AskResult = { kind: "answered"; text: string } | { kind: "not_availa
 /** The questions being answered now, by person: one at a time each. (One server process; a second process would allow a second question, which the daily counts still bound.) */
 const running = new Set<string>();
 
+/** The model's opening remarks, which say nothing: taken off the start of a reply. */
+const FILLER = /^\s*(?:(?:perfect|perfekt|great|excellent|super)\b[^.!?\n]*[.!?]|(?:let me|i'll|i will|lassen sie mich|lass mich|ich habe (?:alle|jetzt)|i (?:now )?have (?:all|the)|i can now see|now i can see)\b[^.!?:\n]*[.!?:])\s*/i;
+function withoutFiller(said: string): string {
+  let out = said;
+  for (let i = 0; i < 4 && FILLER.test(out); i++) out = out.replace(FILLER, "");
+  return out.trim() ? out : said;
+}
+
 /** Answers one question; the result is what step 5 sends, or null where the open-question reply should be given. */
 export async function runAsk(deps: LoopDeps, actor: Actor, question: string, app: string, source?: ProposalSource): Promise<AskResult> {
   const opened = await deps.openKey(actor);
@@ -188,6 +199,17 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     const give = uses.find((u) => u.name === "give_answer");
     // A proposal comes first: a model-written reading is never shown together with it (spec 0123).
     const proposed = proposing ? uses.find((u) => PROPOSE_TOOLS.has(u.name)) : undefined;
+    // The model is done. About a Hierarchy, Ziffr writes the answer from the rows read, so it does not depend on how the model
+    // wrote (spec 0131). Where the model read no item, Ziffr reads the one the question (or an earlier one) names, as the asker.
+    if (!proposed && (give || !uses.length)) {
+      const own = await readForAsker(run, facts, budget, question, earlier, lang);
+      if (typeof own === "string") { text = own; break; }
+      const sent = { give: give?.input, text: turn.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n") };
+      const written = await hierarchyAnswer(facts, writer, lang, question, own ? null : sent);
+      if (written) { text = written; break; }
+      const starts = await visibleStarts(run, facts, budget, question, sent.text, lang);
+      if (starts) { text = starts; break; }
+    }
     if (give && !proposed) {
       const plan = parsePlan(give.input);
       text = plan ? await composeAnswer(plan, facts, writer, lang) : uncheckedLine(lang);
@@ -201,7 +223,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
       if (!coveredLanguage(said)) { text = uncheckedLine(lang); break; }
       const names = deps.names ? await deps.names(actor, budget).catch(() => []) : [];
       const w: MarkerWriter = { ...writer, previous: writer.previous ?? (async () => null) };
-      const checked = await checkDialogText(said, { metrics: facts.metrics, takeaways: facts.takeaways }, w, { lang, knownNames: names });
+      const checked = await checkDialogText(withoutFiller(said), { metrics: facts.metrics, takeaways: facts.takeaways, hierarchy: facts.hierarchy }, w, { lang, knownNames: names });
       // Where every sentence failed, the one fixed sentence stands alone.
       text = checked.text || uncheckedLine(lang);
       break;
@@ -247,13 +269,19 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   if (deps.remember && outcome === "answered" && !facts.unknown) {
     // A refused answer (the fixed could-not-check line alone: safe words, no figure) is kept with its question, so "and the month before?" keeps its thread.
     const fixed = text === uncheckedLine("en") || text === uncheckedLine("de");
-    const stored = proposal ? PROPOSAL_REMEMBERED : text && (fixed || !NOT_REMEMBERED.test(text)) ? text : null;
+    const stored = proposal ? PROPOSAL_REMEMBERED : text && (fixed || !NOT_REMEMBERED.test(text)) ? remembered(facts, text) : null;
     const heard = earlier.flatMap((t) => t.metricIds).map(Number);
     // An earlier turn whose Metric ids cannot be read as numbers is not carried on: nothing is stored (fail closed).
     if (stored && heard.every(Number.isInteger)) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...new Set([...facts.metrics.keys(), ...facts.touched])], metricIds: [...new Set(heard)], startedAt: new Date(started) }).catch(() => {});
   }
   if (proposal) return proposal;
   return unread && text ? `${NO_HISTORY_WORDS}\n${text}` : text ?? "";
+}
+
+/** The words that are remembered for an answer. About a Hierarchy, none of the answer's own words are kept (they may carry a figure, the name of a person or of an item below those read): only what was read, as Ziffr labelled it. A turn that only listed items has no Metric to check it by later and is not kept. */
+function remembered(facts: Facts, text: string): string | null {
+  if (facts.hierarchy) return facts.about.size ? `I answered about: ${[...facts.about].join("; ")}.` : null;
+  return facts.listed.size ? null : text;
 }
 
 /** Replies that are no answer: the fixed refusals, never kept as something Ziffr said. */

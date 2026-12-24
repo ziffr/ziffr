@@ -61,6 +61,7 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
       // Stopped by the person before anything was made.
       const { error: e } = await db().from("assistant_proposals").update({ state: "stopped", decided_at: new Date().toISOString() }).eq("id", row.id).eq("state", "confirmed");
       if (e) console.error("Assistant Proposals: a stop could not be written.");
+      await dropLeft(row, handlers);
       continue;
     }
     const stored = await seal(at(row), "result", JSON.stringify(why ? { refusal: why, ran, w: kept?.w } : { a: answer, w: kept?.w })).catch(() => null);
@@ -80,6 +81,17 @@ export type Undone = { outcome: "stopped" | "undone" | "stays" | "pending" | "no
 
 const PENDING = "It is being done right now, so it is not undone yet. Ziffr takes it back as soon as it has run; check again in a moment.";
 
+/** Drops what a stopped one left waiting elsewhere. */
+async function dropLeft(row: Row, handlers: Handlers): Promise<void> {
+  const handler = handlerOf(handlers, row.kind);
+  if (!handler?.drop) return;
+  try {
+    await handler.drop({ personId: row.person_id, workspaceId: row.workspace_id }, await unseal(at(row), "args", row.args));
+  } catch {
+    console.error("Assistant Proposals: what a stopped one left waiting could not be dropped.");
+  }
+}
+
 /** Takes back one that was stopped while it was being run, now that the run is over. */
 export async function undoCancelled(rowId: string, handlers: Handlers = ASSISTANT_PROPOSAL_HANDLERS): Promise<void> {
   const { data, error } = await db().from("assistant_proposals").select("*").eq("id", rowId).single();
@@ -98,6 +110,7 @@ async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promi
     if (stop.error) throw new Error("It could not be stopped. Try again.");
     if (stop.data === "stopped") {
       await log("assistant_proposal.stopped");
+      await dropLeft(row, handlers);
       return { outcome: "stopped", words: "Stopped. Nothing was sent." };
     }
     // Being run right now: the same statement asked the run to take it back.
@@ -195,6 +208,9 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
     if (e) throw new Error("The permissions could not be taken away. Try again.");
   }
   const ids = [...new Set([row.access_key_id, ...(keys ?? []).map((k) => k.id as number)])];
+  // What that connection left waiting for a confirmation in Ziffr goes too (a Share Proposal, which only narrows access).
+  const dropped = await db().from("share_proposals").update({ status: "declined", decided_at: new Date().toISOString() }).eq("proposer_id", actor.personId).in("access_key_id", ids).eq("status", "open");
+  if (dropped.error) console.error("Assistant Proposals: what waited for a confirmation could not be declined.");
   const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "open");
   // Those being run right now, also before they were counted as confirmed.
   const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id");

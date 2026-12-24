@@ -99,14 +99,18 @@ Ziffr sends the mail from its own address with your name, your address as Reply-
 
 ## Share a dashboard
 
-Ask to share a dashboard you own. The assistant prepares a View Link to an email address, or a Share to a Member or Group. Nothing is shared or sent until you confirm it in Ziffr with your own sign-in. Assistants with [MCP Apps](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp) show a preview with **Confirm in Ziffr**.
+Ask to share a dashboard or Metrics you own. The assistant prepares a View Link to an email address (dashboards only), or a Share of a dashboard or up to 10 Metrics to a Member or Group, as Viewer or Editor. Nothing is shared or sent until you confirm it in Ziffr with your own sign-in, unless you gave the connection the permission to act after your yes (see below). Assistants with [MCP Apps](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp) show a preview with **Confirm in Ziffr**.
+
+## Promote set-up
+
+Promoting is yours too (Business plan). `list_promotions`, `preview_promotion` and `propose_promotion` compare two Workspaces of one Organisation that the same connection reaches, and give the page where you apply the [Promotion](../user-guide/32-promotions.md). No tool and no API call applies or undoes one.
 
 ## Acting after a yes
 
 This is not offered yet: the permissions and the Workspace setting stay switched off until the screens open (spec 0134).
 
 1. `propose_invitation` reads back one invitation: a Guest or Member, with up to 10 Metrics or dashboards you own.
-2. `confirm_proposal` takes only its id. An invitation to an outside address waits 5 minutes before it leaves.
+2. `confirm_proposal` takes only its id. An invitation to an outside address waits 5 minutes before it leaves. For sharing, `propose_share` answers `confirm` when the connection has "Share" (and, for an address, "New addresses"): the assistant reads `confirm.readBack` to you first. A Share is then given at once. A View Link (kept numbers, no message, at most 30 days, no Snapshot, no introduction, Finding or note on the dashboard) is held 5 minutes, and does not leave if the dashboard changes meanwhile.
 3. Ziffr emails you at once, and Owners for invitations.
 4. `undo_confirmed` stops or revokes within 24 hours. `list_invitations` shows your own.
 
@@ -123,7 +127,7 @@ Assistants that support MCP Apps also show a Metric, a dashboard and a period's 
 Both servers list the same tools and Starters and one resource (`ziffr://metrics/{slug}`), generated from the code:
 
 <!-- generated:mcp-tools -->
-**88 tools:** `create_metric`, `update_metric`, `set_metric_workflow`, `get_starter`, `propose_invitation`, `confirm_proposal`, `undo_confirmed`, `list_invitations`, `propose_share`, `list_target_series`, `set_target_series`, `list_projections`, `set_projections`, `get_unusual_value_check`, `set_unusual_value_check`, `list_decks`, `get_deck`, `get_deck_file`, `prepare_deck_mail`, `send_prepared_deck_mail`, `list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `delete_workflow`, `list_workflow_templates`, `create_workflow_from_template`, `run_workflow`, `list_analyses`, `run_analysis`, `list_takeaways`, `metric_flow`, `list_heads_ups`, `list_alerts`, `create_alert`, `update_alert`, `delete_alert`, `create_feed`, `rename_feed`, `delete_feed`, `submit_values_table`, `list_snapshots`, `get_snapshot`, `take_snapshot`, `list_actions`, `ask_person`, `reply_to_action`, `set_action_status`, `mark_task_done`, `get_away`, `set_away`, `clear_away`, `self_check`, `submit_value`, `submit_values`, `undo_value`, `list_metrics`, `list_hierarchies`, `get_hierarchy_item`, `list_tags`, `rename_tag`, `merge_tags`, `list_view_links`, `revoke_view_link`, `find`, `get_metric`, `get_thread`, `delete_metric`, `archive_metric`, `restore_metric`, `list_submitters`, `set_submitters`, `list_feeds`, `get_workspace`, `my_schedule`, `period_status`, `list_people`, `list_dashboards`, `get_dashboard`, `list_templates`, `create_dashboard_from_template`, `create_dashboard`, `add_widget`, `update_widget`, `remove_widget`, `update_dashboard`, `add_finding`, `update_finding`.
+**91 tools:** `create_metric`, `update_metric`, `set_metric_workflow`, `get_starter`, `propose_invitation`, `confirm_proposal`, `undo_confirmed`, `list_invitations`, `propose_share`, `list_promotions`, `preview_promotion`, `propose_promotion`, `list_target_series`, `set_target_series`, `list_projections`, `set_projections`, `get_unusual_value_check`, `set_unusual_value_check`, `list_decks`, `get_deck`, `get_deck_file`, `prepare_deck_mail`, `send_prepared_deck_mail`, `list_workflows`, `get_workflow`, `create_workflow`, `update_workflow`, `delete_workflow`, `list_workflow_templates`, `create_workflow_from_template`, `run_workflow`, `list_analyses`, `run_analysis`, `list_takeaways`, `metric_flow`, `list_heads_ups`, `list_alerts`, `create_alert`, `update_alert`, `delete_alert`, `create_feed`, `rename_feed`, `delete_feed`, `submit_values_table`, `list_snapshots`, `get_snapshot`, `take_snapshot`, `list_actions`, `ask_person`, `reply_to_action`, `set_action_status`, `mark_task_done`, `get_away`, `set_away`, `clear_away`, `self_check`, `submit_value`, `submit_values`, `undo_value`, `list_metrics`, `list_hierarchies`, `get_hierarchy_item`, `list_tags`, `rename_tag`, `merge_tags`, `list_view_links`, `revoke_view_link`, `find`, `get_metric`, `get_thread`, `delete_metric`, `archive_metric`, `restore_metric`, `list_submitters`, `set_submitters`, `list_feeds`, `get_workspace`, `my_schedule`, `period_status`, `list_people`, `list_dashboards`, `get_dashboard`, `list_templates`, `create_dashboard_from_template`, `create_dashboard`, `add_widget`, `update_widget`, `remove_widget`, `update_dashboard`, `add_finding`, `update_finding`.
 
 **17 Starters:** `what_can_i_do`, `my_week`, `weekly_review`, `how_did_we_do`, `why_did_it_change`, `will_we_make_it`, `how_is_the_close_going`, `answer_my_open_questions`, `meeting_prep`, `tidy_my_metrics`, `record_values`, `build_dashboard`, `explain_metric`, `start_tracking`, `set_targets`, `alert_me`, `share_numbers`.
 <!-- /generated:mcp-tools -->
@@ -140,6 +144,7 @@ The connection has two more tools when it reaches [several Workspaces](#one-conn
 | `decks:read` / `decks:send` | Read / Send decks | Read decks and their files / prepare and send a mail |
 | `alerts:write` | Manage alerts | Set your own Alerts, never anyone else's |
 | `shares:propose` | Propose sharing | Prepare a share you confirm in Ziffr |
+| `promotions:propose` | Prepare Promotions | Compare two Workspaces you own and give the page to apply it. Needs the three read scopes in both |
 | `actions:read` / `actions:write` | Read / Answer questions and tasks | See your Questions and Tasks / reply, close, mark done |
 | `actions:ask` | Ask questions and tasks of other people | Send one Question or Task to a person you name |
 | `away:write` | Set and clear my Away dates | Your own only |

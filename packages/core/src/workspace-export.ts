@@ -9,6 +9,7 @@
 // rows, so no database or sign-in id is in the file; secrets, keys, Connector links and Webhooks have no record kind, and
 // each record is held to the format's closed schema by the writer. What does not fit the format is left out and said,
 // never cut short; the Audit Log records that it started and how it ended, never what it held.
+import { holdOf } from "./held-sending";
 import { pairLabels } from "./lineage";
 import { currentForecasts } from "./forecast-values";
 import { readParts } from "./total-parts";
@@ -709,7 +710,7 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   };
   const [wsName, yearStart, attainment, clock, groupsAll, rawShares, allMetrics, teamRow, stage] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws), db().from("workspaces").select("font_set").eq("id", ws).maybeSingle(), workspaceStage(actor)]);
   const headerName = fitsLabel(wsName, 80) ?? "Workspace";
-  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set), ...(stage ? { stage } : {}) } });
+  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set), ...(stage ? { stage } : {}), ...((await holdOf(ws)).on ? { holdSending: true } : {}) } });
   if (headerName !== wsName) skip("Workspace", wsName, "Its name is saved in the file as \u201cWorkspace\u201d, as it has line breaks or is too long for the file.");
   const metricLabel = new Map<number, string>();
   const metrics: Plan["metrics"] = [];
@@ -831,7 +832,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   }
   // Values, in the order they were recorded; a Breakdown with each, its labels opened.
   for (let after = 0; ; ) {
-    const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).gt("id", after).order("id").limit(BATCH);
+    const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).eq("made_up", false).gt("id", after).order("id").limit(BATCH);
     if (!data?.length) return;
     after = data[data.length - 1].id as number;
     const rows = await openRows("observations", ws, data);

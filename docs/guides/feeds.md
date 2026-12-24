@@ -221,7 +221,7 @@ You sent a batch and never saw the answer. Did Ziffr take it?
 |---|---|
 | Calls | about 60 a minute per Feed |
 | Values | 10,000 a day per Feed, over all keys; refused ones count. A batch over the limit is refused whole (429) |
-| Batch | 500 values, 4 MB body, one batch at a time per Feed |
+| Batch | 500 values, 4 MB body, one batch at a time per Feed. A Feed that updates as State: up to 20,000 values in at most 2,000 sets (one set is one Metric and period), which also count towards the Feed's values a day (10,000 unless the Installation allows more) |
 | Key | ends within a year; a Feed Key gets 403 outside `/feed`, a person's Access Key gets 403 on `/feed` |
 
 A refused batch is kept under its `Idempotency-Key` for 24 hours and answers the same way, even after you fixed the cause. Use a new key (for example with the date) or wait.
@@ -237,7 +237,7 @@ There are two kinds of answer, and a program should look at both.
 | **401** `unauthorized` | No `Authorization: Bearer zk_…` header, a wrong key, a key that ended or was revoked, or its Feed was deleted. A key in the address (`?key=`) is never read. | Send the key in the header. Make a new key under **Connections → Coming in → Feeds**. |
 | **403** `forbidden` | A person's Access Key on `/feed`, or a Feed Key on any other endpoint. | Use a Feed Key for `/feed`. |
 | **400** `invalid_request`, "not valid JSON" or "Content-Type" | The body is not JSON, or the header is not `Content-Type: application/json`. | Send JSON with that header. |
-| **400**, `items: …` | No `items`, not a list, empty, or too many. | Send 1 to 500 items. |
+| **400**, `items: …` | No `items`, not a list, empty, or too many. | Send 1 to 500 items (State: 1 to 20,000 in at most 2,000 sets), and the rest in another call. |
 | **400**, `items.N.metric` | Not a Metric slug: lower case letters, digits and hyphens, at most 100 (not the name, not capitals or spaces). | Use the slug `GET /api/v1/feed` lists. |
 | **400**, `items.N.value` | Not a number: text such as `"12"` or `"12%"`, `null`, missing, or too big to hold. | Send a JSON number, `12`, with no unit or sign. |
 | **400**, `items.N.period` | Not a day written `YYYY-MM-DD` (`October`, `2026-10-01T00:00:00Z`, `2026-13-45`). | Send the period's first day, or leave it out for the current period. |
@@ -258,6 +258,7 @@ There are two kinds of answer, and a program should look at both.
 | `not_found` | The Feed is not one of the Metric's Submitters, the slug is wrong, the Metric is not of this Workspace, or the Metric's API Source is off (a Feed does not see such a Metric). | Choose the Feed under the Metric's **Who submits** and keep its API Source on; check the slug against `GET /api/v1/feed`. |
 | `period` | Not the first day of one of the Metric's periods (a month's `2026-10-15`), or in the future. | Send the first day of the period. |
 | `duplicate` | The Metric's In-period Aggregation rejects a second value for a period. | Use "overwrite" for Metrics a Feed keeps current, or do not resend a period that has a value (`filled` in `GET /feed`). |
+| `not_replaceable` | A Feed that updates as state sent a changed set for a period that has a value, and the Metric's **How a period's value is made** is not **Last: the newer value replaces the older**. Nothing changed. | Set the Metric to that on its page, or stop sending this Metric from this Feed. |
 | `archived` | The Metric is archived. | Restore it, or stop sending. |
 | `derived` | A Derived Metric is computed, never sent. | Send its inputs. |
 | `period_condensed` | The period was condensed by a Retention. | It takes no more values. |

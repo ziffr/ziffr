@@ -37,7 +37,7 @@ const IN_CORE = core([
   // Naming Submitters for a Hierarchy branch acts as the person in this Workspace: a person blocked there is refused.
   "hierarchy-submitters",
 ]);
-const IN_WORKSPACE = [...IN_CORE, "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
+const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",

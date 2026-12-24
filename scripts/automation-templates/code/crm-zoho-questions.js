@@ -27,12 +27,14 @@ const between = (from, to) => {
   return "(Closing_Date between '" + from + "' and '" + to + "')";
 };
 const asked = new Map();
+// The open deals as they stand now; with `until` only those that close by that day (a quarter-to-date figure).
+const open = (until) => sums + (until ? '(Stage not in (' + quoted([...won, ...lost]) + ')) and ' + between('1900-01-01', until) : 'Stage not in (' + quoted([...won, ...lost]) + ')') + ' group by ' + group;
 for (const j of picked.jobs) {
   if (j.figure.kind === 'range') asked.set('won|' + j.from + '|' + j.to, sums + '(Stage in (' + quoted(won) + ')) and ' + between(j.from, j.to) + ' group by ' + group);
-  // Open pipeline is what is open now, whatever its closing day: a snapshot, filed late with a Value Note.
-  else asked.set('open', sums + 'Stage not in (' + quoted([...won, ...lost]) + ') group by ' + group);
+  // Open pipeline is what is open now: a snapshot, filed late with a Value Note.
+  else asked.set(j.until ? 'open|' + j.until : 'open', open(j.until));
 }
 // A quarter or month without a won deal is a true 0 only when the login sees deals at all, so the open deals are always read alongside (one cheap question).
-if (asked.size > 0 && !asked.has('open')) asked.set('open', sums + 'Stage not in (' + quoted([...won, ...lost]) + ') group by ' + group);
+if (asked.size > 0 && !asked.has('open')) asked.set('open', open());
 if (asked.size === 0) return [{ json: { idle: true, key: 'idle', query: sums + between(picked.today, picked.today) + ' group by ' + group } }];
 return [...asked].map(([key, query]) => ({ json: { key, query } }));

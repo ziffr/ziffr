@@ -297,6 +297,7 @@ In a Trial Workspace at most two keys work at a time, none past the trial's last
 | **Send decks** | Prepare a deck mail to one address for you to send, or send only to an address you approved. Needs **Read decks**. Never ticked for you; not for Guests. See [Sending a deck by mail](20-decks-and-themes.md#sending-a-deck-by-mail). |
 | **Manage alerts** | Make, change and remove your own Alerts. Needs **Read metrics**. |
 | **Propose sharing** | Propose a share you confirm in your Actions. Needs **Read dashboards**. |
+| **Prepare Promotions** | Compare two Workspaces you own in the same Organisation and give you the page where you apply the [Promotion](32-promotions.md); never applies or undoes one. Needs **Read metrics**, **Read dashboards** and **Read decks**, in both Workspaces. |
 | **Read questions and tasks** | List Questions and Tasks waiting for you or asked by you |
 | **Ask questions and tasks** | Send a question or task about a Metric you see to someone who can see it. Assistants' and programs' asks have lower daily limits. |
 | **Answer questions and tasks** | Reply, close or reopen your own, mark your Tasks done |

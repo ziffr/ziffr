@@ -112,6 +112,9 @@ describe("the list of what is missing", () => {
     await giveItemAccess(owner, { itemId: items.get("DACH"), personId: guest.personId });
     const [austria] = (await list(guest, "DACH"))!.cells;
     expect([austria.who, austria.canRemind]).toEqual([["Someone"], false]);
+    // The role is read fresh, not taken from the actor.
+    const [stale] = (await list({ ...guest, role: "member" }, "DACH"))!.cells;
+    expect([stale.who, stale.canRemind]).toEqual([["Someone"], false]);
   });
 
   it("refuses Remind in the demo", async () => {

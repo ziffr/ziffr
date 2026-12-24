@@ -147,7 +147,7 @@ A value due leaves the list as soon as the value is in. While a colleague is Awa
 
 ## Share Proposals: sharing an assistant prepared
 
-When you ask a connected assistant to share numbers, it only prepares the sharing. Nothing is shared or sent until you confirm.
+When you ask a connected assistant to share numbers, it only prepares the sharing. A proposal says which of your dashboards, or which of your Metrics (up to 10), to whom and how: a View Link to an email address (dashboards only, with end day and message), or a Share to a person or Group as Viewer (they look) or Editor (they may also change; never for a Guest). Nothing is shared or sent until you confirm.
 
 For example, a proposal reads "Share "Finance" with Ben in Ziffr, to look at?".
 
@@ -157,7 +157,9 @@ For example, a proposal reads "Share "Finance" with Ben in Ziffr, to look at?".
 
 After **Confirm** of a Share, the page says "Shared. They can look at the dashboard in Ziffr now." After **Confirm** of a View Link, Ziffr emails the link and message to the address. If the email cannot be sent, the page gives you the link to send yourself. After **Decline** it says "Declined. Nothing was shared or sent."
 
-A proposal lasts 7 days, and you can have 10 waiting. Only you can confirm, and Ziffr checks again that you may share the dashboard. Metrics [deleted](12-managing-metrics.md#deleting-a-metric) since a Snapshot are listed as **Left out of the link**. Owners and Admins see proposals in the Audit Log.
+A proposal lasts 7 days, and you can have 10 waiting. Nobody else in the Workspace can confirm it, and Ziffr checks again that the dashboard and Metrics are yours and that you may share them. Metrics [deleted](12-managing-metrics.md#deleting-a-metric) since a Snapshot are listed as **Left out of the link**. Owners and Admins see proposed, confirmed and declined in the Audit Log, with the assistant's name.
+
+An assistant cannot confirm either, unless you gave it the permission to act after your yes (not offered yet). Such an assistant reads the whole change back to you and carries it out only when it reports your yes: a Share at once, a View Link 5 minutes later, so you can still stop it. It can only do that for a View Link that keeps the numbers as they are, has no message and works at most 30 days, and only when the dashboard would show no written text that was not read out (such as an introduction, a widget title, a Finding, a note or a View Design) and it is not a Snapshot. Anything else you confirm yourself in Ziffr. If what was read out changes during the 5 minutes, the email does not leave. You can undo what it did; an email already sent cannot be taken back.
 
 ## Answering by email or Slack
 
