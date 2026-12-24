@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/keys/**, apps/web/src/app/settings/feeds/**, apps/web/src/app/settings/webhooks/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/usage/**, apps/web/src/app/settings/tags/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/team/**, apps/web/src/app/content/**, apps/web/src/app/connectors/**, apps/web/src/app/try/**, apps/web/src/app/sources/**, apps/web/src/app/audit/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts, apps/web/src/app/inbox/** -->
+<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/keys/**, apps/web/src/app/settings/feeds/**, apps/web/src/app/settings/webhooks/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/usage/**, apps/web/src/app/settings/tags/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/promotions/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/team/**, apps/web/src/app/content/**, apps/web/src/app/connectors/**, apps/web/src/app/try/**, apps/web/src/app/sources/**, apps/web/src/app/audit/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts, apps/web/src/app/inbox/** -->
 <!-- covers: packages/core/src/workspace-*.ts, packages/core/src/tokens.ts, packages/core/src/invitations.ts, packages/core/src/feeds.ts; terms: Workspace, Access Key, Feed, Connection -->
 # Workspace settings
 
@@ -448,6 +448,22 @@ The demo's sidebar has the same user menu at the bottom as any Workspace: **My s
 
 In the demo nobody changes these settings, also where visitors may change the rest of it (they would change what every visitor sees): the page shows them without the controls and says "The demo can't be changed." The demo has no Workspace time: its date is the pretend date on the Workflows page. Its year starts in January, it writes numbers as 1,234.5, and it computes Attainment by ratio.
 
+## Promotions
+
+An Owner of two Workspaces in the same Organisation can carry definitions from one into the other: Metrics, Tags, Hierarchies, Workflows, Dashboards, Decks and more. Values are never copied. This is **Promotion**, part of the Business plan of the Workspace you promote into.
+
+1. In the Workspace that has the changes, open **Settings**, then **Promotions**, and choose the Workspace under **Promote into**.
+2. Tick what to bring over. What a part needs is ticked with it. Each part says whether it is **New**, **Changed**, the **Same** or **Changed in both**, and **What differs** shows the old and new value of each field.
+3. Where something was changed only in the other Workspace, it stays unless you tick **Also replace what was changed**. A change that can break numbers needs a tick of its own.
+4. Where both Workspaces have a part of the same name, **Pair** them if they are the same thing. **Unpair** takes that back.
+5. Choose who owns the new parts, then **Apply**. Everything is applied or nothing is. The result says what still needs you there.
+
+**History** on the same page lists earlier Promotions. In the Workspace that received one, **Undo** puts the definitions back. A new Metric that has values by then is archived, not deleted, and anything changed since is left alone. Undo works without the plan.
+
+You can also choose **Promote…** on a Metric, a Dashboard, a Deck or a Workflow you have open: the page opens with that one part ticked.
+
+A link to a comparison, for instance one a program gives you, says which Workspace it promotes from. While you are in another one, the page shows no comparison and offers **Switch to** that Workspace.
+
 ## Members and Groups
 
 The tabs, selects, checkboxes and tables on this page, on the Audit Log and on the Connections pages are the same ones as everywhere else in Ziffr. On a phone a select opens the phone's own picker, and a row you tap is at least 44 pixels high.
@@ -862,6 +878,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Manage View Links** | It may make, list and revoke View Links to the dashboards you own, which show them to people outside the Workspace. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants or Guests. The address of a new link is shown once, to the program that made it. |
 | **Read usage figures** | Only for Owners and Admins. It may read counts of how the Workspace is used: views of dashboards, decks and Metrics per day, values by Source, and how many Metrics, dashboards and Submitters go unused. Never a name, an id or a value, and never who looked. Not offered to assistants. The [Usage Feed](#usage) can send them into the Workspace as Metrics. |
 | **Fetch a Scheduled Export** | Only for Owners and Admins, only for a program's key, never for an assistant. It may fetch the files of **one** Scheduled Export, which you choose under **Which Scheduled Export**; make another key for another export. The box shows once the Workspace has a Scheduled Export. A file holds what every Member may see. The key stops working when you are no longer an Owner or Admin, and the export being deleted ends it too. Every file fetched is written in the Audit Log. See [Fetching by API](../guides/api.md#scheduled-exports). |
+| **Prepare Promotions** | It can compare two Workspaces you own in the same Organisation and give you the page where you apply the Promotion; it never applies or undoes one. Needs Read metrics, Read dashboards and Read decks too, in both Workspaces. |
 | **Build workflows** | It may make, change and delete **your own Workflows** and their steps (reminders, escalation, the Unusual Value check, publishing, the asking schedule). Needs Read metrics too. |
 | **Name who approves and who is told** | On top of Build workflows: it may choose the Approvers of a Workflow and who a Tell step tells. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants. |
 | **Share and answer access requests** | It may share what you own with people and Groups, take Shares away, and answer requests for access to your things. Not offered to Guests. |

@@ -22,6 +22,8 @@ import { recordVersion } from "@ziffr/core/versions";
 import { allRows, getMetrics } from "@ziffr/core/workspace-data";
 import { paced } from "./access";
 import { dropBase } from "./bases";
+import { ConfirmNeeded } from "./confirm";
+import type { Reading } from "./access";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
 import { assertRanges } from "./breaking";
@@ -50,8 +52,8 @@ export type PromotionRecord = {
 
 type Row = { id: string; source_workspace_id: string | null; target_workspace_id: string; by_person: string | null; at: string; parts: RecordedPart[]; journal: Journal[]; undone_at: string | null };
 
-async function assertOwner(actor: Actor): Promise<void> {
-  if (actor.key || actor.viaKey || !actor.personId) throw new Forbidden("A key cannot promote.");
+async function assertOwner(actor: Actor, opts: Reading = {}): Promise<void> {
+  if (actor.key || (actor.viaKey && !opts.read) || !actor.personId) throw new Forbidden("A key cannot promote.");
   const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle().throwOnError();
   if (data?.role !== "owner" || (await personBlockedIn(actor.personId, actor.workspaceId))) throw new Forbidden("Only an Owner of the Workspace does this.");
 }
@@ -63,8 +65,8 @@ async function newest(workspaceId: string): Promise<Set<string>> {
 }
 
 /** The Promotions into and from the actor's Workspace, newest first. Owners only. */
-export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
-  await assertOwner(actor);
+export async function listPromotions(actor: Actor, opts: Reading & { named?: ReadonlySet<string> } = {}): Promise<PromotionRecord[]> {
+  await assertOwner(actor, opts);
   const ws = actor.workspaceId;
   const { data } = await db().from("promotions").select("id, source_workspace_id, target_workspace_id, by_person, at, parts, undone_at")
     .or(`source_workspace_id.eq.${ws},target_workspace_id.eq.${ws}`).order("seq", { ascending: false }).limit(100).throwOnError();
@@ -86,7 +88,8 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
       at: r.at,
       by: (people.data?.find((p) => p.id === r.by_person)?.name as string | undefined) ?? null,
       direction: into ? "in" as const : "out" as const,
-      other: (workspaces.data?.find((w) => w.id === other)?.name as string | undefined) ?? null,
+      // `named`: for a key, only a Workspace its connection reaches is named.
+      other: opts.named && !opts.named.has(other ?? "") ? null : (workspaces.data?.find((w) => w.id === other)?.name as string | undefined) ?? null,
       // Lineages stay on the server: only the name of the part here leaves it.
       parts: r.parts.map((p) => ({ kind: p.kind, action: p.action, name: seenName(refOf(p.kind, p.lineage)) })),
       undoneAt: r.undone_at,
@@ -241,7 +244,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const mine = m.owner_id === actor.personId;
     if (m.total_opened_at && (listed || "total_targets" in changed || j.op === "insert")) {
       if (!mine) skipped.add(j.part);
-      else if (!confirmOpen) throw new Refused("A Total here is open to people who do not see every part: confirm that they will see the change.");
+      else if (!confirmOpen) throw new ConfirmNeeded("A Total here is open to people who do not see every part: confirm that they will see the change.", "open");
     }
     if (!listed && !mine && (j.op === "insert" || "workflow_id" in changed)) skipped.add(j.part);
     if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
