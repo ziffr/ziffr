@@ -5,7 +5,7 @@ import { createAccessKey } from "@ziffr/core/access-keys";
 import { setYearStart } from "@ziffr/core/fiscal-year";
 import { workspaceName } from "@ziffr/core/workspace-settings";
 import { workspace } from "@ziffr/core/test/db-fixtures";
-import { GET } from "./route";
+import { GET, PATCH } from "./route";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -30,5 +30,34 @@ describe("GET /api/v1/workspace", () => {
     const ben = await w.person("member");
     const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Read", scopes: ["metrics:read"], expiresOn: inDays(30) });
     expect(await (await get(secret)).json()).toMatchObject({ id: w.id, name: await workspaceName(w.actor(ben, "member")), app_look: null, settings: { attainment_method: expect.any(String) }, admin_settings: null, owner_settings: null });
+  });
+});
+
+const patch = (secret: string, body: unknown, idem?: string) => PATCH(new Request("http://ziffr.test/api/v1/workspace", {
+  method: "PATCH", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", ...(idem ? { "idempotency-key": idem } : {}) }, body: JSON.stringify(body),
+}), {} as never);
+
+describe("PATCH /api/v1/workspace", () => {
+  it("changes settings for an Owner's key, once per Idempotency-Key, and refuses unknown fields and other scopes", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const { secret } = await createAccessKey(w.actor(sara), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    const res = await patch(secret, { name: "Renamed", quick_add: false }, "settings-1");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ name: "Renamed", settings: { quick_add: false } });
+    expect((await patch(secret, { name: "Renamed", quick_add: false }, "settings-1")).headers.get("idempotent-replayed")).toBe("true");
+    expect((await patch(secret, { name: "Other" }, "settings-1")).status).toBe(409);
+    for (const bad of [{ plan: "business" }, { profile: { owner: "x" } }]) expect((await patch(secret, bad)).status).toBe(400);
+    for (const bad of [{}, { name: "New", time_zone: "Not/AZone" }]) expect((await patch(secret, bad)).status).toBe(422);
+    expect(await workspaceName(w.actor(sara))).toBe("Renamed");
+    const { secret: reader } = await createAccessKey(w.actor(sara), { name: "Read", scopes: ["metrics:read"], expiresOn: inDays(30) });
+    expect((await patch(reader, { name: "Nope" })).status).toBe(403);
+  });
+  it("answers 403 where an Admin's key sends an Owner's setting", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const ada = await w.person("admin");
+    const { secret } = await createAccessKey(w.actor(ada, "admin"), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    expect((await patch(secret, { accepts_offers: true })).status).toBe(403);
+    expect((await patch(secret, { quick_add: false })).status).toBe(200);
   });
 });

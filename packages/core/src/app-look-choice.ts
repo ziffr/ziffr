@@ -81,6 +81,7 @@ export async function setWorkspaceAppLook(actor: Actor, input: unknown): Promise
   await assertNotMadeUp(actor, "change the Workspace's App Look");
   const look = input === null ? null : checkAppLook(input);
   const empty = look && Object.keys(look.light).length === 0 && Object.keys(look.dark).length === 0;
+  if (actor.checkOnly) return look;
   const { error } = await db().from("workspaces").update({ app_look: empty ? null : look }).eq("id", actor.workspaceId);
   settingsChanged();
   if (error) throw new Error("The App Look could not be saved.");

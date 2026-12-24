@@ -83,6 +83,7 @@ export async function setAddWithoutAsking(actor: Actor, on: boolean): Promise<vo
   await assertOrganisationAdminScreens(org.id);
   const { data: ws } = await db().from("workspaces").select("practice_for, trial_ends_at, closed_because").eq("id", actor.workspaceId).maybeSingle();
   if (!ws || ws.practice_for || ws.trial_ends_at || ws.closed_because) throw new Refused("This setting is not available for this Workspace.");
+  if (actor.checkOnly) return;
   // One database function, under a row lock on the Workspace: it re-checks that this person is an Owner and not blocked, writes the
   // "off" line a system switch-off still owes (once, before anything else), switches, and writes the "on" or "off" line and the
   // Organisation Log line, all in one transaction. Two Owners at once get exact lines; nobody gets a repeated "off" after "on".

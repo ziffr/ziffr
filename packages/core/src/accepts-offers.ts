@@ -38,6 +38,7 @@ export async function setAcceptsOffers(actor: Actor | KeyActor, on: unknown): Pr
       throw new Forbidden("A demo, Practice or trial Workspace cannot accept Offers.");
     }
   }
+  if (actor.checkOnly) return { on, ended: 0 };
   // The Audit Log entry is written by the function itself, in the same transaction as the switch, so the switch cannot
   // change without it. It holds a count and two words, nothing a person typed. Nothing is written when nothing changes.
   const { data: me } = await db().from("profiles").select("id, name").eq("id", actor.personId).maybeSingle();

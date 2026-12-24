@@ -418,6 +418,7 @@ export async function setDefaultRetention(actor: Actor, rawSetting: unknown): Pr
   refuseInDemo(actor);
   if (actor.key || actor.role !== "owner") throw new Forbidden("Only Owners set the Workspace's default Retention.");
   const setting = parsed(rawSetting);
+  if (actor.checkOnly) return;
   const before = await defaultRetention(actor);
   if (JSON.stringify(before) === JSON.stringify(setting)) return;
   const { error } = await db().from("workspaces").update({ default_retention: setting }).eq("id", actor.workspaceId);

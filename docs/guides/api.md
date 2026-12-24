@@ -33,6 +33,21 @@ The answer lists the Metrics you see:
 
 Each item carries more fields than shown here. The **slug** (`orders`) is the Metric's name in addresses. **Your settings → Access Keys** now lists the call under **Recent calls**.
 
+## Changing Workspace settings
+
+A key with **Change Workspace settings** (`workspace:write`) changes what the Workspace settings screens change. Only an Owner or Admin can give a key or an assistant this scope, it is never ticked for you, and it stops working when its creator is no longer one. Send only what changes:
+
+```sh
+curl -X PATCH https://your-ziffr.example/api/v1/workspace \
+  -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: settings-2026-12" \
+  -d '{ "time_zone": "Europe/Berlin", "quiet_hours": { "from_hour": 19, "to_hour": 8, "days": [0, 6] } }'
+```
+
+The answer is the Workspace as `GET` gives it. All or nothing: an unknown field, a value the screens would refuse or a setting your role may not change (400, 403, 422) leaves everything as it was. The Audit Log names the key. Some settings need an Owner: `stage`, `holds_what_goes_out`, `testers`, `spreadsheet_links_on`, `default_retention`, `accepts_offers`, `domain_joining`, `add_without_asking`. `announcements` takes `add`, `change` (each the whole Announcement, with its `id`) and `remove`. The [reference](../reference/api.md) lists every field.
+
+Only in the app: letting assistants act after a yes, adding or removing the Ask Ziffr key, deleting the Workspace, renaming the Organisation, and applying a Retention to Metrics that exist.
+
 ## Submitting values
 
 Northwind records its monthly **Orders**, split by channel.
@@ -73,7 +88,8 @@ To take a value back, send `POST /api/v1/metrics/orders/observations/undo` with 
 - The same words work in `.../observations/undo` and `GET /api/v1/metrics/{slug}/thread`. Feeds and `from`/`to` ranges take dates only.
 - Under an `Idempotency-Key`, the same words replay the first answer, so a retry after a new period began records nothing.
 - **Which Workspace** a key belongs to: `GET /api/v1/workspace` answers with its `id` and `name`.
-- **Its settings**, read only, on the same call, never more than the person who made the key sees in the app. Every key: `app_look`. Keys of Members, Admins and Owners: `settings` (Stage, whether it holds what goes out, About your business, default quiet hours, answer languages, Attainment, Quick add, font set and default theme, whether Ask Ziffr, Spreadsheet Links and Personal Webhooks are on). Keys of Admins and Owners: `admin_settings` (default Retention, limits, Announcements, Ask Ziffr's settings, Accepts Offers, a waiting deletion). Keys of Owners: `owner_settings` (domain joining, encryption, adding the Organisation without asking). A group you may not see is `null`; in the demo the last two are. No secrets, plan or billing details, or people's names are returned.
+- **Its settings**, on the same call, never more than the person who made the key sees in the app. Every key: `app_look`. Keys of Members, Admins and Owners: `settings` (Stage, whether it holds what goes out, About your business, default quiet hours, answer languages, Attainment, Quick add, font set and default theme, whether Ask Ziffr, Spreadsheet Links and Personal Webhooks are on). Keys of Admins and Owners: `admin_settings` (default Retention, limits, Announcements, Ask Ziffr's settings, Accepts Offers, a waiting deletion). Keys of Owners: `owner_settings` (domain joining, encryption, adding the Organisation without asking). A group you may not see is `null`; in the demo the last two are. No secrets, plan or billing details, or people's names are returned.
+- **Changing settings**: see [Changing Workspace settings](#changing-workspace-settings).
 - **Quarters and years** start from the Workspace's fiscal year. `GET /api/v1/workspace` answers with `year_start_month` and `number_style` (how it writes numbers), and also `time_zone`, `run_hour`, `week_start` and `reached_by`. With a fiscal year from April, a quarterly Metric's periods start on 1 April, 1 July, 1 October and 1 January, and a yearly one's on 1 April.
 
 **When you name no period**, the period that ended last may still have no value although the Metric's Workflow asks for it (somebody was asked, or the Metric existed before that period ended and follows the Workflow by its Due Date). Your value goes to the current period all the same, and a key that may read metrics gets `missing_period`, the first day of the missing period. When a person is at the other end, send `"ask_which_period": true` (the MCP Server does): then nothing is recorded, the answer is 422 `which_period` with both periods in its message, and the same call with `period` is answered afresh, also under the same `Idempotency-Key`. A key that may not read metrics is neither asked nor told.
@@ -516,6 +532,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `figures:send` | Send figures after my yes | assistants only | no |
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
 | `promotions:propose` | Prepare Promotions | keys and assistants | yes |
+| `workspace:write` | Change Workspace settings | keys and assistants | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes

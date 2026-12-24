@@ -637,6 +637,7 @@ export async function setJoinDomain(actor: Actor, ownerEmail: string | null, on:
     if (!domain) throw new Error("Your address needs to be verified first.");
     if (PUBLIC_DOMAINS.has(domain)) throw new Error(`${domain} is a public mail provider, not a company domain.`);
   }
+  if (actor.checkOnly) return;
   const { data: before } = await db().from("workspaces").select("join_domain").eq("id", actor.workspaceId).single();
   await db().from("workspaces").update({ join_domain: domain }).eq("id", actor.workspaceId);
   if ((before?.join_domain ?? null) !== domain) {

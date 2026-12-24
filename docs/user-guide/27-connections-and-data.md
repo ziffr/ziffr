@@ -303,6 +303,7 @@ In a Trial Workspace at most two keys work at a time, none past the trial's last
 | **Answer questions and tasks** | Reply, close or reopen your own, mark your Tasks done |
 | **Set and clear my Away dates** | Your own [Away dates](28-your-settings.md) only; reading them needs **Read questions and tasks**. Never ticked for you. |
 | **Approve values** | Approve or send back a value waiting for you. Never ticked for you; not for assistants; never your own values. |
+| **Change Workspace settings** | Change the settings of the Workspace, for everyone in it, as you could on the Workspace settings pages. Only Owners and Admins; some settings only Owners. Never ticked for you. It stops working if you are no longer an Owner or Admin. |
 | **Manage View Links** | Make, list and revoke View Links to your dashboards, seen by people outside. Never ticked for you; not for assistants or Guests. |
 | **Read usage figures** | Owners and Admins. Counts of use only, no names or values. Not for assistants. See [Usage](26-members-and-access.md#usage). |
 | **Fetch a Scheduled Export** | Owners and Admins, programs only. The files of **one** export, chosen under **Which Scheduled Export**. Shows once an export exists. Ends if you stop being Owner or Admin or the export is deleted. Each fetch is in the Audit log. See [Fetching by API](../guides/api.md#scheduled-exports). |

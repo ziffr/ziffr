@@ -20,9 +20,14 @@ import { reachOf } from "./prompt-reach";
 import { workspaceClock } from "./workspace-clock";
 import { workspaceAnswerLanguages, workspaceAttainmentMethod, workspaceName, workspaceProfile, workspaceQuickAdd, workspaceStage } from "./workspace-settings";
 
+/** Reading needs metrics:read; a key that may change the settings reads what it changes, so its PATCH can answer. */
+function assertMayRead(actor: Actor | KeyActor): void {
+  if (!actor.key?.scopes.includes("workspace:write")) assertScope(actor, "metrics:read");
+}
+
 /** The Workspace's time zone, the hour its Workflows ask at, its week start, and the ways the key's creator can be reached now. */
 export async function workspaceReach(actor: Actor | KeyActor): Promise<{ time_zone: string; run_hour: number; week_start: "monday" | "sunday"; reached_by: ("email" | "slack" | "teams" | "telegram")[] }> {
-  assertScope(actor, "metrics:read");
+  assertMayRead(actor);
   const [clock, reach] = await Promise.all([workspaceClock({ personId: actor.personId, workspaceId: actor.workspaceId, role: "member" }), reachOf(actor.workspaceId, actor.personId)]);
   return { time_zone: clock.timeZone, run_hour: clock.runHour, week_start: clock.weekStart === 0 ? "sunday" : "monday", reached_by: (["email", "slack", "teams", "telegram"] as const).filter((w) => reach[w]) };
 }
@@ -68,7 +73,7 @@ export type WorkspaceSettings = { id: string; name: string; app_look: AppLook | 
  * more. The Admin settings are for Owners and Admins, the Owner settings for Owners; the demo shows neither. Secrets,
  * plan and billing, and other people (names, addresses, who switched what) are never read. */
 export async function workspaceSettings(actor: Actor | KeyActor): Promise<WorkspaceSettings> {
-  assertScope(actor, "metrics:read");
+  assertMayRead(actor);
   // The checks above and below are the permission checks; the core reads take the key's creator.
   const person = creatorOf(actor);
   const demo = person.workspaceId === DEMO_WORKSPACE_ID;

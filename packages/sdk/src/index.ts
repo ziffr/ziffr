@@ -437,6 +437,22 @@ export type Workspace = {
   owner_settings: { join_domain: string | null; encrypted: boolean; add_without_asking: boolean | null } | null;
 };
 
+/** An Announcement as `updateWorkspace` writes it: the whole of it. */
+export type WorkspaceAnnouncement = { text: string; link?: { href: string; label: string } | null; level?: "info" | "warning"; starts_at?: string | null; ends_at?: string | null; active?: boolean; dismissible?: boolean };
+
+/** What PATCH /workspace takes: only the settings to change. See the API guide for who may change which. */
+export type WorkspaceChange = Partial<{
+  name: string; time_zone: string; run_hour: number; week_start: "monday" | "sunday"; year_start_month: number; number_style: Workspace["number_style"];
+  app_look: Workspace["app_look"]; stage: "build" | "test" | "live" | null; holds_what_goes_out: boolean; confirm_sending: boolean; testers: string[];
+  profile: Partial<NonNullable<Workspace["settings"]>["profile"]>; quiet_hours: { from_hour: number; to_hour: number; days: number[] } | null;
+  answer_languages: string[]; attainment_method: "ratio" | "distance"; quick_add: boolean; font_set: string | null; default_theme: string;
+  spreadsheet_links_on: boolean; personal_webhooks_allowed: boolean; default_retention: { keep_months: number; then: "condense" | "delete"; into?: "week" | "month" | "quarter" | "year" } | null;
+  limits: Record<string, number | null>;
+  announcements: { add?: WorkspaceAnnouncement[]; change?: (WorkspaceAnnouncement & { id: string })[]; remove?: string[] };
+  ask_ziffr: { enabled?: boolean; changes_from_chat?: boolean; memory?: string; quality?: string; questions_per_person_per_day?: number; questions_per_day?: number };
+  accepts_offers: boolean; domain_joining: boolean; add_without_asking: boolean;
+}>;
+
 /** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, or "other_name" when one of its Other Names did, not its name). */
 export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" | "other_name" };
 
@@ -1021,6 +1037,11 @@ export class Ziffr {
 
   /** The month the workspace's fiscal year starts in (1 is January): where quarterly and yearly Metrics' periods start. */
   workspace = (): Promise<Workspace> => this.get<Workspace>("/workspace");
+
+  /** Changes settings of the key's Workspace, several at once and all or nothing (scope workspace:write; an Owner's or
+   * Admin's key, some settings an Owner's). Sends an Idempotency-Key unless given one. */
+  updateWorkspace = async (change: WorkspaceChange, options: { idempotencyKey?: string } = {}): Promise<Workspace> =>
+    (await this.request<Workspace>("PATCH", "/workspace", undefined, change, options.idempotencyKey ?? newIdempotencyKey())).body;
 
   /** The key's creator's own Away dates: the days they are not available and their Stand-in is asked. Nobody else's. */
   away = {

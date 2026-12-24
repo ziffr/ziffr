@@ -26,7 +26,7 @@ const keyOf = (c: AssistantCard) => c.connectionId ?? `key:${c.rows[0]?.keyId}`;
 
 /** The scope boxes of one workspace, with a line saying what the choice allows. */
 function ScopeBoxes({ scopes, onChange, canCreate, canInvite }: { scopes: Scope[]; onChange: (s: Scope[]) => void; canCreate: boolean; canInvite: boolean }) {
-  const shownScopes = ASSISTANT_SCOPES.filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canInvite || s !== "people:invite"));
+  const shownScopes = ASSISTANT_SCOPES.filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canInvite || (s !== "people:invite" && s !== "workspace:write")));
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-medium">{summary(scopes)}</p>
