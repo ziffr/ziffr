@@ -303,7 +303,7 @@ The import sends no mail, asks nothing, delivers no Alerts and fires no Webhooks
 
 | What arrives | What does not |
 | --- | --- |
-| Name, time zone and year start, Groups, Themes, Metrics with Tags, Target Ranges, Target Series and Projections, [Totals](12-managing-metrics.md#adding-up-metrics-a-total), every value with Breakdown and date, dashboards, drawn decks, Workflows, Shares. Notes on values (with the writer's name quoted), Locks, your own Alerts (paused), Contacts (name and address only). | Approvals, Threads, Snapshots, Retentions and Stand-ins |
+| Name, time zone and year start, Groups, Themes, saved [App Looks](20-decks-and-themes.md#the-app-tab) (counted in the report, the applied one applied), Metrics with Tags, Target Ranges, Target Series and Projections, [Totals](12-managing-metrics.md#adding-up-metrics-a-total), every value with Breakdown and date, dashboards, drawn decks, Workflows, Shares. Notes on values (with the writer's name quoted), Locks, your own Alerts (paused), Contacts (name and address only). | Approvals, Threads, Snapshots, Retentions and Stand-ins |
 
 - You own every Metric; the people who owned them get them when they join.
 - People are invitations on hold under **Members and Groups**; nothing is sent. Change a role there, then click **Invite everyone**. Your own address is you.

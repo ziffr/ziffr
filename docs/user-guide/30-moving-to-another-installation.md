@@ -126,6 +126,7 @@ This **Person Move** holds your delivery choices, Alerts, the names of Personal 
 | Value Notes | Copied under the name of whoever imports, with the first writer's name quoted. |
 | Dashboards and decks | Copied as far as their layout allows: free layouts, images, drawings, notes and a dashboard's introduction stay behind and are listed. A deck whose slides Ziffr makes stays behind too. |
 | Themes | Copied, without their logo or background image. |
+| Saved App Looks | All copied, with the applied one applied. What each person chose for themselves stays behind. |
 | Workflows | Copied with their Due Date, reminders and escalations. The person who imports becomes the Approver. The days a Workflow asks on are not carried. |
 | Groups and Shares | Groups are copied. Shares with Groups work at once. Shares with people work when those people join. |
 | Contacts, Guests, Stand-ins | Contacts arrive with a name and an address, without the Metrics they submit, so nobody is asked. Guests arrive as invitations. Stand-ins are not copied. |
