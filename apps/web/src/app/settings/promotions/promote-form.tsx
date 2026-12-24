@@ -17,7 +17,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, shown, unwrap } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
 import { applyAction, pairAction, unpairAction, type NeedsConfirm } from "./actions";
-import { fieldWords, KIND_HEADINGS, STATUS_WORDS, valueWords } from "./words";
+import { fieldWords, KIND_HEADINGS, KIND_WORDS, STATUS_WORDS, valueWords } from "./words";
 
 const key = (kind: string, id: string) => `${kind}:${id}`;
 const toRef = (k: string): PartRef => ({ kind: k.slice(0, k.indexOf(":")) as PromotionKind, id: k.slice(k.indexOf(":") + 1) });
@@ -140,7 +140,7 @@ export function PromoteForm({ preview, owners, first }: { preview: PromotionPrev
       {result && (
         <SettingsSection title={`Promoted into ${to.name}`} description="To undo it, open Promotions in that Workspace.">
           {(["created", "updated", "archived"] as const).map((what) => result[what].length > 0 && (
-            <p key={what} className="text-sm break-words">{what === "created" ? "Made" : what === "updated" ? "Updated" : "Archived"}: {result[what].map((p) => p.name).join(", ")}</p>
+            <p key={what} className="text-sm break-words">{what === "created" ? "Made" : what === "updated" ? "Updated" : "Archived"}: {result[what].map((p) => `${p.name} (${KIND_WORDS[p.kind]})`).join(", ")}</p>
           ))}
           {result.todo.length > 0 && (
             <div className="text-sm">

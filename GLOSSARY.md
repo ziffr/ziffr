@@ -753,7 +753,7 @@ A person of a Practice Workspace who does not exist: a member with a name, a Wor
 _Avoid_: Fake user, test user, dummy, bot
 
 **Stage**:
-A label on a Workspace that says what it is for in its Organisation's chain of set-up: **Development**, **Test** or **Production**, or none. It changes no rights and no numbers.
+A label on a Workspace that says what it is for in its Organisation's chain of set-up: **Build**, **Test** or **Live**, or none. It changes no rights and no numbers.
 _Avoid_: Environment, tier, instance
 
 **Promotion**:
