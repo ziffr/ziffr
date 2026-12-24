@@ -109,7 +109,7 @@ function whichOne(several: [string, Seen][], lang: Lang): string {
 /** Where the model read no item and no Metric: reads, into `facts`, the item the question names, or for "there" the one an earlier question named. True where Ziffr read it; words to send where the name fits several items. */
 export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, question: string, earlier: readonly DialogTurn[], lang: Lang = "en"): Promise<boolean | string> {
   if (facts.hierarchy || facts.takeaways.size || [...facts.metrics.values()].some((m) => m.fetched) || !ASKS.value.test(question)) return false;
-  const { items, cut } = await visibleItems(run, budget);
+  const { items } = await visibleItems(run, budget);
   let found = itemsNamed(items, question);
   const asked = datesAsked(question);
   if (!found.length && ASKS.followUp.test(question)) {
@@ -128,8 +128,8 @@ export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, q
   const [id, item] = found[0]!;
   const period = periodAsked(asked);
   await run("get_hierarchy_item", { item_id: id, ...(period ? { period } : {}) }, facts, budget);
-  // Where not every item was looked at, another Hierarchy may hold the same name: say which one this is.
-  if (cut && new Set([...items.values()].map((i) => i.hierarchy)).size > 1) facts.from = item.hierarchy;
+  // Another Hierarchy may hold the same name deeper than was looked: with more than one, say which this is.
+  if (new Set([...items.values()].map((i) => i.hierarchy)).size > 1) facts.from = item.hierarchy;
   return facts.reads.length > 0;
 }
 
