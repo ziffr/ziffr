@@ -292,6 +292,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `shares:confirm` | Share after my yes | assistants only | no |
 | `figures:send` | Send figures after my yes | assistants only | no |
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
+| `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 <!-- /generated:scopes -->
 
 ## Refusal codes
