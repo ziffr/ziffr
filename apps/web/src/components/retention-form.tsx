@@ -100,13 +100,14 @@ function useRunner() {
 const Line = ({ n, children }: { n: number; children: React.ReactNode }) => (n > 0 ? <li>{children}</li> : null);
 
 /** The preview of one Metric, in words. Counts only: no value is ever shown here. */
-function Counts({ p }: { p: RetentionPreview }) {
+export function RetentionCounts({ p }: { p: RetentionPreview }) {
   if (p.problem) return <p role="status" className="text-sm">{p.problem}</p>;
   const condense = p.setting.then === "condense";
+  const removesNothing = [p.periods, p.forecasts, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].every((n) => n === 0);
   return (
     <div role="status" className="space-y-2 text-sm">
       {p.periods === 0 ? (
-        p.forecasts > 0 ? null : <p>Nothing would change today: no period is older than the keep time.</p>
+        !removesNothing ? null : <p>Nothing would change today: no period is older than the keep time.</p>
       ) : (
         <p className="font-medium">
           {condense ? `${plural(p.periods, "period")} (${plural(p.values, "value")}) would be condensed into ${plural(p.condensedValues, "Condensed Value")}` : `${plural(p.periods, "period")} (${plural(p.values, "value")}) would be deleted`},
@@ -116,6 +117,7 @@ function Counts({ p }: { p: RetentionPreview }) {
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         <Line n={p.breakdownRows}>{plural(p.breakdownRows, "Breakdown row")} of those periods go, in both modes.</Line>
         <Line n={p.supersededValues}>{plural(p.supersededValues, "Superseded Value")} (earlier values) go with them.</Line>
+        <Line n={p.valueNotes}>{plural(p.valueNotes, "Value Note")} go with their values.</Line>
         <Line n={p.targets}>{plural(p.targets, "Target")} {condense ? "are folded into the Condensed Values, so Attainment stays" : "go with their periods"}.</Line>
         <Line n={p.projections}>{plural(p.projections, "Projection")} of past periods go: they were never values.</Line>
         <Line n={p.forecasts}>{plural(p.forecasts, "forecast")} of past periods go, in both modes.</Line>
@@ -217,7 +219,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       {canSet ? (
         <div className="mt-4 space-y-3">
           <Fields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} rating={kind === "rating"} />
-          {shown && <Counts p={shown} />}
+          {shown && <RetentionCounts p={shown} />}
           <div className="flex flex-wrap gap-2">
             {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Show what it would do</Button>}
             {needs ? (
@@ -234,7 +236,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg">
           <DialogTitle className="pr-8">{setting?.then === "delete" ? "Delete old values" : "Condense old values"} of {name}?</DialogTitle>
-          {shown && <Counts p={shown} />}
+          {shown && <RetentionCounts p={shown} />}
           {setting?.then === "delete" && setting && (
             <p className="text-sm"><a className="underline" href={`/retention-values?metric=${metricId}&keep=${encodeURIComponent(String(setting.keep_months))}&then=delete`} download>Download these values</a> as a CSV before you confirm: what it would delete, with earlier values, Breakdown rows and Targets. Ziffr writes the download in the Audit Log.</p>
           )}
