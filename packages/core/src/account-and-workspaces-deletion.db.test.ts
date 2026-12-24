@@ -370,6 +370,14 @@ describe("download what you own", () => {
     await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
     await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).rejects.toThrow(/times in the last hour/);
   });
+  it("leaves a figure made from several values out of a Guest's own values", async () => {
+    let g = "";
+    const { w } = await closing(async (w, me) => { g = await w.person("guest"); await signsIn(g); const m = await w.metric(me, { in_period_aggregation: "average" });
+      await db().from("observations").insert({ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 6, submitter_id: g, source: "web_form" }).throwOnError();
+    });
+    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).body);
+    expect(file.yourValues).toEqual([]);
+  });
   it("keeps numbers as numbers in the CSV, neutralises text that looks like a formula, and refuses a file over the cap", async () => {
     let mem = ""; let m = { id: 0 };
     const { w } = await closing(async (w) => {

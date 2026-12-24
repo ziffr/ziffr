@@ -474,6 +474,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
 - `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
+- `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration

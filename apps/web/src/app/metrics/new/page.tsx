@@ -31,7 +31,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { POLARITY_LABEL, RULE_LABEL } from "@ziffr/core/format";
-import type { CatalogMetric, MetricDescription, Polarity, SourceId, SubmissionRule } from "@ziffr/core/types";
+import type { CatalogMetric, MetricDescription, PeriodChoice, Polarity, SourceId } from "@ziffr/core/types";
+import { PERIOD_CHOICES } from "@ziffr/core/metric-choices";
 import { SOURCES } from "@/sources";
 import { isDemo } from "@/lib/auth";
 import { NameField } from "../name-field";
@@ -55,14 +56,20 @@ import { featureAccess } from "@ziffr/core/feature-access";
 import { RatingForm } from "./rating/rating-form";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 
-const RULE_HINT: Record<SubmissionRule, string> = {
+const RULE_HINT: Record<PeriodChoice, string> = {
   reject: "The first value is final, for numbers that must not change once given.",
   overwrite: "Good for figures reported again in full: the latest report wins.",
   add: "Good for counts reported in pieces (“3 deals”, then “2 more”).",
   keep_both: "Every value is stored; the period shows the newest. Nothing is added or averaged.",
+  average: "For levels read several times, such as a temperature or a score.",
+  min: "For the low point, such as the smallest stock level.",
+  max: "For the peak, such as the highest number of visitors at once.",
 };
 
-const BLANK: MetricDescription = {
+/** What the form starts from: a description whose rule is one of the choices. */
+type Start = Omit<MetricDescription, "submission_rule"> & { submission_rule: PeriodChoice };
+
+const BLANK: Start = {
   name: "",
   aggregation: "sum",
   description: "",
@@ -133,7 +140,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
   // A new money Metric starts with the unit of the Workspace Profile's currency (spec 0022), one from the catalog too.
   const money = moneyUnit(profile.currency);
-  const d: MetricDescription = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null } : BLANK);
+  const d: Start = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null } : BLANK);
   return (
     <>
       <PageHeader
@@ -219,7 +226,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <UnitDecimals />
               <F label={PERIOD_VALUE_LABEL} hint={`${PERIOD_VALUE_HELP} ${FOLDING_NOTE}`}>
                 <NativeSelect name="submission_rule" defaultValue={d.submission_rule} className="w-full">
-                  {(Object.keys(RULE_LABEL) as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}. {RULE_HINT[r]}</option>)}
+                  {PERIOD_CHOICES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}. {RULE_HINT[r]}</option>)}
                 </NativeSelect>
               </F>
               <F label={PERIODS_ADD_UP_LABEL} className="sm:col-span-2">

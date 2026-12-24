@@ -29,6 +29,15 @@ describe("trailFor with the sidebar", () => {
     expect(words2("/settings/plan")).toBe("Ziffr > Workspace > Settings > Plan");
     expect(words2("/metrics")).toBe("Ziffr > Metrics");
   });
+  it("puts the person's own pages under Your settings, by the menu's own words", () => {
+    const mine: Nav = { ...nav, yours: [{ href: "/settings/profile", label: "Profile" }, { href: "/settings/keys", label: "Access Keys" }] };
+    const keys = trailFor("/settings/keys", {}, mine);
+    expect(keys.map((s) => s.label)).toEqual(["Ziffr", "Your settings", "Access Keys"]);
+    expect(keys.map((s) => s.href)).toEqual(["/", "/settings/profile", null]);
+    expect(parentOf("/settings/keys", mine)).toBe("/settings/profile");
+    expect(parentOf("/settings/profile", mine)).toBe("/");
+    expect(trailFor("/settings/workspace", {}, mine).map((s) => s.label)).toEqual(["Ziffr", "Workspace", "Settings", "General"]);
+  });
   it("never links the page that is open", () => expect(trailFor("/changes", {}, nav).at(-1)!.href).toBeNull());
 });
 const words2 = (p: string) => trailFor(p, {}, nav).map((s) => s.label).join(" > ");

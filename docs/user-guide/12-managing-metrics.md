@@ -30,7 +30,7 @@ Example: on [Metrics](app:/metrics) open **Revenue**, choose **Edit**, write und
 | **Target value**, **From**, **Up to** | The target for every period without its own. Fill **Target value** for one exact number, or **From** and **Up to** for a range. One of the two alone means "at least" or "at most". |
 | **Lowest accepted**, **Highest accepted** | Only the owner sees these. A value outside them is not lost: it waits for [approval](14-actions.md#approving-a-value). Widening the range lets waiting values in. If nobody else can approve, the form says so: share the Metric first. |
 | **Attainment** | How progress to the target is measured: **As the workspace**, **By ratio** or **By distance**. Snapshots taken earlier keep their method. |
-| **How a period's value is made** | What a second value for the same period does: replaces the older, is refused, is added, or is kept with the newest showing. |
+| **How a period's value is made** | What a second value for the same period does: replaces the older, is refused, is added, counts towards the average, lowest or highest, or is kept with the newest showing. Changing it leaves recorded figures as they are. |
 | **Ask for a note** | **Always**, **Only when off target or unusual** or **Never**. See [asking for a note](10-metrics.md#asking-for-a-note). |
 | **Accepts forecasts for future periods** | People and programs may give a value up to 8 periods ahead. It is marked as a forecast and not judged against the target until the actual value replaces it. |
 

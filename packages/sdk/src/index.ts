@@ -180,7 +180,7 @@ export type NewMetric = {
   format?: Metric["format"];
   decimals?: number;
   period?: Metric["period"];
-  submission_rule?: "reject" | "overwrite" | "add" | "keep_both";
+  submission_rule?: "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
   polarity?: Metric["polarity"];
   aggregation?: Metric["aggregation"];
   target_min?: number | null;
@@ -220,7 +220,7 @@ export type MetricPatch = {
   format?: Metric["format"];
   /** Only while the Metric has no values and no targets or projections by period. */
   period?: Metric["period"];
-  submission_rule?: "reject" | "overwrite" | "add" | "keep_both";
+  submission_rule?: "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
   /** One of your own Workflows, by id or exact name, or null for none; only the Metric's owner. */
   workflow?: number | string | null;
   /** Its Sources, all of them: the ones left out are turned off. */

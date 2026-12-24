@@ -35,7 +35,7 @@ One value of a Metric for one period is an **Observation**, for example "Revenue
 | **Projections** | Values expected for coming periods, shown as **Planned values** |
 | **Forecast** | A Metric's own value for a period that has not begun, on Metrics set to accept it. It is marked until the real value replaces it ([Forecasts](10-metrics.md#forecasts-values-for-periods-still-to-come)) |
 
-If a second value arrives for the same period, **How a period's value is made** (the **In-period Aggregation**) decides what the period holds, its **Period Figure**. The new value replaces the old one, the two are added up, both are kept, or the second one is refused.
+If a second value arrives for the same period, **How a period's value is made** (the **In-period Aggregation**) decides what the period holds, its **Period Figure**. The new value replaces the old one, the two are added up, the average, lowest or highest of them counts, both are kept, or the second one is refused.
 
 When you look at a longer period, the **Aggregation** decides how values combine: revenue is added up, a satisfaction score is averaged, a bank balance takes the last value. A monthly Metric can be shown by quarter, half-year or year. The longer period is its **Display Period**, and the one still running is marked "to date".
 
