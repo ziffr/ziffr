@@ -65,6 +65,20 @@ describe("replies by email", () => {
     const { messages: told } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:Recorded`)}`)).json() as { messages: unknown[] };
     expect(told).toHaveLength(1);
   });
+  it("records the number on a yes above a wrapped quote header, sent to the marked reply address", async () => {
+    const { m, d, annMail } = await promptFor();
+    const send = async (token: string, text: string) => receiveEmail(await parseInbound(reply({ from: annMail, token, text })), { submission: quiet() });
+    await send(d.reply_token!, "Room 42 is booked for the review");
+    expect(await valuesOf(m.id)).toEqual([]);
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}"`)}`)).json() as { messages: { ID: string }[] };
+    const replyTos = await Promise.all(messages.map(async ({ ID }) => ((await (await fetch(`${MAILPIT}/api/v1/message/${ID}/headers`)).json()) as Record<string, string[]>)["Reply-To"]?.[0] ?? ""));
+    const marked = replyTos.map((r) => /^reply\+([^@]+\.[^@]+)@/.exec(r)?.[1]).find(Boolean)!;
+    expect(marked).toContain(`${d.reply_token}.`);
+    const quote = "Team via Ziffr <ziffr@ziffr.net> schrieb am Do. 24. Dez. 2026 um\r\n13:42:\r\n\r\n>\r\n> Nothing was recorded. Did you mean 42? Reply yes, or send the number alone.\r\n>";
+    expect(await send(marked, `Yes\r\n\r\n${quote}`)).toBe("recorded");
+    expect(await valuesOf(m.id)).toMatchObject([{ value: 42 }]);
+  });
+
   it("takes the same Message-ID once per Delivery: another Delivery's copy is not a duplicate (#1768)", async () => {
     const a = await promptFor(); const b = await promptFor();
     const id = `shared-${randomUUID()}`;

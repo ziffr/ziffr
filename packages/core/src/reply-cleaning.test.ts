@@ -1,7 +1,7 @@
 // What of an email reply is read (spec 0004, spec 0064; GLOSSARY: Delivery, Correction): HTML as text, the words
 // written now, and a "Correction:" line, case by case, and how long a long message may take.
 import { parseReply } from "./connectors/types";
-import { isSentFrom, newText, noteFrom, stripHtml } from "./reply-cleaning";
+import { isSentFrom, newText, noteFrom, replyHtmlText, stripHtml } from "./reply-cleaning";
 
 describe("isSentFrom", () => {
   it.each(["Von meinem iPhone gesendet", "Sent from my iPhone", "Gesendet von meinem iPad", "Get Outlook for iOS"])("takes %s for a mail app's line", (line) => {
@@ -68,6 +68,60 @@ describe("newText", () => {
     ["> old\n\nDACH, March 2026: what is below adds up to 100 (2 of 2 in).", ""],
   ])("of %j is %j", (text, now) => {
     expect(newText(text)).toBe(now);
+  });
+});
+
+// The header lines of common mail apps, wrapped as they arrive, above the quoted message.
+const APP_HEADERS: [string, string][] = [
+  ["Gmail German, name first", "FT Jonas Team via Ziffr <ziffr@ziffr.net> schrieb am Do. 24. Dez. 2026 um\n13:42:"],
+  ["Gmail German, address wrapped", "FT Jonas Team via Ziffr\n<ziffr@ziffr.net> schrieb am Do. 24. Dez. 2026 um\n13:42:"],
+  ["Gmail German, date first", "Am Do., 24. Dez. 2026 um 13:42 Uhr schrieb Ziffr <\nziffr@ziffr.net>:"],
+  ["Gmail English", "On Thu, Dec 24, 2026 at 1:42 PM Ziffr <ziffr@ziffr.net>\nwrote:"],
+  ["Gmail French", "Le jeu. 24 déc. 2026 à 13:42, Ziffr <ziffr@ziffr.net> a\nécrit :"],
+  ["Gmail Spanish", "El jue, 24 dic 2026 a las 13:42, Ziffr (<ziffr@ziffr.net>)\nescribió:"],
+  ["Gmail Italian", "Il giorno gio 24 dic 2026 alle ore 13:42 Ziffr <ziffr@ziffr.net>\nha scritto:"],
+  ["Gmail Dutch", "Op do 24 dec 2026 om 13:42 schreef Ziffr <ziffr@ziffr.net>:"],
+  ["name first, French", "Ziffr <ziffr@ziffr.net> a écrit le jeu. 24 déc. 2026 à\n13:42 :"],
+  ["a language not listed", "Ziffr <ziffr@ziffr.net> napisał 24.12.2026 o 13:42:"],
+  ["Apple Mail English", "On 24 Dec 2026, at 13:42, Ziffr <ziffr@ziffr.net> wrote:"],
+  ["Apple Mail German", "Am 24.12.2026 um 13:42 schrieb Ziffr <ziffr@ziffr.net>:"],
+  ["Apple Mail Dutch", "Op 24 dec 2026, om 13:42 heeft Ziffr <ziffr@ziffr.net> het volgende geschreven:"],
+  ["Thunderbird without an address", "Ziffr wrote on 24/12/2026 13:42:"],
+  ["Thunderbird French", "Le 24/12/2026 à 13:42, Ziffr a écrit :"],
+  ["Outlook ruler", "________________________________\nDe : Ziffr <ziffr@ziffr.net>\nEnvoyé : jeudi 24 décembre 2026 13:42"],
+  ["Outlook Italian", "Da: Ziffr <ziffr@ziffr.net>\nInviato: giovedì 24 dicembre 2026 13:42"],
+];
+
+describe("newText above a mail app's header", () => {
+  const quoted = "\n\n>\n> FT Jonas Team\n>\n> Nothing was recorded. Did you mean 42? Reply yes, or send the number alone.\n> Sent by Ziffr for FT Jonas Team\n>";
+  it.each(APP_HEADERS)("cuts %s", (_app, header) => {
+    for (const words of ["Yes", "68 it is"]) {
+      expect(newText(`${words}\n\n${header}${quoted}`)).toBe(words);
+      // Some apps leave no empty line above the header.
+      expect(newText(`${words}\n${header}${quoted}`)).toBe(words);
+    }
+  });
+  it.each([
+    "Ask Tim <tim@x.com>:\nhe has the number",
+    "Ask Tim <tim@x.com>:\n\n> his words",
+    "Tim <tim@x.com> wrote at 13:42:\nit is 12",
+    "Le client a écrit :\nc'est faux",
+    "The figures at 13:42:\n12",
+  ])("keeps %j, which the person wrote", (text) => {
+    expect(newText(text)).toBe(text.split("\n\n>")[0]);
+  });
+  it("takes a reply below the quoted message", () => {
+    expect(newText(`${APP_HEADERS[0][1]}\n> old\n\n12`)).toBe("12");
+  });
+  it("cuts the header of an HTML reply", () => {
+    const html = `<div dir="ltr">Yes</div><br><div class="gmail_quote"><div>Ziffr &lt;ziffr@ziffr.net&gt; schrieb am Do. 24. Dez. 2026 um<br>13:42:<br></div><blockquote>Did you mean 42?</blockquote></div>`;
+    expect(newText(replyHtmlText(html))).toBe("Yes");
+  });
+  it("takes no time over a long line", () => {
+    const started = Date.now();
+    newText(`${"<a@".repeat(30_000)}:\n> q`);
+    newText(`${"1.".repeat(40_000)}:\n> q`);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });
 
