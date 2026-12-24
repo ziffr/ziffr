@@ -57,6 +57,18 @@ describe("changeWorkspaceSettingsWithKey", () => {
     expect(await workspaceName(w.actor(owner, "owner"))).toBe(before);
   });
 
+  it("writes no Announcement when the call would pass the limit or names one twice", async () => {
+    const { w, owner, key } = await setup();
+    const actor = await key(owner, "owner");
+    const one = { text: "Month end", active: true };
+    await changeWorkspaceSettingsWithKey(actor, { announcements: { add: Array(9).fill(one) } });
+    const rows = async () => (await workspaceSettings(w.actor(owner, "owner"))).admin_settings!.announcements;
+    const [first] = await rows();
+    await expect(changeWorkspaceSettingsWithKey(actor, { announcements: { add: [one, one] } })).rejects.toThrow("At most 10");
+    await expect(changeWorkspaceSettingsWithKey(actor, { announcements: { remove: [first.id, first.id] } })).rejects.toThrow("only once");
+    expect(await rows()).toHaveLength(9);
+  });
+
   it("gives Members and Guests no such key, and takes it from a demoted creator", async () => {
     const { w, owner, admin, key } = await setup();
     for (const role of ["member", "guest"] as const) await expect(key(await w.person(role), role)).rejects.toThrow();

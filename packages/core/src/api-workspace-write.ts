@@ -7,6 +7,7 @@ import { setWorkspaceAppLook } from "./app-look-choice";
 import { setAskMemory, setAskQuality } from "./ask-dialog";
 import { setAskCaps } from "./ask-usage";
 import { workspaceSettings } from "./api-workspace";
+import { announcementState, keepingSwitch, workspaceAnnouncementFields, WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
 import { auditedAsKey } from "./audit-log";
 import { refuseInDemo } from "./demo";
 import { setYearStart } from "./fiscal-year";
@@ -20,7 +21,7 @@ import { verifiedSignInAddress } from "./practice";
 import { setWorkspaceQuietHours } from "./quiet-hours";
 import { setDefaultRetention } from "./retention-setting";
 import { setSpreadsheetLinks } from "./spreadsheet-links";
-import { createWorkspaceAnnouncement, deleteWorkspaceAnnouncement, updateWorkspaceAnnouncement } from "./workspace-announcements";
+import { createWorkspaceAnnouncement, deleteWorkspaceAnnouncement, updateWorkspaceAnnouncement, workspaceAnnouncements } from "./workspace-announcements";
 import { setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import {
   renameWorkspace, setAnswerLanguages, setAttainmentMethod, setNumberStyle, setQuickAdd, setWorkspaceProfile, setWorkspaceStage, workspaceProfile,
@@ -66,8 +67,32 @@ type Step = (as: Actor) => Promise<unknown>;
 
 const announcement = ({ starts_at, ends_at, ...rest }: AnnouncementChange) => ({ ...rest, startsAt: starts_at, endsAt: ends_at });
 
+/** The database counts Announcements as each is written, so what a call would leave behind is counted before the first
+ * write, and an id named twice (or unknown) is refused. Answers the changes in the order that never passes a limit on the way. */
+async function countAnnouncements(actor: Actor, add: AnnouncementChange[], change: (AnnouncementChange & { id: string })[], remove: string[]) {
+  const rows = await workspaceAnnouncements(actor);
+  const after = new Map(rows.map((r) => [r.id, r as { active: boolean; endsAt: string | null; startsAt: string | null }]));
+  const ids = [...remove, ...change.map((c) => c.id)];
+  if (new Set(ids).size !== ids.length) throw new Refused("Name each Announcement only once.");
+  if (ids.some((id) => !after.has(id))) throw new Forbidden("That Announcement does not exist.");
+  for (const id of remove) after.delete(id);
+  const on = (a: { active: boolean; endsAt: string | null; startsAt: string | null }) => ["running", "scheduled"].includes(announcementState(a, new Date()));
+  const changed = change.map((c) => {
+    const { id, ...rest } = c;
+    const next = workspaceAnnouncementFields(keepingSwitch(announcement(rest), after.get(id)!.active));
+    after.set(id, next);
+    return { change: c, on: on(next) };
+  });
+  const added = add.map((a) => workspaceAnnouncementFields(announcement(a)));
+  const all = [...after.values(), ...added];
+  if (all.filter(on).length > WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX) throw new Refused(`At most ${WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX} Announcements can be on at once. Switch one off or delete one first.`);
+  if (add.length && all.length > WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX) throw new Refused(`A Workspace can keep at most ${WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX} Announcements. Delete some that are over first.`);
+  // Those switched off or ended first, so the number on only grows towards the final, allowed one.
+  return changed.sort((a, b) => Number(a.on) - Number(b.on)).map((c) => c.change);
+}
+
 /** The setter calls a change stands for, in the order they are written: Announcements first, because the database may still
- * refuse one (the limit on how many are on), and then nothing else has been written yet. */
+ * refuse one (another write at the same moment), and then nothing else has been written yet. */
 async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<Step[]> {
   const steps: Step[] = [];
   const on = <K extends keyof WorkspaceSettingsChange>(field: K, run: (as: Actor, value: Exclude<WorkspaceSettingsChange[K], undefined>) => Promise<unknown>) => {
@@ -75,8 +100,9 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<S
     if (value !== undefined) steps.push((as) => run(as, value as Exclude<WorkspaceSettingsChange[K], undefined>));
   };
   const { add = [], change = [], remove = [] } = input.announcements ?? {};
+  const ordered = add.length || change.length || remove.length ? await countAnnouncements(actor, add, change, remove) : [];
   for (const id of remove) steps.push((as) => deleteWorkspaceAnnouncement(as, id));
-  for (const { id, ...rest } of change) steps.push((as) => updateWorkspaceAnnouncement(as, id, announcement(rest)));
+  for (const { id, ...rest } of ordered) steps.push((as) => updateWorkspaceAnnouncement(as, id, announcement(rest)));
   for (const a of add) steps.push((as) => createWorkspaceAnnouncement(as, announcement(a)));
 
   on("name", renameWorkspace);
