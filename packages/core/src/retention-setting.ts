@@ -13,7 +13,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { db } from "./db";
 import { keptIds } from "./snapshots";
 import { openOne, openRows } from "./sealed-columns";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { csvLine } from "./audit-kinds";
 import { refuseInDemo } from "./demo";
@@ -331,7 +331,7 @@ const started = (p: PendingRetention, today: string, now: Date) => p.starts_on <
 
 /** What a confirmation of a delete asks the person to type, besides having seen the counts. */
 function assertTyped(setting: Retention, expected: string, typed: unknown): void {
-  if (setting.then === "delete" && String(typed ?? "").trim() !== expected) throw new Error(`Type "${expected}" to confirm deleting.`);
+  if (setting.then === "delete" && String(typed ?? "").trim() !== expected) throw new Refused(`Type "${expected}" to confirm deleting.`);
 }
 
 /** Writes a confirmed Retention as waiting, or in force when it needs no confirmation, and records it. A change that
@@ -354,7 +354,7 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
     return { pending: null, changed: true };
   }
   const problem = retentionProblem(setting, { period: m.period as Period, aggregation: m.aggregation, formula: m.formula, kind: m.kind });
-  if (problem) throw new Error(problem);
+  if (problem) throw new Refused(problem);
   // The same setting again, with the counts shown: how a Retention the job holds back or stopped is confirmed anew.
   const again = Boolean(active) && JSON.stringify(active) === JSON.stringify(setting) && !waiting && confirm.shown !== null;
   if (!needsConfirmation(active, setting) && !again) {
@@ -366,8 +366,8 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
   }
   // A setting that deletes or condenses more must come with the counts the person was shown, and they must still hold.
   const preview = await previewMetric(actor, m, setting, when.today, when.ys, when.ctx);
-  if (preview.problem) throw new Error(preview.problem);
-  if (confirm.shown !== preview.fingerprint) throw new Error(NUMBERS_CHANGED);
+  if (preview.problem) throw new Refused(preview.problem);
+  if (confirm.shown !== preview.fingerprint) throw new Refused(NUMBERS_CHANGED);
   if (!how.applied) assertTyped(setting, m.name, confirm.typed);
   const pending = newPending(setting, actor.personId, when.today, { periods: preview.periods, values: preview.values, held_back_periods: preview.heldBack, held_back_values: preview.heldBackValues });
   if (!(await update({ retention_pending: pending }))) return { pending: null, changed: false };
@@ -480,7 +480,7 @@ export async function announceDefaultRetention(actor: Actor, m: Pick<Row, "id" |
 export function assertRetentionFits(m: { retention?: unknown; retention_pending?: unknown; formula?: string | null; kind?: string | null }, next: { period: Period; aggregation: Metric["aggregation"] }): void {
   for (const r of [storedRetention(m.retention), storedPending(m.retention_pending)?.retention ?? null]) {
     const problem = r ? retentionProblem(r, { ...next, formula: m.formula, kind: m.kind }) : null;
-    if (problem) throw new Error(`Its Retention would no longer fit: ${problem} Turn the Retention off first.`);
+    if (problem) throw new Refused(`Its Retention would no longer fit: ${problem} Turn the Retention off first.`);
   }
 }
 

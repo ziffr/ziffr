@@ -721,7 +721,7 @@ export type MetricDetails = {
 /** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, Other Names, unit and its side, format, decimals, Polarity, Submission
  * Rule, Aggregation, the target range, the Attainment method, and the period while it has no values yet (later its values would sit in the
  * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. */
-export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails): Promise<void> {
+export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails, options: { dryRun?: boolean } = {}): Promise<void> {
   const ws = actor.workspaceId;
   const m = await editableMetric(actor, metricId, "its description");
   const p = (patch && typeof patch === "object" ? patch : {}) as MetricDetails;
@@ -791,7 +791,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // An end sent as null is cleared, so it does not fall back to the old one (a Rating moves its Step from one end to the other).
   const lo = ("target_min" in update ? update.target_min : m.target_min) as number | null;
   const hi = ("target_max" in update ? update.target_max : m.target_max) as number | null;
-  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");
+  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Refused("The lower target is above the upper one.");
   // An expected value cannot lie outside what the Metric can hold: a Target Range and every Target Series value stay inside (spec 0107).
   if (rangeNext !== rangeNow || "target_min" in update || "target_max" in update) assertTargetRangeInside(rangeNext, lo === null ? null : Number(lo), hi === null ? null : Number(hi));
   if (rangeNext !== rangeNow) await assertRangeFitsTargets(ws, m, rangeNext);
@@ -811,6 +811,8 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // against the final values, after the period above is settled.
   assertRetentionFits(m, { period: (update.period ?? m.period) as Period, aggregation: (update.aggregation ?? m.aggregation) as Aggregation });
   await assertKeepsTotals(ws, m, update);
+  // A preview (spec 0138) runs every check above and writes nothing.
+  if (options.dryRun) return;
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
   const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
   if (error) throw new Error("The change could not be saved.");

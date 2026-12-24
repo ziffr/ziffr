@@ -6,13 +6,18 @@ import { Refused, type Actor } from "./actor";
 import { getShares } from "./access";
 import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, REMOVED_NUMBER_CELL, restoreMetric } from "./archived-metrics";
 import { db } from "./db";
+import { NUMBER_KINDS } from "./metric-bulk-numbers";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
 import { tagSight } from "./tag-sight";
 import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./tags";
 import type { Metric } from "./types";
 
 /** What a change would do to one Metric. */
-export type ChangePlan = { outcome: "change" } | { outcome: "already" } | { outcome: "cannot"; reason: string };
+export type ChangePlan = ({ outcome: "change" } | { outcome: "already" } | { outcome: "cannot"; reason: string }) & {
+  /** This Metric needs the one yes before it changes. */ ask?: boolean;
+  /** A line of what would happen to it. */ note?: string;
+  /** The fingerprint of what the person was shown, sent back with Apply. */ shown?: string;
+};
 
 /**
  * One kind of change. `Input` is what the sheet's fields send (checked by `parse`), `Context` is read once for all the chosen
@@ -167,6 +172,6 @@ const restore: ChangeKind<null, Set<number>, RestoreRecord> = {
 };
 
 /** The registry: every change that can be made to many Metrics. */
-export const CHANGE_KINDS = { tags, archive, restore } as const;
+export const CHANGE_KINDS = { tags, archive, restore, ...NUMBER_KINDS } as const;
 /** One of the registry's keys. */
 export type ChangeKindName = keyof typeof CHANGE_KINDS;
