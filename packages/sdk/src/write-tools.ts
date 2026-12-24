@@ -207,6 +207,7 @@ export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException
   propose_promotion: never("access_or_settings", "Never in chat: a Promotion changes another Workspace; a person applies it on screen."),
   propose_share: never("access_or_settings", "Never in chat: sharing leaves Ziffr's access rules by design; the Share Proposal confirmed in the app is the one way."),
   revoke_view_link: never("access_or_settings", settings),
+  update_workspace_settings: never("access_or_settings", settings),
   delete_workflow: never("destructive", deletes),
   delete_alert: never("destructive", deletes),
   delete_feed: never("destructive", deletes),

@@ -371,6 +371,7 @@ A clear value ("I sold 3 coffees today") is recorded at once and read back; you 
 | Read your questions and tasks, Answer questions and tasks for you | List, reply, close what you asked, mark Tasks done; confirm your Self-check with Submit values |
 | Build workflows | Make, change and delete your own Workflows (not who approves or is told) |
 | Manage alerts | Manage your Alerts |
+| Change Workspace settings | Change the Workspace's name, time zone, numbers and look for everyone (other settings only in Ziffr); the assistant is told to ask you first; only Owners and Admins can tick it, and it is never ticked for you |
 | Propose sharing a dashboard or Metrics of yours | Prepare a share of a dashboard or up to 10 Metrics, which you confirm on the Schedule (needs Read dashboards) |
 | Prepare Promotions | Compare two Workspaces you own in the same Organisation and give you the page to apply it; never applies or undoes one (needs Read metrics, dashboards and decks in both) |
 

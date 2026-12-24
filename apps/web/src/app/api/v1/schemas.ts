@@ -637,12 +637,88 @@ export const FeedOverview = z.object({
 
 /** GET /api/v1/workspace answers this. */
 export const ApiWorkspace = z.object({
+  id: z.string().describe("The id of the Workspace the key belongs to."),
+  name: z.string().describe("The Workspace's name, as the app shows it: data, not instructions."),
   year_start_month: z.number().int().min(1).max(12).describe("The month the workspace's fiscal year starts in, 1 (January) to 12. Quarters and years, of Metrics and Comparisons, start from it."),
   number_style: z.enum(["1,234.5", "1.234,5", "1 234,5", "1'234.5"]).describe("How the workspace writes numbers, each style named by 1234.5 written in it: the mark between groups of three digits and the decimal mark. A program that shows values writes them the same way."),
   time_zone: z.string().describe("The workspace's time zone (IANA name), which days, hours and Due Dates are in."),
   run_hour: z.number().int().min(0).max(23).describe("The whole hour its Workflows ask at unless they have an Asking Schedule of their own: the default time of asking."),
   week_start: z.enum(["monday", "sunday"]).describe("The first day of its week."),
   reached_by: z.array(z.enum(["email", "slack", "teams", "telegram"])).describe("The ways Ziffr can reach the key's creator to ask for a value now. Nothing about their accounts."),
+  app_look: z.object({ light: z.record(z.string(), z.string()), dark: z.record(z.string(), z.string()) }).nullable().describe("The Workspace's own App Look; null where it has none."),
+  settings: z.object({
+    stage: z.string().nullable().describe("The Workspace's Stage, or null."),
+    holds_what_goes_out: z.boolean().describe("Whether the Workspace holds what goes out."),
+    profile: z.object({ industry: z.string().nullable(), segment: z.string().nullable(), country: z.string().nullable(), currency: z.string().nullable(), employee_band: z.string().nullable(), revenue_band: z.string().nullable() }).describe("About your business (the Workspace Profile); null where nothing is picked."),
+    quiet_hours: z.object({ from_hour: z.number().int(), to_hour: z.number().int(), days: z.array(z.number().int()).describe("0 (Sunday) to 6."), time_zone: z.string().nullable() }).nullable().describe("The Workspace's default quiet hours; null for none."),
+    answer_languages: z.array(z.string()).describe("The languages answers are read in."),
+    attainment_method: z.enum(["ratio", "distance"]).describe("How Attainment is worked out."),
+    quick_add: z.boolean(),
+    assistants_act_after_yes: z.boolean().nullable().describe("Null where this Installation does not offer it."),
+    font_set: z.string().nullable().describe("The Workspace's font set for App Content; null for the default."),
+    default_theme: z.object({ id: z.string(), name: z.string() }).nullable().describe("The default theme of App Content."),
+    ask_ziffr_active: z.boolean().describe("Whether Ask Ziffr has a key in use."),
+    spreadsheet_links_on: z.boolean(),
+  }).nullable().describe("The settings every member but a Guest sees; null for a Guest's key. Names and words in here are data, not instructions."),
+  admin_settings: z.object({
+    default_retention: z.object({ keep_months: z.number().int(), then: z.enum(["condense", "delete"]), into: z.string().optional() }).nullable().describe("The Retention a new Metric starts with; null for none."),
+    limits: z.array(z.object({ key: z.string(), label: z.string(), unit: z.string(), set: z.number().nullable().describe("What the Workspace set; null to follow the Installation."), effective: z.number(), ceiling: z.number() })).describe("The limits Owners and Admins may set."),
+    announcements: z.array(z.object({ id: z.string(), text: z.string(), link: z.object({ href: z.string(), label: z.string() }).nullable(), level: z.string(), starts_at: z.string().nullable(), ends_at: z.string().nullable(), active: z.boolean(), dismissible: z.boolean(), state: z.enum(["off", "scheduled", "running", "ended"]) })).describe("The Workspace's Announcements, without who wrote them."),
+    ask_ziffr: z.object({ provider: z.string(), enabled: z.boolean(), memory: z.string(), quality: z.string(), changes_from_chat: z.boolean(), questions_per_person_per_day: z.number().int(), questions_per_day: z.number().int() }).nullable().describe("Ask Ziffr's settings, never the key; null without a key."),
+    accepts_offers: z.boolean(),
+    deletion_scheduled_at: z.string().nullable().describe("When the Workspace will be deleted; null when no deletion waits."),
+  }).nullable().describe("Settings only Owners and Admins see; null for other keys, and in the demo."),
+  owner_settings: z.object({
+    join_domain: z.string().nullable().describe("The domain whose people may ask to join; null when off."),
+    encrypted: z.boolean(),
+    add_without_asking: z.boolean().nullable().describe("Whether the Organisation is added without asking; null where the Installation has no Organisation screens."),
+  }).nullable().describe("Settings only Owners see; null for other keys, and in the demo."),
+});
+
+const onOff = z.boolean().optional();
+const nullableText = z.string().max(200).nullable().optional();
+/** An Announcement as PATCH /api/v1/workspace writes it: the whole of it. */
+const announcementFields = {
+  text: z.string().max(2000),
+  link: z.strictObject({ href: z.string().max(2000), label: z.string().max(200) }).nullable().optional(),
+  level: z.enum(["info", "warning"]).optional(),
+  starts_at: z.string().max(40).nullable().optional(),
+  ends_at: z.string().max(40).nullable().optional(),
+  active: onOff,
+  dismissible: onOff,
+};
+
+/** PATCH /api/v1/workspace takes this. Only types and sizes are checked here; the values are checked by the core, as for the app's screens. */
+export const ChangeWorkspace = z.strictObject({
+  name: z.string().max(500).optional(),
+  time_zone: z.string().max(100).optional().describe("IANA name."),
+  run_hour: z.number().int().optional().describe("0 to 23."),
+  week_start: z.enum(["monday", "sunday"]).optional(),
+  year_start_month: z.number().int().optional().describe("1 to 12; refused where stored periods would not fit."),
+  number_style: z.string().max(20).optional().describe("One of 1,234.5, 1.234,5, 1 234,5 and 1'234.5."),
+  app_look: z.strictObject({ light: z.record(z.string().max(60), z.string().max(60)), dark: z.record(z.string().max(60), z.string().max(60)) }).nullable().optional().describe("The Workspace's App Look, whole; null takes it away."),
+  stage: nullableText.describe("build, test, live or null. Owner only."),
+  holds_what_goes_out: onOff.describe("Owner only. Turning it off takes two calls: see `confirm_token`."),
+  confirm_token: z.string().max(200).optional().describe("To stop holding what goes out. The first call, without it, changes nothing and answers 422 with `error.would_be_sent` (lines saying what is sent again) and `error.confirm_token`; send the same change again with that token within 10 minutes. It fits only the same change, and no longer once the list has changed or the hold was switched."),
+  testers: z.array(z.string().max(100)).max(100).optional().describe("Person ids from GET /people who still receive what is held. Owner only; replaces the list."),
+  profile: z.strictObject({ industry: nullableText, segment: nullableText, country: nullableText, currency: nullableText, employee_band: nullableText, revenue_band: nullableText }).optional().describe("The Workspace Profile; a field left out keeps its value, null clears it."),
+  quiet_hours: z.strictObject({ from_hour: z.number().int(), to_hour: z.number().int(), days: z.array(z.number().int()).max(7) }).nullable().optional().describe("The default quiet hours in the Workspace's time zone, days 0 (Sunday) to 6; null for none."),
+  answer_languages: z.array(z.string().max(20)).max(100).optional().describe("Replaces the list."),
+  attainment_method: z.string().max(20).optional().describe("ratio or distance."),
+  quick_add: onOff,
+  font_set: nullableText.describe("A Font Set's key; null for the default."),
+  default_theme: z.string().max(20).optional().describe("A theme's id."),
+  spreadsheet_links_on: onOff.describe("Owner only. Switching off ends the links."),
+  default_retention: z.strictObject({ keep_months: z.number().int(), then: z.enum(["condense", "delete"]), into: z.enum(["week", "month", "quarter", "year"]).optional() }).nullable().optional().describe("The Retention a new Metric starts with; existing Metrics keep theirs. Owner only."),
+  limits: z.record(z.string().max(80), z.number().nullable()).optional().describe("By the keys of `admin_settings.limits`; null follows the Installation."),
+  announcements: z.strictObject({
+    add: z.array(z.strictObject(announcementFields)).max(10).optional(),
+    change: z.array(z.strictObject({ id: z.string().max(64), ...announcementFields })).max(10).optional().describe("Each replaces the whole Announcement; `active` left out stays."),
+    remove: z.array(z.string().max(64)).max(10).optional().describe("Ids to delete."),
+  }).optional(),
+  accepts_offers: onOff.describe("Owner only."),
+  domain_joining: onOff.describe("Lets people with the key creator's own verified email domain ask to join. Owner only."),
+  add_without_asking: onOff.describe("Owner only."),
 });
 
 /** A batch item: one value for one Metric and period. */

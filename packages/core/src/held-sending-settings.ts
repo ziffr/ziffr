@@ -80,6 +80,7 @@ export async function setTesters(actor: Actor, testers: unknown): Promise<string
   const ids = new Set((await members(actor)).map((m) => m.id));
   const picked = [...new Set(testers as string[])].filter((t) => ids.has(t));
   if (picked.length !== new Set(testers).size) throw new Error("A tester is a Member of this Workspace.");
+  if (actor.checkOnly) return picked;
   const { error } = await db().from("workspaces").update({ hold_testers: picked }).eq("id", actor.workspaceId);
   settingsChanged();
   if (error) throw new Error("The testers could not be saved.");
@@ -162,6 +163,7 @@ export async function setHoldWhatGoesOut(actor: Actor, on: unknown, opts: { conf
   if (before === on) return on;
   if (on) await assertFeature(actor, "promotion");
   else if (opts.confirmed !== true) throw new Error("Confirm what will be sent before turning this off.");
+  if (actor.checkOnly) return on;
   // Before the switch, so that nothing is picked up between the two.
   await dropWaiting(actor.workspaceId);
   const { error } = await db().from("workspaces").update({ hold_sending: on }).eq("id", actor.workspaceId);

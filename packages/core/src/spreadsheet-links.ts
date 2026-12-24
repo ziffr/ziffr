@@ -143,6 +143,7 @@ export async function setSpreadsheetLinks(actor: Actor, on: boolean): Promise<vo
   assertSignedIn(actor);
   refuseInDemo(actor);
   if (actor.role !== "owner") throw new Forbidden("Only an Owner switches Spreadsheet Links on or off.");
+  if (actor.checkOnly) return;
   const { count, error: unread } = await db().from("spreadsheet_links").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
   if (unread) throw new Error(SAVE_FAILED);
   const { data, error } = await db().from("workspaces").update({ spreadsheet_links_off: !on }).eq("id", actor.workspaceId).eq("spreadsheet_links_off", Boolean(on)).select("id");

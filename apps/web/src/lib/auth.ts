@@ -2,6 +2,7 @@ import "server-only";
 // Sign-in (ADR 0003, GLOSSARY: Workspace, Demo Mode): the Supabase session in cookies, and the person it belongs to.
 // In Demo Mode a visitor needs no account; the "view as" cookie decides which demo person they are (see viewer.ts).
 import { cookies, headers } from "next/headers";
+import { provenEmail } from "@ziffr/core/proven-email";
 import { cache } from "react";
 import { trackAccountCreated } from "@ziffr/core/analytics";
 import { createServerClient } from "@supabase/ssr";
@@ -118,17 +119,6 @@ function blockedNow(user: object): boolean {
 const DEMO_WORKSPACE = "d3e00000-0000-4000-8000-000000000001";
 /** The demo's made-up people (seeded with these ids), protected even while a reset is under way. */
 const DEMO_PEOPLE = ["sara", "ben", "anna", "mia", "lena", "tom", "jonas", "greta", "priya"];
-
-/** Ways of signing in whose email Ziffr trusts to claim an existing person: the email link proves the address,
- * Google only hands out addresses it verified. Others (Microsoft's multi-tenant sign-in above all) may not. */
-const PROVES_EMAIL = new Set(["email", "google"]);
-
-/** The account's address if it is proven: confirmed, and from a way of signing in that proves it. The one rule for
- * claiming a person, accepting an email Invitation and Domain Joining; null otherwise. */
-function provenEmail(user: { email?: string | null; email_confirmed_at?: string | null; app_metadata?: Record<string, unknown> }): string | null {
-  const provider = String(user.app_metadata?.provider ?? "");
-  return user.email && user.email_confirmed_at && PROVES_EMAIL.has(provider) ? user.email.toLowerCase() : null;
-}
 
 type SessionAccount = { id: string; email?: string | null; email_confirmed_at?: string | null; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
 

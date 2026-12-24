@@ -54,6 +54,7 @@ export async function setWorkspaceClock(actor: Actor, clock: Omit<WorkspaceClock
   const before = await workspaceClock(actor);
   if (clock.weekStart !== undefined && clock.weekStart !== 0 && clock.weekStart !== 1) throw new Error("Pick Monday or Sunday as the first day of the week.");
   const weekStart: WeekStart = clock.weekStart ?? before.weekStart;
+  if (actor.checkOnly) return;
   // clock_set_at says the clock was saved on purpose, so a Workspace really in UTC can tick the Setup Guide's About you step.
   const { error } = await db().from("workspaces").update({ time_zone: clock.timeZone, run_hour: hour, week_start: weekStart, clock_set_at: new Date().toISOString() }).eq("id", actor.workspaceId);
   settingsChanged();

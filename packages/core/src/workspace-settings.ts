@@ -39,6 +39,7 @@ export async function renameWorkspace(actor: Actor, name: unknown): Promise<void
   const clean = name.trim().replace(/\s+/g, " ");
   if (!clean) throw new Error("Give the workspace a name.");
   if ([...clean].length > MAX_WORKSPACE_NAME) throw new Error(`Keep the name to ${MAX_WORKSPACE_NAME} characters.`);
+  if (actor.checkOnly) return;
   const before = await workspaceName(actor);
   const { error } = await db().from("workspaces").update({ name: clean }).eq("id", actor.workspaceId);
   settingsChanged();
@@ -62,6 +63,7 @@ export async function setWorkspaceProfile(actor: Actor, input: unknown): Promise
   const r = checkProfile(input);
   if (!r.ok) throw new Error(`Pick the ${r.field === "employeeBand" ? "number of people" : r.field === "revenueBand" ? "revenue" : r.field} from the list.`);
   const p = r.profile;
+  if (actor.checkOnly) return p;
   const before = await workspaceProfile(actor);
   const { error } = await db().from("workspaces").update({ industry: p.industry, segment: p.segment, country: p.country, currency: p.currency, employee_band: p.employeeBand, revenue_band: p.revenueBand }).eq("id", actor.workspaceId);
   settingsChanged();
@@ -99,6 +101,7 @@ export async function workspaceNumberStyle(actor: Pick<Actor, "workspaceId">): P
 export async function setNumberStyle(actor: Actor, style: unknown): Promise<NumberStyle> {
   await assertManages(actor, "Number Style");
   if (!isNumberStyle(style)) throw new Error("Pick a Number Style from the list.");
+  if (actor.checkOnly) return style;
   const before = await numberStyleIn(actor.workspaceId);
   if (before.chosen && before.style === style) return style;
   const { error } = await db().from("workspaces").update({ number_style: style }).eq("id", actor.workspaceId);
@@ -143,6 +146,7 @@ export async function setAnswerLanguages(actor: Actor, input: unknown): Promise<
   await assertManages(actor, "Answer Languages");
   const languages = checkAnswerLanguages(input);
   if (!languages) throw new Error("Pick at least one of the Answer Languages from the list.");
+  if (actor.checkOnly) return languages;
   const before = await answerLanguagesIn(actor.workspaceId);
   if (before.chosen && before.languages.join() === languages.join()) return languages;
   const { error } = await db().from("workspaces").update({ answer_languages: languages }).eq("id", actor.workspaceId);
@@ -171,6 +175,7 @@ export async function workspaceAttainmentMethod(actor: Pick<Actor, "workspaceId"
 export async function setAttainmentMethod(actor: Actor, method: unknown): Promise<AttainmentMethod> {
   await assertManages(actor, "Attainment method");
   if (!isAttainmentMethod(method)) throw new Error("Pick an Attainment method from the list: ratio or distance.");
+  if (actor.checkOnly) return method;
   const before = await attainmentMethodOf(actor.workspaceId);
   if (before === method) return method;
   const { error } = await db().from("workspaces").update({ attainment_method: method }).eq("id", actor.workspaceId);
@@ -219,6 +224,7 @@ export async function setAssistantsActAfterYes(actor: Actor, on: unknown): Promi
 export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
   await assertManages(actor, "Quick add setting");
   if (typeof on !== "boolean") throw new Error("Switch Quick add on or off.");
+  if (actor.checkOnly) return on;
   const before = await quickAddOf(actor.workspaceId);
   if (before === on) return on;
   const { error } = await db().from("workspaces").update({ quick_add: on }).eq("id", actor.workspaceId);
@@ -244,6 +250,7 @@ export async function setWorkspaceStage(actor: Actor, stage: unknown): Promise<S
   const before = await workspaceStage(actor);
   if (before === stage) return stage;
   if (stage !== null) await assertFeature(actor, "promotion");
+  if (actor.checkOnly) return stage;
   const { error } = await db().from("workspaces").update({ stage }).eq("id", actor.workspaceId);
   settingsChanged();
   if (error) throw new Error("The Stage could not be saved.");

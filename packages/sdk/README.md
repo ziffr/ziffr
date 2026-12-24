@@ -60,7 +60,7 @@ A key sees exactly what the person who made it sees, no more. A Metric it may no
 | `idempotency.status(key)` | `GET /api/v1/idempotency/{key}`: what the key's own Idempotency-Key recorded: `state` (`running` or `done`), `items_total`, `items_done`, `results` and `updated_at`; no scope; an unknown, expired or another key's key throws `not_found`. After a lost connection send the same call again with the same key, or ask this; never make a new key for the same numbers. A 409 is `in_progress` (wait `retryAfter` seconds) or `idempotency_conflict` (the same key with another body) |
 | `away.get()`, `away.set(start, end)`, `away.clear()` | `GET`, `POST`, `DELETE /api/v1/away`: the key's creator's own Away dates; scopes `actions:read` and `away:write` |
 | `hierarchies()`, `hierarchyItem(itemId, { number, period })` | `GET /api/v1/hierarchies`, `GET /api/v1/hierarchies/items/{itemId}` |
-| `workspace()` | `GET /api/v1/workspace`: the month the fiscal year starts in, where quarters and years begin, the Number Style, the time zone, the hour Workflows ask at, the week start and how the key's creator can be reached |
+| `workspace()` | `GET /api/v1/workspace`: the Workspace's `id` and `name`, the month the fiscal year starts in, where quarters and years begin, the Number Style, the time zone, the hour Workflows ask at, the week start and how the key's creator can be reached |
 | `setups.check(file)` | `POST /api/v1/setups/check`: checks a Set-up File (`ziffr.setup/1`) and changes nothing; an Owner or Admin with `metrics:read` |
 | `schedule({ from, to, person_id })` | `GET /api/v1/schedule`: what the key's creator has to do, overdue first, then by day; an Owner or Admin may name a teammate |
 | `people.list(options)`, `people.all()` | `GET /api/v1/people` |

@@ -87,6 +87,7 @@ export async function setYearStart(actor: Actor, month: unknown): Promise<YearSt
   const choices = await choicesIn(actor.workspaceId);
   if (month === choices.yearStart) return month;
   if (!choices.allowed.includes(month)) throw new Error(choices.why ?? "The year cannot start in that month.");
+  if (actor.checkOnly) return month;
   const { error } = await db().from("workspaces").update({ year_start_month: month }).eq("id", actor.workspaceId);
   settingsChanged();
   if (error) throw new Error("The year start could not be saved.");
