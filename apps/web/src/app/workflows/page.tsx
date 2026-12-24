@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { promoteHref } from "@/lib/promote";
 import { currentActor } from "@/lib/viewer";
 import { getNumberStyle, getProfiles, getYearStart } from "@/lib/data";
 import { workflowsView } from "@ziffr/core/page-data";
@@ -46,6 +47,7 @@ export default async function WorkflowsPage({ searchParams }: { searchParams: Pr
       <WorkflowsScreen
         key={current ? `${current.id}-${current.updated_at}` : "new"}
         viewer={viewer}
+        promote={current ? await promoteHref("workflow", current.id) : null}
         people={people}
         metrics={metrics.map((m) => ({ ...m, workflow_id: assigned.find((a) => a.id === m.id)?.workflow_id ?? null }))}
         workflows={list}

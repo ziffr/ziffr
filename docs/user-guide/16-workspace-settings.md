@@ -458,6 +458,8 @@ An Owner of two Workspaces in the same Organisation can carry definitions from o
 
 **History** on the same page lists earlier Promotions. In the Workspace that received one, **Undo** puts the definitions back. A new Metric that has values by then is archived, not deleted, and anything changed since is left alone. Undo works without the plan.
 
+You can also choose **Promote…** on a Metric, a Dashboard, a Deck or a Workflow you have open: the page opens with that one part ticked.
+
 ## Members and Groups
 
 The tabs, selects, checkboxes and tables on this page, on the Audit Log and on the Connections pages are the same ones as everywhere else in Ziffr. On a phone a select opens the phone's own picker, and a row you tap is at least 44 pixels high.
