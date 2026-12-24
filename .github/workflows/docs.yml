@@ -47,11 +47,12 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           ACTOR: ${{ github.triggering_actor }}
+          STARTER: ${{ github.actor }}
           OWNER: ${{ github.repository_owner }}
         run: |
           if [ -n "$DOCS_COMMIT" ]; then
             [ -z "$TAG" ] || { echo "::error::Give a tag or a docs commit, not both."; exit 1; }
-            [ "$ACTOR" = "$OWNER" ] || { echo "::error::Only the owner publishes a documentation fix."; exit 1; }
+            [ "$ACTOR" = "$OWNER" ] && [ "$STARTER" = "$OWNER" ] || { echo "::error::Only the owner publishes a documentation fix."; exit 1; }
             # A commit id, not a branch: what is published is exactly what the owner looked at.
             printf '%s' "$DOCS_COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::docs_commit takes a full commit id."; exit 1; }
             echo "channel=release" >> "$GITHUB_OUTPUT"; exit 0
@@ -85,7 +86,9 @@ jobs:
           git merge-base --is-ancestor "refs/tags/$newest" refs/remotes/origin/main || { echo "::error::$newest is not on main."; exit 1; }
           git merge-base --is-ancestor "refs/tags/$newest" HEAD || { echo "::error::This commit does not hold $newest, the newest release: start docs-live again from that tag."; exit 1; }
           git show refs/remotes/origin/main:scripts/docs-only-changes.mjs > "$RUNNER_TEMP/docs-only-changes.mjs"
-          node "$RUNNER_TEMP/docs-only-changes.mjs" "refs/tags/$newest" HEAD
+          node "$RUNNER_TEMP/docs-only-changes.mjs" "refs/tags/$newest" HEAD | tee "$RUNNER_TEMP/guard.txt"
+          # A guard that says nothing has not looked.
+          grep -q '^Only documentation changed' "$RUNNER_TEMP/guard.txt"
           echo "DOCS_TAG=$newest" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -115,7 +118,8 @@ jobs:
     # The secrets live in the environment "docs" (allowed to deploy from main only), not in the repository: a branch
     # of someone with write access, with an edited copy of this file, cannot reach them. No checkout and no
     # repository code here: they meet only the downloaded files and wrangler.
-    if: github.ref == 'refs/heads/main'
+    # A documentation fix checks the owner here too: this job can be re-run on its own.
+    if: github.ref == 'refs/heads/main' && (!inputs.docs_commit || github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
     environment: docs
     permissions: {}
     steps:

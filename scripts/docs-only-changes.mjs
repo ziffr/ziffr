@@ -1,11 +1,12 @@
 // Guards the docs-only publish (apps/docs/README.md): the branch `docs-live` may differ from the newest release tag
-// only in documentation text and pictures, so publishing it can never show or run unreleased code.
+// only in documentation text and pictures, so publishing it builds with released code only. It does not filter what the Markdown itself holds.
 // Usage: node scripts/docs-only-changes.mjs <release-tag> <commit>. Run main's copy, never the branch's own.
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 /** The paths a docs-only publish may change: Markdown and pictures under docs/, root and package READMEs. */
-const ALLOWED = [/^docs\/.+\.(md|png|jpg|jpeg)$/, /^[^/]+\.md$/, /^packages\/[^/]+\/README\.md$/];
+const ALLOWED = [/^docs\/.+\.(md|png|jpg|jpeg|webp)$/, /^[^/]+\.md$/, /^packages\/[^/]+\/README\.md$/];
 
 /** The changed paths a docs-only publish refuses, from `git diff --raw -z --no-renames` output. */
 export function refused(raw) {
@@ -21,7 +22,7 @@ export function refused(raw) {
   return bad;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [tag, commit] = process.argv.slice(2);
   const raw = execFileSync("git", ["diff", "--raw", "-z", "--no-renames", tag, commit, "--"], { encoding: "utf8", maxBuffer: 1 << 26 });
   const bad = refused(raw);
