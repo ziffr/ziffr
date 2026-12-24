@@ -36,7 +36,7 @@ import { hierarchyOps } from "./hierarchies";
 import type { PartRef, PromotionKind } from "./kinds";
 import { comparison, recordPromoted, type Comparison, type PreviewPart } from "./preview";
 import { canonical, REF } from "./refs";
-import { dashboardOps } from "./surfaces";
+import { cellIds, dashboardOps } from "./surfaces";
 import { held, partKey, write, type Op, type RecordedPart } from "./write";
 
 /** What a person chose on a preview. Parts are named by their ids in the source, archived ones by their ids in the target. */
@@ -248,17 +248,6 @@ function newSlugs(metrics: Writing[], existing: Metric[]): Map<string, string> {
 }
 
 /** The target ids of the Hierarchy cells a formula or a Total may read. */
-async function cellIds(ws: string): Promise<Map<string, string>> {
-  const [cells, items, numbers] = await Promise.all([
-    db().from("metrics").select("id, hierarchy_item_id, hierarchy_number_id").eq("workspace_id", ws).eq("hierarchy_cell", true).limit(10000).throwOnError(),
-    db().from("hierarchy_items").select("id, lineage_id").eq("workspace_id", ws).limit(10000).throwOnError(),
-    db().from("hierarchy_numbers").select("id, lineage_id").eq("workspace_id", ws).limit(10000).throwOnError(),
-  ]);
-  const item = new Map((items.data ?? []).map((i) => [String(i.id), i.lineage_id]));
-  const number = new Map((numbers.data ?? []).map((n) => [String(n.id), n.lineage_id]));
-  return new Map((cells.data ?? []).map((m) => [`${REF}cell:${item.get(String(m.hierarchy_item_id))}:${number.get(String(m.hierarchy_number_id))}`, String(m.id)]));
-}
-
 type Sources = { kept: string[]; off: string[] };
 
 /** The sources a Metric keeps: a Slack, Teams or WhatsApp source stays off where the target has no such Connection. */
