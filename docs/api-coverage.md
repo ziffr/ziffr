@@ -336,7 +336,6 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `deckMailForYes` (deck-mails.ts): a read inside the spoken yes for a Deck Mail; a program reaches it through `POST /assistant/proposals/deck-mail` and the confirm (spec 0134)
 - `sendDeckMailAfterYes` (deck-mails.ts): runs only after the person's yes and the hold, from the release job (spec 0134)
 - `mailFiguresOutside` (deck-mails.ts): sends a Figures Message only after the person's yes and the hold, from the release job (spec 0134)
-- `sendWhatWaited` (assistant-after-joining.ts): runs only when the invited person accepts, after the inviter's yes; a program names what waits as `figures` and `task` on `POST /assistant/proposals/invitation` (spec 0134)
 - `approveConnection` (assistant-connections.ts): one's own assistant connections
 - `disconnectMine` (assistant-connections.ts): one's own assistant connections
 - `addWorkspaceToConnection` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
