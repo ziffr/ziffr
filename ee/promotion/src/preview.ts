@@ -32,6 +32,8 @@ export type PreviewPart = {
   breaking: BreakingChange[];
   /** Why it, or a change to it, is refused. */
   refusals: string[];
+  /** The same two when the source is also taken for what changed here; absent where there is nothing more to take. */
+  takingSource?: { breaking: BreakingChange[]; refusals: string[] };
   /** What to know before applying: Offered Metrics without an Offer, Connections and Feeds the target lacks. */
   warnings: string[];
 };
@@ -187,9 +189,10 @@ export async function comparison(actor: Actor, input: { targetWorkspaceId: strin
       differs.set(ref, result.keys.map((key, i) => ({ key, defaultTake: result.changes[i].defaultTake })));
       if (result.changes.length && existing.locked) shown.refusals = [existing.locked];
       if (part.kind === "metric") {
-        const risks = await metricRisks(ends.target, part, existing, result.changes.filter((c) => c.changedSide !== "target"), held);
+        const risks = await metricRisks(ends.target, part, existing, result.changes.filter((c) => c.defaultTake), held);
         shown.breaking = risks.breaking;
         if (risks.refusals.length) shown.refusals = risks.refusals;
+        if (result.changes.some((c) => !c.defaultTake)) shown.takingSource = await metricRisks(ends.target, part, existing, result.changes, held);
       }
       if (existing.archived) shown.warnings.push("It is archived in this Workspace.");
     }
@@ -213,7 +216,7 @@ export async function comparison(actor: Actor, input: { targetWorkspaceId: strin
     target: { id: ends.target.workspaceId, name: ends.names.target },
     parts, proposedPairs, noLongerInSource, settings,
     hidden: { source: hidden(source), target: hidden(target) },
-    token: fingerprint(source, target, bases, [settings, parts.map((p) => [p.breaking, p.refusals, p.warnings])]),
+    token: fingerprint(source, target, bases, [settings, parts.map((p) => [p.breaking, p.refusals, p.warnings, p.takingSource])]),
   };
   return { view, ends, source, target, differs };
 }

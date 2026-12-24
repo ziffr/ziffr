@@ -7,7 +7,7 @@ import { createTotal } from "@ziffr/core/total-changes";
 import type { Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { createDerivedMetric, setMetricFormula } from "@ziffr/core/derived-metrics";
-import { createMetric } from "@ziffr/core/metrics";
+import { createMetric, updateMetricDetails } from "@ziffr/core/metrics";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { attachNumber, createHierarchy, previewHierarchy } from "@ziffr/ee-hierarchies";
 import { applyPromotion, type ApplyInput } from "./apply";
@@ -364,5 +364,36 @@ describe("applyPromotion", () => {
     expect(undone.archived.sort()).toEqual(["Calls", "Lead sum", "Leads"]);
     expect(undone.skipped).toContain("Call sum");
     expect(await named(live, "Calls")).toBeDefined();
+  });
+
+  it("judges the range on what is taken, seals a new one, and undo keeps targets inside it", async () => {
+    const saved = process.env.ZIFFR_SECRETS_KEY;
+    process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 93).toString("base64");
+    try {
+      const { test, live, to } = await setup();
+      const a = await createMetric(test, { name: "Load" }, hooks);
+      await updateMetricDetails(test, a.id, { allowedMin: 0, allowedMax: 100 });
+      await promote(test, to);
+      const made = (await named(live, "Load"))!;
+      const stored = (await db().from("metrics").select("allowed_max, allowed_max_sealed").eq("id", made.id).single().throwOnError()).data!;
+      expect(stored.allowed_max).toBeNull();
+      expect(stored.allowed_max_sealed).not.toBeNull();
+
+      const target = (value: number) => db().from("series_values").insert({ workspace_id: live.workspaceId, metric_id: made.id, kind: "target", period_start: "2026-01-01", value }).throwOnError();
+      await updateMetricDetails(test, a.id, { allowedMax: 200 });
+      const done = await promote(test, to);
+      await target(150);
+      expect((await undoPromotion(live, done.id)).skipped).toEqual(["Load"]);
+
+      await updateMetricDetails(live, made.id, { allowedMax: 500 });
+      await db().from("series_values").update({ value: 300 }).eq("metric_id", made.id).throwOnError();
+      const preview = await previewPromotion(test, to);
+      const shown = preview.parts.find((p) => p.name === "Load")!;
+      expect(shown.refusals).toEqual([]);
+      expect(shown.takingSource!.refusals[0]).toMatch(/outside/);
+      await expect(applyPromotion(test, { ...to, ...all(preview), takeSource: all(preview).parts })).rejects.toThrow(/outside/);
+    } finally {
+      if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
+    }
   });
 });

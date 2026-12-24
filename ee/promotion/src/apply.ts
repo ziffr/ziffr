@@ -68,7 +68,6 @@ const KINDS: PromotionKind[] = ["metric", "tag", "hierarchy", "workflow"];
 const LATER: Partial<Record<PromotionKind, string>> = { dashboard: "Dashboards", deck: "Decks", template: "Templates", theme: "Themes", view_design: "View Designs", analysis: "Saved analyses" };
 
 const PLAIN = ["name", "description", "calculation_note", "unit", "unit_position", "format", "decimals", "period", "polarity", "submission_rule", "aggregation", "in_period_aggregation", "attainment_method", "target_min", "target_max", "allowed_min", "allowed_max", "kind", "scale", "accepts_future", "ask_note", "other_names", "sources"];
-const SEALED = new Set(["name", "description", "calculation_note", "other_names", "target_min", "target_max"]);
 const CHANNELS: Record<string, [string, string]> = { slack: ["slack_installations", "Slack"], teams: ["teams_connections", "Teams"], whatsapp: ["whatsapp_connections", "WhatsApp"] };
 
 /** A part that is written: from the source, onto the existing one where there is one. */
@@ -112,8 +111,10 @@ function chosenParts(c: Comparison, input: ApplyInput): Omit<Writing, "id" | "ow
     const take = new Set(onto ? differs.filter((d) => (d.defaultTake || fromSource.has(ref)) && (!d.key.includes("/") || d.key in from.fields)).map((d) => d.key) : Object.keys(from.fields));
     if (onto && !take.size) continue;
     if (!KINDS.includes(shown.kind)) throw new Refused(`${LATER[shown.kind]} cannot be promoted yet: untick ${shown.name}.`);
-    if (shown.refusals.length) throw new Refused(`${shown.name}: ${shown.refusals[0]}`);
-    const breaking = shown.breaking.filter((b) => !onto || take.has(b.field));
+    // What the Metric's page refuses is judged on the fields actually taken.
+    const risks = fromSource.has(ref) && shown.takingSource ? shown.takingSource : shown;
+    if (risks.refusals.length) throw new Refused(`${shown.name}: ${risks.refusals[0]}`);
+    const breaking = risks.breaking.filter((b) => !onto || take.has(b.field));
     if (breaking.length && !accepted.has(ref)) throw new Refused(`${shown.name}: ${breaking[0].sentence} Tick it to confirm.`);
     out.push({ ref, shown, from, onto, take });
   }
@@ -347,8 +348,8 @@ async function metricOps(plan: Plan): Promise<void> {
 
     if (!old) {
       const retention = await defaultRetentionFor(ws, owner, { period: f.period as Metric["period"], aggregation: f.aggregation as Metric["aggregation"], kind: f.kind as string });
-      const words = await sealRow("metrics", ws, { id: Number(w.id), ...Object.fromEntries([...SEALED].map((k) => [k, values[k] ?? null])) });
-      plan.ops.push({ part, table: "metrics", op: "insert", values: { ...values, ...words, id: Number(w.id), lineage_id: w.from.lineage, slug: slugs.get(w.ref)!, owner_id: owner, retention_pending: retention } });
+      const sealed = await sealRow("metrics", ws, { ...values, id: Number(w.id) });
+      plan.ops.push({ part, table: "metrics", op: "insert", values: { ...sealed, id: Number(w.id), lineage_id: w.from.lineage, slug: slugs.get(w.ref)!, owner_id: owner, retention_pending: retention } });
       if (!f.formula && !f.total_parts) plan.todo.push(`Name who submits ${name}.`);
     } else {
       if ("period" in values && values.period !== old.period) {
@@ -359,7 +360,7 @@ async function metricOps(plan: Plan): Promise<void> {
       if (!w.take.has("total_parts")) await assertKeepsTotals(ws, old as unknown as Record<string, unknown>, values);
       if ("allowed_min" in values || "allowed_max" in values) {
         const next = { ...old, ...values } as unknown as Metric;
-        await assertRangeFitsTargets(ws, next as unknown as { id: unknown }, { allowed_min: next.allowed_min ?? null, allowed_max: next.allowed_max ?? null } as never);
+        await assertRangeFitsTargets(ws, next as unknown as { id: unknown }, { min: next.allowed_min ?? null, max: next.allowed_max ?? null });
       }
       await ensureBaseline("metric", old.id, plan.actor.personId);
       // As on a Total's own page: once open, only its owner changes it, and confirms that.

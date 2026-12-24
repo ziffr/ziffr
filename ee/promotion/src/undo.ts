@@ -4,6 +4,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { restoreMetric } from "@ziffr/core/archived-metrics";
+import { assertRangeFitsTargets } from "@ziffr/core/allowed-range-check";
 import { keepForSnapshots, readersNow } from "@ziffr/core/deleted-metrics";
 import { formulaInputs } from "@ziffr/core/formula";
 import { allDeckMetricIds } from "@ziffr/core/visibility";
@@ -241,6 +242,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
       else if (!confirmOpen) throw new Refused("A Total here is open to people who do not see every part: confirm that they will see the change.");
     }
     if (!listed && !mine && (j.op === "insert" || "workflow_id" in changed)) skipped.add(j.part);
+    if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
   }
   await refuseRestores(actor, journal, metrics, skipped);
   for (const j of inserted) {
@@ -309,6 +311,23 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     else ops.push({ part: j.part, table: j.table, op: "insert", values: j.before ?? {} });
   }
   return { ops: ops.filter((o) => o.op !== "update" || Object.keys(o.values ?? {}).length), kept };
+}
+
+/** Whether the range and targets this would put back pass the rules of the Metric's page: only the owner changes the
+ * allowed range, and no target lies outside it. */
+async function rangeAllows(ws: string, j: Journal, mine: boolean): Promise<boolean> {
+  const moved = Object.keys(j.before ?? {}).filter((k) => !isDeepStrictEqual(j.before![k], j.after?.[k]));
+  if (!moved.some((k) => /^(allowed|target)_(min|max)/.test(k))) return true;
+  if (!mine && moved.some((k) => k.startsWith("allowed_"))) return false;
+  const now = (await db().from("metrics").select("*").eq("workspace_id", ws).eq("id", j.key.id as number).single().throwOnError()).data!;
+  const [next] = (await openRows("metrics", ws, [{ ...now, ...j.before }])) as { id: number; target_min: number | null; target_max: number | null; allowed_min: number | null; allowed_max: number | null }[];
+  try {
+    await assertRangeFitsTargets(ws, next, { min: next.allowed_min ?? null, max: next.allowed_max ?? null });
+  } catch (e) {
+    if (e instanceof Refused) return false;
+    throw e;
+  }
+  return true;
 }
 
 async function keepDeleted(ws: string, ops: Op[]): Promise<void> {
