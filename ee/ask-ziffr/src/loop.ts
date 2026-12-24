@@ -13,6 +13,7 @@ import { composeAnswer, foundSoFar, parsePlan, uncheckedLine, type Writer } from
 import { checkDialogText, neutraliseBraces, type MarkerWriter } from "./markers";
 import { languageOf } from "@ziffr/core/chat-router";
 import type { ProposalSummary } from "@ziffr/core/chat-proposal-summary";
+import { hierarchyAnswer, readForAsker, visibleStarts } from "./hierarchy-answer";
 import { propose, proposalLine, type ProposalSource, type ProposeEnv } from "./propose";
 import { CAPS, newFacts, OutOfTime, PROPOSE_DEFS, PROPOSE_TOOLS, TOOL_DEFS, type Facts, type RunTool } from "./tools";
 
@@ -198,6 +199,17 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     const give = uses.find((u) => u.name === "give_answer");
     // A proposal comes first: a model-written reading is never shown together with it (spec 0123).
     const proposed = proposing ? uses.find((u) => PROPOSE_TOOLS.has(u.name)) : undefined;
+    // The model is done. About a Hierarchy, Ziffr writes the answer from the rows read, so it does not depend on how the model
+    // wrote (spec 0131). Where the model read no item, Ziffr reads the one the question (or an earlier one) names, as the asker.
+    if (!proposed && (give || !uses.length)) {
+      const own = await readForAsker(run, facts, budget, question, earlier, lang);
+      if (typeof own === "string") { text = own; break; }
+      const sent = { give: give?.input, text: turn.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n") };
+      const written = await hierarchyAnswer(facts, writer, lang, question, own ? null : sent);
+      if (written) { text = written; break; }
+      const starts = await visibleStarts(run, facts, budget, question, sent.text, lang);
+      if (starts) { text = starts; break; }
+    }
     if (give && !proposed) {
       const plan = parsePlan(give.input);
       text = plan ? await composeAnswer(plan, facts, writer, lang) : uncheckedLine(lang);

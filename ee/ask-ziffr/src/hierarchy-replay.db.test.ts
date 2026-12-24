@@ -141,7 +141,9 @@ describe("what the real model sent about a Hierarchy", () => {
   it("gives a Nordics lead nothing above or beside Nordics, in missing, changes and highest too", async () => {
     const { seen } = await ask(lead, "Who has not delivered?", [item("Nordics"), say("See above.")]);
     const told = JSON.stringify(results(seen.at(-1)!)).replace(uuids, "");
-    for (const no of ["Group", "DACH", "Austria", "111", "222", "333", "388"]) expect(told).not.toContain(no);
+    for (const no of ["Group", "DACH", "Austria"]) expect(told).not.toContain(no);
+    // Figures as whole words: ids and slugs with random letters can hold the same three digits.
+    for (const no of ["111", "222", "333", "388"]) expect(told).not.toMatch(new RegExp(`(?<![\\w-])${no}(?![\\w-])`));
     expect(told).toContain("Sweden");
   });
 

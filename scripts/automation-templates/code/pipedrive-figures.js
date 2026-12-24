@@ -2,6 +2,8 @@
 // listed the deals, every page. This node makes one plain row { metric, period, value, note? } for each job:
 //  - closed: the amounts of deals marked won whose won_time falls in the period's days (in the time zone of the Settings), exact whenever it is filed;
 //  - pipeline: the amounts of all open deals as they stand when the run reads them (a snapshot, filed late with a Value Note after the closing days);
+//  - "pipeline-qtd" takes only the open deals whose expected_close_date is no later than the quarter's end (overdue ones included; one
+//    without that date is left out);
 //  - the team's figure adds up every owner; a figure of one salesperson ("closed:owner=<Pipedrive user id>") takes the deals whose owner_id is exactly that id;
 //  - 0 is not guessed: when no deal counts for a figure (for the team, or for that owner), nothing is sent: that is more often a missing right
 //    or a wrong id than a real nothing, and a wrong 0 would stay.
@@ -50,13 +52,18 @@ const others = new Set();
 const seen = [...won, ...open];
 const rows = [];
 const mine = [];
+const undated = new Set();
 for (const j of picked.jobs) {
   const owner = j.figure.args.owner;
-  const pool = (j.figure.name === 'closed' ? won.filter((x) => x.day >= j.from && x.day <= j.to) : open).filter((x) => owner === undefined || ownerOf(x.d) === owner);
+  let pool = (j.figure.name === 'closed' ? won.filter((x) => x.day >= j.from && x.day <= j.to) : open).filter((x) => owner === undefined || ownerOf(x.d) === owner);
   // Nothing in this figure is a true 0 when the token's user sees deals elsewhere in this run (any, or one of that owner).
   if (pool.length === 0 && (owner === undefined ? seen.length === 0 : !seen.some((x) => ownerOf(x.d) === owner))) {
     mine.push({ metric: j.metric, period: j.period, why: owner === undefined ? 'Pipedrive showed no deal at all in this run, so nothing is sent for the team (not 0): either there is none, or the token\'s user may not see the deals.' : 'Pipedrive showed no deal of that owner in this run, so nothing is sent for them (not 0). Check the owner id of its figure.' });
     continue;
+  }
+  if (j.until && j.figure.name === 'pipeline') {
+    pool.filter((x) => !x.d.expected_close_date).forEach((x) => undated.add(x.d.id));
+    pool = pool.filter((x) => x.d.expected_close_date && String(x.d.expected_close_date).slice(0, 10) <= j.until);
   }
   let value = 0;
   let unpriced = 0;
@@ -71,6 +78,7 @@ for (const j of picked.jobs) {
   rows.push({ metric: j.metric, period: j.period, value: Math.round(value * 100) / 100, ...(note ? { note } : {}) });
 }
 if (others.size) throw new Error('Some deals are not in ' + currency + ' (' + [...others].slice(0, 10).join(', ') + '). This template adds up one currency only. No figure was sent.');
+if (undated.size) mine.push({ metric: '(deals)', why: undated.size + ' open deal(s) without an expected close date are not counted in the quarter-to-date pipeline' });
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);
 if (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }
 return [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];

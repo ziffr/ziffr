@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { promoteHref } from "@/lib/promote";
 import { can } from "@ziffr/core/actor";
 import { RequestAccess } from "@/components/who-can-see";
 import { getCanvasData, getGroups, getRawShares, revealedBy } from "@/lib/access";
@@ -42,7 +43,7 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
   }
   return (
     <div className="layout-reading">
-      <OldDeckActions id={id} name={old.name} canMake={can(actor, "create")} sharing={sharing} />
+      <OldDeckActions promote={await promoteHref("deck", id)} id={id} name={old.name} canMake={can(actor, "create")} sharing={sharing} />
       <OldDeckWords name={old.name} slides={old.slides} left={old.left} />
     </div>
   );

@@ -3,7 +3,7 @@
 Paid features, under the Ziffr Business License (see `LICENSE`). Rule: they only add; the rest of Ziffr works without them,
 and the gate that says who may use them (Feature Access, `packages/core/src/feature-access.ts`) lives in the open core.
 
-- `promotion/`: made-up values for a Workspace that holds what goes out (spec 0136). Holding itself is in the open code and stays on when a plan ends.
+- `promotion/`: Promotions, which bring definitions from one Workspace into another: compare, pair, apply and undo, and made-up values for a Workspace that holds what goes out (spec 0136). Holding itself is in the open code and stays on when a plan ends, and so does undo.
 - `release-lists/`: Release Lists and the Owner-only Release (spec 0081).
 - `own-powerpoint/`: a person's own uploaded PowerPoint that Ziffr fills (spec 0118): storage and its operations. Reading and filling a `.pptx` stays open (`packages/core/src/pptx`).
 - `ask-ziffr/`: Ask Ziffr with a Workspace's own Model Key (spec 0119): registers the hook that step 5 of the chat router calls; the open core keeps the router, the gate and the hook.
