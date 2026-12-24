@@ -44,7 +44,7 @@ Once your value for the period is in, by whichever way you sent it, a new reply 
 
 When such a note holds exactly one other number, Ziffr asks: "Saved as your note: “actually 47, one order came in late.” Your value is still 45. To change it to 47, reply yes." Reply **yes** (or "ja" and the like, in your Workspace's Answer Languages) in the same place as your next reply, and 47 is recorded with your words as its note. By email, answer the message that asked you. A "yes" to an older message changes nothing.
 
-- On a Metric that adds up or keeps all values, the words say "to add 47" or "to record 47 as well".
+- On a Metric that adds up, averages, takes the lowest or highest, or keeps all values, the words say "to add 47" or "to record 47 as well".
 - In a Locked period they say "to propose 47 as a correction".
 - On a Metric that refuses a second value there is no offer. With several numbers Ziffr says "To change the value, send the number alone."
 - The offer ends with any other reply, when the value changes some other way, or when the note is removed. "ok" and "thanks" are not a yes, and a yes never approves anything.
@@ -314,7 +314,7 @@ When a Submitter has not sent a value, the **Metric Owner** or the owner of the 
 
 The button appears only for someone who may fill in and only for a Submitter who holds a Token for the Metric. It is greyed out, with the reason, before the Due Date. It opens after the Due Date, or at any time while the Submitter is **Away**. A Metric without a Workflow has no Due Date, so it can be filled in only while the Submitter is Away.
 
-It is not offered for a Guest, a Feed, a period with a value, a Locked or condensed period, a Derived or archived Metric, or a Metric that adds up or keeps both values.
+It is not offered for a Guest, a Feed, a period with a value, a Locked or condensed period, a Derived or archived Metric, or a Metric that adds up, averages, takes the lowest or highest, or keeps both values.
 
 The Metric's checks and Workflow apply, and nobody approves a value they entered or one entered for them. The note is yours, as the person who entered. If a note cannot be saved, the form stays open and says so. The Submitter is told by their Delivery Preference and can replace the value with their own until the period is Locked. The earlier one stays in the history, struck through. In a Locked period their value becomes a proposed Correction.
 
@@ -332,7 +332,7 @@ What **Accept** does depends on the Metric's In-period Aggregation:
 | --- | --- |
 | **Sum** | Adds it to the total at that moment, also twice for two late values. Breakdown rows are added per label. The question says "add it to the value?" and shows the Metric Owner what accepting does, such as "Accepting adds it: 1,233 becomes 1,633." |
 | **Keep all values** | Keeps it beside the other values |
-| **Average**, **Min**, **Max** | Counts it with the period's other values |
+| **Average**, **Min**, **Max** | Counts it as one more value of the period; the figure is made again from all of them. It never takes the figure's place |
 | Any other | Replaces the value |
 
 The total is shown to the Metric Owner only, not in the Thread or any message, because the sender may not be allowed to see it. So the sender is never asked to approve or check the new total. Where they are the only Approver, the Metric Owner is asked. If the In-period Aggregation changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
@@ -341,8 +341,8 @@ Anyone answering a question or task about a value can also propose a Correction 
 
 Two exceptions:
 
-- On a Metric that keeps all values, a figure proposed in the Thread of a late value is kept as one more value.
-- On a Metric that adds up, a late value sent before Ziffr added such values to the total cannot be accepted, because it would replace the total. **Decline** it and propose a new figure in the Thread.
+- On a Metric that keeps all values, or uses **Average**, **Min** or **Max**, a figure proposed in the Thread of a late value is one more value.
+- On a Metric that adds up, averages or takes the lowest or highest, a late value sent as a new figure (before Ziffr counted such values as parts) cannot be accepted, because it would replace the figure. **Decline** it and propose a new figure in the Thread.
 
 Where a Metric is offered to another Workspace, its **Offers** card says how many calculated Metrics there use it ("used in 2 calculated Metrics"), a count only. See [Offered Metrics](16-offered-metrics.md).
 

@@ -30,7 +30,7 @@ import { readParents } from "@ziffr/pack/breakdown-parents";
 import { admitSubmitted } from "./value-admission";
 import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, NOT_A_STEP_CODE, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
-import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
+import { keptRows, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply, lateBeforeWords, lateFollowUp } from "./late-values";
 import { parseBreakdown } from "./parse";
 import { peopleOf, recogniseSender, type ContactRow } from "./people";
 import { oneToken, tokenValid } from "./tokens";
@@ -671,7 +671,7 @@ async function proposeLate(i: { /** A Feed's State set: it is answered, never pr
   const { ws, metric, period, value, senderId, fv, when } = i;
   const owner = metric.owner_id === senderId ? "you" : "the metric owner";
   // Under "add" and "keep both" a late value is a part, not a new figure (late-values.ts).
-  const apply = lateApplyOf(metric.submission_rule);
+  const apply = lateApplyOf(choiceOf(metric));
   const then = apply ? `, ${LATE_WORDS[apply].then}` : "";
   if (i.preview) return { ok: false, outcome: "proposed_locked", detail: `${metric.name}, ${when} is locked. ${fv(value)} would go to ${owner} as a proposed correction${then}.` };
   // Otherwise it proposes a change to the value already there (GLOSSARY: Correction), so accepting it replaces that value.
@@ -696,6 +696,7 @@ async function proposeLate(i: { /** A Feed's State set: it is answered, never pr
 const LATE_WORDS: Record<LateApply, { ask: string; then: string }> = {
   add: { ask: "add it to the value?", then: "to be added to the value if accepted" },
   keep_both: { ask: "keep it beside the other values?", then: "to be kept beside the other values if accepted" },
+  one_more: { ask: "count it as one more value?", then: "to be counted as one more value if accepted" },
 };
 
 /** What the Metric Owner is told when a late value's rows cannot be added to the Breakdown recorded by then. */
@@ -709,7 +710,7 @@ const GENERIC_BREAKDOWN = "These rows cannot be added to this Breakdown.";
 async function refusedByDatabase(error: { code?: string; message?: string } | null, ws: string, metricId: number, period: string): Promise<{ outcome: string; detail: string } | null> {
   // A value entered for someone else met a value in between (it came first), or a rule that combines people's values.
   if (error?.code === "ZF450") return { outcome: "rejected_fill_in", detail: "This period already has a value: a Correction changes it." };
-  if (error?.code === "ZF452") return { outcome: "rejected_fill_in", detail: "This Metric adds up or keeps the values of several people, so nobody can fill in for someone else." };
+  if (error?.code === "ZF452") return { outcome: "rejected_fill_in", detail: "This Metric makes its value from several people's values or keeps them all, so nobody can fill in for someone else." };
   // Rows that cannot stand where they were put. Words made of the submitted rows alone go back to the sender; anything that
   // depends on rows already recorded (a name, a count, a level there) is never said to the sender, who may not read them: the
   // same generic answer whatever the stored rows are (that a value is refused at all still tells a prober that rows are there; accepted).
@@ -945,7 +946,7 @@ async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: 
     // it is now and under the period's lock, so two accepted at the same moment both count.
     const rows = readKeptRows(opened!.correction_rows);
     const rec = rows
-      ? await recordObservation(ws, { id: metricId, submission_rule: how.apply } as Metric, period, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
+      ? await recordObservation(ws, { id: metricId, submission_rule: how.apply === "one_more" ? "overwrite" : how.apply } as Metric, period, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
         .catch((e: Error) => ({ data: null, error: { message: e.message, code: undefined } }))
       : { data: null, error: { message: "The rows of a late value did not open.", code: undefined } };
     if (rec.data) {
@@ -976,21 +977,22 @@ async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: 
  * is added to the value as it is at that moment or kept beside the others. It goes through the Workflow again, so a
  * locked period unlocks for re-approval. Refuses anyone but the owner, and anything outside the actor's workspace. */
 export async function decideCorrection(actor: Actor, messageId: number, accept: boolean, effects: CorrectionEffects = correctionEffects): Promise<void> {
-  const { data: msg } = await db().from("thread_messages").select("*, actions(*, metrics(owner_id, archived_at, submission_rule))").eq("id", messageId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: msg } = await db().from("thread_messages").select("*, actions(*, metrics(owner_id, archived_at, submission_rule, in_period_aggregation))").eq("id", messageId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!msg || msg.actions?.metrics?.owner_id !== actor.personId) throw new Forbidden();
   // An Archived Metric takes no values, a Correction neither; it stays proposed for when the Metric is brought back.
   if (accept && msg.actions?.metrics?.archived_at) throw new Error(ARCHIVED_REFUSAL);
-  const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"] } };
+  const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"]; in_period_aggregation: Metric["in_period_aggregation"] } };
   // An Action may carry any day of its period (spec 0131): the period is read, judged and written by its first day.
   act.period_start = await periodStartOf(actor.workspaceId, act.metric_id, act.period_start);
-  const apply = (msg.correction_apply ?? null) as LateApply | null;
+  const choice = choiceOf(act.metrics);
+  const apply = (msg.correction_apply ?? (lateFollowUp(choice, act) ? "one_more" : null)) as LateApply | null;
   // An addition needs the rule it was proposed under; it can still be declined.
-  if (accept && apply && lateApplyOf(act.metrics.submission_rule) !== apply) throw new Error(lateRuleChanged(apply));
+  if (accept && apply && lateApplyOf(choice) !== apply) throw new Error(lateRuleChanged(apply));
   // A late value proposed before additions would replace the whole total (lateBeforeAdding); it can still be declined.
-  if (accept && lateBeforeAdding(act.metrics.submission_rule, act, msg)) {
+  if (accept && lateBeforeAdding(choice, act, msg)) {
     const { data: first, error } = await db().from("thread_messages").select("id").eq("workspace_id", actor.workspaceId).eq("action_id", msg.action_id).order("id").limit(1);
     if (error) throw new Error("The Correction could not be saved. Try again in a moment.");
-    if (first?.[0]?.id === msg.id) throw new Error(LATE_BEFORE_ADDING);
+    if (first?.[0]?.id === msg.id) throw new Error(lateBeforeWords(choice));
   }
   // A late value's Action may name no value. Where all values are kept, a figure proposed in its Thread is then one more
   // of them: the period's latest may be another person's.
@@ -1064,7 +1066,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
     await markLeftOut(act.metric_id, act.period_start, leftOut);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
-    await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
+    await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...((apply === "add" || apply === "one_more") && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }
   // Who decided, about which period, once it took effect: never the proposed or the old value.
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name").eq("id", act.metric_id).eq("workspace_id", actor.workspaceId).maybeSingle()).data);

@@ -172,6 +172,11 @@ async function assertDeckRestoreRatings(ws: string, nowDeck: { document?: unknow
   await assertGoalShapes(ws, back, now);
 }
 
+/** Writes a Version's kept choice into the two columns a Metric row holds it in. */
+function storeKeptChoice(patch: Record<string, unknown>): void {
+  if ("submission_rule" in patch) Object.assign(patch, storedChoice(patch.submission_rule as PeriodChoice));
+}
+
 /** Writes an old state back and records it as a new version: history only ever grows. A restore places widgets
  * like a drop does (only known templates, only Metrics the restorer sees, including those named in settings), so an
  * old version cannot bring back a Metric that was taken off a shared dashboard. */
@@ -336,7 +341,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A Rating's Scale is fixed and so is what goes with it: a Version brings back only what keeps the Steps' meaning (spec 0122).
       // Opened first, with its id (a sealed number is bound to its row): where targets are sealed the raw row holds none, and the check must see today's.
       // A Version keeps the choice; the row keeps it in two columns.
-      if ("submission_rule" in patch) Object.assign(patch, storedChoice(patch.submission_rule as PeriodChoice));
+      storeKeptChoice(patch);
       if (now?.kind === "rating") { delete patch.allowed_min; delete patch.allowed_max; const why = ratingChangeRefusal((await openOne("metrics", ws, { ...now, id }))!, patch); if (why) throw new Refused(`This version cannot be restored: ${why}`); }
       mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.

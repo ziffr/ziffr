@@ -29,6 +29,13 @@ export function choiceOf(m: { submission_rule: PeriodChoice; in_period_aggregati
   const how = m.in_period_aggregation;
   return how === "average" || how === "min" || how === "max" ? how : m.submission_rule;
 }
+/** Whether the period's value is made from several people's values (Add up, Average, Min, Max), so that the one who
+ * sent one of them may not be told it. */
+export function combinesValues(m: { submission_rule: PeriodChoice; in_period_aggregation?: string | null }): boolean {
+  const choice = choiceOf(m);
+  return choice === "add" || Boolean(FIGURE_WORDS[choice]);
+}
+
 /** Which way is good. */
 export const POLARITIES: Polarity[] = ["higher", "lower", "target"];
 /** How periods add up. */

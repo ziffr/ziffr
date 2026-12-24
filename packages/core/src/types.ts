@@ -234,7 +234,7 @@ export type ThreadMessage = {
   /** A line saying who changed the Action's state, not a reply. */
   status_line?: boolean;
   /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
-  correction_apply?: "add" | "keep_both" | null;
+  correction_apply?: "add" | "keep_both" | "one_more" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;

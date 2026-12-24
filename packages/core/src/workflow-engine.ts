@@ -21,6 +21,7 @@ import { dueDate, unusualReasons, workingPeriod } from "./workflow-rules";
 import { localTime } from "./workspace-clock";
 import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
 import { cellValueHidden } from "./cell-sight";
+import { combinesValues } from "./metric-choices";
 import { cellsAmong } from "./hierarchy-access";
 import { belowOfCell } from "./hierarchy-lead-hook";
 import { addDaysTo, nextAskingDay } from "./asking-schedule";
@@ -415,7 +416,7 @@ async function judgeAgain(ws: string, metrics: Metric[], actorId: string, yearSt
       const value = await latestValue(ws, metricId, period);
       if (!value) continue;
       // Under Add up the restored value is a total its sender may not be told (#1524).
-      const done = await rejudgeRestored(metricId, period, value.submitter_id ?? actorId, { withheld: m.submission_rule === "add" });
+      const done = await rejudgeRestored(metricId, period, value.submitter_id ?? actorId, { withheld: combinesValues(m) });
       log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
     } catch (e) {
       console.error("A period held after an Undo could not be checked:", e);
@@ -427,7 +428,7 @@ async function judgeAgain(ws: string, metrics: Metric[], actorId: string, yearSt
 /** Judges the values that wait for Approval with no one looking at them: held in the write that stored them (GLOSSARY:
  * Approval), but their Workflow run failed or never came. `minAgeMs` leaves a value alone whose own request may still be
  * running. A failure never stops the others: the next run tries again. */
-export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "name" | "period" | "submission_rule">[], actorId: string, asOf: string | undefined, yearStart: YearStart, minAgeMs = 5 * 60_000): Promise<string[]> {
+export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "name" | "period" | "submission_rule" | "in_period_aggregation">[], actorId: string, asOf: string | undefined, yearStart: YearStart, minAgeMs = 5 * 60_000): Promise<string[]> {
   if (!metrics.length) return [];
   const byId = new Map(metrics.map((m) => [m.id, m]));
   const { data: waiting, error } = await db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", [...byId.keys()]).eq("unapproved", true).eq("state", "submitted").eq("so_far", false).lte("updated_at", new Date(Date.now() - minAgeMs).toISOString()).order("updated_at").limit(200);
@@ -445,7 +446,7 @@ export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "
       }
       const { data: row } = await db().from("observations").select("imported").eq("workspace_id", ws).eq("id", value.id).maybeSingle();
       // Under Add up the value is a total its sender may not be told (#1524).
-      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: m.submission_rule === "add", retry: true });
+      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: combinesValues(m), retry: true });
       log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
     } catch (e) {
       console.error("A held value could not be checked:", e instanceof Error ? e.message : e);
