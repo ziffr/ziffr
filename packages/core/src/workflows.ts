@@ -406,12 +406,14 @@ export async function refuseUnseeingApprovers(ws: string, metricIds: number[], c
 }
 
 /** A Metric's owner decides which Workflow its values take (none for Derived Metrics). */
-export async function setMetricWorkflow(actor: Actor, metricId: number, workflowId: number | null, opts: { from?: number | null } = {}) {
+export async function setMetricWorkflow(actor: Actor, metricId: number, workflowId: number | null, opts: { from?: number | null; dryRun?: boolean } = {}) {
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, owner_id, formula, workflow_id").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId || m.formula) throw new Forbidden();
   const wf = workflowId === null ? null : (await db().from("workflows").select("id, name, config").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
   if (wf) await refuseUnseeingApprovers(actor.workspaceId, [metricId], (await openWorkflowRow(actor.workspaceId, wf))?.config as WorkflowConfig | undefined);
+  // Every check is done: a preview (metric-bulk) stops here and writes nothing.
+  if (opts.dryRun) return;
   const had = (m.workflow_id as number | null) ?? null;
   // A period that waits for its Lock never passes to another Workflow. Before the write, so a failure locks nothing.
   if (had !== workflowId && (opts.from === undefined || opts.from === had)) await stopWaiting([metricId]);
