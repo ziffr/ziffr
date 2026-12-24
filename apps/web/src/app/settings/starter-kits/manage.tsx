@@ -76,6 +76,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
             <DialogTitle>Update {plan.name} from {plan.from} to {plan.to}</DialogTitle>
             <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Starter Kit, such as Metrics or dashboards, changes.</DialogDescription>
             <LogoChange logo={plan.logo} author={plan.author} />
+            {!!plan.looksLeftOut?.length && <ul className="rounded-[var(--radius-control)] bg-muted p-2.5 text-sm [overflow-wrap:anywhere]">{plan.looksLeftOut.map((l, i) => <li key={i}>App Look not added, {l.name}: {l.reason}</li>)}</ul>}
             {plan.major && <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> A new major version: it may change how things look or work.</p>}
             <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
             {plan.assistantTexts.length > 0 && (

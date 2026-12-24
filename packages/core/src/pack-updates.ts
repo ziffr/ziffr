@@ -4,13 +4,14 @@
 // version waiting beside it until someone takes it. Uninstalling removes what nobody changed and nothing uses, and
 // keeps the rest without its mark. What was made from a Pack (Metrics, dashboards, decks, Workflows) is never touched.
 // Security: a new version is checked in full like any Pack file, and each step is one database step.
+import { MAX_APP_LOOKS } from "./app-look-choice";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
-import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin } from "./packs";
+import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin, noRoomForLook } from "./packs";
 import { packLogoAddress } from "./brand-logo";
 import { packLooks } from "./pack-stored-looks";
 import { ensureBaseline, recordVersion } from "./versions";
@@ -128,7 +129,7 @@ export type UpdatePlan = {
   items: UpdateItem[];
   /** Names of the Recipes (and templates holding one) this plan leaves out, installed or new. */
   leftOut?: string[];
-  assistantTexts: { path: string; text: string }[];
+  /** App Looks of the new version that will not be saved, with why. */ looksLeftOut?: { name: string; reason: string }[]; assistantTexts: { path: string; text: string }[];
   /** The logo before (its address on this site, null when none) and after (the new file's, a data address checked again),
    * and whether they differ, for the update page to show side by side (spec 0039). */
   logo: { before: string | null; after: string | null; changed: boolean };
@@ -161,6 +162,21 @@ async function overCaps(actor: Actor, ops: Ops): Promise<string | null> {
   if (grow("catalog") > 0 && e + grow("catalog") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Starter Kits; this update would pass that.`;
   if (grow("templates") > 0 && t + grow("templates") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; this update would pass that. Delete some first.`;
   return null;
+}
+
+/** The looks of the new version that are not saved: refused by the checks, or past the cap (those are dropped from
+ * `items`). The database holds the cap itself; this is what the person is told. */
+async function looksNotTaken(actor: Actor, pack: Parameters<typeof packLooks>[0], ops: Ops, items: UpdateItem[]): Promise<{ name: string; reason: string }[]> {
+  const out = packLooks(pack).refused.map((l) => ({ name: l.name, reason: l.reason }));
+  if (!ops.looks.insert.length) return out;
+  const { count } = await db().from("app_looks").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
+  const room = Math.max(0, MAX_APP_LOOKS - (count ?? 0) + ops.looks.delete.length);
+  for (const row of ops.looks.insert.slice(room) as { key: string; name: string }[]) {
+    out.push({ name: row.name, reason: noRoomForLook });
+    const at = items.findIndex((i) => i.kind === "look" && i.key === row.key);
+    if (at >= 0) items.splice(at, 1);
+  }
+  return out;
 }
 
 /** Works out an update: the plan for the page and the operations for the database. */
@@ -241,7 +257,8 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const was = oldLogo;
   const now = safeLogo(pack);
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
-  const plan: UpdatePlan = { from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
+  const looksLeftOut = await looksNotTaken(actor, pack, ops, items);
+  const plan: UpdatePlan = { ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
   return { ok: true as const, plan, ops, pack, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
     keptKeys: [...leftOutKeys, ...failing].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
 }
