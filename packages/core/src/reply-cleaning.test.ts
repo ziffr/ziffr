@@ -107,8 +107,24 @@ describe("newText above a mail app's header", () => {
     "Tim <tim@x.com> wrote at 13:42:\nit is 12",
     "Le client a écrit :\nc'est faux",
     "The figures at 13:42:\n12",
+    "No, as I wrote on 24.12.2026 it is 68:\n\n> 42",
+    "It was 68 when I wrote on 24.12.2026:\n\n> 42",
   ])("keeps %j, which the person wrote", (text) => {
     expect(newText(text)).toBe(text.split("\n\n>")[0]);
+  });
+  it.each(["Le", "El", "Il", "Op", "On", "Am"])("keeps the person's line that starts with %j", (word) => {
+    const words = `12\n${word} second thought 68`;
+    for (const header of [
+      "On Thu, 24 Dec 2026 at 13:42 Ziffr <ziffr@ziffr.net> wrote:",
+      "On Thu, 24 Dec 2026 at 13:42 Ziffr <ziffr@ziffr.net>\nwrote:",
+      "Am Do., 24. Dez. 2026 um 13:42 Uhr schrieb Ziffr <ziffr@ziffr.net>:",
+      "Am Do., 24. Dez. 2026 um 13:42 Uhr schrieb Ziffr <\nziffr@ziffr.net>:",
+    ])
+      expect(newText(`${words}\n${header}${quoted}`)).toBe(words);
+  });
+  it("keeps the line above a header that begins with the bare address", () => {
+    const words = "12\nsorry, 68";
+    expect(newText(`${words}\n<ziffr@ziffr.net> schrieb am Do. 24. Dez. 2026 um\n13:42:${quoted}`)).toBe(words);
   });
   it("takes a reply below the quoted message", () => {
     expect(newText(`${APP_HEADERS[0][1]}\n> old\n\n12`)).toBe("12");

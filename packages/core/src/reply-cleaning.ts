@@ -79,13 +79,32 @@ const ADDRESS = /<[^<>\s@]{1,100}@[^<>\s@]{1,100}>/;
 const TIME = /(?:^|\D)\d{1,2}[:.h]\d{2}(?!\d)/;
 const DATE = /(?:^|\D)\d{1,4}[./-]\d{1,2}[./-]\d{2,4}(?!\d)/;
 
+// Without an address, only a line that ends in the verb and then the date or time is taken for a mail app's line.
+const MARK = "(?:on|at|am|um|vom|le|à|el|a las|il|alle|op|om)";
+const ENDS_IN_WHEN = new RegExp(
+  `\\s(?:wrote|schrieb|a écrit|escribió|ha scritto|schreef|geschreven)(?:[ ,]{1,3}${MARK}){0,3}[ ,]{1,3}` +
+    `(?:\\d{1,4}[./-]\\d{1,2}[./-]\\d{2,4}(?:,?(?: ${MARK})? \\d{1,2}[:.h]\\d{2})?|\\d{1,2}[:.h]\\d{2})(?: Uhr)?$`,
+  "i",
+);
+
+/** Whether the line's end is the verb and the date or time, with no other number before them. */
+function endsInWhen(line: string): boolean {
+  const found = ENDS_IN_WHEN.exec(line.trimEnd());
+  return !!found && !/\p{N}/u.test(line.slice(0, found.index));
+}
+
 /** Whether the line at `i`, alone or with the one or two after it (a mail app wraps a long one), says whose message is
  * quoted below. It may start with a date word ("On … wrote:", "Am … schrieb …:") or with the sender's name. */
 function namesTheQuoted(lines: readonly string[], i: number): boolean {
   if (!attributionAt(lines, i)) return false;
+  const next = lines[i + 1] ?? "";
+  // A date word is an everyday word too ("Am", "Il"): when the header only starts on the next line, this one is the person's.
+  if (startsWithDateWord(next) && attributionAt(lines, i + 1)) return false;
+  // A whole header that begins with the bare address: only Ziffr's sender name above it belongs to it.
+  if (/^</.test(next) && attributionAt(lines, i + 1)) return /Ziffr\s*$/i.test(lines[i]);
   // Words a person wrote right above the header must not be taken for its start: the later start wins, unless that line
   // is the wrapped address of the name on this one.
-  return startsWithDateWord(lines[i]) || /^</.test(lines[i + 1] ?? "") || !attributionAt(lines, i + 1);
+  return startsWithDateWord(lines[i]) || /^</.test(next) || !attributionAt(lines, i + 1);
 }
 
 function startsWithDateWord(line: string): boolean {
@@ -106,7 +125,7 @@ function attributionAt(lines: readonly string[], i: number): boolean {
     if (!quoteFollows(lines, n + 1)) continue;
     const address = ADDRESS.test(said);
     const time = TIME.test(said.slice(0, -1));
-    if (WROTE.test(said.slice(0, -1)) ? address || time || DATE.test(said) : address && (time || DATE.test(said))) return true;
+    if (WROTE.test(said.slice(0, -1)) ? address || endsInWhen(said.slice(0, -1)) : address && (time || DATE.test(said))) return true;
   }
   return false;
 }
