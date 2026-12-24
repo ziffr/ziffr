@@ -65,7 +65,7 @@ describe("changing how many Metrics are processed", () => {
     await value(t.a, "2026-10-01");
     const preview = await previewChange(t.as, "period", [t.a, t.b], { period: "quarter" });
     expect(preview.map((r) => r.outcome)).toEqual(["cannot", "change"]);
-    expect(preview[0].reason).toContain("The period cannot change once the Metric has values");
+    expect((preview[0] as { reason: string }).reason).toContain("The period cannot change once the Metric has values");
     const done = await applyChange(t.as, "period", [t.a, t.b], { period: "quarter" });
     expect(done.changed).toBe(1);
     await value(t.b, "2026-10-01");

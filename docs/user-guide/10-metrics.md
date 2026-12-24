@@ -57,7 +57,12 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
+- **Workflow…** gives them one **Workflow** or takes theirs off (the Metric's owner). Taking it off publishes running totals that wait for their Due Date and ends the wait for a **Lock**; **Undo** does not bring those back.
+- **Period…** sets how often they have a value (owner or Editor). A Metric with values, or with targets or planned values by period, keeps its Period.
+- **Collecting…** sets how a period's value is made, **Ask for a note** and whether forecasts for future periods are accepted (owner or Editor). A calculated Metric takes no values.
 - **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
+
+A field you leave as it is stays as it is on each Metric; **Mixed** means they differ now. No message is sent for each Metric.
 
 **What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
 
