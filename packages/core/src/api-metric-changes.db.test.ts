@@ -105,6 +105,30 @@ describe("changing many Metrics through a key", () => {
     expect(await t.sent(t.ben)).toEqual([]);
   });
 
+  it("asks for no more Metrics than the limit of first asks", async () => {
+    const t = await team();
+    const metrics = [t.a, t.b];
+    for (let i = 0; i < 5; i++) metrics.push(await t.w.metric(t.sara));
+    const done = await changeMetricsWithKey(t.key(["metrics:edit"]), { metrics: metrics.map((m) => m.slug), change: "submitters", mode: "add", person: t.ben, ask_now: true });
+    expect(done).toMatchObject({ changed: 7 });
+    expect(done.note).toMatch(/Not asked now for 2/);
+    expect((await db().from("prompts").select("id").eq("workspace_id", t.w.id).eq("submitter_id", t.ben)).data).toHaveLength(5);
+  });
+
+  it("tells the owner about an unreachable person once, however often a key adds them again", async () => {
+    const t = await team();
+    const nobody = await t.w.person("member");
+    for (const m of [t.a, t.b]) await t.w.patchMetric(m.id, { sources: ["api"] });
+    const change = { metrics: [t.a.slug, t.b.slug], change: "submitters", person: nobody } as const;
+    const k = t.key(["metrics:edit"]);
+    const notices = async () => (await db().from("deliveries").select("id").eq("workspace_id", t.w.id).eq("recipient_id", t.sara).eq("kind", "notice")).data ?? [];
+    for (let i = 0; i < 3; i++) {
+      expect(await changeMetricsWithKey(k, { ...change, metrics: [...change.metrics], mode: "add", ask_now: true })).toMatchObject({ changed: 2 });
+      await changeMetricsWithKey(k, { ...change, metrics: [...change.metrics], mode: "remove" });
+    }
+    expect(await notices()).toHaveLength(1);
+  });
+
   it("names the changed fields in the Audit Log, and refuses what no single call changes", async () => {
     const t = await team();
     const k = t.key(["metrics:edit"]);

@@ -7,8 +7,7 @@ import { getGroups, getShares, peopleFor, visibilityOfMany } from "./access";
 import { Refused, type Actor } from "./actor";
 import { startAsking, type AskingRun } from "./asking-run";
 import { db } from "./db";
-import { combinedChunks } from "./combined-words";
-import { deliverNotice, deliverPrompt, type Asking } from "./deliveries";
+import { deliverNotice, deliverPrompt } from "./deliveries";
 import { withheldDerived } from "./derived-owner";
 import { closedForOutsiders } from "./derived-offered";
 import { cellsAmong } from "./hierarchy-access";
@@ -166,8 +165,6 @@ type SubmitterContext = {
   run?: AskingRun | null;
   /** "Ask them now" was wanted where Ziffr sends no combined Prompts, so nobody was asked. */
   noCombined?: boolean;
-  /** A program's batch only: the figures collected for each person, to count the messages they make. */
-  collected: Map<string, Asking[]>;
   /** Metrics a program's ask left out because of the daily limit. */
   held: number;
 };
@@ -187,7 +184,7 @@ async function submitterContext(actor: Actor, metrics: Metric[]): Promise<Submit
   const has = new Map<number, Map<string, number>>();
   for (const t of tokens?.data ?? []) has.set(t.metric_id as number, (has.get(t.metric_id as number) ?? new Map<string, number>()).set(t.submitter_id as string, t.id as number));
   const sees = await visibilityOfMany(ws, all, undefined, { standIns: true });
-  return { people: found, has, added: new Map(), notSent: [], below: 0, held: 0, collected: new Map(), editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
+  return { people: found, has, added: new Map(), notSent: [], below: 0, held: 0, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
 }
 
 /** Adds through the single operation. With "Ask them now" the Prompt is only collected, and sent by `finish`. */
@@ -205,19 +202,16 @@ async function add(actor: Actor, context: SubmitterContext, m: Metric, person: s
           context.noCombined = true;
           return false;
         }
-        if (!program && !(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
-        const step = context.run.step();
-        const asked: Asking[] = [];
-        const into = program ? (a: Asking) => { asked.push(a); } : step.into;
-        const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into, onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
-        let heldBack = false;
-        for (const a of asked) {
-          if (await claimMessage(context, a)) step.into?.(a);
-          else heldBack = true;
+        // A program's ask needs a slot per Metric, as for one Metric by key, before anything is sent or anyone is told
+        // (the "was not asked" notice included).
+        if (!(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, program ? FIRST_PROMPTS_PER_PERSON_PER_DAY : 1_000_000))) {
+          if (program) context.held += 1;
+          return false;
         }
+        const step = context.run.step();
+        const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into, onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
         await step.done(async () => {});
-        if (heldBack) context.held += 1;
-        return heldBack ? false : outcome;
+        return outcome;
       } catch (e) {
         // The person is added; the next scheduled ask includes the Metric.
         console.error(`Bulk change: could not ask now (${(e as Error)?.name ?? "error"})`);
@@ -226,23 +220,6 @@ async function add(actor: Actor, context: SubmitterContext, m: Metric, person: s
     },
   };
   return (await addSubmitters(actor, m.id, [person], effects)).length > 0;
-}
-
-/** How many messages these figures of one person make, by the way that needs the most: a first ask sent by several ways
- * counts once, as for one Metric. */
-function messagesFor(asked: Asking[]): number {
-  const vias = new Set(asked.flatMap((a) => a.routes.map((r) => r.via)));
-  return Math.max(0, ...[...vias].map((via) => combinedChunks(via, asked.filter((a) => a.routes.some((r) => r.via === via)).map((a) => ({ form: a.metric.sources.includes("web_form") }))).length));
-}
-
-/** A program's first asks keep the daily limit per message, not per call: a figure that starts another message (Teams
- * lists one each) needs a claim of its own, and without one it waits for the next scheduled ask. */
-async function claimMessage(context: SubmitterContext, a: Asking): Promise<boolean> {
-  const have = context.collected.get(a.person.id) ?? [];
-  const next = [...have, a];
-  if (messagesFor(next) > messagesFor(have) && !(await claimFirstPrompt(a.workspaceId, a.metric.id, a.person.id, FIRST_PROMPTS_PER_PERSON_PER_DAY))) return false;
-  context.collected.set(a.person.id, next);
-  return true;
 }
 
 const remove = async (actor: Actor, m: Metric, person: string) => (await removeSubmitters(actor, m.id, [person])).length > 0;
