@@ -231,7 +231,7 @@ docker compose exec app node docker/usage-setup.mjs --admin you@example.com --ch
 
 `--admin` is an Installation Admin. On a fresh server, name that address in `ZIFFR_INSTALLATION_ADMINS` in your settings file before you start Ziffr. If nobody has signed in with it yet, the command makes the account, without a password, so set up email for them to sign in with an email link. It makes no account where Auth has a sign-in provider other than Google switched on (`SUPABASE_AUTH_EXTERNAL_*`), or does not say which it has: then sign in once with that address by email link and run the command again. An address that is not an Installation Admin is refused, and so is a blocked person.
 
-It makes what is missing: a Workspace named **Your Ziffr** owned by that address (`--workspace-name` picks another name), the operations Metrics and their dashboard. It counts yesterday's totals and fills them in at once. It prints one line of JSON and can be run again:
+It makes what is missing: a Workspace named **Your Ziffr** owned by that address (`--workspace-name` picks another name), which does not count towards the Workspace limit, the operations Metrics and their dashboard. It counts yesterday's totals and fills them in at once. It prints one line of JSON and can be run again:
 
 ```json
 {"account":{"created":true},"workspace":{"id":"…","name":"Your Ziffr","created":true},"usage":{"dashboardId":1,"created":true,"lastFilledOn":"2026-12-24"},"check":{"ok":true}}

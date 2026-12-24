@@ -156,8 +156,10 @@ export class TooManyMetrics extends Error {
  * nothing; every field is checked against what Ziffr knows, never passed through. `accessKeyId` names the key a
  * program created it with (spec 0003); the database then holds the key to its daily limit. `ownerId` and `fromFile` are
  * for the Metric File import only (spec 0115; never from a browser or a program): the Metric is made owned by that Member
- * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
+ * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. `installationFigures`
+ * is for the operations set-up only (usage-set-up.ts; never from a browser or a program): the Metric is made holding the
+ * Installation's figures, so that in the Operations Workspace it counts towards no limit. */
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean; installationFigures?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
   assertCan(actor, "create");
   const ownerId = await ownerOfNew(actor, origin);
   // A Rating (spec 0122) is a paid feature: the gate is here, in the open code, so no way in (form, API, MCP, import, Pack) skips it.
@@ -259,6 +261,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
     ...(input.hidden === true ? { hidden_from_lists: true } : {}),
+    ...(origin.installationFigures === true ? { installation_figures: true } : {}),
     ...(input.hierarchyCell === true ? { hierarchy_cell: true } : {}),
   }).select("id, slug, from_catalog_id").single();
   // A Metric that was not made gives back the words a kit claimed for it.
