@@ -26,9 +26,13 @@ export async function paced<T>(actor: Actor, run: () => Promise<T>): Promise<T> 
 /** The two ends of a Promotion, each with the person as its Owner, and the Organisation they share. */
 export type Ends = { source: Actor; target: Actor; organisationId: string; names: { source: string; target: string } };
 
+/** `read` lets the person a key acts for (`creatorOf`, so `viaKey` stays and the key's limits hold) look without changing;
+ * only api.ts passes it. A raw key is refused either way. */
+export type Reading = { read?: boolean };
+
 /** Checks that the actor may promote from their Workspace into the named one, or throws. */
-export async function promotionEnds(actor: Actor, targetWorkspaceId: unknown): Promise<Ends> {
-  if (actor.key || actor.viaKey) throw new Forbidden("A key cannot promote.");
+export async function promotionEnds(actor: Actor, targetWorkspaceId: unknown, opts: Reading = {}): Promise<Ends> {
+  if (actor.key || (actor.viaKey && !opts.read)) throw new Forbidden("A key cannot promote.");
   if (typeof targetWorkspaceId !== "string" || !UUID.test(targetWorkspaceId) || targetWorkspaceId === actor.workspaceId) throw new Forbidden();
   const ids = [actor.workspaceId, targetWorkspaceId];
   const [members, workspaces] = await Promise.all([
@@ -44,7 +48,7 @@ export async function promotionEnds(actor: Actor, targetWorkspaceId: unknown): P
   if ((await Promise.all(ids.map((id) => personBlockedIn(actor.personId, id)))).some(Boolean)) throw new Forbidden("Your access is paused.");
   if (!source.organisation_id || source.organisation_id !== target.organisation_id) throw new Refused("Both Workspaces must belong to the same Organisation.");
   if (source.practice_for || target.practice_for) throw new Refused("A Practice Workspace takes no part in a Promotion.");
-  const at = (workspaceId: string): Actor => ({ workspaceId, personId: actor.personId, role: "owner" });
+  const at = (workspaceId: string): Actor => ({ workspaceId, personId: actor.personId, role: "owner", ...(actor.viaKey ? { viaKey: true as const } : {}) });
   const ends = { source: at(actor.workspaceId), target: at(targetWorkspaceId), organisationId: source.organisation_id as string, names: { source: source.name as string, target: target.name as string } };
   await assertFeature(ends.target, "promotion");
   return ends;

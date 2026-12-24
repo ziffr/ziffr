@@ -1,8 +1,10 @@
 // Promotion over the API (spec 0136) against the database: who may list and preview with a key, and what is left out.
 import type { KeyActor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import { offeredSetup, SECRET_NAME } from "@ziffr/core/test/offered-fixtures";
 import { createMetric } from "@ziffr/core/metrics";
 import { previewPromotionWithKey, readPromotionsWithKey } from "./api";
+import { previewPromotion } from "./preview";
 
 const hooks = { recordCreated: async () => {}, promptSubmitter: async () => {} };
 const made = { clients: [] as string[], people: [] as string[], workspaces: [] as string[], organisations: [] as string[] };
@@ -64,6 +66,11 @@ describe("Promotion with a key", () => {
     expect(preview).not.toHaveProperty("token");
     expect(JSON.stringify(preview)).not.toContain("lineage");
     expect((await readPromotionsWithKey(actor)).targets.map((t) => t.id)).toEqual([target]);
+
+    // The other Workspace's key follows every rule a key follows: one whose free trial ended is not reached.
+    await db().from("workspaces").update({ trial_ends_at: "2000-01-01" }).eq("id", target).throwOnError();
+    expect((await readPromotionsWithKey(actor)).targets).toEqual([]);
+    await expect(previewPromotionWithKey(actor, { target })).rejects.toThrow(/does not reach/);
   });
 
   it("refuses a missing scope, and a program's own key cannot preview", async () => {
@@ -73,5 +80,33 @@ describe("Promotion with a key", () => {
     await expect(previewPromotionWithKey(program, { target })).rejects.toThrow(/does not reach/);
     const short = await key(me, source, ["metrics:read"], null);
     await expect(readPromotionsWithKey(short)).rejects.toThrow();
+  });
+
+  it("never names an Offered Metric whose Offer does not reach beyond the members", async () => {
+    const cleanups: (() => Promise<void>)[] = [];
+    try {
+      const o = await offeredSetup(cleanups);
+      await o.offer();
+      // The maker owns the Dashboard, so both they and their key may promote it.
+      const board = { id: o.board };
+      await db().from("dashboards").update({ owner_id: o.maker }).eq("id", board.id).throwOnError();
+      await db().from("widgets").insert({ workspace_id: o.target, owner_id: o.maker, dashboard_id: board.id, saved: false, title: "Money", template: "number", metric_ids: [o.metric.id], settings: {}, x: 0, y: 0, w: 2, h: 2 }).throwOnError();
+      const org = await db().from("workspaces").select("organisation_id").eq("id", o.target).single().throwOnError();
+      const next = await db().from("workspaces").insert({ name: `Next ${crypto.randomUUID()}`, organisation_id: org.data!.organisation_id }).select("id").single().throwOnError();
+      made.workspaces.push(next.data!.id);
+      await db().from("memberships").insert({ workspace_id: next.data!.id, user_id: o.maker, role: "owner" }).throwOnError();
+
+      const onScreen = await previewPromotion(o.actor(o.maker, "owner"), { targetWorkspaceId: next.data!.id });
+      expect(JSON.stringify(onScreen)).toContain(SECRET_NAME);
+
+      const id = await connection(o.maker, o.target);
+      const actor = await key(o.maker, o.target, SCOPES, id);
+      await key(o.maker, next.data!.id, SCOPES, id);
+      const byKey = await previewPromotionWithKey(actor, { target: next.data!.id });
+      expect(JSON.stringify(byKey)).not.toContain(SECRET_NAME);
+      expect(byKey.parts.find((p) => p.name === "Board")).toMatchObject({ status: "refused", changes: [] });
+    } finally {
+      for (const c of cleanups.reverse()) await c().catch(() => {});
+    }
   });
 });

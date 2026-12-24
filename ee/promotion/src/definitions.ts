@@ -379,7 +379,8 @@ function cellRefs(metrics: Row[], items: Row[], numbers: Row[]): [string, string
 /** Offered Metrics are kept only where this person is served them here; a part that reads any other is covered. */
 async function coverUnserved(actor: Actor, side: Side): Promise<void> {
   const parts = [...side.parts.values()].filter((p) => p.seen);
-  const ids = [...new Set(parts.flatMap((p) => [...p.offered.keys()]))];
+  // Read for a key, nothing another Workspace offers is served (spec 0100 decision 10): every part that reads one is covered.
+  const ids = actor.viaKey ? [] : [...new Set(parts.flatMap((p) => [...p.offered.keys()]))];
   const served = new Set<number>();
   for (let from = 0; from < ids.length; from += 200) {
     const names = await readOfferedNames(actor, ids.slice(from, from + 200));

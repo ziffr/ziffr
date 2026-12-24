@@ -3,7 +3,8 @@
 //
 // What a key is told is what its person may see on screen: names, ids and definition words. The preview's token (which
 // only applying needs), lineage ids and journals stay on the server.
-import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type Scope } from "@ziffr/core/actor";
+import { actorOfKey, KEY_ROW } from "@ziffr/core/access-keys";
+import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { paced, promotionEnds } from "./access";
 import type { PartRef } from "./kinds";
@@ -13,30 +14,38 @@ import { listPromotions, type PromotionRecord } from "./undo";
 /** What a key needs in a Workspace to be told about its Promotions: a preview shows definitions of all of these. */
 const NEEDED: Scope[] = ["promotions:propose", "metrics:read", "dashboards:read", "decks:read"];
 
-/** The person behind the key, as an Owner: the key's limits are checked here first, since no key passes the screens' own gate. */
+/** The person behind the key, after the key's scopes are checked. `creatorOf` keeps `viaKey`, so the key's limits hold
+ * in everything read for it. */
 function person(actor: KeyActor): Actor {
   for (const scope of NEEDED) assertScope(actor, scope);
-  return { workspaceId: actor.workspaceId, personId: actor.personId, role: actor.role };
+  return creatorOf(actor);
 }
 
-/** The other Workspaces the same connection reaches with every needed scope. A program's Access Key reaches only its own. */
-async function connected(actor: KeyActor): Promise<string[]> {
+type KeyRow = Parameters<typeof actorOfKey>[0];
+
+/** The other Workspaces the same connection reaches with every needed scope, with each one's key row. Every key passes
+ * the rules any key follows (`actorOfKey`: ended, Guest, blocked, Practice, trial). A program's Access Key reaches only its own. */
+async function connected(actor: KeyActor): Promise<Map<string, KeyRow>> {
+  const found = new Map<string, KeyRow>();
   const { data: key } = await db().from("access_keys").select("connection_id, created_by").eq("id", Number(actor.key.id)).maybeSingle().throwOnError();
-  if (!key?.connection_id || key.created_by !== actor.personId) return [];
-  const today = new Date().toISOString().slice(0, 10);
-  const { data } = await db().from("access_keys").select("workspace_id, scopes").eq("connection_id", key.connection_id).eq("created_by", actor.personId)
-    .eq("kind", "assistant").is("revoked_at", null).gte("expires_on", today).neq("workspace_id", actor.workspaceId).throwOnError();
-  return (data ?? []).filter((k) => NEEDED.every((s) => (k.scopes as string[]).includes(s))).map((k) => k.workspace_id as string);
+  if (!key?.connection_id || key.created_by !== actor.personId) return found;
+  const { data } = await db().from("access_keys").select(KEY_ROW).eq("connection_id", key.connection_id).eq("created_by", actor.personId)
+    .eq("kind", "assistant").neq("workspace_id", actor.workspaceId).throwOnError();
+  for (const row of data ?? []) {
+    const other = await actorOfKey(row, { touch: false });
+    if (other && !("feed" in other) && NEEDED.every((s) => other.key.scopes.includes(s))) found.set(other.workspaceId, row);
+  }
+  return found;
 }
 
 /** The key's Workspace's Promotion history and where this connection can preview a Promotion to. */
 export async function readPromotionsWithKey(actor: KeyActor): Promise<{ targets: { id: string; name: string }[]; items: PromotionRecord[] }> {
   const owner = person(actor);
-  const items = await listPromotions(owner);
+  const items = await listPromotions(owner, { read: true });
   const targets: { id: string; name: string }[] = [];
-  for (const id of await connected(actor)) {
+  for (const id of (await connected(actor)).keys()) {
     try {
-      const ends = await promotionEnds(owner, id);
+      const ends = await promotionEnds(owner, id, { read: true });
       targets.push({ id, name: ends.names.target });
     } catch (e) {
       // Not a Workspace this one can promote into: left out, without saying why.
@@ -53,10 +62,13 @@ export type KeyPreview = Omit<PromotionPreview, "token">;
 export async function previewPromotionWithKey(actor: KeyActor, input: { target: string; parts?: PartRef[] }): Promise<KeyPreview> {
   const owner = person(actor);
   // The same answer whether the Workspace exists or not.
-  if (!(await connected(actor)).includes(input.target)) {
+  const row = (await connected(actor)).get(input.target);
+  if (!row) {
     throw new Forbidden("This connection does not reach that Workspace with Prepare Promotions, Read metrics, Read dashboards and Read decks.");
   }
-  const { view } = await paced(owner, () => comparison(owner, { targetWorkspaceId: input.target, parts: input.parts }));
+  // A preview is a use of the target's key too.
+  await actorOfKey(row);
+  const { view } = await paced(owner, () => comparison(owner, { targetWorkspaceId: input.target, parts: input.parts }, { read: true }));
   const { token: _token, ...preview } = view;
   return preview;
 }
