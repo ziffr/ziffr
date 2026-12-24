@@ -14,6 +14,7 @@ const NEEDS: Record<string, Scope[]> = {
   send_prepared_deck_mail: ["decks:send"],
   set_submitters: ["metrics:edit"],
   set_metric_workflow: ["metrics:edit"],
+  change_metrics: ["metrics:edit"],
   create_workflow_from_template: ["workflows:write"],
   run_workflow: ["workflows:run"],
   propose_invitation: ["people:invite"],

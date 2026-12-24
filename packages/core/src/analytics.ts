@@ -24,7 +24,7 @@ const WIDGET_VIEWS = ["number", "big-number", "line", "bars", "gauge", "table", 
 const SHARED = ["metric", "dashboard", "deck"] as const;
 /** The MCP Server's tools, as `registerTool` names them in packages/mcp/src/server.ts (a test keeps the two equal); any other word is sent as "other". */
 export const MCP_TOOLS = [
-  "create_metric", "update_metric", "set_metric_workflow", "get_starter", "propose_share", "check_setup", "list_promotions", "preview_promotion", "propose_promotion", "list_workflows", "get_workflow", "create_workflow", "update_workflow", "delete_workflow",
+  "create_metric", "update_metric", "set_metric_workflow", "preview_metric_changes", "change_metrics", "get_starter", "propose_share", "check_setup", "list_promotions", "preview_promotion", "propose_promotion", "list_workflows", "get_workflow", "create_workflow", "update_workflow", "delete_workflow",
   "list_analyses", "run_analysis", "list_takeaways", "metric_flow", "list_heads_ups", "list_alerts", "create_alert", "update_alert", "delete_alert", "list_snapshots", "get_snapshot", "take_snapshot",
   "list_actions", "ask_person", "reply_to_action", "set_action_status", "mark_task_done", "self_check", "submit_value", "submit_values", "submit_values_table", "undo_value", "list_metrics", "list_hierarchies", "get_hierarchy_item", "list_tags", "rename_tag",
   "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
