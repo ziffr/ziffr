@@ -42,7 +42,7 @@ export async function hierarchyOps(plan: Plan): Promise<{ after: () => Promise<v
     ]);
     if (!w.onto) {
       const sealed = await sealRow("hierarchies", ws, { id: w.id, name: String(fields.name) });
-      plan.ops.push({ part, table: "hierarchies", op: "insert", values: { ...sealed, lineage_id: w.from.lineage, created_by: plan.actor.personId } });
+      plan.ops.push({ part, table: "hierarchies", op: "insert", values: { ...sealed, version: 1, lineage_id: w.from.lineage, created_by: plan.actor.personId } });
     } else {
       // The version moves with every change, so someone editing the tree meanwhile is told to look again.
       const name = w.take.has("name") ? await sealedPatch("hierarchies", ws, w.id as unknown as number, { name: fields.name }) : {};

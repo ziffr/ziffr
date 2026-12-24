@@ -321,4 +321,33 @@ describe("applyPromotion", () => {
     expect(out.skipped).toEqual(["p"]);
     expect(await parts()).toHaveLength(2);
   });
+
+  it("undo keeps what holds targets and leaves a Hierarchy changed since, cells and all", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors" }, hooks);
+    await promote(test, to);
+    await db().from("metrics").update({ period: "week" }).eq("id", a.id).throwOnError();
+    await createMetric(test, { name: "Planned" }, hooks);
+    const tree = { name: "Regions", from: "2026-01", file: "Item,Parent\nAll,\nNorth,All\n" };
+    const shown = await previewHierarchy(test, tree);
+    await createHierarchy(test, { ...tree, previewKey: shown.previewKey });
+    const done = await promote(test, to);
+
+    for (const name of ["Visitors", "Planned"]) {
+      const m = (await named(live, name))!;
+      await db().from("series_values").insert({ workspace_id: live.workspaceId, metric_id: m.id, kind: "target", period_start: "2026-01-05", value: 1 }).throwOnError();
+    }
+    const h = (await db().from("hierarchies").select("id, version").eq("workspace_id", live.workspaceId).single().throwOnError()).data!;
+    await db().from("hierarchies").update({ version: h.version + 1 }).eq("id", h.id).throwOnError();
+
+    const undone = await undoPromotion(live, done.id);
+    expect(undone.archived).toEqual(["Planned"]);
+    expect(undone.skipped.sort()).toEqual(["Regions", "Visitors"]);
+    expect((await named(live, "Visitors"))!.period).toBe("week");
+    expect((await db().from("hierarchy_items").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data).toHaveLength(2);
+    // The write itself refuses too, under the rows' locks.
+    const planned = (await named(live, "Visitors"))!;
+    await expect(write(live.workspaceId, [{ part: "x", table: "metrics", op: "delete", key: { id: planned.id }, expect: { id: planned.id } }], { source: test.workspaceId, by: live.personId, parts: [] })).rejects.toThrow(/arrived/);
+  });
 });
+

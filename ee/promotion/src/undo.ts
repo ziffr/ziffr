@@ -3,6 +3,10 @@
 // archived rather than deleted; values, Value Notes and approvals always stay. It needs no plan.
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { restoreMetric } from "@ziffr/core/archived-metrics";
+import { keepForSnapshots, readersNow } from "@ziffr/core/deleted-metrics";
+import { formulaInputs } from "@ziffr/core/formula";
+import { allDeckMetricIds } from "@ziffr/core/visibility";
+import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { audit } from "@ziffr/core/audit-log";
 import { recomputeCalculatedMetric } from "@ziffr/core/calculated-values";
 import { db } from "@ziffr/core/db";
@@ -105,34 +109,80 @@ async function metricsWhere(ws: string, column: "id" | "workflow_id" | "hierarch
   return found;
 }
 
-/** Whether a Metric this Promotion made holds values or is used by something made since. */
-async function inUse(ws: string, id: number, undone: Set<string>): Promise<boolean> {
-  const [values, submitters, totals, derived, widgets, links] = await Promise.all([
-    db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", id).throwOnError(),
-    db().from("metric_submitters").select("metric_id", { count: "exact", head: true }).eq("metric_id", id).throwOnError(),
-    db().from("total_parts").select("total_id").eq("workspace_id", ws).eq("part_id", id).throwOnError(),
-    allRows((from, to) => db().from("metrics").select("id, formula").eq("workspace_id", ws).not("formula", "is", null).order("id").range(from, to).throwOnError()),
-    db().from("widgets").select("metric_ids").eq("workspace_id", ws).contains("metric_ids", [id]).throwOnError(),
-    db().from("view_links").select("metric_ids").eq("workspace_id", ws).is("revoked_at", null).contains("metric_ids", [id]).throwOnError(),
-  ]);
-  const slug = (await db().from("metrics").select("slug").eq("workspace_id", ws).eq("id", id).maybeSingle().throwOnError()).data?.slug as string | undefined;
-  const readers = (await openRows("metrics", ws, derived)) as { id: number; formula: string }[];
-  return Boolean(values.count || submitters.count || widgets.data?.length || links.data?.length
-    || totals.data?.some((t) => !undone.has(String(t.total_id)))
-    || readers.some((m) => !undone.has(String(m.id)) && m.formula.includes(`{${slug}}`)));
+/** What is kept by period: a Metric holding any of it keeps its period and is never deleted. */
+const BY_PERIOD = ["observations", "condensed_values", "series_values", "forecasts"] as const;
+
+async function holdsByPeriod(ws: string, ids: number[]): Promise<boolean> {
+  for (const some of chunks(ids)) {
+    for (const table of BY_PERIOD) {
+      if ((await db().from(table).select("metric_id").eq("workspace_id", ws).in("metric_id", some).limit(1).throwOnError()).data?.length) return true;
+    }
+  }
+  return false;
 }
 
-/** The cells of the items and numbers this Promotion added to a Hierarchy, and whether any holds a value. */
-async function addedCells(ws: string, journal: Journal[], part: string) {
-  const added = (table: string) => journal.filter((j) => j.part === part && j.op === "insert" && j.table === table).map((j) => String(j.key.id));
-  const [items, numbers] = [added("hierarchy_items"), added("hierarchy_numbers")];
-  const cells = [...await metricsWhere(ws, "hierarchy_item_id", items), ...await metricsWhere(ws, "hierarchy_number_id", numbers)];
-  const unique = [...new Map(cells.map((c) => [String(c.id), c])).values()];
-  let holding = false;
-  for (const some of chunks(unique.map((c) => c.id))) {
-    holding ||= Boolean((await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", some).throwOnError()).count);
+/** Whether any of these Metrics holds something or is used by something made since: the usage deleteMetric refuses on,
+ * and more, as a Metric in doubt is kept. `undone` are the Metrics this Undo takes away, whose own readings do not count. */
+async function inUse(ws: string, ids: number[], undone: Set<string>): Promise<boolean> {
+  if (!ids.length) return false;
+  if (await holdsByPeriod(ws, ids)) return true;
+  const mine = new Set(ids);
+  const slugs = new Set<string>();
+  for (const some of chunks(ids)) {
+    const [history, submitters, shares, totals, rows] = await Promise.all([
+      db().from("observation_history").select("metric_id").eq("workspace_id", ws).in("metric_id", some).limit(1).throwOnError(),
+      db().from("tokens").select("metric_id").in("metric_id", some).limit(1).throwOnError(),
+      db().from("shares").select("object_id").eq("workspace_id", ws).eq("object_type", "metric").in("object_id", some).limit(1).throwOnError(),
+      db().from("total_parts").select("total_id").eq("workspace_id", ws).in("part_id", some).throwOnError(),
+      db().from("metrics").select("slug").eq("workspace_id", ws).in("id", some).throwOnError(),
+    ]);
+    if (history.data?.length || submitters.data?.length || shares.data?.length || totals.data?.some((t) => !undone.has(String(t.total_id)))) return true;
+    for (const r of rows.data ?? []) slugs.add(String(r.slug));
   }
-  return { cells: unique, holding };
+  const [derived, widgets, decks, links] = await Promise.all([
+    allRows((from, to) => db().from("metrics").select("id, formula").eq("workspace_id", ws).not("formula", "is", null).order("id").range(from, to).throwOnError()),
+    allRows((from, to) => db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).order("id").range(from, to).throwOnError()),
+    allRows((from, to) => db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to).throwOnError()),
+    allRows((from, to) => db().from("view_links").select("id, metric_ids").eq("workspace_id", ws).is("revoked_at", null).order("id").range(from, to).throwOnError()),
+  ]);
+  const readers = (await openRows("metrics", ws, derived as { id: number; formula: string }[])) as { id: number; formula: string }[];
+  const shows = (list: unknown[]) => list.some((id) => mine.has(Number(id)));
+  return readers.some((m) => !undone.has(String(m.id)) && formulaInputs(m.formula).some((slug) => slugs.has(slug)))
+    || (widgets as { metric_ids: number[] | null; settings: never }[]).some((w) => shows(widgetMetricIds(w.metric_ids ?? [], w.settings)))
+    || (decks as { document: unknown; made: unknown }[]).some((d) => shows(allDeckMetricIds(d.document, d.made)))
+    || (links as { metric_ids: unknown[] | null }[]).some((l) => shows(l.metric_ids ?? []));
+}
+
+/** Holds each changed Hierarchy to the version the Promotion left, and skips it where undoing would reach further than
+ * what the Promotion added. Answers the cells to delete and the versions to hold. A skipped Hierarchy keeps its cells. */
+async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>, undone: Set<string>) {
+  const versions = new Map<string, number>();
+  const cells: (Stored & { part: string })[] = [];
+  for (const part of new Set(journal.filter((j) => j.part.startsWith("hierarchy:")).map((j) => j.part))) {
+    if (skipped.has(part)) continue;
+    const mine = journal.filter((j) => j.part === part);
+    const tree = mine.find((j) => j.table === "hierarchies");
+    if (!tree) continue;
+    const id = String(tree.key.id);
+    const now = (await db().from("hierarchies").select("version").eq("workspace_id", ws).eq("id", id).maybeSingle().throwOnError()).data;
+    const added = (table: string) => mine.filter((j) => j.op === "insert" && j.table === table).map((j) => String(j.key.id));
+    const [items, numbers, places] = [added("hierarchy_items"), added("hierarchy_numbers"), new Set(added("hierarchy_memberships"))];
+    // An item that something made since sits under stays: deleting it would take those places with it.
+    let parents = false;
+    for (const some of chunks(items)) {
+      const under = (await db().from("hierarchy_memberships").select("id").eq("workspace_id", ws).in("parent_id", some).limit(10000).throwOnError()).data ?? [];
+      parents ||= under.some((m) => !places.has(String(m.id)));
+    }
+    const found = [...await metricsWhere(ws, "hierarchy_item_id", items), ...await metricsWhere(ws, "hierarchy_number_id", numbers)];
+    const unique = [...new Map(found.map((c) => [String(c.id), c])).values()];
+    if (!now || now.version !== tree.after?.version || parents || await inUse(ws, unique.map((c) => c.id), undone)) {
+      skipped.add(part);
+      continue;
+    }
+    versions.set(id, Number(now.version));
+    cells.push(...unique.map((c) => ({ ...c, part })));
+  }
+  return { versions, cells };
 }
 
 /** Skips the parts whose earlier formula or Total list could not be written on their own pages today: every input and
@@ -198,19 +248,14 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
       const owner = (await db().from("workflows").select("owner_id").eq("workspace_id", ws).eq("id", j.key.id as number).maybeSingle().throwOnError()).data?.owner_id;
       if (owner && owner !== actor.personId) skipped.add(j.part);
     }
-    if (j.table === "metrics" && !skipped.has(j.part) && await inUse(ws, Number(j.key.id), madeMetrics)) kept.add(j.part);
+    if (j.table === "metrics" && !skipped.has(j.part) && await inUse(ws, [Number(j.key.id)], madeMetrics)) kept.add(j.part);
   }
-  // A Hierarchy whose added items or numbers hold values stays as it is, with those cells archived: nothing cascades.
-  for (const part of new Set(inserted.filter((j) => j.table === "hierarchy_items" || j.table === "hierarchy_numbers").map((j) => j.part))) {
-    if (skipped.has(part)) continue;
-    const { cells, holding } = await addedCells(ws, journal, part);
-    if (holding) skipped.add(part);
-    for (const c of cells) {
-      const expect = held(c, ["hierarchy_item_id", "archived_at"]);
-      if (!holding) ops.push({ part: `cells:${part}`, table: "metrics", op: "delete", key: { id: c.id }, expect });
-      else if (!c.archived_at) ops.push({ part: `cells:${part}`, table: "metrics", op: "update", key: { id: c.id }, values: { archived_at: new Date().toISOString() }, expect });
-    }
+  // The period stays where anything is kept by it.
+  for (const j of journal) {
+    if (j.table === "metrics" && j.op === "update" && j.before && "period" in j.before && j.before.period !== j.after?.period && await holdsByPeriod(ws, [Number(j.key.id)])) skipped.add(j.part);
   }
+  const trees = await hierarchies(ws, journal, skipped, madeMetrics);
+  for (const c of trees.cells) ops.push({ part: c.part, table: "metrics", op: "delete", key: { id: c.id }, expect: held(c, ["hierarchy_item_id", "archived_at"]) });
   // A new Workflow that a Metric would still use afterwards stays: deleting it would take its approval away unnoticed.
   for (const j of inserted.filter((x) => x.table === "workflows")) {
     const id = Number(j.key.id);
@@ -227,7 +272,8 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const now = j.table === "metrics" ? metrics.get(String(j.key.id)) : undefined;
     // The offered columns are held too: they keep the audience of the values already built from those Offers.
     const offers = Array.isArray(now?.offered_inputs) && now.offered_inputs.length > 0;
-    const expect = { ...(now ? held(now, ["owner_id", "total_opened_at", "offered_inputs"]) : {}), ...without(j.after) };
+    const version = j.table === "hierarchies" ? trees.versions.get(String(j.key.id)) : undefined;
+    const expect: Record<string, unknown> = { ...(now ? held(now, ["owner_id", "total_opened_at", "offered_inputs"]) : {}), ...without(j.after), ...(version === undefined ? {} : { version }) };
     if (kept.has(j.part)) {
       if (j.table === "metrics" && j.op === "insert") ops.push({ part: j.part, table: "metrics", op: "update", key: j.key, values: { archived_at: new Date().toISOString() }, expect });
       continue;
@@ -235,6 +281,8 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     if (j.op === "insert") ops.push({ part: j.part, table: j.table, op: "delete", key: j.key, expect });
     else if (j.op === "update") {
       const values = without(j.before);
+      // Someone editing the tree meanwhile is told to look again.
+      if (version !== undefined) values.version = version + 1;
       // Undo never shrinks them: where the Metric reads offered numbers now, the flag and the entries stay as they are.
       if (offers) {
         delete values.uses_offered_inputs;
@@ -245,6 +293,13 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     else ops.push({ part: j.part, table: j.table, op: "insert", values: j.before ?? {} });
   }
   return { ops: ops.filter((o) => o.op !== "update" || Object.keys(o.values ?? {}).length), kept };
+}
+
+async function keepDeleted(ws: string, ops: Op[]): Promise<void> {
+  const ids = ops.filter((o) => o.table === "metrics" && o.op === "delete").map((o) => Number(o.key!.id));
+  if (!ids.length) return;
+  const [readers, rows] = await Promise.all([readersNow(ws, await getMetrics(ws), ids), metricsWhere(ws, "id", ids)]);
+  for (const m of rows) await keepForSnapshots(ws, { id: m.id, totalOpen: Boolean(m.total_opened_at) }, readers.get(m.id) ?? []);
 }
 
 /** Takes back a Promotion into the actor's Workspace. Returns the names of the parts left as they are, and of those
@@ -274,8 +329,10 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       return now?.seen && !now.covers && !now.locked ? [] : [partKey(p.kind, p.lineage)];
     }));
     const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true);
+    // As a deletion on the Metric's page does: who sees a Metric now keeps it in past Snapshots (spec 0065).
+    await keepDeleted(ws, ops);
     const done = await write(ws, ops, { undo: record.id, by: actor.personId });
-    const skipped = new Set([...refused, ...done.skipped.filter((k) => !k.startsWith("cells:"))]);
+    const skipped = new Set([...refused, ...done.skipped]);
 
     for (const p of record.parts) {
       const key = partKey(p.kind, p.lineage);
