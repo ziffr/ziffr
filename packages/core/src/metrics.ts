@@ -28,7 +28,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
 import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { keepForSnapshots, readersNow } from "./deleted-metrics";
-import { getShares, visibilityOfMany } from "./access";
+import { getShares, visibilityOfMany, type ExpandedShares } from "./access";
 import { feedIdsAmong } from "./feed-people";
 import { periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
@@ -464,12 +464,32 @@ export async function removeSeriesRows(actor: Actor, metricId: number, kind: "ta
 }
 
 /** The metric, when the actor owns it in their workspace; only its owner sets targets and projections. */
-async function seriesOwnerMetric(actor: Actor, metricId: number, kind: string) {
+/** The Metric whose Target Series or Projections the actor may write, or the refusal (also asked by the Set-up File check). */
+export async function seriesOwnerMetric(actor: Actor, metricId: number, kind: string) {
   if (kind !== "target" && kind !== "projection") throw new Forbidden("Unknown series.");
   const m = await editableMetric(actor, metricId, "targets and projections");
-  if (kind === "target" && m.total_targets === "parts") throw new Refused("Its target is the targets of the Metrics it adds up. Choose its own target first.");
+  assertOwnSeries(m, kind);
   return m;
 }
+
+/** A Metric whose target is the targets of the Metrics it adds up takes no Target Series of its own (also asked by the
+ * Set-up File check). */
+export function assertOwnSeries(m: { total_targets?: unknown }, kind: string) {
+  if (kind === "target" && m.total_targets === "parts") throw new Refused("Its target is the targets of the Metrics it adds up. Choose its own target first.");
+}
+
+/** Who may change a Metric: its owner, or a member it is shared with as Editor, directly or through a Group. Never a
+ * Guest or a key. The one rule of `editableMetric` and of the Set-up File check, which asks it of rows it has loaded;
+ * `shares` are the actor's own (`getShares`). */
+export function mayEditMetric(actor: Actor, m: { id: number; owner_id: string }, shares: ExpandedShares): boolean {
+  if (actor.key) return false;
+  if (m.owner_id === actor.personId) return true;
+  return actor.role !== "guest" && shares.some((s) =>
+    s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === m.id && s.user_id === actor.personId && s.role === "editor");
+}
+
+/** What someone who may not change a Metric is told. */
+export const notAnEditor = (what: string) => `Only the Metric's owner and its Editors change ${what}.`;
 
 /** The Metric when the actor may change it (its targets, description and Sources): its owner, or a member it is
  * shared with as Editor, directly or through a Group. Never a Guest or a key. Deleting and sharing stay the owner's. */
@@ -478,9 +498,8 @@ export async function editableMetric(actor: Actor, metricId: number, what = "it"
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m) throw new Forbidden();
   if (m.owner_id === actor.personId) return m;
-  const editor = actor.role !== "guest" && (await getShares(actor.workspaceId, false, actor.personId)).some((s) =>
-    s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === metricId && s.user_id === actor.personId && s.role === "editor");
-  if (!editor) throw new Forbidden(`Only the Metric's owner and its Editors change ${what}.`);
+  const shares = actor.role === "guest" ? [] : await getShares(actor.workspaceId, false, actor.personId);
+  if (!mayEditMetric(actor, m, shares)) throw new Forbidden(notAnEditor(what));
   return m;
 }
 

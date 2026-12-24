@@ -48,6 +48,13 @@ export function parsePlan(input: unknown): Plan | null {
 /** How figures are written: the Workspace's Number Style and period names (the loop hands these in from the core). */
 export type Writer = { value(f: MetricFact, v: number): string; period(f: MetricFact, start: string): string; resolve(f: MetricFact, day: string): Promise<string | null>; /** The Workspace's own label for a date a period marker names without a Metric ("November 2026" for the first of a month); without it the date is written as given. */ dateLabel?(day: string): string };
 
+const GERMAN_DATES: Record<string, string> = {
+  January: "Januar", February: "Februar", March: "März", May: "Mai", June: "Juni", July: "Juli", October: "Oktober", December: "Dezember",
+  Mar: "März", Oct: "Okt", Dec: "Dez", Mon: "Mo", Tue: "Di", Wed: "Mi", Thu: "Do", Fri: "Fr", Sat: "Sa", Sun: "So",
+};
+/** A period label of Ziffr ("March 2026", "Week of 2 Mar 2026") in German. Only for labels Ziffr wrote, never for a name. */
+export const germanPeriod = (label: string): string => label.replace(/^Week of /, "Woche ab ").replace(/\b(?:January|February|March|May|June|July|October|December|Mar|Oct|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (w) => GERMAN_DATES[w]!);
+
 /** One line for a figure, copied from the values the tools returned, or the words for a value that is missing. */
 export async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null, lang: Lang = "en"): Promise<string | null> {
   const none = lang === "de" ? "kein Wert erfasst" : "no value recorded";
@@ -212,9 +219,9 @@ export async function composeAnswer(plan: Plan, facts: Facts, w: Writer, lang: L
 }
 
 /** What was found so far, for a question that stopped on a cap: the latest value of each Metric read and each Takeaway noted, as Ziffr writes them. */
-export async function foundSoFar(facts: Facts, w: Writer): Promise<string[]> {
+export async function foundSoFar(facts: Facts, w: Writer, lang: Lang = "en"): Promise<string[]> {
   const lines: string[] = [];
-  for (const f of [...facts.metrics.values()].filter((m) => m.fetched).slice(0, 5)) { const l = await figureLine(w, facts, f.slug, null); if (l) lines.push(l); }
-  for (const t of [...facts.takeaways.values()].slice(0, 3)) if (t.text) lines.push(takeawayLine(t, "en"));
+  for (const f of [...facts.metrics.values()].filter((m) => m.fetched).slice(0, 5)) { const l = await figureLine(w, facts, f.slug, null, lang); if (l) lines.push(l); }
+  for (const t of [...facts.takeaways.values()].slice(0, 3)) if (t.text) lines.push(takeawayLine(t, lang));
   return lines;
 }

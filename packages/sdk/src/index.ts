@@ -289,6 +289,26 @@ export type NewMetricOffer = { text: string; metric: { name: string; unit: ""; f
  * `offer` is there only where none fits and the key and its creator may create one. */
 export type MetricMatch = { words: string; metrics: { slug: string; name: string; unit: string; period: Period }[]; offer?: NewMetricOffer };
 
+/** A problem or a limit of a Set-up File, at its path. */
+export type SetupNote = { path: string; message: string };
+/** Something a set-up would make, or that exists already. */
+export type SetupThing = { path: string; kind: "metric" | "dashboard" | "workflow" | "deck" | "contact" | "invitation" | "person" | "group"; name: string; slug?: string };
+/** What `setups.check` answers (spec 0135; GLOSSARY: Set-up File). */
+export type SetupCheck = {
+  ok: boolean;
+  problems: SetupNote[];
+  will_make: SetupThing[];
+  exists_already: SetupThing[];
+  counts: { history: number; targets: number; projections: number; shares: number; alerts: number };
+  limits: SetupNote[];
+  /** Parts of the file that were not checked, and why: an Access Key's file has no people checked yet. */
+  not_checked: SetupNote[];
+  notes: SetupNote[];
+  permissions: { scope: string; label: string; path: string }[];
+  rounds: { note: string; voice: { what: string; paths: string[] }[]; screen_only: SetupNote[] };
+  left_for_you: { path: string; step: string; link: string }[];
+};
+
 /** Most values one `observations.submitMany` call sends. */
 export const VALUES_PER_CALL_MAX = 50;
 
@@ -1207,6 +1227,13 @@ export class Ziffr {
     update: async (id: number, patch: AlertPatch): Promise<Alert> => (await this.request<Alert>("PATCH", `/alerts/${id}`, undefined, patch)).body,
     /** Removes one of theirs. */
     remove: async (id: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/alerts/${id}`)).body,
+  };
+
+  /** Set-up Files (GLOSSARY: Set-up File; spec 0135). `check` says what is wrong in a file and what it would make, and
+   * changes nothing. Owners and Admins only; needs metrics:read. */
+  readonly setups = {
+    /** Checks a Set-up File (format ziffr.setup/1). */
+    check: async (file: Record<string, unknown>): Promise<SetupCheck> => (await this.request<SetupCheck>("POST", "/setups/check", undefined, { file })).body,
   };
 
   /** Share Proposals (GLOSSARY: Share Proposal): prepares a share for the key's creator to confirm in Ziffr. It shares and sends

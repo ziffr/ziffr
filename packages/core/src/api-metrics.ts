@@ -32,7 +32,7 @@ import { withVersionNote } from "./versions";
 import { setMetricWorkflow, setWorkflowCheck } from "./workflows";
 import { audit, auditedAsActor } from "./audit-log";
 import type { WorkflowConfig, WorkflowStep } from "./types";
-import { isPeriodStart, periodStart } from "./periods";
+import { isPeriodStart, outsideSeriesDays, projectionOver } from "./periods";
 import { normalizeMetric } from "./metric-row";
 import { CALCULATION_NOTE_MAX } from "./calculation-note";
 import { getMetrics, getSeriesValues } from "./workspace-data";
@@ -538,15 +538,15 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
   if (!Array.isArray(items) || items.length < 1 || items.length > SERIES_ITEMS_MAX) throw new MetricChangeRefused(`Send 1 to ${SERIES_ITEMS_MAX} items.`);
   const span = metric.period;
   const ys = await yearStartFor(actor.workspaceId, span);
-  const now = periodStart(await workspaceToday(actor.workspaceId), span, ys);
+  const today = await workspaceToday(actor.workspaceId);
   const last = new Map<string, number | null>();
   for (const it of items) {
     const period = typeof it?.period === "string" ? it.period : "";
     const value = it?.value === null ? null : typeof it?.value === "number" && inRange(it.value) ? it.value : undefined;
     const shown = period.slice(0, 20) || "A period";
-    if (!isPeriodStart(period, span, ys) || period < "1900-01-01" || period > "2199-12-31") throw new MetricChangeRefused(`${shown} is not the first day of one of this Metric's periods (${span}) between 1900 and 2199.`);
+    if (!isPeriodStart(period, span, ys) || outsideSeriesDays(period)) throw new MetricChangeRefused(`${shown} is not the first day of one of this Metric's periods (${span}) between 1900 and 2199.`);
     if (value === undefined) throw new MetricChangeRefused(`The value for ${period} must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}, or null to remove it.`);
-    if (kind === "projection" && period < now) throw new MetricChangeRefused(`${period} is over: a Projection is for the current period or a later one.`);
+    if (kind === "projection" && projectionOver(period, today, span, ys)) throw new MetricChangeRefused(`${period} is over: a Projection is for the current period or a later one.`);
     last.set(period, value);
   }
   // A Rating takes no Projection and only Steps as Targets (spec 0122): refused before anything is written.

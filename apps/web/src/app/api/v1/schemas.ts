@@ -1633,3 +1633,30 @@ export const ExportRunDetail = z.object({
   files: z.array(z.object({ name: z.string(), rows: z.number().int(), size: z.number().int(), sha256: z.string().describe("SHA-256 of the file's bytes, in hex.") })),
 });
 export const ExportRunList = z.object({ items: z.array(ExportRunDetail) });
+
+/** POST /api/v1/setups/check takes this (spec 0135). */
+export const CheckSetup = z.object({
+  file: z.record(z.string(), z.unknown()).describe("The Set-up File (format ziffr.setup/1, at most 1 MiB): see docs/reference/setup.schema.json."),
+}).strict();
+
+const setupNote = z.object({ path: z.string().describe("The place in the file, such as people[1].email."), message: z.string() });
+const setupThing = z.object({ path: z.string(), kind: z.enum(["metric", "dashboard", "workflow", "deck", "contact", "invitation", "person", "group"]), name: z.string(), slug: z.string().optional() });
+
+/** What POST /api/v1/setups/check answers. Nothing was changed. */
+export const SetupCheckAnswer = z.object({
+  ok: z.boolean().describe("True when there is neither a problem nor a limit in the way."),
+  problems: z.array(setupNote),
+  will_make: z.array(setupThing),
+  exists_already: z.array(setupThing),
+  counts: z.object({ history: z.number().int(), targets: z.number().int(), projections: z.number().int(), shares: z.number().int(), alerts: z.number().int() }),
+  limits: z.array(setupNote),
+  not_checked: z.array(setupNote).describe("Parts of the file that were not checked, and why: an Access Key's file has no people checked yet."),
+  notes: z.array(setupNote).describe("What a set-up would do differently from what a part says, such as a Workflow of a named Starter Kit that is not used. None of it stands in the way."),
+  permissions: z.array(z.object({ scope: z.string(), label: z.string(), path: z.string() })).describe("What this connection lacks for parts of the file."),
+  rounds: z.object({
+    note: z.string().describe("Why nothing can be confirmed through Ziffr yet."),
+    voice: z.array(z.object({ what: z.string(), paths: z.array(z.string()) })),
+    screen_only: z.array(setupNote),
+  }),
+  left_for_you: z.array(z.object({ path: z.string(), step: z.string(), link: z.string() })),
+});
