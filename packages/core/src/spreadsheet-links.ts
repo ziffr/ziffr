@@ -3,12 +3,13 @@
 // that its person may still use the Workspace, and reads as that person, with what they may see now. A check that cannot
 // be made refuses the read. It ends when it is revoked, when an Owner switches the links off, when its person leaves,
 // is blocked or erased, with a Trial, and after SPREADSHEET_UNUSED_DAYS without a read.
+import { holdsBack } from "./held-sending";
 import { visibleMetricIdsStrict } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
-import { textCell, valueCell } from "./csv-cells";
+import { storedValueCell, textCell } from "./csv-cells";
 import { db } from "./db";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
@@ -195,7 +196,9 @@ async function spreadsheetCsv(workspaceId: string, personId: string, picked: num
       const spans = condensed[m.id] ?? [];
       const rows: Line[] = (series[m.slug] ?? []).filter((p) => !inCondensed(spans, p.period)).map((p) => {
         const s = stateOf.get(p.period);
-        return { start: p.period, period: m.period, value: p.value, status: valueStateWords(waiting.has(p.period) ? "approval" : s?.state, s?.so_far) };
+        // A Total is added up here: 15 digits drop the binary noise (0.1 + 0.2). A stored value is served as it is.
+        const value = m.formula ? Number(p.value.toPrecision(15)) : p.value;
+        return { start: p.period, period: m.period, value, status: valueStateWords(waiting.has(p.period) ? "approval" : s?.state, s?.so_far) };
       });
       for (const c of spans) {
         const value = valueOfParts(m.aggregation, [partOfCondensed(c)], c.of);
@@ -204,7 +207,7 @@ async function spreadsheetCsv(workspaceId: string, personId: string, picked: num
       }
       rows.sort((a, b) => a.start.localeCompare(b.start));
       for (const r of rows.slice(-SPREADSHEET_PERIODS)) {
-        lines.push([textCell(m.name), textCell(m.unit ?? ""), r.period, r.start.slice(0, 10), valueCell(r.value, m.decimals), r.status].join(","));
+        lines.push([textCell(m.name), textCell(m.unit ?? ""), r.period, r.start.slice(0, 10), storedValueCell(r.value), r.status].join(","));
       }
     }
   }
@@ -218,6 +221,8 @@ export async function readSpreadsheetLink(secret: unknown): Promise<SpreadsheetR
   if (error) throw new Error(UNREAD);
   const link = (data as { workspace_id: string; person_id: string; metric_ids: (number | string)[]; allowed: boolean }[])[0];
   if (!link || !(await mayUse(link.workspace_id, link.person_id))) return NOT_FOUND;
+  // A held Workspace serves only the links its testers made for themselves (spec 0136).
+  if (await holdsBack(link.workspace_id, "spreadsheet_link", { recipientId: link.person_id })) return NOT_FOUND;
   // After the checks, so an address that has ended never answers as anything but not found.
   if (!link.allowed) return { status: "rate_limited" };
   return { status: "ok", csv: await spreadsheetCsv(link.workspace_id, link.person_id, link.metric_ids.map(Number)) };

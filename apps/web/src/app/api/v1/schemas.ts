@@ -1023,6 +1023,30 @@ export const UpdateAlert = z.object({
 /** What DELETE /alerts/{id} answers. */
 export const RemovedAlert = z.object({ removed: z.number().int() });
 
+/** POST /assistant/proposals/invitation. */
+export const ProposeInvitation = z.object({
+  email: z.string().min(3).max(254).describe("The address to invite."),
+  role: z.enum(["guest", "member"]).optional().describe("Guest unless said otherwise; a Member also sees everything shared with Everyone."),
+  shares: z.array(z.object({ type: z.enum(["metric", "dashboard"]), id: z.number().int().positive() }).strict()).max(10).optional().describe("Up to 10 Metrics or dashboards the person owns, which the invited person will see."),
+}).strict();
+
+/** What a proposal answers: the words to read back and the confirm id. */
+export const AssistantProposal = z.object({ id: z.string(), readBack: z.string(), facts: z.unknown(), expiresAt: z.string() });
+
+/** POST /assistant/confirm and /assistant/undo. */
+export const ConfirmProposal = z.object({ id: z.string().min(1).max(64).describe("The confirm id a proposal answered.") }).strict();
+
+/** POST /assistant/confirm answers this. */
+export const AssistantConfirmed = z.object({ kind: z.string(), state: z.enum(["done", "held", "stopped"]), result: z.unknown(), repeated: z.boolean() });
+
+/** POST /assistant/undo answers this. */
+export const AssistantUndone = z.object({ outcome: z.enum(["stopped", "undone", "stays", "pending", "nothing"]), words: z.string() });
+
+/** GET /assistant/invitations answers this. */
+export const AssistantInvitationList = z.object({
+  invitations: z.array(z.object({ id: z.number().int(), email: z.string(), role: z.string(), state: z.enum(["waiting", "joined", "expired", "revoked"]), madeAt: z.string(), expiresAt: z.string() })),
+});
+
 /** POST /share-proposals takes this: a View Link to an address, or a Share to a person or a Group. Exactly one way. */
 export const CreateDeckMail = z.object({
   deck: z.number().int().positive().describe("The id of a deck from GET /decks."),

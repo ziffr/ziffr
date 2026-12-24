@@ -636,6 +636,16 @@ export type AnalysisRequest = { method: string; slots?: Record<string, string[]>
 /** A Heads-up: two Metrics that started or stopped moving together, or a Metric whose trend turned, whose target is out of reach or whose value is unusual for its season. */
 export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-together" | "direction-change" | "target-out-of-reach" | "unusual-for-season"; metrics: { slug: string; name: string }[]; span: string; through: string; takeaway: Takeaway };
 
+/** What an Invitation Proposal asks for: the email, the role and any Shares that come with it. */
+export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[] };
+/** A change as proposed: nothing happens until the person says yes to the read-back. */
+export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
+/** What came of confirming a proposal; `repeated` means it had been confirmed before. */
+export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
+/** What came of undoing a confirmed proposal, with the words to tell the person. */
+export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
+/** An Invitation made through an assistant connection, with where it stands. */
+export type AssistantInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
 /** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
 export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
@@ -1201,6 +1211,18 @@ export class Ziffr {
   readonly shareProposals = {
     /** Proposes a View Link (an address, an end date, a message) or a Share (a person or a Group) of a dashboard the creator owns. */
     create: async (input: NewShareProposal): Promise<ShareProposal> => (await this.request<ShareProposal>("POST", "/share-proposals", undefined, input)).body,
+  };
+
+  /** What an assistant does after the person's spoken yes (spec 0134; GLOSSARY: Assistant Proposal), where the Workspace allows it. */
+  readonly assistant = {
+    /** Checks an invitation and answers the words to read back and a confirm id. Invites and sends nothing. */
+    proposeInvitation: async (input: NewInvitationProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/invitation", undefined, input)).body,
+    /** The person's yes for one proposed change. */
+    confirm: async (id: string): Promise<AssistantConfirmed> => (await this.request<AssistantConfirmed>("POST", "/assistant/confirm", undefined, { id })).body,
+    /** Stops or takes back what was confirmed in the last 24 hours. */
+    undo: async (id: string): Promise<AssistantUndone> => (await this.request<AssistantUndone>("POST", "/assistant/undo", undefined, { id })).body,
+    /** The invitations the key's creator made. */
+    invitations: async (): Promise<{ invitations: AssistantInvitation[] }> => (await this.request<{ invitations: AssistantInvitation[] }>("GET", "/assistant/invitations")).body,
   };
 
   /** The dashboards the key's creator sees (scope dashboards:read), and building them as the creator (scope

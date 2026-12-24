@@ -3225,6 +3225,128 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Propose an invitation after a spoken yes
+
+`POST /assistant/proposals/invitation` · scope `people:invite`
+
+For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns) and answers the words to read back and a confirm id. Invites and sends nothing.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `email` | string, at most 254 characters | yes | The address to invite. |
+| `role` | `"guest"`, `"member"` | no | Guest unless said otherwise; a Member also sees everything shared with Everyone. |
+| `shares` | array of object (at most 10) | no | Up to 10 Metrics or dashboards the person owns, which the invited person will see. |
+| `shares[].type` | `"metric"`, `"dashboard"` | yes |  |
+| `shares[].id` | integer | yes |  |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `readBack` | string | yes |  |
+| `facts` | any | yes |  |
+| `expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: A bad address, a person already in the Workspace, an allowance or limit; the message says which.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Confirm a proposed change
+
+`POST /assistant/confirm` · scope `none`
+
+The person's spoken yes for one change this connection proposed. An invitation is held for 5 minutes before it is made and sent; the person is emailed at once.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string, at most 64 characters | yes | The confirm id a proposal answered. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `kind` | string | yes |  |
+| `state` | `"done"`, `"held"`, `"stopped"` | yes |  |
+| `result` | any | yes |  |
+| `repeated` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: An unknown, expired or too early confirm, a changed fact, or a limit of the day; the message says which.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Stop or undo a confirmed change
+
+`POST /assistant/undo` · scope `none`
+
+Within 24 hours, for what this connection did: stops what is held, or revokes an invitation not yet accepted. Says what stays.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string, at most 64 characters | yes | The confirm id a proposal answered. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `outcome` | `"stopped"`, `"undone"`, `"stays"`, `"pending"`, `"nothing"` | yes |  |
+| `words` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: An unknown confirm id.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the invitations you made
+
+`GET /assistant/invitations` · scope `people:invite`
+
+Only the invitations the key's creator made, with whether each was accepted. Never a link.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `invitations` | array of object | yes |  |
+| `invitations[].id` | integer | yes |  |
+| `invitations[].email` | string | yes |  |
+| `invitations[].role` | string | yes |  |
+| `invitations[].state` | `"waiting"`, `"joined"`, `"expired"`, `"revoked"` | yes |  |
+| `invitations[].madeAt` | string | yes |  |
+| `invitations[].expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List people
 
 `GET /people` · scope `metrics:read`

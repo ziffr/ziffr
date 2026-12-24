@@ -6,6 +6,7 @@
 // sees only their own lists. Lapse (spec 0081, decision 7): creating a list, adding a Metric and publishing a Release call
 // assertFeature("release_lists") and stop when access is missing; reading and withdrawing never do. Nothing here is sent to
 // a Recipient; the Recipient reader and the notices are later tickets.
+import { assertMayLeave } from "@ziffr/core/practice";
 import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { randomUUID } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
@@ -178,6 +179,7 @@ export async function publishRelease(actor: Actor, listId: string, metricId: num
   await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
+  await assertMayLeave(actor.workspaceId, "release");
   const why = plain(reason, "A reason", REASON_MAX);
   const list = await ownList(actor, listId);
   const metric = await seenMetric(actor, metricId);

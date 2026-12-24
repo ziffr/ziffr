@@ -2,6 +2,7 @@
 // sessions by itself; this is the question every other way of acting as a person asks: keys and assistants, Personal
 // Webhooks, replies by email and chat, personal form links, Calendar Links, and the messages Ziffr would send them.
 // What is blocked is the account, so a Contact or a Feed, which have none, never are.
+import { HELD, holdsPerson } from "./held-sending";
 import { db } from "./db";
 import { trialHoldsBack } from "./trials";
 
@@ -37,6 +38,11 @@ export async function sendingHeldBack(workspaceId: string, recipientId: string):
     if (await personBlockedIn(recipientId, workspaceId)) return BLOCKED_HOLDS_BACK.organisationBlocked;
   } catch {
     // Fails closed, as a trial that cannot be read does.
+    return BLOCKED_HOLDS_BACK.unreadable;
+  }
+  try {
+    if (await holdsPerson(workspaceId, recipientId)) return HELD;
+  } catch {
     return BLOCKED_HOLDS_BACK.unreadable;
   }
   return trialHoldsBack(workspaceId, recipientId);

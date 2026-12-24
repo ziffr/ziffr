@@ -385,7 +385,7 @@ export async function owedWhatsAppMessages(limit = 50, canSend: (workspaceId: st
   return out.slice(0, limit);
 }
 
-/** Records that an owed message went out, so it is not sent again. */
+/** Records that an owed message is owed no longer (it went out, or was held back), so it is not sent again. */
 export async function markOwedWhatsAppSent(m: OwedWhatsApp): Promise<void> {
   if (m.what === "confirmation") await db().from("whatsapp_links").update({ confirmation_owed_at: null }).eq("id", m.ref).eq("workspace_id", m.workspaceId);
   else await db().from("whatsapp_link_codes").update({ digits_told_at: new Date().toISOString() }).eq("code_hash", m.ref).eq("workspace_id", m.workspaceId);
