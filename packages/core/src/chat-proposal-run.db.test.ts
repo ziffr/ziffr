@@ -302,7 +302,7 @@ describe("the executor of Chat Proposals", () => {
 
 describe("the executor of a change to many Metrics (spec 0138)", () => {
   const archive = (slug: string) => ({ change: "archive", metrics: [slug] });
-  const archived = async (id: string) => !!((await db().from("metrics").select("archived_at").eq("id", id).single()).data as { archived_at: string | null }).archived_at;
+  const archived = async (id: number) => !!((await db().from("metrics").select("archived_at").eq("id", id).single()).data as { archived_at: string | null }).archived_at;
 
   it("applies the change once after the yes, and nothing before it", async () => {
     const { m, w, owner } = await setup();
@@ -331,5 +331,16 @@ describe("the executor of a change to many Metrics (spec 0138)", () => {
     const a = await confirmChatProposal(actor, id, press("c3"), { executor, chatWritesOn: allow });
     expect(a.ran).toBe(false);
     expect(await archived(m.id)).toBe(false);
+  });
+
+  it("never takes a Metric out of an Approve Workflow on a yes in chat", async () => {
+    const { m, w, owner } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    const made = await db().from("workflows").insert({ name: "Sign off", owner_id: owner, workspace_id: w.id, config: { dueWorkingDays: 0, steps: [{ id: "a1", type: "approve", values: "every", people: [owner] }] } }).select("id").single().throwOnError();
+    await w.patchMetric(m.id, { workflow_id: made.data!.id });
+    const id = await shown(actor, "c4", "change_metrics", { change: "workflow", workflow: null, metrics: [m.slug] }, { change: [m.slug] });
+    expect((await confirmChatProposal(actor, id, press("c4"), { executor, chatWritesOn: allow })).ran).toBe(false);
+    const now = (await db().from("metrics").select("workflow_id").eq("id", m.id).single()).data!;
+    expect(now.workflow_id).toBe(made.data!.id);
   });
 });

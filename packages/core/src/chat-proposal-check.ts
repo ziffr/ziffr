@@ -512,3 +512,24 @@ export function checkNamedTarget(message: string, targets: readonly TargetName[]
   const named = occurrencesOf(foldWithMap(message), targets.map((t) => ({ key: t.key, names: t.names, percent: false })));
   return named.some((o) => o.metric === proposedKey) ? { ok: true } : { ok: false, reason: "target_not_named" };
 }
+
+// ---- A change to many Metrics (spec 0138) ----
+
+/** The keys of the targets the message names on word boundaries; a name inside a longer known name is the longer one. */
+export function namedKeys(message: string, targets: readonly TargetName[]): Set<string> {
+  if (typeof message !== "string" || message.length > MAX_MESSAGE_LENGTH) return new Set();
+  return new Set(occurrencesOf(foldWithMap(message), targets.map((t) => ({ key: t.key, names: t.names, percent: false }))).map((o) => o.metric));
+}
+
+/** Whether every one of these numbers (the limits of a range) is its own token of the message, read as a recorded value is
+ * (sign, scale, Number Style, hidden marks); `percentOk` when a percent sign may stand on it. */
+export function checkTypedNumbers(ctx: Pick<NumberCheckContext, "message" | "style" | "today" | "yearStart">, values: readonly number[], percentOk: boolean): boolean {
+  if (ctx.message.length > MAX_MESSAGE_LENGTH) return false;
+  const c: NumberCheckContext = { ...ctx, metrics: [] };
+  const free = crossRead(c, tokensOf(c, plainText(c.message)).tokens).filter((t) => t.state === "ok" && t.value !== null && (percentOk || !t.percent));
+  return values.every((v) => {
+    const i = free.findIndex((t) => sameValue(t.value as number, v));
+    if (i !== -1) free.splice(i, 1);
+    return i !== -1;
+  });
+}

@@ -291,6 +291,7 @@ export function summariseChanges(change: BulkChangeWords, rows: readonly BulkSum
   };
   const text = [
     `${changeWords(change, ctx)}?`,
+    ...(change.change === "access" && change.mode !== "remove" && change.role === "editor" ? [say(l, `EDITOR ACCESS: they will be able to change these ${will.length} Metrics, not only see them.`, `BEARBEITEN: Damit können diese ${will.length} Kennzahlen geändert werden, nicht nur angesehen.`)] : []),
     say(l, `Changes (${will.length}):`, `Wird geändert (${will.length}):`),
     ...will.map((r) => `- ${named(r)}${extra(r)}`),
     ...(already.length ? [say(l, `Already so (${already.length}): ${already.map(named).join(", ")}`, `Schon so (${already.length}): ${already.map(named).join(", ")}`)] : []),

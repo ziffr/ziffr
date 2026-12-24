@@ -134,7 +134,7 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
   async function staleChange(actor: Actor, args: ChangeArgs, shown: string[]): Promise<string | null> {
     const changed = say(l, "That changed in the meantime, so I did nothing. Ask me again.", "Das hat sich inzwischen geändert, deshalb habe ich nichts getan. Frag mich bitte noch einmal.");
     try {
-      const now = (await changeMetricsWithKey(actor, { ...args, dry_run: true })).metrics.filter((m) => m.outcome === "change" && !m.needs_confirmation).map((m) => m.metric);
+      const now = (await changeMetricsWithKey(actor, { ...args, dry_run: true }, undefined, { noPeopleSteps: true })).metrics.filter((m) => m.outcome === "change" && !m.needs_confirmation).map((m) => m.metric);
       return now.length === shown.length && now.every((s) => shown.includes(s)) ? null : changed;
     } catch (e) {
       if (e instanceof Refused || e instanceof Forbidden) return changed;
@@ -150,7 +150,7 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
     if (!mine) throw new LostChatRun();
     let done: Awaited<ReturnType<typeof changeMetricsWithKey>>;
     try {
-      done = await changeMetricsWithKey(actor, args, "Changed through Ask Ziffr");
+      done = await changeMetricsWithKey(actor, args, "Changed through Ask Ziffr", { noPeopleSteps: true });
     } catch (e) {
       // Refused before anything was written: the core's own words.
       if (!(e instanceof Refused || e instanceof Forbidden)) throw e;

@@ -55,6 +55,6 @@ export const realProposeEnv: ProposeEnv = {
   recordState: (actor, metric, start) => chatRecordState(actor, metric.slug, start),
   undoTarget: (actor, metric, start) => chatUndoTarget(actor, metric.slug, start),
   targets: (actor) => chatChangeTargets(actor),
-  plan: (actor, input) => changeMetricsWithKey(actor, { ...input, dry_run: true }),
+  plan: (actor, input) => changeMetricsWithKey(actor, { ...input, dry_run: true }, undefined, { noPeopleSteps: true }),
   create: (actor: Actor, input) => createChatProposal(actor, input),
 };

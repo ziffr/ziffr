@@ -378,7 +378,7 @@ describe("proposals (spec 0123, ticket 7)", () => {
     periodsNamed: async () => [],
     recordState: async () => ({ ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }),
     undoTarget: async (_a, _m, start) => ({ recording: 7, period: start ?? "2026-12-01", label: "December 2026" }),
-    targets: async () => ({ people: [], groups: [], workflows: [] }),
+    targets: async () => ({ people: [], groups: [], workflows: [], metrics: [] }),
     plan: async () => ({ dry_run: true, changed: 0, already: 0, cannot: 0, metrics: [] }),
     create: async (_a, input) => { made.push(input); return { ok: true, id: "prop-1" }; },
     ...over,

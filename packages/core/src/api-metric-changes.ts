@@ -4,6 +4,7 @@
 // may. A Metric the creator does not see is answered without a name. Handing over, hiding in lists and Retention are never
 // made by a program, a Guest's key changes nothing, and there is no Undo call: send the opposite change.
 import { checkWorkflowChoice } from "./api-metric-workflow";
+import { hasRunningTotals } from "./lock-wait";
 import { auditDetailsChanged } from "./api-metrics";
 import { setMetricWorkflow, WorkflowRefused } from "./workflows";
 import type { Metric } from "./types";
@@ -147,7 +148,7 @@ async function assignWorkflow(creator: Actor, plan: BulkPreviewRow[], target: nu
 }
 
 /** Changes many Metrics the same way for a key, or with `dry_run` says what would happen (the app's "What happens"). */
-export async function changeMetricsWithKey(actor: Actor | KeyActor, input: MetricChangesInput, note?: string): Promise<ApiMetricChanges> {
+export async function changeMetricsWithKey(actor: Actor | KeyActor, input: MetricChangesInput, note?: string, opts: { noPeopleSteps?: boolean } = {}): Promise<ApiMetricChanges> {
   const p = (input ?? {}) as unknown as Record<string, unknown>;
   const kind = kindFor(p.change);
   assertScope(actor, PROGRAM_CHANGE_SCOPES[kind]);
@@ -166,7 +167,12 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
   const has = new Map<number, number | null>();
   if (kind === "workflow") {
     for (const m of chosen) {
-      try { has.set(m.id, (await checkWorkflowChoice(actor, creator, m, target)).from); }
+      try {
+        const { from: now } = await checkWorkflowChoice(actor, creator, m, target, opts);
+        // Without a Workflow, totals waiting for their Due Date are published at once: not on a yes in chat.
+        if (opts.noPeopleSteps && target === null && now !== null && (await hasRunningTotals(m.id))) throw new Refused("It has totals waiting for their Due Date, which would be published without a Workflow. Do it in Ziffr.");
+        has.set(m.id, now);
+      }
       catch (e) {
         if (!(e instanceof Refused || e instanceof WorkflowRefused || e instanceof Forbidden)) throw e;
         blocked.set(m.id, e.message);

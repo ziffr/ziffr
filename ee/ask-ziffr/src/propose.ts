@@ -9,7 +9,7 @@
 // without a database; `propose-real.ts` holds the real one.
 import type { Actor } from "@ziffr/core/actor";
 import { isPeriodWord } from "@ziffr/core/period-words";
-import { checkNamedTarget, checkProposedNumbers, foldText, MAX_PROPOSAL_VALUES, type NumberCheckResult } from "@ziffr/core/chat-proposal-check";
+import { checkNamedTarget, checkProposedNumbers, checkTypedNumbers, foldText, namedKeys, MAX_PROPOSAL_VALUES, type NumberCheckResult } from "@ziffr/core/chat-proposal-check";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import type { ApiMetricChanges, MetricChangesInput } from "@ziffr/core/api-metric-changes";
 import type { ChatChangeTargets } from "@ziffr/core/chat-change-targets";
@@ -220,17 +220,58 @@ async function proposeUndo(env: ProposeEnv, actor: Actor, source: ProposalSource
 }
 
 const CHANGE_FIELDS = ["mode", "names", "role", "ask_now", "period", "unit", "format", "polarity", "target_min", "target_max", "allowed_min", "allowed_max", "submission_rule", "ask_for_note", "accepts_future_periods"] as const;
-const ME = new Set(["me", "myself", "mich", "mir", "ich"]);
-const inMessage = (message: string, words: string) => foldText(message).includes(foldText(words));
+const ME = ["me", "myself", "mich", "mir", "ich"];
 
-/** The one of `list` the typed words stand for: the whole name, else (people) the only first name; else null. */
-function named<T extends { name: string }>(list: readonly T[], words: string, firstNames = false): T | null {
-  const want = foldText(words);
+// What the person's own words must hold before a model-chosen field takes its stronger value (spec 0138).
+const word = (body: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])`, "iu");
+const EDITOR = word("editors?|edit(?:ing)?(?: access| rights)?|bearbeit\\p{L}*");
+const ASK = word("ask\\p{L}*|frag\\p{L}*");
+const NOW = word("now|right away|immediately|jetzt|sofort|gleich");
+const REMOVE = word("remove\\p{L}*|delete\\p{L}*|clear|drop|stop|without|none|no workflow|(?:take|switch|turn)\\b[^\\n]{0,80}\\b(?:off|out|away)|entfern\\p{L}*|lösch\\p{L}*|ohne|kein\\p{L}*|raus|weg|(?:nimm|nehm\\p{L}*)\\b[^\\n]{0,80}\\b(?:aus|raus|weg|ab)");
+const EXCEPT = word("except|but not|außer|ausser|ohne die|nicht die");
+const ALL = word("(?:all|every)(?: of)?(?: my| the)? (?:metrics?|numbers?)|alle[n]?(?: meine[rn]?)? (?:metriken|kennzahlen|zahlen)");
+const MINE = word("my|meine[rn]?");
+const escapeRe = (t: string) => t.replace(/[\^$\\.*+?()[\]{}|]/g, "\\$&");
+
+/** Whether `typed` is one whole name the message holds: on word boundaries, and not only as part of a longer known name. */
+function typedIn(message: string, typed: string, known: readonly { key: string; names: readonly string[] }[]): boolean {
+  if (!foldText(typed)) return false;
+  const same = known.filter((k) => k.names.some((n) => foldText(n) === foldText(typed)));
+  return namedKeys(message, same.length ? known : [...known, { key: "typed", names: [typed] }]).has(same[0]?.key ?? "typed");
+}
+
+/** The one person, Group or Workflow the typed words AND the message stand for, else null (none, or more than one). */
+function named<T extends { id: string | number; name: string }>(message: string, typed: string, list: readonly T[], firstNames = false): T | null {
+  const want = foldText(typed);
+  if (!want) return null;
+  const inText = namedKeys(message, list.map((x) => ({ key: String(x.id), names: firstNames ? [x.name, x.name.split(" ")[0] ?? ""] : [x.name] })));
   const whole = list.filter((x) => foldText(x.name) === want);
-  if (whole.length === 1) return whole[0];
-  if (whole.length || !firstNames) return null;
-  const first = list.filter((x) => foldText(x.name.split(" ")[0] ?? "") === want);
-  return first.length === 1 ? first[0] : null;
+  const fits = whole.length ? whole : firstNames ? list.filter((x) => foldText(x.name.split(" ")[0] ?? "") === want) : [];
+  return fits.length === 1 && inText.has(String(fits[0].id)) ? fits[0] : null;
+}
+
+/** The slugs the message means, resolved by Ziffr: all Metrics or all with a Tag (then Ziffr's own list, not the model's), else
+ * only Metrics the message names. Null when the model chose one the person did not. */
+function chosenMetrics(message: string, targets: ChatChangeTargets, others: ReadonlyMap<string, readonly string[]>, asked: readonly string[]): string[] | null {
+  const byName = namedKeys(message, [
+    ...targets.metrics.map((m) => ({ key: m.slug, names: [m.name, ...(others.get(m.slug) ?? [])] })),
+    ...targets.people.map((p) => ({ key: `person:${p.id}`, names: [p.name] })),
+    ...targets.groups.map((g) => ({ key: `group:${g.id}`, names: [g.name] })),
+  ]);
+  if (!EXCEPT.test(message)) {
+    const tag = [...new Set(targets.metrics.flatMap((m) => m.tags))].find((t) => {
+      const q = `["“„']?${escapeRe(t)}["“”']?`;
+      return word(`(?:tagged|with (?:the )?tag|mit (?:dem )?tag) ${q}|(?:all|every|alle[n]?)(?: of)?(?: the| my| meine[rn]?)? ${q}[ -](?:metrics|numbers|metriken|kennzahlen|zahlen)`).test(message);
+    });
+    if (tag) return targets.metrics.filter((m) => m.tags.includes(tag) || byName.has(m.slug)).map((m) => m.slug);
+    const all = ALL.exec(message);
+    // "all metrics of Anna" or "all metrics tagged x" with a Tag nobody has: not all of them.
+    if (all && !/^\s*(?:tagged|with|of|from|owned|by|in|mit|von|aus)(?!\p{L})/iu.test(message.slice(all.index + all[0].length))) {
+      const mine = MINE.test(all[0]);
+      return targets.metrics.filter((m) => !mine || m.mine || byName.has(m.slug)).map((m) => m.slug);
+    }
+  }
+  return asked.every((s) => byName.has(s)) ? [...asked] : null;
 }
 
 /** `propose_change_metrics` (spec 0138): the same "What happens" list as the app, made by a dry run; nothing is written here. */
@@ -239,6 +280,21 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
     || !input.metrics.every((s) => typeof s === "string" && SLUG.test(s))) return { kind: "retry", result: BAD_INPUT };
   const args: Record<string, unknown> = { change: input.change, metrics: [...new Set(input.metrics as string[])] };
   for (const f of CHANGE_FIELDS) if (input[f] !== undefined) args[f] = input[f];
+  // The stronger choice only when the person's words ask for it.
+  if (args.mode === "remove" && !REMOVE.test(message)) return { kind: "ask", words: say(l, "Should I add or remove?", "Soll ich hinzufügen oder entfernen?") };
+  if (input.change === "access") args.role = args.role === "editor" && EDITOR.test(message) ? "editor" : "viewer";
+  if (args.ask_now !== undefined) args.ask_now = args.ask_now === true && ASK.test(message) && NOW.test(message);
+  const [targets, writable, ctx] = await Promise.all([env.targets(actor), env.writable(actor, source.app, { anySource: true }), env.context(actor)]);
+  const chosen = chosenMetrics(message, targets, new Map(writable.map((m) => [m.slug, m.otherNames])), args.metrics as string[]);
+  if (!chosen?.length || chosen.length > 200) return { kind: "ask", words: say(l, "Which Metrics? Name each one, or say all Metrics or all with a Tag.", "Welche Kennzahlen? Nenne jede einzeln, oder sag alle Kennzahlen oder alle mit einem Tag.") };
+  args.metrics = chosen;
+  const limits = (input.change === "targets" ? ["target_min", "target_max"] : input.change === "allowed" ? ["allowed_min", "allowed_max"] : []).flatMap((f) => (args[f] === undefined ? [] : [args[f]]));
+  if (limits.some((v) => v !== null && !(typeof v === "number" && Number.isFinite(v)))) return { kind: "retry", result: BAD_INPUT };
+  const typedNumbers = limits.filter((v): v is number => v !== null);
+  const percent = chosen.every((s) => writable.find((m) => m.slug === s)?.percent);
+  if ((limits.includes(null) && !REMOVE.test(message)) || !checkTypedNumbers({ message, style: ctx.style, today: ctx.today, yearStart: ctx.yearStart }, typedNumbers, percent)) {
+    return { kind: "ask", words: say(l, "Please write the numbers of the range as they should be.", "Bitte schreib die Zahlen des Bereichs so, wie sie sein sollen.") };
+  }
   const words: BulkChangeWords = {
     change: input.change, mode: args.mode === "remove" ? "remove" : "add", role: args.role === "editor" ? "editor" : "viewer", askNow: args.ask_now === true,
     period: args.period as string | undefined, unit: args.unit as string | undefined, format: args.format as string | undefined, polarity: args.polarity as string | undefined,
@@ -248,7 +304,9 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
   // A Tag, person, Group or Workflow is taken only when the person typed it in THIS message: nothing a tool result says can choose one.
   if (input.change === "tags") {
     if (!Array.isArray(args.names) || !args.names.every((n) => typeof n === "string" && n.length <= 100)) return { kind: "retry", result: BAD_INPUT };
-    if (!(args.names as string[]).every((n) => inMessage(message, n))) return { kind: "ask", words: say(l, "Which Tag?", "Welches Tag?") };
+    const known = targets.metrics.map((m) => ({ key: m.slug, names: [m.name] }));
+    const tagged = new Set(targets.metrics.flatMap((m) => m.tags.map(foldText)));
+    if (!(args.names as string[]).every((n) => (tagged.has(foldText(n)) && namedKeys(message, [{ key: "tag", names: [n] }]).has("tag")) || typedIn(message, n, known))) return { kind: "ask", words: say(l, "Which Tag?", "Welches Tag?") };
     words.names = args.names as string[];
   }
   if (input.change === "submitters" || input.change === "access" || input.change === "workflow") {
@@ -256,19 +314,21 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
     const key = input.change === "workflow" ? "workflow" : input.change === "access" && input.group !== undefined ? "group" : "person";
     const ask = key === "workflow" ? say(l, "Which of your Workflows?", "Welcher deiner Workflows?") : key === "group" ? say(l, "Which Group?", "Welche Gruppe?") : say(l, "Which person?", "Welche Person?");
     if (off) {
+      if (!REMOVE.test(message) || !/workflow|ablauf/iu.test(message)) return { kind: "ask", words: ask };
       args.workflow = null;
       words.workflow = null;
     } else {
       const typed = input[key];
-      if (typeof typed !== "string" || !typed.trim() || typed.length > 100 || !inMessage(message, typed)) return { kind: "ask", words: ask };
-      const targets = await env.targets(actor);
+      if (typeof typed !== "string" || !typed.trim() || typed.length > 100) return { kind: "ask", words: ask };
       if (key === "person") {
-        const p = ME.has(foldText(typed)) ? targets.people.find((x) => x.id === actor.personId) ?? null : named(targets.people, typed, true);
+        // "me" is the asker, only as a word of its own; a person is found only when exactly one fits.
+        const self = ME.includes(foldText(typed)) && namedKeys(message, [{ key: "me", names: ME }, ...targets.people.map((x) => ({ key: x.id, names: [x.name] }))]).has("me");
+        const p = self ? targets.people.find((x) => x.id === actor.personId) ?? null : named(message, typed, targets.people, true);
         if (!p) return { kind: "ask", words: ask };
         args.person = p.id;
         words.person = p.name;
       } else {
-        const hit = named(key === "group" ? targets.groups : targets.workflows, typed);
+        const hit = named<{ id: number; name: string }>(message, typed, key === "group" ? targets.groups : targets.workflows);
         if (!hit) return { kind: "ask", words: ask };
         args[key] = hit.id;
         words[key] = hit.name;
@@ -287,7 +347,6 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
     if (e instanceof Refused || e instanceof Forbidden) return { kind: "ask", words: escapeForChannel(e.message, source.app, 300) };
     throw e;
   }
-  const ctx = await env.context(actor);
   const rows = plan.metrics.map((m) => ({ key: m.metric, name: m.name, outcome: m.outcome, reason: m.reason, note: m.note, hasValues: confirmed.includes(m.metric) }));
   const summary = summariseChanges(words, rows, { language: l, channel: source.app, style: ctx.style, writable: rows.flatMap((r) => (r.name === null ? [] : [{ key: r.key, name: r.name }])), workspaceName: ctx.workspaceName });
   const change = rows.filter((r) => r.outcome === "change").map((r) => r.key);
