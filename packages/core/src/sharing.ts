@@ -160,6 +160,14 @@ async function groupPeople(ws: string, groupId: number): Promise<string[]> {
   return (await getGroups(ws)).find((g) => g.id === groupId)?.members ?? [];
 }
 
+/** The role of the Share to one person or Group, or null where there is none. Throws when it cannot be read: never "none" by mistake. */
+export async function shareRoleOf(ws: string, type: ObjectType, id: number, to: { person: string | null; group: number | null }): Promise<ShareRole | null> {
+  const q = db().from("shares").select("role").eq("workspace_id", ws).eq("object_type", type).eq("object_id", id);
+  const { data, error } = await (to.person ? q.eq("user_id", to.person) : q.eq("group_id", Number(to.group)));
+  if (error) throw new Error("The Share could not be read. Try again.");
+  return (data?.[0]?.role as ShareRole | undefined) ?? null;
+}
+
 /** Shares something the actor owns with a member as Viewer or Editor; null takes the Share away. */
 export async function share(actor: Actor, type: ObjectType, id: number, personId: string, role: ShareRole | null) {
   const obj = await ownedForSharing(actor, type, id, role);
@@ -170,8 +178,12 @@ export async function share(actor: Actor, type: ObjectType, id: number, personId
   // In the demo a Share may only show the recipient Metrics they see already (spec 0051, ticket 11).
   if (role) await visitorShowsOnlySeen(actor, type, id, [personId]);
   // Changed in place, so a refusal (a full cap) leaves the Share as it was.
-  const { data: was } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId);
-  if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId); }
+  const { data: was, error: readError } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId);
+  if (readError) throw new Error("The Share could not be read. Try again.");
+  if (!role) {
+    const { error } = was?.length ? await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId) : { error: null };
+    if (error) throw new Error("The Share could not be taken away. Try again.");
+  }
   else if (!was?.length) { const { error } = await db().from("shares").insert({ object_type: type, object_id: id, user_id: personId, role, workspace_id: actor.workspaceId }); if (!error) track(actor, "share_created", { kind: "person", on: type }); }
   else if (was[0].role !== role) await db().from("shares").update({ role }).eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId);
   const { data: p } = await db().from("profiles").select("name").eq("id", personId).maybeSingle();
@@ -193,8 +205,12 @@ export async function shareWithGroup(actor: Actor, type: ObjectType, id: number,
   if (!g) throw new Forbidden();
   if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, await groupPeople(actor.workspaceId, groupId), actor.personId);
   if (role) await visitorShowsOnlySeen(actor, type, id, await visitorGroupPeople(actor, groupId));
-  const { data: was } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
-  if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId); }
+  const { data: was, error: readError } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
+  if (readError) throw new Error("The Share could not be read. Try again.");
+  if (!role) {
+    const { error } = was?.length ? await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId) : { error: null };
+    if (error) throw new Error("The Share could not be taken away. Try again.");
+  }
   else if (!was?.length) { const { error } = await db().from("shares").insert({ object_type: type, object_id: id, group_id: groupId, role, workspace_id: actor.workspaceId }); if (!error) track(actor, "share_created", { kind: "group", on: type }); }
   else if (was[0].role !== role) await db().from("shares").update({ role }).eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
   if (role && type === "metric") await recheckHeldPeriods(actor.workspaceId, id).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
