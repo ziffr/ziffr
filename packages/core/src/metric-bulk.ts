@@ -34,7 +34,7 @@ export type BulkPreviewRow = BulkMetric & ChangePlan;
 /** A Metric that was not changed, and why. */
 export type BulkSkipped = BulkMetric & { reason: string };
 /** What an Apply, Undo or Redo did. `batch` is the number in the Audit Log; it is null when nothing changed. */
-export type BulkResult = { batch: number | null; changed: number; already: number; skipped: BulkSkipped[]; /** What else the person should know of an Apply. */ note?: string };
+export type BulkResult = { batch: number | null; changed: number; already: number; skipped: BulkSkipped[]; /** Changed, with something left to do. */ notes?: BulkSkipped[]; /** What else the person should know of an Apply. */ note?: string };
 
 type AnyKind = ChangeKind<unknown, unknown, unknown>;
 type Stored = { kind: ChangeKindName; items: { id: number; record: unknown }[] };
@@ -137,7 +137,8 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
     }
   });
   // What is sent once for the whole batch (spec 0138: never one message per Metric). Undo and Redo send nothing.
-  const note = (await k.finish?.(actor, context).catch((e) => void why(e))) || undefined;
+  // The changes are saved: a notice that cannot go must not fail them.
+  const note = (await k.finish?.(actor, context, stored.items).catch((e) => void why(e))) || undefined;
   if (!stored.items.length) {
     await forget(actor, batch);
     return { batch: null, changed: 0, already, skipped };
@@ -182,12 +183,19 @@ async function replay(actor: Actor, batch: unknown, direction: "undo" | "redo"):
   const context = await k.load(actor, [...metrics.values()]);
   const done: Stored["items"] = [];
   const skipped: BulkSkipped[] = [];
+  const notes: BulkSkipped[] = [];
   await auditedInBatch(number, async () => {
     for (const { id, record } of stored.items) {
       const m = metrics.get(id);
       if (!m) { skipped.push({ id, name: null, reason: NOT_YOURS }); continue; }
       try {
-        const again = direction === "undo" ? ((await k.undo(actor, context, m, record)) ? record : null) : await k.redo(actor, context, m, record);
+        let again: unknown;
+        if (direction === "redo") again = await k.redo(actor, context, m, record);
+        else {
+          const put = await k.undo(actor, context, m, record);
+          if (typeof put === "object") notes.push({ id, name: m.name, reason: put.note });
+          again = put ? record : null;
+        }
         if (again === null) skipped.push({ id, name: m.name, reason: CHANGED_SINCE });
         else done.push({ id, record: again });
       } catch (e) {
@@ -197,7 +205,7 @@ async function replay(actor: Actor, batch: unknown, direction: "undo" | "redo"):
   });
   // Redo does again only what Undo put back.
   if (direction === "undo") await keep(actor, number, "undone", { kind: stored.kind, items: done });
-  return { batch: done.length ? number : null, changed: done.length, already: 0, skipped };
+  return { batch: done.length ? number : null, changed: done.length, already: 0, skipped, ...(notes.length ? { notes } : {}) };
 }
 
 const place = (batch: number) => ({ table: "metric_change_batches", column: "record", row: batch });

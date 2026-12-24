@@ -736,6 +736,8 @@ const DETAIL_COLUMN: Record<keyof MetricDetails, string> = {
 // One form for a field as expected and as read, so both compare.
 function comparable(field: keyof MetricDetails, v: unknown): string {
   if (field === "targetMin" || field === "targetMax" || field === "allowedMin" || field === "allowedMax" || field === "decimals") return JSON.stringify(numOrNull(v));
+  // A Metric without a unit holds null or "", which say the same.
+  if (field === "unit") return JSON.stringify(v ?? "");
   if (field === "otherNames") return JSON.stringify(otherNamesFrom(v));
   if (field === "calculationNote") return JSON.stringify(calculationNoteFrom(v));
   if (field === "attainmentMethod") return JSON.stringify(methodOrNull(v));
@@ -843,7 +845,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // An end sent as null is cleared, so it does not fall back to the old one (a Rating moves its Step from one end to the other).
   const lo = ("target_min" in update ? update.target_min : m.target_min) as number | null;
   const hi = ("target_max" in update ? update.target_max : m.target_max) as number | null;
-  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");
+  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Refused("The lower target is above the upper one.");
   // An expected value cannot lie outside what the Metric can hold: a Target Range and every Target Series value stay inside (spec 0107).
   if (rangeNext !== rangeNow || "target_min" in update || "target_max" in update) assertTargetRangeInside(rangeNext, lo === null ? null : Number(lo), hi === null ? null : Number(hi));
   if (rangeNext !== rangeNow) await assertRangeFitsTargets(ws, m, rangeNext);
@@ -863,6 +865,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // against the final values, after the period above is settled.
   assertRetentionFits(m, { period: (update.period ?? m.period) as Period, aggregation: (update.aggregation ?? m.aggregation) as Aggregation });
   await assertKeepsTotals(ws, m, update);
+  // A preview (spec 0138) runs every check above and writes nothing.
   if (opts.dryRun) return;
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
   let write = db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
