@@ -18,7 +18,8 @@ values, ask for a note, make a Spreadsheet Link and delete. Everything else is o
    its reason. **Apply** changes the rest; a Metric that cannot change never stops the others.
 5. **Add and remove, never replace.** People, access and Tags are added or removed. A single-value field that differs between the
    chosen Metrics reads **Mixed** and is left alone unless set.
-6. **Undo.** The last batches can be undone, from the message after Apply and from the Audit Log, for 30 days.
+6. **Undo and Redo, once.** As in any app: the message after Apply offers **Undo**, and after it **Redo**. Only the last batch,
+   and only until your next change or until you leave the list. Nothing is kept for later.
 7. **All plans.** It is convenience over what every plan can do one at a time, so it is not a paid feature.
 
 ## What can be changed
@@ -58,10 +59,12 @@ A bulk change never sends one message per Metric. Adding a Submitter asks nothin
 Metrics. The sheet has an unticked **Ask them now**, which sends one message listing all of them. Handing over sends the new owner one
 message.
 
-### Undo
-Undo puts back, per Metric, what the batch changed, if it is unchanged since; the others are listed. It never sends a message and
-never takes back one already sent. Values entered meanwhile are never touched, and a frequency is not undone once values exist in the
-new one. The person who made the batch, and Owners and Admins, may undo it; each Metric is checked again for the one who undoes.
+### Undo and Redo
+The message after Apply stays until it is closed or replaced, with **Undo**; ⌘Z or Ctrl+Z does the same. After Undo it offers
+**Redo** (⇧⌘Z or Ctrl+Y). There is one step: the next batch, leaving the Metrics list or reloading the page ends it, and there is
+no list of earlier batches. Undo puts back, per Metric, what the batch changed, if it is unchanged since; the others are listed. It
+never sends a message and never takes back one already sent. Values are never touched, and a frequency is not undone once values
+exist in the new one. Undo and Redo check each Metric again, like any change.
 
 ### Elsewhere
 - **API:** one call taking Metric ids and one change, answering per Metric. A key stays within its Scopes; handing over and Undo stay
@@ -71,7 +74,7 @@ new one. The person who made the batch, and Owners and Admins, may undo it; each
 
 ## Build order
 
-1. The core: one batch, per-Metric outcome, batch number in the Audit Log, Undo. The sheet with **Tags** and **Archive**.
+1. The core: one batch, per-Metric outcome, batch number in the Audit Log, Undo and Redo. The sheet with **Tags** and **Archive**.
 2. People: Owner, Submitters, Access.
 3. Process: Workflow, Frequency, Collecting.
 4. Settings: Numbers, Targets and limits, visibility, Retention.
