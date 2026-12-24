@@ -110,21 +110,33 @@ export function PeopleFields({ change, total, onPick }: { change: Change; total:
 export function PeopleConfirm({ change, rows }: { change: Change; rows: BulkPreviewRow[] | null }) {
   const { kind, mode, name, role, contact, choices } = change;
   const concerned = rows?.filter((r) => r.outcome === "change") ?? [];
+  // A new owner who does not see a Metric yet will: named here too.
+  if (kind === "owner") {
+    const unseen = concerned.filter((r) => "unseen" in r && r.unseen);
+    return name && unseen.length > 0 ? <Names rows={unseen}>{name} does not see these Metrics yet and will see them, with their values and history:</Names> : null;
+  }
   if (mode !== "add" || (kind !== "submitters" && kind !== "access") || !name || concerned.length === 0) return null;
   const openTotal = concerned.some((r) => choices?.openTotals?.includes(r.id));
   return (
+    <Names rows={concerned} after={openTotal && <p>One of them is an open Total: whoever you share it with learns its sums, also without seeing the Metrics it adds up.</p>}>
+      {kind === "access"
+        ? `${name} will see these Metrics, with their values and history${role === "editor" ? ", and can change them and who submits them" : ""}:`
+        : contact
+          ? `${name} does not sign in. ${name} can be asked for the values of these Metrics and send them in:`
+          : `${name} will see these Metrics, with their values and history, and can send in their values:`}
+    </Names>
+  );
+}
+
+/** The words before the Metrics they are about, by name. */
+function Names({ children, rows, after }: { children: React.ReactNode; rows: BulkPreviewRow[]; after?: React.ReactNode }) {
+  return (
     <Alert role="note" className="block">
-      <p>
-        {kind === "access"
-          ? `${name} will see these Metrics, with their values and history${role === "editor" ? ", and can change them and who submits them" : ""}:`
-          : contact
-            ? `${name} does not sign in. ${name} can be asked for the values of these Metrics and send them in:`
-            : `${name} will see these Metrics, with their values and history, and can send in their values:`}
-      </p>
+      <p>{children}</p>
       <ul className="max-h-40 list-disc overflow-y-auto pl-5">
-        {concerned.map((r) => <li key={r.id} className="[overflow-wrap:anywhere]">{r.name}</li>)}
+        {rows.map((r) => <li key={r.id} className="[overflow-wrap:anywhere]">{r.name}</li>)}
       </ul>
-      {openTotal && <p>One of them is an open Total: whoever you share it with learns its sums, also without seeing the Metrics it adds up.</p>}
+      {after}
     </Alert>
   );
 }

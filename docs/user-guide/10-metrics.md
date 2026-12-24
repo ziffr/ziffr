@@ -57,8 +57,8 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
-- **Owner…** hands them to another member. You stay on as Editor. The new owner is told once. Unless you are an Owner or Admin, you cannot undo giving away your own Metric.
-- **Submitters…** adds someone to who submits them, or takes them off (owner or Editor). **Ask them now** is off; tick it to send one message listing all of them.
+- **Owner…** hands them to another member. You stay on as Editor. The new owner is told once, and the confirmation names the Metrics they do not see yet. Unless you are an Owner or Admin, you cannot undo giving away your own Metric.
+- **Submitters…** adds someone to who submits them, or takes them off (owner or Editor). **Ask them now** is off; tick it to send one message listing all of them. Added up numbers of a Hierarchy are not asked at once but at the next scheduled ask, and the result says so. If nobody can be reached, each owner is told once.
 - **Access…** gives a person or Group access as Viewer or Editor, or takes it away (the Metric's owner). It never turns an Editor into a Viewer. Taking a Submitter off also drops their Stand-ins there, which Undo does not bring back.
 - **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
 
@@ -66,7 +66,7 @@ Tick the Metrics and press **Change…** in the bar. Guests and the demo have no
 
 Adding a Submitter or access asks you first and names the Metrics.
 
-Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving and restoring.
+Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone, as is a Submitter someone else has added again meanwhile. The Audit Log holds archiving and restoring.
 
 ### Use in a spreadsheet
 

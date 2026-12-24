@@ -12,7 +12,7 @@ import { withheldDerived } from "./derived-owner";
 import { closedForOutsiders } from "./derived-offered";
 import { cellsAmong } from "./hierarchy-access";
 import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
-import { handOverMetric } from "./metric-owner";
+import { ChangedHands, handOverMetric } from "./metric-owner";
 import { addSubmitters, claimFirstPrompt, mayEditMetric, metricEffects, notAnEditor, ONLY_OWNER_ADDS_UNSEEN, removeSubmitters, type MetricEffects } from "./metrics";
 import { share, shareRoleOf, shareWithGroup } from "./sharing";
 import type { Metric, ShareRole } from "./types";
@@ -74,7 +74,7 @@ async function ownerContext(actor: Actor): Promise<OwnerContext> {
 
 async function handOver(actor: Actor, context: OwnerContext, m: Metric, to: string): Promise<OwnerRecord> {
   const record = { from: m.owner_id, to, toShare: await shareRoleOf(actor.workspaceId, "metric", m.id, { person: to, group: null }) };
-  await handOverMetric(actor, m.id, to, { tell: (n) => context.notices.push(n) });
+  await handOverMetric(actor, m.id, to, { tell: (n) => context.notices.push(n), expectFrom: m.owner_id });
   return record;
 }
 
@@ -91,7 +91,7 @@ const owner: ChangeKind<OwnerInput, OwnerContext, OwnerRecord> = {
     if (m.formula && m.inputs_checked && (await withheldDerived(actor.workspaceId, context.all.map((x) => (x.id === m.id ? { ...x, owner_id: to } : x)))).has(m.id)) {
       return cannot("Pick someone who owns or edits the Metrics this one is calculated from.");
     }
-    return CHANGE;
+    return context.sees(to, m.id) ? CHANGE : { outcome: "change", unseen: true };
   },
   apply: (actor, context, m, { to }) => handOver(actor, context, m, to),
   async found(_actor, _context, before, now, { to }) {
@@ -100,45 +100,71 @@ const owner: ChangeKind<OwnerInput, OwnerContext, OwnerRecord> = {
   },
   async undo(actor, _context, m, { from, to, toShare }) {
     if (m.owner_id !== to) return false;
-    await handOverMetric(actor, m.id, from, { tell: () => {}, keepOld: toShare === "editor" });
+    try {
+      await handOverMetric(actor, m.id, from, { tell: () => {}, keepOld: toShare === "editor", expectFrom: to });
+    } catch (e) {
+      if (e instanceof ChangedHands) return false;
+      throw e;
+    }
     // A Viewer Share can only be given back by the owner; anyone else leaves the person without it, never with more.
     if (toShare === "viewer" && from === actor.personId) await share(actor, "metric", m.id, to, "viewer");
     return true;
   },
   async redo(actor, context, m, record) {
     if (m.owner_id !== record.from) return null;
-    const again = await handOver(actor, context, m, record.to);
+    let again: OwnerRecord;
+    try {
+      again = await handOver(actor, context, m, record.to);
+    } catch (e) {
+      if (e instanceof ChangedHands) return null;
+      throw e;
+    }
     context.notices.length = 0;
     return again;
   },
   describe: (_actor, context) => ({ people: choices(context.people, (p) => p.member && !p.guest), groups: [] }) satisfies PeopleChoices,
   async finish(actor, context) {
-    const byPerson = new Map<string, Parameters<typeof deliverNotice>[1][]>();
-    for (const n of context.notices.splice(0)) byPerson.set(n.recipientId, [...(byPerson.get(n.recipientId) ?? []), n]);
-    for (const [recipientId, theirs] of byPerson) {
+    for (const [recipientId, theirs] of perRecipient(context.notices.splice(0))) {
       if (theirs.length === 1) { await deliverNotice(actor.workspaceId, theirs[0]); continue; }
       // One message naming them all: each line is the single notice's subject, which this recipient would have got.
+      // An "Offers ended" notice is about a Metric already counted.
+      const n = new Set(theirs.map((t) => t.link?.split("?")[0])).size;
+      const offers = theirs.some((t) => t.link?.endsWith("?tab=settings"));
       await deliverNotice(actor.workspaceId, {
         recipientId, senderId: actor.personId, quiet: true, link: "/metrics",
-        subject: `${theirs.length} Metrics were handed over`,
-        text: `${theirs.map((n) => n.subject).join("\n")}\nThe owner of a Metric decides who sees it and who sends its values. A previous owner stays on as Editor.`,
+        subject: n === 1 ? "1 Metric was handed over" : `${n} Metrics were handed over`,
+        text: `${theirs.map((t) => t.subject).join("\n")}\nThe owner of a Metric decides who sees it and who sends its values. A previous owner stays on as Editor.${offers ? " The other Workspaces lost the Offers that ended; you can offer those Metrics again from their pages." : ""}`,
       });
     }
   },
 };
+
+type Notice = Parameters<typeof deliverNotice>[1];
+function perRecipient(notices: Notice[]): Map<string, Notice[]> {
+  const byPerson = new Map<string, Notice[]>();
+  for (const n of notices) byPerson.set(n.recipientId, [...(byPerson.get(n.recipientId) ?? []), n]);
+  return byPerson;
+}
 
 // Submitters
 
 type SubmitterInput = { mode: "add" | "remove"; person: string; askNow: boolean };
 type SubmitterContext = {
   people: Map<string, BulkPerson>;
-  /** Who submits each chosen Metric, stand-ins not counted. */
-  has: Map<number, Set<string>>;
+  /** Who submits each chosen Metric, stand-ins not counted, each with the id of their Token. */
+  has: Map<number, Map<string, number>>;
+  /** The Token this batch inserted on each Metric. */
+  added: Map<number, number>;
+  /** "Was not asked" notices for the owners, sent once each by `finish`. */
+  notSent: Notice[];
+  /** Added up numbers of a Hierarchy that "Ask them now" left to the next scheduled ask. */
+  below: number;
   editable: (m: Metric) => boolean;
   sees: (personId: string, metricId: number) => boolean;
   run?: AskingRun | null;
 };
-type SubmitterRecord = { mode: "add" | "remove"; person: string };
+/** `token` is the Token an add inserted: Undo takes away only that one. */
+type SubmitterRecord = { mode: "add" | "remove"; person: string; token?: number };
 
 async function submitterContext(actor: Actor, metrics: Metric[]): Promise<SubmitterContext> {
   const ws = actor.workspaceId;
@@ -146,27 +172,28 @@ async function submitterContext(actor: Actor, metrics: Metric[]): Promise<Submit
   const [found, shares, tokens, all] = await Promise.all([
     people(actor),
     getShares(ws, false, actor.personId),
-    ids.length ? db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null) : null,
+    ids.length ? db().from("tokens").select("id, metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null) : null,
     getMetrics(ws),
   ]);
   if (tokens?.error) throw new Error("Who submits could not be read.");
-  const has = new Map<number, Set<string>>();
-  for (const t of tokens?.data ?? []) has.set(t.metric_id as number, (has.get(t.metric_id as number) ?? new Set()).add(t.submitter_id as string));
+  const has = new Map<number, Map<string, number>>();
+  for (const t of tokens?.data ?? []) has.set(t.metric_id as number, (has.get(t.metric_id as number) ?? new Map<string, number>()).set(t.submitter_id as string, t.id as number));
   const sees = await visibilityOfMany(ws, all, undefined, { standIns: true });
-  return { people: found, has, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
+  return { people: found, has, added: new Map(), notSent: [], below: 0, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
 }
 
 /** Adds through the single operation. With "Ask them now" the Prompt is only collected, and sent by `finish`. */
 async function add(actor: Actor, context: SubmitterContext, m: Metric, person: string, askNow: boolean): Promise<boolean> {
   const effects: MetricEffects = {
     ...metricEffects,
+    inserted: (tokens) => { for (const t of tokens) context.added.set(m.id, t.id); },
     promptSubmitter: async (metricId, submitterId, by) => {
       if (!askNow) return false;
       try {
         context.run ??= startAsking(actor.workspaceId, await workspaceToday(actor.workspaceId));
         if (!context.run || !(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
         const step = context.run.step();
-        const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into });
+        const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into, onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
         await step.done(async () => {});
         return outcome;
       } catch (e) {
@@ -199,29 +226,40 @@ const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> 
   },
   async apply(actor, context, m, { mode, person, askNow }) {
     const done = mode === "add" ? await add(actor, context, m, person, askNow) : await remove(actor, m, person);
-    return done ? { mode, person } : null;
+    return done ? { mode, person, token: mode === "add" ? context.added.get(m.id) : undefined } : null;
   },
   async found(actor, context, before, _now, { mode, person }) {
+    // An add counts only with the Token this batch inserted, never one another person added meanwhile.
+    if (mode === "add") return context.added.has(before.id) ? { mode, person, token: context.added.get(before.id) } : null;
     const [then, now] = await Promise.all([context.has.get(before.id)?.has(person) ?? false, submitterContext(actor, [before])]);
     return then !== (now.has.get(before.id)?.has(person) ?? false) ? { mode, person } : null;
   },
-  async undo(actor, context, m, { mode, person }) {
-    const is = context.has.get(m.id)?.has(person) ?? false;
-    if (is !== (mode === "add")) return false;
+  async undo(actor, context, m, { mode, person, token }) {
+    const now = context.has.get(m.id)?.get(person);
+    if (mode === "add" ? now === undefined || now !== token : now !== undefined) return false;
     return mode === "add" ? remove(actor, m, person) : add(actor, context, m, person, false);
   },
   async redo(actor, context, m, record) {
     const is = context.has.get(m.id)?.has(record.person) ?? false;
     if (is !== (record.mode === "remove")) return null;
     const done = record.mode === "add" ? await add(actor, context, m, record.person, false) : await remove(actor, m, record.person);
-    return done ? record : null;
+    return done ? { ...record, token: record.mode === "add" ? context.added.get(m.id) : undefined } : null;
   },
   describe(_actor, context) {
     const on = [...context.has.values()];
     return { people: choices(context.people, () => true).map((p) => ({ ...p, count: on.filter((s) => s.has(p.id)).length })), groups: [] } satisfies PeopleChoices;
   },
-  async finish(_actor, context) {
+  async finish(actor, context) {
     await context.run?.flush();
+    for (const [recipientId, theirs] of perRecipient(context.notSent.splice(0))) {
+      await deliverNotice(actor.workspaceId, theirs.length === 1 ? theirs[0] : {
+        recipientId, senderId: null, link: "/metrics",
+        subject: `${theirs.length} requests for your Metrics were not sent`,
+        text: theirs.map((t) => t.text).join("\n"),
+      });
+    }
+    const n = context.below;
+    if (n) return `${n} added up ${n === 1 ? "number of a Hierarchy is" : "numbers of a Hierarchy are"} not asked now; the next scheduled ask includes ${n === 1 ? "it" : "them"}.`;
   },
 };
 

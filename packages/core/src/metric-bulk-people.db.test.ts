@@ -2,6 +2,9 @@
 // refusals, one message instead of one per Metric, and an Undo that leaves nobody with more than before.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { registerHierarchyLead, unregisterHierarchyLead } from "./hierarchy-lead-hook";
+import { handOverMetric } from "./metric-owner";
+import { addSubmitters, removeSubmitters } from "./metrics";
 import { applyChange, previewChange, redoChange, undoChange } from "./metric-bulk";
 import { shareRoleOf } from "./sharing";
 import { workspace } from "./test/db-fixtures";
@@ -10,6 +13,7 @@ const cleanups: (() => Promise<void>)[] = [];
 const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeEach(() => { process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 71).toString("base64"); });
 afterEach(async () => {
+  unregisterHierarchyLead();
   for (const c of cleanups.splice(0)) await c();
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY;
   else process.env.ZIFFR_SECRETS_KEY = saved;
@@ -87,5 +91,42 @@ describe("changing who owns, submits and sees many Metrics", () => {
     expect([await t.ownerOf(t.a), await t.ownerOf(t.b)]).toEqual([t.sara, t.sara]);
     expect(await t.roleOf(t.a, t.ben)).toBeNull();
     expect(await t.sent(t.ben)).toHaveLength(1);
+  });
+
+  it("refuses a hand-over when the owner is not the one that was checked", async () => {
+    const t = await team();
+    await expect(handOverMetric(t.as, t.a, t.ben, { expectFrom: t.ben })).rejects.toThrow(/changed hands/);
+    expect(await t.ownerOf(t.a)).toBe(t.sara);
+  });
+
+  it("tells the owner once when Ask them now reaches nobody, and leaves added up numbers to the schedule", async () => {
+    const t = await team();
+    const nobody = await t.w.person("member");
+    const notices = async () => (await t.sent(t.sara)).filter((d) => d.kind === "notice");
+    registerHierarchyLead({ sentence: async () => null, below: async () => ({ complete: false }) });
+    const done = await applyChange(t.as, "submitters", [t.a, t.b], { mode: "add", person: t.ben, askNow: true });
+    expect(done.note).toMatch(/^2 added up numbers/);
+    expect(await t.sent(t.ben)).toEqual([]);
+    unregisterHierarchyLead();
+    // A Metric that takes values from programs only reaches no person.
+    for (const m of [t.a, t.b]) await t.w.patchMetric(m, { sources: ["api"] });
+    expect(await applyChange(t.as, "submitters", [t.a, t.b], { mode: "add", person: nobody, askNow: true })).toMatchObject({ changed: 2 });
+    expect(await notices()).toHaveLength(1);
+  });
+
+  it("marks the Metrics a new owner does not see yet", async () => {
+    const t = await team();
+    await applyChange(t.as, "access", [t.a], { mode: "add", person: t.mo, role: "viewer" });
+    const rows = await previewChange(t.as, "owner", [t.a, t.b], { to: t.mo });
+    expect(rows.map((r) => "unseen" in r)).toEqual([false, true]);
+  });
+
+  it("undoes only the Submitter the batch itself added", async () => {
+    const t = await team();
+    const done = await applyChange(t.as, "submitters", [t.a], { mode: "add", person: t.ben });
+    await removeSubmitters(t.as, t.a, [t.ben]);
+    await addSubmitters(t.as, t.a, [t.ben], { recordCreated: async () => {}, promptSubmitter: async () => false });
+    expect(await undoChange(t.as, done.batch)).toMatchObject({ changed: 0 });
+    expect(await t.submits(t.a, t.ben)).toBe(true);
   });
 });

@@ -377,11 +377,11 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
 
 /** After a hand-over: ends the Offers the old owner's hand-over leaves unserved (D3) and tells the new Metric Owner how many, in
  * their own way. Never fails the hand-over: the read function refuses those Offers anyway. */
-export async function offersAfterHandOver(workspaceId: string, metric: { id: number; name: string; slug: string }, newOwnerId: string, senderId: string): Promise<void> {
+export async function offersAfterHandOver(workspaceId: string, metric: { id: number; name: string; slug: string }, newOwnerId: string, senderId: string, /** Takes the notice instead of sending it: a change of many Metrics sends one (spec 0138). */ tell: (n: Parameters<typeof deliverNotice>[1]) => unknown = (n) => deliverNotice(workspaceId, n)): Promise<void> {
   try {
     const ended = await endLostOffers(workspaceId, metric.id);
     if (!ended) return;
-    await deliverNotice(workspaceId, { recipientId: newOwnerId, senderId, subject: `${ended === 1 ? "An Offer" : `${ended} Offers`} of ${metric.name} ended`, text: `${metric.name} is yours now, so ${ended === 1 ? "the Offer" : "the Offers"} of it to other Workspaces made by the previous owner ended with the hand-over. The other Workspaces lost it. You can offer it again from its page.`, link: `/metrics/${metric.slug}?tab=settings`, quiet: true });
+    await tell({ recipientId: newOwnerId, senderId, subject: `${ended === 1 ? "An Offer" : `${ended} Offers`} of ${metric.name} ended`, text: `${metric.name} is yours now, so ${ended === 1 ? "the Offer" : "the Offers"} of it to other Workspaces made by the previous owner ended with the hand-over. The other Workspaces lost it. You can offer it again from its page.`, link: `/metrics/${metric.slug}?tab=settings`, quiet: true });
   } catch {
     console.error("Offers: could not end the Offers after a hand-over");
   }

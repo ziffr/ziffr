@@ -31,12 +31,12 @@ const EXPLAIN: Record<ChangeKindName, string> = {
 };
 
 /** The message after a batch: what it did, and the one step still open. */
-type Done = { batch: number | null; next: "undo" | "redo" | null; text: string; skipped: BulkResult["skipped"] };
+type Done = { batch: number | null; next: "undo" | "redo" | null; text: string; skipped: BulkResult["skipped"]; note?: string };
 
 function report(r: BulkResult, did: "apply" | "undo" | "redo"): Done {
   const verb = did === "apply" ? "changed" : did === "undo" ? "put back" : "changed again";
   const text = `${many(r.changed)} ${verb}${r.already ? `, ${r.already} already had it` : ""}${r.skipped.length ? `, ${r.skipped.length} skipped` : ""}`;
-  return { batch: r.batch, next: r.batch === null ? null : did === "undo" ? "redo" : did === "apply" ? "undo" : null, text, skipped: r.skipped };
+  return { batch: r.batch, note: r.note, next: r.batch === null ? null : did === "undo" ? "redo" : did === "apply" ? "undo" : null, text, skipped: r.skipped };
 }
 
 /** True where ⌘Z belongs to the text being typed, or to an open dialog. */
@@ -109,7 +109,7 @@ export function MetricChanges() {
       {done && (
         <div role="status" className="fixed z-40 flex flex-col gap-2 rounded-[var(--radius-card)] bg-foreground p-3 text-sm text-background shadow-lg max-md:inset-x-3 max-md:top-[calc(env(safe-area-inset-top)+4rem)] md:right-6 md:bottom-6 md:max-w-md">
           <div className="flex flex-wrap items-center gap-x-2">
-            <span className="mr-auto min-w-0">{done.text}</span>
+            <span className="mr-auto min-w-0">{done.note ? `${done.text}. ${done.note}` : done.text}</span>
             {done.skipped.length > 0 && <Button type="button" variant="ghost" className="min-h-11 underline sm:min-h-9" aria-expanded={showSkipped} onClick={() => setShowSkipped(!showSkipped)}>See which</Button>}
             {done.next && done.batch !== null && (
               <Button type="button" variant="secondary" className="min-h-11 sm:min-h-9" disabled={pending} onClick={() => replay(done.next!, done.batch!)}>
