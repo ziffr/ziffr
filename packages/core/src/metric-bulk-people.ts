@@ -1,0 +1,319 @@
+// Changing who owns, submits and sees many Metrics at once (GLOSSARY: Metric Owner, Submitter, Share, Viewer, Editor,
+// Group, Combined Prompt; spec 0138). Entries of CHANGE_KINDS. Every write is the single Metric's core operation
+// (handOverMetric, addSubmitters, removeSubmitters, share, shareWithGroup), which decides again who may. `plan` only
+// decides from rows loaded for the Metrics the actor sees, and `describe` names only people the actor may see.
+// Messages: never one per Metric; "Ask them now" and a hand-over go out once per person, from `finish`.
+import { getGroups, getShares, peopleFor, visibilityOfMany } from "./access";
+import { Refused, type Actor } from "./actor";
+import { startAsking, type AskingRun } from "./asking-run";
+import { db } from "./db";
+import { deliverNotice, deliverPrompt } from "./deliveries";
+import { withheldDerived } from "./derived-owner";
+import { closedForOutsiders } from "./derived-offered";
+import { cellsAmong } from "./hierarchy-access";
+import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
+import { handOverMetric } from "./metric-owner";
+import { addSubmitters, claimFirstPrompt, mayEditMetric, metricEffects, notAnEditor, ONLY_OWNER_ADDS_UNSEEN, removeSubmitters, type MetricEffects } from "./metrics";
+import { share, shareRoleOf, shareWithGroup } from "./sharing";
+import type { Metric, ShareRole } from "./types";
+import { workspaceToday } from "./workspace-clock";
+import { getMetrics } from "./workspace-data";
+
+/** A person or Group the sheet offers. `member` is false for a Contact; `guest` marks a Guest. */
+export type BulkPerson = { id: string; name: string; member: boolean; guest: boolean };
+/** What the sheet shows before anything is picked, for the people kinds. */
+export type PeopleChoices = { people: BulkPerson[]; groups: { id: number; name: string }[] };
+
+const cannot = (reason: string): ChangePlan => ({ outcome: "cannot", reason });
+const CHANGE: ChangePlan = { outcome: "change" };
+const ALREADY: ChangePlan = { outcome: "already" };
+
+/** The people of the Workspace the actor may know of, with what each is. */
+async function people(actor: Actor): Promise<Map<string, BulkPerson>> {
+  const [shown, roles] = await Promise.all([
+    peopleFor(actor),
+    db().from("memberships").select("user_id, role").eq("workspace_id", actor.workspaceId),
+  ]);
+  if (roles.error) throw new Error("The people could not be read.");
+  const role = new Map((roles.data ?? []).map((r) => [r.user_id as string, r.role as string]));
+  return new Map(shown.map((p) => [p.id, { id: p.id, name: p.name, member: role.has(p.id), guest: role.get(p.id) === "guest" }]));
+}
+
+const choices = (found: Map<string, BulkPerson>, keep: (p: BulkPerson) => boolean) =>
+  [...found.values()].filter(keep).sort((a, b) => a.name.localeCompare(b.name));
+
+const idOf = (value: unknown): string => {
+  if (typeof value !== "string" || !value || value.length > 64) throw new Refused("Pick a person.");
+  return value;
+};
+const modeOf = (value: unknown): "add" | "remove" => {
+  if (value !== "add" && value !== "remove") throw new Refused("Say whether to add or remove.");
+  return value;
+};
+
+// Owner
+
+type OwnerInput = { to: string };
+type OwnerContext = {
+  people: Map<string, BulkPerson>;
+  all: Metric[];
+  sees: (personId: string, metricId: number) => boolean;
+  /** Notices held back by `apply`, sent once per person by `finish`. */
+  notices: Parameters<typeof deliverNotice>[1][];
+};
+/** `toShare` is the new owner's Share before, so that Undo leaves them no more than they had. */
+type OwnerRecord = { from: string; to: string; toShare: ShareRole | null };
+
+const mayAny = (actor: Actor) => actor.role === "owner" || actor.role === "admin";
+
+async function ownerContext(actor: Actor): Promise<OwnerContext> {
+  const [found, all] = await Promise.all([people(actor), getMetrics(actor.workspaceId)]);
+  const sees = await visibilityOfMany(actor.workspaceId, all);
+  return { people: found, all, sees: (p, m) => sees(p).metrics.has(m), notices: [] };
+}
+
+async function handOver(actor: Actor, context: OwnerContext, m: Metric, to: string): Promise<OwnerRecord> {
+  const record = { from: m.owner_id, to, toShare: await shareRoleOf(actor.workspaceId, "metric", m.id, { person: to, group: null }) };
+  await handOverMetric(actor, m.id, to, { tell: (n) => context.notices.push(n) });
+  return record;
+}
+
+const owner: ChangeKind<OwnerInput, OwnerContext, OwnerRecord> = {
+  parse: (input) => ({ to: idOf((input as { to?: unknown } | null)?.to) }),
+  load: ownerContext,
+  async plan(actor, context, m, { to }) {
+    if (m.owner_id !== actor.personId && !mayAny(actor)) return cannot("Only the Metric's owner, an Owner or an Admin hands it over.");
+    if (m.hierarchy_item_id) return cannot("A number of a Hierarchy is not handed over on its own.");
+    if (m.owner_id === to) return ALREADY;
+    const p = context.people.get(to);
+    if (!p?.member || p.guest) return cannot("Pick another Member, not a Guest, to take it over.");
+    if (!mayAny(actor) && !context.sees(to, m.id)) return cannot("Pick someone who already sees this Metric, or share it with them first.");
+    if (m.formula && m.inputs_checked && (await withheldDerived(actor.workspaceId, context.all.map((x) => (x.id === m.id ? { ...x, owner_id: to } : x)))).has(m.id)) {
+      return cannot("Pick someone who owns or edits the Metrics this one is calculated from.");
+    }
+    return CHANGE;
+  },
+  apply: (actor, context, m, { to }) => handOver(actor, context, m, to),
+  async found(_actor, _context, before, now, { to }) {
+    // What the new owner's Share was is not known any more: null, so an Undo leaves them none.
+    return before.owner_id !== to && now.owner_id === to ? { from: before.owner_id, to, toShare: null } : null;
+  },
+  async undo(actor, _context, m, { from, to, toShare }) {
+    if (m.owner_id !== to) return false;
+    await handOverMetric(actor, m.id, from, { tell: () => {}, keepOld: toShare === "editor" });
+    // A Viewer Share can only be given back by the owner; anyone else leaves the person without it, never with more.
+    if (toShare === "viewer" && from === actor.personId) await share(actor, "metric", m.id, to, "viewer");
+    return true;
+  },
+  async redo(actor, context, m, record) {
+    if (m.owner_id !== record.from) return null;
+    const again = await handOver(actor, context, m, record.to);
+    context.notices.length = 0;
+    return again;
+  },
+  describe: (_actor, context) => ({ people: choices(context.people, (p) => p.member && !p.guest), groups: [] }) satisfies PeopleChoices,
+  async finish(actor, context) {
+    const byPerson = new Map<string, Parameters<typeof deliverNotice>[1][]>();
+    for (const n of context.notices.splice(0)) byPerson.set(n.recipientId, [...(byPerson.get(n.recipientId) ?? []), n]);
+    for (const [recipientId, theirs] of byPerson) {
+      if (theirs.length === 1) { await deliverNotice(actor.workspaceId, theirs[0]); continue; }
+      // One message naming them all: each line is the single notice's subject, which this recipient would have got.
+      await deliverNotice(actor.workspaceId, {
+        recipientId, senderId: actor.personId, quiet: true, link: "/metrics",
+        subject: `${theirs.length} Metrics were handed over`,
+        text: `${theirs.map((n) => n.subject).join("\n")}\nThe owner of a Metric decides who sees it and who sends its values. A previous owner stays on as Editor.`,
+      });
+    }
+  },
+};
+
+// Submitters
+
+type SubmitterInput = { mode: "add" | "remove"; person: string; askNow: boolean };
+type SubmitterContext = {
+  people: Map<string, BulkPerson>;
+  /** Who submits each chosen Metric, stand-ins not counted. */
+  has: Map<number, Set<string>>;
+  editable: (m: Metric) => boolean;
+  sees: (personId: string, metricId: number) => boolean;
+  run?: AskingRun | null;
+};
+type SubmitterRecord = { mode: "add" | "remove"; person: string };
+
+async function submitterContext(actor: Actor, metrics: Metric[]): Promise<SubmitterContext> {
+  const ws = actor.workspaceId;
+  const ids = metrics.map((m) => m.id);
+  const [found, shares, tokens, all] = await Promise.all([
+    people(actor),
+    getShares(ws, false, actor.personId),
+    ids.length ? db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null) : null,
+    getMetrics(ws),
+  ]);
+  if (tokens?.error) throw new Error("Who submits could not be read.");
+  const has = new Map<number, Set<string>>();
+  for (const t of tokens?.data ?? []) has.set(t.metric_id as number, (has.get(t.metric_id as number) ?? new Set()).add(t.submitter_id as string));
+  const sees = await visibilityOfMany(ws, all, undefined, { standIns: true });
+  return { people: found, has, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
+}
+
+/** Adds through the single operation. With "Ask them now" the Prompt is only collected, and sent by `finish`. */
+async function add(actor: Actor, context: SubmitterContext, m: Metric, person: string, askNow: boolean): Promise<boolean> {
+  const effects: MetricEffects = {
+    ...metricEffects,
+    promptSubmitter: async (metricId, submitterId, by) => {
+      if (!askNow) return false;
+      try {
+        context.run ??= startAsking(actor.workspaceId, await workspaceToday(actor.workspaceId));
+        if (!context.run || !(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
+        const step = context.run.step();
+        const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into });
+        await step.done(async () => {});
+        return outcome;
+      } catch (e) {
+        // The person is added; the next scheduled ask includes the Metric.
+        console.error(`Bulk change: could not ask now (${(e as Error)?.name ?? "error"})`);
+        return false;
+      }
+    },
+  };
+  return (await addSubmitters(actor, m.id, [person], effects)).length > 0;
+}
+
+const remove = async (actor: Actor, m: Metric, person: string) => (await removeSubmitters(actor, m.id, [person])).length > 0;
+
+const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> = {
+  parse(input) {
+    const i = input as { mode?: unknown; person?: unknown; askNow?: unknown } | null;
+    return { mode: modeOf(i?.mode), person: idOf(i?.person), askNow: i?.askNow === true };
+  },
+  load: submitterContext,
+  async plan(actor, context, m, { mode, person }) {
+    if (!context.editable(m)) return cannot(notAnEditor("who submits"));
+    const is = context.has.get(m.id)?.has(person) ?? false;
+    if (mode === "remove") return is ? CHANGE : ALREADY;
+    if (is) return ALREADY;
+    if (m.formula) return cannot("A Derived Metric is computed; it takes no values.");
+    if (!context.people.has(person)) return cannot("That person is not in this Workspace.");
+    if (m.owner_id !== actor.personId && !context.sees(person, m.id)) return cannot(ONLY_OWNER_ADDS_UNSEEN);
+    return CHANGE;
+  },
+  async apply(actor, context, m, { mode, person, askNow }) {
+    const done = mode === "add" ? await add(actor, context, m, person, askNow) : await remove(actor, m, person);
+    return done ? { mode, person } : null;
+  },
+  async found(actor, context, before, _now, { mode, person }) {
+    const [then, now] = await Promise.all([context.has.get(before.id)?.has(person) ?? false, submitterContext(actor, [before])]);
+    return then !== (now.has.get(before.id)?.has(person) ?? false) ? { mode, person } : null;
+  },
+  async undo(actor, context, m, { mode, person }) {
+    const is = context.has.get(m.id)?.has(person) ?? false;
+    if (is !== (mode === "add")) return false;
+    return mode === "add" ? remove(actor, m, person) : add(actor, context, m, person, false);
+  },
+  async redo(actor, context, m, record) {
+    const is = context.has.get(m.id)?.has(record.person) ?? false;
+    if (is !== (record.mode === "remove")) return null;
+    const done = record.mode === "add" ? await add(actor, context, m, record.person, false) : await remove(actor, m, record.person);
+    return done ? record : null;
+  },
+  describe: (_actor, context) => ({ people: choices(context.people, () => true), groups: [] }) satisfies PeopleChoices,
+  async finish(_actor, context) {
+    await context.run?.flush();
+  },
+};
+
+// Access
+
+type Target = { person: string } | { group: number };
+type AccessInput = { mode: "add" | "remove"; to: Target; role: ShareRole };
+type AccessContext = {
+  people: Map<string, BulkPerson>;
+  groups: { id: number; name: string }[];
+  /** The Share of each person (`p<id>`) and Group (`g<id>`) on each chosen Metric. */
+  roles: Map<string, ShareRole>;
+  cells: Set<number>;
+  closed: Set<number>;
+};
+type AccessRecord = { to: Target; was: ShareRole | null; now: ShareRole | null };
+
+const keyOf = (metricId: number, to: Target) => `${metricId}:${"person" in to ? `p${to.person}` : `g${to.group}`}`;
+
+async function accessContext(actor: Actor, metrics: Metric[]): Promise<AccessContext> {
+  const ws = actor.workspaceId;
+  // Only the owner's own Metrics: whom another person shared theirs with is not read here.
+  const mine = metrics.filter((m) => m.owner_id === actor.personId).map((m) => m.id);
+  const [found, groups, shares, cells, closed] = await Promise.all([
+    people(actor),
+    getGroups(ws),
+    mine.length ? db().from("shares").select("object_id, user_id, group_id, role").eq("workspace_id", ws).eq("object_type", "metric").in("object_id", mine) : null,
+    cellsAmong(ws, mine),
+    closedForOutsiders(ws, mine),
+  ]);
+  if (shares?.error) throw new Error("The Shares could not be read.");
+  const roles = new Map((shares?.data ?? []).map((s) => [keyOf(s.object_id as number, s.user_id ? { person: s.user_id as string } : { group: s.group_id as number }), s.role as ShareRole]));
+  return { people: found, groups: groups.map((g) => ({ id: g.id, name: g.name })), roles, cells, closed };
+}
+
+async function setShare(actor: Actor, metricId: number, to: Target, role: ShareRole | null): Promise<void> {
+  if ("person" in to) await share(actor, "metric", metricId, to.person, role);
+  else await shareWithGroup(actor, "metric", metricId, to.group, role);
+}
+const shareNow = (actor: Actor, metricId: number, to: Target) =>
+  shareRoleOf(actor.workspaceId, "metric", metricId, "person" in to ? { person: to.person, group: null } : { person: null, group: to.group });
+
+const access: ChangeKind<AccessInput, AccessContext, AccessRecord> = {
+  parse(input) {
+    const i = input as { mode?: unknown; person?: unknown; group?: unknown; role?: unknown } | null;
+    const mode = modeOf(i?.mode);
+    const role = i?.role ?? "viewer";
+    if (role !== "viewer" && role !== "editor") throw new Refused("Pick Viewer or Editor.");
+    if (i?.group !== undefined && i.group !== null) {
+      if (!Number.isSafeInteger(i.group) || i.person) throw new Refused("Pick a person or a Group.");
+      return { mode, role, to: { group: i.group as number } };
+    }
+    return { mode, role, to: { person: idOf(i?.person) } };
+  },
+  load: accessContext,
+  async plan(actor, context, m, { mode, to, role }) {
+    if (m.owner_id !== actor.personId) return cannot("Only the Metric's owner shares it.");
+    const have = context.roles.get(keyOf(m.id, to)) ?? null;
+    if (mode === "remove") return have ? CHANGE : ALREADY;
+    if (context.cells.has(m.id)) return cannot("A number of a Hierarchy is shared only through the Hierarchy.");
+    if ("person" in to) {
+      const p = context.people.get(to.person);
+      if (!p?.member || to.person === actor.personId) return cannot("Pick someone else in this Workspace.");
+      if (p.guest && context.closed.has(m.id)) return cannot("This holds numbers that are for the members of this Workspace only, so it cannot be shared with a Guest.");
+    } else if (!context.groups.some((g) => g.id === to.group)) return cannot("That Group is not in this Workspace.");
+    // Adding never takes away: an Editor stays one.
+    return have === "editor" || have === role ? ALREADY : CHANGE;
+  },
+  async apply(actor, _context, m, { mode, to, role }) {
+    const was = await shareNow(actor, m.id, to);
+    const want = mode === "add" ? role : null;
+    if (was === want || (want === "viewer" && was === "editor")) return null;
+    await setShare(actor, m.id, to, want);
+    // Read back: the record says what really changed.
+    const now = await shareNow(actor, m.id, to);
+    if (now === was) throw new Refused("The Share could not be saved.");
+    return { to, was, now };
+  },
+  async found(actor, context, before, _now, { to }) {
+    const was = context.roles.get(keyOf(before.id, to)) ?? null;
+    const now = await shareNow(actor, before.id, to);
+    return now === was ? null : { to, was, now };
+  },
+  async undo(actor, _context, m, { to, was, now }) {
+    if ((await shareNow(actor, m.id, to)) !== now) return false;
+    await setShare(actor, m.id, to, was);
+    return true;
+  },
+  async redo(actor, _context, m, record) {
+    if ((await shareNow(actor, m.id, record.to)) !== record.was) return null;
+    await setShare(actor, m.id, record.to, record.now);
+    return record;
+  },
+  describe: (actor, context) => ({ people: choices(context.people, (p) => p.member && p.id !== actor.personId), groups: context.groups }) satisfies PeopleChoices,
+};
+
+/** The registry's entries for people. */
+export const PEOPLE_KINDS = { owner, submitters, access } as const;

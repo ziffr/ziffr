@@ -6,6 +6,7 @@ import { Refused, type Actor } from "./actor";
 import { getShares } from "./access";
 import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, REMOVED_NUMBER_CELL, restoreMetric } from "./archived-metrics";
 import { db } from "./db";
+import { PEOPLE_KINDS } from "./metric-bulk-people";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
 import { tagSight } from "./tag-sight";
 import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./tags";
@@ -34,6 +35,8 @@ export type ChangeKind<Input, Context, Record> = {
   redo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<Record | null>;
   /** What the sheet shows of the chosen Metrics before anything is picked; only what the actor sees. */
   describe?(actor: Actor, context: Context, metrics: Metric[]): unknown;
+  /** After an Apply: sends what goes once for the whole batch, collected in the context by `apply`. */
+  finish?(actor: Actor, context: Context): Promise<void>;
 };
 
 const kind = <I, C, R>(k: ChangeKind<I, C, R>) => k;
@@ -167,6 +170,6 @@ const restore: ChangeKind<null, Set<number>, RestoreRecord> = {
 };
 
 /** The registry: every change that can be made to many Metrics. */
-export const CHANGE_KINDS = { tags, archive, restore } as const;
+export const CHANGE_KINDS = { tags, archive, restore, ...PEOPLE_KINDS } as const;
 /** One of the registry's keys. */
 export type ChangeKindName = keyof typeof CHANGE_KINDS;

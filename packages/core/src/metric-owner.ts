@@ -16,8 +16,12 @@ import { getMetrics } from "./workspace-data";
 import { withheldDerived } from "./derived-owner";
 import { queueWebhookEvent } from "./webhook-events";
 
+/** For a change of many Metrics at once (spec 0138): `tell` takes the notices so they can be sent as one, and `keepOld:
+ * false` (an Undo) leaves the old owner no Editor Share. Both can only tell or show less than the default. */
+export type HandOverOptions = { tell?: (notice: Parameters<typeof deliverNotice>[1]) => unknown; keepOld?: boolean };
+
 /** Hands a Metric to another Member, as the Metric Owner or an Owner or Admin; the old owner stays on as Editor. */
-export async function handOverMetric(actor: Actor, metricId: number, toId: string): Promise<void> {
+export async function handOverMetric(actor: Actor, metricId: number, toId: string, options: HandOverOptions = {}): Promise<void> {
   // An Access Key is not an Actor here and its creator's role does not carry over: only a person at the screen hands over.
   if (actor.key || actor.role === "guest" || !Number.isInteger(metricId) || typeof toId !== "string") throw new Forbidden();
   refuseInDemo(actor);
@@ -41,7 +45,7 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   // Taking a Metric for oneself by one's role is allowed (and audited); the Editor Share a round trip would leave goes
   // to nobody who did not really own it, and the sight such a person had before is theirs still.
   const tookIt = actor.personId !== from && toId === actor.personId;
-  const keepOld = m.owner_taken_by !== m.owner_id;
+  const keepOld = options.keepOld !== false && m.owner_taken_by !== m.owner_id;
   const names = new Map(((await db().from("profiles").select("id, name").in("id", [from, toId, actor.personId])).data ?? []).map((p) => [p.id as string, p.name as string]));
   const fromName = names.get(from) ?? "a former member", toName = names.get(toId) ?? "a member", byName = names.get(actor.personId) ?? "An Owner or Admin";
   // Ziffr operations figures do not pass to someone who is not an Installation Admin (#2348).
@@ -59,9 +63,10 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   await recordVersion("metric", m.id as number, actor.personId, { message: `Handed over from ${fromName} to ${toName}`, always: true, handover: { from, to: toId } });
   // Told like a reminder: by their own way, and not during their Quiet Hours; the old owner too, when someone else did it.
   const link = `/metrics/${m.slug}`;
+  const tell = options.tell ?? ((n: Parameters<typeof deliverNotice>[1]) => deliverNotice(ws, n));
   const lose = "If a Share of theirs on it ends, their Derived Metrics, Alerts and Personal Webhooks on it stop.";
-  await deliverNotice(ws, { recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? fromName : byName} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${fromName} stays on as Editor. ${lose}`, link, quiet: true });
-  if (actor.personId !== from) await deliverNotice(ws, { recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${toName}`, text: `${byName} handed the Metric ${m.name} over to ${toName}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
+  await tell({ recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? fromName : byName} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${fromName} stays on as Editor. ${lose}`, link, quiet: true });
+  if (actor.personId !== from) await tell({ recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${toName}`, text: `${byName} handed the Metric ${m.name} over to ${toName}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
   // Offers the previous owner made of it end with the hand-over (spec 0088, D3); the new owner is told. Never fails the hand-over.
   await offersAfterHandOver(ws, { id: m.id as number, name: m.name as string, slug: m.slug as string }, toId, actor.personId);
 }

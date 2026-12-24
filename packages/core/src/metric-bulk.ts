@@ -136,6 +136,8 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
       }
     }
   });
+  // What is sent once for the whole batch (spec 0138: never one message per Metric). Undo and Redo send nothing.
+  await k.finish?.(actor, context).catch(why);
   if (!stored.items.length) {
     await forget(actor, batch);
     return { batch: null, changed: 0, already, skipped };
