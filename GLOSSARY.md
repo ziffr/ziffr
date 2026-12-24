@@ -1466,6 +1466,10 @@ _Avoid_: Notification settings, routing
 What a Workspace or an Installation is used for, as counts: what is looked at, which Metrics have values, what arrives by which Source. It never says who looked. A Workspace's Owners and Admins see theirs on the Usage page; of Usage, an Installation Admin sees only totals across all Workspaces.
 _Avoid_: Analytics, telemetry, tracking, statistics, activity
 
+**Page View Script**:
+The counter of an Installation's own analytics service, loaded into its pages only when the person who runs it sets one. It is told the origin and path of a page opened, never a query string or a fragment, and nothing of a page whose address holds a secret. Not the View Count, which Ziffr keeps itself, and not Usage.
+_Avoid_: Tracking script, tracker, tracking pixel
+
 **Usage Digest**:
 The monthly email to a Workspace's Owners that says how many dashboards, decks, Metrics and Submitters are unused, with at most five names a list and a link to the Usage page. It holds no values, goes only when something is unused, and each Owner can switch it off for all their Workspaces.
 _Avoid_: Newsletter, report, alert

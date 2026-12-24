@@ -80,6 +80,8 @@ import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
 import { installationHref, requestSide } from "@ziffr/core/admin-address";
 import { environmentName } from "@/lib/environment-name";
+import { PageViews } from "@/components/page-views";
+import { pageViewSetting } from "@/lib/page-views";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
@@ -296,6 +298,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         {/* The live App Look editor (spec 0121): only for Owners and Admins, never the demo or a key; the core checks again on save. */}
         <ServiceWorker />
+        <PageViewScript />
       </body>
     </html>
   );
@@ -321,6 +324,12 @@ async function StartPage({ person, children }: { person: { id: string; email?: s
       </StartFrame>
     </Plain>
   );
+}
+
+// Off unless the Installation sets it. The shell of a View Link and of a Recipient's page has none, nor does the Admin Address.
+async function PageViewScript() {
+  const setting = (await atAdminAddress()) ? null : pageViewSetting(process.env, SITE_URL);
+  return setting ? <PageViews {...setting} /> : null;
 }
 
 function InterfaceFonts() {
@@ -364,6 +373,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         <RevealHost />
         <FlashMessage />
         <ServiceWorker />
+        <PageViewScript />
       </body>
     </html>
   );
