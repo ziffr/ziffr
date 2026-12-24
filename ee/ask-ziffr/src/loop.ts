@@ -9,11 +9,12 @@ import type { AskQuality, ChatBlock, ChatMessage, ChatRequest, ChatTurn } from "
 import type { DialogTurn } from "@ziffr/core/ask-dialog";
 import { MODEL_KEY_WORDS, type ModelProviderId } from "@ziffr/core/model-provider";
 import type { AskOutcome, AskRecord } from "@ziffr/core/ask-usage";
-import { composeAnswer, foundSoFar, parsePlan, uncheckedLine, type Writer } from "./compose";
+import { composeAnswer, foundSoFar, germanPeriod, parsePlan, uncheckedLine, type Writer } from "./compose";
 import { checkDialogText, neutraliseBraces, type MarkerWriter } from "./markers";
 import { languageOf } from "@ziffr/core/chat-router";
 import type { ProposalSummary } from "@ziffr/core/chat-proposal-summary";
-import { hierarchyAnswer, readForAsker, visibleStarts } from "./hierarchy-answer";
+import { hierarchyAnswer, readForAsker, readLevels, visibleStarts } from "./hierarchy-answer";
+import { isItemId } from "./reads";
 import { propose, proposalLine, type ProposalSource, type ProposeEnv } from "./propose";
 import { CAPS, newFacts, OutOfTime, PROPOSE_DEFS, PROPOSE_TOOLS, TOOL_DEFS, type Facts, type RunTool } from "./tools";
 
@@ -146,7 +147,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   const started = deps.now();
   const facts = newFacts();
   const run = deps.tools(actor);
-  const writer = await deps.writer(actor);
+  const base = await deps.writer(actor);
   // Proposals only where there is a message of this turn to tie them to; the person's message (as cut for the model) is the only text their numbers are checked against.
   // Only where Chat writes are on now: with the switch off the model is not even told it could propose (and is not charged the tokens of the tools).
   const proposing = Boolean(deps.propose && source) && (await deps.propose!.chatWrites(actor).catch(() => "off")) === null;
@@ -156,6 +157,13 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   const language = languageOf(question);
   // Ziffr's own fixed words follow the language of the QUESTION on every path, never the model's text.
   const lang = language === "de" ? "de" : "en";
+  // A German answer names periods in German; names of items and numbers stay as typed.
+  const writer: typeof base = lang !== "de" ? base : {
+    ...base,
+    period: (f, start) => germanPeriod(base.period(f, start)),
+    ...(base.dateLabel ? { dateLabel: (d: string) => germanPeriod(base.dateLabel!(d)) } : {}),
+  };
+  const say = (en: string, de: string): string => (lang === "de" ? de : en);
   let proposal: Extract<AskResult, { kind: "proposal" }> | null = null;
   // Earlier turns (Memory on): questions and Ziffr's final words only, as data in the first message; what they say is never a fact of this turn.
   let earlier: DialogTurn[] = [];
@@ -169,23 +177,27 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   let inTok = 0;
   let outTok = 0;
   let steps = 0;
+  // Calls with a made-up item id read nothing, so they cost no step; bounded, so guessing cannot go on for ever.
+  let freeGuesses = CAPS.steps;
   let outcome: AskOutcome = "answered";
   let text: string | null = null;
 
-  const stop = async (cap: string, why: AskOutcome): Promise<string> => {
+  const stop = async (cap: { en: string; de: string }, why: AskOutcome): Promise<string> => {
     outcome = why;
-    const found = await foundSoFar(facts, writer);
-    return [`I stopped because ${cap}.`, ...(found.length ? ["What I found so far:", ...found] : ["I had not found anything yet."])].join("\n");
+    const found = await foundSoFar(facts, writer, lang);
+    return [say(`I stopped because ${cap.en}.`, `Ich habe hier angehalten, weil ${cap.de}.`), ...(found.length ? [say("What I found so far:", "Bisher gefunden:"), ...found] : [say("I had not found anything yet.", "Ich hatte noch nichts gefunden.")])].join("\n");
   };
+  const TOO_LONG = { en: "it took longer than 30 seconds", de: "es länger als 30 Sekunden gedauert hat" };
+  const unavailable = () => say("I could not answer that right now; try again in a minute.", "Ich konnte das gerade nicht beantworten; versuchen Sie es in einer Minute noch einmal.");
 
   try {
   while (text === null && proposal === null) {
     const left = CAPS.wallMs - (deps.now() - started);
-    if (left <= 1_000) { text = await stop("it took longer than 30 seconds", "cap_time"); break; }
+    if (left <= 1_000) { text = await stop(TOO_LONG, "cap_time"); break; }
     // The size of the next call is estimated before it is paid for (about 3 characters a token): a call that would pass the cap is not made.
     const estimate = Math.ceil(JSON.stringify({ system, messages, tools: defs }).length / 3);
-    if (inTok + estimate > CAPS.inputTokens) { text = await stop("the question needed more reading than I am allowed (30,000 tokens)", "cap_tokens"); break; }
-    if (outTok >= CAPS.outputTokens) { text = await stop("my answer grew longer than I am allowed (1,500 tokens)", "cap_tokens"); break; }
+    if (inTok + estimate > CAPS.inputTokens) { text = await stop({ en: "the question needed more reading than I am allowed (30,000 tokens)", de: "die Frage mehr Lesen gebraucht hätte, als mir erlaubt ist (30.000 Token)" }, "cap_tokens"); break; }
+    if (outTok >= CAPS.outputTokens) { text = await stop({ en: "my answer grew longer than I am allowed (1,500 tokens)", de: "meine Antwort länger geworden wäre, als mir erlaubt ist (1.500 Token)" }, "cap_tokens"); break; }
     const turn = await deps.chat(opened.provider, opened.key, { system, messages, tools: defs, maxTokens: Math.min(CAPS.outputTokens - outTok, 1_500), timeoutMs: left, quality });
     if (turn.result !== "ok") {
       outcome = turn.result;
@@ -205,7 +217,8 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
       const own = await readForAsker(run, facts, budget, question, earlier, lang);
       if (typeof own === "string") { text = own; break; }
       const sent = { give: give?.input, text: turn.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n") };
-      const written = await hierarchyAnswer(facts, writer, lang, question, own ? null : sent);
+      const drill = await readLevels(run, facts, budget, question);
+      const written = await hierarchyAnswer(facts, writer, lang, question, own ? null : sent, drill);
       if (written) { text = written; break; }
       const starts = await visibleStarts(run, facts, budget, question, sent.text, lang);
       if (starts) { text = starts; break; }
@@ -218,7 +231,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     if (!uses.length) {
       // The model ended its turn with words (spec 0128): Ziffr checks them (markers expand to figures read this turn, a typed number must match one, links, mentions and causes are dropped). Nothing from the model is shown unchecked.
       const said = turn.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
-      if (!said) { text = "I could not answer that from the numbers you may see."; break; }
+      if (!said) { text = say("I could not answer that from the numbers you may see.", "Das konnte ich aus den Zahlen, die Sie sehen dürfen, nicht beantworten."); break; }
       // Fail closed on a language the checks do not cover (see `coveredLanguage`).
       if (!coveredLanguage(said)) { text = uncheckedLine(lang); break; }
       const names = deps.names ? await deps.names(actor, budget).catch(() => []) : [];
@@ -228,13 +241,20 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
       text = checked.text || uncheckedLine(lang);
       break;
     }
-    if (steps + uses.length > CAPS.steps) { text = await stop("the question needed more than 6 steps", "cap_steps"); break; }
+    const free = new Set(uses.filter((u) => u.name === "get_hierarchy_item" && !isItemId((u.input as { item_id?: unknown } | null)?.item_id)).slice(0, freeGuesses));
+    freeGuesses -= free.size;
+    if (steps + uses.length - free.size > CAPS.steps) {
+      // Levels below were asked for: Ziffr reads them itself and answers, rather than stopping half way down.
+      const drill = await readLevels(run, facts, budget, question);
+      text = (drill && (await hierarchyAnswer(facts, writer, lang, question, null, drill))) || (await stop({ en: "the question needed more than 6 steps", de: "die Frage mehr als 6 Schritte gebraucht hätte" }, "cap_steps"));
+      break;
+    }
     messages.push({ role: "assistant", content: turn.blocks });
     const results = [];
     let handled = false;
     for (const u of uses) {
       if (budget.remainingMs() <= 1_000) throw new OutOfTime();
-      steps++;
+      if (!free.has(u)) steps++;
       if (u.name === "give_answer" || PROPOSE_TOOLS.has(u.name)) {
         // One change at a time; the others of the same turn (and a plan given with them) are not run.
         if (!proposing || handled || u.name === "give_answer") { results.push({ type: "tool_result" as const, tool_use_id: u.id, content: `Not run.\n(steps left: ${CAPS.steps - steps})` }); continue; }
@@ -254,11 +274,11 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   } catch (e) {
     if (e instanceof OutOfTime) {
       // A read found the wall time used up: said as the cap, with what was found so far.
-      try { text = await stop("it took longer than 30 seconds", "cap_time"); } catch { outcome = "unavailable"; text = "I could not answer that right now; try again in a minute."; }
+      try { text = await stop(TOO_LONG, "cap_time"); } catch { outcome = "unavailable"; text = unavailable(); }
     } else {
     // Any failure inside (a read, the writer, a provider that threw) ends the question in our own words, never with the error.
     outcome = "unavailable";
-    text = "I could not answer that right now; try again in a minute.";
+    text = unavailable();
     }
   } finally {
     // Counted whatever happened once the provider may have been called: a late failure still used the question and its tokens.
