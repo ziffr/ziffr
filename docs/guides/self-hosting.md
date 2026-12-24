@@ -172,7 +172,7 @@ A new Workspace starts with First Steps ([Getting started](../user-guide/07-gett
 
 With Docker, whoever holds the server can connect an automation tool (such as n8n) to Ziffr without a step in the app:
 
-```sh
+```sh skip="needs a running Docker Installation"
 docker compose exec app node docker/automation-setup.mjs --admin you@example.com --name n8n --check
 ```
 

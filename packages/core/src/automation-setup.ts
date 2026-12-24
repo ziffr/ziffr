@@ -9,10 +9,10 @@ import { db } from "./db";
 import { createFeed, createFeedKey, listFeeds, revokeFeedKey, type FeedInfo } from "./feeds";
 import { createMetric, deleteMetric } from "./metrics";
 import { createWorkspace } from "./page-data";
+import { personByAddress } from "./person-by-address";
 import { openRows } from "./sealed-columns";
-import { personByAddress } from "./showcase-operator";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { personBlocked } from "./user-block";
+import { personBlocked, personBlockedIn } from "./user-block";
 import { createWebhook, findWebhook, listWebhooks, replaceWebhookSecret, updateWebhook, type WebhookEvent, type WebhookInfo } from "./webhooks";
 
 /** The events the Automation Templates that hear from Ziffr need (docs/automations/*-from-ziffr.json). */
@@ -68,6 +68,8 @@ async function setUpActor(req: AutomationRequest, out: AutomationResult): Promis
     const name = req.workspaceName?.trim() || "My Workspace";
     found = { id: await createWorkspace(personId, name), name, role: "owner" };
   }
+  // The Organisation Block too: the command acts as this person in this Workspace.
+  if (await personBlockedIn(personId, found.id)) throw new Refused("That person is blocked in this Organisation.");
   out.workspace = { id: found.id, name: found.name, created };
   return { personId, workspaceId: found.id, role: found.role };
 }
