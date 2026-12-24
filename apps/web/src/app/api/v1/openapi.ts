@@ -488,6 +488,16 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/workspaces", scope: "workspaces:create", body: S.NewWorkspace, ok: { status: 201, name: "CreatedWorkspace", schema: S.CreatedWorkspace },
+    summary: "Create a Workspace",
+    description: "For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. At most 1 a day and 3 in 30 days per person. The key does not reach the new Workspace. Assistants propose and confirm instead.",
+  },
+  {
+    method: "post", path: "/assistant/proposals/workspace", scope: "workspaces:create", body: S.NewWorkspace, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
+    summary: "Propose a new Workspace after a spoken yes",
+    description: "Checks a new Workspace and answers the words to read back and a confirm id. Makes nothing. Starts no plan and buys nothing.",
+  },
+  {
     method: "post", path: "/assistant/proposals/invitation", scope: "people:invite", body: S.ProposeInvitation, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
     summary: "Propose an invitation after a spoken yes",
     description: "For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns; in the same yes, the latest figures of those Metrics and one Task about one of them may wait until the person joins) and answers the words to read back and a confirm id. Invites and sends nothing.",

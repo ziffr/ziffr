@@ -1089,6 +1089,19 @@ export const ProposeInvitation = z.object({
   }).strict().optional().describe("One Task about one of the shared Metrics, given to them once they join. Needs `actions:ask`."),
 }).strict();
 
+/** POST /workspaces and /assistant/proposals/workspace. */
+export const NewWorkspace = z.object({
+  name: z.string().min(1).max(200).describe("The Workspace's name. Links are taken out of it."),
+  organisation: z.string().max(120).optional().describe("Where you administer several Organisations: the one it joins, by id or name."),
+  timeZone: z.string().max(64).describe('The time zone, such as "Europe/Berlin": it decides what day it is and when people are asked.'),
+  weekStart: z.enum(["monday", "sunday"]).optional().describe("Monday unless said otherwise."),
+  yearStartMonth: z.number().int().min(1).max(12).optional().describe("The month the year starts in; January unless said otherwise."),
+  currency: z.string().max(8).optional().describe('A currency code such as "EUR", from the list the Workspace settings offer.'),
+}).strict();
+
+/** POST /workspaces answers this. */
+export const CreatedWorkspace = z.object({ workspaceId: z.string(), name: z.string(), reached: z.boolean().describe("Whether the calling connection reaches it now."), note: z.string() });
+
 /** POST /assistant/proposals/figures. */
 export const ProposeFigures = z.object({
   metrics: z.array(z.number().int().positive()).min(1).max(10).describe("Up to 10 Metrics by id."),

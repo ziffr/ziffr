@@ -18,7 +18,7 @@ import { openOne, UNREADABLE_METRIC } from "./sealed-columns";
 import { assertMayInvite, inviteWithShares, myInvitations, withdrawOwnInvitation, type MyInvitation } from "./invitations";
 import { unlinked } from "./mail-links";
 import { assertMayShareWithInvitee, dashboardMetricIds } from "./sharing";
-import { proposeChange, refuse, type AssistantProposalHandler, type AssistantProposal } from "./assistant-proposals";
+import { NEW_WORKSPACE_INVITATIONS, NEW_WORKSPACE_INVITATIONS_MAX, proposeChange, refuse, type AssistantProposalHandler, type AssistantProposal } from "./assistant-proposals";
 
 /** The most Metrics and dashboards one invitation may carry. */
 export const INVITE_SHARES_MAX = 10;
@@ -69,6 +69,16 @@ const list = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.
 const named = (s: Facts["shares"][number]) => (s.type === "metric" ? quoted(s.name) : `the dashboard ${quoted(s.name)} (${s.metrics} ${s.metrics === 1 ? "Metric" : "Metrics"})`);
 const as = (role: Facts["role"]) => (role === "guest" ? "a Guest" : "a Member");
 
+/** The invitations by spoken yes so far into a Workspace an assistant made in the last 24 hours; 0 for any other. */
+async function newWorkspaceInvitations(workspaceId: string): Promise<number> {
+  const { data: made, error } = await db().from("assistant_workspace_creations").select("id").eq("workspace_id", workspaceId).gt("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).limit(1);
+  if (error) throw new Error("The day's limits could not be read.");
+  if (!made?.length) return 0;
+  const { data, error: e } = await db().from("assistant_proposals").select("uses").eq("workspace_id", workspaceId).not("confirmed_at", "is", null);
+  if (e) throw new Error("The day's limits could not be read.");
+  return (data ?? []).reduce((n, r) => n + Number((r.uses as { invitations?: number } | null)?.invitations ?? 0), 0);
+}
+
 /** `propose_invitation` and its confirm. */
 export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invitationId: number; emailed: boolean }> = {
   kind: "invitation",
@@ -88,6 +98,8 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
     // Letters that only look like others could not be told apart when read aloud.
     if (!/^[\x21-\x7e]+$/.test(args.email)) throw refuse("address", "That address has letters that cannot be checked by ear. Invite it in Ziffr.");
     const person = creatorOf(actor);
+    // Refused early where a new Workspace has had its three; the confirm counts again under a lock.
+    if ((await newWorkspaceInvitations(person.workspaceId)) >= NEW_WORKSPACE_INVITATIONS_MAX) throw refuse("limit", NEW_WORKSPACE_INVITATIONS);
     const email = await assertMayInvite(person, { email: args.email, role: args.role });
     const { data: known } = await db().from("profiles").select("id").eq("email", email);
     if (known?.length) {

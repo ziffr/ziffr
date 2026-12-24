@@ -4,7 +4,7 @@
 // is told through their Delivery Preference once Quiet Hours end, and the Audit Log records from, to and by whom.
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
@@ -16,8 +16,17 @@ import { getMetrics } from "./workspace-data";
 import { withheldDerived } from "./derived-owner";
 import { queueWebhookEvent } from "./webhook-events";
 
+/** For a change of many Metrics at once (spec 0138): `tell` takes the notices so they can be sent as one, and `keepOld:
+ * false` (an Undo) leaves the old owner no Editor Share. Both can only tell or show less than the default. */
+export type HandOverOptions = { tell?: (notice: Parameters<typeof deliverNotice>[1]) => unknown; keepOld?: boolean; /** The owner the caller checked: refused when another one holds the Metric by now. */ expectFrom?: string };
+
+/** The Metric has another owner than the caller checked. */
+export class ChangedHands extends Refused {
+  constructor() { super("The Metric changed hands meanwhile; look again."); }
+}
+
 /** Hands a Metric to another Member, as the Metric Owner or an Owner or Admin; the old owner stays on as Editor. */
-export async function handOverMetric(actor: Actor, metricId: number, toId: string): Promise<void> {
+export async function handOverMetric(actor: Actor, metricId: number, toId: string, options: HandOverOptions = {}): Promise<void> {
   // An Access Key is not an Actor here and its creator's role does not carry over: only a person at the screen hands over.
   if (actor.key || actor.role === "guest" || !Number.isInteger(metricId) || typeof toId !== "string") throw new Forbidden();
   refuseInDemo(actor);
@@ -27,7 +36,8 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   if (!m || (m.owner_id !== actor.personId && !mayAny)) throw new Forbidden("Only the Metric's owner, an Owner or an Admin hands it over.");
   if (m.hierarchy_item_id) throw new Error("A number of a Hierarchy is not handed over on its own. Give people access on the item of the Hierarchy instead.");
   const from = m.owner_id as string;
-  if (toId === from) throw new Error("It already belongs to them.");
+  if (options.expectFrom !== undefined && from !== options.expectFrom) throw new ChangedHands();
+  if (toId === from) throw new Refused("It already belongs to them.");
   const { data: to } = await db().from("memberships").select("role, profiles(name)").eq("workspace_id", ws).eq("user_id", toId).maybeSingle();
   if (!to || to.role === "guest") throw new Error("Pick another Member, not a Guest, to take it over.");
   // The Metric Owner gives it only to someone who already sees it, so a hand-over shows it to nobody new.
@@ -41,14 +51,15 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   // Taking a Metric for oneself by one's role is allowed (and audited); the Editor Share a round trip would leave goes
   // to nobody who did not really own it, and the sight such a person had before is theirs still.
   const tookIt = actor.personId !== from && toId === actor.personId;
-  const keepOld = m.owner_taken_by !== m.owner_id;
+  const keepOld = options.keepOld !== false && m.owner_taken_by !== m.owner_id;
   const names = new Map(((await db().from("profiles").select("id, name").in("id", [from, toId, actor.personId])).data ?? []).map((p) => [p.id as string, p.name as string]));
   const fromName = names.get(from) ?? "a former member", toName = names.get(toId) ?? "a member", byName = names.get(actor.personId) ?? "An Owner or Admin";
   // Ziffr operations figures do not pass to someone who is not an Installation Admin (#2348).
   await dropOperationsFigures(ws, [m.id as number], toId);
   // One step under a lock on the new owner's membership: the owner, the Shares and the open Questions of the owner.
   const { data: moved, error } = await db().rpc("hand_over_metric", { ws, metric: m.id, old_owner: from, new_owner: toId, keep_old: keepOld, drop_new: !tookIt, took: tookIt });
-  if (error) throw new Error(/changed hands/.test(error.message) ? "The Metric changed hands meanwhile; look again." : /can own things|Guest/.test(error.message) ? "Pick another Member, not a Guest, to take it over." : "The hand-over did not work; nothing was changed.");
+  if (error && /changed hands/.test(error.message)) throw new ChangedHands();
+  if (error) throw new Error(/can own things|Guest/.test(error.message) ? "Pick another Member, not a Guest, to take it over." : "The hand-over did not work; nothing was changed.");
   // The assignee changed (spec 0034: `action.updated`): each Webhook that chose it hears it once.
   for (const a of (moved ?? []) as { action_id: number; period: string }[]) await queueWebhookEvent(ws, "action.updated", { type: "system" }, { actionId: a.action_id, metricId: m.id as number, period: a.period });
   // Recorded once the Metric has moved, so a hand-over the database refuses leaves no event; the Audit Log is add-only,
@@ -59,11 +70,12 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   await recordVersion("metric", m.id as number, actor.personId, { message: `Handed over from ${fromName} to ${toName}`, always: true, handover: { from, to: toId } });
   // Told like a reminder: by their own way, and not during their Quiet Hours; the old owner too, when someone else did it.
   const link = `/metrics/${m.slug}`;
+  const tell = options.tell ?? ((n: Parameters<typeof deliverNotice>[1]) => deliverNotice(ws, n));
   const lose = "If a Share of theirs on it ends, their Derived Metrics, Alerts and Personal Webhooks on it stop.";
-  await deliverNotice(ws, { recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? fromName : byName} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${fromName} stays on as Editor. ${lose}`, link, quiet: true });
-  if (actor.personId !== from) await deliverNotice(ws, { recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${toName}`, text: `${byName} handed the Metric ${m.name} over to ${toName}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
+  await tell({ recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? fromName : byName} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${fromName} stays on as Editor. ${lose}`, link, quiet: true });
+  if (actor.personId !== from) await tell({ recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${toName}`, text: `${byName} handed the Metric ${m.name} over to ${toName}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
   // Offers the previous owner made of it end with the hand-over (spec 0088, D3); the new owner is told. Never fails the hand-over.
-  await offersAfterHandOver(ws, { id: m.id as number, name: m.name as string, slug: m.slug as string }, toId, actor.personId);
+  await offersAfterHandOver(ws, { id: m.id as number, name: m.name as string, slug: m.slug as string }, toId, actor.personId, options.tell);
 }
 
 /** The Members who could take this Metric over, for the hand-over form: empty unless the actor may hand it over. Names only. */

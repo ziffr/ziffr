@@ -87,6 +87,7 @@ const CASES: Record<string, Case> = {
   "actions:setActionStatus": { open: (i) => [i.action, "open"] },
   "assistant-actions:disconnectAssistant": { nothing: "the demo has no connected assistants", blocked: () => [1] },
   "assistant-actions:disconnectAssistantEverywhere": { nothing: "the demo has no connected assistants", blocked: () => ["00000000-0000-4000-8000-000000000001"] },
+  "assistant-actions:setAssistantNewWorkspaceScopes": { nothing: "the demo has no connected assistants", blocked: () => ["00000000-0000-4000-8000-000000000000", ["metrics:read"]] },
   "assistant-actions:setAssistantScopes": { nothing: "the demo has no connected assistants", blocked: () => [1, ["metrics:read"]] },
   "assistant-actions:makeAssistantDefault": { nothing: "the demo has no connected assistants", blocked: () => ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"] },
   "assistant-actions:addAssistantWorkspace": { nothing: "the demo has no connected assistants", blocked: () => [{ keyId: 1 }, "00000000-0000-4000-8000-000000000002", ["metrics:read"]] },

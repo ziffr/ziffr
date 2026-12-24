@@ -36,7 +36,7 @@ export const MCP_TOOLS = [
   "list_workflow_templates", "create_workflow_from_template", "run_workflow",
   "list_decks", "get_deck", "get_deck_file",
   "prepare_deck_mail", "send_prepared_deck_mail",
-  "propose_invitation", "propose_figures", "propose_deck_mail", "confirm_proposal", "undo_confirmed", "list_invitations",
+  "propose_invitation", "propose_workspace", "propose_figures", "propose_deck_mail", "confirm_proposal", "undo_confirmed", "list_invitations",
 ] as const;
 /** The tool of an MCP call as it may be sent: a name on the fixed list, else "other". */
 export const mcpToolWord = (name: unknown): string => (typeof name === "string" && (MCP_TOOLS as readonly string[]).includes(name) ? name : "other");

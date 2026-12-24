@@ -12,7 +12,7 @@ export type SendingLimitKey =
   | "invitationsPerWorkspace" | "valuesPerKey" | "valuesPerFeed" | "callsPerKey" | "webhooksPerWorkspace" | "webhookSendsPerWorkspace"
   | "signInLinksPerNetwork" | "contactsPerWorkspace" | "snapshotsPerDashboard" | "alertsPerPerson" | "alertMessagesPerPerson"
   | "valuesPerPerson" | "valuesPerWorkspace" | "valuesPerWorkspaceBulk" | "valuesPerWorkspaceLinks" | "valuesPerFormLink" | "formValuesPerPerson"
-  | "assistantInvitationsPerPerson" | "assistantSharesPerPerson" | "assistantAddressesPerPerson";
+  | "assistantInvitationsPerPerson" | "assistantSharesPerPerson" | "assistantAddressesPerPerson" | "assistantWorkspacesPerMonth";
 
 /** One sending limit: its environment variable, its words on the page, its range and its default (today's value). */
 export type SendingLimit = { key: SendingLimitKey; name: string; label: string; help: string; min: number; max: number; default: number };
@@ -69,6 +69,8 @@ export const SENDING_LIMITS: SendingLimit[] = [
     help: "The invitations one person's assistants may make in 24 hours after a spoken yes, over all connections." },
   { key: "assistantSharesPerPerson", name: "ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY", label: "Shares by spoken yes per person per day", min: 1, max: 20, default: 20,
     help: "The Shares one person's assistants may give in 24 hours after a spoken yes." },
+  { key: "assistantWorkspacesPerMonth", name: "ZIFFR_LIMIT_ASSISTANT_WORKSPACES_PER_PERSON_PER_MONTH", label: "Workspaces made by assistants and programs per person in 30 days", min: 1, max: 3, default: 3,
+    help: "The Workspaces one person's assistants and programs may make in 30 days, over all connections and API calls. One a day in any case." },
   { key: "assistantAddressesPerPerson", name: "ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY", label: "New outside addresses by spoken yes per person per day", min: 1, max: 5, default: 5,
     help: "The new outside addresses one person's assistants may reach in 24 hours after a spoken yes, all ways together." },
 ];

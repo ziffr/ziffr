@@ -12,8 +12,8 @@ export type ActionNotice = { /** The kind of Assistant Proposal. */ kind: string
 /** Where the list of what assistants did stands, in the app. */
 export const ASSISTANT_ACTIONS_PATH = "/settings/assistants";
 
-async function mail(workspaceId: string, to: string, subject: string, lines: string[], label: string, transport?: MailTransport): Promise<boolean> {
-  const action = { label, url: linkTo(ASSISTANT_ACTIONS_PATH) };
+async function mail(workspaceId: string, to: string, subject: string, lines: string[], label: string, transport?: MailTransport, path = ASSISTANT_ACTIONS_PATH): Promise<boolean> {
+  const action = { label, url: linkTo(path) };
   const words = lines.join("\n\n");
   try {
     await sendMail({ to, subject, text: `${words}\n\n${label}: ${action.url}`, action, ...(await brandedParts(workspaceId, { text: words, action })) }, workspaceId, transport);
@@ -59,4 +59,16 @@ export async function sendNotSentNotice(personId: string, workspaceId: string, w
   if (!(await mailOn())) return;
   const to = await emailOf(personId);
   if (to) await mail(workspaceId, to, "Not sent: what your assistant prepared", [`This was not done: ${what}`, why], "See it in Ziffr", transport);
+}
+
+/** Tells the creator of a program key that it made a Workspace: nobody was asked first, so this is how they learn of it. */
+export async function sendProgramWorkspaceNotice(personId: string, workspaceId: string, keyName: string, quotedName: string, transport?: MailTransport): Promise<void> {
+  if (!(await mailOn())) return;
+  const to = await emailOf(personId);
+  if (!to) return;
+  const key = unlinked(headerSafe(keyName)).slice(0, 80);
+  await mail(workspaceId, to, "Your program key created a Workspace", [
+    `The key “${key}” created the Workspace ${quotedName}, with you as its Owner. The key does not reach it.`,
+    `If you did not want it, switch to the Workspace ${quotedName}, then open Settings, then Workspace, and delete it. Revoke the key under Settings, Access Keys.`,
+  ], "See your keys", transport, "/settings/keys");
 }

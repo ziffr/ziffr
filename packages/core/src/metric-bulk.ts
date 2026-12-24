@@ -34,7 +34,7 @@ export type BulkPreviewRow = BulkMetric & ChangePlan;
 /** A Metric that was not changed, and why. */
 export type BulkSkipped = BulkMetric & { reason: string };
 /** What an Apply, Undo or Redo did. `batch` is the number in the Audit Log; it is null when nothing changed. */
-export type BulkResult = { batch: number | null; changed: number; already: number; skipped: BulkSkipped[] };
+export type BulkResult = { batch: number | null; changed: number; already: number; skipped: BulkSkipped[]; /** What else the person should know of an Apply. */ note?: string };
 
 type AnyKind = ChangeKind<unknown, unknown, unknown>;
 type Stored = { kind: ChangeKindName; items: { id: number; record: unknown }[] };
@@ -136,11 +136,13 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
       }
     }
   });
+  // What is sent once for the whole batch (spec 0138: never one message per Metric). Undo and Redo send nothing.
+  const note = (await k.finish?.(actor, context).catch((e) => void why(e))) || undefined;
   if (!stored.items.length) {
     await forget(actor, batch);
     return { batch: null, changed: 0, already, skipped };
   }
-  return { batch, changed: stored.items.length, already, skipped };
+  return { batch, changed: stored.items.length, already, skipped, note };
 }
 
 /** What a failed step changed all the same, read from the Metric again; null when nothing, or when that fails too. */

@@ -6,6 +6,7 @@ import { Refused, type Actor } from "./actor";
 import { getShares } from "./access";
 import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, REMOVED_NUMBER_CELL, restoreMetric } from "./archived-metrics";
 import { db } from "./db";
+import { PEOPLE_KINDS } from "./metric-bulk-people";
 import { PROCESS_KINDS } from "./metric-bulk-process";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
 import { tagSight } from "./tag-sight";
@@ -13,7 +14,7 @@ import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./ta
 import type { Metric } from "./types";
 
 /** What a change would do to one Metric. */
-export type ChangePlan = { outcome: "change" } | { outcome: "already" } | { outcome: "cannot"; reason: string };
+export type ChangePlan = { outcome: "change"; /** A new owner who does not see the Metric yet. */ unseen?: true } | { outcome: "already" } | { outcome: "cannot"; reason: string };
 
 /**
  * One kind of change. `Input` is what the sheet's fields send (checked by `parse`), `Context` is read once for all the chosen
@@ -35,6 +36,9 @@ export type ChangeKind<Input, Context, Record> = {
   redo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<Record | null>;
   /** What the sheet shows of the chosen Metrics before anything is picked; only what the actor sees. */
   describe?(actor: Actor, context: Context, metrics: Metric[]): unknown;
+  /** After an Apply: sends what goes once for the whole batch, collected in the context by `apply`; may answer with words
+   * for the result. */
+  finish?(actor: Actor, context: Context): Promise<string | void>;
 };
 
 const kind = <I, C, R>(k: ChangeKind<I, C, R>) => k;
@@ -168,6 +172,6 @@ const restore: ChangeKind<null, Set<number>, RestoreRecord> = {
 };
 
 /** The registry: every change that can be made to many Metrics. */
-export const CHANGE_KINDS = { tags, archive, restore, ...PROCESS_KINDS } as const;
+export const CHANGE_KINDS = { tags, archive, restore, ...PEOPLE_KINDS, ...PROCESS_KINDS } as const;
 /** One of the registry's keys. */
 export type ChangeKindName = keyof typeof CHANGE_KINDS;
