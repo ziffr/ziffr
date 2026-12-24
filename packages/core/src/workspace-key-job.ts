@@ -13,7 +13,7 @@ import { ALL_SEALED_COLUMNS, numberPlace, ROW_KEY, SEALED_NUMBERS, sealDetails, 
 import { resealThing, SEALED_THINGS, type SealedThing } from "./sealed-things";
 import { openSecretRotating, secretsKey, slackBotContext } from "./secrets";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { activateWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, isSealed, KEY_SETTLE_SECONDS, keyVersions, rewrapInstallationKeys, sealedVersion, takeRewrapFailures, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
+import { activateWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, isSealed, KEY_SETTLE_SECONDS, METRIC_BATCH_KEPT_MS, keyVersions, rewrapInstallationKeys, sealedVersion, takeRewrapFailures, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 
 /** Rows sealed per batch (spec 0028). */
 export const SEAL_BATCH = 500;
@@ -332,6 +332,19 @@ async function dropStaleOffers(workspaceId: string, current: number): Promise<bo
   return true;
 }
 
+/** Deletes the Undo records of bulk Metric changes (spec 0138) that are not sealed under the current key version: they
+ * are short-lived, so they are dropped and not re-sealed. False when the database refused. */
+async function dropStaleBatches(workspaceId: string, current: number): Promise<boolean> {
+  const { data, error } = await db().from("metric_change_batches").select("person_id, batch, record").eq("workspace_id", workspaceId);
+  if (error) return false;
+  for (const r of data ?? []) {
+    if (sealedVersion(r.record as string) === current) continue;
+    const gone = await db().from("metric_change_batches").delete().eq("workspace_id", workspaceId).eq("person_id", r.person_id).eq("batch", r.batch);
+    if (gone.error) return false;
+  }
+  return true;
+}
+
 /** One Workspace: its key made if it has none, then its tables sealed until none is left or the time is up. */
 async function passWorkspace(id: string, globalDeadline: number, batch: number, out: KeyJobResult): Promise<void> {
   const claimed = await db().rpc("claim_seal_pass", { p_workspace: id, p_minutes: 10 });
@@ -352,6 +365,8 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
     const unopenableSeen: Record<string, number> = {};
     const offersGone = await dropStaleOffers(id, cipher.version);
     if (!offersGone) out.errors += 1;
+    const batchesGone = await dropStaleBatches(id, cipher.version);
+    if (!batchesGone) out.errors += 1;
     for (const table of TABLES) {
       const limit = Math.min(batch, ROWS_AT_ONCE[table] ?? batch);
       const skip: string[] = [];
@@ -418,7 +433,7 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
       if (!scanDue(was, cipher.version, versions, now)) continue;
       if (!(await scanThing(cipher, id, thing, deadline, was, now, out))) unfinished = true;
     }
-    full = !unfinished && offersGone;
+    full = !unfinished && offersGone && batchesGone;
     if (full) out.keysDestroyed += await destroySettledKeys(id, cipher.version, versions, now);
   } catch {
     // Nothing logged: the message could only name a Workspace's key trouble; the page shows which Workspaces wait.
@@ -575,6 +590,9 @@ async function dueWorkspaces(limit: number): Promise<string[]> {
 /** Runs the job for up to `seconds`: the scheduler calls it every few minutes and what is left waits for the next call. */
 export async function reencryptionJob(options: { seconds?: number; batch?: number; only?: string[] } = {}): Promise<KeyJobResult> {
   const out = empty();
+  // Undo records of bulk Metric changes go after a day, with or without a key.
+  const old = await db().from("metric_change_batches").delete().lt("created_at", new Date(Date.now() - METRIC_BATCH_KEPT_MS).toISOString());
+  if (old.error) out.errors += 1;
   // Without ZIFFR_SECRETS_KEY nothing can be wrapped or sealed: the Installation works as before and the job waits.
   if (!secretsKey()) return { ...out, waiting: true };
   const deadline = Date.now() + (options.seconds ?? 45) * 1000;
