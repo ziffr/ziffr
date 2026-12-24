@@ -171,6 +171,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   preview_promotion: "Promotion needs an Assistant Connection over two Workspaces; the chat speaks for one.",
   delete_metric: "MCP only: a preview of what deleting would remove; the chat never changes anything or prepares a change.",
   get_away: "MCP only: the chat apps read /away themselves (chat-away.ts), before any model.",
+  preview_metric_changes: "Not in chat yet: it goes with change_metrics, which the chat does not have (spec 0138).",
   get_dashboard: "not in chat yet",
   get_deck: "not in chat yet",
   get_deck_file: "MCP only: gives a file (an export), which a chat answer cannot carry.",

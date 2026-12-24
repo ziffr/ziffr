@@ -235,6 +235,15 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/metric-changes", scope: "none", body: S.ChangeMetrics, ok: { status: 200, name: "MetricsChanged", schema: S.MetricsChanged },
+    summary: "Change many Metrics at once",
+    description: "Makes one change to up to 200 Metrics, as the key's creator, under the same rules as changing each one, and answers per Metric: changed, already so, or cannot and why. One that cannot change never stops the others; an add or remove never replaces. `dry_run` answers the same and writes nothing. The key needs the scope of the single change: shares:write for access, metrics:write for archive and restore, metrics:edit for the rest. Handing over an owner, hiding in lists and History Retention stay with a person in Ziffr. Changing access is refused (403) when the call comes from an assistant connected over MCP, dry run included. There is no Undo call: send the opposite change.",
+    errors: [
+      { status: 403, description: "The key lacks the scope this change needs, or its creator's role may not change Metrics (Guests)." },
+      { status: 422, description: "A change that does not exist or stays with a person, or fields that cannot be; nothing was written." },
+    ],
+  },
+  {
     method: "get", path: "/feeds", scope: "metrics:edit", ok: { status: 200, name: "FeedList", schema: S.FeedList },
     summary: "List Feeds", description: "The workspace's live Feeds by id and name, to name one as a Submitter. Not /feed, which a Feed Key uses.",
   },

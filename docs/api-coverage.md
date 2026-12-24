@@ -8,6 +8,10 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
+- `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
+- `undoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
+- `redoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
+- `chatChangeTargets` (chat-change-targets.ts): the names Ask Ziffr matches the person's own words against before it proposes a change (spec 0138); a program names ids and slugs itself
 - `firstAsksFor` (first-asks.ts): the sentence under a new Metric on the Metric page in the app, read from the Outbox; the API has no such page
 - `addSubmitterWithAnswer` (who-submits.ts): adding one person under Who submits on the Metric page, with the sentence of what was sent; a program changes Submitters with set_submitters
 - `submitterChoices` (who-submits.ts): the list of people to add under Who submits on the Metric page in the app; a program names them from its list of people
@@ -795,11 +799,6 @@ To come through the API only, behind a scope of their own, never ticked by defau
 
 Ticketed. MCP follows where the ticket says so.
 
-- `describeSelection` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
-- `previewChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
-- `applyChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
-- `undoChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
-- `redoChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
 - `setAllowedRange` (allowed-range-set.ts): the Allowed range of a Metric for programs, #2583 (spec 0107 ticket 3)
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313

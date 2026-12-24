@@ -3,7 +3,7 @@
 // read-tools.ts this is data only: each side keeps its own transport and handler, and it imports nothing from the core or
 // from `ee/`. Every write tool the MCP server has also gets a risk class and a chat disposition, so that a tool added to
 // MCP without a decision about the chat fails the drift test instead of drifting (spec 0123, section 4). The first release
-// of chat writes is recording values and undoing them; everything else is listed under MCP_WRITE_TOOLS_NOT_IN_CHAT.
+// of chat writes was recording values and undoing them; spec 0138 added changing many Metrics. Everything else is listed under MCP_WRITE_TOOLS_NOT_IN_CHAT.
 // GLOSSARY terms: Metric, Undo, Task, Question, Access Key.
 
 import type { ToolSchema } from "./read-tools.js";
@@ -14,7 +14,7 @@ export type WriteRisk = "undoable" | "reaches_people" | "destructive" | "access_
 /** What the chat does with an MCP write tool: `propose` (a `propose_` variant), `later` (planned, with safeguards) or `never`. */
 export type ChatDisposition = "propose" | "later" | "never";
 
-/** One write tool both sides tell to a model (the first release: recording values and undoing them). */
+/** One write tool both sides tell to a model (recording values, undoing them, changing many Metrics). */
 export type WriteToolDef = {
   name: string;
   /** The MCP server's title for the tool. */
@@ -26,6 +26,8 @@ export type WriteToolDef = {
   required: readonly string[];
   annotations: { readOnlyHint: false; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
   risk: WriteRisk;
+  /** What the MCP tool offers instead, where it offers less than the chat: its description and its inputs. */
+  mcp?: { description: string; properties: Record<string, ToolSchema> };
   chat: {
     disposition: "propose";
     /** The chat tool that prepares this change; the model proposes, the person confirms, nothing runs on the model's say-so. */
@@ -71,7 +73,58 @@ const OPEN_WORLD_OFF = { readOnlyHint: false, openWorldHint: false } as const;
 /** The most values one `submit_values` call takes (the SDK's VALUES_PER_CALL_MAX, pinned by a test). */
 export const WRITE_VALUES_PER_CALL_MAX = 50;
 
-/** The write tools of the first release of chat writes, in the order the chat lists them. */
+const METRIC_CHANGES = {
+  name: "change_metrics",
+  title: "Change several Metrics",
+  description: "Makes one kind of change to many Metrics at once (at most 200), as the key's creator: add or remove Tags, Submitters or access, assign or remove a Workflow, set the period, unit, format, direction, Target Range, Allowed range or how values are collected, archive or restore. Call preview_metric_changes with the same inputs first, tell the user what will change, what already has it and what cannot with each reason, and call this only after their clear yes. Each Metric follows the rules of changing it alone; one that cannot change never stops the others. There is no undo: to take it back, send the opposite change. Handing a Metric over to another owner, hiding it in lists and Retention are set by a person in Ziffr, never here.",
+  properties: {
+    change: { type: "string", enum: ["tags", "archive", "restore", "submitters", "access", "workflow", "period", "numbers", "targets", "allowed", "collecting"], description: "The kind of change. Give only the inputs of that kind." },
+    metrics: { type: "array", minItems: 1, maxItems: 200, items: { type: "string", pattern: SLUG }, description: "The Metrics' slugs, from list_metrics." },
+    mode: { type: "string", enum: ["add", "remove"], description: "For tags, submitters and access." },
+    names: { type: "array", minItems: 1, maxItems: 10, items: { type: "string", minLength: 1, maxLength: 100 }, description: "For tags: the Tags to add or remove." },
+    person: { type: "string", minLength: 1, maxLength: 64, description: "For submitters and access: a person's id, from list_people." },
+    group: { type: "integer", minimum: 1, description: "For access: a Group's id, instead of person." },
+    role: { type: "string", enum: ["viewer", "editor"], description: "For access: viewer (default) looks, editor may also change." },
+    ask_now: { type: "boolean", description: "For adding a Submitter: send them one message now that lists these Metrics. Only when the user asked for it." },
+    workflow: { anyOf: [{ type: "integer", minimum: 1 }, { type: "null" }], description: "For workflow: the id of one of the user's own Workflows (list_workflows), or null to take it off." },
+    period: { type: "string", enum: ["day", "week", "month", "quarter", "year"], description: "For period: how often the number is kept." },
+    unit: { type: "string", maxLength: 20, description: "For numbers." },
+    format: { type: "string", enum: ["number", "currency", "percent"], description: "For numbers." },
+    polarity: { type: "string", enum: ["higher", "lower", "target"], description: "For numbers: whether higher or lower is better, or a range (target)." },
+    target_min: { anyOf: [{ type: "number" }, { type: "null" }], description: "For targets: the low end of the Target Range; null for none." },
+    target_max: { anyOf: [{ type: "number" }, { type: "null" }], description: "For targets: the high end of the Target Range; null for none." },
+    allowed_min: { anyOf: [{ type: "number" }, { type: "null" }], description: "For allowed: the lowest value the Metrics can hold; null for none." },
+    allowed_max: { anyOf: [{ type: "number" }, { type: "null" }], description: "For allowed: the highest value the Metrics can hold; null for none." },
+    submission_rule: { type: "string", enum: ["reject", "overwrite", "add", "keep_both", "average", "min", "max"], description: "For collecting: how a period's value is made from several values." },
+    ask_for_note: { type: "string", enum: ["always", "off_target_or_unusual", "never"], description: "For collecting: when whoever sends only a number is asked what is behind it." },
+    accepts_future_periods: { type: "boolean", description: "For collecting: whether a value may be given for a period not yet begun." },
+    confirmed: { type: "array", maxItems: 200, items: { type: "string", pattern: SLUG }, description: "Slugs the preview marked needs_confirmation (they hold values) whose unit, format, direction or range may change, only after the user was told which and said yes." },
+  },
+  required: ["change", "metrics"],
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  risk: "access_or_settings",
+} as const satisfies Omit<WriteToolDef, "chat">;
+
+// Access is never changed through an assistant over MCP (the API refuses it too): only the chat, where the person confirms, offers it.
+const mcpChangeProperties: Record<string, ToolSchema> = { ...METRIC_CHANGES.properties };
+delete mcpChangeProperties.group;
+delete mcpChangeProperties.role;
+
+/** The MCP tool that changes several Metrics at once (spec 0138), shared with the chat as `propose_change_metrics` (SHARED_WRITE_TOOLS). */
+export const METRIC_CHANGES_TOOL = {
+  ...METRIC_CHANGES,
+  mcp: {
+    description: METRIC_CHANGES.description.replace("Tags, Submitters or access,", "Tags or Submitters,").replace("are set by a person in Ziffr, never here.", "are set by a person in Ziffr, never here. Who has access is never changed here."),
+    properties: {
+      ...mcpChangeProperties,
+      change: { ...METRIC_CHANGES.properties.change, enum: METRIC_CHANGES.properties.change.enum.filter((c) => c !== "access") },
+      mode: { ...METRIC_CHANGES.properties.mode, description: "For tags and submitters." },
+      person: { ...METRIC_CHANGES.properties.person, description: "For submitters: a person's id, from list_people." },
+    },
+  },
+} satisfies Omit<WriteToolDef, "chat">;
+
+/** The write tools the chat has as `propose_` variants, in the order the chat lists them. */
 export const SHARED_WRITE_TOOLS: readonly WriteToolDef[] = [
   {
     name: "submit_value",
@@ -133,6 +186,7 @@ export const SHARED_WRITE_TOOLS: readonly WriteToolDef[] = [
     risk: "undoable",
     chat: { disposition: "propose", proposeName: "propose_undo_value" },
   },
+  { ...METRIC_CHANGES_TOOL, chat: { disposition: "propose", proposeName: "propose_change_metrics" } },
 ];
 
 /** The fixed description every `propose_` tool has in chat: the model prepares, the person confirms. */

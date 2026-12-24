@@ -49,6 +49,7 @@ import * as dashboardViewLinks from "@/app/api/v1/dashboards/[id]/view-links/rou
 import * as viewLink from "@/app/api/v1/view-links/[id]/route";
 import * as tagsMerge from "@/app/api/v1/tags/merge/route";
 import * as tagsRename from "@/app/api/v1/tags/rename/route";
+import * as metricChanges from "@/app/api/v1/metric-changes/route";
 import * as metrics from "@/app/api/v1/metrics/route";
 import * as metric from "@/app/api/v1/metrics/[slug]/route";
 import * as archive from "@/app/api/v1/metrics/[slug]/archive/route";
@@ -132,6 +133,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["view-links/[id]", { DELETE: viewLink.DELETE }],
   ["tags/merge", tagsMerge],
   ["tags/rename", tagsRename],
+  ["metric-changes", metricChanges],
   ["metrics", metrics],
   ["metrics/[slug]", metric],
   ["metrics/[slug]/archive", archive],

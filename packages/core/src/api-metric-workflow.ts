@@ -62,15 +62,16 @@ async function mayChoosePeople(actor: Actor | KeyActor): Promise<boolean> {
 
 /** Checks everything about giving the Metric this Workflow (or none) before anything is written; a refusal changes
  * nothing. Returns the Workflow's id (null for none) and the one the Metric has now, which the write insists on. */
-export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Actor, metric: Pick<Metric, "id" | "owner_id" | "formula">, ref: WorkflowRef | null): Promise<{ id: number | null; from: number | null }> {
+export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Actor, metric: Pick<Metric, "id" | "owner_id" | "formula">, ref: WorkflowRef | null, opts: { noPeopleSteps?: boolean } = {}): Promise<{ id: number | null; from: number | null }> {
   assertScope(actor, "metrics:edit");
   if (metric.formula) throw new WorkflowChoiceRefused("A Derived Metric is computed; it has no Workflow.");
   if (metric.owner_id !== creator.personId) throw new Forbidden("Only the Metric's owner sets its Workflow.");
-  const people = await mayChoosePeople(actor);
+  // A yes in chat (spec 0138) never starts or ends Approvals or telling: the list there cannot show what that does.
+  const people = !opts.noPeopleSteps && (await mayChoosePeople(actor));
   let target: number | null = null;
   if (ref !== null) {
     const w = await ownWorkflow(creator, ref);
-    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused("This key cannot put a Metric into a Workflow that has an Approve or Tell step: that decides who sees its values. Do it in Ziffr.");
+    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its new Workflow has an Approve or Tell step, which decides who sees its values. Do it in Ziffr." : "This key cannot put a Metric into a Workflow that has an Approve or Tell step: that decides who sees its values. Do it in Ziffr.");
     target = w.id;
   }
   // Leaving such a Workflow (for none or another) would drop its Approvals, so it is the same decision.
@@ -78,7 +79,7 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   const current = (row?.workflow_id as number | null | undefined) ?? null;
   if (current !== null && current !== target && !people) {
     const w = await openWorkflowRow(creator.workspaceId, (await db().from("workflows").select("id, config").eq("id", current).eq("workspace_id", creator.workspaceId).maybeSingle()).data);
-    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused("This key cannot take a Metric out of a Workflow that has an Approve or Tell step: that would drop its Approvals. Do it in Ziffr.");
+    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its Workflow has an Approve or Tell step, so leaving it would drop its Approvals. Do it in Ziffr." : "This key cannot take a Metric out of a Workflow that has an Approve or Tell step: that would drop its Approvals. Do it in Ziffr.");
   }
   return { id: target, from: current };
 }

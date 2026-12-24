@@ -25,7 +25,8 @@ const CONNECTION_ONLY = new Set(["list_workspaces", "set_workspace"]);
 describe("shared write tools", () => {
   it("are registered with the shared title, description, annotations, inputs and required list", async () => {
     const tools = new Map((await listed()).map((t) => [t.name, t]));
-    for (const def of SHARED_WRITE_TOOLS) {
+    for (const shared of SHARED_WRITE_TOOLS) {
+      const def = { ...shared, ...shared.mcp };
       const t = tools.get(def.name);
       expect(t, `${def.name} is missing in MCP`).toBeDefined();
       expect(t?.title, def.name).toBe(def.title);
