@@ -6,6 +6,7 @@ import { assertPinAllowed } from "@ziffr/core/analyses-save";
 import { db } from "@ziffr/core/db";
 import { assertSharedMayShow } from "@ziffr/core/derived-offered";
 import { funnelListProblem } from "@ziffr/core/funnel-figures";
+import { ConfirmNeeded } from "./confirm";
 import { assertRevealConfirmed, RevealNeedsConfirm } from "@ziffr/core/reveal-consent";
 import { assertNoRatingOnWidget } from "@ziffr/core/rating-widget-guard";
 import { openRows, reserveIds, sealedPatch, sealRow } from "@ziffr/core/sealed-columns";
@@ -138,14 +139,16 @@ export async function checkWidget(plan: Plan, next: Record<string, unknown>, was
 /** Whoever sees an existing Dashboard or Deck sees what is added to it: that is confirmed, as on its page. */
 export async function assertRevealed(plan: Plan, w: Writing, type: "dashboard" | "deck", id: number, owner: string, added: number[]): Promise<void> {
   if (!added.length) return;
+  // A tick lifts these: the refusal says which part asks, by its id in the source.
+  const ask = (message: string) => new ConfirmNeeded(message, "reveal", { kind: w.shown.kind, id: w.shown.sourceId });
   // A Metric this Promotion makes is not there yet for the gate to judge: nobody but its owner sees it.
   for (const m of plan.writing.filter((x) => x.shown.kind === "metric" && !x.onto && added.includes(Number(x.id)))) {
-    if (!plan.confirmedReveal.has(w.ref) && await othersSee(plan.target, type, id, owner, m.owner)) throw new Refused(`${w.shown.name}: more people would see Metrics it gains. Confirm that for it.`);
+    if (!plan.confirmedReveal.has(w.ref) && await othersSee(plan.target, type, id, owner, m.owner)) throw ask(`${w.shown.name}: more people would see Metrics it gains. Confirm that for it.`);
   }
   try {
     await assertRevealConfirmed(plan.target, { type, id }, added, plan.confirmedReveal.has(w.ref) || undefined);
   } catch (e) {
-    if (e instanceof RevealNeedsConfirm) throw new Refused(`${w.shown.name}: ${e.people.length} more people would see Metrics it gains. Confirm that for it.`);
+    if (e instanceof RevealNeedsConfirm) throw ask(`${w.shown.name}: ${e.people.length} more people would see Metrics it gains. Confirm that for it.`);
     throw e;
   }
   await assertSharedMayShow(plan.target.workspaceId, { type, id }, added);

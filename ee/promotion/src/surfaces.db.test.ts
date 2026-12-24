@@ -177,9 +177,9 @@ describe("Promotion of a Dashboard", () => {
 
     const b = await createMetric(test, { name: "Buyers" }, hooks);
     await db().from("widgets").update({ metric_ids: [b.id] }).eq("workspace_id", test.workspaceId).throwOnError();
-    await expect(promote(test, to)).rejects.toThrow(/Confirm/);
+    await expect(promote(test, to)).rejects.toMatchObject({ confirm: "reveal", part: { kind: "dashboard", id: String(board) } });
     const second = await promote(test, to, [{ kind: "dashboard", id: String(board) }]);
-    await expect(undoPromotion(live, second.id)).rejects.toThrow(/confirm/);
+    await expect(undoPromotion(live, second.id)).rejects.toMatchObject({ confirm: "reveal" });
     await undoPromotion(live, second.id, { confirmReveal: true });
     const visitors = (await getMetrics(live.workspaceId)).find((m) => m.name === "Visitors")!;
     expect((await widgets(live))[0].metric_ids).toEqual([visitors.id]);
