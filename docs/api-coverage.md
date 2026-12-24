@@ -852,6 +852,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `retentionPreviewAll` (retention-setting.ts): the Workspace settings' preview of Apply to existing Metrics (spec 0033)
 - `setRetentionOnNew` (retention-setting.ts): the Retention chosen on the new-Metric form, never by a program (spec 0033)
 - `applyNewMetricSettings` (new-metric-settings.ts): the settings of the new-Metric form, a person at the screen; a program sets them one by one with the operations it has
+- `checkAlert` (alerts.ts): the checks of createAlert asked before a new Metric is shared; inside creation only
 - `newMetricWorkflows` (new-metric-settings.ts): feeds the Workflow choice on the new-Metric form only
 - `setRetention` (retention-setting.ts): a Metric's Retention is set on its page, never by a program (spec 0033)
 - `announceRetentions` (retention-setting.ts): the one notice per person after a bulk Retention change; a program never sets a Retention (spec 0033)

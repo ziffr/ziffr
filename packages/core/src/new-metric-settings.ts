@@ -2,11 +2,16 @@
 // figure, Retention, Target Series, Projection, Share, Offer, Metric Owner, Pinned Metric, Alert): the same settings its
 // page offers, set while it is made. Every one goes through the operation the page uses, with its rules and permissions;
 // when one is refused the new Metric is deleted again, so creating is all or nothing. Called before the first Prompt.
+import { visibleMetricIds } from "./access";
 import { can, Forbidden, Refused, type Actor } from "./actor";
-import { createAlert, type AlertDelivery } from "./alerts";
+import { checkAlert, createAlert, type AlertDelivery } from "./alerts";
 import type { AlertCondition } from "./alert-rules";
 import { placeWidget } from "./dashboards";
+import { DemoReadOnly } from "./demo";
+import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
+import { DEMO_METRIC_WORDS } from "./demo-words";
 import { db } from "./db";
+import { withheldDerived } from "./derived-owner";
 import { addFeedToMetric, setFeedFigure } from "./feeds";
 import { yearStartOf } from "./fiscal-year";
 import { deleteMetric, saveSeriesRows, updateMetricDetails } from "./metrics";
@@ -20,6 +25,7 @@ import { share, shareWithGroup } from "./sharing";
 import { changeMetricTags } from "./tags";
 import { openOne } from "./sealed-columns";
 import { openWorkflowRows } from "./workflow-rows";
+import { getMetrics } from "./workspace-data";
 import type { Period, ShareRole } from "./types";
 import { setMetricWorkflow, setStandIn } from "./workflows";
 
@@ -98,8 +104,47 @@ export function parseNewMetricSettings(text: unknown): NewMetricSettings | undef
   return Object.keys(out).length ? out : undefined;
 }
 
+/** In a demo visit, what the Metric's page does not open is not opened by creating either (demo-changes.ts). */
+function refuseClosedInDemo(actor: Actor, s: NewMetricSettings) {
+  if (!inDemoVisit(actor)) return;
+  if (s.workflowId !== undefined) throw new DemoTextRefused(DEMO_METRIC_WORDS.workflow);
+  if (Object.values(s.feedFigures ?? {}).some((f) => f.trim()) || s.retention || s.offers?.length || s.pin || s.alert || (s.ownerId && s.ownerId !== actor.personId)) throw new DemoReadOnly();
+}
+
+/** Asks what the hand-over and the Alert would refuse, before anything is shared with or shown to anyone. */
+async function preflight(actor: Actor, metricId: number, s: NewMetricSettings) {
+  if (s.alert) await checkAlert(actor, { metricId, ...s.alert });
+  const to = s.ownerId;
+  if (!to || to === actor.personId) return;
+  const no = () => new Refused("It can only be handed to another Member who sees it, and for a calculated one owns or edits what it is calculated from. Nothing was created.");
+  if (actor.key || actor.role === "guest") throw new Forbidden();
+  const member = (await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", to).maybeSingle()).data;
+  if (!member || member.role === "guest") throw no();
+  const all = await getMetrics(actor.workspaceId);
+  if (actor.role !== "owner" && actor.role !== "admin" && !s.people?.some((p) => p.id === to)) {
+    const groups = (s.groups ?? []).map((g) => g.id);
+    const inGroup = groups.length > 0 && ((await db().from("group_members").select("user_id").in("group_id", groups).eq("user_id", to)).data ?? []).length > 0;
+    if (!inGroup && !(await visibleMetricIds(actor.workspaceId, to, all)).has(metricId)) throw no();
+  }
+  const moved = all.map((x) => (x.id === metricId ? { ...x, owner_id: to } : x));
+  if (all.find((x) => x.id === metricId)?.formula && (await withheldDerived(actor.workspaceId, moved)).has(metricId)) throw no();
+}
+
+/** Takes away everything that shares or shows a Metric being given up, whatever its own deletion may refuse. */
+async function unshare(actor: Actor, metricId: number) {
+  const ws = actor.workspaceId;
+  const done = await Promise.all([
+    db().from("widgets").delete().eq("workspace_id", ws).contains("metric_ids", [metricId]),
+    db().from("alerts").delete().eq("workspace_id", ws).eq("metric_id", metricId),
+    db().from("shares").delete().eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", metricId),
+    db().from("offers").delete().eq("source_workspace_id", ws).eq("metric_id", metricId),
+  ]);
+  for (const { error } of done) if (error) console.error("A new Metric with refused settings kept something shared:", error.message);
+}
+
 /** Applies the settings to a Metric just made by `actor`, who owns it. Order matters: who sees it comes before the
- * Workflow and the hand-over, which need it, and the hand-over comes last, since only the owner sets the rest. */
+ * Workflow and the hand-over, which need it; the widget is placed late, and the hand-over comes last, since only the
+ * owner sets the rest. */
 async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetricSettings, numberStyle: NumberStyle) {
   const details = {
     ...(s.targetValue !== undefined ? { targetMin: s.targetValue, targetMax: s.targetValue } : {}),
@@ -109,6 +154,7 @@ async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetr
   };
   if (Object.keys(details).length) await updateMetricDetails(actor, m.id, details);
   if (s.tags?.length) await changeMetricTags(actor, m.id, "set", s.tags);
+  await preflight(actor, m.id, s);
   for (const p of s.people ?? []) await share(actor, "metric", m.id, p.id, p.role);
   for (const g of s.groups ?? []) await shareWithGroup(actor, "metric", m.id, g.id, g.role);
   if (s.workflowId !== undefined) await setMetricWorkflow(actor, m.id, s.workflowId);
@@ -140,14 +186,14 @@ async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetr
     if (o.anonymous) await setOfferAnonymousStanding(actor, offerId, true);
   }
   if (s.pin) await pinMetric(actor, m.id);
-  if (s.dashboardId !== undefined) await placeWidget(actor, s.dashboardId, { type: "metric", id: m.id });
   if (s.alert) await createAlert(actor, { metricId: m.id, ...s.alert });
+  if (s.dashboardId !== undefined) await placeWidget(actor, s.dashboardId, { type: "metric", id: m.id });
   if (s.ownerId && s.ownerId !== actor.personId) await handOverMetric(actor, m.id, s.ownerId);
 }
 
 /** The Workspace's Workflows by id and name, for the choice on the new-Metric form; nothing for a Guest. */
 export async function newMetricWorkflows(actor: Actor): Promise<{ id: number; name: string }[]> {
-  if (!can(actor, "create")) return [];
+  if (!can(actor, "create") || inDemoVisit(actor)) return [];
   const { data } = await db().from("workflows").select("*").eq("workspace_id", actor.workspaceId).order("id");
   return (await openWorkflowRows(actor.workspaceId, data)).map((w) => ({ id: Number(w.id), name: String(w.name) }));
 }
@@ -158,9 +204,16 @@ export async function applyNewMetricSettings(actor: Actor, metricId: number, set
   if (!m || m.owner_id !== actor.personId) throw new Forbidden();
   try {
     if (settings.targetValue !== undefined && (m.target_min !== null || m.target_max !== null)) throw new Refused("Fill in either Target value or Target from and to, not both. Nothing was created.");
+    refuseClosedInDemo(actor, settings);
     await apply(actor, { id: metricId, period: m.period as Period }, settings, numberStyle);
   } catch (e) {
-    await deleteMetric(actor, metricId, String(m.name)).catch((d) => console.error("A new Metric with refused settings could not be deleted:", d instanceof Error ? d.message : d));
+    await unshare(actor, metricId);
+    try {
+      await deleteMetric(actor, metricId, String(m.name));
+    } catch (d) {
+      console.error("A new Metric with refused settings could not be deleted:", d instanceof Error ? d.message : d);
+      throw new Refused(`${e instanceof Refused ? e.message.replace(" Nothing was created.", "") : "A setting was refused."} The Metric "${String(m.name)}" was created all the same and could not be removed: open it and check its settings.`);
+    }
     throw e;
   }
 }

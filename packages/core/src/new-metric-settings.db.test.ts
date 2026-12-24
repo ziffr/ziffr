@@ -2,6 +2,7 @@
 // nothing, and only by the Metric's own Owner.
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
+import { createDashboard } from "./dashboards";
 import { db } from "./db";
 import { createMetric } from "./metrics";
 import { applyNewMetricSettings, parseNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
@@ -40,6 +41,20 @@ describe("settings sent with a new Metric", () => {
     await expect(make("Delete unconfirmed", { retention: { keep_months: 36, then: "delete" } })).rejects.toBeInstanceOf(Refused);
     expect(await rows()).toEqual([]);
     expect(prompted).toEqual([]);
+  });
+
+  it("leave no Metric, Share, Alert or Offer when a dashboard comes with a refused owner, Alert or place", async () => {
+    const { w, sara, ed, make, rows } = await setup();
+    const dashboardId = await createDashboard(w.actor(sara), "Board");
+    const shared = { dashboardId, people: [{ id: ed, role: "viewer" as const }] };
+    const usual = { condition: { kind: "below" as const, value: "1" } };
+    await expect(make("Bad owner", { ...shared, alert: usual, ownerId: "nobody" })).rejects.toBeInstanceOf(Refused);
+    await expect(make("Bad alert", { ...shared, alert: { condition: { kind: "nope" } as never } })).rejects.toThrow();
+    // Refused only when the widget is placed, after the Share and the Alert were written.
+    await expect(make("Bad place", { ...shared, alert: usual, dashboardId: dashboardId + 100000 })).rejects.toThrow();
+    expect(await rows()).toEqual([]);
+    for (const t of ["shares", "alerts", "widgets"]) expect((await db().from(t).select("*").eq("workspace_id", w.id)).data, t).toEqual([]);
+    expect((await db().from("offers").select("*").eq("source_workspace_id", w.id)).data).toEqual([]);
   });
 
   it("are applied only by the Metric's Owner", async () => {

@@ -1,6 +1,8 @@
 // Workflows (GLOSSARY: Workflow, Stand-in, Away, Approval, Self-check, Lock): defining them, giving a Metric one,
 // running them, approving or sending back values, checking one's own, locking periods, stand-ins and away dates. Every function takes the Actor first
 // and works only inside the actor's Workspace.
+import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
+import { DEMO_METRIC_WORDS } from "./demo-words";
 import { arrivalKind } from "./workflow-rules";
 import { openOne } from "./sealed-columns";
 import { openWorkflowRow, sealedWorkflowConfig } from "./workflow-rows";
@@ -409,6 +411,8 @@ export async function refuseUnseeingApprovers(ws: string, metricIds: number[], c
 export async function setMetricWorkflow(actor: Actor, metricId: number, workflowId: number | null, opts: { from?: number | null; dryRun?: boolean } = {}) {
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, owner_id, formula, workflow_id").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId || m.formula) throw new Forbidden();
+  // A demo visit adds no Metric to a Workflow (spec 0051), whichever way it asks.
+  if (inDemoVisit(actor)) throw new DemoTextRefused(DEMO_METRIC_WORDS.workflow);
   const wf = workflowId === null ? null : (await db().from("workflows").select("id, name, config").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
   if (wf) await refuseUnseeingApprovers(actor.workspaceId, [metricId], (await openWorkflowRow(actor.workspaceId, wf))?.config as WorkflowConfig | undefined);
