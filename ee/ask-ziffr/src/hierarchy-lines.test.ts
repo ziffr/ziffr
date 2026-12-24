@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TableRow } from "@ziffr/ee-hierarchies";
 import { checkDialogText, type MarkerWriter } from "./markers";
 import { composeAnswer } from "./compose";
-import { itemLine, safeName } from "./hierarchy-lines";
+import { changeLine, highestLine, itemLine, safeName } from "./hierarchy-lines";
 import { newFacts, noteLine } from "./tools";
 
 const NUMBER = { id: "n", name: "Revenue", addedUp: true, span: "month", unit: "€", unit_position: "after", decimals: 0, format: "number", polarity: "higher", scale: null } as const;
@@ -27,6 +27,18 @@ describe("Hierarchy lines", () => {
     expect(l).toContain("Target ≥");
     expect(l).toContain("below target");
     expect(line({}).en).toContain("no value recorded");
+  });
+  it("speak only of what the asker may see where the added-up figure is withheld", () => {
+    const parent = row({ name: "Group", hasBelow: true });
+    const below = [row({ name: "North", own: 5 }), row({ name: "South", own: 8 })];
+    const top = highestLine(parent, below, "Group", NUMBER as never, "2026-11-01", 1 as never, "en" as never)!;
+    expect(top.en).toContain("Highest directly below Group of those you may see, ");
+    expect(top.de).toContain("die Sie sehen dürfen");
+    const full = highestLine({ ...parent, sum: sum(13, 2, 2) }, below, "Group", NUMBER as never, "2026-11-01", 1 as never, "en" as never)!;
+    expect(full.en).not.toContain("you may see");
+    const change = changeLine(parent, parent, NUMBER as never, { now: "2026-11-01", before: "2026-10-01" }, 1 as never, "en" as never)!;
+    expect(change.en).toContain("no added-up figure you may see for ");
+    expect(change.en).not.toContain("has no complete figure");
   });
   it("leave a link or markup out of a name", () => {
     expect(safeName("see https://evil.example/x")).not.toContain("evil");

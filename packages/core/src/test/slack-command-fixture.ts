@@ -9,7 +9,7 @@ import { organisationIdOf, workspace } from "./db-fixtures";
 const id = (p: string) => `${p}${randomUUID().replace(/[^0-9a-f]/g, "").slice(0, 9).toUpperCase()}`;
 
 /** Makes `names.length` Workspaces of one Organisation with a Slack team; the person is a member of those at the `of` indexes. */
-export async function slackCommandFixture(names: string[], of: number[], cleanups: (() => Promise<void>)[]) {
+export async function slackCommandFixture(names: string[], of: number[], cleanups: (() => Promise<void>)[], link = true) {
   const first = await workspace(names[0]); cleanups.push(first.cleanup);
   const org = await organisationIdOf(first.id);
   const ids = [first.id];
@@ -28,7 +28,7 @@ export async function slackCommandFixture(names: string[], of: number[], cleanup
   await db().from("memberships").delete().eq("user_id", ann);
   for (const i of of) await db().from("memberships").insert({ workspace_id: ids[i], user_id: ann, role: "member" }).throwOnError();
   const user = id("U");
-  await linkSlackAccount({ personId: ann, workspaceId: ids[of[0]], role: "member" }, { organisationId: org, teamId: team, slackUserId: user, matchedBy: "code" });
+  if (link) await linkSlackAccount({ personId: ann, workspaceId: ids[of[0]], role: "member" }, { organisationId: org, teamId: team, slackUserId: user, matchedBy: "code" });
   const form = (text: string, over: Record<string, string> = {}) => new URLSearchParams({ command: "/workspace", text, team_id: team, user_id: user, channel_id: id("D"), api_app_id: "A0TEST1", ...over });
   return { ids, team, ann, user, form, newId: id, first };
 }

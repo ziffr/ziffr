@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { settingsChanged } from "./workspace-row";
 import { keepLineage } from "./lineage";
 import { latestPeriodTaken } from "./forecasts";
 import { periodStart, toYearStart, type Span } from "./periods";
@@ -844,6 +845,12 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   if (teamFonts) await setDefaultFontSet(actor, teamFonts);
   // A label only: left out where the Workspace's plan has no Promotion, rather than refusing the whole import.
   if (w.stage !== undefined && (await featureAccess(actor, "promotion")).value === true) await setWorkspaceStage(actor, w.stage);
+  // Holding is the safe direction, so it needs no plan; testers are chosen again in the new Workspace.
+  if (w.holdSending === true) {
+    const held = await db().from("workspaces").update({ hold_sending: true }).eq("id", actor.workspaceId);
+    if (held.error) throw new Error("Hold what goes out could not be turned on.");
+    settingsChanged();
+  }
 
   const writeFormulas = async () => {
     for (const f of formulas.splice(0)) await writeFormula(actor, { id: f.id, name: f.name }, withSlugs(f.formula, (k) => keys.get(k) ?? "-"));

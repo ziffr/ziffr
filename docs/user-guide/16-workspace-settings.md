@@ -225,6 +225,23 @@ Only an Owner chooses it, under **Stage** on **General**, and then chooses **Sav
 
 A Workspace Export carries the Stage as a label, and an import applies it where the new Workspace's plan has Promotion. The demo has no Stages.
 
+### Hold what goes out
+
+While you build or test, you can keep a Workspace from sending anything to people. An Owner turns on **Hold what goes out** on **General**; Ziffr suggests it when the Stage is Build or Test. It is part of **Promotion** (the Business plan and the trial; always there on a self-hosted Ziffr). Turning it off, and removing made-up numbers, always works.
+
+While it is on:
+
+- Messages by email, Slack, Teams, Telegram and WhatsApp wait in the Outbox unless the person who would receive them is a **tester**. An Owner picks the testers among the Members.
+- Webhooks (and with them the automations that listen to them), Release Lists, chat Round-ups, Offered Metrics to other Workspaces, View Links, calendar and spreadsheet links of people who are not testers, scheduled exports and import links are all kept back. Offers already made show nothing to the other Workspace meanwhile and serve again when you turn it off; until then you cannot make a new Offer or widen one.
+- Nobody new gets in: an invitation cannot be accepted and a request to join cannot be approved.
+- Ziffr's own account emails, billing and your Members' own reading of the Workspace are not affected.
+
+Turning it off asks you to confirm and lists what would now be sent or opened again. **Nothing that was held is sent afterwards.**
+
+You can fill chosen Metrics with **made-up numbers** for past periods that have no value. A Metric with such numbers says so on its page, and **Remove made-up numbers** takes them out again, also while the hold is off or your plan no longer has Promotion. A made-up number that somebody changes is an ordinary value from then on and stays; undoing the change marks it as made up again. A Workspace Export leaves them out, and an import of a held Workspace starts held.
+
+Metrics in a held Workspace do not count toward your plan's Metric limit, as long as there are no more of them than your plan allows.
+
 ### Name
 
 The **Workspace name** is what everyone sees in the Workspace switcher and in Invitations. Type a new one (up to 80 characters) and choose **Save**.
@@ -843,6 +860,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Manage View Links** | It may make, list and revoke View Links to the dashboards you own, which show them to people outside the Workspace. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants or Guests. The address of a new link is shown once, to the program that made it. |
 | **Read usage figures** | Only for Owners and Admins. It may read counts of how the Workspace is used: views of dashboards, decks and Metrics per day, values by Source, and how many Metrics, dashboards and Submitters go unused. Never a name, an id or a value, and never who looked. Not offered to assistants. The [Usage Feed](#usage) can send them into the Workspace as Metrics. |
 | **Fetch a Scheduled Export** | Only for Owners and Admins, only for a program's key, never for an assistant. It may fetch the files of **one** Scheduled Export, which you choose under **Which Scheduled Export**; make another key for another export. The box shows once the Workspace has a Scheduled Export. A file holds what every Member may see. The key stops working when you are no longer an Owner or Admin, and the export being deleted ends it too. Every file fetched is written in the Audit Log. See [Fetching by API](../guides/api.md#scheduled-exports). |
+| **Prepare Promotions** | It can compare two Workspaces you own in the same Organisation and give you the page where you apply the Promotion; it never applies or undoes one. Needs Read metrics, Read dashboards and Read decks too, in both Workspaces. |
 | **Build workflows** | It may make, change and delete **your own Workflows** and their steps (reminders, escalation, the Unusual Value check, publishing, the asking schedule). Needs Read metrics too. |
 | **Name who approves and who is told** | On top of Build workflows: it may choose the Approvers of a Workflow and who a Tell step tells. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants. |
 | **Share and answer access requests** | It may share what you own with people and Groups, take Shares away, and answer requests for access to your things. Not offered to Guests. |
