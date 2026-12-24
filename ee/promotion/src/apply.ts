@@ -36,6 +36,7 @@ import { hierarchyOps } from "./hierarchies";
 import type { PartRef, PromotionKind } from "./kinds";
 import { comparison, recordPromoted, type Comparison, type PreviewPart } from "./preview";
 import { canonical, REF } from "./refs";
+import { dashboardOps } from "./surfaces";
 import { held, partKey, write, type Op, type RecordedPart } from "./write";
 
 /** What a person chose on a preview. Parts are named by their ids in the source, archived ones by their ids in the target. */
@@ -51,6 +52,8 @@ export type ApplyInput = {
   /** Who owns a new part, by its id in the source: a Member of the target. The person where none is named. */
   owners?: Record<string, string>;
   /** Totals open to people who do not see every part, whose change their owner confirms. */
+  /** Dashboards and Decks for which the person confirmed that who sees them will see more Metrics. */
+  confirmReveal?: PartRef[];
   confirmOpen?: PartRef[];
   /** Parts "No longer in the source" to archive. */
   archive?: PartRef[];
@@ -66,14 +69,14 @@ export type Applied = {
   todo: string[];
 };
 
-const KINDS: PromotionKind[] = ["metric", "tag", "hierarchy", "workflow"];
-const LATER: Partial<Record<PromotionKind, string>> = { dashboard: "Dashboards", deck: "Decks", template: "Templates", theme: "Themes", view_design: "View Designs", analysis: "Saved analyses" };
+const KINDS: PromotionKind[] = ["metric", "tag", "hierarchy", "workflow", "dashboard"];
+const LATER: Partial<Record<PromotionKind, string>> = { deck: "Decks", template: "Templates", theme: "Themes", view_design: "View Designs", analysis: "Saved analyses" };
 
 const PLAIN = ["name", "description", "calculation_note", "unit", "unit_position", "format", "decimals", "period", "polarity", "submission_rule", "aggregation", "in_period_aggregation", "attainment_method", "target_min", "target_max", "allowed_min", "allowed_max", "kind", "scale", "accepts_future", "ask_note", "other_names", "sources"];
 const CHANNELS: Record<string, [string, string]> = { slack: ["slack_installations", "Slack"], teams: ["teams_connections", "Teams"], whatsapp: ["whatsapp_connections", "WhatsApp"] };
 
 /** A part that is written: from the source, onto the existing one where there is one. */
-type Writing = { ref: string; shown: PreviewPart; from: Part; onto: Part | undefined; take: Set<string>; id: string; owner: string };
+export type Writing = { ref: string; shown: PreviewPart; from: Part; onto: Part | undefined; take: Set<string>; id: string; owner: string };
 
 /** What every step of preparing needs. */
 export type Plan = {
@@ -88,6 +91,7 @@ export type Plan = {
   takes: (w: Writing, field: string) => boolean;
   /** References of the Totals whose open rule the person confirmed. */
   confirmedOpen: Set<string>;
+  confirmedReveal: Set<string>;
 };
 
 const refsIn = (list: unknown, c: Comparison): Set<string> => {
@@ -432,10 +436,13 @@ async function metricOps(plan: Plan): Promise<void> {
 async function withIds(actor: Actor, c: Comparison, parts: Omit<Writing, "id" | "owner">[], ownerOf: (sourceId: string) => string): Promise<Writing[]> {
   const fresh = parts.filter((p) => !p.onto && p.shown.kind === "metric").length;
   const metricIds = fresh ? await reserveIds("metrics", fresh) : [];
+  const boards = parts.filter((p) => !p.onto && p.shown.kind === "dashboard").length;
+  const dashboardIds = boards ? await reserveIds("dashboards", boards) : [];
   const out: Writing[] = [];
   for (const p of parts) {
     let id = p.onto?.id;
     if (!id && p.shown.kind === "metric") id = String(metricIds.shift());
+    else if (!id && p.shown.kind === "dashboard") id = String(dashboardIds.shift());
     else if (!id && p.shown.kind === "workflow") id = String((await db().rpc("promotion_workflow_id").throwOnError()).data);
     out.push({ ...p, id: id ?? randomUUID(), owner: p.onto ? actor.personId : ownerOf(p.shown.sourceId) });
   }
@@ -456,6 +463,9 @@ async function after(plan: Plan, from: string): Promise<void> {
       await recordVersion("metric", id, plan.actor.personId, { message, always: true });
       await audit(plan.target, { kind: w.onto ? "metric.details_changed" : "metric.created", object: { type: "metric", id, name: w.shown.name }, details: { fields: ["promotion"] } });
       if (w.from.fields.formula && plan.takes(w, "formula")) await recomputeCalculatedMetric(id);
+    } else if (w.shown.kind === "dashboard") {
+      await recordVersion("dashboard", id, plan.actor.personId, { message });
+      if (!w.onto) await audit(plan.target, { kind: "dashboard.created", object: { type: "dashboard", id, name: w.shown.name }, details: {} });
     } else if (w.shown.kind === "workflow") {
       const row = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", id).eq("workspace_id", ws).single().throwOnError()).data);
       const asking = (row?.config as WorkflowConfig | undefined)?.asking;
@@ -484,7 +494,7 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     const plan: Plan = {
       actor, target: c.ends.target, c, writing, ops: [], todo: [],
       idOf: (ref) => c.target.parts.get(ref)?.id ?? writing.find((w) => w.ref === ref)?.id,
-      confirmedOpen: refsIn(input.confirmOpen, c), takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
+      confirmedOpen: refsIn(input.confirmOpen, c), confirmedReveal: refsIn(input.confirmReveal, c), takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
     };
     if (!writing.length && !archive.length) throw new Refused("There is nothing to promote.");
     // In this order: what a later row points at is there first.
@@ -492,6 +502,7 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     await workflowOps(plan);
     const hierarchies = await hierarchyOps(plan);
     await metricOps(plan);
+    await dashboardOps(plan, await cellIds(plan.target.workspaceId));
 
     // Preparing takes a moment: a change made meanwhile must not be written over.
     if ((await comparison(actor, { targetWorkspaceId: input.targetWorkspaceId, parts: input.parts })).view.token !== input.token) throw new Refused("Something changed in one of the two Workspaces since the preview. Look again.");

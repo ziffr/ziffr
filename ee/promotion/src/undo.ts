@@ -25,6 +25,7 @@ import { dropBase } from "./bases";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
 import { assertRanges } from "./breaking";
+import { dashboardUndone, keepSurfaces } from "./surfaces";
 import { held, partKey, write, type Journal, type Op, type RecordedPart } from "./write";
 
 /** How many Promotions into a Workspace can still be undone. */
@@ -94,7 +95,7 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
   });
 }
 
-const without = (row: Record<string, unknown> | null) => Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !PASSING.has(k)));
+export const without = (row: Record<string, unknown> | null) => Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !PASSING.has(k)));
 
 type Stored = { id: number; slug: string; period: Period; owner_id: string; total_opened_at: string | null; total_targets: unknown; workflow_id: number | null; offered_inputs: unknown };
 const STORED = "id, slug, period, owner_id, total_opened_at, total_targets, workflow_id, offered_inputs";
@@ -245,6 +246,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
   }
   await refuseRestores(actor, journal, metrics, skipped);
+  await keepSurfaces(actor, journal, skipped);
   // A cell of a removed number stays archived, as on its own page.
   const back = journal.filter((j) => j.table === "metrics" && j.op === "update" && j.before && "archived_at" in j.before && !j.before.archived_at);
   const gone = await cellsOfRemovedNumbers(ws, back.map((j) => Number(j.key.id)));
@@ -391,7 +393,11 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       if (skipped.has(key)) continue;
       // The next preview compares these as if they had not been promoted.
       if (record.source_workspace_id) await dropBase(record.source_workspace_id, ws, p.kind, p.lineage);
-      const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies"].includes(j.table));
+      const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies", "dashboards", "widgets"].includes(j.table));
+      if (p.kind === "dashboard" && entry) {
+        await dashboardUndone(actor, record.journal.filter((j) => j.part === key));
+        continue;
+      }
       if (p.action === "archived" || !entry || entry.op !== "update") continue;
       const id = entry.key.id as string;
       if (p.kind === "metric") {

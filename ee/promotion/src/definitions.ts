@@ -265,7 +265,7 @@ async function addWorkflows(c: Context, list: Row[]): Promise<void> {
 }
 
 /** The Metric ids a widget draws, also those only named inside its text shapes. */
-function widgetIds(row: Row): number[] {
+export function widgetIds(row: object & { settings?: unknown; metric_ids?: unknown }): number[] {
   const settings = (row.settings ?? {}) as WidgetSettings;
   const store = (settings.canvas?.document as { store?: Record<string, unknown> } | undefined)?.store ?? {};
   const written = Object.values(store).flatMap((s) => textMetricIds(s as Parameters<typeof textMetricIds>[0]));
