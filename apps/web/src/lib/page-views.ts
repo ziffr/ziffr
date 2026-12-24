@@ -10,13 +10,15 @@ export type PageViewSetting = { src: string; domain: string };
 const SCRIPT_FILE = /\/(script\.manual|pa-[A-Za-z0-9_-]+)\.js$/;
 const DOMAINS = /^[A-Za-z0-9.-]+(,[A-Za-z0-9.-]+)*$/;
 
-/** The setting from the environment, or null (nothing is added) when unset or not an https script that stays quiet by itself. */
-export function pageViewSetting(env: Record<string, string | undefined>, siteUrl: string): PageViewSetting | null {
+/** The setting from the environment, or null (nothing is added) when unset, not an https script that stays quiet by itself,
+ * or served from one of the Installation's own origins: such a request would carry Ziffr's cookies and the whole Referer. */
+export function pageViewSetting(env: Record<string, string | undefined>, siteUrl: string, adminOrigin?: string): PageViewSetting | null {
   const raw = env.ZIFFR_PAGE_VIEW_SCRIPT?.trim();
   if (!raw) return null;
   let url: URL;
   try { url = new URL(raw); } catch { return null; }
   if (url.protocol !== "https:" || url.username || url.password || !SCRIPT_FILE.test(url.pathname)) return null;
+  if ([siteUrl, adminOrigin].some((own) => own && URL.canParse(own) && new URL(own).origin === url.origin)) return null;
   const given = env.ZIFFR_PAGE_VIEW_DOMAIN?.trim();
   if (given) return DOMAINS.test(given) ? { src: url.href, domain: given } : null;
   try { return { src: url.href, domain: new URL(siteUrl).hostname }; } catch { return null; }
@@ -48,4 +50,20 @@ export function countedReferrer(referrer: string, origin: string): string {
   } catch {
     return "";
   }
+}
+
+let arrivedFrom: string | undefined;
+
+/** Gives the document another site's origin as referrer, or nothing: a script reads it by itself, and ours can hold a whole
+ * secret address. The original stays here, in the page, for the Back button. */
+export function hideReferrer(doc: { referrer: string }, origin: string): string {
+  arrivedFrom ??= doc.referrer;
+  const referrer = countedReferrer(arrivedFrom, origin);
+  Object.defineProperty(doc, "referrer", { configurable: true, get: () => referrer });
+  return referrer;
+}
+
+/** The referrer the browser gave, also once hideReferrer has blanked it. */
+export function openedFrom(doc: { referrer: string }): string {
+  return arrivedFrom ?? doc.referrer;
 }

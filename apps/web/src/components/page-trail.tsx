@@ -9,6 +9,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { openedFrom } from "@/lib/page-views";
 import { parentOf, trailFor, type Nav } from "@/lib/trail";
 
 type Names = { names: Record<string, string>; tell: (address: string, name: string) => void };
@@ -43,7 +44,7 @@ function BackButton({ className, nav }: { className?: string; nav?: Nav }) {
   const router = useRouter();
   const moved = useOpenedHere(path);
   const goBack = () => {
-    const sameSite = typeof document !== "undefined" && document.referrer.startsWith(window.location.origin);
+    const sameSite = typeof document !== "undefined" && openedFrom(document).startsWith(window.location.origin);
     if (moved.current || sameSite) router.back();
     else router.push(parentOf(path, nav));
   };

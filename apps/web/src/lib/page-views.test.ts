@@ -2,7 +2,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { countedAddress, countedReferrer, pageViewSetting, uncounted } from "./page-views";
+import { countedAddress, countedReferrer, hideReferrer, openedFrom, pageViewSetting, uncounted } from "./page-views";
 
 const SITE = "https://ziffr.example.com";
 const set = (script?: string, domain?: string) => pageViewSetting({ ZIFFR_PAGE_VIEW_SCRIPT: script, ZIFFR_PAGE_VIEW_DOMAIN: domain }, SITE);
@@ -21,6 +21,22 @@ describe("pageViewSetting", () => {
       expect(set(bad)).toBeNull();
     }
     expect(set("https://p.example/js/script.manual.js", "a b")).toBeNull();
+  });
+  it("refuses a script on the Installation's own origin or the Admin Address", () => {
+    expect(set(`${SITE}/js/script.manual.js`, "a.example")).toBeNull();
+    const env = { ZIFFR_PAGE_VIEW_SCRIPT: "https://admin.example.com/js/script.manual.js" };
+    expect(pageViewSetting(env, SITE, "https://admin.example.com")).toBeNull();
+    expect(pageViewSetting(env, SITE)).not.toBeNull();
+  });
+});
+
+describe("the referrer", () => {
+  it("is blanked for the script and kept for the Back button", () => {
+    const doc = { referrer: `${SITE}/metrics` };
+    expect(openedFrom(doc)).toBe(`${SITE}/metrics`);
+    expect(hideReferrer(doc, SITE)).toBe("");
+    expect(doc.referrer).toBe("");
+    expect(openedFrom(doc)).toBe(`${SITE}/metrics`);
   });
 });
 

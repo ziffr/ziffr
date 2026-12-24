@@ -78,7 +78,7 @@ import { appearanceFor, appearanceForPerson } from "@/lib/appearance";
 import type { Appearance } from "@ziffr/core/appearance";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
-import { installationHref, requestSide } from "@ziffr/core/admin-address";
+import { adminAddress, installationHref, requestSide } from "@ziffr/core/admin-address";
 import { environmentName } from "@/lib/environment-name";
 import { PageViews } from "@/components/page-views";
 import { pageViewSetting } from "@/lib/page-views";
@@ -328,7 +328,8 @@ async function StartPage({ person, children }: { person: { id: string; email?: s
 
 // Off unless the Installation sets it. The shell of a View Link and of a Recipient's page has none, nor does the Admin Address.
 async function PageViewScript() {
-  const setting = (await atAdminAddress()) ? null : pageViewSetting(process.env, SITE_URL);
+  const admin = adminAddress();
+  const setting = (await atAdminAddress()) ? null : pageViewSetting(process.env, SITE_URL, admin.state === "on" ? admin.origin : undefined);
   return setting ? <PageViews {...setting} /> : null;
 }
 
