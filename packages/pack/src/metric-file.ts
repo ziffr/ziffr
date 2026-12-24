@@ -87,7 +87,7 @@ export const METRIC_FILE_SCHEMA: Schema = {
     unitPosition: { enum: ["before", "after"], description: "Which side of the number the unit stands on; left out, after." },
     valueFormat: { enum: ["number", "currency", "percent"], description: "What kind of number it counts; left out, number." },
     decimals: { type: "integer", minimum: 0, maximum: 6 },
-    submissionRule: { enum: ["reject", "overwrite", "add", "keep_both"], description: "What a second value for the same period does; left out, overwrite." },
+    submissionRule: { enum: ["reject", "overwrite", "add", "keep_both", "average", "min", "max"], description: "How a period's value is made from several values: reject keeps the first, overwrite and keep_both the last, add sums, average, min and max take all of them; left out, overwrite." },
     targetMin: bound("lower end"),
     targetMax: bound("upper end"),
     attainmentMethod: { enum: [...ATTAINMENT_METHODS], description: "How its Attainment is computed; left out, the Workspace's way." },

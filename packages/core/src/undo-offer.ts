@@ -8,6 +8,7 @@ import type { Actor } from "./actor";
 import { db } from "./db";
 import { formatValue } from "./format";
 import { latestForecast } from "./forecast-values";
+import { combinesValues } from "./metric-choices";
 import { JANUARY, periodLabel, type YearStart } from "./periods";
 import { openRows } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -110,7 +111,7 @@ async function offerFor(ws: string, person: string, metric: Metric, period: stri
 
   const [opened] = await openRows("observations", ws, [latest]);
   if (typeof opened?.value !== "number") return null;
-  return { recording: Number(r.id), value: r.op === "add" ? null : opened.value, until: new Date(until).toISOString(), recordedAt: new Date(String(r.created_at)).toISOString() };
+  return { recording: Number(r.id), value: r.op === "add" || combinesValues(metric) ? null : opened.value, until: new Date(until).toISOString(), recordedAt: new Date(String(r.created_at)).toISOString() };
 }
 
 /** What the actor may undo of a Metric now, for one `period` or for all (see {@link undoOfferList}). */

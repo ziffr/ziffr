@@ -75,7 +75,7 @@ A **Correction** is a new value for a period, proposed in a Thread. Ben finds th
 
 **Accept** puts the new value in place, keeps the old one as a **Superseded Value**, marks the Correction **Corrected** and sends the value through the Metric's Workflow again (a Locked period opens for Approval again). **Decline** leaves the value as it was and marks it declined. The proposer hears what was decided, the Audit Log records it, and each Correction is decided once. To say what is behind a new value, use **Add a note**.
 
-A late value for a locked period on a Metric that adds up or keeps all values shows as "Late value:" with "to add" or "to keep beside the others". Accepting replaces nothing: it is marked **Added** or **Kept**. See [Locks and corrections on a Metric](11-adding-values.md#locks-and-corrections-on-a-metric).
+A late value for a locked period on a Metric that adds up, keeps all values or uses Average, Min or Max shows as "Late value:" with "to add", "to keep beside the others" or "to count as one more value". Accepting replaces nothing: it is marked **Added**, **Kept** or **Counted**. See [Locks and corrections on a Metric](11-adding-values.md#locks-and-corrections-on-a-metric).
 
 ## Approving a value
 
