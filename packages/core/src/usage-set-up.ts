@@ -183,6 +183,7 @@ async function operationsSetUp(admin: SetUpActor, opts: Parameters<typeof setUpO
   const there = await liveOperations(admin.personId);
   if (there) {
     if (!(await roleIn(admin.personId, there.workspace_id))) throw new Refused("Ziffr operations is already set up in another Installation Admin's Workspace. Ask them to invite you.");
+    if (await personBlockedIn(admin.personId, there.workspace_id)) throw new Refused("That person is blocked in this Organisation.");
     const { data: w } = await db().from("workspaces").select("name").eq("id", there.workspace_id).maybeSingle();
     await opts.onWorkspace?.({ id: there.workspace_id, name: String(w?.name ?? ""), created: false, setUp: true });
     return { workspaceId: there.workspace_id, dashboardId: there.set_up_by === admin.personId ? there.dashboard_id : null };
