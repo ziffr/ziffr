@@ -854,6 +854,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `keptIdOf` (kept-messages.ts): which of a person's Kept Messages holds a message's words; nothing a program asks for
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
+- `changeMetricTagsReporting` (tags.ts): changeMetricTags with what the call really added and removed, for the Undo of a bulk change
 - `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's

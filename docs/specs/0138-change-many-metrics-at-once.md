@@ -37,7 +37,7 @@ values, ask for a note, make a Spreadsheet Link and delete. Everything else is o
 | Tags | add, remove | as on the Metric page | |
 | Visibility in lists | hide, show | as on the Metric page | |
 | History | Retention | as on the Metric page | an Aggregation that cannot be condensed |
-| Archive | archive, restore | as on the Metric page | something still uses it |
+| Archive | archive, restore | as on the Metric page | |
 
 **Delete…** stays as it is. **Not in bulk:** name, other names, description, Calculation Note, formula, Total parts, Target Series
 and Projections. They differ from Metric to Metric; a file (spec 0115) is the way to bring many.
@@ -62,7 +62,7 @@ message.
 ### Undo and Redo
 The message after Apply stays until it is closed or replaced, with **Undo**; ⌘Z or Ctrl+Z does the same. After Undo it offers
 **Redo** (⇧⌘Z or Ctrl+Y). There is one step: the next batch, leaving the Metrics list or reloading the page ends it, and there is
-no list of earlier batches. Undo puts back, per Metric, what the batch changed, if it is unchanged since; the others are listed. It
+no list of earlier batches. It is also gone after 24 hours. Undo puts back, per Metric, what the batch changed, if it is unchanged since; the others are listed. It
 never sends a message and never takes back one already sent. Values are never touched, and a frequency is not undone once values
 exist in the new one. Undo and Redo check each Metric again, like any change.
 

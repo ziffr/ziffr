@@ -3,8 +3,8 @@
 // redone once. Security: the actor comes first; ids and input are untrusted and checked here; a Metric the actor does not see
 // is answered without its name, the same as a missing one; each change goes through the single core operation, which decides
 // again who may; a Guest, a program's key and the demo are refused.
-// The Undo record is sealed but not in the re-encryption registry: it lives only until the next batch, and after a key is
-// destroyed it reads as "nothing to undo".
+// The Undo record is sealed but never re-sealed: it lives until the next batch and at most 24 hours, and the Workspace Key
+// job deletes one that is older or sealed under another key version (workspace-key-job.ts).
 import { randomInt } from "node:crypto";
 import { visibleMetricIds } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
@@ -15,7 +15,7 @@ import { refuseInDemo } from "./demo";
 import { CHANGE_KINDS, type ChangeKind, type ChangeKindName, type ChangePlan } from "./metric-bulk-kinds";
 import { ServerFault } from "./server-fault";
 import type { Metric } from "./types";
-import { workspaceCipher } from "./workspace-keys";
+import { METRIC_BATCH_KEPT_MS, workspaceCipher } from "./workspace-keys";
 import { LimitReached } from "./workspace-limits";
 import { getOrdinaryMetrics } from "./workspace-data";
 
@@ -41,7 +41,7 @@ type Stored = { kind: ChangeKindName; items: { id: number; record: unknown }[] }
 
 function assertMayBulk(actor: Actor): void {
   refuseInDemo(actor);
-  if (actor.key || actor.role === "guest") throw new Forbidden("Guests and keys do not change many Metrics at once.");
+  if (actor.key || actor.viaKey || actor.role === "guest") throw new Forbidden("Guests and keys do not change many Metrics at once.");
 }
 
 function kindOf(name: unknown): AnyKind {
@@ -63,9 +63,12 @@ async function seen(actor: Actor, ids: number[]): Promise<Map<number, Metric>> {
   return new Map(metrics.filter((m) => wanted.has(m.id) && visible.has(m.id)).map((m) => [m.id, m]));
 }
 
+/** A refusal the core words itself: nothing was changed. */
+const expected = (e: unknown): e is Error => e instanceof Refused || e instanceof Forbidden || e instanceof RestoreRefused || e instanceof LimitReached;
+
 /** Why one Metric failed, in words for the person; anything unexpected is logged without names. */
 function why(e: unknown): string {
-  if (e instanceof Refused || e instanceof Forbidden || e instanceof RestoreRefused || e instanceof LimitReached) return e.message || NOT_YOURS;
+  if (expected(e)) return e.message || NOT_YOURS;
   console.error(`Bulk change: one Metric failed (${(e as Error)?.name ?? "error"})`);
   return "It could not be changed. Try it on the Metric's page.";
 }
@@ -108,7 +111,7 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
   const skipped: BulkSkipped[] = [];
   let already = 0;
   // The person's earlier batch ends here, also when this one changes nothing.
-  await forget(actor);
+  await start(actor, batch, stored);
   await auditedInBatch(batch, async () => {
     for (const id of wanted) {
       const m = metrics.get(id);
@@ -118,15 +121,37 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
         if (plan.outcome === "cannot") { skipped.push({ id, name: m.name, reason: plan.reason }); continue; }
         const record = plan.outcome === "change" ? await k.apply(actor, context, m, parsed) : null;
         if (record === null) already += 1;
-        else stored.items.push({ id, record });
+        else {
+          stored.items.push({ id, record });
+          // Saved as it goes, so an Apply that is cut off keeps its Undo.
+          await keep(actor, batch, "applied", stored);
+        }
       } catch (e) {
-        skipped.push({ id, name: m.name, reason: why(e) });
+        const record = expected(e) ? null : await reallyChanged(actor, k, context, m, parsed);
+        if (record === null) skipped.push({ id, name: m.name, reason: why(e) });
+        else {
+          stored.items.push({ id, record });
+          await keep(actor, batch, "applied", stored);
+        }
       }
     }
   });
-  if (!stored.items.length) return { batch: null, changed: 0, already, skipped };
-  await keep(actor, batch, "applied", stored);
+  if (!stored.items.length) {
+    await forget(actor, batch);
+    return { batch: null, changed: 0, already, skipped };
+  }
   return { batch, changed: stored.items.length, already, skipped };
+}
+
+/** What a failed step changed all the same, read from the Metric again; null when nothing, or when that fails too. */
+async function reallyChanged(actor: Actor, k: AnyKind, context: unknown, before: Metric, input: unknown): Promise<unknown> {
+  try {
+    const now = (await seen(actor, [before.id])).get(before.id);
+    return now ? await k.found(actor, context, before, now, input) : null;
+  } catch (e) {
+    why(e);
+    return null;
+  }
 }
 
 /** Puts back what the batch changed, per Metric if it is unchanged since. Once, and only for the person's last batch. */
@@ -142,7 +167,8 @@ async function replay(actor: Actor, batch: unknown, direction: "undo" | "redo"):
   const [from, to] = direction === "undo" ? (["applied", "undone"] as const) : (["undone", "redone"] as const);
   // Taken in one step, so two presses at once never both run.
   const { data, error } = await db().from("metric_change_batches").update({ state: to })
-    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("batch", batch as number).eq("state", from).select("record");
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("batch", batch as number).eq("state", from)
+    .gte("created_at", new Date(Date.now() - METRIC_BATCH_KEPT_MS).toISOString()).select("record");
   if (error) throw new ServerFault("The last change could not be read.");
   if (!data?.length) throw new Refused(gone);
   const number = batch as number;
@@ -174,16 +200,28 @@ async function replay(actor: Actor, batch: unknown, direction: "undo" | "redo"):
 
 const place = (batch: number) => ({ table: "metric_change_batches", column: "record", row: batch });
 
+async function sealed(actor: Actor, batch: number, stored: Stored): Promise<string> {
+  return (await workspaceCipher(actor.workspaceId)).seal(place(batch), JSON.stringify(stored));
+}
+
+/** Takes the person's one row for this batch, ending their earlier one. */
+async function start(actor: Actor, batch: number, stored: Stored): Promise<void> {
+  const { error } = await db().from("metric_change_batches").upsert(
+    { workspace_id: actor.workspaceId, person_id: actor.personId, batch, state: "applied", record: await sealed(actor, batch, stored), created_at: new Date().toISOString() },
+    { onConflict: "workspace_id,person_id" },
+  );
+  if (error) throw new ServerFault("The change could not be started.");
+}
+
+/** Writes what the batch has changed. Only its own row in that state: a newer batch of the person is never overwritten. */
 async function keep(actor: Actor, batch: number, state: "applied" | "undone", stored: Stored): Promise<void> {
-  const cipher = await workspaceCipher(actor.workspaceId);
-  const record = cipher.seal(place(batch), JSON.stringify(stored));
-  const { error } = await db().from("metric_change_batches")
-    .upsert({ workspace_id: actor.workspaceId, person_id: actor.personId, batch, state, record }, { onConflict: "workspace_id,person_id" });
+  const { error } = await db().from("metric_change_batches").update({ record: await sealed(actor, batch, stored) })
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("batch", batch).eq("state", state);
   // The change is made; only Undo is lost.
   if (error) console.error(`Bulk change: could not keep the batch for Undo (${error.code})`);
 }
 
-async function forget(actor: Actor): Promise<void> {
-  const { error } = await db().from("metric_change_batches").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
-  if (error) throw new ServerFault("The change could not be started.");
+async function forget(actor: Actor, batch: number): Promise<void> {
+  const { error } = await db().from("metric_change_batches").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("batch", batch);
+  if (error) console.error(`Bulk change: could not clear an empty batch (${error.code})`);
 }

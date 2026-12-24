@@ -1,16 +1,25 @@
 // Changing many Metrics at once (spec 0138) against the real database: outcomes per Metric, partial success, Undo and Redo,
 // the batch number in the Audit Log, and what a person who does not see or may not change a Metric learns.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "./actor";
+import * as archived from "./archived-metrics";
 import { restoreMetric } from "./archived-metrics";
 import { db } from "./db";
 import { applyChange, describeSelection, METRIC_BULK_MAX, previewChange, redoChange, undoChange } from "./metric-bulk";
 import { metricTagNames } from "./tag-sight";
-import { addMetricTags, removeMetricTags } from "./tags";
+import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./tags";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
+import { reencryptionJob } from "./workspace-key-job";
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+const saved = process.env.ZIFFR_SECRETS_KEY;
+beforeEach(() => { process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 71).toString("base64"); });
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const c of cleanups.splice(0)) await c();
+  if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY;
+  else process.env.ZIFFR_SECRETS_KEY = saved;
+});
 
 async function team() {
   const w = await workspace();
@@ -87,6 +96,62 @@ describe("changing many Metrics at once", () => {
     expect(back).toMatchObject({ changed: 1, already: 1 });
     // The next batch ends the one before.
     await expect(undoChange(t.as, done.batch)).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("refuses a key's actor, skips a restored Metric changed since, and forgets after a day", async () => {
+    const t = await team();
+    const a = id(t.a);
+    await expect(applyChange({ ...t.as, viaKey: true }, "archive", [a], null)).rejects.toBeInstanceOf(Forbidden);
+    await applyChange(t.as, "archive", [a], null);
+    const back = await applyChange(t.as, "restore", [a], null);
+    await addMetricTags(t.as, a, ["Later"]);
+    expect(await undoChange(t.as, back.batch)).toMatchObject({ changed: 0 });
+    expect(await t.archived(a)).toBe(false);
+    const done = await applyChange(t.as, "archive", [a], null);
+    await db().from("metric_change_batches").update({ created_at: new Date(Date.now() - 2 * 86_400_000).toISOString() }).eq("workspace_id", t.w.id);
+    await expect(undoChange(t.as, done.batch)).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("reports only the Tags a call really put on or took off", async () => {
+    const t = await team();
+    const a = id(t.a);
+    await addMetricTags(t.as, a, ["Sales"]);
+    expect(await changeMetricTagsReporting(t.as, a, "add", ["sales", "New"])).toMatchObject({ added: ["New"], removed: [] });
+    expect(await changeMetricTagsReporting(t.as, a, "remove", ["new", "Absent"])).toMatchObject({ added: [], removed: ["New"] });
+  });
+
+  it("keeps Undo for a change whose step failed afterwards, and never writes over a newer batch", async () => {
+    const t = await team();
+    const [a, b] = [id(t.a), id(t.b)];
+    const archive = archived.archiveMetric;
+    vi.spyOn(archived, "archiveMetric").mockImplementationOnce(async (...args) => { await archive(...args); throw new Error("boom"); });
+    const done = await applyChange(t.as, "archive", [a], null);
+    expect(done).toMatchObject({ changed: 1, skipped: [] });
+    const restore = archived.restoreMetric;
+    let newer: number | null = null;
+    vi.spyOn(archived, "restoreMetric").mockImplementationOnce(async (...args) => {
+      newer = (await applyChange(t.as, "archive", [b], null)).batch;
+      return restore(...args);
+    });
+    expect(await undoChange(t.as, done.batch)).toMatchObject({ changed: 1 });
+    expect(await undoChange(t.as, newer)).toMatchObject({ changed: 1 });
+  });
+
+  it("is dropped by the Workspace Key job when not under the current key, or older than a day", async () => {
+    const t = await team();
+    const a = id(t.a);
+    const rows = async () => (await db().from("metric_change_batches").select("batch").eq("workspace_id", t.w.id)).data!.length;
+    const job = () => reencryptionJob({ only: [t.w.id] });
+    await applyChange(t.as, "archive", [a], null);
+    await job();
+    expect(await rows()).toBe(1);
+    await db().from("metric_change_batches").update({ record: "plain" }).eq("workspace_id", t.w.id);
+    await job();
+    expect(await rows()).toBe(0);
+    await applyChange(t.as, "restore", [a], null);
+    await db().from("metric_change_batches").update({ created_at: new Date(Date.now() - 2 * 86_400_000).toISOString() }).eq("workspace_id", t.w.id);
+    await job();
+    expect(await rows()).toBe(0);
   });
 
   it("skips what the person may not change, and refuses Guests, others' batches and bad input", async () => {
