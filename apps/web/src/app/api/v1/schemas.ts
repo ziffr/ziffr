@@ -718,7 +718,6 @@ export const ChangeWorkspace = z.strictObject({
     change: z.array(z.strictObject({ id: z.string().max(64), ...announcementFields })).max(10).optional().describe("Each replaces the whole Announcement; `active` left out stays."),
     remove: z.array(z.string().max(64)).max(10).optional().describe("Ids to delete."),
   }).optional(),
-  ask_ziffr: z.strictObject({ enabled: onOff, changes_from_chat: onOff, memory: z.string().max(20).optional(), quality: z.string().max(20).optional(), questions_per_person_per_day: z.number().int().optional(), questions_per_day: z.number().int().optional() }).optional().describe("Never the key itself, which is added in the app."),
   accepts_offers: onOff.describe("Owner only."),
   domain_joining: onOff.describe("Lets people with the key creator's own verified email domain ask to join. Owner only."),
   add_without_asking: onOff.describe("Owner only."),

@@ -310,7 +310,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "patch", path: "/workspace", scope: "workspace:write", body: S.ChangeWorkspace, idempotent: true, ok: { status: 200, name: "Workspace", schema: S.ApiWorkspace },
     summary: "Change the workspace's settings",
-    description: "Changes what the Workspace settings screens change, as the key's creator, who must be an Owner or Admin at the time of the call; some settings need an Owner. Send only what changes. Every value is checked as on the screens and all before the first is saved, so a refused call changes nothing. The Audit Log names the key. Not here: \"Assistants act after a yes\", the Ask Ziffr key itself, deleting the Workspace, and applying a Retention to existing Metrics.",
+    description: "Changes what the Workspace settings screens change, as the key's creator, who must be an Owner or Admin at the time of the call; some settings need an Owner. Send only what changes. Every value is checked as on the screens and all before the first is saved, so a refused call changes nothing. The Audit Log names the key. Not here: \"Assistants act after a yes\", anything about Ask Ziffr, deleting the Workspace, and applying a Retention to existing Metrics.",
     errors: [
       { status: 403, description: "The key's creator is not an Owner or Admin, or a setting needs an Owner." },
       { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running." },

@@ -69,6 +69,20 @@ describe("changeWorkspaceSettingsWithKey", () => {
     expect(await rows()).toHaveLength(9);
   });
 
+  it("writes nothing when the Announcements would not fit, or one is named twice", async () => {
+    const { w, owner, key } = await setup();
+    const actor = await key(owner, "owner");
+    const note = (text: string) => ({ text, active: true });
+    await changeWorkspaceSettingsWithKey(actor, { announcements: { add: Array.from({ length: 10 }, (_, i) => note(`Note ${i}`)) } });
+    const list = async () => (await workspaceSettings(w.actor(owner, "owner"))).admin_settings!.announcements as { id: string }[];
+    const [first, second] = await list();
+    await expect(changeWorkspaceSettingsWithKey(actor, { announcements: { remove: [first!.id], add: [note("A"), note("B")] } })).rejects.toThrow("At most 10");
+    await expect(changeWorkspaceSettingsWithKey(actor, { announcements: { remove: [second!.id, second!.id] } })).rejects.toThrow("only once");
+    expect(await list()).toHaveLength(10);
+    await changeWorkspaceSettingsWithKey(actor, { announcements: { change: [{ id: first!.id, text: "Off now", active: false }], add: [note("A")] } });
+    expect(await list()).toHaveLength(11);
+  });
+
   it("gives Members and Guests no such key, and takes it from a demoted creator", async () => {
     const { w, owner, admin, key } = await setup();
     for (const role of ["member", "guest"] as const) await expect(key(await w.person(role), role)).rejects.toThrow();

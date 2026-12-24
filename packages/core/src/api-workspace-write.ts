@@ -1,12 +1,10 @@
 // Changing a Workspace's settings with an Access Key (GLOSSARY: Access Key, Workspace; issue #3710): the settings of
 // the Workspace settings screens, several at once. Every value and every role is checked by the same core setter the
 // app's screens call; here is only who may use a key for it, the fields' names, and "all or nothing".
-import { setAcceptsOffers } from "./accepts-offers";
+import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
+import { WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { setWorkspaceAppLook } from "./app-look-choice";
-import { setAskMemory, setAskQuality } from "./ask-dialog";
-import { setAskCaps } from "./ask-usage";
-import { workspaceSettings } from "./api-workspace";
 import { announcementState, keepingSwitch, workspaceAnnouncementFields, WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
 import { auditedAsKey } from "./audit-log";
 import { refuseInDemo } from "./demo";
@@ -14,7 +12,6 @@ import { setYearStart } from "./fiscal-year";
 import { setHoldWhatGoesOut, setTesters } from "./held-sending-settings";
 import { setJoinDomain } from "./invitations";
 import { setWorkspaceSettableLimit } from "./limits";
-import { setChatWrites, setModelKeyEnabled } from "./model-key";
 import { setAddWithoutAsking } from "./organisation-auto-approval";
 import { setPersonalWebhooksAllowed } from "./personal-webhooks";
 import { verifiedSignInAddress } from "./practice";
@@ -57,7 +54,6 @@ export type WorkspaceSettingsChange = {
   default_retention?: unknown;
   limits?: Record<string, unknown>;
   announcements?: { add?: AnnouncementChange[]; change?: (AnnouncementChange & { id: string })[]; remove?: string[] };
-  ask_ziffr?: { enabled?: boolean; changes_from_chat?: boolean; memory?: string; quality?: string; questions_per_person_per_day?: number; questions_per_day?: number };
   accepts_offers?: boolean;
   domain_joining?: boolean;
   add_without_asking?: boolean;
@@ -89,6 +85,35 @@ async function countAnnouncements(actor: Actor, add: AnnouncementChange[], chang
   if (add.length && all.length > WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX) throw new Refused(`A Workspace can keep at most ${WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX} Announcements. Delete some that are over first.`);
   // Those switched off or ended first, so the number on only grows towards the final, allowed one.
   return changed.sort((a, b) => Number(a.on) - Number(b.on)).map((c) => c.change);
+}
+
+/** The Announcement changes in an order the database accepts, refused before anything is written where it would not: an
+ * id named twice, or more Announcements on, or kept, than a Workspace may have. Those switched off come first, so no
+ * step in between is over the limit. */
+async function announcementChanges(actor: Actor, input: WorkspaceSettingsChange["announcements"]) {
+  const { add = [], change = [], remove = [] } = input ?? {};
+  if (!add.length && !change.length && !remove.length) return { add, change, remove };
+  const ids = [...remove, ...change.map((c) => c.id)].map((id) => id.toLowerCase());
+  if (new Set(ids).size !== ids.length) throw new Refused("Name each Announcement only once in remove and change.");
+  const kept = await workspaceAnnouncements(actor);
+  if (ids.some((id) => !kept.some((k) => k.id === id))) throw new Forbidden("That Announcement does not exist.");
+  const over = (end: unknown) => typeof end === "string" && Date.parse(end) <= Date.now();
+  const changed = new Map(change.map((c) => [c.id.toLowerCase(), c]));
+  const stays = kept.filter((k) => !remove.some((id) => id.toLowerCase() === k.id));
+  if (add.length && stays.length + add.length > WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX) {
+    throw new Refused(`A Workspace can keep at most ${WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX} Announcements. Delete some that are over first.`);
+  }
+  // A change replaces the whole Announcement (an end left out is no end), but keeps the switch when it says nothing.
+  const on = [
+    ...stays.map((k) => { const c = changed.get(k.id); return c ? (c.active ?? k.active) !== false && !over(c.ends_at) : k.active && k.state !== "ended"; }),
+    ...add.map((a) => a.active !== false && !over(a.ends_at)),
+  ].filter(Boolean).length;
+  const switchesOn = add.length > 0 || change.length > 0;
+  if (switchesOn && on > WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX) {
+    throw new Refused(`At most ${WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX} Announcements can be on at once. Switch one off or delete one first.`);
+  }
+  const off = (c: AnnouncementChange) => c.active === false || over(c.ends_at);
+  return { add, change: [...change].sort((a, b) => Number(off(b)) - Number(off(a))), remove };
 }
 
 /** The setter calls a change stands for, in the order they are written: Announcements first, because the database may still
@@ -138,6 +163,8 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<S
   on("personal_webhooks_allowed", setPersonalWebhooksAllowed);
   on("default_retention", setDefaultRetention);
   for (const [key, value] of Object.entries(input.limits ?? {})) steps.push((as) => setWorkspaceSettableLimit(as, key, value));
+  // The screen's own gate: the core setter does not know whether Offers exist on this Installation yet.
+  if (input.accepts_offers === true && !(await offersAreOn())) throw new Refused("Offers are not available yet.");
   on("accepts_offers", setAcceptsOffers);
   if (input.domain_joining !== undefined) {
     // The domain is the creator's own verified one, as on the screen: a call can never name a domain.
@@ -147,22 +174,6 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<S
   on("add_without_asking", setAddWithoutAsking);
   on("testers", setTesters);
   on("holds_what_goes_out", (as, v) => setHoldWhatGoesOut(as, v, { confirmed: input.confirm_sending === true }));
-
-  const ask = input.ask_ziffr;
-  if (ask && Object.keys(ask).length) {
-    const now = (await workspaceSettings(actor)).admin_settings?.ask_ziffr;
-    if (!now) throw new Refused("There is no key yet. Add one first, in the app.");
-    if (ask.enabled === false && ask.changes_from_chat === true) throw new Refused("Switch Ask Ziffr on first.");
-    if (ask.enabled !== undefined) steps.push((as) => setModelKeyEnabled(as, ask.enabled!));
-    // Switching both on at once: the first step's check covers this one, which would otherwise see Ask Ziffr still off.
-    if (ask.changes_from_chat !== undefined) steps.push(async (as) => { if (!(as.checkOnly && ask.enabled === true)) await setChatWrites(as, ask.changes_from_chat!); });
-    if (ask.memory !== undefined) steps.push((as) => setAskMemory(as, ask.memory as Parameters<typeof setAskMemory>[1]));
-    if (ask.quality !== undefined) steps.push((as) => setAskQuality(as, ask.quality as Parameters<typeof setAskQuality>[1]));
-    if (ask.questions_per_person_per_day !== undefined || ask.questions_per_day !== undefined) {
-      const caps = { person: ask.questions_per_person_per_day ?? now.questions_per_person_per_day, workspace: ask.questions_per_day ?? now.questions_per_day };
-      steps.push((as) => setAskCaps(as, caps));
-    }
-  }
   return steps;
 }
 

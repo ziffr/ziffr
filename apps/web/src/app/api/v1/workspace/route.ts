@@ -27,6 +27,11 @@ export const GET = keyRoute("metrics:read", async (actor) => json(await describe
 /** Changes settings of the key's Workspace, several at once and all or nothing; answers the Workspace as GET does.
  * 403 when the creator's role may not, 422 in the core's words, 409 for a reused Idempotency-Key. */
 export const PATCH = keyRoute("workspace:write", async (actor, req) => {
+  // Asked again before an Idempotency-Key is looked at: a repeat must not answer for a creator who is no longer allowed.
+  if (actor.role !== "owner" && actor.role !== "admin") {
+    const no = errorBody("forbidden", "Only Owners and Admins change the Workspace's settings.");
+    return json(no.body, no.status);
+  }
   const idem = idempotencyKey(req);
   const input = ChangeWorkspace.parse(await jsonBody(req));
   const answer = async (): Promise<StoredAnswer> => {
@@ -41,5 +46,6 @@ export const PATCH = keyRoute("workspace:write", async (actor, req) => {
     return { status: 200, body: await describe(actor) };
   };
   const result = idem === null ? await answer() : await once(actor, idem, { workspace: input }, answer, { items: 1 });
-  return idempotentAnswer(result, "change", null);
+  // A repeat answers the Workspace as the creator sees it now, not as it was stored: their role may have changed since.
+  return idempotentAnswer("replayed" in result && result.status === 200 ? { ...result, body: await describe(actor) } : result, "change", null);
 });

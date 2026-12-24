@@ -449,7 +449,6 @@ export type WorkspaceChange = Partial<{
   spreadsheet_links_on: boolean; personal_webhooks_allowed: boolean; default_retention: { keep_months: number; then: "condense" | "delete"; into?: "week" | "month" | "quarter" | "year" } | null;
   limits: Record<string, number | null>;
   announcements: { add?: WorkspaceAnnouncement[]; change?: (WorkspaceAnnouncement & { id: string })[]; remove?: string[] };
-  ask_ziffr: { enabled?: boolean; changes_from_chat?: boolean; memory?: string; quality?: string; questions_per_person_per_day?: number; questions_per_day?: number };
   accepts_offers: boolean; domain_joining: boolean; add_without_asking: boolean;
 }>;
 

@@ -92,7 +92,7 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
           <SheetDescription>{card.name} can then work there too, as far as you allow.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 p-4 pt-0">
-          <RadioGroup value={id} onValueChange={(v) => { const w = choices.find((c) => c.id === String(v)); setId(String(v)); if (w) setScopes((s) => s.filter((x) => (w.canCreate || !CREATING_SCOPES.includes(x)) && (w.canInvite || x !== "people:invite"))); }} aria-label="Workspace" className="gap-1">
+          <RadioGroup value={id} onValueChange={(v) => { const w = choices.find((c) => c.id === String(v)); setId(String(v)); if (w) setScopes((s) => s.filter((x) => (w.canCreate || !CREATING_SCOPES.includes(x)) && (w.canInvite || (x !== "people:invite" && x !== "workspace:write")))); }} aria-label="Workspace" className="gap-1">
             {choices.map((w) => (
               <label key={w.id} className="flex min-h-11 items-center gap-2 text-sm">
                 <RadioGroupItem value={w.id} />
