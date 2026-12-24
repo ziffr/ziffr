@@ -13,6 +13,7 @@ import { closedForOutsiders } from "./derived-offered";
 import { cellsAmong } from "./hierarchy-access";
 import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
 import { ChangedHands, handOverMetric } from "./metric-owner";
+import { FIRST_PROMPTS_PER_PERSON_PER_DAY } from "./api-metrics";
 import { addSubmitters, claimFirstPrompt, mayEditMetric, metricEffects, notAnEditor, ONLY_OWNER_ADDS_UNSEEN, removeSubmitters, type MetricEffects } from "./metrics";
 import { share, shareRoleOf, shareWithGroup } from "./sharing";
 import type { Metric, ShareRole } from "./types";
@@ -148,7 +149,7 @@ function perRecipient(notices: Notice[]): Map<string, Notice[]> {
 
 // Submitters
 
-type SubmitterInput = { mode: "add" | "remove"; person: string; askNow: boolean };
+type SubmitterInput = { mode: "add" | "remove"; person: string; askNow: boolean; /** A key's call: its first asks keep the programs' daily limit. */ program?: boolean };
 type SubmitterContext = {
   people: Map<string, BulkPerson>;
   /** Who submits each chosen Metric, stand-ins not counted, each with the id of their Token. */
@@ -164,6 +165,10 @@ type SubmitterContext = {
   run?: AskingRun | null;
   /** "Ask them now" was wanted where Ziffr sends no combined Prompts, so nobody was asked. */
   noCombined?: boolean;
+  /** A program's one first ask of this batch was granted: its Metrics travel in one message to one person. */
+  claimed?: boolean;
+  /** Metrics a program's ask left out because of the daily limit. */
+  held: number;
 };
 /** `token` is the Token an add inserted: Undo takes away only that one. */
 type SubmitterRecord = { mode: "add" | "remove"; person: string; token?: number };
@@ -181,23 +186,30 @@ async function submitterContext(actor: Actor, metrics: Metric[]): Promise<Submit
   const has = new Map<number, Map<string, number>>();
   for (const t of tokens?.data ?? []) has.set(t.metric_id as number, (has.get(t.metric_id as number) ?? new Map<string, number>()).set(t.submitter_id as string, t.id as number));
   const sees = await visibilityOfMany(ws, all, undefined, { standIns: true });
-  return { people: found, has, added: new Map(), notSent: [], below: 0, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
+  return { people: found, has, added: new Map(), notSent: [], below: 0, held: 0, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
 }
 
 /** Adds through the single operation. With "Ask them now" the Prompt is only collected, and sent by `finish`. */
-async function add(actor: Actor, context: SubmitterContext, m: Metric, person: string, askNow: boolean): Promise<boolean> {
+async function add(actor: Actor, context: SubmitterContext, m: Metric, person: string, askNow: boolean, program = false): Promise<boolean> {
   const effects: MetricEffects = {
     ...metricEffects,
     inserted: (tokens) => { for (const t of tokens) context.added.set(m.id, t.id); },
     promptSubmitter: async (metricId, submitterId, by) => {
       if (!askNow) return false;
+      // As for one Metric by key: the creator adding themself without a Workflow is sent nothing.
+      if (program && submitterId === actor.personId && (m as Metric & { workflow_id?: number | null }).workflow_id == null) return false;
       try {
         context.run ??= startAsking(actor.workspaceId, await workspaceToday(actor.workspaceId));
         if (!context.run) {
           context.noCombined = true;
           return false;
         }
-        if (!(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
+        // A program's combined message counts once towards the person's daily limit of first asks.
+        if (!program && !(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
+        if (program && !context.claimed) {
+          context.claimed = await claimFirstPrompt(actor.workspaceId, metricId, submitterId, FIRST_PROMPTS_PER_PERSON_PER_DAY);
+          if (!context.claimed) { context.held += 1; return false; }
+        }
         const step = context.run.step();
         const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into, onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
         await step.done(async () => {});
@@ -217,7 +229,7 @@ const remove = async (actor: Actor, m: Metric, person: string) => (await removeS
 const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> = {
   parse(input) {
     const i = input as { mode?: unknown; person?: unknown; askNow?: unknown } | null;
-    return { mode: modeOf(i?.mode), person: idOf(i?.person), askNow: i?.askNow === true };
+    return { mode: modeOf(i?.mode), person: idOf(i?.person), askNow: i?.askNow === true, program: (i as { program?: unknown } | null)?.program === true };
   },
   load: submitterContext,
   async plan(actor, context, m, { mode, person }) {
@@ -230,8 +242,8 @@ const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> 
     if (m.owner_id !== actor.personId && !context.sees(person, m.id)) return cannot(ONLY_OWNER_ADDS_UNSEEN);
     return CHANGE;
   },
-  async apply(actor, context, m, { mode, person, askNow }) {
-    const done = mode === "add" ? await add(actor, context, m, person, askNow) : await remove(actor, m, person);
+  async apply(actor, context, m, { mode, person, askNow, program }) {
+    const done = mode === "add" ? await add(actor, context, m, person, askNow, program) : await remove(actor, m, person);
     return done ? { mode, person, token: mode === "add" ? context.added.get(m.id) : undefined } : null;
   },
   async found(actor, context, before, _now, { mode, person }) {
@@ -265,6 +277,7 @@ const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> 
       });
     }
     if (context.noCombined) return "Nobody was asked now: this Installation does not send one message for several numbers. The next scheduled ask includes them.";
+    if (context.held) return `Not asked now for ${context.held}: asked already today, or ${FIRST_PROMPTS_PER_PERSON_PER_DAY} first asks to this person are used up. The next scheduled ask includes ${context.held === 1 ? "it" : "them"}.`;
     const n = context.below;
     if (n) return `${n} added up ${n === 1 ? "number of a Hierarchy is" : "numbers of a Hierarchy are"} not asked now; the next scheduled ask includes ${n === 1 ? "it" : "them"}.`;
   },

@@ -433,6 +433,11 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
   return { creator, metric };
 }
 
+/** The Audit Log line for a key's change of what a Metric is called or says: the field names, never the words. */
+export async function auditDetailsChanged(creator: Actor, metric: Pick<Metric, "id" | "name">, fields: readonly string[]): Promise<void> {
+  if (fields.length) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields: [...fields] } });
+}
+
 /** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, Calculation Note, Other Names, unit, format,
  * In-period Aggregation, Polarity, Target Range, Attainment method, and the period while it has no values), its Sources and,
  * for its owner, its Workflow, as the Metric's page and the Workflow dropdown do. Everything is checked before the
@@ -474,7 +479,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     // A key's change of what a Metric is called or says is read by other people and their assistants: the Audit Log names
     // the key and the fields (never the words, which are sealed).
     const fields = (["name", "description", "calculation_note", "other_names", "unit", "format", "period", "submission_rule", "ask_for_note", "accepts_future_periods"] as const).filter((f) => p[f] !== undefined);
-    if (fields.length && actor.key) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields } });
+    if (actor.key) await auditDetailsChanged(creator, metric, fields);
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });
     // Last, so that every other refusal (422 "nothing was changed") comes before the Tags are touched. Only a Tag limit can refuse here,

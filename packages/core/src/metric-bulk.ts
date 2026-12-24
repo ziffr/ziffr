@@ -90,15 +90,21 @@ export async function describeSelection(actor: Actor, kind: unknown, ids: unknow
   return k.describe ? k.describe(actor, await k.load(actor, metrics), metrics) : null;
 }
 
-/** "What happens": for each chosen Metric whether it will change, has it already, or cannot and why. Writes nothing. */
-export async function previewChange(actor: Actor, kind: unknown, ids: unknown, input: unknown, from?: BulkProgram): Promise<BulkPreviewRow[]> {
+/** What a preview and a change both start with: the right to ask, the kind, its checked fields and the Metrics the
+ * person sees. */
+async function prepare(actor: Actor, kind: unknown, ids: unknown, input: unknown, from?: BulkProgram) {
   if (from?.program) assertMayProgram(actor);
   else assertMayBulk(actor);
   const k = kindOf(kind);
   const parsed = k.parse(input);
   const wanted = cleanIds(ids);
   const metrics = await seen(actor, wanted);
-  const context = await k.load(actor, [...metrics.values()]);
+  return { k, parsed, wanted, metrics, context: await k.load(actor, [...metrics.values()]) };
+}
+
+/** "What happens": for each chosen Metric whether it will change, has it already, or cannot and why. Writes nothing. */
+export async function previewChange(actor: Actor, kind: unknown, ids: unknown, input: unknown, from?: BulkProgram): Promise<BulkPreviewRow[]> {
+  const { k, parsed, wanted, metrics, context } = await prepare(actor, kind, ids, input, from);
   const rows: BulkPreviewRow[] = [];
   for (const id of wanted) {
     const m = metrics.get(id);
@@ -111,13 +117,7 @@ export async function previewChange(actor: Actor, kind: unknown, ids: unknown, i
  * the person's earlier batch. */
 export async function applyChange(actor: Actor, kind: unknown, ids: unknown, input: unknown, from?: BulkProgram): Promise<BulkResult> {
   const undoable = !from?.program;
-  if (from?.program) assertMayProgram(actor);
-  else assertMayBulk(actor);
-  const k = kindOf(kind);
-  const parsed = k.parse(input);
-  const wanted = cleanIds(ids);
-  const metrics = await seen(actor, wanted);
-  const context = await k.load(actor, [...metrics.values()]);
+  const { k, parsed, wanted, metrics, context } = await prepare(actor, kind, ids, input, from);
   const batch = randomInt(100_000, 1_000_000_000);
   const stored: Stored = { kind: kind as ChangeKindName, items: [] };
   const skipped: BulkSkipped[] = [];

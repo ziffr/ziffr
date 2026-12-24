@@ -823,31 +823,18 @@ export type HierarchyRow = {
 
 /** One change to many Metrics (GLOSSARY: Metric): the Metrics by slug, the kind of change and that kind's fields. */
 export type MetricChanges = {
-  metrics: string[];
   change: "tags" | "archive" | "restore" | "submitters" | "access" | "workflow" | "period" | "numbers" | "targets" | "allowed" | "collecting";
-  dry_run?: boolean;
-  confirmed?: string[];
-  mode?: "add" | "remove";
-  names?: string[];
-  person?: string;
-  group?: number;
-  role?: "viewer" | "editor";
-  ask_now?: boolean;
-  workflow?: number | null;
-  period?: "day" | "week" | "month" | "quarter" | "year";
-  unit?: string;
-  unit_position?: string;
-  format?: string;
-  decimals?: number;
-  polarity?: string;
-  aggregation?: string;
-  target_min?: number | null;
-  target_max?: number | null;
-  allowed_min?: number | null;
-  allowed_max?: number | null;
-  submission_rule?: string;
-  ask_for_note?: "always" | "off_target_or_unusual" | "never";
-  accepts_future_periods?: boolean;
+  metrics: string[]; dry_run?: boolean; confirmed?: string[];
+  // tags, submitters, access
+  mode?: "add" | "remove"; names?: string[]; person?: string; group?: number; role?: "viewer" | "editor"; ask_now?: boolean;
+  // workflow, period
+  workflow?: number | null; period?: "day" | "week" | "month" | "quarter" | "year";
+  // numbers
+  unit?: string; format?: string; polarity?: string;
+  // targets, allowed
+  target_min?: number | null; target_max?: number | null; allowed_min?: number | null; allowed_max?: number | null;
+  // collecting
+  submission_rule?: string; ask_for_note?: "always" | "off_target_or_unusual" | "never"; accepts_future_periods?: boolean;
 };
 
 /** What a change to many Metrics came to: a line per Metric. */

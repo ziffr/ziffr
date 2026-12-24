@@ -1551,12 +1551,9 @@ Makes one change to up to 200 Metrics, as the key's creator, under the same rule
 | `ask_now` | boolean | no | submitters add: send one message naming every number now; otherwise the next scheduled ask includes them. |
 | `workflow` | integer or null | no | workflow: one of your own Workflows by id, or null for none. |
 | `period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | period: how often. |
-| `unit` | string, at most 200 characters | no | numbers. |
-| `unit_position` | string, at most 40 characters | no | numbers. |
+| `unit` | string, at most 200 characters | no | numbers: the unit, or an empty text for none. The side of the unit, the decimals and how values combine are set in Ziffr only. |
 | `format` | string, at most 40 characters | no | numbers: number, currency or percent. |
-| `decimals` | integer | no | numbers. |
 | `polarity` | string, at most 40 characters | no | numbers: higher, lower or target. |
-| `aggregation` | string, at most 40 characters | no | numbers: how values combine. |
 | `target_min` | number or null | no | targets: the lower target; null removes it. |
 | `target_max` | number or null | no | targets: the upper target; null removes it. |
 | `allowed_min` | number or null | no | allowed: the lowest value it can hold; null for none. |

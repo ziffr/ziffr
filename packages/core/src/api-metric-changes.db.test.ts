@@ -2,10 +2,12 @@
 // unseen Metrics, a dry run that writes nothing, no Undo record, and "Ask them now" where Prompts are not combined.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KeyActor, Scope } from "./actor";
+import { createAccessKey } from "./access-keys";
 import { changeMetricsWithKey } from "./api-metric-changes";
 import { combinedPromptsOn } from "./combined-switch";
 import { db } from "./db";
 import { applyChange, undoChange } from "./metric-bulk";
+import { claimFirstPrompt } from "./metrics";
 import { workspace } from "./test/db-fixtures";
 
 vi.mock("./combined-switch", () => ({ combinedPromptsOn: vi.fn(() => true) }));
@@ -70,5 +72,48 @@ describe("changing many Metrics through a key", () => {
     expect(done).toMatchObject({ changed: 2 });
     expect(done.note).toMatch(/Nobody was asked now/);
     expect(await t.sent(t.ben)).toEqual([]);
+  });
+
+  it("keeps a key to what it may choose for one Metric's Workflow", async () => {
+    const t = await team();
+    const make = async (owner: string, type: "tell" | null) => {
+      const steps = type ? [{ type, id: "tell-step-0001", condition: { kind: "below", value: "5" }, people: [t.ben], groups: [] }] : [];
+      return (await db().from("workflows").insert({ workspace_id: t.w.id, owner_id: owner, name: `w ${owner} ${type}`, config: { dueWorkingDays: 3, steps } }).select("id").single()).data!.id as number;
+    };
+    const tell = await make(t.sara, "tell"); const plain = await make(t.sara, null); const theirs = await make(t.ben, null);
+    const k = t.key(["metrics:edit"]);
+    const of = async () => (await db().from("metrics").select("workflow_id").eq("id", t.a.id).single()).data!.workflow_id as number | null;
+    for (const workflow of [tell, theirs]) {
+      for (const dry_run of [true, false]) {
+        expect(await changeMetricsWithKey(k, { metrics: [t.a.slug], change: "workflow", workflow, dry_run })).toMatchObject({ changed: 0, cannot: 1 });
+      }
+    }
+    expect(await of()).toBeNull();
+    expect(await changeMetricsWithKey(k, { metrics: [t.a.slug], change: "workflow", workflow: plain })).toMatchObject({ changed: 1 });
+    expect(await of()).toBe(plain);
+    await db().from("metrics").update({ workflow_id: tell }).eq("id", t.a.id);
+    expect(await changeMetricsWithKey(k, { metrics: [t.a.slug], change: "workflow", workflow: null })).toMatchObject({ cannot: 1 });
+    expect(await of()).toBe(tell);
+  });
+
+  it("asks within the programs' limit of first asks, and says when it did not", async () => {
+    const t = await team();
+    for (let i = 0; i < 5; i++) await claimFirstPrompt(t.w.id, (await t.w.metric(t.sara)).id, t.ben, 5);
+    const done = await changeMetricsWithKey(t.key(["metrics:edit"]), { metrics: [t.a.slug, t.b.slug], change: "submitters", mode: "add", person: t.ben, ask_now: true });
+    expect(done).toMatchObject({ changed: 2 });
+    expect(done.note).toMatch(/Not asked now for 2/);
+    expect(await t.sent(t.ben)).toEqual([]);
+  });
+
+  it("names the changed fields in the Audit Log, and refuses what no single call changes", async () => {
+    const t = await team();
+    const k = t.key(["metrics:edit"]);
+    const made = await createAccessKey(t.as, { name: "Script", scopes: ["metrics:edit"], expiresOn: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) });
+    k.key!.id = String(made.id);
+    const done = await changeMetricsWithKey(k, { metrics: [t.a.slug], change: "collecting", accepts_future_periods: true });
+    expect(done).toMatchObject({ changed: 1 });
+    const log = (await db().from("audit_events").select("access_key_id").eq("workspace_id", t.w.id).eq("kind", "metric.details_changed")).data ?? [];
+    expect(log).toEqual([{ access_key_id: made.id }]);
+    await expect(changeMetricsWithKey(k, { metrics: [t.a.slug], change: "numbers", decimals: 2 })).rejects.toThrow(/Ziffr/);
   });
 });
