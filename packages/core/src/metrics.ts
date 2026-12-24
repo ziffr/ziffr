@@ -157,7 +157,7 @@ export class TooManyMetrics extends Error {
  * program created it with (spec 0003); the database then holds the key to its daily limit. `ownerId` and `fromFile` are
  * for the Metric File import only (spec 0115; never from a browser or a program): the Metric is made owned by that Member
  * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
   assertCan(actor, "create");
   const ownerId = await ownerOfNew(actor, origin);
   // A Rating (spec 0122) is a paid feature: the gate is here, in the open code, so no way in (form, API, MCP, import, Pack) skips it.
@@ -279,7 +279,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     await db().from("tokens").insert(submitters.map((s) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: s })));
   }
   // Refused settings delete the Metric again, and do so before anyone is asked for a value.
-  if (input.settings) await applyNewMetricSettings(actor, metric.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE);
+  const warning = input.settings ? await applyNewMetricSettings(actor, metric.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
   if (submitters.length) {
     // Every submitter gets a first Prompt, so the loop can continue right away.
     for (const s of submitters) {
@@ -293,7 +293,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
-  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden };
+  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden, ...(warning ? { warning } : {}) };
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */

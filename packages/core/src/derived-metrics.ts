@@ -52,7 +52,7 @@ export type DerivedMetricInput = {
 };
 
 /** What was made, and what was chosen for the person where they left a field out (in plain words, for the answer). */
-export type DerivedMetricMade = { id: number; slug: string; name: string; period: Period; defaults: string[] };
+export type DerivedMetricMade = { id: number; slug: string; name: string; period: Period; defaults: string[]; warning?: string };
 
 /** An offered input as the Metric-shaped record the defaults read (period, unit, decimals): its key is {offered:12}. */
 function offeredAsMetric(offered: readonly OfferedInput[], slug: string): Metric | undefined {
@@ -142,8 +142,8 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Calculated from other Metrics" });
   await recordCalculationMade(actor, { id: made.id, name: self!.name }, offered);
-  if (input.settings) await applyNewMetricSettings(actor, made.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE);
-  return { id: made.id, slug: made.slug, name: self!.name, period, defaults };
+  const warning = input.settings ? await applyNewMetricSettings(actor, made.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
+  return { id: made.id, slug: made.slug, name: self!.name, period, defaults, ...(warning ? { warning } : {}) };
 }
 
 /** A Metric a new Derived Metric may be calculated from, as the new-Metric form lists it: only what the person needs to

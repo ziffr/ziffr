@@ -65,7 +65,7 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
     redirect(`/metrics/new?${back}`);
   }
   revalidatePath("/", "layout");
-  redirect(`/metrics/${made.slug}?created=1`);
+  redirect(`/metrics/${made.slug}?created=1${"warning" in made && made.warning ? "&partly=1" : ""}`);
 }
 
 /** Creates a Derived Metric from the "Calculated from other Metrics" form: back to the form with the core's words
@@ -82,7 +82,7 @@ export async function createDerivedMetric(_previous: ActionError | null, form: F
   })), (r) => !isActionError(r));
   if (isActionError(made)) return made;
   revalidatePath("/", "layout");
-  redirect(`/metrics/${made.slug}?created=1`);
+  redirect(`/metrics/${made.slug}?created=1${"warning" in made && made.warning ? "&partly=1" : ""}`);
 }
 
 /** What a value sent as someone on Slack or by mail would do (demo only); nothing is saved. */

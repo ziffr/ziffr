@@ -1,6 +1,6 @@
 // The settings sent with a new Metric against the real database (GLOSSARY: Metric): set before the first Prompt, all or
 // nothing, and only by the Metric's own Owner.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard } from "./dashboards";
 import { db } from "./db";
@@ -9,8 +9,15 @@ import { applyNewMetricSettings, parseNewMetricSettings, type NewMetricSettings 
 import { opened, workspace } from "./test/db-fixtures";
 import { createTotal } from "./total-changes";
 
+// Lets one test make every notice fail.
+const notices = vi.hoisted(() => ({ broken: false }));
+vi.mock("./deliveries", async (original) => {
+  const real = await original<typeof import("./deliveries")>();
+  return { ...real, deliverNotice: (...args: Parameters<typeof real.deliverNotice>) => (notices.broken ? Promise.reject(new Error("no notice")) : real.deliverNotice(...args)) };
+});
+
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { notices.broken = false; for (const c of cleanups.splice(0)) await c(); });
 
 async function setup() {
   const w = await workspace(); cleanups.push(w.cleanup);
@@ -56,6 +63,22 @@ describe("settings sent with a new Metric", () => {
     expect(await rows()).toEqual([]);
     for (const t of ["shares", "alerts", "widgets"]) expect((await db().from(t).select("*").eq("workspace_id", w.id)).data, t).toEqual([]);
     expect((await db().from("offers").select("*").eq("source_workspace_id", w.id)).data).toEqual([]);
+  });
+
+  it("keep a handed-over Metric and what was set when its notice cannot be written", async () => {
+    const { w, ed, make, rows } = await setup();
+    notices.broken = true;
+    const made = await make("Theirs", { ownerId: ed, people: [{ id: ed, role: "viewer" }], retention: { keep_months: 36, then: "delete" }, retentionTyped: "Theirs" });
+    const [m] = await rows();
+    expect([m.id, m.owner_id]).toEqual([made.id, ed]);
+    expect(m.retention_pending).toBeTruthy();
+    expect((await db().from("shares").select("role").eq("workspace_id", w.id).eq("object_id", made.id)).data).not.toEqual([]);
+  });
+
+  it("refuse a Group of another Workspace", async () => {
+    const { ed, make, rows } = await setup();
+    await expect(make("Wrong group", { ownerId: ed, groups: [{ id: 2147000000, role: "viewer" }] })).rejects.toBeInstanceOf(Refused);
+    expect(await rows()).toEqual([]);
   });
 
   it("cover what the Rating and Total forms do not ask themselves", async () => {

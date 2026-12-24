@@ -1,13 +1,15 @@
 // What a new Metric may be given beyond its description (GLOSSARY: Metric, Allowed range, Tag, Workflow, Stand-in, Feed
 // figure, Retention, Target Series, Projection, Share, Offer, Metric Owner, Pinned Metric, Alert, Source, Calculation
 // Note, Other Names): the same settings its page offers, set while it is made. Every one goes through the operation the page uses, with its rules and permissions;
-// when one is refused the new Metric is deleted again, so creating is all or nothing. Called before the first Prompt.
+// when one is refused the new Metric is deleted again, so creating is all or nothing. The exception is the hand-over to another
+// owner, which cannot be taken back: once it has happened the Metric stays and the caller gets a warning. Called before the first Prompt.
 import { visibleMetricIds } from "./access";
 import { can, Forbidden, Refused, type Actor } from "./actor";
 import { checkAlert, createAlert, type AlertDelivery } from "./alerts";
 import type { AlertCondition } from "./alert-rules";
 import { placeWidget } from "./dashboards";
 import { DemoReadOnly } from "./demo";
+import { chargeNewRows } from "./demo-creation";
 import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { db } from "./db";
@@ -15,12 +17,13 @@ import { withheldDerived } from "./derived-owner";
 import { addFeedToMetric, setFeedFigure } from "./feeds";
 import { yearStartOf } from "./fiscal-year";
 import { setMetricHidden } from "./hidden-metrics";
+import { deliverNotice } from "./deliveries";
 import { deleteMetric, saveSeriesRows, setMetricSources, updateMetricDetails } from "./metrics";
 import { handOverMetric } from "./metric-owner";
 import type { NumberStyle } from "./number-style";
-import { makeOffer, setOfferAllowCalculations, setOfferAnonymousStanding, setOfferBeyondMembers } from "./offers";
+import { makeOffer, setOfferAllowCalculations, setOfferAnonymousStanding, setOfferBeyondMembers, withdrawOffer } from "./offers";
 import { pinMetric } from "./pinned-metrics";
-import { setRetentionOnNew } from "./retention-setting";
+import { announceRetentions, setRetentionOnNew } from "./retention-setting";
 import { parseSeriesText } from "./series-lines";
 import { share, shareWithGroup } from "./sharing";
 import { changeMetricTags } from "./tags";
@@ -76,6 +79,13 @@ const MAX_ENTRIES = 200;
 const TEXTS = ["calculationNote", "format", "unitPosition", "polarity", "aggregation", "attainmentMethod", "submissionRule", "askNote"] as const;
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** Only the Alert fields this form has: nothing else a browser sends (a metricId, Webhooks) reaches the Alert. */
+const alertFields = ({ condition, delivery, includeUnapproved }: NonNullable<NewMetricSettings["alert"]>) => ({
+  condition,
+  ...(delivery !== undefined ? { delivery } : {}),
+  ...(includeUnapproved !== undefined ? { includeUnapproved } : {}),
+});
+
 /** Reads the settings a browser sent as JSON text: the shape and sizes only; each value is checked again by the
  * operation that stores it. Nothing sent, or an empty object, is undefined. */
 export function parseNewMetricSettings(text: unknown): NewMetricSettings | undefined {
@@ -119,7 +129,7 @@ export function parseNewMetricSettings(text: unknown): NewMetricSettings | undef
   if (raw.retention !== undefined) { if (!record(raw.retention)) throw bad(); out.retention = raw.retention as NewMetricSettings["retention"]; }
   if (raw.alert !== undefined) {
     if (!record(raw.alert) || !record(raw.alert.condition)) throw bad();
-    out.alert = raw.alert as NewMetricSettings["alert"];
+    out.alert = alertFields(raw.alert as NonNullable<NewMetricSettings["alert"]>);
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -133,7 +143,12 @@ function refuseClosedInDemo(actor: Actor, s: NewMetricSettings) {
 
 /** Asks what the hand-over and the Alert would refuse, before anything is shared with or shown to anyone. */
 async function preflight(actor: Actor, metricId: number, s: NewMetricSettings) {
-  if (s.alert) await checkAlert(actor, { metricId, ...s.alert });
+  if (s.alert) await checkAlert(actor, { ...alertFields(s.alert), metricId });
+  const groups = [...new Set((s.groups ?? []).map((g) => g.id))];
+  if (groups.length) {
+    const { data } = await db().from("groups").select("id").eq("workspace_id", actor.workspaceId).in("id", groups);
+    if (data?.length !== groups.length) throw new Refused("One of the Groups is not in this Workspace. Nothing was created.");
+  }
   const to = s.ownerId;
   if (!to || to === actor.personId) return;
   const no = () => new Refused("It can only be handed to another Member who sees it, and for a calculated one owns or edits what it is calculated from. Nothing was created.");
@@ -142,8 +157,7 @@ async function preflight(actor: Actor, metricId: number, s: NewMetricSettings) {
   if (!member || member.role === "guest") throw no();
   const all = await getMetrics(actor.workspaceId);
   if (actor.role !== "owner" && actor.role !== "admin" && !s.people?.some((p) => p.id === to)) {
-    const groups = (s.groups ?? []).map((g) => g.id);
-    const inGroup = groups.length > 0 && ((await db().from("group_members").select("user_id").in("group_id", groups).eq("user_id", to)).data ?? []).length > 0;
+    const inGroup = groups.length > 0 && ((await db().from("group_members").select("user_id").eq("workspace_id", actor.workspaceId).in("group_id", groups).eq("user_id", to)).data ?? []).length > 0;
     if (!inGroup && !(await visibleMetricIds(actor.workspaceId, to, all)).has(metricId)) throw no();
   }
   const moved = all.map((x) => (x.id === metricId ? { ...x, owner_id: to } : x));
@@ -153,19 +167,26 @@ async function preflight(actor: Actor, metricId: number, s: NewMetricSettings) {
 /** Takes away everything that shares or shows a Metric being given up, whatever its own deletion may refuse. */
 async function unshare(actor: Actor, metricId: number) {
   const ws = actor.workspaceId;
+  // Offers end the normal way, so both Audit Logs say so.
+  const live = await db().from("offers").select("id").eq("source_workspace_id", ws).eq("metric_id", metricId).is("withdrawn_at", null);
+  if (live.error) console.error("A new Metric with refused settings kept something shared:", live.error.message);
+  for (const o of live.data ?? []) await withdrawOffer(actor, o.id).catch((e) => console.error("A new Metric with refused settings kept an Offer:", e instanceof Error ? e.message : e));
   const done = await Promise.all([
     db().from("widgets").delete().eq("workspace_id", ws).contains("metric_ids", [metricId]),
     db().from("alerts").delete().eq("workspace_id", ws).eq("metric_id", metricId),
     db().from("shares").delete().eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", metricId),
-    db().from("offers").delete().eq("source_workspace_id", ws).eq("metric_id", metricId),
   ]);
   for (const { error } of done) if (error) console.error("A new Metric with refused settings kept something shared:", error.message);
 }
 
+/** What is only done once the settings are in: the notices of the hand-over and of the Retention, and whether the
+ * hand-over, which cannot be taken back, was begun. */
+type After = { notices: Parameters<typeof deliverNotice>[1][]; retention: string | null; handing: boolean };
+
 /** Applies the settings to a Metric just made by `actor`, who owns it. Order matters: who sees it comes before the
  * Workflow and the hand-over, which need it; the widget is placed late, and the hand-over comes last, since only the
  * owner sets the rest. */
-async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetricSettings, numberStyle: NumberStyle) {
+async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetricSettings, numberStyle: NumberStyle, after: After) {
   const details = {
     ...(s.targetValue !== undefined ? { targetMin: s.targetValue, targetMax: s.targetValue } : {}),
     ...(s.allowedMin !== undefined ? { allowedMin: s.allowedMin } : {}),
@@ -183,8 +204,15 @@ async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetr
   // Before a dashboard is chosen: a hidden Metric is in no list, and the dashboard says so itself.
   if (s.hidden) await setMetricHidden(actor, m.id, true);
   await preflight(actor, m.id, s);
-  for (const p of s.people ?? []) await share(actor, "metric", m.id, p.id, p.role);
-  for (const g of s.groups ?? []) await shareWithGroup(actor, "metric", m.id, g.id, g.role);
+  // A demo visit pays one `shares` unit per Share, as sharing from the Metric's page does (demo-changes.ts).
+  for (const p of s.people ?? []) {
+    await chargeNewRows(actor, "shares", 1);
+    await share(actor, "metric", m.id, p.id, p.role);
+  }
+  for (const g of s.groups ?? []) {
+    await chargeNewRows(actor, "shares", 1);
+    await shareWithGroup(actor, "metric", m.id, g.id, g.role);
+  }
   if (s.workflowId !== undefined) await setMetricWorkflow(actor, m.id, s.workflowId);
   const standIns = Object.entries(s.standIns ?? {}).filter(([, to]) => to);
   if (standIns.length) {
@@ -206,17 +234,21 @@ async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetr
     if (read.skipped.length) throw new Refused(`This ${kind === "target" ? "Target" : "planned value"} line could not be read: "${read.skipped[0].slice(0, 60)}". Nothing was created.`);
     await saveSeriesRows(actor, m.id, kind, read.rows, "");
   }
-  if (s.retention) await setRetentionOnNew(actor, m.id, s.retention, s.retentionTyped);
+  if (s.retention) after.retention = await setRetentionOnNew(actor, m.id, s.retention, s.retentionTyped);
+  if (s.pin) await pinMetric(actor, m.id);
+  if (s.alert) await createAlert(actor, { ...alertFields(s.alert), metricId: m.id });
+  if (s.dashboardId !== undefined) await placeWidget(actor, s.dashboardId, { type: "metric", id: m.id });
+  // Last of what can be taken back: an Offer leaves the Workspace.
   for (const o of s.offers ?? []) {
     const { offerId } = await makeOffer(actor, { metricId: m.id, targetWorkspaceId: o.workspaceId });
     if (o.beyond) await setOfferBeyondMembers(actor, offerId, true);
     if (o.calculations) await setOfferAllowCalculations(actor, offerId, true);
     if (o.anonymous) await setOfferAnonymousStanding(actor, offerId, true);
   }
-  if (s.pin) await pinMetric(actor, m.id);
-  if (s.alert) await createAlert(actor, { metricId: m.id, ...s.alert });
-  if (s.dashboardId !== undefined) await placeWidget(actor, s.dashboardId, { type: "metric", id: m.id });
-  if (s.ownerId && s.ownerId !== actor.personId) await handOverMetric(actor, m.id, s.ownerId);
+  if (s.ownerId && s.ownerId !== actor.personId) {
+    after.handing = true;
+    await handOverMetric(actor, m.id, s.ownerId, { tell: (n) => after.notices.push(n) });
+  }
 }
 
 /** The Workspace's Workflows by id and name, for the choice on the new-Metric form; nothing for a Guest. */
@@ -226,22 +258,49 @@ export async function newMetricWorkflows(actor: Actor): Promise<{ id: number; na
   return (await openWorkflowRows(actor.workspaceId, data)).map((w) => ({ id: Number(w.id), name: String(w.name) }));
 }
 
-/** Applies the settings to a Metric `actor` made a moment ago, or deletes it and rethrows: it is never left half set. */
-export async function applyNewMetricSettings(actor: Actor, metricId: number, settings: NewMetricSettings, numberStyle: NumberStyle): Promise<void> {
-  const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, period, owner_id, target_min, target_max").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
+/** Said when the Metric was handed over and something after that failed. */
+export const NEW_METRIC_PARTLY = "The Metric was handed over, but a last step could not be finished: open it and check its settings.";
+
+/** Applies the settings to a Metric `actor` made a moment ago, or deletes it and rethrows: it is never left half set.
+ * Once handed over it stays, and the warning is returned instead. */
+export async function applyNewMetricSettings(actor: Actor, metricId: number, settings: NewMetricSettings, numberStyle: NumberStyle): Promise<string | undefined> {
+  const ws = actor.workspaceId;
+  const m = await openOne("metrics", ws, (await db().from("metrics").select("id, name, period, owner_id, target_min, target_max").eq("id", metricId).eq("workspace_id", ws).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId) throw new Forbidden();
+  const after: After = { notices: [], retention: null, handing: false };
+  let warning: string | undefined;
   try {
     if (settings.targetValue !== undefined && (m.target_min !== null || m.target_max !== null)) throw new Refused("Fill in either Target value or Target from and to, not both. Nothing was created.");
     refuseClosedInDemo(actor, settings);
-    await apply(actor, { id: metricId, period: m.period as Period }, settings, numberStyle);
+    await apply(actor, { id: metricId, period: m.period as Period }, settings, numberStyle, after);
   } catch (e) {
-    await unshare(actor, metricId);
-    try {
-      await deleteMetric(actor, metricId, String(m.name));
-    } catch (d) {
-      console.error("A new Metric with refused settings could not be deleted:", d instanceof Error ? d.message : d);
-      throw new Refused(`${e instanceof Refused ? e.message.replace(" Nothing was created.", "") : "A setting was refused."} The Metric "${String(m.name)}" was created all the same and could not be removed: open it and check its settings.`);
-    }
-    throw e;
+    // The hand-over is the point of no return: the Metric is someone else's now, so nothing is taken away from it.
+    const now = after.handing ? (await db().from("metrics").select("owner_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle()).data : null;
+    if (!after.handing || now?.owner_id === actor.personId) await giveUp(actor, metricId, String(m.name), e);
+    console.error("A new Metric was handed over, then a step failed:", e instanceof Error ? e.message : e);
+    warning = NEW_METRIC_PARTLY;
   }
+  // Best effort from here: the settings are stored, and a message that cannot go undoes none of them.
+  for (const notice of after.notices) await deliverNotice(ws, notice).catch((e) => console.error("A new Metric's notice could not be written:", e instanceof Error ? e.message : e));
+  if (after.retention) await announceRetentions(actor, [{ metricId, pendingId: after.retention }]).catch((e) => console.error("A new Metric's Retention could not be told:", e instanceof Error ? e.message : e));
+  return warning;
+}
+
+/** Deletes a new Metric whose settings were refused and rethrows why. */
+async function giveUp(actor: Actor, metricId: number, name: string, e: unknown): Promise<never> {
+  await unshare(actor, metricId);
+  try {
+    await deleteMetric(actor, metricId, name);
+  } catch (d) {
+    console.error("A new Metric with refused settings could not be deleted:", d instanceof Error ? d.message : d);
+    // It stays, so it must at least ask nobody: no Workflow and no Submitter Tokens.
+    const ws = actor.workspaceId;
+    const stopped = await Promise.all([
+      db().from("metrics").update({ workflow_id: null }).eq("id", metricId).eq("workspace_id", ws),
+      db().from("tokens").delete().eq("metric_id", metricId).eq("workspace_id", ws),
+    ]);
+    for (const { error } of stopped) if (error) console.error("A new Metric that could not be deleted may still ask:", error.message);
+    throw new Refused(`${e instanceof Refused ? e.message.replace(" Nothing was created.", "") : "A setting was refused."} The Metric "${name}" was created all the same and could not be removed: open it and check its settings.`);
+  }
+  throw e;
 }

@@ -395,14 +395,16 @@ export async function setRetention(actor: Actor, metricId: number, rawSetting: u
 }
 
 /** setRetention for a Metric made a moment ago (new-metric-settings.ts): it holds no values, so the counts a person
- * would be shown are read here. A Retention that deletes still needs the typed name. */
-export async function setRetentionOnNew(actor: Actor, metricId: number, rawSetting: unknown, typed?: unknown): Promise<void> {
+ * would be shown are read here. A Retention that deletes still needs the typed name. Nobody is told yet: the caller passes the
+ * returned confirmation to `announceRetentions` once the Metric is sure to stay. */
+export async function setRetentionOnNew(actor: Actor, metricId: number, rawSetting: unknown, typed?: unknown): Promise<string | null> {
   const m = await settableMetric(actor, Number(metricId));
   const setting = parsed(rawSetting);
-  if (!setting) return;
+  if (!setting) return null;
   const [ys, today, ctx] = await Promise.all([yearStartOf(actor.workspaceId), workspaceToday(actor.workspaceId), context(actor)]);
   const preview = await previewMetric(actor, m, setting, today, ys, ctx);
-  await store(actor, m, setting, { shown: preview.fingerprint, typed }, { today, ys, ctx });
+  const r = await store(actor, m, setting, { shown: preview.fingerprint, typed }, { today, ys, ctx }, { quiet: true });
+  return r.pending?.id ?? null;
 }
 
 /** Cancels a confirmed Retention that has not started: nothing was condensed or deleted. Anyone who may set it may

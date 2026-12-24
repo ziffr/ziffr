@@ -44,7 +44,7 @@ export function RatingForm({ available, defaultName = "", people = [], viewer = 
             const steps = rows.map((r) => ({ label: r.label, value: r.value.trim() === "" ? null : Number(r.value) }));
             const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: preset, steps, settings: text("settings") });
             if (isActionError(made)) { setError(made.error); return; }
-            router.push(`/metrics/${made.slug}?created=1`);
+            router.push(`/metrics/${made.slug}?created=1${made.warning ? "&partly=1" : ""}`);
           } catch {
             setError(UNEXPECTED);
           }
