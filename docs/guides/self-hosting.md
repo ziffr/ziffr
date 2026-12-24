@@ -168,6 +168,26 @@ Open Ziffr, sign in with an email link, and create a workspace: you are its Owne
 
 A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. To let people make their own Packs (**My Packs**, see [Packs](packs.md)), set `ZIFFR_PACK_DRAFTS=1`; it is off unless set. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
 
+### 7. Wire an automation tool on the same server (optional)
+
+With Docker, whoever holds the server can connect an automation tool (such as n8n) to Ziffr without a step in the app:
+
+```sh
+docker compose exec app node docker/automation-setup.mjs --admin you@example.com --name n8n --check
+```
+
+It makes what is missing: the Workspace (the oldest one that address is Owner or Admin of, else a new one), a Feed of that name and its Feed Key. It prints one line of JSON; the key is shown only in the run that made it:
+
+```json
+{"workspace":{"id":"…","name":"My Workspace","created":true},"feed":{"id":"feed-…","name":"n8n","created":true},"feedKey":"zk_…","expiresOn":"2027-12-24","check":{"ok":true}}
+```
+
+A second run answers `"feedKeyExists":true` and no key. The key ends after a year at the latest; `--rotate` makes a new one and stops the old one. `--check` sends one value to a hidden test Metric and removes the Metric and the value again (the Audit Log keeps that they existed; a Webhook of yours that hears `value.recorded` is told of it). To check a key made earlier, give it in the environment: `docker compose exec -e ZIFFR_FEED_KEY app node docker/automation-setup.mjs --admin you@example.com --check`. Add the Metrics your tool sends to under **Who submits**.
+
+To also make a Webhook for the [Automation Templates](../automations/README.md) that hear from Ziffr, add `--webhook-url https://…` (`--events` narrows the events; the default is `action.created,action.updated,action.done,alert.fired,export.ready,export.failed`). The line then has `"webhook":{"id":"…","secret":"whsec_…"}`, again only when made; `--rotate` gives a new secret. The address must start with `https://`, and one on your own network must be named in `ZIFFR_WEBHOOK_PRIVATE_HOSTS` ([Webhooks](webhooks.md)).
+
+`--workspace <id>` picks another Workspace, `--workspace-name` names a new one. Sign in with the same address to see what was made. There is no web address for this command: it is not reachable from the network.
+
 ## Installation settings
 
 Some of what an Installation talks to can be set on a page instead of in the settings file: `/installation`, for its **Installation Admins** only. For now that is the mail server and the sender (`ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM`); replies by email, Telegram, Slack, the check against bots, trials and the demo follow. The [user guide](../user-guide/18-installation-settings.md) shows the page.

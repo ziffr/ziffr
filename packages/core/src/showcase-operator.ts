@@ -43,7 +43,7 @@ async function partnerBySlug(slug: unknown): Promise<{ id: string; slug: string 
 
 /** The person with this address, made if there is none: an ordinary profile with the address and no sign-in (a Showcase-only Installation
  * has none; where there is one, a person who later proves the address takes the profile over, as for any profile without a sign-in). */
-async function personByAddress(address: unknown, make: boolean): Promise<string> {
+export async function personByAddress(address: unknown, make: boolean): Promise<string> {
   const email = typeof address === "string" ? address.trim().toLowerCase() : "";
   if (!isAddress(email)) throw new Refused("That is not an email address.");
   const { data } = await db().from("profiles").select("id").eq("email", email).is("made_up_in", null).is("contact_workspace", null).limit(1);
