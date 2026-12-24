@@ -460,6 +460,8 @@ An Owner of two Workspaces in the same Organisation can carry definitions from o
 
 You can also choose **Promote…** on a Metric, a Dashboard, a Deck or a Workflow you have open: the page opens with that one part ticked.
 
+A link to a comparison, for instance one a program gives you, says which Workspace it promotes from. While you are in another one, the page shows no comparison and offers **Switch to** that Workspace.
+
 ## Members and Groups
 
 The tabs, selects, checkboxes and tables on this page, on the Audit Log and on the Connections pages are the same ones as everywhere else in Ziffr. On a phone a select opens the phone's own picker, and a row you tap is at least 44 pixels high.

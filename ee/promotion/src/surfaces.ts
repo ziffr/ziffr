@@ -148,7 +148,7 @@ export async function assertRevealed(plan: Plan, w: Writing, type: "dashboard" |
   try {
     await assertRevealConfirmed(plan.target, { type, id }, added, plan.confirmedReveal.has(w.ref) || undefined);
   } catch (e) {
-    if (e instanceof RevealNeedsConfirm) throw ask(`${w.shown.name}: ${e.people.length} more people would see Metrics it gains. Confirm that for it.`);
+    if (e instanceof RevealNeedsConfirm) throw ask(`${w.shown.name}: ${e.people.length} more ${e.people.length === 1 ? "person" : "people"} would see Metrics it gains. Confirm that for it.`);
     throw e;
   }
   await assertSharedMayShow(plan.target.workspaceId, { type, id }, added);

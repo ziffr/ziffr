@@ -20,7 +20,10 @@ function Row({ record }: { record: PromotionRecord }) {
   const [confirms, setConfirms] = useState<NeedsConfirm[]>([]);
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   const [left, setLeft] = useState<{ skipped: string[]; archived: string[] } | null>(null);
-  const names = record.parts.map((p) => p.name ?? "a part you may not see");
+  // A part Undo took away has no name here any more, so it is counted with the hidden ones and neither is claimed.
+  const named = record.parts.flatMap((p) => (p.name === null ? [] : [p.name]));
+  const rest = record.parts.length - named.length;
+  const names = rest ? [...named, `${rest} ${rest === 1 ? "part that is" : "parts that are"} gone or hidden from you`] : named;
 
   const undo = () => start(async () => {
     try {

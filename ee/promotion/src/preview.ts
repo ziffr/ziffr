@@ -196,6 +196,8 @@ export async function comparison(actor: Actor, input: { targetWorkspaceId: strin
       const result = compare(channels.reachable(part, existing), existing, bases.last.get(baseKey(ref)), bases.hash, names);
       shown.status = result.status;
       shown.changes = result.changes;
+      // Nothing to carry over, so nothing to warn about.
+      if (result.status === "same") shown.warnings = [];
       differs.set(ref, result.keys.map((key, i) => ({ key, defaultTake: result.changes[i].defaultTake })));
       if (result.changes.length && existing.locked) shown.refusals = [existing.locked];
       if (part.kind === "metric") {
