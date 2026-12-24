@@ -1321,13 +1321,14 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
   const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
   const sender = state?.approval_for ?? value?.submitter_id ?? null;
   // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
-  const handBack = decision === "approve" && Boolean(await metricCtx(a.metric_id, a.period_start));
+  const ctx = decision === "approve" ? await metricCtx(a.metric_id, a.period_start) : null;
+  const handBack = Boolean(ctx);
   const words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value?.entered_by ?? null }, source, handBack, batch);
-  if (handBack) {
+  if (ctx) {
     // The Workflow could not take the value on (an error, or it wrote nothing): the range hold and its task come back, so the
     // period never waits with nobody asked.
     let failed: unknown = null;
-    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, { rangeApprovedBy: by }); } catch (e) { failed = e; }
+    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, { rangeApprovedBy: by, withheld: combinesValues(ctx.m) }); } catch (e) { failed = e; }
     if (value) await restoreHold(ws, a.metric_id, a.period_start, sender, value.entered_by, Number(value.value)).catch((e) => console.error("The range hold could not be restored:", e instanceof Error ? e.message : e));
     if (failed) throw new Error("The approval was given, but the value could not be passed on to the Workflow. It waits for approval again.", { cause: failed });
   }

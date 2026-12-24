@@ -10,6 +10,7 @@ import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
 import { periodStart } from "./periods";
 import { SOURCE_LABEL } from "./format";
+import { combinesValues } from "./metric-choices";
 import { fillInOffer, type FillInOffer } from "./fill-in-offer";
 import type { Action, Metric, PeriodStateName } from "./types";
 
@@ -74,12 +75,12 @@ const FIRST_WORDS = 280;
 /** What Undo left of one period: the values undone, the history rows that are therefore not a replaced value (the undone
  * one, told as "undone", and the one an Undo made current again), and who added to the figure after each history row. Only
  * for `periodRecord`, which has checked that the Metric is the viewer's to see. */
-async function recordings(ws: string, metricId: number, period: string): Promise<{ undone: { sender: string; at: string; value: number | null; source: string | null }[]; notReplaced: Set<number>; addedBy: Map<number, string> }> {
+async function recordings(ws: string, metricId: number, period: string, combined: boolean): Promise<{ undone: { sender: string; at: string; value: number | null; source: string | null }[]; notReplaced: Set<number>; addedBy: Map<number, string> }> {
   const { data, error } = await db().from("value_recordings").select("op, sender_id, undone_at, undone_history_id, previous_history_id")
     .eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("undone_at").order("id");
   if (error) throw new Error("The undone values could not be read.", { cause: error });
   const found = (data ?? []).filter((r) => r.undone_at !== null);
-  const addedBy = new Map((data ?? []).filter((r) => r.undone_at === null && r.op === "add" && r.previous_history_id).map((r) => [Number(r.previous_history_id), String(r.sender_id)]));
+  const addedBy = new Map((data ?? []).filter((r) => r.undone_at === null && (combined || r.op === "add") && r.previous_history_id).map((r) => [Number(r.previous_history_id), String(r.sender_id)]));
   const notReplaced = new Set(found.flatMap((r) => [r.previous_history_id, r.undone_history_id]).filter(Boolean).map(Number));
   if (!found.length) return { undone: [], notReplaced, addedBy };
   const { data: kept, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, source")
@@ -88,8 +89,8 @@ async function recordings(ws: string, metricId: number, period: string): Promise
   const rows = new Map((await openRows("observation_history", ws, (kept ?? []) as Record<string, unknown>[])).map((h) => [Number(h.id), h]));
   const undone = found.map((r) => {
     const row = rows.get(Number(r.undone_history_id));
-    // The history row of an addition holds the total, which is not what was sent.
-    const value = r.op !== "add" && typeof row?.value === "number" ? row.value : null;
+    // The history row of an addition, or of a figure made from several values, is not what was sent.
+    const value = !combined && r.op !== "add" && typeof row?.value === "number" ? row.value : null;
     return { sender: String(r.sender_id), at: String(r.undone_at), value, source: row?.source ? String(row.source) : null };
   });
   return { undone, notReplaced, addedBy };
@@ -123,7 +124,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
       .in("kind", ["approval.given", "approval.sent_back", "approval.skipped", "self_check.confirmed", "self_check.corrected", "correction.accepted", "correction.declined", "period.locked", "period.unlocked"])
       .order("id", { ascending: false }).limit(2000),
     fillInOffer(actor, metric.id, period),
-    recordings(ws, metric.id, period),
+    recordings(ws, metric.id, period, combinesValues(metric)),
   ]);
 
   // A Guest is never shown the values of a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107).
@@ -173,14 +174,14 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // A value's row is changed in place when it is replaced or added to, so its history holds what it was before. An
   // addition keeps the row's time: the new figure dates from when the one before it was superseded.
   const step = (row: Record<string, unknown>, before: Record<string, unknown> | undefined, replaces: boolean, value: number, superseded: boolean) => {
-    const added = before !== undefined && before.recorded_at === row.recorded_at;
+    const added = before !== undefined && (combined || before.recorded_at === row.recorded_at);
     // A Guest is not told that a value was filled in (as in the widget's history, spec 0046 story 10): it reads as the submitter's own.
     const filled = !guest && !added && Boolean(row.entered_by);
     push({
       kind: added ? "changed" : filled ? "filled_in" : replaces ? "replaced" : "submitted",
       at: (added ? before.superseded_at : row.recorded_at) as string,
       // Who added is known from what Undo keeps; the row itself still names the first sender.
-      person: who(added ? sent.addedBy.get(Number(before.id)) : row.submitter_id),
+      person: who(added ? sent.addedBy.get(Number(before.id)) ?? (combined ? row.submitter_id : undefined) : row.submitter_id),
       enteredBy: filled ? who(row.entered_by) : null,
       channel: added ? null : channelOf(row),
       value, superseded,
