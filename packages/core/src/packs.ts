@@ -31,6 +31,9 @@ import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
 import { madeUpPackId } from "./practice-relations";
 import { MAX_WORKSPACE_DESIGNS } from "./view-designs";
+import { MAX_APP_LOOKS } from "./app-look-choice";
+import { packLooks } from "./pack-stored-looks";
+import type { AppLook } from "./app-look";
 import type { DashboardTemplateBody, DeckTemplateBody, Slot, ThemeSlides, ThemeTokens, WidgetTemplate, WorkflowTemplateBody } from "./types";
 
 /** One item of a Pack as the Packs page lists it before installing, already in the form it would be stored in, so its
@@ -42,7 +45,8 @@ export type PackPreviewItem =
   | { kind: "deck"; key: string; name: string; description: string; slots: Slot[]; slides: number; /** Ziffr makes its slides, so it needs no slide editor (spec 0069). */ made: boolean }
   | { kind: "workflow"; key: string; name: string; description: string; body: WorkflowTemplateBody }
   | { kind: "view"; key: string; name: string; description: string; body: ViewDesign }
-  | { kind: "theme"; key: string; name: string; tokens: ThemeTokens; /** The Theme comes with the Pack's logo (`"logo": "pack"`). */ logo: boolean };
+  | { kind: "theme"; key: string; name: string; tokens: ThemeTokens; /** The Theme comes with the Pack's logo (`"logo": "pack"`). */ logo: boolean }
+  | { kind: "look"; key: string; name: string; /** Null when it is left out. */ look: AppLook | null; /** Why installing leaves it out. */ skipped?: string };
 
 /** What a person sees of a Pack before installing it: its manifest, every item, and what to know first. */
 export type PackPreview = {
@@ -180,11 +184,12 @@ export function storedItems(pack: Pack) {
   const views = [...(c.views ?? []).map((v) => ({ key: v.key, body: v.design })), ...recipeDesigns].map(({ key, body }) => ({ key, name: body.name, body, hash: itemHash({ name: body.name, body }) }));
   const packLogo = packLogoOf(pack);
   const themes = (c.themes ?? []).map(({ key, theme }) => { const t = themeFromFile(theme, packLogo); return { key, name: t.name, tokens: t.tokens, slides: t.slides as ThemeSlides, hash: itemHash(themeHashInput(t.name, t.tokens, t.slides as unknown as Record<string, unknown>, packLogo)) }; });
-  return { catalog, templates, views, themes };
+  const looks = packLooks(pack).looks.map((l) => ({ ...l, hash: itemHash({ name: l.name, look: l.look }) }));
+  return { catalog, templates, views, themes, looks };
 }
 
 /** The keys of every item a Pack adds, so an update can tell what the Workspace removed since. */
-export const itemKeys = (stored: ReturnType<typeof storedItems>) => [...stored.catalog, ...stored.templates, ...stored.views, ...stored.themes].map((x) => x.key);
+export const itemKeys = (stored: ReturnType<typeof storedItems>) => [...stored.catalog, ...stored.templates, ...stored.views, ...stored.themes, ...stored.looks].map((x) => x.key);
 
 /** The most a Workspace holds from Packs: installs, its own Metric Catalog entries, and templates of any kind. */
 export const PACK_CAPS = { installs: 25, entries: 1000, templates: 1000 } as const;
@@ -306,9 +311,32 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...(pack.contents.workflows ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "workflow", key, name: t.name, description: t.description, body: t.body as WorkflowTemplateBody }; }),
     ...[...(pack.contents.views ?? []), ...(pack.contents.analyses ?? [])].map(({ key }): PackPreviewItem => { const v = views.get(key)!; return { kind: "view", key, name: v.name, description: v.body.description ?? "", body: v.body }; }),
     ...stored.themes.map((t): PackPreviewItem => ({ kind: "theme", key: t.key, name: t.name, tokens: t.tokens, logo: Boolean(t.slides.logo) })),
+    ...(await previewLooks(actor, pack)),
   ];
   const people = previewPeople(pack, stored);
   return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack) };
+}
+
+/** Why a look that does not fit is left out. */
+export const noRoomForLook = `the Workspace keeps at most ${MAX_APP_LOOKS} App Looks; delete one on the Appearance page first`;
+
+/** A Pack's looks as its Preview lists them: those left out say why, the ones past the room left included. */
+async function previewLooks(actor: Actor, pack: Pack): Promise<PackPreviewItem[]> {
+  const { looks, refused } = packLooks(pack);
+  if (!looks.length && !refused.length) return [];
+  const { count } = await db().from("app_looks").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
+  const room = Math.max(0, MAX_APP_LOOKS - (count ?? 0));
+  return [
+    ...looks.map((l, i): PackPreviewItem => ({ kind: "look", key: l.key, name: l.name, look: l.look, ...(i < room ? {} : { skipped: noRoomForLook }) })),
+    ...refused.map((l): PackPreviewItem => ({ kind: "look", key: l.key, name: l.name, look: null, skipped: l.reason })),
+  ];
+}
+
+/** The looks an install or update left out, by name, with the reason: those that fail the checks and those with no room. */
+export function looksLeftOut(pack: Pack, full: unknown): { name: string; reason: string }[] {
+  const keys = new Set(Array.isArray(full) ? full : []);
+  const { looks, refused } = packLooks(pack);
+  return [...refused.map(({ name, reason }) => ({ name, reason })), ...looks.filter((l) => keys.has(l.key)).map((l) => ({ name: l.name, reason: noRoomForLook }))];
 }
 
 /** Installs an uploaded Pack file (Owners and Admins; Owners for one with Themes; never in the demo), after the person
@@ -326,7 +354,7 @@ export async function installPack(actor: Actor, text: string, origin: PackOrigin
 
 /** `installPack`, and with the id the names of the Analysis Recipes left out because the plan has none (spec 0116: a Starter Kit's
  * Recipes are not installed without `analysis_recipes`; the rest of the Pack is, and the person is told which were left out). */
-export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ id: number; leftOut: string[] }> {
+export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ id: number; leftOut: string[]; looksLeftOut: { name: string; reason: string }[] }> {
   assertManages(actor);
   const res = checkPack(typeof text === "string" ? text : "");
   if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
@@ -339,7 +367,7 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   // Without Recipes in the plan the Pack's Analysis Recipes are left out (not refused whole): the manifest and keys follow what is kept.
   // Also a View Design of the Pack that draws a Recipe, and a template that holds one in its design, is left out (not only the `analyses` list).
   const { stored, leftOut } = await withoutRecipesWhereNotIncluded(actor, whole);
-  const { data, error } = await db().rpc("install_pack", {
+  const { data, error } = await db().rpc("install_pack_with_looks", {
     p_workspace: actor.workspaceId,
     p_by: actor.personId,
     p_install: { pack_id: pack.id, version: pack.version, license: pack.license, source: origin.source, signed: origin.signed, manifest: keptManifest(pack, origin, stored), item_keys: itemKeys(stored) },
@@ -347,6 +375,7 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
     p_templates: stored.templates,
     p_designs: stored.views,
     p_themes: stored.themes,
+    p_looks: stored.looks,
   });
   // A Pack installed in the meantime breaks the unique install; anything else (a name its Workspace has already, the
   // View Design limit) leaves nothing behind either, and says no more than that.
@@ -355,9 +384,11 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
     const named = error?.code === "23505" && /catalog_metrics_workspace_name_key/.test(error.message ?? "");
     throw new Error(twice ? `${pack.name} is installed already.` : named ? "This Workspace's Metric Catalog has an entry of the same name as one of this Starter Kit's already; nothing was added." : "The Starter Kit could not be installed; nothing was added.");
   }
-  const id = Number(data);
-  await audit(actor, { kind: "pack.installed", object: { type: "pack", id, name: pack.name }, details: { pack: pack.id, version: pack.version, source: origin.source, signed: origin.signed, ...(leftOut.length ? { recipes_left_out: leftOut } : {}), ...(pack.logo === undefined ? {} : { logo: true, themes_with_logo: stored.themes.filter((t) => t.slides.logo).length }) } });
-  return { id, leftOut };
+  const made = data as { id: number; full: string[] };
+  const id = Number(made.id);
+  const lost = looksLeftOut(pack, made.full);
+  await audit(actor, { kind: "pack.installed", object: { type: "pack", id, name: pack.name }, details: { pack: pack.id, version: pack.version, source: origin.source, signed: origin.signed, ...(leftOut.length ? { recipes_left_out: leftOut } : {}), ...(lost.length ? { looks_left_out: lost.map((l) => l.name) } : {}), ...(pack.logo === undefined ? {} : { logo: true, themes_with_logo: stored.themes.filter((t) => t.slides.logo).length }) } });
+  return { id, leftOut, looksLeftOut: lost };
 }
 
 /** One installed Pack as the Packs page lists it, with what it added that is still marked as from it. */
@@ -369,7 +400,7 @@ export type InstalledPack = {
   logo: string | null;
   /** What Help has of it (installed-pack-guides.ts): its guide, only where its numbers come from, or nothing. */
   help: PackHelp;
-  added: { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme"; name: string }[];
+  added: { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "look"; name: string }[];
   /** Its Positions, Repeats and proposed Shares in words (spec 0058), of the items it still has, or null. */
   people: PackPeople | null;
   /** The Repeats a line can be added to, as something of them was set up here: for Owners and Admins only. */
@@ -386,12 +417,13 @@ export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]>
   const ids = data.map((r) => r.id as number);
   // Only an install with Positions needs the steps of its Workflow Templates; other templates' bodies can be large.
   const withPlaces = data.filter((r) => (r.manifest as { places?: unknown } | null)?.places).map((r) => r.id as number);
-  const [cat, tpl, des, thm, flows] = await Promise.all([
+  const [cat, tpl, des, thm, flows, lks] = await Promise.all([
     db().from("catalog_metrics").select("name, pack_install_id, pack_key").eq("workspace_id", ws).in("pack_install_id", ids),
     db().from("team_templates").select("kind, name, pack_install_id, pack_key").eq("workspace_id", ws).in("pack_install_id", ids),
     db().from("view_designs").select("name, pack_install_id").eq("workspace_id", ws).in("pack_install_id", ids),
     db().from("themes").select("name, pack_install_id").eq("workspace_id", ws).in("pack_install_id", ids),
     withPlaces.length ? db().from("team_templates").select("pack_install_id, pack_key, body").eq("workspace_id", ws).eq("kind", "workflow").in("pack_install_id", withPlaces) : Promise.resolve({ data: [] }),
+    db().from("app_looks").select("name, pack_install_id").eq("workspace_id", ws).in("pack_install_id", ids),
   ]);
   const added = new Map<number, InstalledPack["added"]>(ids.map((i) => [i, []]));
   const add = (rows: { name: unknown; pack_install_id: unknown; kind?: unknown }[] | null, kind: (r: { kind?: unknown }) => InstalledPack["added"][number]["kind"]) => {
@@ -401,6 +433,7 @@ export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]>
   add(tpl.data, (r) => r.kind as "dashboard" | "widget" | "deck" | "workflow");
   add(des.data, () => "view");
   add(thm.data, () => "theme");
+  add(lks.data, () => "look");
   // What each install still has, by install, kind and key: its Positions are said of these.
   const kept = new Map<string, { name: string }>();
   const bodies = new Map<string, unknown>();

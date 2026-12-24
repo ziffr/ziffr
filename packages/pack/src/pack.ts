@@ -33,6 +33,7 @@ import { checkSetUp, setUpProperties } from "./pack-set-up.js";
 import { checkNext, nextField, NEXT_SINCE } from "./pack-next.js";
 import type { PackAsk, PackSetUpWords } from "./set-up.js";
 import { checkLookNames, checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } from "./pack-looks.js";
+export { LOOKS_SINCE };
 
 /** The first format, which Ziffr writes for a Pack using nothing newer, so an older Ziffr reads it. */
 export const PACK_FORMAT = "ziffr.pack/1";
