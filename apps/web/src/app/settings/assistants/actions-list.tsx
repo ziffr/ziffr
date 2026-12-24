@@ -28,7 +28,8 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
   const undo = (a: AssistantAction) => start(async () => {
     try {
       const done = unwrap(await undoAssistantChange(a.id));
-      if (done.outcome === "stays") setStillIn(done.words);
+      if (done.joined) setStillIn(done.words);
+      else if (done.outcome === "stays" || done.outcome === "pending") toast.warning(done.words);
       else if (done.kept) setKept([done.words]);
       else toast.success(done.words);
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
@@ -38,11 +39,11 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
     start(async () => {
       try {
         const n = unwrap(await assistantWasNotMe(a.id));
-        const said = `${n.stopped} stopped, ${n.undone} undone${n.stays ? `, ${n.stays} not undone because someone has joined` : ""}${n.pending ? `, ${n.pending} being done right now and not undone yet` : ""}${n.failed ? `, ${n.failed} could not be taken back (try again)` : ""}. Disconnect the assistant if you did not connect it.`;
-        if (n.stays || n.failed) toast.warning(said);
+        const said = `${n.stopped} stopped, ${n.undone} undone${n.stays ? `, ${n.stays} cannot be taken back` : ""}${n.pending ? `, ${n.pending} being done right now and not undone yet` : ""}${n.failed ? `, ${n.failed} could not be taken back (try again)` : ""}. Disconnect the assistant if you did not connect it.`;
+        if (n.stays || n.pending || n.failed) toast.warning(said);
         else toast.success(said);
         setKept(n.kept);
-        if (n.stays) setStillIn(`${n.stillIn.join(", ")} already joined and ${n.stillIn.length === 1 ? "is" : "are"} still in, with what was shared. Remove them under Members and Groups.`);
+        if (n.stillIn.length) setStillIn(`${n.stillIn.join(", ")} already joined and ${n.stillIn.length === 1 ? "is" : "are"} still in, with what was shared. Remove them under Members and Groups.`);
       } catch (e) { toast.error("Not done", { description: shown(e) }); }
     });
   };

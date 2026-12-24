@@ -72,7 +72,7 @@ const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role ===
 /** The latest 80 Deliveries the person may be shown, taken per person first (their own, those they sent, those about a
  * thread), so other people's messages, such as Alerts, can never push theirs out of the 80; in the demo, anyone's. */
 async function recentDeliveries(actor: Actor) {
-  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, tell_arrivals, alert_metric_id, heads_up_metric_a, heads_up_metric_b, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id, stands_in_for)";
+  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, tell_arrivals, alert_metric_id, heads_up_metric_a, heads_up_metric_b, figures_metrics, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id, stands_in_for)";
   const base = () => db().from("deliveries").select(columns).eq("workspace_id", actor.workspaceId).order("id", { ascending: false }).limit(80);
   if (inDemo(actor)) return base();
   const [mine, sent, threads] = await Promise.all([base().eq("recipient_id", actor.personId), base().eq("sender_id", actor.personId), base().not("action_id", "is", null)]);
@@ -107,7 +107,10 @@ export async function connectorsView(actor: Actor) {
   const opened = await openRows("deliveries", ws, deliveries);
   // An Alert message (GLOSSARY: Alert) about a Metric the person can no longer see disappears from the Outbox too:
   // its subject, its text and a "not sent" reason would each confirm the Metric (AGENTS.md rule 3).
-  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getOrdinaryMetrics(ws, { ids: opened.flatMap((d) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b]).filter((id): id is number => typeof id === "number") }) : [];
+  // A Figures Message (GLOSSARY) holds values in its words, so every Metric in it is judged here too.
+  const quoted = opened.flatMap((d) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b, ...((d.figures_metrics as number[] | null) ?? [])]).filter((id): id is number => typeof id === "number");
+  // Judging what a figures message quotes of a Total takes every Metric: its parts, and which Totals are open.
+  const about = !quoted.length ? [] : opened.some((d) => d.figures_metrics && d.total_rests) ? await getMetrics(ws) : await getOrdinaryMetrics(ws, { ids: quoted });
   const alertMetrics = about.length ? await visibleMetricIds(ws, actor.personId, about) : new Set<number>();
   // A message that quotes a Total stays listed only while they may still read what it quotes (mayReadMessage).
   const mayRead = (d: (typeof opened)[number]) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b].every((id) => {
@@ -116,13 +119,19 @@ export async function connectorsView(actor: Actor) {
   });
   // A message that lists several arrived values (#3510) stays listed only while they see every Metric it may name.
   const unseen = await arrivalsNaming(ws, actor.personId, opened.filter((d) => d.tell_arrivals).map((d) => d.id as number));
+  // Listed only while every Metric in it is still there, seen by the reader, and readable as far as it quotes a Total.
+  const figuresRead = (d: (typeof opened)[number]) => !d.figures_metrics || (d.figures_metrics as number[]).every((id) => {
+    const m = about.find((x) => x.id === id);
+    return !!m && alertMetrics.has(m.id) && mayReadMessage(about, m, d.total_rests, (x) => alertMetrics.has(x));
+  });
   const visible = opened
     .filter((d) => inDemo(actor) || !unseen.has(d.id as number))
+    .filter((d) => inDemo(actor) || figuresRead(d))
     .filter((d) => !d.alert_metric_id || inDemo(actor) || alertMetrics.has(d.alert_metric_id as number))
     // A Heads-up message is listed only while the person sees both Metrics it is about, for the same reason.
     .filter((d) => !d.heads_up_metric_a || inDemo(actor) || [d.heads_up_metric_a, d.heads_up_metric_b].every((id) => id === null || alertMetrics.has(id as number)))
     .filter((d) => inDemo(actor) || mayRead(d))
-    .map((d) => ({ ...d, tell_arrivals: undefined, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, total_rests: undefined }))
+    .map((d) => ({ ...d, tell_arrivals: undefined, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, figures_metrics: undefined, total_rests: undefined }))
     .filter((d) => (d.action_id ? can.has(d.action_id) : inDemo(actor) || d.recipient_id === actor.personId || d.sender_id === actor.personId));
   // A Token code opens someone's submission form: only their own go to the browser, also in the demo (the demo refuses
   // the submission, but must teach the real rule for the person viewed as, ticket #609).

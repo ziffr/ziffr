@@ -116,7 +116,7 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
   },
   /** Revokes the invitation while nobody accepted it. */
   async undo(by, _args, result) {
-    if (!by.workspaceId || !result?.invitationId) return { words: "The invitation no longer stands." };
+    if (!by.workspaceId || !result?.invitationId) return { words: "The invitation could not be found from here. Look under Members.", stays: "whoever it went to" };
     return withdrawOwnInvitation({ personId: by.personId, workspaceId: by.workspaceId }, result.invitationId);
   },
 };

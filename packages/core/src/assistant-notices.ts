@@ -1,5 +1,5 @@
 // The notice after an action an assistant did on a spoken yes (spec 0134, section 8; GLOSSARY: Assistant Proposal): the person is
-// emailed at once, the Workspace's Owners too for an invitation. It cannot be switched off. Its link only opens the list in Ziffr:
+// emailed at once, the Workspace's Owners too for an invitation or what goes outside. It cannot be switched off. Its link only opens the list in Ziffr:
 // stopping or undoing takes a sign-in and a press. Visibility: only the person gets the names; Owners get the words without them.
 import { db } from "./db";
 import { linkTo } from "./deliveries";
@@ -7,7 +7,7 @@ import { brandedParts, headerSafe, mailOn, sendMail, type MailTransport } from "
 import { unlinked } from "./mail-links";
 
 /** One confirmed change, as its notice email tells it. */
-export type ActionNotice = { rowId: string; personId: string; workspaceId: string; keyId: number; what: string; owners?: string; until: Date | null };
+export type ActionNotice = { /** The kind of Assistant Proposal. */ kind: string; rowId: string; personId: string; workspaceId: string; keyId: number; what: string; owners?: string; until: Date | null };
 
 /** Where the list of what assistants did stands, in the app. */
 export const ASSISTANT_ACTIONS_PATH = "/settings/assistants";
@@ -29,6 +29,13 @@ async function emailOf(personId: string): Promise<string | null> {
   return (data?.email as string | null) ?? null;
 }
 
+// What the Owners' email is about, by the kind of Assistant Proposal.
+const OWNERS_SUBJECT: Record<string, string> = {
+  invitation: "An invitation was made through an assistant",
+  figures_message: "Figures are being sent through an assistant",
+  deck_mail: "A deck is being sent through an assistant",
+};
+
 /** Tells the person (and, where `owners` is given, the other Owners). Answers whether the person's own notice went out. */
 export async function sendActionNotice(n: ActionNotice, transport?: MailTransport): Promise<boolean> {
   if (!(await mailOn())) return false;
@@ -41,7 +48,7 @@ export async function sendActionNotice(n: ActionNotice, transport?: MailTranspor
     const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", n.workspaceId).eq("role", "owner").neq("user_id", n.personId);
     for (const o of owners ?? []) {
       const address = await emailOf(o.user_id as string);
-      if (address) await mail(n.workspaceId, address, "An invitation was made through an assistant", [`${to ?? "A person of your Workspace"}, through an assistant: ${n.owners}`, "You are told because you are an Owner of this Workspace."], "Open Ziffr", transport);
+      if (address) await mail(n.workspaceId, address, OWNERS_SUBJECT[n.kind] ?? "An assistant acted after a yes", [`${to ?? "A person of your Workspace"}, through an assistant: ${n.owners}`, "You are told because you are an Owner of this Workspace."], "Open Ziffr", transport);
     }
   }
   return told;

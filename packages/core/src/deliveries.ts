@@ -404,6 +404,13 @@ export async function deliverNotice(ws: string, input: { recipientId: string; se
   await deliverPlain(ws, "notice", input);
 }
 
+/** A Figures Message to someone in the Workspace (spec 0134, section 6): a notice from the sender through the recipient's
+ * Delivery Preference, sent at once. The caller has checked, a moment before, that the recipient may see every Metric in it,
+ * and writes fixed words. Returns the Delivery's id. */
+export async function deliverFigures(ws: string, input: { recipientId: string; senderId: string; subject: string; text: string; /** The Metrics in it, and what the Totals it quotes counted: asked again as it leaves. */ metricIds: number[]; totalRests: unknown }): Promise<number | null> {
+  return deliverPlain(ws, "notice", { ...input, link: "/", figuresMetrics: input.metricIds });
+}
+
 /** A notice from Ziffr itself by email, whatever the person's Delivery Preference, sent at once when email goes out here
  * (with `queue`, by the deliveries job). Returns the Delivery's id, so the caller can say what became of it. `ref` marks
  * what kind of notice it is (the external reference). */
@@ -479,7 +486,7 @@ export function plainBody(via: ConnectorId, text: string, link: string | null): 
 }
 
 /** One plain message of a kind that is not about an Action: a notice, an Alert, a Heads-up, a Checklist Item, a Filled-in Value or a Test Message. */
-async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
+async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; figuresMetrics?: number[]; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
   const via = input.via ?? await connectorFor(ws, input.recipientId, "reply", null);
   // A Guest does not see who else is in the Workspace: a notice's text names no one else to them.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", input.recipientId).maybeSingle();
@@ -494,6 +501,7 @@ async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | 
     connector: via, recipient_id: input.recipientId, sender_id: input.senderId, kind,
     subject: input.subject, body: plainBody(via, input.text, input.link), mail_state, form_token_id: input.formTokenId ?? null, filled_in_observation_id: input.filledInObservationId ?? null, alert_metric_id: input.alertMetricId ?? null, alert_id: input.alertId ?? null, tell_workflow_id: input.tellWorkflowId ?? null, ...(input.tellArrivals ? { tell_arrivals: input.tellArrivals, tell_named: input.tellNamed ?? null } : {}), ...(input.notBefore ? { not_before: input.notBefore.toISOString() } : {}), snapshot_dashboard_id: input.snapshotDashboardId ?? null,
     total_rests: input.totalRests ?? null,
+    ...(input.figuresMetrics ? { figures_metrics: input.figuresMetrics } : {}),
     heads_up_metric_a: input.headsUpMetrics?.[0] ?? null, heads_up_metric_b: input.headsUpMetrics?.[1] ?? null, heads_up_key: input.headsUpKey ?? null, heads_up_told_id: input.headsUpToldId ?? null,
   }, input.quiet ? "reminder" : kind);
   // An Alert is only queued, for the deliveries job to send: the value that caused it must not wait on the mail server.

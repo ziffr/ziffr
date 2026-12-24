@@ -1095,6 +1095,16 @@ export const NewWorkspace = z.object({
 /** POST /workspaces answers this. */
 export const CreatedWorkspace = z.object({ workspaceId: z.string(), name: z.string(), reached: z.boolean().describe("Whether the calling connection reaches it now."), note: z.string() });
 
+/** POST /assistant/proposals/figures. */
+export const ProposeFigures = z.object({
+  metrics: z.array(z.number().int().positive()).min(1).max(10).describe("Up to 10 Metrics by id."),
+  period: z.string().max(10).optional().describe("A day (YYYY-MM-DD) in the period to send; without it, each Metric's latest value."),
+  to: z.union([z.object({ person: z.string().min(1).max(64).describe("Someone in the Workspace, by id.") }).strict(), z.object({ email: z.string().min(3).max(254).describe("An address outside the Workspace.") }).strict()]),
+}).strict();
+
+/** POST /assistant/proposals/deck-mail. */
+export const ProposeDeckMail = z.object({ deckMail: z.number().int().positive().describe("The id of a waiting Deck Mail this key prepared.") }).strict();
+
 /** What a proposal answers: the words to read back and the confirm id. */
 export const AssistantProposal = z.object({ id: z.string(), readBack: z.string(), facts: z.unknown(), expiresAt: z.string() });
 

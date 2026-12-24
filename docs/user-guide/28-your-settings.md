@@ -319,10 +319,12 @@ Only you, signed in, can widen what it may do or add a Workspace. The Default ca
 
 Where an assistant may act after your yes, **Connected assistants** lists what it did in the last 30 days.
 
+With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address.
+
 | Button or case | What happens |
 | --- | --- |
 | **Stop** | Something going to an outside address waits 5 minutes; **Stop** keeps it from leaving |
-| **Undo** | Takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted |
+| **Undo** | Takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. A message already sent cannot be taken back; Ziffr says what stays, and the list says when a stop came too late |
 | **This was not me** | Stops and undoes what that assistant did and takes away its permission to act after a yes |
 | A Workspace it created | It stays. The assistant loses its access to it, and Ziffr says where you delete it |
 | Someone already joined | They stay in. Ziffr says who, with a link to **Members and Groups**, where you remove them |

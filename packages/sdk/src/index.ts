@@ -644,6 +644,8 @@ export type NewWorkspaceProposal = { name: string; organisation?: string; timeZo
 export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
 /** What came of confirming a proposal; `repeated` means it had been confirmed before. */
 export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
+/** What a Figures Message proposal takes: up to 10 Metrics by id, optionally a day in the period, and one recipient. */
+export type NewFiguresProposal = { metrics: number[]; period?: string; to: { person: string } | { email: string } };
 /** What came of undoing a confirmed proposal, with the words to tell the person. */
 export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
 /** An Invitation made through an assistant connection, with where it stands. */
@@ -1251,6 +1253,10 @@ export class Ziffr {
     proposeWorkspace: async (input: NewWorkspaceProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/workspace", undefined, input)).body,
     /** Checks an invitation and answers the words to read back and a confirm id. Invites and sends nothing. */
     proposeInvitation: async (input: NewInvitationProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/invitation", undefined, input)).body,
+    /** Checks a Figures Message and answers the words to read back and a confirm id. Sends nothing. */
+    proposeFigures: async (input: NewFiguresProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/figures", undefined, input)).body,
+    /** Asks the yes for a waiting Deck Mail to an address that is not approved. Sends nothing. */
+    proposeDeckMail: async (deckMail: number): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/deck-mail", undefined, { deckMail })).body,
     /** The person's yes for one proposed change. */
     confirm: async (id: string): Promise<AssistantConfirmed> => (await this.request<AssistantConfirmed>("POST", "/assistant/confirm", undefined, { id })).body,
     /** Stops or takes back what was confirmed in the last 24 hours. */

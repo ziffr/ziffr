@@ -18,7 +18,9 @@ const NEEDS: Record<string, Scope[]> = {
   run_workflow: ["workflows:run"],
   propose_invitation: ["people:invite"],
   propose_workspace: ["workspaces:create"],
-  confirm_proposal: ["people:invite", "shares:confirm"],
+  propose_figures: ["figures:send"],
+  propose_deck_mail: ["addresses:new"],
+  confirm_proposal: ["people:invite", "shares:confirm", "figures:send", "addresses:new"],
 };
 
 describe("tools that reach outside Ziffr", () => {
