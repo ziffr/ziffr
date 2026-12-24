@@ -3,7 +3,7 @@
 // may see and change it, so a preview can count what is hidden without naming it. The caller has checked the Actor.
 import type { Actor } from "@ziffr/core/actor";
 import { mayReadItem } from "@ziffr/core/checklist-rules";
-import { getGroups, getShares, visibleDashboards, visibleDecks } from "@ziffr/core/access";
+import { getGroups, getShares, visibleDashboards, visibleDecks, visibleToPrograms } from "@ziffr/core/access";
 import { db } from "@ziffr/core/db";
 import { describedDeck } from "@ziffr/core/deck-form";
 import { readKeptSlides } from "@ziffr/core/deck-kept-slides";
@@ -248,6 +248,8 @@ async function addWorkflows(c: Context, list: Row[]): Promise<void> {
     const config = (row.config ?? {}) as Record<string, unknown> & { steps?: PeopleStep[] };
     const { steps, ...rest } = config;
     if (row.owner_id !== c.actor.personId) part.locked = "Only the Workflow's owner changes it.";
+    // A key reads no other person's Workflow and no Send Snapshot step (api-workflows.ts, spec 0045).
+    if (c.actor.viaKey && (row.owner_id !== c.actor.personId || (steps ?? []).some((s) => s.type === "send_snapshot"))) part.covers = true;
     // A Checklist Item's words go only to who may read them (spec 0045). One that may not be read covers the whole
     // Workflow, so it is neither compared nor overwritten, and its words are in no field.
     const readable = (steps ?? []).map((s) => {
@@ -398,8 +400,11 @@ export async function readSide(actor: Actor): Promise<Side> {
   const ws = actor.workspaceId;
   const tables = Object.keys(COLUMNS) as Table[];
   const read = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await rows(t, ws)]))) as Record<Table, Row[]>;
-  const seen = await seenMetrics(actor);
   const metrics = await getMetrics(ws);
+  // Read for a key, a calculated Metric over offered numbers without Beyond members is hidden too (spec 0104 decision 4),
+  // so whatever shows it is covered.
+  const programs = actor.viaKey ? await visibleToPrograms(ws, actor.personId, metrics) : null;
+  const seen = programs ? new Map(metrics.filter((m) => programs.has(m.id)).map((m) => [m.id, m])) : await seenMetrics(actor);
   const metricRows = new Map(read.metrics.map((r) => [String(r.id), refOf("metric", r.lineage_id)]));
   for (const [id, ref] of cellRefs(read.metrics, read.hierarchy_items, read.hierarchy_numbers)) metricRows.set(id, ref);
   const c: Context = {

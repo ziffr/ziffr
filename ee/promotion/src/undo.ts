@@ -63,7 +63,7 @@ async function newest(workspaceId: string): Promise<Set<string>> {
 }
 
 /** The Promotions into and from the actor's Workspace, newest first. Owners only. */
-export async function listPromotions(actor: Actor, opts: Reading = {}): Promise<PromotionRecord[]> {
+export async function listPromotions(actor: Actor, opts: Reading & { named?: ReadonlySet<string> } = {}): Promise<PromotionRecord[]> {
   await assertOwner(actor, opts);
   const ws = actor.workspaceId;
   const { data } = await db().from("promotions").select("id, source_workspace_id, target_workspace_id, by_person, at, parts, undone_at")
@@ -86,7 +86,8 @@ export async function listPromotions(actor: Actor, opts: Reading = {}): Promise<
       at: r.at,
       by: (people.data?.find((p) => p.id === r.by_person)?.name as string | undefined) ?? null,
       direction: into ? "in" as const : "out" as const,
-      other: (workspaces.data?.find((w) => w.id === other)?.name as string | undefined) ?? null,
+      // `named`: for a key, only a Workspace its connection reaches is named.
+      other: opts.named && !opts.named.has(other ?? "") ? null : (workspaces.data?.find((w) => w.id === other)?.name as string | undefined) ?? null,
       // Lineages stay on the server: only the name of the part here leaves it.
       parts: r.parts.map((p) => ({ kind: p.kind, action: p.action, name: seenName(refOf(p.kind, p.lineage)) })),
       undoneAt: r.undone_at,
