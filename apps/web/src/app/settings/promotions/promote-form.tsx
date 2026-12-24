@@ -5,7 +5,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { PROMOTION_KINDS, type Applied, type PartRef, type PreviewPart, type PromotionKind, type PromotionPreview } from "@ziffr/ee-promotion";
+// Types only from the package: its values would pull the server's core into the browser.
+import type { Applied, PartRef, PreviewPart, PromotionKind, PromotionPreview } from "@ziffr/ee-promotion";
 import { switchWorkspace } from "@/app/auth-actions";
 import { SettingsSection } from "@/components/page-templates";
 import { Badge } from "@/components/ui/badge";
@@ -158,7 +159,7 @@ export function PromoteForm({ preview, owners, first }: { preview: PromotionPrev
         </SettingsSection>
       )}
 
-      {PROMOTION_KINDS.map((kind) => {
+      {(Object.keys(KIND_HEADINGS) as PromotionKind[]).map((kind) => {
         const listed = preview.parts.filter((p) => p.kind === kind);
         if (!listed.length) return null;
         const free = preview.unpaired.filter((t) => t.kind === kind);
