@@ -25,7 +25,6 @@ describe("workspaceSettings", () => {
       if (body.settings) {
         expect(body.settings.quiet_hours).toEqual({ from_hour: 20, to_hour: 7, days: [0, 6], time_zone: null });
         expect(body.settings.profile.country).toBe("DE");
-        expect(body.settings.personal_webhooks_allowed).toBe(false);
       }
       if (body.admin_settings) {
         expect(body.admin_settings.announcements).toMatchObject([{ text: "Month end on Friday", state: "running" }]);

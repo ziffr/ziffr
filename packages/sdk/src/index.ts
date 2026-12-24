@@ -422,7 +422,6 @@ export type Workspace = {
     attainment_method: "ratio" | "distance";
     ask_ziffr_active: boolean;
     spreadsheet_links_on: boolean;
-    personal_webhooks_allowed: boolean;
   } | null;
   /** Settings only Owners and Admins see; null for other keys, and in the demo. */
   admin_settings: {
@@ -448,7 +447,7 @@ export type WorkspaceChange = Partial<{
   confirm_token: string; testers: string[];
   profile: Partial<NonNullable<Workspace["settings"]>["profile"]>; quiet_hours: { from_hour: number; to_hour: number; days: number[] } | null;
   answer_languages: string[]; attainment_method: "ratio" | "distance"; quick_add: boolean; font_set: string | null; default_theme: string;
-  spreadsheet_links_on: boolean; personal_webhooks_allowed: boolean; default_retention: { keep_months: number; then: "condense" | "delete"; into?: "week" | "month" | "quarter" | "year" } | null;
+  spreadsheet_links_on: boolean; default_retention: { keep_months: number; then: "condense" | "delete"; into?: "week" | "month" | "quarter" | "year" } | null;
   limits: Record<string, number | null>;
   announcements: { add?: WorkspaceAnnouncement[]; change?: (WorkspaceAnnouncement & { id: string })[]; remove?: string[] };
   accepts_offers: boolean; domain_joining: boolean; add_without_asking: boolean;

@@ -15,7 +15,6 @@ import { holdsWhatGoesOut, setHoldWhatGoesOut, setTesters, wouldBeSent } from ".
 import { setJoinDomain } from "./invitations";
 import { setWorkspaceSettableLimit } from "./limits";
 import { setAddWithoutAsking } from "./organisation-auto-approval";
-import { setPersonalWebhooksAllowed } from "./personal-webhooks";
 import { provenSignInAddress } from "./proven-email";
 import { setWorkspaceQuietHours } from "./quiet-hours";
 import { setDefaultRetention } from "./retention-setting";
@@ -53,7 +52,6 @@ export type WorkspaceSettingsChange = {
   font_set?: string | null;
   default_theme?: string;
   spreadsheet_links_on?: boolean;
-  personal_webhooks_allowed?: boolean;
   default_retention?: unknown;
   limits?: Record<string, unknown>;
   announcements?: { add?: AnnouncementChange[]; change?: (AnnouncementChange & { id: string })[]; remove?: string[] };
@@ -198,7 +196,6 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange, confirm: (
   on("font_set", setDefaultFontSet);
   on("default_theme", (as, id) => setDefaultTheme(as, /^\d{1,15}$/.test(id) ? Number(id) : 0));
   on("spreadsheet_links_on", setSpreadsheetLinks);
-  on("personal_webhooks_allowed", setPersonalWebhooksAllowed);
   on("default_retention", setDefaultRetention);
   for (const [key, value] of Object.entries(input.limits ?? {})) steps.push((as) => setWorkspaceSettableLimit(as, key, value));
   on("accepts_offers", setAcceptsOffers);

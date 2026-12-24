@@ -70,7 +70,6 @@ const findOwn = (actor: Actor, id: unknown) => findWebhook(actor, id, actor.pers
 export async function setPersonalWebhooksAllowed(actor: Actor, allowed: boolean): Promise<void> {
   await assertAdminNow(actor);
   if (typeof allowed !== "boolean") throw new Error("People may add their own Webhooks, or may not.");
-  if (actor.checkOnly) return;
   const before = await personalWebhooksAllowed(actor.workspaceId);
   const { error } = await db().from("workspaces").update({ personal_webhooks_allowed: allowed }).eq("id", actor.workspaceId);
   if (error) throw new Error("The setting could not be saved. Try again in a moment.");

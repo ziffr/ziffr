@@ -49,7 +49,6 @@ export type MemberSettings = {
   default_theme: { id: string; name: string } | null;
   ask_ziffr_active: boolean;
   spreadsheet_links_on: boolean;
-  personal_webhooks_allowed: boolean;
 };
 
 /** The settings only Owners and Admins see. No names of people, no key and no part of one. */
@@ -85,7 +84,7 @@ export async function workspaceSettings(actor: Actor | KeyActor): Promise<Worksp
 
   const ws = person.workspaceId;
   const [row, shared, stage, profile, quiet, theme, ask, languages, attainment, quickAdd] = await Promise.all([
-    db().from("workspaces").select("hold_sending, accepts_offers, personal_webhooks_allowed, join_domain, assistants_act_after_yes").eq("id", ws).single(),
+    db().from("workspaces").select("hold_sending, accepts_offers, join_domain, assistants_act_after_yes").eq("id", ws).single(),
     workspaceSettingsOf(ws),
     workspaceStage(person),
     workspaceProfile(person),
@@ -112,7 +111,6 @@ export async function workspaceSettings(actor: Actor | KeyActor): Promise<Worksp
     default_theme: theme.data?.[0] ? { id: String(theme.data[0].id), name: String(theme.data[0].name) } : null,
     ask_ziffr_active: key?.enabled === true,
     spreadsheet_links_on: !shared?.spreadsheet_links_off,
-    personal_webhooks_allowed: row.data.personal_webhooks_allowed === true,
   };
   if (!admin || demo) return { ...base, settings, admin_settings: null, owner_settings: null };
 

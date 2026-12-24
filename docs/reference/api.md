@@ -2015,7 +2015,6 @@ Changes what the Workspace settings screens change, as the key's creator, who mu
 | `font_set` | string, at most 200 characters or null | no | A Font Set's key; null for the default. |
 | `default_theme` | string, at most 20 characters | no | A theme's id. |
 | `spreadsheet_links_on` | boolean | no | Owner only. Switching off ends the links. |
-| `personal_webhooks_allowed` | boolean | no |  |
 | `default_retention` | object or null | no | The Retention a new Metric starts with; existing Metrics keep theirs. Owner only. |
 | `limits` | object | no | By the keys of `admin_settings.limits`; null follows the Installation. |
 | `announcements` | object | no |  |
