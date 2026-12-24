@@ -396,4 +396,16 @@ describe("applyPromotion", () => {
       if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
     }
   });
+
+  it("judges both ranges on the Metric as it would stand with only the taken fields", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Fill" }, hooks);
+    await updateMetricDetails(test, a.id, { allowedMin: 0, allowedMax: 100 });
+    await promote(test, to);
+    await updateMetricDetails(live, (await named(live, "Fill"))!.id, { allowedMin: 50 });
+    await updateMetricDetails(test, a.id, { allowedMax: 40 });
+    const preview = await previewPromotion(test, to);
+    expect(preview.parts.find((p) => p.name === "Fill")!.refusals[0]).toMatch(/above/);
+    await expect(applyPromotion(test, { ...to, ...all(preview) })).rejects.toThrow(/above/);
+  });
 });

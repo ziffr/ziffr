@@ -4,7 +4,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { restoreMetric } from "@ziffr/core/archived-metrics";
-import { assertRangeFitsTargets } from "@ziffr/core/allowed-range-check";
 import { keepForSnapshots, readersNow } from "@ziffr/core/deleted-metrics";
 import { formulaInputs } from "@ziffr/core/formula";
 import { allDeckMetricIds } from "@ziffr/core/visibility";
@@ -25,6 +24,7 @@ import { paced } from "./access";
 import { dropBase } from "./bases";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
+import { assertRanges } from "./breaking";
 import { held, partKey, write, type Journal, type Op, type RecordedPart } from "./write";
 
 /** How many Promotions into a Workspace can still be undone. */
@@ -322,7 +322,7 @@ async function rangeAllows(ws: string, j: Journal, mine: boolean): Promise<boole
   const now = (await db().from("metrics").select("*").eq("workspace_id", ws).eq("id", j.key.id as number).single().throwOnError()).data!;
   const [next] = (await openRows("metrics", ws, [{ ...now, ...j.before }])) as { id: number; target_min: number | null; target_max: number | null; allowed_min: number | null; allowed_max: number | null }[];
   try {
-    await assertRangeFitsTargets(ws, next, { min: next.allowed_min ?? null, max: next.allowed_max ?? null });
+    await assertRanges(ws, next);
   } catch (e) {
     if (e instanceof Refused) return false;
     throw e;

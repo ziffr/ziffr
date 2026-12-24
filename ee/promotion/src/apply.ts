@@ -4,7 +4,6 @@
 // the fields of its definition. Values, people and whatever sends stay as they are in each Workspace.
 import { randomBytes, randomUUID } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";
-import { assertRangeFitsTargets } from "@ziffr/core/allowed-range-check";
 import { archivableMetric, archiveMetric } from "@ziffr/core/archived-metrics";
 import { audit } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
@@ -29,6 +28,7 @@ import { syncDefaultLimit } from "@ziffr/core/workspace-limits";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import type { Metric, WorkflowConfig, WorkflowStep } from "@ziffr/core/types";
 import { paced } from "./access";
+import { assertRanges, RANGE_FIELDS } from "./breaking";
 import { byId, idKey, type Part } from "./definitions";
 import { hierarchyOps } from "./hierarchies";
 import type { PartRef, PromotionKind } from "./kinds";
@@ -358,10 +358,7 @@ async function metricOps(plan: Plan): Promise<void> {
       }
       if ("period" in values || "aggregation" in values) assertRetentionFits(old, { period: (values.period ?? old.period) as Metric["period"], aggregation: (values.aggregation ?? old.aggregation) as Metric["aggregation"] });
       if (!w.take.has("total_parts")) await assertKeepsTotals(ws, old as unknown as Record<string, unknown>, values);
-      if ("allowed_min" in values || "allowed_max" in values) {
-        const next = { ...old, ...values } as unknown as Metric;
-        await assertRangeFitsTargets(ws, next as unknown as { id: unknown }, { min: next.allowed_min ?? null, max: next.allowed_max ?? null });
-      }
+      if (RANGE_FIELDS.some((k) => k in values)) await assertRanges(ws, { ...old, ...values } as never);
       await ensureBaseline("metric", old.id, plan.actor.personId);
       // As on a Total's own page: once open, only its owner changes it, and confirms that.
       const changesList = w.take.has("total_parts") || w.take.has("total_targets");

@@ -1,6 +1,6 @@
 // Promotion (spec 0136): changes to a Metric that can break the numbers the target already has, and the changes the
 // Metric page itself would refuse.
-import type { Actor } from "@ziffr/core/actor";
+import { Refused, type Actor } from "@ziffr/core/actor";
 import { assertRangeFitsTargets, assertTargetRangeInside } from "@ziffr/core/allowed-range-check";
 import { db } from "@ziffr/core/db";
 import { formulaInputs } from "@ziffr/core/formula";
@@ -40,6 +40,20 @@ export async function heldValues(target: Actor, metrics: { id: number; formula?:
   };
 }
 
+/** The fields of the allowed range and the Target Range. */
+export const RANGE_FIELDS = ["allowed_min", "allowed_max", "target_min", "target_max"] as const;
+type Ranges = { id: number } & Partial<Record<(typeof RANGE_FIELDS)[number], number | null>>;
+
+/** Refuses a Metric whose ranges would not pass its page: an end above the other, or a target outside the allowed range. */
+export async function assertRanges(ws: string, m: Ranges): Promise<void> {
+  const above = (min?: number | null, max?: number | null) => min !== null && min !== undefined && max !== null && max !== undefined && Number(min) > Number(max);
+  if (above(m.allowed_min, m.allowed_max)) throw new Refused("The allowed range would start above its end.");
+  if (above(m.target_min, m.target_max)) throw new Refused("The Target Range would start above its end.");
+  const range = { min: m.allowed_min ?? null, max: m.allowed_max ?? null };
+  assertTargetRangeInside(range, m.target_min, m.target_max);
+  await assertRangeFitsTargets(ws, m, range);
+}
+
 const words = (e: unknown): string => (e instanceof Error ? e.message : "This change is refused on the Metric's page.");
 
 /** What taking the source's changes would break in the target, and why some of them are refused outright. */
@@ -61,15 +75,15 @@ export async function metricRisks(target: Actor, source: Part, existing: Part, c
     const why = ratingChangeRefusal(m as unknown as Record<string, unknown>, Object.fromEntries([...differing].filter((f) => f in columns).map((f) => [f, columns[f]])));
     if (why) refusals.push(why);
   }
-  const range = { min: next.allowed_min ?? null, max: next.allowed_max ?? null };
   if (differing.has("allowed_min") || differing.has("allowed_max")) {
     if (next.formula || source.fields.total_targets) refusals.push("A Derived Metric or Total has no allowed range: nobody sends it values.");
     else if (m.owner_id !== target.personId) refusals.push("Only the Metric's owner sets or changes its allowed range.");
   }
-  if (["allowed_min", "allowed_max", "target_min", "target_max"].some((f) => differing.has(f))) {
+  if (RANGE_FIELDS.some((f) => differing.has(f))) {
+    // Judged as the Metric would stand: what it holds, with only the fields that would be taken.
+    const merged = { id: m.id, ...Object.fromEntries(RANGE_FIELDS.map((f) => [f, (differing.has(f) ? next : m)[f] ?? null])) };
     try {
-      assertTargetRangeInside(range as never, next.target_min, next.target_max);
-      await assertRangeFitsTargets(target.workspaceId, { id: m.id, target_min: next.target_min, target_max: next.target_max }, range as never);
+      await assertRanges(target.workspaceId, merged as unknown as Ranges);
     } catch (e) {
       refusals.push(words(e));
     }
