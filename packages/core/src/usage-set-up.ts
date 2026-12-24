@@ -20,6 +20,7 @@ import { installIncludedPack, listIncludedPacks } from "./included-packs";
 import { assertInstallationAdmin, isInstallationAdmin, type InstallationActor, endOperationsExemptions } from "./installation-admins";
 import { storedUsageDays } from "./installation-usage";
 import { assertNotMadeUp } from "./made-up-person";
+import { withFiguresClaim } from "./operations-figures";
 import { packSetupOptions, setUpFromPack } from "./pack-setup";
 import { createOperationsWorkspace } from "./page-data";
 import { trialEnded } from "./trials";
@@ -248,6 +249,12 @@ async function keepIn(ws: string, kind: UsageKind, feedId: string, metricIds: nu
 /** Writes the days that have no value yet, through the Feed, as any Feed's program would. Absent figures are not written,
  * never zero. The caller has checked the person's rights. */
 async function fill(row: Row, role: WorkspaceRoleName, now: Date): Promise<number> {
+  // Operations figures: mark and owner are read and written under the claim a hand-over takes, so none lands after it.
+  return row.kind === "operations" ? withFiguresClaim(row.workspace_id, () => write(row, role, now)) : write(row, role, now);
+}
+
+/** The writing itself; only `fill` calls it. */
+async function write(row: Row, role: WorkspaceRoleName, now: Date): Promise<number> {
   const ws = row.workspace_id;
   const feedId = row.feed_person_id!;
   const day = (back: number) => new Date(now.getTime() - back * DAY).toISOString().slice(0, 10);

@@ -211,6 +211,22 @@ describe("The Installation's figures stay with Installation Admins", () => {
     expect(await valuesOf(w.id, "workspaces")).toEqual([]);
   });
 
+  it("neither fills nor hands over while the other writes, so no fill lands after the delete", async () => {
+    const { w, ann, ids } = await setUp();
+    const { data: m } = await db().from("metrics").select("id").eq("workspace_id", w.id).eq("slug", "workspaces").single();
+    await db().from("observations").delete().eq("metric_id", m!.id).throwOnError();
+    await db().from("operations_figures_claims").insert({ workspace_id: w.id }).throwOnError();
+    await usageFillJob();
+    expect(await valuesOf(w.id, "workspaces")).toEqual([]);
+    await expect(handOverMetric(w.actor(ann), m!.id, ann)).rejects.toThrow(/being written/);
+    expect((await left(w.id, ids)).marked).toBe(ids.length);
+
+    await db().from("operations_figures_claims").delete().eq("workspace_id", w.id).throwOnError();
+    await Promise.allSettled([usageFillJob(), handOverMetric(w.actor(ann), m!.id, ann)]);
+    await handOverMetric(w.actor(ann), m!.id, ann).catch(() => undefined);
+    expect(await valuesOf(w.id, "workspaces")).toEqual([]);
+  });
+
   it("deletes them when the person's account is deleted, and the deletion works", async () => {
     const { w, sara, ids } = await setUp();
     await db().from("account_deletions").insert({ person_id: sara, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "later", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
