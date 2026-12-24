@@ -286,6 +286,7 @@ If you tick **Next time, a spoken yes is enough for this address** before **Send
 |---|---|
 | From | Ziffr's address with your name; replies go to you. The words are fixed; nothing the assistant writes is in the mail. |
 | File | What you may see at the moment of sending, at most 10 MB. |
+| Totals | A slide with a closed Total goes only to someone who may see that Total: a member of your Workspace who sees everything it adds up, or anyone whose file itself shows every Metric it adds up, for the same periods. Hidden slides are not in the file, so they do not count. Otherwise the whole slide is left out, and Ziffr's mail to you says how many; an assistant that asks for your spoken yes says it before. If only the cover or closing slide would be left, nothing is sent. |
 | Afterwards | Ziffr mails you what went to whom, and the Audit Log keeps it. The recipient can stop these mails with the link in them. |
 | Tries | A prepared mail can be tried once, within 24 hours. A PDF that cannot be made sends nothing and waits for another try, up to three. |
 | Limits | In 24 hours: 10 by you, 50 by your Workspace, 5 to one address. |

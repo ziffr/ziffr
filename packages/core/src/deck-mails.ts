@@ -8,7 +8,8 @@
 // are fixed when it is prepared; it is tried at most once and not after DECK_MAIL_HOURS, a file that could not be made included; the limits are counted under a lock
 // (claim_deck_mail). One exception, for PDF only, which another service makes: a try that found it busy built nothing and
 // leaves the mail waiting, and a failed build leaves it waiting until DECK_MAIL_PDF_TRIES builds have failed. The words are fixed: nothing a key writes reaches the subject or body. The file is made at the moment
-// of sending from what the person may see then. Honoured are the stop link in each Deck Mail, the stop link of invitations
+// of sending from what the person may see then, less the slides with a closed Total its address may not be given
+// (deck-mail-recipient.ts). Honoured are the stop link in each Deck Mail, the stop link of invitations
 // and Mail Blocks (mail.ts): an address under a block this Workspace's mail caused is refused, one under another's looks sent.
 //
 // Mail to people outside goes from a sender of its own (ZIFFR_DECK_MAIL_FROM), so a complaint about one does not hurt the
@@ -60,6 +61,7 @@ const NOT_FOUND = "That was not found.";
 const SES_CONFIGURATION_SET = /^[A-Za-z0-9_-]{1,64}$/;
 // A look-alike letter, a zero-width or a direction character would show the person another address than the one mailed.
 const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
+const NOTHING_FOR_THEM = "This deck has no slide that address can be given: each shows a Total it may not see. Nothing was sent.";
 const GONE = "This mail was already sent or declined, or it is more than a day old. Prepare it again if you still want it.";
 
 const stopSigner = unsubscribeSigner("ziffr/deck-mail-stop/v1", /^[^\s\u0000-\u001f\u007f-\u009f\u2028\u2029]{3,254}$/u, 254 * 4);
@@ -238,8 +240,9 @@ export async function sendDeckMailWithKey(actor: KeyActor, id: number, file: Dec
 }
 
 /** The Deck Mail an assistant may ask a yes for (spec 0134, section 6): this key's own waiting mail, to any address, with every
- * check of sending asked. Changes nothing. */
-export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ deck: { id: number; name: string }; format: DeckMailFormat; recipient: string }> {
+ * check of sending asked, the recipient's included: `leftOut` slides will not be in the file, and where none would be left
+ * it is refused. Changes nothing. */
+export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ deck: { id: number; name: string }; format: DeckMailFormat; recipient: string; leftOut: number }> {
   assertKeySendsDecks(actor);
   const person = creatorOf(actor);
   await assertMaySendDecks(person);
@@ -249,9 +252,10 @@ export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ dec
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr. Download the deck and send it yourself.");
   if (await mailStopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
   await deckSender();
-  const read = await readDeck(person, row.deck_id, { forFile: true });
+  const read = await readDeck(person, row.deck_id, { forFile: true, mailTo: row.recipient_email });
+  if (read.keptFromRecipient && !read.deck.description.slides.length) throw new Refused(NOTHING_FOR_THEM);
   await assertNoCells(person.workspaceId, read);
-  return { deck: { id: read.deck.id, name: read.deck.name }, format: row.format, recipient: row.recipient_email };
+  return { deck: { id: read.deck.id, name: read.deck.name }, format: row.format, recipient: row.recipient_email, leftOut: read.keptFromRecipient ?? 0 };
 }
 
 /** Sends this key's waiting Deck Mail after a confirmed Assistant Proposal, to an address that need not be approved. Only the
@@ -375,7 +379,9 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   if (row.format === "pdf" && !deckPdfAvailable()) throw new Refused(`${DECK_PDF_NOT_AVAILABLE} Nothing was sent. Decline this mail, and ask for PowerPoint if that will do.`);
   const sender = await deckSender();
   // Read for this person, now: a deck they may no longer open, or a slide with a Metric they no longer see, stays behind.
-  const read = await readDeck(person, row.deck_id, { forFile: true });
+  // So does a slide with a closed Total the address may not be given.
+  const read = await readDeck(person, row.deck_id, { forFile: true, mailTo: row.recipient_email });
+  if (read.keptFromRecipient && !read.deck.description.slides.length) throw new Refused(NOTHING_FOR_THEM);
   await assertNoCells(person.workspaceId, read);
   const today = await workspaceToday(person.workspaceId);
   const { data: claimed, error } = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: afterYes ? null : accessKeyId, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });
@@ -389,7 +395,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   let mail: Parameters<typeof sendMail>[0];
   let name: string;
   try {
-    const pdf = row.format === "pdf" ? async () => (await deckPdf(person, row.deck_id, { maxBytes: DECK_MAIL_FILE_MAX_BYTES, forMail: true })).bytes : null;
+    const pdf = row.format === "pdf" ? async () => (await deckPdf(person, row.deck_id, { maxBytes: DECK_MAIL_FILE_MAX_BYTES, forMail: { id: row.id, to: row.recipient_email } })).bytes : null;
     made = await file(read, today, pdf);
     if (made.content.byteLength > DECK_MAIL_FILE_MAX_BYTES) throw new Refused(`This deck's ${FILE_KIND[row.format].word} file is too large to mail. Download it in Ziffr and send it yourself.`);
     ({ mail, name } = await theMail(person, row, read, made));
@@ -425,7 +431,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
     throw new Refused("The mail could not be handed over, and may not arrive. Prepare it again to try once more.");
   }
   await db().from("deck_mails").update({ status: "sent" }).eq("id", row.id);
-  await tellSender(person, name, read.deck.name, made.filename, row.recipient_email, accessKeyId, transport, afterYes);
+  await tellSender(person, name, read.deck.name, made.filename, row.recipient_email, accessKeyId, transport, afterYes, read.keptFromRecipient);
   return { sent: true, recipient: row.recipient_email };
 }
 
@@ -477,14 +483,15 @@ async function theMail(person: Actor, row: Row, read: ReadDeck, made: { filename
 }
 
 /** The mail the person gets after every send: what went to whom. A failure to tell never undoes the send. */
-async function tellSender(person: Actor, name: string, deck: string, filename: string, to: string, accessKeyId: number | null, transport?: MailTransport, afterYes = false): Promise<void> {
+async function tellSender(person: Actor, name: string, deck: string, filename: string, to: string, accessKeyId: number | null, transport?: MailTransport, afterYes = false, keptBack = 0): Promise<void> {
   try {
     const { email } = await profileOf(person);
     if (!email) return;
     const how = accessKeyId === null ? "You pressed Send in Ziffr." : afterYes ? "Your assistant sent it after your spoken yes. The address is not an Approved Address." : "Your assistant or program sent it after your yes, because you approved this address.";
     const action = afterYes ? { label: "See it in Ziffr", url: linkTo(ASSISTANT_ACTIONS_PATH) } : { label: "Your approved addresses", url: linkTo("/settings/assistants#deck-addresses") };
     const notMe = afterYes ? "If this was not you, open Ziffr and press “This was not me”." : "If this was not you, remove that key or assistant and the approved address in Ziffr.";
-    const text = `Ziffr sent the deck “${named(deck)}” for you.\n\nTo: ${to}\nFile: ${headerSafe(filename)}\n${how}\n\n${notMe}\n\n${action.label}: ${action.url}`;
+    const less = keptBack ? `\nLeft out: ${keptBack === 1 ? "1 slide" : `${keptBack} slides`} with a Total this address may not see.` : "";
+    const text = `Ziffr sent the deck “${named(deck)}” for you.\n\nTo: ${to}\nFile: ${headerSafe(filename)}${less}\n${how}\n\n${notMe}\n\n${action.label}: ${action.url}`;
     await sendMail({ to: email, subject: "A deck was sent for you", text, action, ...(await brandedParts(person.workspaceId, { text, action })) }, person.workspaceId, transport);
   } catch {
     console.error("The notice about a sent Deck Mail could not be mailed to its sender.");

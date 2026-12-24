@@ -209,9 +209,11 @@ export function deckMailHandler(file?: DeckMailFile, transport?: MailTransport):
       const mail = await deckMailForYes(actor, id);
       if (!PRINTABLE.test(mail.recipient)) throw refuse("address", "That address has letters that cannot be checked by ear. Send it from Ziffr.");
       const format = mail.format === "pdf" ? "PDF" : "PowerPoint";
+      // Said before the yes: what the recipient will not get.
+      const less = mail.leftOut ? ` ${mail.leftOut === 1 ? "1 slide" : `${mail.leftOut} slides`} with a Total this address may not see will be left out.` : "";
       return {
-        readBack: `Email the deck ${quoted(mail.deck.name)} as a ${format} file to ${mail.recipient}. It leaves 5 minutes after your yes; until then you can stop it. The address does not become an Approved Address.`,
-        facts: { deckMail: id, deck: mail.deck, format: mail.format, recipient: mail.recipient },
+        readBack: `Email the deck ${quoted(mail.deck.name)} as a ${format} file to ${mail.recipient}. It leaves 5 minutes after your yes; until then you can stop it. The address does not become an Approved Address.${less}`,
+        facts: { deckMail: id, deck: mail.deck, format: mail.format, recipient: mail.recipient, leftOut: mail.leftOut },
       };
     },
     /** Stopped while held: the waiting mail is declined, so it is not left to be sent. */
