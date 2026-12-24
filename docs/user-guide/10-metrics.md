@@ -57,9 +57,14 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
+- **Owner…** hands them to another member. You stay on as Editor. The new owner is told once. Unless you are an Owner or Admin, you cannot undo giving away your own Metric.
+- **Submitters…** adds someone to who submits them, or takes them off (owner or Editor). **Ask them now** is off; tick it to send one message listing all of them.
+- **Access…** gives a person or Group access as Viewer or Editor, or takes it away (the Metric's owner). It never turns an Editor into a Viewer. Taking a Submitter off also drops their Stand-ins there, which Undo does not bring back.
 - **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
 
 **What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
+
+Adding a Submitter or access asks you first and names the Metrics.
 
 Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving and restoring.
 

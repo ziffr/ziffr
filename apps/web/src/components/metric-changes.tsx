@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { applyTicked, describeTicked, previewTicked, replayBatch } from "@/app/metrics/bulk-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PeopleConfirm, PeopleFields, PEOPLE_EXPLAIN, peopleTitle, usePeopleChange, type PeopleKind } from "@/components/metric-changes-people";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { BulkPreviewRow, BulkResult, ChangeKindName } from "@ziffr/core/metric-bulk";
 
@@ -20,11 +21,13 @@ export function openMetricChange(kind: ChangeKindName, ids: number[]) {
 }
 
 const many = (n: number) => `${n} ${n === 1 ? "Metric" : "Metrics"}`;
-const title = ({ kind, ids }: Opened) => (kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
+const isPeople = (kind: ChangeKindName): kind is PeopleKind => Object.hasOwn(PEOPLE_EXPLAIN, kind);
+const title = ({ kind, ids }: Opened) => (isPeople(kind) ? peopleTitle(kind, many(ids.length)) : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
 const EXPLAIN: Record<ChangeKindName, string> = {
   tags: "Add Tags to what these Metrics carry, or take some off. Other Tags stay.",
   archive: "Archived Metrics leave the list and nobody is asked for them. Their values are kept.",
   restore: "They come back to the list, with their values.",
+  ...PEOPLE_EXPLAIN,
 };
 
 /** The message after a batch: what it did, and the one step still open. */
@@ -137,8 +140,9 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
   const [error, setError] = useState("");
   const [applying, start] = useTransition();
   const tags = kind === "tags";
-  const input = tags ? { mode, names } : null;
-  const ready = !tags || names.length > 0;
+  const people = usePeopleChange(isPeople(kind) ? kind : null, ids);
+  const input = tags ? { mode, names } : people.input;
+  const ready = tags ? names.length > 0 : people.ready;
 
   useEffect(() => {
     if (!tags) return;
@@ -189,6 +193,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         <SheetDescription>{EXPLAIN[kind]}</SheetDescription>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <PeopleFields change={people} total={ids.length} onPick={() => setRows(null)} />
         {tags && (
           <>
             <fieldset className="flex gap-2">
@@ -239,7 +244,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         )}
         <div aria-live="polite" className="rounded-[var(--radius-card)] border border-border p-3">
           <p className="font-medium">What happens</p>
-          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
+          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : !tags ? "Pick who." : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
             <>
               <p className="font-semibold">{change} will change</p>
               {already > 0 && <p className="text-muted-foreground">{already} already {already === 1 ? "has" : "have"} it</p>}
@@ -254,7 +259,9 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
             </>
           )}
         </div>
+        <PeopleConfirm change={people} rows={shown} />
         {error && <p role="alert" className="text-destructive">{error}</p>}
+        {people.error && <p role="alert" className="text-destructive">{people.error}</p>}
       </div>
       <div className="flex justify-end gap-2 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button type="button" variant="outline" className="min-h-11 max-sm:hidden sm:min-h-9" onClick={onCancel}>Cancel</Button>

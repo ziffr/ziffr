@@ -20,9 +20,9 @@ import { workspaceToday } from "./workspace-clock";
 import { getMetrics } from "./workspace-data";
 
 /** A person or Group the sheet offers. `member` is false for a Contact; `guest` marks a Guest. */
-export type BulkPerson = { id: string; name: string; member: boolean; guest: boolean };
+export type BulkPerson = { id: string; name: string; member: boolean; guest: boolean; /** On how many of the chosen Metrics they submit, or have a Share. */ count?: number };
 /** What the sheet shows before anything is picked, for the people kinds. */
-export type PeopleChoices = { people: BulkPerson[]; groups: { id: number; name: string }[] };
+export type PeopleChoices = { people: BulkPerson[]; groups: { id: number; name: string; count?: number }[]; /** The actor's own chosen Metrics that are open Totals: whoever they are shared with learns their sums. */ openTotals?: number[] };
 
 const cannot = (reason: string): ChangePlan => ({ outcome: "cannot", reason });
 const CHANGE: ChangePlan = { outcome: "change" };
@@ -216,7 +216,10 @@ const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> 
     const done = record.mode === "add" ? await add(actor, context, m, record.person, false) : await remove(actor, m, record.person);
     return done ? record : null;
   },
-  describe: (_actor, context) => ({ people: choices(context.people, () => true), groups: [] }) satisfies PeopleChoices,
+  describe(_actor, context) {
+    const on = [...context.has.values()];
+    return { people: choices(context.people, () => true).map((p) => ({ ...p, count: on.filter((s) => s.has(p.id)).length })), groups: [] } satisfies PeopleChoices;
+  },
   async finish(_actor, context) {
     await context.run?.flush();
   },
@@ -312,7 +315,15 @@ const access: ChangeKind<AccessInput, AccessContext, AccessRecord> = {
     await setShare(actor, m.id, record.to, record.now);
     return record;
   },
-  describe: (actor, context) => ({ people: choices(context.people, (p) => p.member && p.id !== actor.personId), groups: context.groups }) satisfies PeopleChoices,
+  describe(actor, context, metrics) {
+    const keys = [...context.roles.keys()];
+    const count = (who: string) => keys.filter((k) => k.endsWith(`:${who}`)).length;
+    return {
+      people: choices(context.people, (p) => p.member && p.id !== actor.personId).map((p) => ({ ...p, count: count(`p${p.id}`) })),
+      groups: context.groups.map((g) => ({ ...g, count: count(`g${g.id}`) })),
+      openTotals: metrics.filter((m) => m.owner_id === actor.personId && m.total?.open).map((m) => m.id),
+    } satisfies PeopleChoices;
+  },
 };
 
 /** The registry's entries for people. */
