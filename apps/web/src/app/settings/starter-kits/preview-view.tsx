@@ -34,9 +34,9 @@ import { PackPeopleList } from "./pack-people";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 
 /** What each kind of item in a Pack is called. */
-export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", widget: "Widget Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes" };
+export const KIND_LABEL: Record<PackPreviewItem["kind"], string> = { metric: "Metric Catalog entries", dashboard: "Dashboard Templates", widget: "Widget Templates", deck: "Deck Templates", workflow: "Workflow Templates", view: "View Designs", theme: "Themes", look: "App Looks" };
 /** The order the kinds are listed in. */
-export const ORDER: PackPreviewItem["kind"][] = ["metric", "dashboard", "widget", "deck", "workflow", "view", "theme"];
+export const ORDER: PackPreviewItem["kind"][] = ["metric", "dashboard", "widget", "deck", "workflow", "view", "theme", "look"];
 
 // Narrower than this, a whole dashboard drawn to scale cannot be read: its first widgets are shown one below the other.
 const SCALED_FROM = 520;
@@ -233,6 +233,7 @@ export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { 
                   {i.kind === "widget" && <div className="mb-2 overflow-hidden rounded bg-[var(--muted)] p-1.5"><PackWidgetPreview template={i} viewer={viewer} numberStyle={numberStyle} width={width - 12} pack={pack} /></div>}
                   {i.kind === "view" && <div className="mb-2"><Preview widget={sampleDesignWidget(i.body)} data={data} size={i.body.size} width={width} sample /></div>}
                   {i.kind === "theme" && <div className="mb-2 flex gap-1" aria-hidden>{[i.tokens.canvas, i.tokens.surface, i.tokens.ink, i.tokens.accent, ...i.tokens.data].map((c, k) => <span key={k} className="size-5 rounded-sm border border-input" style={{ background: /^#[0-9a-fA-F]{6}$/.test(c) ? c : "transparent" }} />)}</div>}
+                  {i.kind === "look" && i.look && <LookSwatches look={i.look} />}
                   <div className="break-words">
                     <p className="font-medium">{i.name}</p>
                     {"description" in i && i.description && <p className="text-xs text-muted-foreground">{i.description}</p>}
@@ -252,6 +253,15 @@ export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { 
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/** The colours a look sets, light above dark. Only plain hex colours are painted: the look is from a file. */
+function LookSwatches({ look }: { look: { light: Record<string, string>; dark: Record<string, string> } }) {
+  return (
+    <div className="mb-2 space-y-1" aria-hidden>
+      {[look.light, look.dark].map((vars, m) => <div key={m} className="flex flex-wrap gap-1">{Object.entries(vars ?? {}).filter(([, v]) => /^#[0-9a-fA-F]{6}$/.test(v)).slice(0, 10).map(([k, v]) => <span key={k} className="size-5 rounded-sm border border-input" style={{ background: v }} />)}</div>)}
+    </div>
+  );
+}
+
 const detail = (i: PackPreviewItem): string => {
   switch (i.kind) {
     case "metric": return `${i.total ? "A Total, " : i.derived ? "A Derived Metric, " : ""}by ${i.period}${i.unit ? `, in ${i.unit}` : ""}`;
@@ -260,6 +270,7 @@ const detail = (i: PackPreviewItem): string => {
     case "deck": return `${plural(i.slides, "slide")}, ${plural(i.slots.length, "Slot")}`;
     case "workflow": return `Due ${i.body.dueWorkingDays ? `${plural(i.body.dueWorkingDays, "working day")} after the period` : "on the last day of the period"}, ${plural(i.body.steps.length, "step")}`;
     case "view": return `A View Design of ${plural(i.body.slots.length, "Slot")}`;
+    case "look": return i.skipped ? `Not added: ${i.skipped}` : "An App Look: added to the saved looks, not applied";
     case "theme": return i.logo ? "A Theme: colours, fonts and slides, with the Starter Kit’s logo" : "A Theme: colours, fonts and slides, no logo";
   }
 };

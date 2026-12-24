@@ -508,3 +508,14 @@ A Starter Kit may also list one to five steps to finish outside Ziffr, in `setUp
 - [Marketplace guide](../guides/marketplace-guide.md)
 - [Writing a Starter Kit](../guides/packs.md)
 - [Templates](07-templates.md)
+
+## App Looks in a Starter Kit
+
+A Starter Kit can carry several App Looks. Its preview shows each one with its colours. Installing adds them to the Workspace's saved looks and **applies none**: each person picks a look on the Appearance page, and an Owner or Admin can apply one for everyone.
+
+- A look whose colours are too hard to read is left out, with the reason; the rest of the Starter Kit installs.
+- A Workspace keeps at most 20 saved looks. Looks that do not fit are named in the preview; delete one and take the next version to get them.
+- A name already in use gets a number, such as "Harbour 2".
+- An update replaces the looks you have not changed, except the applied one, which stays as it is so that nobody's screens change unannounced. Uninstalling removes them, except the applied look and looks you changed or renamed.
+
+To put your own saved looks into a Starter Kit, pick them under **App Looks** when you export or create one.

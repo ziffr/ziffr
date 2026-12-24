@@ -22,6 +22,7 @@ const TABS: { label: string; kinds: { kind: PackDraftKind; source: string }[] }[
   { label: "Workflows", kinds: [{ kind: "workflows", source: "workflow" }] },
   { label: "Widgets", kinds: [{ kind: "savedWidgets", source: "saved-widget" }, { kind: "widgets", source: "widget" }] },
   { label: "Themes", kinds: [{ kind: "themes", source: "theme" }] },
+  { label: "App Looks", kinds: [{ kind: "looks", source: "look" }] },
   { label: "Metrics", kinds: [{ kind: "metrics", source: "metric" }] },
 ];
 
@@ -32,6 +33,7 @@ const NONE: Record<string, string> = {
   Workflows: "No Workflow in this Workspace yet.",
   Widgets: "No widget here. A Starter Kit takes a saved Widget Template, or a widget on a dashboard you may change, when you see every Metric it shows.",
   Themes: "No Theme in this Workspace yet.",
+  "App Looks": "No saved App Look in this Workspace yet. Save one on the Appearance page.",
   Metrics: "You see no Metric yet.",
 };
 

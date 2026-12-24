@@ -17,7 +17,8 @@ import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { assistantInvitations, invitationHandler, proposeInvitation } from "./assistant-invitation";
 import { confirmAssistantProposal, fingerprintOf } from "./assistant-proposals";
 import { db } from "./db";
-import { workspace } from "./test/db-fixtures";
+import { workspace, opened } from "./test/db-fixtures";
+import { acceptInvitation } from "./invitations";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -281,5 +282,93 @@ describe("an invitation by spoken yes", () => {
     expect(await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS)).toMatchObject({ sent: 0, refused: 1 });
     expect(await invitations(w.id)).toHaveLength(0);
     expect(mails.sent.some((m) => m.text.includes("more than an hour"))).toBe(true);
+  });
+});
+
+describe("figures and a Task that wait for the invitation (ticket #3603)", () => {
+  const ALL: Scope[] = ["metrics:read", "people:invite", "shares:confirm", "figures:send", "actions:ask"];
+
+  /** An invitation by yes that has left, with the figures and a Task of one Metric waiting. */
+  async function waiting(role: "guest" | "member" = "member") {
+    const s = await setup(ALL);
+    const m = await s.w.metric(s.me);
+    await db().from("observations").insert({ workspace_id: s.w.id, metric_id: m.id, period_start: "2026-01-01", value: 4200, submitter_id: s.me, source: "api" });
+    const email = address(60);
+    const p = await proposeInvitation(s.key, { email, role, shares: [{ type: "metric", id: m.id }], figures: true, task: { metric: m.id, text: "Look at this", period: "2026-01-01" } });
+    expect(p.readBack).toContain("Once they have joined, they also get the latest figures of");
+    expect(p.readBack).toContain("Look at this");
+    await age(s.me);
+    await confirmAssistantProposal(s.key, p.id);
+    mails.sent.length = 0;
+    return { ...s, m, email, p };
+  }
+  /** The invited person signs in with the address and accepts. */
+  async function join(s: { w: { id: string; person: (role: "member") => Promise<string> }; email: string }) {
+    await due((s as unknown as { me: string }).me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    const token = mails.sent.map((m) => /\/invite\/([A-Za-z0-9_-]+)/.exec(m.text)?.[1]).find(Boolean)!;
+    const personId = await s.w.person("member");
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("person_id", personId);
+    mails.sent.length = 0;
+    await acceptInvitation({ personId, verifiedEmail: s.email }, token);
+    return { personId, token };
+  }
+  const figuresFor = async (w: string, to: string) => (await opened("deliveries", w, (await db().from("deliveries").select("id, body, subject, workspace_id").eq("recipient_id", to)).data)).filter((d) => String(d.subject).startsWith("Figures from"));
+  const tasks = async (w: string) => (await db().from("actions").select("id").eq("workspace_id", w)).data!;
+  const followed = async (person: string) => (await db().from("assistant_proposals").select("followed_at").eq("person_id", person).eq("kind", "invitation").single()).data!.followed_at;
+
+  for (const role of ["member", "guest"] as const) {
+    it(`sends both once when a ${role} accepts`, async () => {
+      const s = await waiting(role);
+      expect(mails.sent).toEqual([]);
+      const { personId, token } = await join(s);
+      expect(await tasks(s.w.id)).toHaveLength(1);
+      expect((await figuresFor(s.w.id, personId)).map((d) => d.body)).toEqual([expect.stringContaining("4,200")]);
+      expect(await followed(s.me)).not.toBeNull();
+      const count = mails.sent.length;
+      await acceptInvitation({ personId, verifiedEmail: s.email }, token).catch(() => undefined);
+      expect(await tasks(s.w.id)).toHaveLength(1);
+      expect(mails.sent.length).toBe(count);
+    });
+  }
+
+  it("sends nothing after This was not me", async () => {
+    const s = await waiting();
+    const [row] = await assistantActions(s.w.actor(s.me, "owner"));
+    await thisWasNotMe(s.w.actor(s.me, "owner"), row.id);
+    expect(await followed(s.me)).not.toBeNull();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+  });
+
+  it("sends nothing after an undo, and forgets what waited", async () => {
+    const s = await waiting();
+    await undoConfirmed(s.key, s.p.id);
+    expect(await followed(s.me)).not.toBeNull();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+  });
+
+  it("sends nothing and tells the inviter when the permission is gone at joining", async () => {
+    const s = await waiting();
+    await due(s.me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    await db().from("workspaces").update({ assistants_act_after_yes: false }).eq("id", s.w.id);
+    const token = mails.sent.map((m) => /\/invite\/([A-Za-z0-9_-]+)/.exec(m.text)?.[1]).find(Boolean)!;
+    const personId = await s.w.person("member");
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("person_id", personId);
+    mails.sent.length = 0;
+    await acceptInvitation({ personId, verifiedEmail: s.email }, token);
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(mails.sent.some((m) => m.to === `owner-${s.me}@example.test` && m.text.includes("This was not done"))).toBe(true);
+    expect(await figuresFor(s.w.id, personId)).toHaveLength(0);
+  });
+
+  it("refuses figures or a Task without their permission, or without a shared Metric", async () => {
+    const { w, me, key } = await setup();
+    const m = await w.metric(me);
+    const shares = [{ type: "metric", id: m.id }];
+    await expect(proposeInvitation(key, { email: address(61), shares, figures: true })).rejects.toThrow();
+    await expect(proposeInvitation(key, { email: address(62), shares, task: { metric: m.id, text: "x" } })).rejects.toThrow();
+    const full = await setup(ALL);
+    await expect(proposeInvitation(full.key, { email: address(63), figures: true })).rejects.toThrow(/Name those Metrics/);
   });
 });

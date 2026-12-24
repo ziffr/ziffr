@@ -99,6 +99,7 @@ export async function setDefaultTheme(actor: Actor, id: number) {
   await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   await themeOf(actor, id);
+  if (actor.checkOnly) return;
   await db().from("themes").update({ is_default: false }).eq("is_default", true).eq("workspace_id", actor.workspaceId);
   await db().from("themes").update({ is_default: true }).eq("id", id).eq("workspace_id", actor.workspaceId);
 }
@@ -110,6 +111,7 @@ export async function setDefaultFontSet(actor: Actor, key: string | null) {
   assertCan(actor, "manage-themes");
   refuseInDemo(actor);
   if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
+  if (actor.checkOnly) return;
   const { error } = await db().from("workspaces").update({ font_set: key }).eq("id", actor.workspaceId);
   settingsChanged();
   if (error) throw new Error("The fonts could not be changed.");

@@ -210,6 +210,22 @@ export async function deleteAppLook(actor: Actor, id: unknown): Promise<void> {
   await logged(actor, "deleted", { name: data.name as string });
 }
 
+/** Sets the applied look whole, as the API does (#3710): null, or a look that sets nothing, goes back to Ziffr's look and
+ * keeps the list; anything else is written into the applied look, or added to the list and applied where none is. */
+export async function setWorkspaceAppLook(actor: Actor, input: unknown): Promise<AppLook | null> {
+  await assertManages(actor);
+  const given = input === null ? null : checkAppLook(input);
+  const look = given && (Object.keys(given.light).length || Object.keys(given.dark).length) ? given : null;
+  const looks = look ? await savedLooks(actor.workspaceId) : [];
+  const applied = looks.find((l) => l.applied);
+  if (!applied && looks.length >= MAX_APP_LOOKS) throw new Error(`A Workspace keeps at most ${MAX_APP_LOOKS} App Looks. Delete one first.`);
+  if (actor.checkOnly) return look;
+  if (!look) await applyAppLook(actor, null);
+  else if (applied) await saveAppLook(actor, applied.id, look);
+  else await applyAppLook(actor, (await addAppLook(actor, "Workspace look", look)).id);
+  return look;
+}
+
 /** Sets the actor's own choice in this Workspace; there is no person to pass, so nobody else's can change. Never through a
  * key. A saved look must be this Workspace's, and Guests choose between the applied look and Ziffr's. */
 export async function setMyAppLookChoice(actor: Actor, choice: unknown): Promise<AppLookChoice> {

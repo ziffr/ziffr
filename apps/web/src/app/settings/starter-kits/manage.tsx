@@ -17,7 +17,7 @@ import type { Problem } from "@ziffr/core/json-check";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
+const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme", look: "App Look" };
 const OUTCOME: Record<UpdateItem["outcome"], string> = {
   add: "Added", replace: "Replaced by the new version", offer: "Changed here: kept, the new version is offered beside it",
   delete: "Removed", unmark: "Kept, no longer from the Starter Kit", skip: "Removed here: not added again", none: "Stays as it is",
@@ -76,6 +76,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
             <DialogTitle>Update {plan.name} from {plan.from} to {plan.to}</DialogTitle>
             <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Starter Kit, such as Metrics or dashboards, changes.</DialogDescription>
             <LogoChange logo={plan.logo} author={plan.author} />
+            {!!plan.looksLeftOut?.length && <ul className="rounded-[var(--radius-control)] bg-muted p-2.5 text-sm [overflow-wrap:anywhere]">{plan.looksLeftOut.map((l, i) => <li key={i}>App Look not added, {l.name}: {l.reason}</li>)}</ul>}
             {plan.major && <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> A new major version: it may change how things look or work.</p>}
             <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
             {plan.assistantTexts.length > 0 && (
@@ -91,7 +92,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
                   <TableRow key={i.key}>
                     <TableCell className="whitespace-normal">{i.name}<span className="block text-xs text-muted-foreground">{KIND[i.kind]}</span></TableCell>
                     <TableCell className="whitespace-normal capitalize">{i.change}</TableCell>
-                    <TableCell className="whitespace-normal">{OUTCOME[i.outcome]}</TableCell>
+                    <TableCell className="whitespace-normal">{i.note ?? OUTCOME[i.outcome]}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -4,27 +4,33 @@
 // version waiting beside it until someone takes it. Uninstalling removes what nobody changed and nothing uses, and
 // keeps the rest without its mark. What was made from a Pack (Metrics, dashboards, decks, Workflows) is never touched.
 // Security: a new version is checked in full like any Pack file, and each step is one database step.
+import { MAX_APP_LOOKS } from "./app-look-choice";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
+import { assertNotMadeUp } from "./made-up-person";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
-import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin } from "./packs";
+import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin, noRoomForLook } from "./packs";
 import { packLogoAddress } from "./brand-logo";
+import { packLooks } from "./pack-stored-looks";
 import { ensureBaseline, recordVersion } from "./versions";
 import type { ThemeSlides } from "./types";
 
 /** Where an installed item lives. */
-type Table = "catalog" | "templates" | "designs" | "themes";
-const TABLE: Record<Table, string> = { catalog: "catalog_metrics", templates: "team_templates", designs: "view_designs", themes: "themes" };
+type Table = "catalog" | "templates" | "designs" | "themes" | "looks";
+const TABLE: Record<Table, string> = { catalog: "catalog_metrics", templates: "team_templates", designs: "view_designs", themes: "themes", looks: "app_looks" };
 const CATALOG_FIELDS = ["category", "name", "description", "unit", "unit_position", "format", "decimals", "period", "submission_rule", "polarity", "target_min", "target_max", "sources", "aggregation", "industries", "segments", "formula"] as const;
 
 /** What a Pack item is, in the words the pages use. */
-export type ItemKind = "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme";
+export type ItemKind = "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "look";
+
+/** An item's id: a number, but a saved App Look's is a UUID. */
+type Id = number | string;
 
 /** One copy of an installed item in the Workspace: where it is, the hash it was installed with, and its hash now. */
-type Copy = { table: Table; id: number; key: string; kind: ItemKind; name: string; installedHash: string; currentHash: string; offer: unknown; updatedAt: string | null; /** A Theme whose logo is exactly the Pack's. */ holdsPackLogo: boolean };
+type Copy = { table: Table; id: Id; key: string; kind: ItemKind; name: string; installedHash: string; currentHash: string; offer: unknown; updatedAt: string | null; /** A Theme whose logo is exactly the Pack's. */ holdsPackLogo: boolean; /** A look that is applied now. */ applied?: boolean; look?: unknown };
 
 /** What is hashed of a stored row: exactly what installing hashed (packs.ts storedItems), read back from the database. */
 function stored(table: Table, r: Record<string, unknown>, ownThemes: ReadonlySet<number>, packLogo: string | null): unknown {
@@ -45,10 +51,12 @@ function stored(table: Table, r: Record<string, unknown>, ownThemes: ReadonlySet
     return { kind: r.kind, name: r.name, description: r.description, slots: r.slots, body, ...(r.kind === "widget" ? { view: r.view, w: Number(r.w), h: Number(r.h) } : {}) };
   }
   if (table === "designs") return { name: r.name, body: r.body };
+  // A look that was renamed here no longer matches: its own name is compared apart from the Pack's (the column pack_as).
+  if (table === "looks") return r.name === r.pack_as ? { name: r.pack_from, look: r.look } : { renamed: r.name, look: r.look };
   return themeHashInput(r.name, r.tokens, r.slides as Record<string, unknown> | null, packLogo);
 }
 
-const kindOf = (table: Table, r: Record<string, unknown>): ItemKind => (table === "catalog" ? "metric" : table === "designs" ? "view" : table === "themes" ? "theme" : (r.kind as ItemKind));
+const kindOf = (table: Table, r: Record<string, unknown>): ItemKind => (table === "catalog" ? "metric" : table === "designs" ? "view" : table === "themes" ? "theme" : table === "looks" ? "look" : (r.kind as ItemKind));
 
 /** The install of this Workspace by id, or Forbidden. */
 async function installOf(actor: Actor, installId: number) {
@@ -65,6 +73,7 @@ async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
     templates: "id, pack_key, pack_hash, pack_offer, updated_at, kind, name, description, view, slots, body, w, h",
     designs: "id, pack_key, pack_hash, pack_offer, name, body",
     themes: "id, pack_key, pack_hash, pack_offer, updated_at, name, tokens, slides",
+    looks: "id, pack_key, pack_hash, name, look, applied, pack_from, pack_as",
   };
   const out: Copy[] = [];
   const ownThemes = new Set<number>();
@@ -73,12 +82,12 @@ async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
   const kept = (inst?.manifest as { logo?: unknown } | null)?.logo;
   const packLogo = kept === undefined ? null : cleanLogo(kept, PACK_LOGO_MAX_BYTES);
   // Themes first: whether a Deck Template still uses the Theme installed with it depends on them.
-  for (const table of ["themes", "catalog", "templates", "designs"] as Table[]) {
+  for (const table of ["themes", "catalog", "templates", "designs", "looks"] as Table[]) {
     const { data, error } = await db().from(TABLE[table]).select(cols[table]).eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId);
     if (error) throw new Error("The Starter Kit's items could not be read.");
     for (const r of (data ?? []) as unknown as Record<string, unknown>[]) {
       if (table === "themes") ownThemes.add(Number(r.id));
-      out.push({ table, id: Number(r.id), key: String(r.pack_key), kind: kindOf(table, r), name: String(r.name), installedHash: String(r.pack_hash), currentHash: itemHash(stored(table, r, ownThemes, packLogo)), offer: r.pack_offer ?? null, updatedAt: (r.updated_at as string | null) ?? null, holdsPackLogo: table === "themes" && packLogo !== null && (r.slides as { logo?: unknown } | null)?.logo === packLogo });
+      out.push({ table, id: table === "looks" ? String(r.id) : Number(r.id), ...(table === "looks" ? { applied: r.applied === true, look: r.look } : {}), key: String(r.pack_key), kind: kindOf(table, r), name: String(r.name), installedHash: String(r.pack_hash), currentHash: itemHash(stored(table, r, ownThemes, packLogo)), offer: r.pack_offer ?? null, updatedAt: (r.updated_at as string | null) ?? null, holdsPackLogo: table === "themes" && packLogo !== null && (r.slides as { logo?: unknown } | null)?.logo === packLogo });
     }
   }
   return out;
@@ -107,6 +116,8 @@ export type UpdateItem = {
   outcome: "add" | "replace" | "offer" | "delete" | "unmark" | "skip" | "none";
   /** An Analysis Recipe (or a template holding one) the plan does not include: an installed copy stays untouched, a new one is not added. */
   leftOut?: true;
+  /** Why a copy stays as it is although the new version differs: the applied App Look (spec 0121). */
+  note?: string;
   /** A Metric entry whose new version suggests an Allowed range (spec 0107): the lowest and highest, either may be null.
    * Only a suggestion kept on the Metric Catalog entry: no Metric is given a range by an update, and nothing applies one
    * while the range is off for people. This plan is for Owners and Admins only (planUpdate). */
@@ -121,7 +132,7 @@ export type UpdatePlan = {
   items: UpdateItem[];
   /** Names of the Recipes (and templates holding one) this plan leaves out, installed or new. */
   leftOut?: string[];
-  assistantTexts: { path: string; text: string }[];
+  /** App Looks of the new version that will not be saved, with why. */ looksLeftOut?: { name: string; reason: string }[]; assistantTexts: { path: string; text: string }[];
   /** The logo before (its address on this site, null when none) and after (the new file's, a data address checked again),
    * and whether they differ, for the update page to show side by side (spec 0039). */
   logo: { before: string | null; after: string | null; changed: boolean };
@@ -130,11 +141,17 @@ export type UpdatePlan = {
   blocked: string | null;
 };
 
-type Ops = Record<Table, { insert: unknown[]; replace: unknown[]; offer: unknown[]; delete: number[]; unmark: number[] }> & { guard: Guard[] };
+type Ops = Record<Table, { insert: unknown[]; replace: unknown[]; offer: unknown[]; delete: Id[]; unmark: Id[] }> & { guard: Guard[] };
 /** A template or Theme the step replaces or deletes, as it was read: changed since, the whole step stops, so an edit
  * made meanwhile is never overwritten or deleted. Catalog entries and View Designs cannot be changed in a Workspace. */
-type Guard = { table: "templates" | "themes"; id: number; updated_at: string | null };
-const guardOf = (c: Copy): Guard[] => (c.table === "templates" || c.table === "themes" ? [{ table: c.table, id: c.id, updated_at: c.updatedAt }] : []);
+type Guard = { table: "templates" | "themes"; id: Id; updated_at: string | null } | { table: "looks"; id: Id; name: string; look: unknown; applied: boolean };
+const guardOf = (c: Copy): Guard[] => {
+  if (c.table === "looks") return [{ table: c.table, id: c.id, name: c.name, look: c.look, applied: c.applied === true }];
+  return c.table === "templates" || c.table === "themes" ? [{ table: c.table, id: c.id, updated_at: c.updatedAt }] : [];
+};
+const themeIds = (copies: Copy[]) => copies.filter((c) => c.table === "themes").map((c) => Number(c.id));
+/** Something uses it: a Theme a dashboard, deck or the default wears, or the look that is applied. */
+const inUseBy = (c: Copy, themes: Set<number>) => (c.table === "themes" && themes.has(Number(c.id))) || c.applied === true;
 
 /** Why an update would push the Workspace past a Pack cap, or null. Friendly message only: update_pack counts again in the
  * database under the Workspace's lock, and that is what holds when two steps run at once. */
@@ -148,6 +165,21 @@ async function overCaps(actor: Actor, ops: Ops): Promise<string | null> {
   if (grow("catalog") > 0 && e + grow("catalog") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Starter Kits; this update would pass that.`;
   if (grow("templates") > 0 && t + grow("templates") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; this update would pass that. Delete some first.`;
   return null;
+}
+
+/** The looks of the new version that are not saved: refused by the checks, or past the cap (those are dropped from
+ * `items`). The database holds the cap itself; this is what the person is told. */
+async function looksNotTaken(actor: Actor, pack: Parameters<typeof packLooks>[0], ops: Ops, items: UpdateItem[]): Promise<{ name: string; reason: string }[]> {
+  const out = packLooks(pack).refused.map((l) => ({ name: l.name, reason: l.reason }));
+  if (!ops.looks.insert.length) return out;
+  const { count } = await db().from("app_looks").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
+  const room = Math.max(0, MAX_APP_LOOKS - (count ?? 0) + ops.looks.delete.length);
+  for (const row of ops.looks.insert.slice(room) as { key: string; name: string }[]) {
+    out.push({ name: row.name, reason: noRoomForLook });
+    const at = items.findIndex((i) => i.kind === "look" && i.key === row.key);
+    if (at >= 0) items.splice(at, 1);
+  }
+  return out;
 }
 
 /** Works out an update: the plan for the page and the operations for the database. */
@@ -165,19 +197,22 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
     ...next.templates.map((r) => ({ table: "templates" as const, key: r.key, kind: r.kind as ItemKind, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
     ...next.views.map((r) => ({ table: "designs" as const, key: r.key, kind: "view" as const, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
     ...next.themes.map((r) => ({ table: "themes" as const, key: r.key, kind: "theme" as const, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
+    ...next.looks.map((r) => ({ table: "looks" as const, key: r.key, kind: "look" as const, name: r.name, hash: r.hash, row: r as Record<string, unknown> })),
   ];
   // By key, through Maps: a key is only ever a key.
   const byKey = new Map(copies.map((c) => [c.key, c]));
   const nextKeys = new Set(nextItems.map((i) => i.key));
   const wasInstalled = new Set(install.item_keys ?? []);
-  const inUse = await themesInUse(actor, copies.filter((c) => c.table === "themes").map((c) => c.id));
+  const inUse = await themesInUse(actor, themeIds(copies));
+  // A look the new version brings that fails the checks: a saved copy stays as it is.
+  const failing = new Set(packLooks(pack).refused.map((l) => l.key));
   const ops: Ops = { ...Object.fromEntries((Object.keys(TABLE) as Table[]).map((t) => [t, { insert: [], replace: [], offer: [], delete: [], unmark: [] }])), guard: [] } as unknown as Ops;
   const items: UpdateItem[] = [];
   // The logo the Pack had until now, noted with a Theme's offer so that taking it later still knows what was the Pack's.
   const oldLogo = install.manifest.logo === undefined ? null : cleanLogo(install.manifest.logo, PACK_LOGO_MAX_BYTES);
   const leave = (c: Copy, change: UpdateItem["change"]) => {
     const changedHere = c.currentHash !== c.installedHash;
-    const keep = changedHere || (c.table === "themes" && inUse.has(c.id));
+    const keep = changedHere || inUseBy(c, inUse);
     ops[c.table][keep ? "unmark" : "delete"].push(c.id);
     if (!keep) ops.guard.push(...guardOf(c));
     items.push({ key: c.key, kind: c.kind, name: c.name, change, changedHere, outcome: keep ? "unmark" : "delete" });
@@ -195,19 +230,24 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
     const changedHere = c.currentHash !== c.installedHash;
     if (n.hash === c.installedHash) {
       items.push({ key: n.key, kind: n.kind, name: c.name, change: "same", changedHere, outcome: "none" });
+    } else if (c.applied) {
+      // The applied look dresses the whole Workspace's screens: it keeps its content and `pack_hash`, so a later update can replace it.
+      items.push({ key: n.key, kind: n.kind, name: c.name, change: "changed", changedHere, outcome: "none", note: "Applied: kept as it is" });
     } else if (!changedHere) {
       ops[n.table].replace.push({ ...n.row, id: c.id });
       ops.guard.push(...guardOf(c));
       items.push({ key: n.key, kind: n.kind, name: n.name, change: "changed", changedHere, outcome: "replace" });
     } else {
-      ops[n.table].offer.push({ id: c.id, offer: n.table === "themes" ? { ...n.row, pack_logo_before: oldLogo } : n.row });
-      items.push({ key: n.key, kind: n.kind, name: c.name, change: "changed", changedHere, outcome: "offer" });
+      // A changed look is kept as it is: there is nowhere to hold a second version of it.
+      if (n.table !== "looks") ops[n.table].offer.push({ id: c.id, offer: n.table === "themes" ? { ...n.row, pack_logo_before: oldLogo } : n.row });
+      items.push({ key: n.key, kind: n.kind, name: c.name, change: "changed", changedHere, outcome: n.table === "looks" ? "none" : "offer" });
     }
   }
   // A Recipe the plan leaves out is not "removed from the Pack": an installed copy stays as it is (a lapse must not delete work), named as left out.
   for (const c of copies) {
     if (nextKeys.has(c.key)) continue;
-    if (leftOutKeys.has(c.key)) items.push({ key: c.key, kind: c.kind, name: c.name, change: "same", changedHere: c.currentHash !== c.installedHash, outcome: "none", leftOut: true });
+    if (failing.has(c.key)) items.push({ key: c.key, kind: c.kind, name: c.name, change: "same", changedHere: c.currentHash !== c.installedHash, outcome: "none" });
+    else if (leftOutKeys.has(c.key)) items.push({ key: c.key, kind: c.kind, name: c.name, change: "same", changedHere: c.currentHash !== c.installedHash, outcome: "none", leftOut: true });
     else leave(c, "removed");
   }
   // Say which entries suggest a range, so the update page can show it beside the item.
@@ -223,9 +263,11 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const was = oldLogo;
   const now = safeLogo(pack);
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
-  const plan: UpdatePlan = { from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
-  return { ok: true as const, plan, ops, pack, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
-    keptKeys: [...leftOutKeys].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
+  const looksLeftOut = await looksNotTaken(actor, pack, ops, items);
+  const plan: UpdatePlan = { ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
+  const holdsLooks = Boolean(pack.contents.looks?.length) || copies.some((c) => c.table === "looks");
+  return { ok: true as const, plan, ops, pack, holdsLooks, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
+    keptKeys: [...leftOutKeys, ...failing].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
 }
 
 /** What updating an installed Pack from a newer file would do (Owners and Admins); nothing is written. */
@@ -245,6 +287,8 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   const res = await planUpdate(actor, Number(installId), text);
   if (!res.ok) throw new Error(`The Starter Kit cannot be updated: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   if (res.plan.blocked) throw new Forbidden(res.plan.blocked);
+  // A borrowed made-up Admin changes no saved look, by any way (app-look-choice.ts).
+  if (res.holdsLooks) await assertNotMadeUp(actor, "change the Workspace's App Looks");
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.plan.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   // The Audit Log notes that the logo was added, changed or removed, never its bytes.
@@ -252,7 +296,7 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   const was = cleanLogo((before.data?.manifest as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES);
   const now = packLogoOf(res.pack);
   const logoChange = was === now ? "same" : !was ? "added" : !now ? "removed" : "changed";
-  const { error } = await db().rpc("update_pack", {
+  const { error } = await db().rpc("update_pack_with_looks", {
     p_workspace: actor.workspaceId, p_install: Number(installId), p_by: actor.personId,
     p_install_row: { version: res.pack.version, license: res.pack.license, manifest: keptManifest(res.pack, origin, res.stored), item_keys: [...itemKeys(res.stored), ...res.keptKeys], source: origin.source, signed: origin.signed },
     p_ops: res.ops,
@@ -278,19 +322,19 @@ async function planUninstall(actor: Actor, installId: number) {
   assertManages(actor);
   const install = await installOf(actor, installId);
   const copies = await copiesOf(actor, installId);
-  const inUse = await themesInUse(actor, copies.filter((c) => c.table === "themes").map((c) => c.id));
+  const inUse = await themesInUse(actor, themeIds(copies));
   const plan: UninstallPlan = { name: install.manifest.name, version: install.version, remove: [], keep: [], logo: null, blocked: null };
   const logoThemes: { id: number; name: string }[] = [];
-  const del: Record<Table, number[]> & { guard: Guard[] } = { catalog: [], templates: [], designs: [], themes: [], guard: [] };
+  const del: Record<Table, Id[]> & { guard: Guard[] } = { catalog: [], templates: [], designs: [], themes: [], looks: [], guard: [] };
   for (const c of copies) {
     if (c.currentHash !== c.installedHash) plan.keep.push({ kind: c.kind, name: c.name, why: "changed" });
-    else if (c.table === "themes" && inUse.has(c.id)) plan.keep.push({ kind: c.kind, name: c.name, why: "in use" });
+    else if (inUseBy(c, inUse)) plan.keep.push({ kind: c.kind, name: c.name, why: "in use" });
     else { plan.remove.push({ kind: c.kind, name: c.name }); del[c.table].push(c.id); del.guard.push(...guardOf(c)); continue; }
-    if (c.holdsPackLogo) logoThemes.push({ id: c.id, name: c.name });
+    if (c.holdsPackLogo) logoThemes.push({ id: Number(c.id), name: c.name });
   }
   if (logoThemes.length) plan.logo = { author: install.manifest.author.name, themes: logoThemes.map((t) => t.name) };
   if (copies.some((c) => c.table === "themes") && actor.role !== "owner") plan.blocked = "This Starter Kit holds Themes, and only Owners change Themes: an Owner uninstalls it.";
-  return { plan, del, install, logoThemes };
+  return { plan, del, install, logoThemes, holdsLooks: copies.some((c) => c.table === "looks") };
 }
 
 /** What uninstalling an installed Pack would do (Owners and Admins); nothing is written. */
@@ -302,9 +346,10 @@ export async function readUninstall(actor: Actor, installId: number): Promise<Un
  * audited. Metrics and everything else made from the Pack stay as they are. With `removeLogo`, the kept Themes that still
  * show the Pack's logo, exactly, lose it afterwards; a logo the Workspace chose is never touched (spec 0039). */
 export async function uninstallPack(actor: Actor, installId: number, opts: { removeLogo?: boolean } = {}): Promise<UninstallPlan> {
-  const { plan, del, install, logoThemes } = await planUninstall(actor, Number(installId));
+  const { plan, del, install, logoThemes, holdsLooks } = await planUninstall(actor, Number(installId));
   if (plan.blocked) throw new Forbidden(plan.blocked);
-  const { error } = await db().rpc("uninstall_pack", { p_workspace: actor.workspaceId, p_install: Number(installId), p_delete: del });
+  if (holdsLooks) await assertNotMadeUp(actor, "change the Workspace's App Looks");
+  const { error } = await db().rpc("uninstall_pack_with_looks", { p_workspace: actor.workspaceId, p_install: Number(installId), p_delete: del });
   if (error) throw new Error(error.code === "40001" ? "Something of this Starter Kit changed meanwhile; look at what uninstalling does again." : "The Starter Kit could not be uninstalled; nothing was changed.");
   let logoRemoved = 0;
   if (opts.removeLogo === true && logoThemes.length) {

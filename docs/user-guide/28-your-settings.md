@@ -319,7 +319,7 @@ Only you, signed in, can widen what it may do or add a Workspace. The Default ca
 
 Where an assistant may act after your yes, **Connected assistants** lists what it did in the last 30 days.
 
-With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address.
+With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address. An invitation by an assistant can hold figures and a Task until the person joins; **Undo** or **This was not me** drops them.
 
 | Button or case | What happens |
 | --- | --- |
@@ -371,6 +371,7 @@ A clear value ("I sold 3 coffees today") is recorded at once and read back; you 
 | Read your questions and tasks, Answer questions and tasks for you | List, reply, close what you asked, mark Tasks done; confirm your Self-check with Submit values |
 | Build workflows | Make, change and delete your own Workflows (not who approves or is told) |
 | Manage alerts | Manage your Alerts |
+| Change Workspace settings | Change the Workspace's name, time zone, numbers and look for everyone (other settings only in Ziffr); the assistant is told to ask you first; only Owners and Admins can tick it, and it is never ticked for you |
 | Propose sharing a dashboard or Metrics of yours | Prepare a share of a dashboard or up to 10 Metrics, which you confirm on the Schedule (needs Read dashboards) |
 | Prepare Promotions | Compare two Workspaces you own in the same Organisation and give you the page to apply it; never applies or undoes one (needs Read metrics, dashboards and decks in both) |
 

@@ -2,6 +2,7 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { sendWhatWaited } from "./assistant-after-joining";
 import { reassignOwnForecastTasks } from "./forecast-values";
 import { LAST_OWNER_MESSAGE } from "./last-owner-message";
 import { GuestAllowanceReached } from "./guest-allowance";
@@ -438,6 +439,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
           await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: sh.fromRole, by: "invitation" } });
         }
       } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
+      await sendWhatWaited(inv as never, who.personId);
       return inv.workspace_id as string;
     }
   }
@@ -503,6 +505,8 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   }
   await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: existing ? (existing.role as string) : (inv.role as string), already_member: Boolean(existing) } });
   if (!existing) track({ personId: who.personId, workspaceId: inv.workspace_id as string }, "invitation_accepted", { role: inv.role });
+  // Only an invitation by email: its address was proven above.
+  if (inv.email) await sendWhatWaited(inv as never, who.personId);
   return inv.workspace_id as string;
 }
 
@@ -637,6 +641,7 @@ export async function setJoinDomain(actor: Actor, ownerEmail: string | null, on:
     if (!domain) throw new Error("Your address needs to be verified first.");
     if (PUBLIC_DOMAINS.has(domain)) throw new Error(`${domain} is a public mail provider, not a company domain.`);
   }
+  if (actor.checkOnly) return;
   const { data: before } = await db().from("workspaces").select("join_domain").eq("id", actor.workspaceId).single();
   await db().from("workspaces").update({ join_domain: domain }).eq("id", actor.workspaceId);
   if ((before?.join_domain ?? null) !== domain) {

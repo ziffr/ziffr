@@ -301,8 +301,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addStandardTheme` (workspace-themes.ts): Themes
 - `importTheme` (workspace-themes.ts): Themes
 - `deleteTheme` (workspace-themes.ts): Themes
-- `setDefaultFontSet` (workspace-themes.ts): Themes
-- `setDefaultTheme` (workspace-themes.ts): Themes
 - `createMissingCells` (hierarchy-cells.ts): makes the cells inside adding an item or a number to a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `rewriteCells` (hierarchy-cells.ts): renames and re-units the cells inside changing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `archiveCells` (hierarchy-cells.ts): archives the cells inside removing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
@@ -350,7 +348,6 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `mySpreadsheetLinks` (spreadsheet-links.ts): one's own Spreadsheet Links; a signed-in person only
 - `listSpreadsheetLinks` (spreadsheet-links.ts): who has a Spreadsheet Link; a signed-in Owner or Admin only
 - `revokeSpreadsheetLink` (spreadsheet-links.ts): a signed-in person only
-- `setSpreadsheetLinks` (spreadsheet-links.ts): the Owner's switch, in the app only
 - `makeCalendarLink` (calendar-links.ts): one's own Calendar Link
 - `setCalendarNoNames` (calendar-links.ts): one's own Calendar Link
 - `revokeCalendarLink` (calendar-links.ts): one's own Calendar Link
@@ -456,7 +453,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeKeysForGuestChange` (access-keys.ts): Access Keys: part of changing a Workspace Role from or to Guest
-- `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
 - `deleteWorkspaceNow` (workspace-deletion-request.ts): deleting the Workspace at once is an Owner's own act at the screen, with the name typed and a warning confirmed; a key must not delete a Workspace (spec 0084)
@@ -481,7 +477,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createFeedWithSetup` (feed-setup.ts): the one form that makes a Feed with its Metrics, schedule and key in the app; a program makes a Feed with the API's feed calls (spec 0130)
 - `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
-- `setYearStart` (fiscal-year.ts): Workspace settings
 - `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
 - `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
@@ -523,10 +518,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `updateInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `setInstallationAnnouncementActive` (installation-announcements.ts): Installation administration
 - `deleteInstallationAnnouncement` (installation-announcements.ts): Installation administration
-- `createWorkspaceAnnouncement` (workspace-announcements.ts): Workspace administration, written in the settings screen
-- `updateWorkspaceAnnouncement` (workspace-announcements.ts): Workspace administration, written in the settings screen
 - `setWorkspaceAnnouncementActive` (workspace-announcements.ts): Workspace administration, written in the settings screen
-- `deleteWorkspaceAnnouncement` (workspace-announcements.ts): Workspace administration, written in the settings screen
 - `makeInboundSecret` (installation-replies.ts): Installation settings
 - `inboundMx` (installation-replies.ts): Installation settings
 - `startReplyTest` (installation-replies.ts): Installation settings
@@ -622,8 +614,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `removePersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `personalWebhookMayHear` (personal-webhook-hearing.ts): what a Personal Webhook is sent at send time (spec 0037); never the API or MCP on purpose, it decides what leaves for a Webhook
 - `checkedPickedMetrics` (personal-webhook-hearing.ts): checks the Metrics picked on the Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
-- `setWorkspaceClock` (workspace-clock.ts): Workspace settings
-- `setWorkspaceQuietHours` (quiet-hours.ts): Workspace settings
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits
 - `setRawAllowance` (raw-allowance.ts): Installation Admin only, like the Workspace limits; no screen yet (spec 0110 ticket 11)
@@ -644,19 +634,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `endBlockedAccessAgain` (installation-users.ts): Installation administration at the screen; a key never ends what a blocked person made (spec 0066)
 - `signOutUser` (installation-users.ts): Installation administration at the screen; a key never signs a person out (spec 0066)
 - `changeWorkspaceKey` (workspace-key-change.ts): Installation encryption (#250)
-- `renameWorkspace` (workspace-settings.ts): Workspace settings
-- `setWorkspaceProfile` (workspace-settings.ts): Workspace settings
-- `setNumberStyle` (workspace-settings.ts): Workspace settings
-- `setAnswerLanguages` (workspace-settings.ts): Workspace settings
-- `setAttainmentMethod` (workspace-settings.ts): Workspace settings
-- `setWorkspaceStage` (workspace-settings.ts): Workspace settings, set by an Owner only; a key never says which Stage a Workspace is (spec 0136)
 - `holdSettings` (held-sending-settings.ts): what the Workspace settings page shows of the hold, for an Owner only; it lists the Members who may be chosen as testers (spec 0136)
-- `setHoldWhatGoesOut` (held-sending-settings.ts): Workspace settings, set by an Owner only; a key must not be able to start sending again (spec 0136)
-- `setTesters` (held-sending-settings.ts): Workspace settings, set by an Owner only; it decides who receives messages while sending is held (spec 0136)
 - `removeMadeUpValues` (held-sending-settings.ts): Workspace settings, done by an Owner only, next to the hold (spec 0136)
-- `setQuickAdd` (workspace-settings.ts): Workspace settings
 - `setAssistantsActAfterYes` (workspace-settings.ts): Workspace settings, set by a person only; not shown until spec 0134 ticket 4
-- `setAcceptsOffers` (accepts-offers.ts): Workspace settings, Owner only, not switched on yet (spec 0088)
 - `makeOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `setOfferBeyondMembers` (offers.ts): Offered Metrics, the beyond-members switch of an Offer, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 7)
@@ -668,8 +648,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `loadView` (peer-standing-views.ts): peer standing, the one gate that decides who may read a published anonymous view, a person at the screen only (never a key), API and MCP stay closed (spec 0097 ticket 8)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
-- `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
-- `workspaceSettableLimits` (limits.ts): Workspace settings, Limits (#518)
 - `sizeAndUsage` (workspace-usage.ts): the Usage page
 - `upgradeOffer` (upgrade-offer.ts): the upgrade box in the app's menu, for the Billing Owner signed in as themselves; a key never may
 - `metricsOfLimit` (workspace-usage.ts): the Usage page
@@ -680,8 +658,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `approveRemovalRequest` (organisation-removal.ts): an Owner answers a request to remove a person at the screen, with the successor chosen; the removal is the ordinary one (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
-- `addWithoutAskingState` (organisation-auto-approval.ts): the Owners' switch "add people without asking" as the Organisation Requests page shows it, for Owners only (spec 0114)
-- `setAddWithoutAsking` (organisation-auto-approval.ts): an Owner switches that setting for their Workspace at the screen; never by a program (spec 0114)
 - `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 
 ## app-only: what a page reads
@@ -880,7 +856,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `retentionFor` (retention-setting.ts): the Metric page reads its Retention; the API and the MCP Server show it with the Metric through `getMetric` and `listMetrics`, read only (spec 0033)
 - `retentionValuesCsv` (retention-setting.ts): the download of the values a Retention would delete, offered on the Metric page before a delete is confirmed; a program never sets or deletes by Retention (spec 0033), so it has no use for it
 - `cancelRetention` (retention-setting.ts): cancels a confirmed Retention on the Metric page (spec 0033)
-- `setDefaultRetention` (retention-setting.ts): the Workspace default, Owners only, on the Workspace settings page (spec 0033)
 - `applyRetentionToExisting` (retention-setting.ts): Apply to existing Metrics, Owners only, on the Workspace settings page (spec 0033)
 - `simulateMessage` (demo-channels.ts): the demo's pretend channels
 - `simulatePromptAnswer` (demo-channels.ts): the demo's pretend channels

@@ -30,7 +30,7 @@ import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
 import { marketplacePackToStart } from "./marketplace";
 import { saveSeriesRows } from "./metrics";
 import type { Pack } from "./pack";
-import { installManifest, itemHash, storedItems, type PackPreview } from "./packs";
+import { installManifest, itemHash, storedItems, type PackPreview, type LooksReport } from "./packs";
 import { listed } from "./pack-places";
 import { setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
@@ -113,7 +113,8 @@ export type PackStartResult = {
 };
 
 /** What one call of the set-up did: all of it, or how far it is. Send `run` back with the same choices. */
-export type PackStartStep = { done: false; run: SetupRun; made: number; of: number } | { done: true; result: PackStartResult };
+export type PackStartStep = ({ done: false; run: SetupRun; made: number; of: number } | { done: true; result: PackStartResult })
+  & { /** App Looks that the install this step made left out, with why. */ looksLeftOut?: { name: string; reason: string }[] };
 
 const AGAIN = "Answer the questions again.";
 const SET_UP = "This Starter Kit is set up here already. Open the Starter Kits page to see it or add to it.";
@@ -129,7 +130,7 @@ export type Source = {
   /** The Preview of a Pack not installed yet. */
   view: PackPreview | null;
   /** For a Pack not installed yet: installing what was just read, and reading it again as the Workspace then has it. */
-  add: { install: (confirmed: StartChoices["confirmed"]) => Promise<number>; again: () => Promise<Source> } | null;
+  add: { install: (confirmed: StartChoices["confirmed"], report?: LooksReport) => Promise<number>; again: () => Promise<Source> } | null;
   /** The mark of a Marketplace file not installed yet. */
   fileMark: string | null;
   /** Its signature holds, or held when it was installed. */
@@ -177,7 +178,7 @@ async function includedSource(actor: Actor, packId: string): Promise<Source> {
   return (await installedAs(actor, pack.id, "included")) ?? {
     installId: null, ...startFromPack(pack), assistantTexts: read.preview.assistantTexts, blocked: read.preview.blocked,
     view: read.preview, fileMark: null, signed: true,
-    add: { install: (confirmed) => installIncludedPack(actor, packId, confirmed), again: () => includedSource(actor, packId) },
+    add: { install: (confirmed, report) => installIncludedPack(actor, packId, confirmed, report), again: () => includedSource(actor, packId) },
   };
 }
 
@@ -703,9 +704,9 @@ export function drawingOf(source: Pick<Source, "pack" | "declarations" | "entrie
 
 /** Installs a Pack that is not installed yet and reads it as the Workspace then has it. A second press or tab that
  * installed it meanwhile is used. */
-async function install(add: NonNullable<Source["add"]>, choices: StartChoices): Promise<Source> {
+async function install(add: NonNullable<Source["add"]>, choices: StartChoices, report?: LooksReport): Promise<Source> {
   try {
-    await add.install(choices.confirmed);
+    await add.install(choices.confirmed, report);
   } catch (e) {
     // Reading again can fail itself (the Marketplace is gone): the first reason is the one to give.
     const now = await add.again().catch(() => null);
@@ -758,14 +759,16 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
 
   // 2. Install, if the Workspace does not have the Pack.
   let installedNow: string | null = null;
+  let lost: { name: string; reason: string }[] = [];
   if (source.add) {
-    source = await install(source.add, answers);
+    source = await install(source.add, answers, (l) => { lost = l; });
     installedNow = source.pack.name;
     if (source.blocked) throw new Refused(source.blocked);
   }
   const p = await installedForSetup(actor, source.installId!);
   const kept = await claimGuidedRecord(actor, p.install, { open: people, done: mark }, open);
   const added: string[] = [];
+  const looks = lost.length ? { looksLeftOut: lost } : {};
   try {
     // 3. Add the Contacts that are missing.
     const ids = await addContacts(actor, plan, answers, added, kept.beat);
@@ -784,10 +787,10 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
     });
     if (!step.done) {
       await kept.stop();
-      return { done: false, run: { id: kept.id, step: kept.step }, made: step.made, of: step.of };
+      return { done: false, run: { id: kept.id, step: kept.step }, made: step.made, of: step.of, ...looks };
     }
     await noteProvidersAsked(actor);
-    return { done: true, result: await resultOf(actor, source, installId, kept.id, answers) };
+    return { done: true, result: await resultOf(actor, source, installId, kept.id, answers), ...looks };
   } catch (e) {
     await kept.stop().catch((again: unknown) => console.error("A guided set-up's record could not be let go:", again));
     throw stopped(e, added, installedNow);

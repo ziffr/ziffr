@@ -11,7 +11,7 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
 import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
 import { guideFromText, type PackGuideText } from "./pack-guide-text";
 import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
@@ -33,7 +33,8 @@ import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { fontSet } from "./font-sets";
 import { packSafeTemplates } from "./template-offered";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
-import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
+import { checkPackLookValue, LOOKS_SINCE, MADE_FOR_SINCE, NEXT_SINCE, PACK_LOOK_LIMITS } from "@ziffr/pack";
+import { MAX_APP_LOOKS } from "./app-look-choice";
 import { checkDescribedDeckTemplateFileValue, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECKS_SINCE } from "@ziffr/pack/described-deck-template";
 import type { PeriodChoice, DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
@@ -41,7 +42,7 @@ import type { FormatCheck } from "./json-check";
 /** Something the person may put into a Pack, as the Export dialog lists it. */
 export type ExportOption = { id: number; name: string; detail: string; /** True for a Theme whose logo may be the Pack's (spec 0039); the picture itself is fetched with `themeLogoForExport` only when picked. */ hasLogo?: boolean };
 /** What the Export dialog offers, by kind. */
-export type ExportOptions = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[] };
+export type ExportOptions = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[] };
 /** What the person picked, by kind, as ids. */
 export type ExportChoice = Partial<Record<keyof ExportOptions, number[]>>;
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
@@ -97,12 +98,13 @@ export async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
 export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
-  const [metrics, cat, tpl, des, thm] = await Promise.all([
+  const [metrics, cat, tpl, des, thm, lks] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
     db().from("team_templates").select("id, kind, name, body").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
+    db().from("app_looks").select("num, name").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
   // A template made from an Offered Metric is listed only while its Offers still reach beyond the members.
@@ -114,6 +116,7 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
     dashboards: opt(of("dashboard")), decks: opt(of("deck")), workflows: opt(of("workflow")),
     designs: opt(des.data),
     // Only a flag per Theme goes with the page: the picture comes through `themeLogoForExport` when one is picked.
+    looks: (lks.data ?? []).map((r) => ({ id: Number(r.num), name: String(r.name), detail: "" })),
     themes: (thm.data ?? []).map((r) => { const has = cleanLogo((r.slides as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES) !== null; return { id: Number(r.id), name: String(r.name), detail: has ? "has a logo" : "", ...(has ? { hasLogo: true } : {}) }; }),
   };
 }
@@ -164,7 +167,7 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   // Each format holds all the one before it holds: the newest one needed wins.
   const pack: Pack = {
     ...asked.pack,
-    ...(!asked.used && (guide || said) ? { format: PACK_FORMAT_2 } : {}),
+    ...(!asked.used && asked.pack.format === PACK_FORMAT && (guide || said) ? { format: PACK_FORMAT_2 } : {}),
     ...(guide ? { guide } : {}),
   };
   const text = `${JSON.stringify(pack, null, 2)}\n`;
@@ -352,8 +355,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
   }
 
+  const looks = await gatherLooks(ws, ids("looks"), (r) => { const k = keyFor(from.preferred?.get(`look:${r.num}`) ?? r.pack_key, String(r.name)); sources.set(k, `look:${r.num}`); return k; }, leftOut);
+
   const byKey = <T extends { key: string }>(xs: T[]) => [...xs].sort((a, b) => a.key.localeCompare(b.key));
-  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, widgets, views, themes: themeFiles }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
+  const contents: Pack["contents"] = Object.fromEntries(Object.entries({ metrics, dashboards, decks, workflows, widgets, views, themes: themeFiles, looks }).filter(([, xs]) => xs!.length).map(([k, xs]) => [k, byKey(xs as { key: string }[])]));
   const [major, minor] = ZIFFR_VERSION.split(".");
   const tags = typedPackTags(manifest?.tags);
   const pack: Pack = {
@@ -366,6 +371,18 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   return { pack, leftOut, picked, sources };
 }
 
+/** The picked saved App Looks as a Pack holds them: only looks of the actor's Workspace, by number, at most the cap. */
+async function gatherLooks(ws: string, picked: number[], keyOf: (row: Row) => string, leftOut: ExportResult["leftOut"]) {
+  if (!picked.length) return [];
+  const { data } = await db().from("app_looks").select("num, name, look, pack_key").eq("workspace_id", ws).in("num", picked.slice(0, MAX_APP_LOOKS)).order("num");
+  return (data ?? []).flatMap((r) => {
+    const name = String(r.name);
+    const checked = checkPackLookValue(r.look);
+    if (!checked.ok || !plain(name, PACK_LOOK_LIMITS.name)) { leftOut.push({ name, why: "Its name or colours hold something a Starter Kit may not." }); return []; }
+    return [{ key: keyOf(r), name, look: checked.value }];
+  });
+}
+
 function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
   return {
     format: WIDGET_TEMPLATE_FORMAT, ...head, slots,
@@ -376,12 +393,20 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
 /** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
  * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
  * Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; contents: { widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; contents: { looks?: unknown[]; widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (pack.contents.decks?.some((d) => (d.template as { format?: string } | null)?.format === DECK_TEMPLATE_FORMAT_4)) atLeast(DESCRIBED_DECKS_SINCE);
+  if (pack.contents.looks?.length) {
+    // App Looks need the newest format, which holds everything the others do.
+    pack.format = PACK_FORMAT_6;
+    atLeast(LOOKS_SINCE);
+    if (pack.setUp?.next !== undefined) atLeast(NEXT_SINCE);
+    if (pack.contents.widgets?.length) atLeast(WIDGETS_SINCE);
+    return;
+  }
   if (pack.setUp?.next !== undefined) {
     // Steps to finish outside Ziffr need the newest format; everything else keeps the oldest that holds it.
     pack.format = PACK_FORMAT_5;

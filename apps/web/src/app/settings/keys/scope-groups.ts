@@ -9,7 +9,7 @@ const GROUPS = [
   { title: "Questions and approvals", scopes: ["actions:read", "actions:write", "actions:ask", "away:write", "values:approve"] },
   { title: "Workflows", scopes: ["workflows:write", "workflows:run", "workflows:people"] },
   { title: "People and sharing", scopes: ["shares:write", "shares:propose", "groups:write", "people:write"] },
-  { title: "Workspace", scopes: ["alerts:write", "usage:read", "tags:write", "feeds:write", "exports:read", "promotions:propose"] },
+  { title: "Workspace", scopes: ["alerts:write", "usage:read", "tags:write", "feeds:write", "exports:read", "promotions:propose", "workspace:write"] },
 ] as const satisfies readonly { title: string; scopes: readonly Scope[] }[];
 
 /** The permissions for acting after a yes (spec 0134) are an assistant's only: no key made on this page holds them. */
@@ -22,7 +22,7 @@ void EVERY_SCOPE_IS_GROUPED;
 /** The scopes only a program's own key may hold (ticket #434) need a role with the matching right, as the core checks. */
 const ROLE_SCOPE: Partial<Record<Scope, "share" | "manage-groups" | "manage-members">> = { "shares:write": "share", "groups:write": "manage-groups", "people:write": "manage-members" };
 /** Offered to Owners and Admins only. */
-const ADMIN_SCOPES: Scope[] = ["usage:read", "tags:write", "feeds:write", "workflows:run", "exports:read"];
+const ADMIN_SCOPES: Scope[] = ["usage:read", "tags:write", "feeds:write", "workflows:run", "exports:read", "workspace:write"];
 
 /** The groups this person is offered, each with only its offered scopes; a group with none is left out. */
 export function offeredScopeGroups({ canCreate, canReadUsage, role }: { canCreate: boolean; canReadUsage: boolean; role: WorkspaceRoleName }): { title: string; scopes: Scope[] }[] {

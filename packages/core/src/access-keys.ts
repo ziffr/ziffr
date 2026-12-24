@@ -40,6 +40,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   // Acting after a yes (spec 0134) is for an assistant's connection, and only once it is offered.
   // Creating Workspaces alone is also a program's key's (POST /api/v1/workspaces).
   if (scopes.some((s) => AFTER_YES_SCOPES.includes(s)) && !(AFTER_A_YES_OFFERED && (opts.assistant || scopes.filter((s) => AFTER_YES_SCOPES.includes(s)).every((s) => s === "workspaces:create")))) throw new Forbidden("This key cannot be allowed to act after a yes.");
+  if (scopes.includes("workspace:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins change Workspace settings, so only their keys and assistants can.");
   if (scopes.includes("people:invite") && !can(actor, "manage-members")) throw new Forbidden("Your role cannot invite people, so neither can an assistant of yours.");
   if (scopes.includes("shares:confirm") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
   if (scopes.includes("addresses:new") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
