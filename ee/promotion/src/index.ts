@@ -8,3 +8,4 @@ export { previewPromotion, type PreviewPart, type PromotionPreview } from "./pre
 export { confirmPair, undoPair } from "./pairs";
 export { applyPromotion, type Applied, type ApplyInput } from "./apply";
 export { listPromotions, undoPromotion, type PromotionRecord } from "./undo";
+export { previewPromotionWithKey, readPromotionsWithKey, type KeyPreview, TargetLimited } from "./api";

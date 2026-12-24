@@ -9,7 +9,7 @@ const GROUPS = [
   { title: "Questions and approvals", scopes: ["actions:read", "actions:write", "actions:ask", "away:write", "values:approve"] },
   { title: "Workflows", scopes: ["workflows:write", "workflows:run", "workflows:people"] },
   { title: "People and sharing", scopes: ["shares:write", "shares:propose", "groups:write", "people:write"] },
-  { title: "Workspace", scopes: ["alerts:write", "usage:read", "tags:write", "feeds:write", "exports:read"] },
+  { title: "Workspace", scopes: ["alerts:write", "usage:read", "tags:write", "feeds:write", "exports:read", "promotions:propose"] },
 ] as const satisfies readonly { title: string; scopes: readonly Scope[] }[];
 
 /** The permissions for acting after a yes (spec 0134) are an assistant's only: no key made on this page holds them. */
