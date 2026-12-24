@@ -6,3 +6,5 @@ export type { BreakingChange } from "./breaking";
 export type { ChangedSide, FieldChange, PromotionStatus } from "./compare";
 export { previewPromotion, type PreviewPart, type PromotionPreview } from "./preview";
 export { confirmPair, undoPair } from "./pairs";
+export { applyPromotion, type Applied, type ApplyInput } from "./apply";
+export { listPromotions, undoPromotion, type PromotionRecord } from "./undo";

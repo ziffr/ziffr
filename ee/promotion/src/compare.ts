@@ -22,8 +22,10 @@ export type FieldChange = {
 };
 
 /** The fields of a part that differ, with the status they give. */
-export function compare(source: Part, target: Part, base: Record<string, string> | undefined, hash: (v: unknown) => string, names: { was: ReadonlyMap<string, string>; now: ReadonlyMap<string, string> }): { status: PromotionStatus; changes: FieldChange[] } {
+export function compare(source: Part, target: Part, base: Record<string, string> | undefined, hash: (v: unknown) => string, names: { was: ReadonlyMap<string, string>; now: ReadonlyMap<string, string> }): { status: PromotionStatus; changes: FieldChange[]; keys: string[] } {
   const changes: FieldChange[] = [];
+  // The definition's own name of each change, in step with them. It holds lineages, so it stays on the server.
+  const keys: string[] = [];
   for (const key of [...new Set([...Object.keys(source.fields), ...Object.keys(target.fields)])]) {
     const now = hash(source.fields[key]);
     const was = hash(target.fields[key]);
@@ -33,6 +35,7 @@ export function compare(source: Part, target: Part, base: Record<string, string>
       const last = base[key] ?? hash(null);
       side = now === last ? "target" : was === last ? "source" : "both";
     }
+    keys.push(key);
     const cut = key.indexOf("/");
     const lineage = cut < 0 ? "" : key.slice(0, cut);
     changes.push({
@@ -44,8 +47,8 @@ export function compare(source: Part, target: Part, base: Record<string, string>
       defaultTake: side === null || side === "source",
     });
   }
-  if (!changes.length) return { status: "same", changes };
+  if (!changes.length) return { status: "same", changes, keys };
   const sides = new Set(changes.map((c) => c.changedSide));
   const both = sides.has("both") || (sides.has("source") && sides.has("target"));
-  return { status: both ? "changed_in_both" : "changed", changes };
+  return { status: both ? "changed_in_both" : "changed", changes, keys };
 }

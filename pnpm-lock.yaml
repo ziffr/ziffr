@@ -411,6 +411,9 @@ importers:
       '@ziffr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ziffr/ee-hierarchies':
+        specifier: workspace:*
+        version: link:../hierarchies
     devDependencies:
       '@types/node':
         specifier: ^20

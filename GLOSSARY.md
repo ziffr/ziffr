@@ -757,7 +757,7 @@ A label on a Workspace that says what it is for in its Organisation's chain of s
 _Avoid_: Environment, tier, instance
 
 **Promotion**:
-Moving what changed in the set-up of one Workspace (Metric Descriptions, Workflows, dashboards, decks, templates, Themes) into another Workspace of the same Organisation, after a preview. It never moves values, people, secrets or anything that sends. Not a **Move**, which goes between Installations.
+Moving what changed in the set-up of one Workspace (Metric Descriptions, Workflows, dashboards, decks, templates, Themes) into another Workspace of the same Organisation, after a preview. It never moves values, people, secrets or anything that sends. Not a **Move**, which goes between Installations. Each one is recorded in both Workspaces, and the Owner of the Workspace it went into may undo any of the last 20; values stay.
 _Avoid_: Deployment, release, sync, transport, publish
 
 **Pair** (promotion):
