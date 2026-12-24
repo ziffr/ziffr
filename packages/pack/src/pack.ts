@@ -32,6 +32,7 @@ import { checkTotals, TOTAL_FIELD, type PackTotal } from "./pack-totals.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
 import { checkNext, nextField, NEXT_SINCE } from "./pack-next.js";
 import type { PackAsk, PackSetUpWords } from "./set-up.js";
+import { checkLookNames, checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } from "./pack-looks.js";
 
 /** The first format, which Ziffr writes for a Pack using nothing newer, so an older Ziffr reads it. */
 export const PACK_FORMAT = "ziffr.pack/1";
@@ -43,8 +44,10 @@ export const PACK_FORMAT_3 = "ziffr.pack/3";
 export const PACK_FORMAT_4 = "ziffr.pack/4";
 /** The format with steps to finish outside Ziffr, `setUp.next` (spec 0068, amendment 2026-12-09). */
 export const PACK_FORMAT_5 = "ziffr.pack/5";
+/** The format with App Looks (spec 0121). */
+export const PACK_FORMAT_6 = "ziffr.pack/6";
 /** Every Pack format Ziffr ever published, oldest first. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5] as const;
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6] as const;
 /** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
 export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
@@ -72,11 +75,12 @@ const KINDS = {
   decks: { field: "template", what: "Deck Templates", format: "ziffr.deck-template/1, ziffr.deck-template/2, ziffr.deck-template/3 or ziffr.deck-template/4", bytes: DECK_TEMPLATE_LIMITS.bytes, check: checkAnyDeckTemplateFileValue },
   workflows: { field: "template", what: "Workflow Templates", format: "ziffr.workflow-template/1", bytes: WORKFLOW_TEMPLATE_LIMITS.bytes, check: checkWorkflowTemplateFileValue },
   widgets: { field: "template", what: "Widget Templates", format: "ziffr.widget-template/1", bytes: WIDGET_TEMPLATE_LIMITS.bytes, check: checkWidgetTemplateFileValue },
+  looks: { field: "look", what: "App Looks", format: "App Look", bytes: PACK_LOOK_LIMITS.bytes, check: checkPackLookValue },
 } as const;
 /** A kind of thing in a Pack, as its manifest names the list. */
 export type PackKind = keyof typeof KINDS;
 /** The kinds ziffr.pack/1, /2 and /3 hold: every one but those a later format added. */
-const KINDS_UP_TO_3 = (Object.keys(KINDS) as PackKind[]).filter((k) => k !== "widgets");
+const KINDS_UP_TO_3 = (Object.keys(KINDS) as PackKind[]).filter((k) => k !== "widgets" && k !== "looks");
 
 /** One item of a Pack: its key, unique in the Pack and kept across versions, and its document. In /2, `from` is the id
  * of the Pack in `basedOn` it came from. */
@@ -123,6 +127,8 @@ export type Pack = {
     workflows?: (PackItem<"template", WorkflowTemplateFile> & { per?: string })[];
     /** /4: Widget Templates. */
     widgets?: PackItem<"template", WidgetTemplateFile>[];
+    /** /6: App Looks. Installing adds them to the saved looks and applies none. */
+    looks?: (PackItem<"look", PackLookFile> & { name: string })[];
   };
 };
 
@@ -134,14 +140,14 @@ export const ADDRESS: Schema = {
   pattern: "^https://[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,62}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,62}[a-zA-Z0-9])?)+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~%!$&'()*+,;=:@/-]*)?(?:\\?[A-Za-z0-9._~%!$&'()*+,;=:@/?-]*)?$",
   description: "an https address, such as “https://example.com/help”",
 };
-const item = (kind: PackKind, format: string = KINDS[kind].format, wrapper: Record<string, Schema> = {}): Schema => ({
+const item = (kind: PackKind, format: string = KINDS[kind].format, wrapper: Record<string, Schema> = {}, also: string[] = []): Schema => ({
   type: "array",
   maxItems: PACK_LIMITS.perKind,
   description: `${KINDS[kind].what}, each a ${format} document under “${KINDS[kind].field}”.`,
   items: {
     type: "object",
     properties: { key: itemKey("a key unique in the Pack and kept across its versions: lower-case letters, digits and dashes"), ...wrapper, [KINDS[kind].field]: { type: "object", description: `A ${format} document, checked by its own schema.` } },
-    required: ["key", KINDS[kind].field],
+    required: ["key", ...also, KINDS[kind].field],
     additionalProperties: false,
   },
 });
@@ -297,6 +303,22 @@ function packSchema5(base: Schema): Schema {
 /** The JSON Schema of ziffr.pack/5. */
 export const PACK_5_SCHEMA: Schema = packSchema5(PACK_4_SCHEMA);
 
+/** Schema /6 made from schema /5: the same file with App Looks among its contents. */
+function packSchema6(base: Schema): Schema {
+  const contents = base.properties!.contents;
+  const looks = { ...item("looks", "App Look", { name: { ...plainText(PACK_LOOK_LIMITS.name), minLength: 1 } }, ["name"]), description: "App Looks, each with a name and, under “look”, the colours, fonts, corner radius and shadow of the app's screens as CSS variables, for “light” and “dark”. Installing adds them to the Workspace's saved looks and applies none." };
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.pack-6.json",
+    title: "Ziffr Pack (ziffr.pack/6)",
+    description: `A Pack as ziffr.pack/5, which may also hold App Looks. It states “ziffr”, at least “>=${LOOKS_SINCE}”.`,
+    properties: { ...base.properties, format: { const: PACK_FORMAT_6, description: "The format and its version." }, contents: { ...contents, properties: { ...contents.properties, looks } } },
+  };
+}
+
+/** The JSON Schema of ziffr.pack/6. */
+export const PACK_6_SCHEMA: Schema = packSchema6(PACK_5_SCHEMA);
+
 /** The result of checking a Pack: the Pack with what a person must see before installing it, or every problem found. */
 export type PackCheck =
   | { ok: true; pack: Pack; items: number; needsOwner: boolean; assistantTexts: { path: string; line: number | null; text: string }[] }
@@ -323,7 +345,7 @@ export function checkPack(textIn: string, ziffr?: string): PackCheck {
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr?: string): PackCheck {
   const format = (value as { format?: unknown } | null)?.format;
   // A format this Ziffr does not read is refused by name before any schema is looked at.
-  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA };
+  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA };
   const schema = typeof format === "string" && Object.hasOwn(schemas, format) ? schemas[format] : PACK_SCHEMA;
   const res = checkFormat({ family: "ziffr.pack", reads: PACK_FORMATS, schema, meaning: (p: Pack, at) => meaning(p, lines, ziffr, at) }, value, lines);
   if (!res.ok) return res;
@@ -359,6 +381,8 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   }
   if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
   if (p.format === PACK_FORMAT_5 && (p.ziffr === undefined || versionBelow(p.ziffr, NEXT_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_5} needs the field “ziffr”, at least “>=${NEXT_SINCE}”: an older Ziffr does not read it.`);
+  if (p.format === PACK_FORMAT_6 && (p.ziffr === undefined || versionBelow(p.ziffr, LOOKS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_6} needs the field “ziffr”, at least “>=${LOOKS_SINCE}”: an older Ziffr does not read it.`);
+  checkLookNames(p.contents.looks, at);
   if (holdsTheme3(p.contents.themes) && (p.ziffr === undefined || versionBelow(p.ziffr, THEME_3_SINCE))) at(p.ziffr === undefined ? "contents.themes" : "ziffr", `A ${THEME_FILE_FORMAT_3} Theme needs the field “ziffr”, at least “>=${THEME_3_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);

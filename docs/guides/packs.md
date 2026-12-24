@@ -116,7 +116,7 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 
 | What | Format | Schema |
 | --- | --- | --- |
-| The Starter Kit and its manifest | `ziffr.pack/1` to `/5` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) and [`pack-5.schema.json`](../reference/pack-5.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) and [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) |
+| The Starter Kit and its manifest | `ziffr.pack/1` to `/6` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) [`pack-5.schema.json`](../reference/pack-5.schema.json) and [`pack-6.schema.json`](../reference/pack-6.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) and [App Looks](#app-looks-ziffrpack6) |
 | A Metric Catalog entry | `ziffr.metric/1`, `ziffr.metric/2` or `ziffr.metric/3` | [`metric.schema.json`](../reference/metric.schema.json), [`metric-2.schema.json`](../reference/metric-2.schema.json) and [`metric-3.schema.json`](../reference/metric-3.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated). A Rating cannot be in a Starter Kit |
 | A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
 | A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
@@ -591,6 +591,23 @@ In `text` and `copy`, Ziffr fills two Placeholders: `{feedUrl}` (the address a F
 ```json skip="a fragment of a Pack's manifest"
 "setUp": { "line": "Send your numbers from GitHub.", "happens": ["Your numbers arrive every day"], "next": [{ "text": "Add this secret to your repository", "link": "https://github.com/settings/secrets", "copy": "Name: ZIFFR_FEED_KEY" }] }
 ```
+
+## App Looks (`ziffr.pack/6`)
+
+A Starter Kit may carry App Looks: the colours, fonts, corner radius and shadow of the app's screens (see the Appearance page). A kit that holds them is `ziffr.pack/6` and states `"ziffr": ">=0.47"` or later; an older Ziffr refuses it.
+
+```json
+"contents": {
+  "looks": [
+    { "key": "harbour", "name": "Harbour", "look": { "light": { "--color-accent": "#0B5563", "--font-heading": "source-serif" }, "dark": {} } }
+  ]
+}
+```
+
+- Each look has a `key`, a `name` (up to 60 characters) and, under `look`, `light` and `dark`: CSS variables to their values. A file downloaded from the Appearance page is exactly the `look`.
+- Installing adds the looks to the Workspace's saved looks and applies none. Each look can then be applied from the list by an Owner or Admin.
+- A look is checked as an upload is: a value that is not allowed, or colours that are hard to read, leave that look out with the reason, and the rest of the Starter Kit is installed. A Workspace keeps at most 20 saved looks; looks that do not fit are left out and named.
+- An update replaces a look nobody changed. Uninstalling removes the Starter Kit's looks, except the one that is applied.
 
 ## What is refused
 

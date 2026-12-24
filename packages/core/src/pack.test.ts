@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
-import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
+import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
 import { aimsAtAssistant } from "./assistant-words";
 import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_4_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
@@ -251,6 +251,7 @@ describe("the published schemas", () => {
     ["docs/reference/pack-3.schema.json", PACK_3_SCHEMA],
     ["docs/reference/pack-4.schema.json", PACK_4_SCHEMA],
     ["docs/reference/pack-5.schema.json", PACK_5_SCHEMA],
+    ["docs/reference/pack-6.schema.json", PACK_6_SCHEMA],
     ["docs/reference/widget-template.schema.json", WIDGET_TEMPLATE_SCHEMA],
     ["docs/reference/metric.schema.json", METRIC_FILE_SCHEMA],
     ["docs/reference/metric-2.schema.json", METRIC_FILE_2_SCHEMA],
