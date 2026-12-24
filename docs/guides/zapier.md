@@ -1,6 +1,10 @@
 # Send numbers from Zapier
 
-A step-by-step guide for a Zap that sends a number from another system to Ziffr, through a [Feed](feeds.md). No code. For other tools, see [Connect any system to Ziffr](connect-any-system.md).
+Here you can have a Zap send a number from another system, such as your CRM's pipeline value, to Ziffr through a [Feed](feeds.md). Use it when that system already connects to Zapier and you do not want to type the number.
+
+Example: every Monday a Zap reads the open pipeline in Northwind's CRM and sends it to the Metric Pipeline value.
+
+No code is needed. For other tools, see [Connect any system to Ziffr](connect-any-system.md).
 
 <!-- tried:start zapier/custom-request (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -8,32 +12,56 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 <!-- tried:end -->
 
-The Ziffr side comes from the API as it is built. The Zapier side comes from Zapier's help pages, read in December 2026, for the editor Zapier calls Classic Zaps. Names and menus there may differ. If you try it, please tell us what does not match.
+The Ziffr steps below were checked in Ziffr. The Zapier side comes from Zapier's help pages, read in December 2026, for the editor Zapier calls Classic Zaps. Names and menus there may differ. If you try it, please tell us what does not match.
 
-You need to be an Owner or Admin in Ziffr, and a Zapier plan with **Webhooks by Zapier**, which the free plan does not have. Your Ziffr must be reachable from the internet.
+You need:
 
-**Let Ziffr fill it in.** On a Metric, under **Who submits**, choose **Fill from Zapier** (also offered after **Use a Pack**). It adds the Feed to the Metric, makes a Feed Key if you ask, and shows the URL, headers and body of [step 3](#3-send-it) with your address and slug in them. Then you only need steps 2, 4 and 5.
+- the role Owner or Admin in Ziffr
+- a Zapier plan with **Webhooks by Zapier**, which the free plan does not have
+- a Ziffr that Zapier can reach from the internet
 
-## 1. Make the Feed and its key
+## Make the Feed and its key
 
-1. Make the Metric, or pick one you have. Note its **slug**, the last part of its address, such as `pipeline-value`.
-2. In Ziffr, open **Connections → Coming in → Feeds**. Make a Feed named after your system, such as "CRM".
-3. Make a **Feed Key** for it, with an end date within a year. Copy it: it is shown once.
-4. On each Metric, open **Who submits**, pick the Feed and add it.
+1. Open the Metric, or make one. Note its **slug**, the last part of its address, such as `pipeline-value`.
+2. Open [Connections → Coming in → Feeds](https://app.ziffr.net/connectors/coming-in/feeds). If you already have a Feed, press **New Feed**.
+3. Enter a **Name**, such as "CRM". Under **What sends the numbers**, leave **An automation tool (n8n, Make, Zapier)** chosen.
+4. Under **Metrics it may fill (who submits)**, tick **Pipeline value**.
+5. Leave **Create a key now and show it once** ticked and press **Create Feed**.
+6. Press **Copy**: the key is shown only once. Press **Done**.
+7. If people typed this number until now, open the Metric's **Settings** tab and, under **Who submits**, press **Remove** next to each of them.
 
-For a number your system keeps current, set the Metric's **How a period's value is made** to **Last**, so a new number replaces the earlier one.
+The Feed is now listed, and the Metric's **Settings** show it under **Who submits**, in **Feeds**. To add it to another Metric later, choose it there in **Values from a Feed** and press **Add**.
 
-## 2. Get the number
+For a number your system keeps current, check that the Metric's **How a period's value is made** says **Last**.
 
-1. In Zapier, make a new Zap. Choose a **trigger**: an event in your system (a new or changed record), or **Schedule by Zapier** to run each day, week or month.
-2. If the trigger does not carry the number itself, add the step that reads it from your system.
-3. Test these steps, so that their fields can be picked later.
+## Let Ziffr fill in the Zapier fields
 
-The number must be plain: `125000` or `-3.5`. No thousands separator, no currency sign, no unit. If your system gives `€125,000`, clean it first, for instance with a **Formatter by Zapier** step.
+Ziffr can write the URL, headers and body for you, with your address and slugs in them.
 
-## 3. Send it
+1. Open [Connections → Coming in → Send values with a Feed](https://app.ziffr.net/connectors/coming-in/send).
+2. Choose the tab **n8n / Zapier**, press **Templates**, then **Zapier**.
+3. Under **Metrics**, tick the Metrics. Choose the **Feed**.
+4. Press **Fill from Zapier**. Choose the Feed in **Sent by**, or **A new Feed…**.
+5. Keep **Make a Feed Key for it and show it once (it ends within a year)** ticked, unless you already copied a key.
+6. Press **Show the copy blocks**.
 
-Add the app **Webhooks by Zapier** with the event **Custom Request**, and fill in these fields. Where a block shows `[…]`, pick that field from an earlier step.
+You see **Copy these into Zapier** with a **Copy** button for the URL, each header and the data, and a line saying how often to run the Zap. The Feed now takes values for the ticked Metrics. Copy the key before you press **Done**.
+
+Then [get the number](#get-the-number-in-zapier), paste the blocks into a **Custom Request** step as in [Send it](#send-it), and replace each `[number for …]` in the data with a field from your Zap.
+
+**Fill from Zapier** is also offered after **Use a Pack**.
+
+## Get the number in Zapier
+
+1. Make a new Zap. Choose a **trigger**: an event in your system (a new or changed record), or **Schedule by Zapier** to run each day, week or month.
+2. If the trigger does not carry the number, add the step that reads it from your system.
+3. Test these steps, so that you can pick their fields later.
+
+The number must be plain: `125000` or `-3.5`. No thousands separator, currency sign or unit. If your system gives `€125,000`, clean it first, for instance with a **Formatter by Zapier** step.
+
+## Send it
+
+Add the app **Webhooks by Zapier** with the event **Custom Request** and fill in these fields. Where a block shows `[…]`, pick that field from an earlier step.
 
 **Method**
 
@@ -41,7 +69,7 @@ Add the app **Webhooks by Zapier** with the event **Custom Request**, and fill i
 POST
 ```
 
-**URL** (put your Ziffr's address in place of `https://your-ziffr.example`)
+**URL** (put your Ziffr's address in place of `https://your-ziffr.example`; on the hosted Ziffr it is `https://app.ziffr.net`)
 
 ```text
 https://your-ziffr.example/api/v1/feed/observations
@@ -55,7 +83,7 @@ https://your-ziffr.example/api/v1/feed/observations
 | `Content-Type` | `application/json` |
 | `Idempotency-Key` | `zapier-pipeline-value-[record ID]` |
 
-There is one space after `Bearer`. Leave **Basic Auth** empty: Ziffr does not use it.
+There is one space after `Bearer`. Leave **Basic Auth** empty.
 
 **Data**, for one value:
 
@@ -65,16 +93,22 @@ There is one space after `Bearer`. Leave **Basic Auth** empty: Ziffr does not us
 
 Put your field where `125000` stands, **without quotes**.
 
-**Data**, for several values, one entry for each, at most 500:
+**Data**, for several values, one entry each:
 
 ```json
 { "items": [
   { "metric": "pipeline-value", "value": 125000 },
-  { "metric": "deals-won", "value": 4, "period": "2026-11-01" }
+  { "metric": "deals-won", "value": 14, "period": "2026-11-01" }
 ] }
 ```
 
-Each entry takes `metric` and `value`, and optionally `period` and `breakdown` (`[{ "label": "North", "value": 70000 }]`). Any other field refuses the whole call. Every Metric in the list must have the Feed under **Who submits**.
+| Rule | Detail |
+|---|---|
+| Entries | At most 500. Each takes `metric`, `value` and optionally `period`. Any other field refuses the whole call, except `note`, which a Feed made with **New Feed** does not save. |
+| Breakdown | A Feed made with **New Feed** takes numbers only, so a `breakdown` is refused. |
+| Who submits | Every Metric in the list needs the Feed under **Who submits**. |
+| A new send | For a Feed made with **New Feed**, a new number for a period replaces the Feed's earlier one. |
+| A person's value | **Feed wins over other channels** on the Feed's row (on by default) decides whether a new number replaces a value a person typed. |
 
 Leave **Data Pass-Through?**, **Unflatten** and **Return Raw Response** as Zapier sets them.
 
@@ -82,7 +116,7 @@ Testing this step sends the number to Ziffr for real. Try it first with a Metric
 
 ### What to put in Idempotency-Key
 
-The key names one delivery. If Zapier sends the same delivery twice within 24 hours, Ziffr answers as the first time and records nothing. Build it from a fixed word, the Metric and something from the **trigger** that is the same when Zapier tries again and new for new numbers:
+The key names one delivery. If the same delivery arrives twice within 24 hours, Ziffr answers as the first time and records nothing. Build it from a fixed word, the Metric and something from the **trigger** that stays the same when Zapier tries again and is new for new numbers:
 
 | Trigger | Key |
 |---|---|
@@ -90,73 +124,78 @@ The key names one delivery. If Zapier sends the same delivery twice within 24 ho
 | a changed record | `zapier-pipeline-value-[record ID]-[last changed time]` |
 | a schedule | `zapier-pipeline-value-[date of the run]`; add the hour if it runs more than once a day |
 
-It must be 1 to 200 visible ASCII characters without spaces, so do not use a name or a title. Do not use a random value or a time read at the moment of sending: then a retry is a new delivery. Two Zaps that use the same Feed Key need different keys.
-
-The same key with other numbers is refused with 409 `idempotency_conflict`, and nothing is recorded.
+- Use 1 to 200 visible ASCII characters without spaces, so not a name or a title.
+- Do not use a random value or the time of sending: then a retry counts as a new delivery.
+- Two Zaps that use the same Feed Key need different keys.
+- The same key with other numbers answers 409 `idempotency_conflict`, and nothing is recorded.
 
 ### Which period the value goes to
 
-Leave out `period` and the value goes to the period that is running when Ziffr receives it. To name a period, send its first day as `YYYY-MM-DD`: a week's Monday, or the first of a month. Quarters and years start as your Workspace's year does.
+Leave out `period` and the value goes to the period that is running when Ziffr receives it. To name a period, send its first day as `YYYY-MM-DD`, for instance `2026-11-01` for November. Weeks, quarters and years start as your Workspace sets them.
 
-Send `period` when the number belongs to a particular one, or when a run near the end of a period could be sent again after it: a retry hours later would otherwise land in the next period. For a month, a **Formatter by Zapier** date step can turn the trigger's date into `YYYY-MM`, and you write `"period": "[that field]-01"`, with the quotes. A day that is not the first day of a period, or lies in the future, is refused.
+Send `period` when the number belongs to a particular one, or when a run near the end of a period could be sent again after it. For a month, a **Formatter by Zapier** date step can turn the trigger's date into `YYYY-MM`; then write `"period": "[that field]-01"`, with the quotes. A day that is not the first day of a period, or a period further ahead than the Metric takes, is refused. A past period that had no value is filled and marked as imported.
 
-## 4. Read the answer
+## Read the answer
 
 Ziffr answers with one result for each entry, in the order you sent them:
 
 ```json
 { "results": [
-  { "metric": "pipeline-value", "period": "2026-12-14", "status": "recorded", "imported": false, "detail": "Recorded." },
-  { "metric": "deals-won", "period": "2026-11-01", "status": "refused", "code": "not_found", "detail": "This Feed does not submit values to that Metric." }
+  { "metric": "pipeline-value", "period": "2026-12-01", "status": "unchanged", "detail": "The set is the one this Feed sent before." },
+  { "metric": "deals-won", "period": "2026-11-01", "status": "recorded", "imported": true, "detail": "The set replaced this Feed's earlier set." },
+  { "metric": "no-such", "period": null, "status": "refused", "code": "not_found", "detail": "This Feed does not submit values to that Metric." }
 ] }
 ```
 
 | `status` | Meaning |
 |---|---|
 | `recorded` | The value is in. |
-| `awaiting_approval` | It is in and waits for a person to approve it. Do not send it again. |
+| `unchanged` | It is the same number as before. Nothing to do. |
+| `awaiting_approval` | It waits for a person to approve it. Do not send it again. |
 | `locked` | The period is closed. The value went to the Metric's owner as a proposed Correction. |
 | `refused` | Not taken. `code` and `detail` say why. |
 
-**One refused entry does not stop the others, and the call still answers 200.** Zapier then shows a successful step. So check the results, not only that the step passed. Every `code` is listed in the Feeds guide under [When something goes wrong](feeds.md#when-something-goes-wrong).
+**A refused entry does not stop the others, and the call still answers 200.** Zapier then shows a successful step, so check the results. Every `code` is listed under [When something goes wrong](feeds.md#when-something-goes-wrong).
 
-A wrong call (a bad key, a value in quotes, a field Ziffr does not know) is different: Ziffr answers with a 4xx, records nothing, and Zapier should mark the step as errored.
+A wrong call (a bad key, a value in quotes, a field Ziffr does not know) answers with a 4xx and records nothing. Zapier marks the step as errored.
 
-### Alert yourself on a refusal
+## Get told when a value is refused
 
-After the Custom Request, add a **Filter** step:
+1. After the Custom Request, add a **Filter** step.
+2. Choose the field `status` under `results`, the condition "text contains" and the value `refused`.
+3. Add a step that tells you, such as an email or a Slack message with the `metric` and `detail` fields.
+4. To hear about closed periods too, add an **or** rule with `locked`.
+5. With several entries, check on a test run that the filter also sees a refusal in the second entry.
 
-1. Field: the `status` under `results` from the Custom Request step.
-2. Condition: text contains.
-3. Value: `refused`.
-
-Then add a step that tells you, such as an email or a Slack message with the `metric` and `detail` fields. The Zap goes on only when something was refused. To hear about closed periods too, add an **or** rule with `locked`. With several entries, check on a test run that the filter sees a refusal in the second entry and not only in the first. Use **Paths** instead if the Zap has more to do after a success.
+The Zap now goes on only when something was refused. If it has more to do after a success, use **Paths** instead.
 
 For calls that fail as a whole, Zapier sends its own error email. Check under **Notifications** in Zapier's settings that it is not set to **Never**.
 
-### After a refusal
+After a refusal, Ziffr keeps the answer for the key, so sending the same call again only returns the same refusal. Fix the cause, then send with a different key, for instance by adding `-2`, or type the number into Ziffr.
 
-Ziffr keeps the answer for the key, refusals included, so sending the same call with the same key again only returns the same refusal. Fix the cause first. Then send with a different key, for instance by adding `-2` to it, or type the number into Ziffr.
-
-## 5. When Ziffr cannot be reached
+## When Ziffr cannot be reached
 
 A timeout or an answer 502, 503 or 504 means "not now". The step errors and Zapier can replay it.
 
-- **Turn on replay.** Zapier calls it **Autoreplay** (paid plans). Per its help pages it tries up to 5 more times: after 5 minutes, then 30 minutes, 1 hour, 3 hours and 6 hours, about 10½ hours in all. It sends no error email before the last try fails.
-- **The key protects you.** A replay of the errored step carries the same trigger fields, so the same `Idempotency-Key`. If Ziffr had taken the first try and only the answer got lost, nothing is recorded twice.
-- **After the last try fails**, replay the run by hand from the Zap history within 24 hours of the first try. Later than that, Ziffr no longer remembers the key, and a number it had taken counts again. To check first, look at the Metric's history.
-- **Replaying the whole Zap** reads your system again. If the number has changed, Ziffr answers 409 `idempotency_conflict` and records nothing. Change the key if you do want the new number.
+1. Turn on **Autoreplay** in Zapier (paid plans). Per its help pages it tries up to 5 more times: after 5 minutes, 30 minutes, 1 hour, 3 hours and 6 hours, about 10½ hours in all. It sends no error email before the last try fails.
+2. If the last try fails, replay the run by hand from the Zap history within 24 hours of the first try. Later, Ziffr no longer remembers the key, and a number it had taken counts as a new delivery. Check the Metric's history first.
 
-A 429 means too many calls or values, or that an earlier call of this Feed still runs. A replay later is fine. A 409 `in_progress` means the first try with this key still runs: replay a little later. The limits are about 60 calls a minute and 10,000 values a day for each Feed, so send several numbers in one call rather than one call each.
+| Case | What happens |
+|---|---|
+| Replay of the errored step | Same trigger fields, so the same `Idempotency-Key`. A number Ziffr had already taken is not recorded twice. |
+| Replay of the whole Zap with a changed number | 409 `idempotency_conflict`; change the key if you want the new number. |
+| 429 | Too many calls or values, or an earlier call of this Feed still runs. Replay later. |
+| 409 `in_progress` | The first try with this key still runs. Replay a little later. |
+| Limits per Feed | About 60 calls a minute and 10,000 values a day. Send several numbers in one call. |
 
-More on each answer: [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
+More: [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
 
-## 6. Keep the Feed Key safe
+## Keep the Feed Key safe
 
-- The key sits in the header of the Custom Request step. Treat everyone who can open or copy that Zap, or read its run history, as able to read it.
-- Do not share such a Zap, and do not put the key in a template, a guided template, a screenshot or a support request.
+- Anyone who can open or copy the Zap, or read its run history, can read the key in the header.
+- Do not share such a Zap, and do not put the key in a template, a screenshot or a support request.
 - Give each system its own Feed with only the Metrics it needs. A Feed Key can record values for those and see which periods have one. It cannot read a value or see a person.
-- If the key may have been seen, revoke it under **Connections → Coming in → Feeds**, make a new one and put it in the Zap. Ziffr remembers delivery keys for each Feed Key on its own, so do not replay old runs with the new key: they would be recorded again.
+- If the key may have been seen, open **Connections → Coming in → Feeds**, press the bin icon (**Revoke**) next to it, then **New Feed Key**, and put the new key in the Zap. Do not replay old runs with the new key: Ziffr remembers delivery keys per Feed Key, so they would be recorded again.
 
 ## The steps in short
 
@@ -183,4 +222,15 @@ On the first run, watch for:
 
 ## Check that it works
 
-**Connections → Coming in → Feeds** shows the Feed's recent calls and how many values were recorded and refused in the last 24 hours. The Metric's history shows the value under the Feed's name. Nobody asks a Feed for a value, so give the Metric's Workflow an **Escalation** step: that is how the owner hears that the Zap stopped sending.
+1. Open **Connections → Coming in → Feeds**. The Feed's row shows the last call and how many values were recorded and refused in the last 24 hours. **Recent calls** lists each call with its result.
+2. Press **Check my setup**. Each Metric should say "Ready.".
+3. Open the Metric's **History** tab. The value is listed with your Feed under **Submitted by**.
+
+Nobody asks a Feed for a value. Give the Metric's Workflow an **Escalation** step, so the owner hears when the Zap stops sending.
+
+## Related
+
+- [Feeds](feeds.md)
+- [Connect any system to Ziffr](connect-any-system.md)
+- [Make](../automations/make-feed.md)
+- [Connections in the user guide](../user-guide/06-connecting.md#feeds-numbers-from-other-systems)

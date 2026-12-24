@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterAll, describe, expect, it } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
-import { FeatureUnavailable, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
+import { featureAccess, FeatureUnavailable, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { exportWorkspace } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { setWorkspaceStage, workspaceStage } from "./workspace-settings";
@@ -74,6 +74,22 @@ describe("the Stage of a Workspace", () => {
     } finally {
       if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = before;
       await db().from("feature_access_sizes").delete().eq("size", size);
+    }
+  });
+
+  it("is part of a running trial, and no longer once it has ended", async () => {
+    const owner = await workspaceWithOwner();
+    const before = process.env.ZIFFR_CLOUD_KEY;
+    process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+    try {
+      await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", owner.workspaceId).throwOnError();
+      expect(await featureAccess(owner, "promotion")).toMatchObject({ value: true, source: "trial" });
+      expect(await setWorkspaceStage(owner, "test")).toBe("test");
+      await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("id", owner.workspaceId).throwOnError();
+      expect(await featureAccess(owner, "promotion")).toMatchObject({ value: false, source: "trial" });
+      await expect(setWorkspaceStage(owner, "live")).rejects.toBeInstanceOf(FeatureUnavailable);
+    } finally {
+      if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = before;
     }
   });
 });

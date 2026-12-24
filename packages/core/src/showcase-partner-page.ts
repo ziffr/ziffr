@@ -4,12 +4,13 @@
 // SECURITY: nothing here queries for another Partner. Each read goes through a function that takes the acting person and checks
 // their role in the Partner (showcase-service.ts, showcase-keys.ts, showcase-word-api.ts); the Partner is looked up from the person,
 // never from the request. A Builder reads their own keys only, an Admin the Partner's; no secret, hash or Access Word is returned
-// here (a word exists in the answer of `makePartnerWord`, once). Visits are counts and the latest few rows (a label the Builder
+// here (a word exists in the answer of `makePartnerWord`, once). A person who came by a sign-in link (`showcase login`) is shown no keys and
+// no people: the session does no more than the key that made it, and a key reads neither. Visits are counts and the latest few rows (a label the Builder
 // typed, a time, a device class), the same the API gives.
 import { db } from "./db";
 import type { InstallationActor } from "./installation-admins";
 import { listShowcaseKeys, type ShowcaseKeyScope } from "./showcase-keys";
-import { listPartnerPeople, listShowcases, myPartner, partnersAreHosted, type ShowcasePartner, type ShowcaseRole, type ShowcaseServiceActor } from "./showcase-service";
+import { holdsPartnerAdminRole, listPartnerPeople, listShowcases, myPartner, partnersAreHosted, type ShowcasePartner, type ShowcaseRole, type ShowcaseServiceActor } from "./showcase-service";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { listPartnerWords, partnerVisits } from "./showcase-word-api";
 
@@ -44,7 +45,8 @@ export type PartnerShowcaseRow = { name: string; state: string; expiresAt: strin
 export type PartnerKeyRow = { id: string; name: string; prefix: string; scopes: ShowcaseKeyScope[]; limited: boolean; person: string; mine: boolean; expiresAt: string; revoked: boolean; lastUsedAt: string | null };
 /** One of the Partner's people. */
 export type PartnerPersonRow = { name: string; role: ShowcaseRole };
-/** The whole page of a Partner. `people` is for Admins only (null for a Builder). */
+/** The whole page of a Partner. `people` is for Admins only (null for a Builder, and for anyone who came by a sign-in link, whose
+ * `keys` are empty too). */
 export type PartnerPage = { partner: ShowcasePartner; isAdmin: boolean; showcases: PartnerShowcaseRow[]; keys: PartnerKeyRow[]; people: PartnerPersonRow[] | null };
 
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
@@ -58,16 +60,18 @@ async function namesOf(ids: string[]): Promise<Map<string, string>> {
  * a suspended Partner, Showcases off. */
 export async function partnerPage(actor: ShowcaseServiceActor): Promise<PartnerPage> {
   const partner = await myPartner(actor);
-  const [records, keys, peopleRaw] = await Promise.all([
+  const [records, keys, peopleRaw, isAdmin] = await Promise.all([
     listShowcases(actor),
-    listShowcaseKeys(actor),
+    // Only the link's own session is shown an empty list; a real key is still refused.
+    actor.viaSession ? [] : listShowcaseKeys(actor),
     listPartnerPeople(actor).catch((e) => { if (e instanceof ShowcaseRefused) return null; throw e; }),
+    holdsPartnerAdminRole(actor),
   ]);
   const names = await namesOf([...keys.map((k) => k.personId), ...(peopleRaw ?? []).map((p) => p.personId)]);
   const now = Date.now();
   return {
     partner,
-    isAdmin: peopleRaw !== null,
+    isAdmin,
     showcases: records.map((r) => ({ name: r.name, state: r.state, expiresAt: r.expiresAt, daysLeft: Math.max(0, Math.ceil((new Date(r.expiresAt).getTime() - now) / DAY_MS)), warning: r.warning, attention: r.attention })),
     keys: keys.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, limited: k.showcase !== null, person: names.get(k.personId) ?? "", mine: k.personId === actor.personId, expiresAt: k.expiresAt, revoked: k.revoked, lastUsedAt: k.lastUsedAt })),
     people: peopleRaw && peopleRaw.map((p) => ({ name: names.get(p.personId) ?? "", role: p.role })),

@@ -1,6 +1,7 @@
 // Zoho CRM -> Ziffr (spec 0130): the figures of the jobs of "Pick periods". "Questions" asked what each job needs (one question may serve
 // several Metrics) and "Read totals" answered, in the same order. This node makes one plain row { metric, period, value, note? } for each job:
 //  - closed: the amounts of deals in a won stage whose closing day is in the period;  pipeline: the amounts open now (a snapshot);
+//  - a quarter-to-date pipeline ("pipeline-qtd") takes only the open deals that close by the quarter's end;
 //  - the team's figure adds up every owner; a figure of one salesperson ("closed:owner=<Zoho user id>") takes that owner's group only;
 //  - 0 is sent when this figure's own deals add up to nothing and Zoho showed deals elsewhere in this run (for the team: any deal, for one
 //    salesperson: a deal of theirs), so a quarter without a won deal shows its true 0. When Zoho showed no deal at all (or none of that owner),
@@ -37,7 +38,7 @@ const seenOwners = new Set(seen.map((g) => g.owner));
 const rows = [];
 const mine = [];
 for (const j of picked.jobs) {
-  const groups = byKey.get(j.figure.kind === 'range' ? 'won|' + j.from + '|' + j.to : 'open') ?? [];
+  const groups = byKey.get(j.figure.kind === 'range' ? 'won|' + j.from + '|' + j.to : j.until ? 'open|' + j.until : 'open') ?? [];
   const owner = j.figure.args.owner;
   const own = owner === undefined ? groups : groups.filter((g) => g.owner === owner);
   if (own.length === 0 && (owner === undefined ? seen.length === 0 : !seenOwners.has(owner))) {

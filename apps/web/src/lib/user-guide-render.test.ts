@@ -6,9 +6,9 @@ import { CHAPTER_FILE, GLOSSARY_MARKER, chapterPart, chapterTitle, glossaryForGu
 
 describe("the user guide", () => {
   it("turns links to chapter files into links inside the app", () => {
-    expect(linkTarget("04-connecting.md")).toEqual({ href: "/guide/connecting", external: false });
-    expect(linkTarget("./04-connecting.md#feeds-numbers-from-other-systems")).toEqual({ href: "/guide/connecting#feeds-numbers-from-other-systems", external: false });
-    expect(renderGuide("[Next](02-concepts.md)")).toContain('<a href="/guide/concepts">Next</a>');
+    expect(linkTarget("06-connecting.md")).toEqual({ href: "/guide/connecting", external: false });
+    expect(linkTarget("./06-connecting.md#feeds-numbers-from-other-systems")).toEqual({ href: "/guide/connecting#feeds-numbers-from-other-systems", external: false });
+    expect(renderGuide("[Next](04-concepts.md)")).toContain('<a href="/guide/concepts">Next</a>');
   });
 
   it("links an app: link to that page of the app, and shows anything but a fixed path as text", () => {
@@ -61,7 +61,7 @@ describe("the user guide", () => {
 
   it("links the first bold mention of each glossary term to its entry", () => {
     const terms = glossaryTerms("**Stand-in**:\nx\n\n**Metric**:\ny\n");
-    const html = renderGuide("A **Stand-ins** and **Stand-in**, a **Metric**, **Owner** and **[Metric](04-connecting.md)**.", { href: "/guide/words", terms });
+    const html = renderGuide("A **Stand-ins** and **Stand-in**, a **Metric**, **Owner** and **[Metric](06-connecting.md)**.", { href: "/guide/words", terms });
     expect(html.match(/href="\/guide\/words#stand-in"/g)).toHaveLength(1);
     expect(html).toContain('href="/guide/words#metric" class="guide-term"><strong>Metric</strong>');
     expect(html).toContain("<strong>Owner</strong>");

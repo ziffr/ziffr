@@ -22,7 +22,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `resumeCalculatedMetric` (derived-metrics.ts): the Owner's "Resume" on a calculated Metric whose Offer ended, in the app only; a program has no Offer to re-make and no stopped state to read (spec 0104)
 - `formulaChoices` (derived-metrics.ts): the list in the new-Metric form that builds a formula in the app; a program lists the Metrics it sees through the API and writes the formula itself
 - `sameNamedMetrics` (metric-name-check.ts): a form hint in the app that warns before a Metric gets a name that is taken; the API's create answers with the Metric
-- `sendableMetrics` (send-values-options.ts): the picker on Connectors → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
+- `sendableMetrics` (send-values-options.ts): the picker on Connections → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
@@ -465,6 +465,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
+- `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
@@ -938,7 +939,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
-- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134); the API reaches it through the route of each kind of change
 - `undoAssistantAction` (assistant-held.ts): the person's Stop or Undo under Connected assistants; no key may use it
 - `thisWasNotMe` (assistant-held.ts): the person's "This was not me"; no key may use it
 - `assistantActions` (assistant-held.ts): the list of what the person's assistants did, for Connected assistants; no key may read it

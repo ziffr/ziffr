@@ -111,7 +111,7 @@ export async function blocks() {
     { file: "docs/guides/mcp.md", id: "mcp-tools", text: mcpText },
     { file: "packages/mcp/README.md", id: "mcp-tools", text: mcpText },
     { file: "docs/guides/self-hosting.md", id: "installation-settings", text: settingsTable },
-    { file: "docs/user-guide/18-installation-settings.md", id: "sending-limits", text: sendingTable },
+    { file: "docs/user-guide/29-installation-settings.md", id: "sending-limits", text: sendingTable },
     { file: EXAMPLE_ENV, id: "installation-settings", text: envLines, hash: true },
     { file: "docs/guides/api.md", id: "scopes", text: scopeTable },
     { file: "docs/guides/api.md", id: "refusal-codes", text: codeTable },

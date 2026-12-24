@@ -1,6 +1,8 @@
 # Attio sales forecast to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that adds up your Attio deals **every day, and again a minute or so after a deal changes in Attio**, and sends the figures **as they stand now** for the quarter that is running to Ziffr through a [Feed](../guides/feeds.md) set to **State**. It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Unlike the other CRM templates ([what they have in common](crm-forecast-feeds.md)) it is not weekly: during the quarter the figures change, and the history of each Metric shows how deals closed or were lost and how the pipeline, commit, worst case and best case moved.
+With this n8n workflow, pipeline, commit, worst and best case, won and lost deals arrive in Ziffr from Attio without anyone typing them. It sends the figures **as they stand now** for the running quarter **every day, and again a minute or so after a deal changes**, so each Metric's history shows the quarter developing.
+
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It sends to a [Feed](../guides/feeds.md) set to **State**. The other CRM templates ([what they have in common](crm-forecast-feeds.md)) work by period; this one does not.
 
 <!-- tried:start n8n/attio-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,17 +12,48 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 **How far it was checked:** The requests and the webhook check are written after Attio's REST API documentation (2026-12), and the workflow's code is tested against made-up answers. Nothing here was run against Attio, against n8n's Webhook node, against the exchange rate service or against a Ziffr Feed set to State.
 
-| File | Direction | What it does |
-|---|---|---|
-| [`attio-forecast-feed.json`](attio-forecast-feed.json) | Attio to Ziffr | Every day at 6 (UTC; change the hour in the trigger node), and after a change to a deal (see [Near-time updates](#near-time-updates)): checks that the Feed is set to State and the Metrics are quarterly, reads your Attio deal stages and stops if a stage you named does not exist or an attribute a figure needs is not named, reads the won, lost and open deals (read only, every page), converts other currencies, adds everything up per team and owner, sends the figures to the Feed endpoint, and fails the run if Ziffr refuses one. |
+## Set up
 
-It uses plain **HTTP Request** nodes against Attio's REST API, not the community node.
+Make the Feed with **New Feed** at [app.ziffr.net/connectors/coming-in/feeds](https://app.ziffr.net/connectors/coming-in/feeds) (you need to be a Workspace Owner or Admin). The template stops if the Feed is not set to **State**.
+
+<!-- steps:start n8n/attio-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.
+2. In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.
+3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+4. Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**.
+5. In n8n choose **Workflows, Import from file** and pick `attio-forecast-feed.json`.
+6. Open the **Settings** node: `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.
+7. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
+8. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
+9. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+10. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closedWon` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.
+11. Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.
+12. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
+
+On the first run, watch for:
+
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- Compare the pipeline and closed figures in Ziffr with Attio's own report. A difference usually means a different time zone, currency or the stages you named.
+- If the run stops with a list of stages, a stage title in **Stages** is not one Attio has: copy the titles from that list.
+- A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then.
+
+<!-- steps:end -->
+
+**Three things the steps do not say:**
+
+- If your deals have no close date attribute, clear the `closeDateAttribute` line in **Settings**. Left as it came, the run stops.
+- The **Figure** field on the Feed takes only `pipeline`, `commit`, `worst` and `best` (also with `:owner=<member id>`, all in lowercase). `closed` is not an Attio figure, and names with capital letters, such as `closedWon`, are refused there. Give those Metrics to the template by their slug in the node **Settings** or **Owners**. The slug is the **Name in Feeds and the API** on the Metric's **Settings** tab.
+- Any figure's Metric can be named by its slug in **Settings** or **Owners**, also the four above.
+
+Example: Northwind gives the quarterly Metric "Pipeline value, North" the figure `pipeline:owner=<Sam's Attio member id>` and enters the slug of its quarterly Metric for won deals as `closedWonMetric` in **Settings**. On 15 December the Metrics hold the figures for the quarter that began on 1 October, and they move as deals change.
 
 ## The figures
 
-Each figure is a **Metric of its own**, and each is optional: it is sent only when its slug is in the node **Settings** (or in a line of **Owners**, per salesperson). Leave a slug as it came to skip the figure. All are **quarterly** Metrics except the two of the year, which are **yearly**; their unit is your home currency. Twelve in all: **this quarter six** (pipeline, commit, worst, best, won, lost), **next quarter four** (pipeline, commit, worst, best) and **the year two** (won, lost).
+Each figure is a **Metric of its own**, and each is optional. All are **quarterly** Metrics except the two of the year, which are **yearly**; their unit is your home currency. Besides the counts and sales cycles [below](#number-of-deals-and-sales-cycle), there are thirteen: **this quarter seven** (pipeline, commit, worst, best, won, won from commit, lost), **next quarter four** (pipeline, commit, worst, best) and **the year two** (won, lost).
 
-How the numbers are taken: every deal in Attio carries its own numbers, in attributes of your own that you name in **Settings** (see [What you set](#what-you-set)): **V** is the deal's value (the standard `value`), **W** its worst-case value, **B** its best-case value, and **C** its commit flag. The figures are sums over the **open** deals whose close date is in the quarter (for the next-quarter Metrics: in the next quarter):
+The numbers come from attributes of your own deals, which you name in **Settings** (see [What you set](#what-you-set)): **V** is the deal's value (the standard `value`), **W** its worst-case value, **B** its best-case value, and **C** its commit flag. The figures are sums over the **open** deals whose close date is in the quarter (for the next-quarter Metrics: in the next quarter).
 
 | Setting | Figure | What it adds up |
 |---|---|---|
@@ -29,17 +62,18 @@ How the numbers are taken: every deal in Attio carries its own numbers, in attri
 | `worstMetric` | Worst | **W** of **all** open deals closing this quarter, committed ones included. |
 | `bestMetric` | Best | **B** of **all** open deals closing this quarter, committed ones included. |
 | `closedWonMetric` | Closed won | **V** of deals in a `won` stage whose close date is in the quarter, up to now. Also sent for **every earlier quarter of the Fiscal Year**, filed under that quarter's first day (deals whose close date is inside that quarter). |
+| `closedWonCommitMetric` | Won from commit | **V** of the deals won in the quarter whose **C** is on. |
 | `closedLostMetric` | Closed lost | **V** of deals in a `lost` stage whose close date is in the quarter, up to now. Also sent for **every earlier quarter of the Fiscal Year**, same rule as Closed won. |
 | `nextPipelineMetric`, `nextCommitMetric`, `nextWorstMetric`, `nextBestMetric` | Next quarter | The same four, for open deals whose close date is in the **next** quarter. There is no closed part: nothing can be closed in a quarter that has not begun. |
 | `yearWonMetric`, `yearLostMetric` | Won this year, lost this year | Deals in a `won` / `lost` stage from the Fiscal Year's first day up to now, same close date rule. **Yearly** Metrics. |
 
-**Won and Lost in every quarter.** Each run sends Closed won and Closed lost for the quarter running and for each earlier quarter of the current Fiscal Year (at most four), so the Metrics have a value for every quarter of the year, not only the current one. Today 2026-12-15 with a Fiscal Year from January: 2026-01-01, 2026-04-01, 2026-07-01 (whole quarters) and 2026-10-01 (up to now). The quarter's figure is rebuilt from Attio on every run, so a deal changed later corrects it. It uses the deals already read for the two figures of the year, so there is no extra request. A quarter with no won or lost deal sends 0 when Attio showed deals at all; when it showed none, nothing is sent (not 0), as for the quarter running. What Ziffr does with an earlier quarter: an identical figure changes nothing, a changed one replaces the earlier one, and a quarter that is **locked** in Ziffr is not changed but offered as a proposed correction (the last node counts these as `proposedAsCorrection`; it is not a failure). A quarter of an earlier Fiscal Year is not touched; the Closed won and Closed lost of those come from earlier runs. The check "Ziffr says the current period is..." applies to the quarter running only.
+**Won and Lost in every quarter.** Each run sends Closed won and Closed lost (and the other figures that start with `closed`) for the quarter running and for each earlier quarter of the current Fiscal Year (at most four), so the Metrics have a value for every quarter of the year, not only the current one. Today 2026-12-15 with a Fiscal Year from January: 2026-01-01, 2026-04-01, 2026-07-01 (whole quarters) and 2026-10-01 (up to now). The quarter's figure is rebuilt from Attio on every run, so a deal changed later corrects it. It uses the deals already read for the two figures of the year, so there is no extra request. A quarter with no won or lost deal sends 0 when Attio showed deals at all; when it showed none, nothing is sent (not 0), as for the quarter running. What Ziffr does with an earlier quarter: an identical figure changes nothing, a changed one replaces the earlier one, and a quarter that is **locked** in Ziffr is not changed but offered as a proposed correction (the last node counts these as `proposedAsCorrection`; it is not a failure). A quarter of an earlier Fiscal Year is not touched; the Closed won and Closed lost of those come from earlier runs. The check "Ziffr says the current period is..." applies to the quarter running only.
 
-**Size of a call.** One run sends at most 500 values (the Feed limit; the Shape values node skips the rest and says so) and the template reads at most 100 Metrics of the Feed. Each of the two history figures adds at most three values to the team and to every line of Owners (a Fiscal Year has four quarters), so a line of Owners with all twelve figures sends at most 18 values, and about 25 such lines fit in a call. The earlier quarters come last, so a call that is too large loses history, not the quarter running; use a second Feed for more salespeople.
+**Size of a call.** One run sends at most 500 values (the Feed limit; the Shape values node skips the rest and says so) and the template reads at most 100 Metrics of the Feed. Every figure that starts with `closed` also sends up to three values for the earlier quarters (a Fiscal Year has four). So a line of Owners with all thirteen amount figures sends at most 22 values, and about 20 such lines fit in a call; with the counts and sales cycles too, fewer fit. The earlier quarters come last, so a call that is too large loses history, not the quarter running; use a second Feed for more salespeople.
 
 **How the figures relate.** Commit is a subset of Pipeline: the committed deals only. Worst and Best are the low and high end of the same open deals as Pipeline, committed ones included, so the commit flag does not change them. Worst <= Pipeline holds when each deal's worst-case value is at most its value, and Best >= Pipeline when each deal's best-case value is at least its value, but Ziffr does not enforce it and the workflow does not check it: a worst-case value above V, or a best-case value below V, is used as it is and the output of the node **Figures** says how many deals have one, so you can look at them.
 
-**Low case, high case and commit view are not worked out here.** They are sums of Metrics, so you make them in Ziffr as **Derived Metrics** (the workflow does no such arithmetic; Ziffr's own Derived Metrics do):
+**Low case, high case and commit view are not worked out here.** They are sums of Metrics, so make them in Ziffr as **Derived Metrics**:
 
 - Low case = Closed won + Worst
 - High case = Closed won + Best
@@ -63,7 +97,7 @@ Besides the amounts, sixteen more Metrics are optional, each with its own slug i
 
 ## Which Metric is which figure
 
-Besides the slugs in **Settings**, a Metric of the Feed can say what it is: in Ziffr, give the Metric its **figure**, the name of one of the figures below (`pipeline`, `commit`, `worst`, `best`, `closedWon`, `closedLost`, `yearWon`, `yearLost`, `nextPipeline`, `nextCommit`, `nextWorst`, `nextBest`, and the numbers of deals and sales cycle ones), or the name narrowed to one salesperson: `closedWon:owner=<Attio member id>`. The workflow reads the Feed's Metrics, every page, and fills each Metric by its figure, so a Metric you add later needs no change in n8n. Names are matched exactly, an owner id only compared (never put into a request); a figure the template does not know, or any other key, is skipped and said in the output of **Figures**. Settings and **Owners** still work and win: a Metric they name is not taken twice, and a second Metric for a figure they already fill is skipped. Whoever may edit a Metric in Ziffr can set its figure, so a wrong one never stops the run for everybody: a Metric of the Feed whose period does not fit the figure, whose figure is malformed or shared with another Metric, or whose figure needs an attribute or a lost stage that is not set, is left out and the output of the node **Period** or **Figures** says why. (A Metric you name in Settings or Owners that does not fit still stops the run.) No figure is ever sent as 0 for something that is not set up. Check my setup on the Feed shows which Metrics carry a figure this template reads.
+Besides the slugs in **Settings**, a Metric of the Feed can say what it is: in Ziffr, you can give the Metric its **figure** (only `pipeline`, `commit`, `worst` and `best` can be typed there, see [Set up](#set-up)). The names the workflow knows are (`pipeline`, `commit`, `worst`, `best`, `closedWon`, `closedLost`, `yearWon`, `yearLost`, `nextPipeline`, `nextCommit`, `nextWorst`, `nextBest`, and the numbers of deals and sales cycle ones), or a name narrowed to one salesperson, such as `pipeline:owner=<Attio member id>`. The workflow reads the Feed's Metrics, every page, and fills each Metric by its figure, so a Metric you add later needs no change in n8n. Names are matched exactly, an owner id only compared (never put into a request); a figure the template does not know, or any other key, is skipped and said in the output of **Figures**. Settings and **Owners** still work and win: a Metric they name is not taken twice, and a second Metric for a figure they already fill is skipped. Whoever may edit a Metric in Ziffr can set its figure, so a wrong one never stops the run for everybody: a Metric of the Feed whose period does not fit the figure, whose figure is malformed or shared with another Metric, or whose figure needs an attribute or a lost stage that is not set, is left out and the output of the node **Period** or **Figures** says why. (A Metric you name in Settings or Owners that does not fit still stops the run.) No figure is ever sent as 0 for something that is not set up. Check my setup on the Feed shows which Metrics carry a figure this template reads.
 
 **Schedule.** Download the file from Ziffr (**Fill from n8n**) and it follows the Feed's schedule, with your address and a credential slot named `Ziffr Feed Key: <Feed name>` and a "Start here" note in it. The file you import by hand runs every day at 6. Either way the webhook run and the daily run send the figures as they stand now; this is State, so a figure filed late needs no "Approximate" note: each run replaces the earlier one.
 
@@ -83,8 +117,6 @@ The titles must match exactly, emoji included. Copy them from the message of the
 
 Before any deal is read the run asks Attio for the stages of the Deals object and **stops, listing what it found,** if a title is not one of them, if a title is in two of `won`, `lost` and `open`, or if you named a Metric for lost deals and left `lost` empty. (Commit, worst and best case are no longer set by stage.)
 
-`closeDateAttribute` is the slug of a date attribute, for example `close_date`.
-
 **The node Settings** names the attributes of your deals that hold the numbers. Their slugs are yours, so they have **no real default**: as shipped each is a placeholder, which counts as "not set".
 
 | Setting | What it is | Not set means |
@@ -102,7 +134,7 @@ Amount is the deal's value attribute; owner is the deal's `owner`, Attio's works
 
 ### The close date
 
-Attio Deals have no standard close date attribute that this template could rely on. In the node **Settings**, `closeDateAttribute` is the slug of a date attribute of your deals (for example `close_date`), or empty:
+Attio Deals have no standard close date attribute that this template could rely on. In the node **Settings**, `closeDateAttribute` is the slug of a date attribute of your deals (for example `close_date`), or empty (clear the line: the placeholder text it is shipped with stops the run):
 
 - **Set:** a won or lost deal counts by that date (its own, if it has none by the time its stage was set), and an open deal counts in the four figures of the quarter or of next quarter by that date. An open deal without a date is in neither; the run's output says how many.
 - **Empty:** a won or lost deal counts by when its stage was set (the `active_from` of the stage value, which Attio's documentation lists for status values), and **every open deal is in this quarter's figures, whatever its date.** No next-quarter figure can be sent. The output says so.
@@ -123,33 +155,6 @@ The **Settings** node holds `homeCurrency`, the currency of your Metrics. Everyt
 ### Salespeople
 
 For salespeople with Metrics of their own, fill in the node **Owners**: one line per person with `owner` (Attio's workspace member id) and the slug of that person's Metric for each figure, under the same names as the table above without "Metric" (`closedWon`, `closedLost`, `pipeline`, `commit`, `worst`, `best`, `yearWon`, `yearLost`, `nextPipeline`, `nextCommit`, `nextWorst`, `nextBest`). A figure left out sends nothing for that person. Each line adds up that owner's deals with the same definitions; a name that is not in this list stops the run. The notes about deals without a worst or best case are for the team's figures only. A first run lists the ids that have deals in the output of **Figures**.
-
-## Set up
-
-<!-- steps:start n8n/attio-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
-
-1. In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.
-2. In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.
-3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-4. Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**.
-5. In n8n choose **Workflows, Import from file** and pick `attio-forecast-feed.json`.
-6. Open the **Settings** node: `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.
-7. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
-8. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
-9. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-10. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.
-11. Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.
-12. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
-
-On the first run, watch for:
-
-- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
-- The run ends green and **Send to Ziffr** shows one result for each figure.
-- Compare the pipeline and closed figures in Ziffr with Attio's own report. A difference usually means a different time zone, currency or the stages you named.
-- If the run stops with a list of stages, a stage title in **Stages** is not one Attio has: copy the titles from that list.
-- A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then.
-
-<!-- steps:end -->
 
 ## Near-time updates
 
@@ -199,6 +204,12 @@ The "one run at a time" lock is a time stamp in the workflow's static data, whic
 
 Confirmed in Attio's documentation: the query endpoint (`POST /v2/objects/deals/records/query`, `limit` 500, `offset`), the stage statuses endpoint, that status values carry `active_from`, the currency value (`currency_value`, `currency_code`), the owner as an actor reference, and the scopes. **Not confirmed** by running it: that your workspace's deals have the attributes `stage`, `value` and `owner` under those slugs (they are the standard ones), how your commit, worst-case and best-case attributes are shaped in the API (a checkbox's `value`, a select's `option.title` and a status's `status.title` are taken from Attio's documentation of attribute values, not run), the filter by stage title with an emoji, how a date attribute of yours is written, Frankfurter's answer (the template reads version 1, which its documentation calls deprecated but available), and how n8n pages the query.
 
+## The file
+
+| File | Direction | What it does |
+|---|---|---|
+| [`attio-forecast-feed.json`](attio-forecast-feed.json) | Attio to Ziffr | Every day at 6 (UTC; change the hour in the trigger node), and after a change to a deal (see [Near-time updates](#near-time-updates)): checks that the Feed is set to State and the Metrics are quarterly, reads your Attio deal stages and stops if a stage you named does not exist or an attribute a figure needs is not named, reads the won, lost and open deals (read only, every page), converts other currencies, adds everything up per team and owner, sends the figures to the Feed endpoint, and fails the run if Ziffr refuses one. |
+
 ## Limits
 
 - Attio has no sum: the template reads the deals and adds up itself. Up to **50,000** deals of each of the three reads (100 pages of 500); with more, the run fails and sends nothing. Won and lost deals are read by stage, not by date, so every won and every lost deal ever is read: a workspace with more than 50,000 of them needs the template changed.
@@ -209,3 +220,8 @@ Confirmed in Attio's documentation: the query endpoint (`POST /v2/objects/deals/
 - The webhook: Attio delivers at most 25 requests a second to one URL, waits 5 seconds for the answer (the Webhook node answers at once) and tries a non-2xx answer again up to 10 times over about 3 days. A burst of changes is collapsed into about one run per `updateDelaySeconds`.
 - Attio answers 429 above 100 reads a second; each read is tried again up to 4 times, 5 seconds apart.
 - The key can read every deal of the workspace. It stays in n8n; revoke it in Attio if it leaks. Attio's whole deals reach your n8n: see [what n8n keeps](crm-forecast-feeds.md#what-n8n-keeps).
+
+## Related
+
+- [What the CRM forecast templates have in common](crm-forecast-feeds.md)
+- [Feeds](../guides/feeds.md)

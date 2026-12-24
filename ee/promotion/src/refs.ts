@@ -47,6 +47,16 @@ export function withRefs(value: unknown, look: Lookup): unknown {
   return Object.fromEntries(Object.entries(value).filter(([k]) => !DROPPED.has(k)).map(([k, v]) => [k, entry(k, v, look)]));
 }
 
+const REFERENCE = new RegExp(`^${REF}(metric|offered|dashboard|tag|view_design|cell|removed|hidden)(:|$)`);
+
+/** The way back from `withRefs`: every reference replaced by what `id` answers. Other words stay as they are. */
+export function withIds(value: unknown, id: (ref: string) => unknown): unknown {
+  if (typeof value === "string") return REFERENCE.test(value) ? id(value) : value;
+  if (Array.isArray(value)) return value.map((v) => withIds(v, id));
+  if (!isObj(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withIds(v, id)]));
+}
+
 /** A value written the same way whatever order its keys came in; a missing entry and a null one are alike. */
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;

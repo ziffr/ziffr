@@ -33,6 +33,13 @@ function analysesWords(name: string, inTrial: boolean): string {
   return inTrial || name === "Team" || name === "Business" ? "All 16 questions" : "4 questions: heading, Target, usual, moves with";
 }
 
+/** What the plan includes of Promotion (GLOSSARY: Promotion; spec 0136): Business and the trial. Null on a plan name Ziffr does not know, such as a self-hosted Ziffr's, where it is always there. */
+// By plan NAME, like the lines above; the key `promotion` is what the server checks.
+function promotionWords(name: string, inTrial: boolean): string | null {
+  if (inTrial || name === "Business") return "Included: try a change in one Workspace, then bring it into another";
+  return name === "Free" || name === "Founder" || name === "Team" ? "Included in the Business plan" : null;
+}
+
 /** A button that hands the Billing Owner over to Ziffr Cloud: a form post with a token (spec 0029). */
 export function Handover({ to, children, primary = false, quiet = false, action = "/settings/size/handover" }: { to: "size" | "billing" | "cancel"; children: React.ReactNode; primary?: boolean; quiet?: boolean; action?: string }) {
   return (
@@ -72,6 +79,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
   const days = trial?.daysLeft ?? (offer?.kind === "trial" ? offer.daysLeft : null);
   // "Free" only to the person who is offered an upgrade.
   const name = plan?.name ?? u?.label ?? (days !== null ? `Free trial · ${daysLeftWords(days)}` : offer?.kind === "free" ? "Free" : "No plan");
+  const promotion = promotionWords(name, days !== null);
   return (
     <section id="size" aria-labelledby="plan-name" className="min-w-0 scroll-mt-20">
       <Card className="gap-0 divide-y py-0">
@@ -120,6 +128,12 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
           <p className="mt-1 break-words">{askWords(name, days !== null)}</p>
           <p className={`mt-1 ${LABEL}`}>The Round-up and the other answers in your chat app are always free.</p>
         </div>
+        {promotion && (
+          <div className={PART}>
+            <h3 className={LABEL}>Promotions</h3>
+            <p className="mt-1 break-words">{promotion}</p>
+          </div>
+        )}
         {u && <div className={PART}><MetricUsage usage={u} trial={trial} pool={plan?.pool ?? null} /></div>}
         {paid.length > 0 && (
           <div className={PART}>

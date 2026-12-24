@@ -60,8 +60,10 @@ type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
 type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean };
 
-export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
+export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, promote = null, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
+  /** Where Promote leads for the current Workflow, for an Owner with another Workspace to promote to. */
+  promote?: string | null;
   /** Where the viewer may fill in for a submitter, by Metric (decided in the core, which checks again on saving). */
   fillIns?: FillInOffer[];
   /** The waiting Approvals the viewer may hand over, by task (decided in the core, which checks again). */
@@ -147,6 +149,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                 <span className="mb-1 block text-xs font-medium">Due, working days after the period</span>
                 <Input type="number" min={0} max={30} value={cfg.dueWorkingDays} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, dueWorkingDays: Number(e.target.value) })} />
               </label>
+              {promote && <Link href={promote} className="inline-flex min-h-11 items-center text-sm underline">Promote…</Link>}
             </div>
 
             <label className="mt-3 flex items-center gap-2 text-xs max-sm:min-h-11">

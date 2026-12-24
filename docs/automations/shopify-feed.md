@@ -1,8 +1,10 @@
 # Shopify to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads your Shopify shop once a month and sends three figures to Ziffr as values of your Metrics: **orders**, **total sales** and **new customers**. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your Shopify access token; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Stripe](stripe-feed.md) template, and is built on the same shared steps and tested by the same checks.
+This n8n workflow reads your Shopify shop once a month and records orders, total sales and new customers in Ziffr. Use it when your shop runs on Shopify and you want those figures next to your other numbers.
 
-**Ziffr keeps a record of numbers; it does not calculate them.** The workflow does not read your orders, does not leave out test or cancelled orders, does not add up revenue and does not check currencies. It asks Shopify for figures that Shopify has already worked out, and sends them as they are. What Shopify's report counts as an order or as sales is what you get.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Shopify access token. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
+
+**Ziffr keeps a record of numbers; it does not calculate them.** The workflow does not read your orders, does not remove test or cancelled orders, does not add up revenue and does not check currencies. It asks Shopify for figures Shopify has already worked out and sends them as they are.
 
 <!-- tried:start n8n/shopify (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,36 +12,40 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 <!-- tried:end -->
 
-**How far it was checked:** Until it has run, treat the numbers of the first run as unchecked and compare them with Shopify's own reports.
+Until it has run for you, treat the first numbers as unchecked and compare them with Shopify's own reports.
 
 | File | Direction | What it does |
 |---|---|---|
-| [`shopify-feed.json`](shopify-feed.json) | Shopify to Ziffr | On the 1st of every month at 9 (UTC): asks Ziffr which months are filled, asks Shopify's sales report (ShopifyQL, read only) for the month's orders and total sales and Shopify's customer count for the month's new customers, sends them to the Feed endpoint, and fails the run if Ziffr refuses one. |
+| [`shopify-feed.json`](shopify-feed.json) | Shopify to Ziffr | On the 1st of every month at 9 (UTC): asks Ziffr which months are filled, asks Shopify's sales report (ShopifyQL, read only) for the month's orders and total sales and its customer count for new customers, sends them, and fails the run if Ziffr refuses one. |
 
 ## The figures
 
-All three are for the **month that has just ended** (the run on 1 November sends the values for 1 October), so each Metric gets one value a month. A month that already has a value is not sent again, so a rerun never overwrites, adds to or doubles it. Make the Metrics **monthly**.
+All three are for the month that has just ended (the run on 1 November sends values for 1 October). Make the Metrics **monthly**. A month that already has a value is never sent again.
 
 | Figure | Where it comes from |
 |---|---|
-| Orders | `orders` of Shopify's `sales` report (`FROM sales SHOW orders, total_sales SINCE … UNTIL …`), worked out by Shopify. |
-| Total sales | `total_sales` of the same report: Shopify's own definition (gross sales less discounts and returns, plus shipping and taxes), in the shop's own currency. Ziffr stores a plain number, so name the currency in the Metric's name or unit. |
-| New customers | Shopify's `customersCount` for customers created in the month. It must be exact; if Shopify gives only a lower bound, the run fails. |
+| Orders | `orders` of Shopify's `sales` report. |
+| Total sales | `total_sales` of the same report: Shopify's own definition (gross sales less discounts and returns, plus shipping and taxes) in the shop's currency. Ziffr stores a plain number, so put the currency in the Metric's unit. |
+| New customers | Shopify's `customersCount` for customers created in the month. If Shopify only gives a lower bound, the run fails. |
+
+A Northwind web shop would use monthly Metrics such as `orders` and `revenue`.
 
 ## What is not covered
 
-- **No other figure.** Refund totals, average order value, orders by product or channel, gross margin and anything else Shopify's report can show are not sent. To get one, ask for a template of its own.
-- **Test and cancelled orders** are treated the way Shopify's sales report treats them; this workflow neither adds nor removes any. Check Shopify's report definition if it matters to you.
-- **No per-order data.** The workflow never reads an order, a customer, a name or an address; only the three numbers pass through.
-- **Days follow the shop.** ShopifyQL reads the whole days of the month in the shop's time zone; the customer count uses UTC month limits. The two can differ by some hours at the edge of a month.
-- **Past months are not filled.** Use the assistant text on a Metric ("Fill past periods with my assistant…") or a sheet for the history.
+- No other figure, such as refunds, average order value, orders by product or margin.
+- Test and cancelled orders are treated as Shopify's sales report treats them.
+- No order, customer, name or address is read; only the three numbers pass.
+- The report counts whole days in the shop's time zone, the customer count uses UTC month limits, so edges can differ by hours.
+- Past months are not filled. On a Metric, **Fill past periods with my assistant…** helps with history, or use a sheet.
 
 ## What it needs
 
-- **Scopes:** `read_reports` (for the ShopifyQL report) and `read_customers` (for the customer count), and nothing else.
-- **Plan:** the sales report through the Admin API is Shopify's analytics feature. Shopify decides which plans and apps may use it and may also treat reports as protected customer data for the app. Not checked against a real shop: if Shopify refuses, the run fails with Shopify's message and sends nothing. In that case leave the orders and sales slugs empty and use only the new customers figure, which needs only `read_customers`.
+- The scopes `read_reports` and `read_customers`, nothing else.
+- A plan and app that may use Shopify's sales report through the Admin API. Shopify decides this and may treat reports as protected customer data. This was not checked against a real shop. If Shopify refuses, the run fails with Shopify's message and sends nothing: leave the orders and sales slugs empty and send only new customers, which needs only `read_customers`.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/shopify (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -66,6 +72,10 @@ On the first run, watch for:
 
 ## Limits
 
-- **A refused value fails the run**, so n8n shows it as failed. Last month has no value yet, so it is an Import: it is recorded without the Unusual Value check. Look at the first run's numbers yourself.
-- **The access token can only read reports and customer counts**, and it stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (Shopify: uninstall the app or rotate the token; Ziffr: **Connectors → Coming in → Feeds**).
-- **Shopify can change.** The template names an API version in its address (`2026-07`); Shopify supports each version for about a year, so after that import the workflow again from this repository or change the version in the two Read nodes. A template that stops working is fixed by a pull request.
+- A refused value fails the run. Last month had no value yet, so it is an Import without the Unusual Value check: look at the first numbers yourself.
+- The access token can only read reports and customer counts and stays in n8n. The Feed Key can only write values. If one leaks, revoke it (Shopify: uninstall the app or rotate the token; Ziffr: **Connections**, **Coming in**, **Feeds**).
+- The template names a Shopify API version (`2026-07`). Shopify supports each for about a year; afterwards import a newer file or change the version in the two Read nodes.
+
+## Related
+
+[Feeds](../guides/feeds.md) · [Stripe](stripe-feed.md) · [All Automation Templates](README.md)

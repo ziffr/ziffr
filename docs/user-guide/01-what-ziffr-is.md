@@ -1,8 +1,12 @@
-<!-- part: Understanding Ziffr -->
+<!-- part: Start here -->
 <!-- covers: packages/core/src/metrics.ts, packages/core/src/dashboards.ts, packages/core/src/snapshots.ts; terms: Workspace, Metric, Dashboard, Snapshot -->
 # What Ziffr is
 
+This chapter tells you what Ziffr is for and what it is not. Read it to decide whether it fits your team, before you [get started](02-getting-started.md).
+
 Ziffr is one place where a small team keeps its business numbers: revenue, new customers, open tickets, cash in the bank, customer satisfaction, hours worked. It collects each number from whoever knows it, keeps every value over time, and lets the team look at the numbers, talk about them and act on them.
+
+For example, at the company in the demo, Northwind, Ziffr keeps Revenue, New customers and Cash balance. The people who know a number are asked for it, and the team sees it on a dashboard such as **Weekly numbers**.
 
 ## The problem it solves
 
@@ -11,7 +15,7 @@ In most small companies the important numbers are scattered. Some sit in the acc
 Ziffr turns that into a routine that runs by itself:
 
 - **Every number is described once.** What it means, how it is counted, how often, what a good value is, and who is responsible for it.
-- **Ziffr asks for the numbers.** On the right day, through the channel each person already uses (email, Slack, Telegram, Microsoft Teams, or a personal form link), and it reminds them when a number is late.
+- **Ziffr asks for the numbers.** On the right day, through the channel each person already uses (email, Slack, Microsoft Teams, Telegram, WhatsApp, or a personal form link), and it reminds them when a number is late.
 - **Unusual values are checked.** A number that jumps or falls outside its target is approved by a person before it counts as final.
 - **Finished periods are locked.** Once a month is locked, its numbers stay as they are. A late correction waits until the Metric's owner accepts it.
 - **Everyone sees what they may see.** Dashboards, decks and comparisons show each person only the numbers shared with them.
@@ -56,3 +60,9 @@ Ziffr has questions and tasks, but only about numbers: each one is attached to a
 - It is not an accounting system. It does not book transactions; it keeps the totals your accounting produces.
 - It is not a database for raw data. Each Metric has one value per period, optionally split into a Breakdown, such as revenue by country.
 - It does not run other people's programs. A Feed that reads your CRM runs on your side and only sends finished numbers to Ziffr.
+
+## Related
+
+- [Getting started](02-getting-started.md)
+- [How do I …](03-how-do-i.md)
+- [The ideas behind Ziffr](04-concepts.md)

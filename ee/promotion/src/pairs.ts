@@ -1,6 +1,7 @@
 // Promotion (spec 0136): pairing two parts that are the same thing though neither was promoted from the other, and
 // undoing a pair. A person confirms each pair; Ziffr never pairs on its own. A pair is a shared identity, which stays
 // on the server.
+import { refuseInDemo } from "@ziffr/core/demo";
 import { db } from "@ziffr/core/db";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { paced, promotionEnds, type Ends } from "./access";
@@ -71,6 +72,7 @@ function checkInput(input: { kind?: unknown; sourceId?: unknown; targetId?: unkn
 /** Records that parts of the two Workspaces are the same things, after the person confirmed it. All pairs are checked
  * before any is written. */
 export async function confirmPair(actor: Actor, input: Pairing): Promise<void> {
+  refuseInDemo(actor);
   const pairs: unknown = input.pairs;
   if (!Array.isArray(pairs) || !pairs.length || pairs.length > MOST_PAIRS) throw new Refused("Name the parts to pair.");
   for (const pair of pairs) checkInput((pair ?? {}) as Pair, ["sourceId", "targetId"]);
@@ -105,6 +107,7 @@ async function pair(actor: Actor, targetWorkspaceId: string, pairs: Pair[]): Pro
 
 /** Undoes a pair: the target's part, and what is inside it, get identities of their own again. */
 export async function undoPair(actor: Actor, input: { targetWorkspaceId: string } & PartRef): Promise<void> {
+  refuseInDemo(actor);
   checkInput({ kind: input.kind, targetId: input.id }, ["targetId"]);
   await paced(actor, () => unpair(actor, input));
 }
