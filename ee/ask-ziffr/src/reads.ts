@@ -231,12 +231,18 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
     if (found && found.cells.length > MAX_MISSING) moreMissing = noteLine(facts, `More is missing below ${parent}; open the Hierarchy in Ziffr.`, `Unter ${parent} fehlt noch mehr; öffnen Sie die Hierarchie in Ziffr.`);
   }
 
+  const highestRef = highest ? note(highest) : null;
+  facts.reads.push({
+    rows: shownRows.map((r, i) => ({ itemId: r.itemId, name: safeName(r.name), ref: rows[i]!.ref })),
+    notShown: more ?? null, changes: changes.map((c) => c.ref), highest: highestRef, missing: [...missing.map((m) => m.ref), ...(moreMissing ? [moreMissing] : [])],
+  });
+
   return {
     how: "Ziffr wrote each `line`. Show the ones that answer with {{takeaway:REF}} or as takeaway items of give_answer; never retype their figures. The first row is the item itself, the others are directly below it. `changes` compare with the period before, `highest` names the largest directly below, `missing` says who has not delivered.",
     hierarchy, numbers: t.numbers.slice(0, 10).map((n) => ({ id: n.id, name: safeName(n.name) })), rows,
     ...(more ? { not_shown: more } : {}),
     ...(changes.length ? { changes } : {}),
-    ...(highest ? { highest: note(highest) } : {}),
+    ...(highestRef ? { highest: highestRef } : {}),
     ...(missing.length ? { missing, ...(moreMissing ? { missing_more: moreMissing } : {}) } : {}),
   };
 }

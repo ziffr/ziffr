@@ -42,11 +42,14 @@ export type MetricFact = { slug: string; name: string; period: string; unit: str
 /** A Takeaway as this question saw it, to be inserted by Ziffr with its strength and footer. */
 type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null; /** A line Ziffr wrote that is not a Takeaway (a row of a Hierarchy): shown as it is, `de` in a German answer. */ plain?: boolean; de?: string };
 
+/** One successful `get_hierarchy_item`: the items read (the asked one first) and the references of the lines Ziffr wrote about them. */
+export type HierarchyRead = { rows: { itemId: string; name: string; ref: string }[]; notShown: string | null; changes: string[]; highest: string | null; missing: string[] };
+
 /** What one question has collected from its tool results: the only things its answer may show. */
-export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[]; /** Slugs of every Metric a tool result was about, shown or not (for what a remembered turn is about). */ touched: Set<string>; /** A result was used whose Metrics are not known: the turn is not remembered. */ unknown: boolean; /** A Hierarchy item was read in this question. */ hierarchy?: boolean; /** What is remembered of an answer about a Hierarchy, in place of its words: which items, numbers and periods were read, written by Ziffr with no figure and no person in it. */ about: Set<string>; /** Names of Hierarchies and items `list_hierarchies` gave. */ listed: Set<string> };
+export type Facts = { /** The Hierarchy items read, in order, for the answer Ziffr writes itself. */ reads: HierarchyRead[]; metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[]; /** Slugs of every Metric a tool result was about, shown or not (for what a remembered turn is about). */ touched: Set<string>; /** A result was used whose Metrics are not known: the turn is not remembered. */ unknown: boolean; /** A Hierarchy item was read in this question. */ hierarchy?: boolean; /** What is remembered of an answer about a Hierarchy, in place of its words: which items, numbers and periods were read, written by Ziffr with no figure and no person in it. */ about: Set<string>; /** Names of Hierarchies and items `list_hierarchies` gave. */ listed: Set<string> };
 
 /** An empty set of facts for a new question. */
-export const newFacts = (): Facts => ({ metrics: new Map(), takeaways: new Map(), tools: [], touched: new Set(), unknown: false, about: new Set(), listed: new Set() });
+export const newFacts = (): Facts => ({ reads: [], metrics: new Map(), takeaways: new Map(), tools: [], touched: new Set(), unknown: false, about: new Set(), listed: new Set() });
 
 /** Raised by a read that finds the wall time of the question used up; the loop answers it with the cap's words. */
 export class OutOfTime extends Error {}
