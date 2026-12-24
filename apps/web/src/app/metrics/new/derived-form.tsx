@@ -23,7 +23,7 @@ import { FormulaField } from "./formula-field";
 import { WayChoice } from "./calculated-tabs";
 
 /** The form: a name, the formula written with the Metrics' names picked from a list, and what is optional. */
-export function DerivedForm({ choices, once }: { choices: FormulaChoice[]; once: string }) {
+export function DerivedForm({ choices, once, extra }: { choices: FormulaChoice[]; once: string; extra?: React.ReactNode }) {
   const [result, action, pending] = useActionState<ActionError | null, FormData>(createDerivedMetric, null);
   const [formula, setFormula] = useState("");
   const [period, setPeriod] = useState("");
@@ -127,6 +127,7 @@ export function DerivedForm({ choices, once }: { choices: FormulaChoice[]; once:
           <p id="derived-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>
         </section>
       </div>
+      {extra}
     </form>
   );
 }

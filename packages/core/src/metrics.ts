@@ -1,5 +1,7 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
+import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
 import { deleteForecasts } from "./forecast-values";
 import { REMOVED_NUMBER_CELL, cellsOfRemovedNumbers } from "./archived-metrics";
 import { personBlockedIn } from "./user-block";
@@ -75,6 +77,9 @@ export type MetricInput = {
   acceptsFuture?: boolean;
   /** The Workflow its values take; must be one of the workspace's. */
   workflowId?: number | null;
+  /** What its page offers beyond this (new-metric-settings.ts), set before the first Prompt; `numberStyle` reads pasted lines. */
+  settings?: NewMetricSettings;
+  numberStyle?: NumberStyle;
   /** The Metric this one duplicates; the actor must see it. */
   duplicateOf?: number | null;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
@@ -152,7 +157,7 @@ export class TooManyMetrics extends Error {
  * program created it with (spec 0003); the database then holds the key to its daily limit. `ownerId` and `fromFile` are
  * for the Metric File import only (spec 0115; never from a browser or a program): the Metric is made owned by that Member
  * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
   assertCan(actor, "create");
   const ownerId = await ownerOfNew(actor, origin);
   // A Rating (spec 0122) is a paid feature: the gate is here, in the open code, so no way in (form, API, MCP, import, Pack) skips it.
@@ -266,12 +271,16 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
   await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, ...(isRating ? { kind: "rating" } : {}), from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
-  const outcomes: ({ personId: string } & PromptOutcome)[] = [];
   // A Token code is never shown for a Feed: its key is what it presents (as in addFeedToMetric).
   if (feedIds.length) await db().from("tokens").insert(feedIds.map((f) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: f })));
+  const outcomes: ({ personId: string } & PromptOutcome)[] = [];
   if (submitters.length) {
     // A Token code opens the submission form without signing in: random, never derived from names.
     await db().from("tokens").insert(submitters.map((s) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: s })));
+  }
+  // Refused settings delete the Metric again, and do so before anyone is asked for a value.
+  const warning = input.settings ? await applyNewMetricSettings(actor, metric.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
+  if (submitters.length) {
     // Every submitter gets a first Prompt, so the loop can continue right away.
     for (const s of submitters) {
       const r = await effects.promptSubmitter(metric.id, s, actor.personId);
@@ -284,7 +293,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
-  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden };
+  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden, ...(warning ? { warning } : {}) };
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */

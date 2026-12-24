@@ -26,9 +26,9 @@ const ALL_SPANS: CondenseInto[] = ["week", "month", "quarter", "year"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What the person picks: how long, and what then. `keep` is "other" or the years; `then` is none, condense or delete. */
-type Draft = { then: "none" | "condense" | "delete"; keep: string; other: string; into: CondenseInto };
+export type Draft = { then: "none" | "condense" | "delete"; keep: string; other: string; into: CondenseInto };
 
-const draftOf = (r: Retention | null, into: CondenseInto): Draft => {
+export const draftOf = (r: Retention | null, into: CondenseInto): Draft => {
   if (!r) return { then: "none", keep: "36", other: "", into };
   const years = r.keep_months / 12;
   const listed = Number.isInteger(years) && YEARS.includes(years);
@@ -37,14 +37,14 @@ const draftOf = (r: Retention | null, into: CondenseInto): Draft => {
 
 /** The setting a draft stands for, as it is sent: null for none; months that are not a whole number are sent as typed
  * so the core says why, never guessed. */
-function settingOf(d: Draft): Retention | null {
+export function settingOf(d: Draft): Retention | null {
   if (d.then === "none") return null;
   const keep_months = d.keep === "other" ? Number(d.other) : Number(d.keep);
   return d.then === "delete" ? { keep_months, then: "delete" } : { keep_months, then: "condense", into: d.into };
 }
 
-/** The fields: keep for how long, then keep as it is, condense or delete. A Metric that cannot be condensed says why. */
-function Fields({ draft, set, spans, condensable, disabled, rating = false }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean; /** A Rating is never condensed (the core refuses it): the choice is not offered at all. */ rating?: boolean }) {
+/** The fields, also used while a Metric is made (extra-settings.tsx): keep for how long, then keep as it is, condense or delete. A Metric that cannot be condensed says why. */
+export function RetentionFields({ draft, set, spans, condensable, disabled, rating = false }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean; /** A Rating is never condensed (the core refuses it): the choice is not offered at all. */ rating?: boolean }) {
   const id = useId();
   return (
     <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -218,7 +218,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       )}
       {canSet ? (
         <div className="mt-4 space-y-3">
-          <Fields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} rating={kind === "rating"} />
+          <RetentionFields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} rating={kind === "rating"} />
           {shown && <RetentionCounts p={shown} />}
           <div className="flex flex-wrap gap-2">
             {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Show what it would do</Button>}
@@ -292,7 +292,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
       <p className="text-sm">Default for new Metrics: {retentionWords(retention)}.</p>
       {canSet ? (
         <>
-          <Fields draft={draft} set={setDraft} spans={ALL_SPANS} condensable disabled={busy} />
+          <RetentionFields draft={draft} set={setDraft} spans={ALL_SPANS} condensable disabled={busy} />
           <p className="text-xs text-muted-foreground">A Metric that cannot be condensed, or whose period does not fit, gets no default.</p>
           {shown && (
             <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3">

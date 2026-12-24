@@ -3,6 +3,7 @@
 import { promoteHref } from "@/lib/promote";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
+import { NEW_METRIC_PARTLY } from "@ziffr/core/new-metric-settings";
 import { Suspense, type ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Info, Sigma } from "lucide-react";
@@ -122,12 +123,13 @@ const WIDE_TABS: ReadonlySet<Tab> = new Set(["history", "where-used"]);
 const createdNoteFor = (created: string | undefined, canEdit: boolean, actor: Parameters<typeof firstAsksFor>[0], id: number) => (created && canEdit ? firstAsksFor(actor, id) : Promise.resolve(null));
 
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
-function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[] }) {
+function CreatedNote({ derived, total, note, demo, tagsLeftOut, partly }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
   return (
     <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
       {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
       {demo && !derived && <>{" "}<PhoneAwareLink plain href="/connectors/coming-in/replies" className="font-medium underline">Go to Replies</PhoneAwareLink> to answer it.</>}
+      {partly && <p className="mt-1">{NEW_METRIC_PARTLY}</p>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </CardContent></Card>
   );
@@ -161,7 +163,7 @@ async function withCheckIn(actor: Parameters<typeof ratingCheckIn>[0], record: R
   return { ...record, checkIn, also: record.also?.map((o) => ({ ...o, checkIn })) };
 }
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
@@ -330,7 +332,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   return (
     // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
     <div className={WIDE_TABS.has(tab) ? undefined : "layout-reading"}>
-      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
+      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} />}
       <DetailPage {...header}>
 
       {tab === "overview" && (

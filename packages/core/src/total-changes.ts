@@ -3,6 +3,8 @@
 // Total, and never by a program. Adding a Metric needs the right to share it, as for any Derived Metric, and the Total's
 // owner needs it too. While a Total is open, only its owner changes the list, saying they know who learns what: a
 // number added or taken away can be read off the sum.
+import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
+import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { audit } from "./audit-log";
@@ -22,6 +24,9 @@ import type { Metric, Period, Polarity } from "./types";
  * the first period they count in (left out: from the first period any of them has a value for, also a value that comes
  * later). Unit, number format, period and Aggregation are the parts'. */
 export type TotalInput = {
+  /** What its page offers beyond this (new-metric-settings.ts); `numberStyle` reads pasted lines. */
+  settings?: NewMetricSettings;
+  numberStyle?: NumberStyle;
   name: string;
   description?: string;
   calculationNote?: string | null;
@@ -80,7 +85,7 @@ async function pickable(actor: Actor, all: Metric[], ids: number[]): Promise<Met
 
 /** Makes a Total owned by the actor from Metrics they own or edit. Refused with a reason they can be told (`Refused`),
  * and nothing stays behind then. Not open: nobody learns a number they could not add up themselves. */
-export async function createTotal(actor: Actor, input: TotalInput, effects: MetricEffects = metricEffects): Promise<{ id: number; slug: string; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
+export async function createTotal(actor: Actor, input: TotalInput, effects: MetricEffects = metricEffects): Promise<{ id: number; slug: string; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
   assertCan(actor, "create");
   if (actor.key) throw new Forbidden();
   refuseInDemo(actor);
@@ -113,7 +118,8 @@ export async function createTotal(actor: Actor, input: TotalInput, effects: Metr
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Made to add up other Metrics" });
   await audit(actor, { kind: "metric.total_changed", object: { type: "metric", id: made.id, name }, details: { change: "made" } });
-  return { id: made.id, slug: made.slug, tagsLeftOut: made.tagsLeftOut, otherNamesLeftOut: made.otherNamesLeftOut, otherNamesHidden: made.otherNamesHidden };
+  const warning = input.settings ? await applyNewMetricSettings(actor, made.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
+  return { id: made.id, slug: made.slug, tagsLeftOut: made.tagsLeftOut, otherNamesLeftOut: made.otherNamesLeftOut, otherNamesHidden: made.otherNamesHidden, ...(warning ? { warning } : {}) };
 }
 
 /** The Total, when the actor may change it: its owner and its Editors, at the screen, never in the demo. */

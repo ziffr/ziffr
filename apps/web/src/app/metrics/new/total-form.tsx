@@ -26,7 +26,7 @@ import { periodChoices } from "../period-choices";
 const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** The form: a name, the Metrics to add up, from when they count and what the Total aims at. */
-export function TotalForm({ choices, yearStart, today  }: { choices: TotalChoice[]; yearStart: YearStart; today: string  }) {
+export function TotalForm({ choices, yearStart, today, extra }: { choices: TotalChoice[]; yearStart: YearStart; today: string; extra?: React.ReactNode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export function TotalForm({ choices, yearStart, today  }: { choices: TotalChoice
         start(async () => {
           setError(null);
           try {
-            const made = await createTotal({ name: text("name"), description: text("description"), calculationNote: text("calculation_note") || null, otherNames: otherNamesFromLines(text("other_names")), parts: picked, from: text("from") || null, targets, targetMin: number(text("target_min")), targetMax: number(text("target_max")) });
+            const made = await createTotal({ name: text("name"), description: text("description"), calculationNote: text("calculation_note") || null, otherNames: otherNamesFromLines(text("other_names")), parts: picked, from: text("from") || null, targets, targetMin: number(text("target_min")), targetMax: number(text("target_max")), settings: text("settings") });
             if (isActionError(made)) { setError(made.error); return; }
             router.push(`/metrics/${made.slug}?created=1`);
           } catch {
@@ -121,6 +121,7 @@ export function TotalForm({ choices, yearStart, today  }: { choices: TotalChoice
           )}
         </section>
       </div>
+      {extra}
     </form>
   );
 }
