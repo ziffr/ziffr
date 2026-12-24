@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { ASK_NOTE_MANY } from "@ziffr/core/ask-note";
 
-const CHANGE_LABELS = { tags: "Tags…", numbers: "Unit, format and direction…", targets: "Target…", allowed: "Allowed range…", lists: "Hide or show…", retention: "Retention…", archive: "Archive…", restore: "Restore…" };
+const CHANGE_LABELS = { tags: "Tags…", numbers: "Unit and format…", targets: "Target…", allowed: "Allowed range…", lists: "Hide or show…", retention: "Retention…", archive: "Archive…", restore: "Restore…" };
 
 /** The id the checkboxes name in their `form` attribute. */
 const FORM = "metrics-export";
