@@ -623,6 +623,24 @@ export class WorkspaceExportChecker {
     if (over && !formatFrom(this.header?.format, WORKSPACE_EXPORT_ROOMY_FORMAT)) at("kind", `A file with ${over} is ${WORKSPACE_EXPORT_ROOMY_FORMAT}, and its header says so.`);
   }
 
+  /** The header record: it is kept for the format checks of later records. */
+  private headerMeaning(r: HeaderRecord, at: (path: string, message: string) => void) {
+    this.header = r;
+    if (r.protection !== undefined && r.protection !== WORKSPACE_EXPORT_PROTECTION_NONE) at("protection", `“${r.protection}” is a kind of protection this Ziffr does not know, so it cannot read this file. This Ziffr reads only files that are not protected (“none”): open the file with a newer Ziffr.`);
+    if (!realInstant(r.exportedAt)) at("exportedAt", "is not a real moment between the years 1900 and 2200.");
+    if (r.workspace.timeZone !== undefined && !zoneOk(r.workspace.timeZone)) at("workspace.timeZone", `“${r.workspace.timeZone}” is not a time zone this Ziffr knows.`);
+  }
+
+  /** A saved App Look: its format, its size, and that only one is worn. */
+  private appLook(r: AppLookRecord, at: (path: string, message: string) => void) {
+    if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_LOOKS_FORMAT)) at("kind", `A file with an “app_look” record is ${WORKSPACE_EXPORT_LOOKS_FORMAT}, and its header says so.`);
+    if (new TextEncoder().encode(JSON.stringify(r.look)).length > 12_000) at("look", "is larger than an App Look may be.");
+    if (r.applied) {
+      if (this.appliedLook) at("applied", "is true for another App Look too: a Workspace wears one.");
+      this.appliedLook = true;
+    }
+  }
+
   /** The checks a schema cannot make: counts, labels, references, documents by their own formats, and ranges. */
   private meaning(k: WorkspaceExportKind, r: WorkspaceExportRecord, at: (path: string, message: string) => void) {
     // A label is new, and each reference names a record already read.
@@ -645,13 +663,8 @@ export class WorkspaceExportChecker {
     this.roomy(r, at);
 
     switch (r.kind) {
-      case "header": {
-        this.header = r;
-        if (r.protection !== undefined && r.protection !== WORKSPACE_EXPORT_PROTECTION_NONE) at("protection", `“${r.protection}” is a kind of protection this Ziffr does not know, so it cannot read this file. This Ziffr reads only files that are not protected (“none”): open the file with a newer Ziffr.`);
-        if (!realInstant(r.exportedAt)) at("exportedAt", "is not a real moment between the years 1900 and 2200.");
-        if (r.workspace.timeZone !== undefined && !zoneOk(r.workspace.timeZone)) at("workspace.timeZone", `“${r.workspace.timeZone}” is not a time zone this Ziffr knows.`);
-        return;
-      }
+      case "header":
+        return this.headerMeaning(r, at);
       case "group":
         return fresh("group", r.id);
       case "theme": {
@@ -659,16 +672,9 @@ export class WorkspaceExportChecker {
         if (doc("theme", "Theme", THEME_FILE_LIMITS.bytes, r.theme)) merge("theme", checkThemeFileValue(r.theme, new Map(), "standalone", EXPORT_THEME_SCHEMAS));
         return;
       }
-      case "app_look": {
-        if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_LOOKS_FORMAT)) at("kind", `A file with an “app_look” record is ${WORKSPACE_EXPORT_LOOKS_FORMAT}, and its header says so.`);
+      case "app_look":
         fresh("app_look", r.id);
-        if (new TextEncoder().encode(JSON.stringify(r.look)).length > 12_000) at("look", "is larger than an App Look may be.");
-        if (r.applied) {
-          if (this.appliedLook) at("applied", "is true for another App Look too: a Workspace wears one.");
-          this.appliedLook = true;
-        }
-        return;
-      }
+        return this.appLook(r, at);
       case "person": {
         fresh("person", r.id);
         const email = r.email.toLowerCase();
