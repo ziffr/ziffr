@@ -7,7 +7,7 @@ import { creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { actorOfKey, KEY_ROW } from "./access-keys";
 import { audit, auditedAsActor } from "./audit-log";
 import { db } from "./db";
-import { undoCancelled } from "./assistant-held";
+import { NOT_ALL_LOOK, stopAndDrop, takeBackAfterRun } from "./assistant-held";
 import { sendActionNotice } from "./assistant-notices";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { sendingLimit } from "./sending-limit";
@@ -49,7 +49,7 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** What the confirm counts towards the day's limits (ASSISTANT_LIMITS). */
   uses?(args: A, facts: unknown): Partial<Record<AssistantLimit, number>>;
   /** Minutes the change waits after the yes before it runs, so it can be stopped: what goes to an outside address waits. */
-  holdMinutes?: number;
+  holdMinutes?: number | ((args: A) => number);
   /** What the notice says was done: `what` to the person, `owners` (no names of what only the person may see) to the Workspace's
    * Owners as well, when they are to be told. */
   notice?(args: A, facts: unknown): { what: string; owners?: string };
@@ -191,6 +191,30 @@ export async function cancelRequested(rowId: string): Promise<boolean> {
   return Boolean(data.cancel_requested_at);
 }
 
+/** Writes how a claimed proposal ended, trying again when that does not work. Never throws: a change that has run, or been
+ * refused, stays so even when how it ended cannot be sealed or written. False: not written, the row may still read as claimed
+ * or held, so whoever ran it carries out a stop itself. */
+export async function finishProposal(at: Place, state: "done" | "failed" | "stopped", answer: unknown): Promise<boolean> {
+  let stored: string | null = null;
+  try {
+    const text = JSON.stringify(answer ?? null);
+    if (text.length <= MAX_RESULT) stored = await seal(at, "result", text);
+  } catch {
+    console.error("Assistant Proposals: the answer of one could not be sealed.");
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      // A row left as claimed is ended by the clean-up, and it is never run again.
+      const { data, error } = await db().rpc("assistant_proposal_finish", { p_id: at.id, p_state: state, p_result: stored });
+      if (!error) return data === true;
+    } catch {
+      // Tried again.
+    }
+  }
+  console.error("Assistant Proposals: how one ended could not be written.");
+  return false;
+}
+
 type Claimed = { id: string; workspace_id: string | null; kind: AssistantProposalKind; args: string; fingerprint: string; result: string | null };
 
 /** How a confirm ended: the state, the handler's answer, and whether this is a repeated confirm. "held" and "stopped" are not "done". */
@@ -224,23 +248,6 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
   }
   if (claim.status !== "claimed") return { kind: row.kind, state: claim.status as ConfirmedChange["state"], result: await earlier(), repeated: true };
 
-  // Never throws: a change that has run, or been refused, stays so even when how it ended cannot be sealed or written.
-  const finish = async (state: "done" | "failed", answer: unknown) => {
-    try {
-      let stored: string | null = null;
-      try {
-        const text = JSON.stringify(answer ?? null);
-        if (text.length <= MAX_RESULT) stored = await seal(at, "result", text);
-      } catch {
-        console.error("Assistant Proposals: the answer of one could not be sealed.");
-      }
-      // A row left as claimed is ended by the clean-up, and it is never run again.
-      const { error: e } = await db().rpc("assistant_proposal_finish", { p_id: row.id, p_state: state, p_result: stored });
-      if (e) throw e;
-    } catch {
-      console.error("Assistant Proposals: how one ended could not be written.");
-    }
-  };
   const record = (kind: "assistant_proposal.confirmed" | "assistant_proposal.failed", details: Record<string, string> = {}) =>
     audit(creatorOf(now.actor), { kind, details: { change: row.kind, ...details }, accessKeyId: now.keyId });
 
@@ -260,12 +267,13 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     if (taken.error) throw new Error("The day's limits could not be read.");
     if (taken.data !== "ok") throw refuse("limit", "That is as many of these as a day allows. Try again tomorrow, or do it in Ziffr.");
     note = handler.notice?.(args, checked.facts);
-    if (handler.holdMinutes) {
+    const minutes = typeof handler.holdMinutes === "function" ? handler.holdMinutes(args) : handler.holdMinutes;
+    if (minutes) {
       // Nothing is made yet: the release job checks and runs it when the hold is over.
       // The confirm id is not kept, so the release job gets a key of its own, held only inside the sealed result.
       const k = randomBytes(32).toString("base64url");
       const { data: until, error: e } = await db().rpc("assistant_proposal_hold", {
-        p_id: row.id, p_result: await seal(at, "result", JSON.stringify({ a: null, w: note?.what, k } satisfies Envelope)), p_fingerprint: fingerprintOf(k, checked), p_minutes: handler.holdMinutes,
+        p_id: row.id, p_result: await seal(at, "result", JSON.stringify({ a: null, w: note?.what, k } satisfies Envelope)), p_fingerprint: fingerprintOf(k, checked), p_minutes: minutes,
       });
       if (e || !until) throw new Error("The change could not be held.");
       held = new Date(until as string);
@@ -277,31 +285,49 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     // Only words written for the person are kept; an unexpected fault reads as a plain failure, or as not certain once started.
     const words = e instanceof Refused || e instanceof Forbidden ? e.message : null;
     const refusal = ran ? (words ? `${words} ${WORDS.unsure}` : WORDS.unsure) : (words ?? WORDS.failed);
-    await finish("failed", { refusal, ran, w: note?.what } satisfies Kept);
+    const written = await finishProposal(at, "failed", { refusal, ran, w: note?.what } satisfies Kept);
+    // What could not be taken back is said with the refusal.
+    let left = "";
+    // Not written before the run: it may have been held all the same, and what is refused here must not leave later.
+    if (!written && !ran) await stopAndDrop({ ...row, person_id: now.actor.personId }, handlers).catch(() => { left = NOT_ALL_LOOK; });
+    // Stopped meanwhile: what it left waiting goes, and what a half-done run made is taken back.
+    if (await cancelRequested(row.id).catch(() => false)) {
+      const back = await takeBackAfterRun(row.id, handlers, { ran });
+      if (!back) left = NOT_ALL_LOOK;
+      else if (back.outcome === "stays") left = back.words;
+    }
     await record("assistant_proposal.failed", { outcome: ran ? "unknown" : "refused" });
-    if (!ran) throw e;
-    const unsure = refuse("unsure", refusal);
-    unsure.cause = e;
-    throw unsure;
+    if (!ran && !left) throw e;
+    const refused = refuse(ran ? "unsure" : "failed", left ? `${refusal} ${left}` : refusal);
+    refused.cause = e;
+    throw refused;
   }
-  if (!held) await finish("done", { a: result, w: note?.what } satisfies Envelope);
-  // Run without a hold: a stop asked for meanwhile is carried out now that there is something to take back.
-  if (!held && (await cancelRequested(row.id).catch(() => false))) await undoCancelled(row.id, handlers).catch(() => console.error("Assistant Proposals: one could not be taken back after its run."));
+  let takenBack = false;
+  if (!held) {
+    await finishProposal(at, "done", { a: result, w: note?.what } satisfies Envelope);
+    // Run without a hold: a stop asked for meanwhile is carried out now that there is something to take back. What stays reads
+    // as done, and the person's list says that the stop did not take it back.
+    if (await cancelRequested(row.id).catch(() => false)) {
+      const back = await takeBackAfterRun(row.id, handlers, { ran, answer: result });
+      takenBack = back?.outcome === "undone" || back?.outcome === "stopped";
+    }
+  }
+  let told = false;
   if (note) {
-    let told = false;
     try {
-      told = await sendActionNotice({ rowId: row.id, personId: now.actor.personId, workspaceId: now.actor.workspaceId, keyId: now.keyId, what: note.what, owners: note.owners, until: held }, transport);
+      told = await sendActionNotice({ kind: row.kind, rowId: row.id, personId: now.actor.personId, workspaceId: now.actor.workspaceId, keyId: now.keyId, what: note.what, owners: note.owners, until: held }, transport);
       // The release job sends nothing whose notice is not written down here.
       if (held && told) told = !(await db().from("assistant_proposals").update({ notified_at: new Date().toISOString() }).eq("id", row.id)).error;
     } catch {
       told = false;
       console.error("Assistant Proposals: a notice could not be sent.");
     }
-    // What waits to leave does not leave unless its person could be told (or if they stopped it before it was held).
-    if (held && (!told || (await cancelRequested(row.id).catch(() => true)))) {
-      await db().rpc("assistant_proposal_stop", { p_id: row.id });
-      return { kind: row.kind, state: "stopped", result: null, repeated: false };
-    }
   }
+  // What waits to leave does not leave unless its person could be told, or if they stopped it before it was held.
+  if (held && ((note && !told) || (await cancelRequested(row.id).catch(() => true)))) {
+    // "confirmed": the release job has it already, finds the stop and does not run it.
+    if ((await stopAndDrop({ ...row, person_id: now.actor.personId }, handlers)) !== "confirmed") takenBack = true;
+  }
+  if (takenBack) return { kind: row.kind, state: "stopped", result: null, repeated: false };
   return held ? { kind: row.kind, state: "held", result: { heldUntil: held.toISOString() }, repeated: false } : { kind: row.kind, state: "done", result: result ?? null, repeated: false };
 }

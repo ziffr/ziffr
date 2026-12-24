@@ -25,7 +25,7 @@ export const FORM_LINK = "[your personal form link]";
 /** The queued Delivery of a chat Connector that this send is about, its sealed words opened; null where it is no longer queued
  * or has used up its attempts. Only the columns a chat send needs. */
 export async function queuedChatDelivery(id: number, connector: "slack" | "telegram" | "teams" | "whatsapp", maxAttempts: number) {
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, created_at, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined, tell_arrivals")
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, created_at, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined, tell_arrivals, figures_metrics")
     .eq("id", id).eq("connector", connector).eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
   if (!found) return null;
   const [d] = await openRows("deliveries", found.workspace_id, [found]);
@@ -107,7 +107,7 @@ export const PROMPT_ANSWERED = "Not sent: the request was answered another way f
 export const NUMBER_ALREADY_IN = "Not sent: the number is already in.";
 
 /** What a Delivery is about, as far as its Metric goes. */
-type AboutMetric = { id: number; alert_id?: number | null; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; /** A message of "a value arrives" or "all values are in": written anew as it leaves. */ tell_arrivals?: string | null; subject?: unknown; body?: unknown };
+type AboutMetric = { id: number; alert_id?: number | null; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Figures Message: the Metrics in it. */ figures_metrics?: number[] | null; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; /** A message of "a value arrives" or "all values are in": written anew as it leaves. */ tell_arrivals?: string | null; subject?: unknown; body?: unknown };
 
 /** Why a message of a Workflow's (a Tell or a Checklist Item) must not go out: its recipient said "stop telling me" after it was queued. Null otherwise. */
 async function toldStop(d: AboutMetric): Promise<string | null> {
@@ -128,6 +128,22 @@ async function offeredAlertStands(d: AboutMetric & { alert_id?: number | null })
   const read = await readServedOffer(d.workspace_id, d.recipient_id, d.alert_metric_id);
   if (read.state !== "served") return false;
   return data.kind !== "missing_after_due" || !read.offered.series.some((p) => p.period === data.fired_period);
+}
+
+/** Whether a queued Figures Message (spec 0134) may still leave: its recipient is still in the Workspace and sees every
+ * Metric in it, none is archived or gone, and a Total closed meanwhile still tells nothing they may not see. */
+async function figuresStand(d: AboutMetric): Promise<boolean> {
+  const ws = d.workspace_id;
+  const who = d.recipient_id;
+  if (!who || !d.figures_metrics?.length) return false;
+  const { data: member } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", who).maybeSingle();
+  if (!member) return false;
+  const metrics = await getMetrics(ws);
+  const sight = await visibleMetricIds(ws, who, metrics);
+  return d.figures_metrics.every((id) => {
+    const m = metrics.find((x) => x.id === Number(id));
+    return !!m && !m.archived_at && sight.has(m.id) && mayReadMessage(metrics, m, d.total_rests, (x) => sight.has(x));
+  });
 }
 
 /** Puts what is below a Hierarchy cell into its Prompt's words, on the row the sender holds only: never stored, so the
@@ -151,6 +167,7 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   if (d.combined) return composeAtSend(d);
   // "A value arrives" and "all values are in" (#3510): the same, from what the recipient may see now, stops included.
   if (d.tell_arrivals) return composeTellArrivals(d);
+  if (d.figures_metrics) return (await figuresStand(d)) ? null : "Not sent.";
   // The question to the lead of an upper Hierarchy item says what is below (spec 0131), to those who may see it.
   await addBelow(d);
   const ws = d.workspace_id;

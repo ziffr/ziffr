@@ -7,11 +7,11 @@ vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
 const mails = vi.hoisted(() => ({ sent: [] as { to: string; text: string }[], broken: false }));
 vi.mock("./mail", async (original) => ({
   ...(await original<typeof import("./mail")>()),
-  mailOn: async () => true,
+  mailOn: async () => !mails.broken,
   sendMail: vi.fn(async (m: { to: string; text?: string }) => { mails.sent.push({ to: m.to, text: String(m.text ?? "") }); return { messageId: "stub" }; }),
 }));
 
-import type { KeyActor, Scope } from "./actor";
+import { Refused, type KeyActor, type Scope } from "./actor";
 import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import { proposeShareWithKey } from "./api-share-proposals";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed } from "./assistant-held";
@@ -275,6 +275,61 @@ describe("when something fails", () => {
     await shareHandler.run(key, { proposal: p.id }, async () => { noted.push((await shares(w.id)).length); });
     expect(noted).toEqual([0]);
     expect(await shares(w.id)).toHaveLength(2);
+  });
+
+  it("drops what waits on a second try when the first did not work", async () => {
+    const { w, me, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+    await yes(key, me, p.confirm!.id);
+    let tries = 0;
+    const handlers = { ...ASSISTANT_PROPOSAL_HANDLERS, view_link: { ...viewLinkHandler, drop: async (...of: Parameters<NonNullable<typeof viewLinkHandler.drop>>) => {
+      if (++tries === 1) throw new Error("busy");
+      await viewLinkHandler.drop!(...of);
+    } } };
+    await expect(undoConfirmed(key, p.confirm!.id, handlers)).rejects.toThrow("Not everything could be taken back");
+    expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("open");
+    expect((await undoConfirmed(key, p.confirm!.id, handlers)).outcome).toBe("nothing");
+    expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("declined");
+  });
+
+  it("declines the waiting proposal when the person could not be told, so it is stopped", async () => {
+    const { w, me, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+    mails.broken = true;
+    try {
+      expect((await yes(key, me, p.confirm!.id)).state).toBe("stopped");
+    } finally {
+      mails.broken = false;
+    }
+    expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("declined");
+  });
+
+  it("declines the waiting proposal when a stop arrives during a confirm that is then refused", async () => {
+    const { w, me, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+    await age(me);
+    const handlers = { ...ASSISTANT_PROPOSAL_HANDLERS, view_link: { ...viewLinkHandler, check: async () => {
+      await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", me);
+      throw new Refused("No longer possible.");
+    } } };
+    await expect(confirmAssistantProposal(key, p.confirm!.id, handlers)).rejects.toThrow("No longer possible.");
+    expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("declined");
+  });
+
+  it("takes back what a half-done run made when a stop arrived during it", async () => {
+    const { w, me, ben, m, key } = await world();
+    const p = await proposeShareWithKey(key, { metrics: [m.id], person: ben, role: "viewer" });
+    await age(me);
+    let given = 0;
+    const handlers = { ...ASSISTANT_PROPOSAL_HANDLERS, share: { ...shareHandler, run: async (...of: Parameters<typeof shareHandler.run>) => {
+      await shareHandler.run(...of);
+      given = (await shares(w.id)).length;
+      await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", me);
+      throw new Refused("It broke off.");
+    } } };
+    await expect(confirmAssistantProposal(key, p.confirm!.id, handlers)).rejects.toThrow("It broke off.");
+    expect(given).toBe(1);
+    expect(await shares(w.id)).toHaveLength(0);
   });
 
   it("declines the proposal when a stop arrives while the held one is being released", async () => {

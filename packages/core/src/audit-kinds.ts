@@ -295,6 +295,7 @@ export const AUDIT_KINDS = {
   "deck_mail.prepared": "received a Deck Mail to send, from an assistant or program, with",
   "deck_mail.sent": "mailed the deck",
   "deck_mail.failed": "could not mail the deck",
+  "deck_mail.figures_sent": "mailed figures to an address outside the Workspace, as",
   "deck_mail.declined": "declined a Deck Mail with",
   "deck_mail.address_approved": "approved an address for Deck Mails by spoken yes",
   "deck_mail.address_removed": "removed an approved address for Deck Mails",

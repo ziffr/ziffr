@@ -19,6 +19,8 @@ import * as promotions from "@/app/api/v1/promotions/route";
 import * as promotionPreview from "@/app/api/v1/promotions/preview/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
 import * as assistantInvite from "@/app/api/v1/assistant/proposals/invitation/route";
+import * as assistantFigures from "@/app/api/v1/assistant/proposals/figures/route";
+import * as assistantDeckMail from "@/app/api/v1/assistant/proposals/deck-mail/route";
 import * as assistantConfirm from "@/app/api/v1/assistant/confirm/route";
 import * as assistantUndo from "@/app/api/v1/assistant/undo/route";
 import * as assistantInvitations from "@/app/api/v1/assistant/invitations/route";
@@ -99,6 +101,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["promotions/preview", promotionPreview],
   ["share-proposals", shareProposals],
   ["assistant/proposals/invitation", assistantInvite],
+  ["assistant/proposals/figures", assistantFigures],
+  ["assistant/proposals/deck-mail", assistantDeckMail],
   ["assistant/confirm", assistantConfirm],
   ["assistant/undo", assistantUndo],
   ["assistant/invitations", assistantInvitations],
