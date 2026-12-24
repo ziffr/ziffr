@@ -409,6 +409,16 @@ export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asP
   return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
 }
 
+/** What the Totals in a Snapshot rested on when it was taken (total-views.ts). Server only: it names Metrics its reader
+ * may not see. The caller has already opened the Snapshot for a person. */
+export async function keptRests(ws: string, snapshotId: number): Promise<KeptData["rests"]> {
+  const { data, error } = await db().from("dashboard_snapshots").select("id, frozen").eq("id", snapshotId).eq("workspace_id", ws).maybeSingle();
+  if (error) throw new Error("The Snapshot could not be read.");
+  const row = data as unknown as Pick<Row, "id" | "frozen"> | null;
+  const frozen = row?.frozen ? await openedFrozen(ws, row.id, row.frozen) : null;
+  return (frozen?.data as KeptData | undefined)?.rests;
+}
+
 /** What of a Snapshot one reader gets (spec 0013, decided on #193): visibility carries all the way through, so only
  * the Metrics they may see now, as on the live dashboard. A widget that draws any other Metric stays out whole: its
  * title and settings can name it. `hidden` counts the widgets left out. A Guest is shown no one else of the people it

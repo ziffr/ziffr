@@ -55,14 +55,14 @@ export type DeckPdf = { bytes: Uint8Array; name: string; leftOut: ReadDeck["left
 
 /** Makes a deck's PDF for a person, or for an Access Key of theirs with the right to read decks. Refuses in plain words
  * where no service is set up, and as readDeck does for a deck they may not see. Recorded in the Audit Log before the file
- * is handed back: when it cannot be recorded, it is not. `forMail` leaves that record to the Deck Mail, which writes its
- * own before the file leaves. */
-export async function deckPdf(actor: Actor | KeyActor, id: number, opts: { maxBytes?: number; forMail?: boolean } = {}): Promise<DeckPdf> {
+ * is handed back: when it cannot be recorded, it is not. `forMail` names the Deck Mail the file is for: that record is left
+ * to the mail, which writes its own before the file leaves, and the file holds only what its address may be given. */
+export async function deckPdf(actor: Actor | KeyActor, id: number, opts: { maxBytes?: number; forMail?: { id: number; to: string } } = {}): Promise<DeckPdf> {
   assertScope(actor, "decks:read");
   const configured = service();
   if (!configured || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Refused(DECK_PDF_NOT_AVAILABLE);
   const person: Actor = actor.key ? creatorOf(actor) : actor;
-  const read = await readDeck(person, id, { forFile: true });
+  const read = await readDeck(person, id, { forFile: true, mailTo: opts.forMail?.to });
 
   const pace = admitPaced(paces, [
     { key: `person:${person.personId}`, atOnce: 1, perMinute: DECK_PDFS_PER_MINUTE.person, busyRetry: BUSY_RETRY_SECONDS },
@@ -71,7 +71,7 @@ export async function deckPdf(actor: Actor | KeyActor, id: number, opts: { maxBy
   if (!pace.ok) throw new DeckPdfBusy(pace.message);
   let bytes: Uint8Array;
   try {
-    bytes = await passAndRender(configured, person, id);
+    bytes = await passAndRender(configured, person, id, opts.forMail?.id);
   } finally {
     pace.done();
   }
@@ -84,10 +84,10 @@ export async function deckPdf(actor: Actor | KeyActor, id: number, opts: { maxBy
 }
 
 /** Writes a pass for this person and deck, asks the service for the file and takes the pass away again. */
-async function passAndRender(configured: { url: string; secret: string }, person: Actor, id: number): Promise<Uint8Array> {
+async function passAndRender(configured: { url: string; secret: string }, person: Actor, id: number, deckMailId?: number): Promise<Uint8Array> {
   const pass = randomBytes(32).toString("base64url");
   await db().from("deck_print_passes").delete().lt("expires_at", new Date(Date.now() - 60_000).toISOString());
-  const { error } = await db().from("deck_print_passes").insert({ token_hash: hashOf(pass), workspace_id: person.workspaceId, person_id: person.personId, deck_id: id, via_key: Boolean(person.viaKey) });
+  const { error } = await db().from("deck_print_passes").insert({ token_hash: hashOf(pass), workspace_id: person.workspaceId, person_id: person.personId, deck_id: id, via_key: Boolean(person.viaKey), deck_mail_id: deckMailId ?? null });
   if (error) throw new Error("The PDF could not be prepared. Try again in a moment.");
   try {
     return await render(configured, id, pass);
@@ -132,13 +132,23 @@ async function render({ url, secret }: { url: string; secret: string }, deckId: 
  * deck), and nothing but this one deck's drawing comes of it. */
 export async function takeDeckPrintPass(pass: unknown, deckId: unknown): Promise<{ read: ReadDeck; today: string } | null> {
   if (typeof pass !== "string" || !PASS.test(pass) || !Number.isSafeInteger(deckId) || (deckId as number) <= 0) return null;
+  // Asked before the pass is taken away: which Deck Mail it is for, so the page is cut for that mail's address.
+  const forMail = await db().from("deck_print_passes").select("deck_mail_id").eq("token_hash", hashOf(pass)).maybeSingle();
+  if (forMail.error) return null;
   const { data } = await db().rpc("take_deck_print_pass", { p_hash: hashOf(pass), p_deck: deckId });
   const row = (data as { workspace_id: string; person_id: string; via_key: boolean }[] | null)?.[0];
   if (!row || row.workspace_id === DEMO_WORKSPACE_ID) return null;
   const actor = await stillMember(row.person_id, row.workspace_id);
   if (!actor) return null;
+  let mailTo: string | undefined;
+  const mailId = forMail.data?.deck_mail_id as number | null | undefined;
+  if (mailId) {
+    const mail = await db().from("deck_mails").select("recipient_email").eq("id", mailId).eq("workspace_id", row.workspace_id).maybeSingle();
+    if (mail.error || !mail.data) return null;
+    mailTo = mail.data.recipient_email as string;
+  }
   try {
-    const read = await readDeck(row.via_key ? { ...actor, viaKey: true } : actor, deckId as number, { forFile: true });
+    const read = await readDeck(row.via_key ? { ...actor, viaKey: true } : actor, deckId as number, { forFile: true, mailTo });
     return { read, today: await workspaceToday(row.workspace_id) };
   } catch (err) {
     if (err instanceof Forbidden || err instanceof Refused) return null;
