@@ -9,14 +9,18 @@ import { allRows } from "./workspace-data";
 
 /** Before these Metrics pass to `successorId`: unless that is an Installation Admin, deletes what was recorded on those of
  * them that hold operations figures (or are calculated or added up from such a Metric), and the Snapshots that kept a
- * copy. Those that held the figures then lose their mark, so they count towards limits like any Metric. The caller has checked that the hand-over is allowed. Throws rather than let a value pass. */
-export async function dropOperationsFigures(ws: string, passing: readonly number[], successorId: string): Promise<void> {
-  if (!passing.length || await isInstallationAdmin({ personId: successorId })) return;
+ * copy. The caller has checked that the hand-over is allowed. Throws rather than let a value pass.
+ *
+ * Answers what to call once the hand-over has worked, and never for a refused one: it takes those that held the figures
+ * off the operations set-up and clears their mark, so the nightly fill leaves them and they count towards limits. */
+export async function dropOperationsFigures(ws: string, passing: readonly number[], successorId: string): Promise<() => Promise<void>> {
+  const nothing = async () => {};
+  if (!passing.length || await isInstallationAdmin({ personId: successorId })) return nothing;
   const fail = () => new Error("The handover did not work; nothing was changed.");
   const metrics = await allRows<{ id: number; slug: string; formula: string | null; installation_figures: boolean }>((a, b) =>
     db().from("metrics").select("id, slug, formula, installation_figures").eq("workspace_id", ws).order("id").range(a, b));
   const tainted = new Set(metrics.filter((m) => m.installation_figures).map((m) => m.id));
-  if (!tainted.size) return;
+  if (!tainted.size) return nothing;
   const parts = await allRows<{ total_id: number; part_id: number }>((a, b) =>
     db().from("total_parts").select("total_id, part_id").eq("workspace_id", ws).order("total_id").order("part_id").range(a, b));
   for (let before = 0; before !== tainted.size;) {
@@ -39,6 +43,19 @@ export async function dropOperationsFigures(ws: string, passing: readonly number
     // A Snapshot holds copies, and is read by whoever sees the Metric: it goes whole.
     must(await db().from("dashboard_snapshots").delete().eq("workspace_id", ws).contains("frozen->metricIds", JSON.stringify([id])));
   }
-  // Only now, with their values gone: from here on they are ordinary Metrics, and the pool counts them (same transaction).
-  if (flagged.length) must(await db().from("metrics").update({ installation_figures: false }).eq("workspace_id", ws).in("id", flagged));
+  return flagged.length ? () => unmark(ws, flagged) : nothing;
+}
+
+/** Mapping first, mark second: stopped in between, a Metric stays marked, so a later hand-over still drops its values.
+ * A failure is logged, not thrown, since the hand-over has already happened. */
+async function unmark(ws: string, ids: number[]): Promise<void> {
+  const setUp = () => db().from("usage_set_ups");
+  const { data, error } = await setUp().select("figures").eq("workspace_id", ws).eq("kind", "operations").maybeSingle();
+  let failed = error;
+  if (!failed && data) {
+    const figures = Object.fromEntries(Object.entries(data.figures as Record<string, string>).filter(([id]) => !ids.includes(Number(id))));
+    failed = (await setUp().update({ figures }).eq("workspace_id", ws).eq("kind", "operations")).error;
+  }
+  failed ??= (await db().from("metrics").update({ installation_figures: false }).eq("workspace_id", ws).in("id", ids)).error;
+  if (failed) console.error("Ziffr operations: the mark of a handed-over Metric could not be cleared", failed);
 }

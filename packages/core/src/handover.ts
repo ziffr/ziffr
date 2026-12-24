@@ -113,13 +113,14 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   // Their open Totals, which the hand-over closes.
   const { data: open } = await db().from("metrics").select("id").eq("workspace_id", ws).eq("owner_id", personId).not("total_opened_at", "is", null);
   // Ziffr operations figures do not pass to someone who is not an Installation Admin (#2348).
-  await dropOperationsFigures(ws, owned.metric, successorId);
+  const figuresPassed = await dropOperationsFigures(ws, owned.metric, successorId);
   // The acting role goes along: the database checks it in the same step, so a promotion in between changes nothing.
   const { error } = await db().rpc("hand_over", { ws, leaving: personId, successor: successorId, actor_role: actor.role, actor_id: actor.personId });
   if (error) {
     if (/only Owners remove an Owner/.test(error.message)) throw new Forbidden("Only Owners remove an Owner.");
     throw new Error(/at least one Owner/.test(error.message) ? LAST_OWNER_MESSAGE : "The handover did not work; nothing was changed.");
   }
+  await figuresPassed();
   await endOperationsExemptions();
   // A Checklist Task handed on from them is no longer theirs to read.
   await db().from("actions").update({ previous_assignee_id: null }).eq("workspace_id", ws).eq("previous_assignee_id", personId);

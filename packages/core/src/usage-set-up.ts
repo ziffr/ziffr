@@ -255,7 +255,9 @@ async function fill(row: Row, role: WorkspaceRoleName, now: Date): Promise<numbe
   const to = day(1);
   const ids = Object.keys(row.figures).map(Number).filter(Number.isInteger);
   if (!ids.length) return 0;
-  const { data: found, error } = await db().from("metrics").select("id, slug, owner_id").eq("workspace_id", ws).in("id", ids);
+  const listed = db().from("metrics").select("id, slug, owner_id").eq("workspace_id", ws).in("id", ids);
+  // Operations figures go only to a marked Metric: a hand-over finds them again by that mark alone.
+  const { data: found, error } = await (row.kind === "operations" ? listed.eq("installation_figures", true) : listed);
   if (error) throw new Error("The Metrics could not be read.");
   let metrics = found ?? [];
   // A Metric handed to someone who is not an Installation Admin takes no more of the Installation's figures.

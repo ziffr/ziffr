@@ -55,11 +55,12 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   const names = new Map(((await db().from("profiles").select("id, name").in("id", [from, toId, actor.personId])).data ?? []).map((p) => [p.id as string, p.name as string]));
   const fromName = names.get(from) ?? "a former member", toName = names.get(toId) ?? "a member", byName = names.get(actor.personId) ?? "An Owner or Admin";
   // Ziffr operations figures do not pass to someone who is not an Installation Admin (#2348).
-  await dropOperationsFigures(ws, [m.id as number], toId);
+  const figuresPassed = await dropOperationsFigures(ws, [m.id as number], toId);
   // One step under a lock on the new owner's membership: the owner, the Shares and the open Questions of the owner.
   const { data: moved, error } = await db().rpc("hand_over_metric", { ws, metric: m.id, old_owner: from, new_owner: toId, keep_old: keepOld, drop_new: !tookIt, took: tookIt });
   if (error && /changed hands/.test(error.message)) throw new ChangedHands();
   if (error) throw new Error(/can own things|Guest/.test(error.message) ? "Pick another Member, not a Guest, to take it over." : "The hand-over did not work; nothing was changed.");
+  await figuresPassed();
   // The assignee changed (spec 0034: `action.updated`): each Webhook that chose it hears it once.
   for (const a of (moved ?? []) as { action_id: number; period: string }[]) await queueWebhookEvent(ws, "action.updated", { type: "system" }, { actionId: a.action_id, metricId: m.id as number, period: a.period });
   // Recorded once the Metric has moved, so a hand-over the database refuses leaves no event; the Audit Log is add-only,

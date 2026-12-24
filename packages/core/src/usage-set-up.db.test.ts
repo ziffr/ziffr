@@ -198,6 +198,19 @@ describe("The Installation's figures stay with Installation Admins", () => {
     expect(await valuesOf(w.id, "workspaces")).toEqual([]);
   });
 
+  it("fills a Metric no more once it passed on, also after it is handed back, and nothing reaches the next owner", async () => {
+    const { w, ann, sara } = await setUp();
+    const { data: m } = await db().from("metrics").select("id").eq("workspace_id", w.id).eq("slug", "workspaces").single();
+    await handOverMetric(w.actor(ann), m!.id, ann);
+    const mapping = (await db().from("usage_set_ups").select("figures").eq("workspace_id", w.id).eq("kind", "operations").single()).data!.figures as Record<string, string>;
+    expect(Object.keys(mapping)).not.toContain(String(m!.id));
+    await handOverMetric(w.actor(ann), m!.id, sara);
+    await usageFillJob();
+    expect(await valuesOf(w.id, "workspaces")).toEqual([]);
+    await handOverMetric(w.actor(ann), m!.id, ann);
+    expect(await valuesOf(w.id, "workspaces")).toEqual([]);
+  });
+
   it("deletes them when the person's account is deleted, and the deletion works", async () => {
     const { w, sara, ids } = await setUp();
     await db().from("account_deletions").insert({ person_id: sara, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "later", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
