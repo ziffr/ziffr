@@ -23,7 +23,7 @@ export default async function ShareProposalPage({ params, searchParams }: { para
   if (!p) notFound();
   const preview = p.status === "open" ? await previewShareProposal(actor, id).catch(() => null) : null;
   // Said before the person confirms: what the link leaves out because it was deleted since the Snapshot (spec 0065).
-  const deleted = preview && p.snapshot ? await deletedInLink(actor, p.dashboard.id, p.snapshot.id).catch(() => []) : [];
+  const deleted = preview && p.snapshot && p.dashboard ? await deletedInLink(actor, p.dashboard.id, p.snapshot.id).catch(() => []) : [];
   return (
     <div className="layout-reading">
       <PageHeader title={proposalTitle(p)} keepOnPhone sub="An assistant or program prepared this. Nothing is shared and nothing is sent until you confirm here." />
