@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ziffr/core": "workspace:*"
+    "@ziffr/core": "workspace:*",
+    "@ziffr/ee-hierarchies": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20",

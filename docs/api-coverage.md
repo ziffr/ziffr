@@ -199,6 +199,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setUpStep` (pack-setup.ts): Packs
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
+- `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own
 - `roomFor` (pack-setup-install.ts): Packs
 - `roomNow` (pack-setup-install.ts): Packs
 - `setUpFromPack` (pack-setup.ts): Packs
@@ -824,6 +825,8 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `afterArchived` (archived-metrics.ts): what follows an archiving written elsewhere (a Promotion); the API archives through `archiveMetric`
+- `afterRestored` (archived-metrics.ts): the same for a Metric brought back; the API uses `restoreMetric`
 - `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
 - `auditSubmitters` (metrics.ts): writes the Audit Log lines of Submitters added or removed; only the core calls it
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
@@ -938,7 +941,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
-- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134); the API reaches it through the route of each kind of change
 - `undoAssistantAction` (assistant-held.ts): the person's Stop or Undo under Connected assistants; no key may use it
 - `thisWasNotMe` (assistant-held.ts): the person's "This was not me"; no key may use it
 - `assistantActions` (assistant-held.ts): the list of what the person's assistants did, for Connected assistants; no key may read it

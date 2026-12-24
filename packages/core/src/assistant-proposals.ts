@@ -47,12 +47,14 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** Makes the change. Called at most once for a proposal. Its answer is small: ids and words, kept for a repeated confirm. */
   run(actor: KeyActor, args: A, made?: (soFar: R) => Promise<void>): Promise<R>;
   /** What the confirm counts towards the day's limits (ASSISTANT_LIMITS). */
-  uses?(args: A): Partial<Record<AssistantLimit, number>>;
+  uses?(args: A, facts: unknown): Partial<Record<AssistantLimit, number>>;
   /** Minutes the change waits after the yes before it runs, so it can be stopped: what goes to an outside address waits. */
   holdMinutes?: number | ((args: A) => number);
   /** What the notice says was done: `what` to the person, `owners` (no names of what only the person may see) to the Workspace's
    * Owners as well, when they are to be told. */
   notice?(args: A, facts: unknown): { what: string; owners?: string };
+  /** Drops what a proposal left waiting elsewhere, when it is stopped before anything was made. */
+  drop?(by: { personId: string; workspaceId: string | null }, args: A): Promise<void>;
   /** Takes back what `run` made, only narrowing access. Answers what stays. */
   undo?(by: { personId: string; workspaceId: string | null }, args: A, result: R): Promise<TakenBack>;
 };
@@ -254,7 +256,7 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     const args = await unseal(at, "args", row.args);
     const checked = await handler.check(now.actor, args);
     if (fingerprintOf(id, checked) !== row.fingerprint) throw refuse("changed");
-    const taken = await db().rpc("assistant_limit_take", { p_id: row.id, p_uses: handler.uses?.(args) ?? {}, p_max: await assistantLimits() });
+    const taken = await db().rpc("assistant_limit_take", { p_id: row.id, p_uses: handler.uses?.(args, checked.facts) ?? {}, p_max: await assistantLimits() });
     if (taken.error) throw new Error("The day's limits could not be read.");
     if (taken.data !== "ok") throw refuse("limit", "That is as many of these as a day allows. Try again tomorrow, or do it in Ziffr.");
     note = handler.notice?.(args, checked.facts);

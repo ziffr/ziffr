@@ -331,6 +331,12 @@ export async function sendDeckMail(actor: Actor, id: number, opts: { approve?: b
   return done;
 }
 
+/** Declines a waiting Deck Mail of this person whose spoken yes was stopped; the ids come from the stored proposal. */
+export async function declineWaitingDeckMail(workspaceId: string, personId: string, id: number): Promise<void> {
+  const { error } = await db().from("deck_mails").update({ status: "declined", decided_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", workspaceId).eq("sender_id", personId).eq("status", "open");
+  if (error) throw new Error("The waiting Deck Mail could not be declined.");
+}
+
 /** Declines a prepared Deck Mail; nothing was sent. */
 export async function declineDeckMail(actor: Actor, id: number): Promise<void> {
   onlyAPerson(actor);

@@ -14,7 +14,8 @@ import type { KeyActor, Scope } from "./actor";
 import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import { deckMailHandler, proposeDeckMail, proposeFigures } from "./assistant-figures";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
-import { releaseHeldProposals, undoConfirmed } from "./assistant-held";
+import { releaseHeldProposals, thisWasNotMe, undoConfirmed } from "./assistant-held";
+import { connectorsView } from "./page-data";
 import { confirmAssistantProposal } from "./assistant-proposals";
 import { auditLog } from "./audit-log";
 import { db } from "./db";
@@ -138,6 +139,22 @@ describe("figures by spoken yes, to an outside address", () => {
 });
 
 describe("a Deck Mail to a new address by spoken yes", () => {
+  it.each(["stop", "not me"] as const)("leaves no waiting mail behind when held and taken back: %s", async (how) => {
+    const s = await setup();
+    const slide = { id: "sl_1", type: "cover", metrics: [], options: {}, headline: null, hidden: false, answers: [] };
+    const { data: deck } = await db().from("decks").insert({ name: "Quarter", made: true, owner_id: s.me, workspace_id: s.w.id, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [slide] } }).select("id").single();
+    const prepared = await prepareDeckMail(s.key, { deck: deck!.id as number, format: "powerpoint", email: address() });
+    const p = await proposeDeckMail(s.key, { deckMail: prepared.id });
+    expect((await confirm(s, p.id)).state).toBe("held");
+    if (how === "stop") expect((await undoConfirmed(s.key, p.id)).outcome).toBe("stopped");
+    else {
+      const { data: held } = await db().from("assistant_proposals").select("id").eq("person_id", s.me).eq("state", "held").single();
+      await thisWasNotMe(s.w.actor(s.me, "owner"), held!.id);
+    }
+    const { data: row } = await db().from("deck_mails").select("status").eq("id", prepared.id).single();
+    expect(row!.status).toBe("declined");
+  });
+
   it("leaves after the hold and approves nothing", async () => {
     const s = await setup(); const to = address();
     const slide = { id: "sl_1", type: "cover", metrics: [], options: {}, headline: null, hidden: false, answers: [] };
@@ -248,5 +265,37 @@ describe("what a figures message says and records", () => {
     const { events } = await auditLog(s.w.actor(s.me), { kind: "deck_mail.figures_sent" });
     expect(events[0]?.details).toMatchObject({ to, metrics: [String(s.metric.id)] });
     expect(JSON.stringify(events[0]?.details)).not.toContain("222");
+  });
+});
+
+describe("a figures message in the Outbox", () => {
+  const listed = async (s: Awaited<ReturnType<typeof setup>>, person: string) => (await connectorsView(s.w.actor(person, "admin"))).deliveries;
+  const sent = async (s: Awaited<ReturnType<typeof setup>>, person: string, metric: number) => {
+    const p = await proposeFigures(s.key, { metrics: [metric], to: { person } });
+    await confirm(s, p.id);
+  };
+
+  it("is listed only while the reader sees the Metric", async () => {
+    const s = await setup();
+    const other = await s.w.person("admin");
+    await share(s.w.id, s.metric.id, other);
+    await sent(s, other, s.metric.id);
+    const [d] = await listed(s, other);
+    expect(String(d.body)).toContain("222");
+    expect((d as Record<string, unknown>).figures_metrics).toBeUndefined();
+    await db().from("shares").delete().eq("workspace_id", s.w.id).eq("user_id", other);
+    expect(await listed(s, other)).toHaveLength(0);
+  });
+
+  it("is not listed once its Total was closed to the reader", async () => {
+    const s = await setup();
+    const t = await withTotal(s);
+    await t.open();
+    const other = await s.w.person("admin");
+    await share(s.w.id, t.total.id, other);
+    await sent(s, other, t.total.id);
+    expect(await listed(s, other)).toHaveLength(1);
+    await closeTotal(t.owner, t.total.id);
+    expect(await listed(s, other)).toHaveLength(0);
   });
 });

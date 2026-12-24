@@ -8,7 +8,7 @@ import { assertMayActAfterYes } from "./after-a-yes";
 import { creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { listObservations } from "./api";
 import { db } from "./db";
-import { assertMayMailFigures, deckMailForYes, mailFiguresOutside, sendDeckMailAfterYes, type DeckMailFile } from "./deck-mails";
+import { assertMayMailFigures, deckMailForYes, declineWaitingDeckMail, mailFiguresOutside, sendDeckMailAfterYes, type DeckMailFile } from "./deck-mails";
 import { deliverFigures, linkTo } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { assertOutsidersMayReceive } from "./derived-offered";
@@ -213,6 +213,11 @@ export function deckMailHandler(file?: DeckMailFile, transport?: MailTransport):
         readBack: `Email the deck ${quoted(mail.deck.name)} as a ${format} file to ${mail.recipient}. It leaves 5 minutes after your yes; until then you can stop it. The address does not become an Approved Address.`,
         facts: { deckMail: id, deck: mail.deck, format: mail.format, recipient: mail.recipient },
       };
+    },
+    /** Stopped while held: the waiting mail is declined, so it is not left to be sent. */
+    async drop(by, stored) {
+      const id = deckMailId(stored);
+      if (id && by.workspaceId) await declineWaitingDeckMail(by.workspaceId, by.personId, id);
     },
     /** Sends the waiting mail. */
     async run(actor, stored, made) {

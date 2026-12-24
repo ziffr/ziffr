@@ -2,6 +2,7 @@
 // adds its own here. A getter, so the modules that use each other can be loaded in any order.
 import { deckMailHandler, figuresHandler } from "./assistant-figures";
 import { invitationHandler } from "./assistant-invitation";
+import { shareHandler, viewLinkHandler } from "./assistant-share";
 import type { AssistantProposalHandler, AssistantProposalKind } from "./assistant-proposals";
 
 /** The handlers in use. */
@@ -13,4 +14,8 @@ export const ASSISTANT_PROPOSAL_HANDLERS: Partial<Record<AssistantProposalKind, 
   // Without the file maker: the release job passes its own, made with the app's (core draws nothing).
   /** A Deck Mail to a new address. */
   get deck_mail() { return deckMailHandler() as AssistantProposalHandler<never, unknown>; },
+  /** A Share by spoken yes. */
+  get share() { return shareHandler as AssistantProposalHandler<never, unknown>; },
+  /** A View Link by spoken yes, held five minutes. */
+  get view_link() { return viewLinkHandler as AssistantProposalHandler<never, unknown>; },
 };
