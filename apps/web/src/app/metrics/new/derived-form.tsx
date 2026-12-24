@@ -13,7 +13,8 @@ import { formulaKeys } from "@ziffr/pack/formula-check";
 import { POLARITY_LABEL } from "@ziffr/core/format";
 import { PeriodOptions } from "@/components/period-options";
 import type { Polarity } from "@ziffr/core/types";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DescriptionFields } from "./description-fields";
@@ -22,7 +23,7 @@ import { FormulaField } from "./formula-field";
 import { WayChoice } from "./calculated-tabs";
 
 /** The form: a name, the formula written with the Metrics' names picked from a list, and what is optional. */
-export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
+export function DerivedForm({ choices, once }: { choices: FormulaChoice[]; once: string }) {
   const [result, action, pending] = useActionState<ActionError | null, FormData>(createDerivedMetric, null);
   const [formula, setFormula] = useState("");
   const [period, setPeriod] = useState("");
@@ -35,9 +36,11 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
   const longerPeriod = !!inputsPeriod && !!period && period !== inputsPeriod && !problem;
   return (
     <form action={action} className="space-y-6">
+      {/* One press, one Metric (lib/once). */}
+      <input type="hidden" name="once" value={once} />
       <div className="flex flex-wrap items-center gap-2">
         <WayChoice />
-        <Button type="submit" className="max-sm:min-h-11" disabled={pending || choices.length === 0}>Create metric</Button>
+        <PendingButton pending={pending} className="max-sm:min-h-11" disabled={choices.length === 0}>Create metric</PendingButton>
         <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
       </div>
       <p className="-mt-3 text-sm text-muted-foreground">Worked out with a formula, such as revenue minus cost or the change since last week.</p>

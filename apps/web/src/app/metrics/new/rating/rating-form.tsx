@@ -4,6 +4,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PendingButton } from "@/components/pending-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -113,7 +114,7 @@ export function RatingForm({ available, defaultName = "", people = [], viewer = 
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
         {!available && <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">Ratings are part of a paid plan. You can read this page, but making a Rating needs a plan that includes them. <Link href="/settings/plan" className="inline-flex min-h-11 items-center underline sm:min-h-0">See the plans</Link></p>}
         {error && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-        <Button type="submit" size="lg" className="w-full max-sm:min-h-11" disabled={pending || !available}>Create rating</Button>
+        <PendingButton pending={pending} size="lg" className="w-full max-sm:min-h-11" disabled={!available}>Create rating</PendingButton>
         <Link href="/metrics/new" className={buttonVariants({ variant: "ghost", className: "w-full max-sm:min-h-11" })}>Cancel</Link>
       </aside>
     </form>
