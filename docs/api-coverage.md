@@ -199,6 +199,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setUpStep` (pack-setup.ts): Packs
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
+- `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own
 - `roomFor` (pack-setup-install.ts): Packs
 - `roomNow` (pack-setup-install.ts): Packs
 - `setUpFromPack` (pack-setup.ts): Packs
