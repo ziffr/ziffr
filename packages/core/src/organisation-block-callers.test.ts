@@ -38,6 +38,8 @@ const IN_CORE = core([
   "hierarchy-submitters",
   // The server operator's command acts as the named person in the chosen Workspace: a person blocked there is refused.
   "automation-setup",
+  // Setting up a Workspace an assistant or program has just made acts as its person there: asked first, and nothing is set for a paused one.
+  "assistant-workspace",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */

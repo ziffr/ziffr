@@ -18,6 +18,7 @@ import { newWorkspacePlacement, NOT_YOUR_ORGANISATION } from "./new-workspace-pl
 import { createWorkspace } from "./page-data";
 import { sendingLimit } from "./sending-limit";
 import { newWorkspaceOffer, TrialRefused } from "./trials";
+import { personBlockedIn } from "./user-block";
 import { workspaceAllowanceRefusal } from "./workspace-allowance";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { checkProfile } from "./workspace-profile";
@@ -146,6 +147,8 @@ async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorks
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   let saved = true;
   try {
+    // The Organisation the new Workspace joined may have paused this person (Organisation Block): nothing is then set as them.
+    if (await personBlockedIn(actor.personId, workspaceId)) throw new Error("The person is paused in this Organisation.");
     const clock = await workspaceClock(owner);
     await setWorkspaceClock(owner, { ...clock, timeZone: f.timeZone, weekStart: f.weekStart });
     if (f.yearStartMonth !== 1) await setYearStart(owner, f.yearStartMonth);
