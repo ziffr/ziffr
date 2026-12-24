@@ -1,6 +1,6 @@
 # 0138: Change many Metrics at once
 
-**Status:** accepted 2026-12-24. Tracking issue: #3694.
+**Status:** done (accepted 2026-12-24). Tracking issue: #3694.
 
 ## Why
 
