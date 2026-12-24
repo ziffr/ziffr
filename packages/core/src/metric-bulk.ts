@@ -13,6 +13,7 @@ import { auditedInBatch } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { CHANGE_KINDS, type ChangeKind, type ChangeKindName, type ChangePlan } from "./metric-bulk-kinds";
+import { CHANGED_SINCE } from "./metrics";
 import { ServerFault } from "./server-fault";
 import type { Metric } from "./types";
 import { METRIC_BATCH_KEPT_MS, workspaceCipher } from "./workspace-keys";
@@ -25,7 +26,6 @@ export type { ChangeKindName } from "./metric-bulk-kinds";
 export const METRIC_BULK_MAX = 200;
 
 const NOT_YOURS = "Not found, or you may not change it.";
-const CHANGED_SINCE = "It was changed since, so it was left as it is.";
 
 /** A Metric in an answer: its name only when the actor sees it, else null. */
 export type BulkMetric = { id: number; name: string | null };

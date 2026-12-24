@@ -8,7 +8,7 @@
 // operation that follows (it reads the Workspace through the core).
 import { calculationNoteFrom, CALCULATION_NOTE_MAX } from "./calculation-note";
 import { POLARITY_LABEL } from "./format";
-import { AGGREGATIONS, FORMATS, PERIODS, POLARITIES, RULES, SOURCES } from "./metric-choices";
+import { AGGREGATIONS, FORMATS, PERIOD_CHOICES, PERIODS, POLARITIES, SOURCES } from "./metric-choices";
 import type { MetricInput } from "./metrics";
 import { cleanOtherNames } from "./other-names";
 import { PASTE_LIMITS, splitDelimited } from "./paste-reader";
@@ -83,7 +83,7 @@ const HEADERS = new Map<string, Column>([...METRIC_FILE_COLUMNS.map((c) => [key(
 
 // Each column's words, as the form shows them, mapped to the stored choice; the lists in metric-choices stay the authority.
 const PERIOD_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ daily: "day", weekly: "week", monthly: "month", quarterly: "quarter", yearly: "year" }));
-const RULE_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ first: "reject", last: "overwrite", sum: "add", "last (keep all)": "keep_both" }));
+const RULE_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ first: "reject", last: "overwrite", sum: "add", "last (keep all)": "keep_both", average: "average", min: "min", max: "max" }));
 const AGGREGATION_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ sum: "sum", average: "average", "last value": "last", "does not combine": "none" }));
 const SOURCE_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ "web form": "web_form", email: "mail", mail: "mail", slack: "slack", teams: "teams", telegram: "telegram", whatsapp: "whatsapp", api: "api" }));
 const ASK_WORDS: ReadonlyMap<string, string> = new Map(Object.entries({ always: "always", "only when off target or unusual": "off_target_or_unusual", never: "never" }));
@@ -186,7 +186,7 @@ function readRow(row: number, cells: Partial<Record<Column, string>>, commaIsPoi
 
     const aggregation = choose("Periods add up as", get("Periods add up as"), AGGREGATION_WORDS, AGGREGATIONS, undefined);
     if (aggregation) input.aggregation = aggregation;
-    const rule = choose("If a period gets several values", get("If a period gets several values"), RULE_WORDS, RULES, undefined);
+    const rule = choose("If a period gets several values", get("If a period gets several values"), RULE_WORDS, PERIOD_CHOICES, undefined);
     if (rule) input.submissionRule = rule;
 
     const ways = pieces(get("Ways to send values"));

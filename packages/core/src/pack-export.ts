@@ -3,6 +3,7 @@
 // Security: a Pack is shown to whoever gets the file, so it holds only Metric Descriptions of Metrics the person sees
 // (never a value, an owner, a Submitter or a Token), templates, View Designs and Themes of the Workspace, and every
 // text is held to the Pack's plain-text rules: what does not fit is left out, and said so, never sent as it is.
+import { choiceOf } from "./metric-choices";
 import { db } from "./db";
 import { can, Forbidden, type Actor } from "./actor";
 import { ZIFFR_VERSION } from "./ziffr-version";
@@ -34,7 +35,7 @@ import { packSafeTemplates } from "./template-offered";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
 import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
 import { checkDescribedDeckTemplateFileValue, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECKS_SINCE } from "@ziffr/pack/described-deck-template";
-import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
+import type { PeriodChoice, DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
 
 /** Something the person may put into a Pack, as the Export dialog lists it. */
@@ -277,7 +278,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       ...(tags.length ? { tags } : {}),
       period: m.period as MetricFile["period"], aggregation: m.aggregation as MetricFile["aggregation"], polarity: m.polarity as MetricFile["polarity"],
       ...(unit ? { unit } : {}),
-      unitPosition: m.unit_position as MetricFile["unitPosition"], valueFormat: m.format as MetricFile["valueFormat"], decimals: Number(m.decimals), submissionRule: m.submission_rule as MetricFile["submissionRule"],
+      unitPosition: m.unit_position as MetricFile["unitPosition"], valueFormat: m.format as MetricFile["valueFormat"], decimals: Number(m.decimals), submissionRule: choiceOf(m as { submission_rule: PeriodChoice; in_period_aggregation?: string | null }) as MetricFile["submissionRule"],
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}),
       ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method as MetricFile["attainmentMethod"] } : {}),

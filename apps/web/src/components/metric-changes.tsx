@@ -4,6 +4,7 @@
 // decides who may change what; names shown here are only those it sent back.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { X } from "lucide-react";
+import { isProcessKind, PROCESS_TEXT, ProcessFields } from "@/components/metric-changes-process";
 import { applyTicked, describeTicked, previewTicked, replayBatch } from "@/app/metrics/bulk-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,12 +23,16 @@ export function openMetricChange(kind: ChangeKindName, ids: number[]) {
 
 const many = (n: number) => `${n} ${n === 1 ? "Metric" : "Metrics"}`;
 const isPeople = (kind: ChangeKindName): kind is PeopleKind => Object.hasOwn(PEOPLE_EXPLAIN, kind);
-const title = ({ kind, ids }: Opened) => (isPeople(kind) ? peopleTitle(kind, many(ids.length)) : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
+const title = ({ kind, ids }: Opened) =>
+  isPeople(kind) ? peopleTitle(kind, many(ids.length)) : isProcessKind(kind) ? `${PROCESS_TEXT[kind].title} ${many(ids.length)}` : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`;
 const EXPLAIN: Record<ChangeKindName, string> = {
   tags: "Add Tags to what these Metrics carry, or take some off. Other Tags stay.",
   archive: "Archived Metrics leave the list and nobody is asked for them. Their values are kept.",
   restore: "They come back to the list, with their values.",
   ...PEOPLE_EXPLAIN,
+  workflow: PROCESS_TEXT.workflow.explain,
+  period: PROCESS_TEXT.period.explain,
+  collecting: PROCESS_TEXT.collecting.explain,
 };
 
 /** The message after a batch: what it did, and the one step still open. */
@@ -141,8 +146,9 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
   const [applying, start] = useTransition();
   const tags = kind === "tags";
   const people = usePeopleChange(isPeople(kind) ? kind : null, ids);
-  const input = tags ? { mode, names } : people.input;
-  const ready = tags ? names.length > 0 : people.ready;
+  const [process, setProcess] = useState<object | null>(null);
+  const input = tags ? { mode, names } : isProcessKind(kind) ? process : people.input;
+  const ready = tags ? names.length > 0 : isProcessKind(kind) ? process !== null : isPeople(kind) ? people.ready : true;
 
   useEffect(() => {
     if (!tags) return;
@@ -194,6 +200,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <PeopleFields change={people} total={ids.length} onPick={() => setRows(null)} />
+        {isProcessKind(kind) && <ProcessFields kind={kind} ids={ids} onError={setError} onInput={(v) => { setProcess(v); setRows(null); }} />}
         {tags && (
           <>
             <fieldset className="flex gap-2">
@@ -244,7 +251,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         )}
         <div aria-live="polite" className="rounded-[var(--radius-card)] border border-border p-3">
           <p className="font-medium">What happens</p>
-          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : !tags ? "Pick who." : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
+          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : !tags ? (isPeople(kind) ? "Pick who." : "Set a field to change.") : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
             <>
               <p className="font-semibold">{change} will change</p>
               {already > 0 && <p className="text-muted-foreground">{already} already {already === 1 ? "has" : "have"} it</p>}

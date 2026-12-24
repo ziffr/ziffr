@@ -7,7 +7,7 @@
 import { format as fmtDate, parseISO } from "date-fns";
 import { writeNumber } from "@ziffr/figures";
 import type { NumberStyle } from "./number-style";
-import type { Metric, MetricDescription, Polarity, SourceId, SubmissionRule } from "./types";
+import type { Metric, MetricDescription, Polarity, SourceId, PeriodChoice } from "./types";
 
 /** What writing a value needs from its Metric: the unit, which side it stands on and the decimals. */
 export type ValueUnit = Pick<MetricDescription, "decimals" | "unit" | "unit_position">;
@@ -181,18 +181,24 @@ export function formatDate(d: string | Date) {
 }
 
 /** How each In-period Aggregation is described. */
-export const RULE_LABEL: Record<SubmissionRule, string> = {
+export const RULE_LABEL: Record<PeriodChoice, string> = {
   reject: "First: a second value is refused",
   overwrite: "Last: the newer value replaces the older",
   add: "Sum: all values are added up",
+  average: "Average: the average of all values",
+  min: "Min: the lowest of all values",
+  max: "Max: the highest of all values",
   keep_both: "Last: every value is kept, the newest shows",
 };
 
 /** What a second value for the same period does, in words for someone filling in a form (no "overwrite"). */
-export const RULE_PLAIN: Record<SubmissionRule, string> = {
+export const RULE_PLAIN: Record<PeriodChoice, string> = {
   reject: "a second value is not taken",
   overwrite: "a new value replaces it",
   add: "a new value is added to it",
+  average: "the average of all values counts",
+  min: "the lowest value counts",
+  max: "the highest value counts",
   keep_both: "a new value is kept next to it",
 };
 

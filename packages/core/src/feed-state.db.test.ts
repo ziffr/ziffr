@@ -78,6 +78,17 @@ describe("a State Feed's set replaces its earlier set", () => {
     }
   }
 
+  it("on Average the Feed resends and withdraws its own set", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "average" });
+    const other = await feedOn("state", {}, m);
+    await submitFeedObservations(other.feed, set(m.slug, [10]), quiet());
+    await submitFeedObservations(feed, set(m.slug, [1]), quiet());
+    expect((await submitFeedObservations(feed, set(m.slug, [2]), quiet()))[0].status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(6);
+    expect((await submitFeedObservations(feed, empty(m.slug), quiet()))[0].status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(10);
+  });
+
   it(`${FEED_MODE_FIXTURES[0].about}: the same set in another order is unchanged and writes nothing`, async () => {
     const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
     await submitFeedObservations(feed, set(m.slug, SHUFFLE_ORIGINAL), quiet());

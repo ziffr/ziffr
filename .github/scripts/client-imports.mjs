@@ -36,6 +36,8 @@ const PURE = new Set([
   "streak",
   // Variance table (spec 0126): pure rules, no database, no Actor.
   "variance-table",
+  // The choices of how a period's value is made: type imports only.
+  "metric-choices",
   // How often a Feed runs (spec 0130): pure rules and words, no database, no Actor.
   "feed-schedule-rules",
   // The Overdue board rules (spec 0126): pure days and ordering, no database.

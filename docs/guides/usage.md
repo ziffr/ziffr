@@ -16,6 +16,8 @@ Example: Sam, an Installation Admin at Northwind, wants the Installation's total
 
 You land on the dashboard **Ziffr operations**. Ziffr installed the Starter Kit (36 Metrics and one dashboard), filled the last 30 days from the totals it had counted, and adds yesterday's every night. You need no key and no program. Until the first totals are counted, the Metrics say "No values to show yet".
 
+With Docker, the server can do this without a click: see [Set up Ziffr operations](self-hosting.md#8-set-up-ziffr-operations-optional).
+
 **Set up Workspace usage** does the same for one Workspace's own figures, for its Owners and Admins. Values and views reach back up to 30 days where they were counted. Figures that describe a state, such as the number of Metrics, start with yesterday, because they are not stored by day.
 
 Rules:
