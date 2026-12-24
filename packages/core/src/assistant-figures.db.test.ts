@@ -19,6 +19,7 @@ import { connectorsView } from "./page-data";
 import { confirmAssistantProposal } from "./assistant-proposals";
 import { auditLog } from "./audit-log";
 import { db } from "./db";
+import { DeckPdfBusy } from "./deck-pdf";
 import { sendDelivery } from "./mail";
 import { createTotal } from "./total-changes";
 import { closeTotal, openTotal, totalOpening } from "./total-opening";
@@ -151,6 +152,24 @@ describe("a Deck Mail to a new address by spoken yes", () => {
       const { data: held } = await db().from("assistant_proposals").select("id").eq("person_id", s.me).eq("state", "held").single();
       await thisWasNotMe(s.w.actor(s.me, "owner"), held!.id);
     }
+    const { data: row } = await db().from("deck_mails").select("status").eq("id", prepared.id).single();
+    expect(row!.status).toBe("declined");
+  });
+
+  it("does not wait again when stopped during a send that is then refused", async () => {
+    const s = await setup();
+    const slide = { id: "sl_1", type: "cover", metrics: [], options: {}, headline: null, hidden: false, answers: [] };
+    const { data: deck } = await db().from("decks").insert({ name: "Quarter", made: true, owner_id: s.me, workspace_id: s.w.id, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [slide] } }).select("id").single();
+    const prepared = await prepareDeckMail(s.key, { deck: deck!.id as number, format: "powerpoint", email: address() });
+    const p = await proposeDeckMail(s.key, { deckMail: prepared.id });
+    expect((await confirm(s, p.id)).state).toBe("held");
+    await due(s.me);
+    // Stopped while the file is being made, and the making is then busy: the mail is reopened by the send.
+    const file = async () => {
+      expect((await undoConfirmed(s.key, p.id)).outcome).toBe("pending");
+      throw new DeckPdfBusy("Busy.");
+    };
+    await releaseHeldProposals({ ...ASSISTANT_PROPOSAL_HANDLERS, deck_mail: deckMailHandler(file) as never });
     const { data: row } = await db().from("deck_mails").select("status").eq("id", prepared.id).single();
     expect(row!.status).toBe("declined");
   });

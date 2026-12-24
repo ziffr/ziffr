@@ -71,7 +71,11 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
       if (row.workspace_id) await sendNotSentNotice(row.person_id, row.workspace_id, kept?.w ?? "a change", why, transport);
     } else counts.sent++;
     // Read only after the row has left "confirmed": a later stop finds it done and undoes it itself.
-    if (await cancelRequested(row.id).catch(() => false)) await undoCancelled(row.id, handlers).catch(() => console.error("Assistant Proposals: one could not be taken back after its run."));
+    if (await cancelRequested(row.id).catch(() => false)) {
+      await undoCancelled(row.id, handlers).catch(() => console.error("Assistant Proposals: one could not be taken back after its run."));
+      // A run that was refused may have put back what it took: a stopped one must not be left waiting.
+      if (why) await dropLeft(row, handlers);
+    }
   }
   return counts;
 }
@@ -81,15 +85,19 @@ export type Undone = { outcome: "stopped" | "undone" | "stays" | "pending" | "no
 
 const PENDING = "It is being done right now, so it is not undone yet. Ziffr takes it back as soon as it has run; check again in a moment.";
 
-/** Drops what a stopped one left waiting elsewhere. */
-async function dropLeft(row: Row, handlers: Handlers): Promise<void> {
+const NOT_ALL = "Not everything could be taken back. Try again.";
+
+/** Drops what a stopped one left waiting elsewhere; false when that did not work. */
+async function dropLeft(row: Row, handlers: Handlers): Promise<boolean> {
   const handler = handlerOf(handlers, row.kind);
-  if (!handler?.drop) return;
+  if (!handler?.drop) return true;
   try {
     await handler.drop({ personId: row.person_id, workspaceId: row.workspace_id }, await unseal(at(row), "args", row.args));
   } catch {
     console.error("Assistant Proposals: what a stopped one left waiting could not be dropped.");
+    return false;
   }
+  return true;
 }
 
 /** Takes back one that was stopped while it was being run, now that the run is over. */
@@ -110,7 +118,7 @@ async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promi
     if (stop.error) throw new Error("It could not be stopped. Try again.");
     if (stop.data === "stopped") {
       await log("assistant_proposal.stopped");
-      await dropLeft(row, handlers);
+      if (!(await dropLeft(row, handlers))) throw new Error(NOT_ALL);
       return { outcome: "stopped", words: "Stopped. Nothing was sent." };
     }
     // Being run right now: the same statement asked the run to take it back.
@@ -210,15 +218,13 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   const ids = [...new Set([row.access_key_id, ...(keys ?? []).map((k) => k.id as number)])];
   // What that connection left waiting for a confirmation in Ziffr goes too (a Share Proposal, which only narrows access).
   const dropped = await db().from("share_proposals").update({ status: "declined", decided_at: new Date().toISOString() }).eq("proposer_id", actor.personId).in("access_key_id", ids).eq("status", "open");
-  if (dropped.error) console.error("Assistant Proposals: what waited for a confirmation could not be declined.");
   const mails = await db().from("deck_mails").update({ status: "declined", decided_at: new Date().toISOString() }).eq("sender_id", actor.personId).in("access_key_id", ids).eq("status", "open");
-  if (mails.error) console.error("Assistant Proposals: what waited for a confirmation could not be declined.");
   const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "open");
   // Those being run right now, also before they were counted as confirmed.
   const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id");
   const { data: rows, error: readError } = await db().from("assistant_proposals").select("*").eq("person_id", actor.personId).in("access_key_id", ids)
     .gt("confirmed_at", new Date(Date.now() - UNDO_FOR).toISOString()).in("state", ["held", "confirmed", "done", "failed"]);
-  if (expired.error || running.error || readError) throw new Error("Not everything could be taken back. Try again.");
+  if (dropped.error || mails.error || expired.error || running.error || readError) throw new Error(NOT_ALL);
   const waiting = new Set((running.data ?? []).map((r) => r.id as string));
   const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [] };
   for (const r of (rows ?? []) as Row[]) {
