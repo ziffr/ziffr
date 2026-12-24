@@ -132,6 +132,8 @@ export type Blueprint = {
   given: Map<string, string>;
   /** What adding a line changes of what is there already. */
   additions: Additions;
+  /** The operations set-up in the Operations Workspace: its Metrics count towards no limit. Set by the server only. */
+  uncounted?: boolean;
   /** What the person should know before they set up. */
   notes: string[];
   /** Why this cannot be set up as asked; empty when it can. */
@@ -550,7 +552,7 @@ function oneLineOf(places: Places, input: PackSetupInput): string {
  * of a Set up, `earlier` names its record and counts the Metrics it made, which the Workspace Limit has counted.
  * `guided` is the guided set-up (pack-start.ts), which only the server asks for: the people picked also submit a
  * system's numbers, and whoever provides them may be a Contact. Every other rule is the same. */
-export async function buildSetup(actor: Actor, p: InstalledForSetup, input: PackSetupInput, earlier?: { record: number; metrics: number }, guided = false): Promise<Blueprint> {
+export async function buildSetup(actor: Actor, p: InstalledForSetup, input: PackSetupInput, earlier?: { record: number; metrics: number }, guided = false, uncounted = false): Promise<Blueprint> {
   const entries = wantedEntries(p, input);
   const places = placeMaps(p.places, p.workflows);
   const existing = await getMetrics(actor.workspaceId);
@@ -595,7 +597,7 @@ export async function buildSetup(actor: Actor, p: InstalledForSetup, input: Pack
     filling.notes.push(`${named(filling, id)} submits values and approves in the same Workflow. Nobody approves their own value: the next Approver or the Metric Owner does, else the Approve step's Self-check or count applies.`);
 
   const toMake = metrics.length - (earlier?.metrics ?? 0);
-  const refusal = toMake > 0 ? await roomFor(actor, toMake) : null;
+  const refusal = toMake > 0 && !uncounted ? await roomFor(actor, toMake) : null;
   if (refusal) filling.problems.push(refusal);
   if (!metrics.length && !dashboards.length && !workflows.length && !filling.problems.length) filling.problems.push("Pick something to set up.");
   const ticked = new Set((Array.isArray(input.adding?.ticked) ? input.adding.ticked : []).map(String));

@@ -1493,3 +1493,7 @@ _Avoid_: Admin key, telemetry key, API token
 **Usage Feed**:
 The Feed, in Ziffr's own repository, that reads an Installation's Usage totals and records them as Metrics in the operator's own Workspace. It runs outside Ziffr, from the Docker clock or any cron, only when its keys are set. With `--workspace` it reads one Workspace's own figures with an Access Key that has "Read usage figures" (an Owner's or Admin's, a program's only) and records them in that Workspace, as the Workspace usage Starter Kit lays them out. **Set up Ziffr operations** and **Set up Workspace usage** on the Usage page do the same without the program: a Feed without a Feed Key, filled by the nightly job while the person who pressed still may. Ziffr operations is offered to Installation Admins only.
 _Avoid_: Telemetry, phone-home, reporting job
+
+**Operations Workspace**:
+An Installation Admin's own Workspace, named **Your Ziffr**, that **Set up Ziffr operations** (the button, or the server's set-up command) makes or takes up for the Installation's figures. It does not count towards a Workspace Allowance, and the Metrics the set-up fills there count towards no Workspace Limit, Organisation pool or price; Metrics a person adds count as usual. Only that set-up marks a Workspace as one; its name alone marks nothing.
+_Avoid_: Admin Workspace, system Workspace, free Workspace

@@ -1,22 +1,19 @@
 // "Set up Ziffr operations" for whoever holds the server, with no click (GLOSSARY: Installation, Installation Admin, Usage
 // Feed, Starter Kit): the Workspace "Your Ziffr" of a named Installation Admin gets the operations Metrics and dashboard, filled
 // at once and then nightly by the clock. Run inside the app container (usage-server-set-up-cli.ts); there is no HTTP route.
-// The set-up itself is setUpUsage, the button's own operation, so it makes the button's checks. A server command has no sign-in
+// The set-up itself is setUpOperations, the button's own operation, so it makes the button's checks and picks the same
+// Workspace. A server command has no sign-in
 // session and so no second-factor code: where ZIFFR_ADMIN_MFA requires one, the command refuses and the button is the way.
 import type { Actor } from "./actor";
 import { Refused } from "./actor";
 import { adminMfaSetting } from "./admin-second-factor-rules";
-import { managedWorkspaces } from "./automation-setup";
 import { db } from "./db";
 import { isInstallationAdmin, serverAdminAddresses } from "./installation-admins";
 import { usageRollupJob } from "./installation-usage";
-import { createWorkspace } from "./page-data";
 import { personByAddress } from "./person-by-address";
-import { personBlocked, personBlockedIn } from "./user-block";
-import { setUpUsage, usageSetUpCards } from "./usage-set-up";
-
-/** The Workspace the command makes where none is named. */
-export const OWN_WORKSPACE_NAME = "Your Ziffr";
+import { personBlocked } from "./user-block";
+import { OWN_WORKSPACE_NAME, setUpOperations, usageSetUpCards } from "./usage-set-up";
+export { OWN_WORKSPACE_NAME };
 
 /** What the command was asked to do. */
 export type UsageSetUpRequest = { admin: string; workspaceName?: string };
@@ -78,16 +75,18 @@ export async function setUpOwnZiffr(req: UsageSetUpRequest, out: UsageSetUpResul
   if (named) await ensureSignIn(personId, email, out);
   if (!(await isInstallationAdmin({ personId }))) throw new Refused("That address is not an Installation Admin. Name it in ZIFFR_INSTALLATION_ADMINS, or claim the Installation with it first.");
 
-  const found = (await managedWorkspaces(personId)).find((w) => w.role === "owner" && w.name === name);
-  const id = found?.id ?? (await createWorkspace(personId, name));
-  if (await personBlockedIn(personId, id)) throw new Refused("That person is blocked in this Organisation.");
-  out.workspace = { id, name, created: !found };
-  const actor: Actor = { personId, workspaceId: id, role: "owner" };
-
-  const before = (await usageSetUpCards(actor)).find((c) => c.kind === "operations")?.done;
-  // The first fill reads stored days, and a fresh Installation has none yet: count yesterday now, as the nightly job would.
-  if (!before) await usageRollupJob();
-  const { dashboardId } = await setUpUsage(actor, "operations");
+  let actor: Actor = { personId, workspaceId: "", role: "owner" };
+  let before = false;
+  const { dashboardId } = await setUpOperations(actor, {
+    name,
+    onWorkspace: async (w) => {
+      out.workspace = { id: w.id, name: w.name, created: w.created };
+      actor = { personId, workspaceId: w.id, role: "owner" };
+      before = w.setUp;
+      // The first fill reads stored days, and a fresh Installation has none yet: count yesterday now, as the nightly job would.
+      if (!before) await usageRollupJob();
+    },
+  });
   const after = (await usageSetUpCards(actor)).find((c) => c.kind === "operations")?.done;
   out.usage = { dashboardId, created: !before, lastFilledOn: after?.lastFilledOn ?? null };
   return actor;

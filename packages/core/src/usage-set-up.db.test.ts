@@ -8,7 +8,9 @@ import { removeMember } from "./handover";
 import { handOverMetric } from "./metric-owner";
 import { takeSnapshot } from "./snapshots";
 import { listIncludedPacks, installIncludedPack } from "./included-packs";
-import { setUpUsage, usageFillJob, usageSetUpCards } from "./usage-set-up";
+import { createOperationsWorkspace } from "./page-data";
+import { createMetric } from "./metrics";
+import { setUpOperations, setUpUsage, usageFillJob, usageSetUpCards } from "./usage-set-up";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<unknown>)[] = [];
@@ -63,6 +65,74 @@ describe("Ziffr operations with one button", () => {
     await db().from("installation_admins").delete().eq("person_id", sara);
     await usageFillJob();
     expect(await valuesOf(w.id, "workspaces")).not.toContain(next);
+  });
+});
+
+describe("Your Ziffr, the Operations Workspace", () => {
+  const counted = async (ws: string) => Number((await db().rpc("workspace_metric_count", { p_workspace: ws }).throwOnError()).data);
+  const owned = async (person: string) => (await db().from("memberships").select("workspace_id").eq("user_id", person)).data!.map((m) => String(m.workspace_id));
+  const marked = async (ws: string) => (await db().from("workspaces").select("operations_workspace").eq("id", ws).single()).data!.operations_workspace;
+  const drop = (ws: string) => cleanups.push(async () => {
+    await db().from("observations").delete().eq("workspace_id", ws);
+    await db().from("intake_log").delete().eq("workspace_id", ws);
+    await db().from("workspaces").delete().eq("id", ws);
+  });
+
+  it("is made for the admin whatever is open, takes the set-up once, and counts only what a person adds", async () => {
+    const { w, sara, actor } = await team(true);
+    const made = await setUpOperations(actor);
+    drop(made.workspaceId);
+    expect(made.workspaceId).not.toBe(w.id);
+    expect(made.dashboardId).toEqual(expect.any(Number));
+    expect(await marked(made.workspaceId)).toBe(true);
+    expect((await db().from("feeds").select("person_id").eq("workspace_id", w.id)).data).toHaveLength(0);
+
+    expect((await db().from("metrics").select("id").eq("workspace_id", made.workspaceId)).data!.length).toBeGreaterThan(0);
+    expect(await counted(made.workspaceId)).toBe(0);
+    await createMetric({ personId: sara, workspaceId: made.workspaceId, role: "owner" }, { name: "Coffee", period: "month" } as Parameters<typeof createMetric>[1]);
+    expect(await counted(made.workspaceId)).toBe(1);
+
+    // Pressed again, from the other Workspace: the same one, nothing new.
+    expect(await setUpOperations(actor)).toEqual(made);
+    expect(await owned(sara)).toHaveLength(2);
+    const card = (await usageSetUpCards(actor)).find((c) => c.kind === "operations")!;
+    expect(card).toMatchObject({ workspaceName: "Your Ziffr", elsewhere: true });
+  });
+
+  it("is not made twice for a second admin, and is made for nobody else", async () => {
+    const { actor } = await team(true);
+    const made = await setUpOperations(actor);
+    drop(made.workspaceId);
+    const other = await team(true);
+    await expect(setUpOperations(other.actor)).rejects.toThrow(/another Installation Admin/);
+    expect(await owned(other.sara)).toEqual([other.w.id]);
+    expect((await usageSetUpCards(other.actor)).find((c) => c.kind === "operations")).toMatchObject({ workspaceName: null, elsewhere: true });
+
+    const plain = await team(false);
+    await expect(setUpOperations(plain.actor)).rejects.toThrow(/Installation Admin/);
+    await expect(createOperationsWorkspace(plain.actor, "Your Ziffr")).rejects.toThrow(/Installation Admin/);
+    expect(await owned(plain.sara)).toEqual([plain.w.id]);
+  });
+
+  it("takes no room in the Organisation's Workspace Allowance", async () => {
+    const org = String((await db().from("organisations").insert({ name: "Ops test" }).select("id").single().throwOnError()).data!.id);
+    cleanups.push(async () => { await db().from("organisations").delete().eq("id", org); });
+    const w = await workspace("Northwind", { organisation: org }); cleanups.push(w.cleanup);
+    const other = await workspace("Your Ziffr", { organisation: org }); cleanups.push(other.cleanup);
+    const count = async () => Number((await db().rpc("organisation_workspace_count", { p_org: org }).throwOnError()).data);
+    expect(await count()).toBe(2);
+    await db().from("workspaces").update({ operations_workspace: true }).eq("id", other.id).throwOnError();
+    expect(await count()).toBe(1);
+  });
+
+  it("is not a Workspace that someone merely named Your Ziffr", async () => {
+    const { w, actor } = await team(true);
+    await db().from("workspaces").update({ name: "Your Ziffr" }).eq("id", w.id).throwOnError();
+    await w.metric(await w.person("member"));
+    const made = await setUpOperations(actor);
+    drop(made.workspaceId);
+    expect(made.workspaceId).not.toBe(w.id);
+    expect(await marked(w.id)).toBe(false);
   });
 });
 

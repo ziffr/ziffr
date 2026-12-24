@@ -17,7 +17,10 @@ export const CLOUD_ORGANISATION_WORKSPACE_IDS_MAX = 500;
 async function workspaceIds(organisationId: string, cap: number): Promise<{ ids: string[]; count: number }> {
   const { data, error, count } = await db().from("workspaces").select("id", { count: "exact" }).eq("organisation_id", organisationId).is("practice_for", null).neq("id", DEMO_WORKSPACE_ID).order("created_at").order("id").limit(cap);
   if (error) throw new Error("The Organisation could not be read.");
-  return { ids: (data ?? []).map((w) => w.id as string), count: count ?? (data ?? []).length };
+  // An Operations Workspace is listed like any other but not counted: it takes no place of the Workspace Allowance.
+  const free = await db().from("workspaces").select("id", { count: "exact", head: true }).eq("organisation_id", organisationId).is("practice_for", null).eq("operations_workspace", true);
+  if (free.error) throw new Error("The Organisation could not be read.");
+  return { ids: (data ?? []).map((w) => w.id as string), count: (count ?? (data ?? []).length) - (free.count ?? 0) };
 }
 
 /** One Organisation's numbers. One this Installation does not hold, or an id that is not one, says only `exists: false`. */

@@ -8,13 +8,12 @@ The program that brings the totals in, the **Usage Feed**, is a [Feed](feeds.md)
 
 ## With one button
 
-Example: Sam, an Installation Admin at Northwind, wants the Installation's totals in a Workspace.
+Example: Sam, an Installation Admin at Northwind, wants the Installation's totals as Metrics.
 
-1. Open the Workspace that should hold the numbers.
-2. Open **Workspace → Settings → Usage** (<https://app.ziffr.net/settings/usage> on the hosted service, `/settings/usage` on your own).
-3. Press **Set up Ziffr operations**. Ziffr asks for your second factor where that is switched on.
+1. Open **Workspace → Settings → Usage** (<https://app.ziffr.net/settings/usage> on the hosted service, `/settings/usage` on your own).
+2. Press **Set up Ziffr operations**. Ziffr asks for your second factor where that is switched on.
 
-You land on the dashboard **Ziffr operations**. Ziffr installed the Starter Kit (36 Metrics and one dashboard), filled the last 30 days from the totals it had counted, and adds yesterday's every night. You need no key and no program. Until the first totals are counted, the Metrics say "No values to show yet".
+Ziffr makes your own Workspace **Your Ziffr** (or takes up the one the server made), opens it and shows the dashboard **Ziffr operations**, whichever Workspace you pressed the button in. Ziffr installed the Starter Kit (36 Metrics and one dashboard), filled the last 30 days from the totals it had counted, and adds yesterday's every night. You need no key and no program. Until the first totals are counted, the Metrics say "No values to show yet".
 
 With Docker, the server can do this without a click: see [Set up Ziffr operations](self-hosting.md#8-set-up-ziffr-operations-optional).
 
@@ -22,6 +21,8 @@ With Docker, the server can do this without a click: see [Set up Ziffr operation
 
 Rules:
 
+- **Your Ziffr** does not count towards the Organisation's Workspace limit, and the operations Metrics the button makes do not count towards any Metric limit or price. Metrics you add there count as usual. Only this set-up (the button or the server command) makes such a Workspace: naming a Workspace "Your Ziffr" does not.
+- There is one set-up per Installation. If it is filling another Installation Admin's Workspace, the card says so; ask them to invite you. A set-up made earlier in another Workspace stays where it is and counts as before.
 - The Metrics are private to you until you share them. Nothing is sent to anyone.
 - The Feed (named "Ziffr operations" or "Workspace usage") takes no Feed Key.
 - The Installation's figures stay with Installation Admins. If an operations Metric passes to anyone else (you are removed, you delete your account, or you hand it over), its recorded values are deleted, with the Snapshots that show them.

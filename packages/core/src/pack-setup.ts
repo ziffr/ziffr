@@ -179,7 +179,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
       // A Derived Metric takes no values, so no Source and no Workflow.
       // One that takes values and has no Workflow of this run may join the one ticked of what was set up before.
       sources: e.formula ? [] : planned.sources ?? e.sources, fromCatalogId: e.id, workflowId: planned.workflow ? done.workflows.get(planned.workflow)! : e.formula ? null : b.additions.join,
-    });
+    }, undefined, { installationFigures: b.uncounted === true });
     // The entry's Tags were put on it by createMetric, as this person; a limit leaves words out, never the Metric.
     if (m.tagsLeftOut.length) done.tagsLeftOut.push({ metric: planned.name, tags: m.tagsLeftOut });
     if (m.otherNamesLeftOut.length || m.otherNamesHidden) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut, hidden: m.otherNamesHidden });
@@ -330,7 +330,7 @@ export type GuidedStep = {
  * `run`, checks everything, the Workspace Limit for the whole set included, makes the Workflows and the first Metrics;
  * each further one, with the `run` the last answered and the same choices, makes the next Metrics; the last makes the
  * dashboards and the ticked Shares. A step that stops ends the Set up and says what was made. */
-export async function setUpStep(actor: Actor, installId: number, input: PackSetupInput, run: SetupRun | null = null, size = SETUP_STEP_METRICS, guided: GuidedStep | null = null): Promise<PackSetupStep> {
+export async function setUpStep(actor: Actor, installId: number, input: PackSetupInput, run: SetupRun | null = null, size = SETUP_STEP_METRICS, guided: GuidedStep | null = null, uncounted = false): Promise<PackSetupStep> {
   assertSetsUp(actor);
   const p = await installedForSetup(actor, Number(installId));
   const mark = itemHash(input);
@@ -341,7 +341,8 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
   try {
-    b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null);
+    b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null, uncounted);
+    b.uncounted = uncounted;
     // Taken up first, so a step that is refused still says what was made.
     if (resumed) await takeUp(actor, b, resumed.made, done);
     if (b.problems.length) throw new Error(b.problems[0]);
@@ -387,10 +388,11 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a
  * Derived Metric after its inputs, which are made too; the Workflows (made first, so the Metrics take them) and the
  * dashboards with their Slots filled; the people of each Position written into the ordinary places, and the Shares
- * ticked, no others. Everything is checked before anything is made, the Workspace Limit included. A record keeps what
+ * ticked, no others. Everything is checked before anything is made, the Workspace Limit included (`uncounted` is the
+ * operations set-up's own, never from a browser or a program: its Metrics count towards no limit). A record keeps what
  * was made. Audited with counts, and each thing as any other. */
-export async function setUpFromPack(actor: Actor, installId: number, input: PackSetupInput): Promise<PackSetupResult> {
-  const step = await setUpStep(actor, installId, input, null, Number.POSITIVE_INFINITY);
+export async function setUpFromPack(actor: Actor, installId: number, input: PackSetupInput, uncounted = false): Promise<PackSetupResult> {
+  const step = await setUpStep(actor, installId, input, null, Number.POSITIVE_INFINITY, null, uncounted);
   if (!step.done) throw new Error("Setting up stopped on something unexpected.");
   return step.result;
 }
