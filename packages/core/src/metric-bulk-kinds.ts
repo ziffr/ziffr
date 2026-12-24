@@ -6,6 +6,7 @@ import { Refused, type Actor } from "./actor";
 import { getShares } from "./access";
 import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, REMOVED_NUMBER_CELL, restoreMetric } from "./archived-metrics";
 import { db } from "./db";
+import { PROCESS_KINDS } from "./metric-bulk-process";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
 import { tagSight } from "./tag-sight";
 import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./tags";
@@ -167,6 +168,6 @@ const restore: ChangeKind<null, Set<number>, RestoreRecord> = {
 };
 
 /** The registry: every change that can be made to many Metrics. */
-export const CHANGE_KINDS = { tags, archive, restore } as const;
+export const CHANGE_KINDS = { tags, archive, restore, ...PROCESS_KINDS } as const;
 /** One of the registry's keys. */
 export type ChangeKindName = keyof typeof CHANGE_KINDS;

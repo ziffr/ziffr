@@ -97,7 +97,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `format` | `"number"`, `"currency"`, `"percent"` | no | Default number. |
 | `decimals` | integer, 0 to 6 | no | Default 0. |
 | `period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | Default month. Quarters and years start from the workspace's year start. |
-| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"` | no | What a second value for a period does. Default overwrite. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | no | How a period's value is made from several values: reject keeps the first, overwrite and keep_both the last, add sums, average, min and max take all of them. Default overwrite. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | no | Default higher. |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | no | Default sum. |
 | `kind` | `"number"`, `"rating"` | no | Default number. rating makes a Rating (a paid feature, plan Business): its values are Steps of `scale`, never added up. It takes no unit, format, decimals or aggregation, and only the rule overwrite (default) or reject. |
@@ -480,7 +480,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `unit` | string, at most 20 characters | no | Shown next to the value, such as orders, € or $. |
 | `format` | `"number"`, `"currency"`, `"percent"` | no |  |
 | `period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | Only while the Metric has no values and no targets or projections by period: later its values would sit in the wrong periods (422). |
-| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"` | no | What a second value for a period does. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | no | How a period's value is made from several values. Recorded figures stay as they are; the next value is made the new way. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` (at most 7) | no | Its Sources, all of them: the ones left out are turned off. Not for a Derived Metric. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | no | Whether higher or lower values are better, or a range (target). |
 | `target_min` | number, -1000000000000000 to 1000000000000000 or null | no | The low end of its Target Range; null for none. A Rating (higher is better) takes the Step number to reach, one of its Scale's Steps and never -1 (Not applicable); a Rating has no target series. |

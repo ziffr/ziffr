@@ -256,7 +256,7 @@ The number a period holds for a Metric, made from the period's live Raw Records 
 _Avoid_: Result, period value
 
 **In-period Aggregation**:
-How a Metric's live Raw Records become the Period Figure, shown in the Metric form as **How a period's value is made**: Last (the newer value replaces the older), First (a second value is refused), Sum (all values are added up) or Last with every value kept. It replaces the Submission Rule, whose four settings are its special cases (overwrite and keep both become Last, add up becomes Sum, reject becomes First). With Sum and a Workflow, a period's value is a **running total**, shown **so far**, until it becomes final after its Due Date: only then is it checked, approved, published and locked; **Close the period** finishes the total of an ended period sooner. Not the Aggregation between periods (**How periods add up**).
+How a Metric's live Raw Records become the Period Figure, shown in the Metric form as **How a period's value is made**: Last (the newer value replaces the older), First (a second value is refused), Sum (all values are added up), Average (the average of all values), Min (the lowest), Max (the highest) or Last with every value kept. Average, Min and Max keep every value too, and a Rating offers only Last and First. It replaces the Submission Rule, whose four settings are its special cases (overwrite and keep both become Last, add up becomes Sum, reject becomes First). With Sum and a Workflow, a period's value is a **running total**, shown **so far**, until it becomes final after its Due Date: only then is it checked, approved, published and locked; **Close the period** finishes the total of an ended period sooner. Not the Aggregation between periods (**How periods add up**).
 _Avoid_: Submission Rule, Update mode, combine rule, Dedup rule, overwrite policy
 
 **Submission Rule** (retired):
@@ -1405,7 +1405,7 @@ The replies between asker and assignee on an action. Everyone who sees its Metri
 _Avoid_: Conversation, chat, comments
 
 **Correction**:
-A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the In-period Aggregation adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), and where it keeps all values, accepting keeps it beside the others. Only the metric owner is shown what accepting makes of the total.
+A change to an observation proposed in an action's thread, which takes effect once the metric owner accepts it. A figure proposed in a Thread replaces the value. A late value for a locked period is such a proposal too; where the In-period Aggregation adds up all values, accepting adds it to the total as it is then (its Breakdown rows per label), where it keeps all values, accepting keeps it beside the others; and under Average, Min and Max accepting counts it as one more value of the period. Only the metric owner is shown what accepting makes of the total.
 _Avoid_: Fix, edit, amendment
 
 **Undo** (of a value):

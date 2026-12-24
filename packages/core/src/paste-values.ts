@@ -3,6 +3,7 @@
 // submitValue, on the web form, through a Token they hold. Only Metrics they may see are read, so one they cannot
 // see is never named; only Metrics they submit for are recorded. "Record as history" makes a paste an Import, only
 // for its Metric Owner or an Owner or Admin who submits for it, and only for past periods without a value.
+import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { Forbidden, type Actor } from "./actor";
 import { condensedRefusal, condensedSpans } from "./condensed-values";
 import { visibleMetricIds } from "./access";
@@ -362,11 +363,14 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
         Object.assign(row, history ? { outcome: "history", detail: "Will be recorded as history: imported, without the Unusual Value check." } : { outcome: "recorded", detail: "Will be recorded." });
       } else {
         row.before = fv(there);
-        switch (m.submission_rule) {
+        switch (choiceOf(m)) {
           case "reject":
             byPlace.set(v.place, { ...row, outcome: "duplicate", detail: `${row.periodLabel} already has ${fv(there)}, and the Metric's rule rejects a second value.` });
             continue;
           case "overwrite": Object.assign(row, { outcome: "replaces", detail: `Replaces ${fv(there)}.` }); break;
+          // Another value of an Average, Min or Max counts with the others; an average's new figure is not worked out here.
+          case "average": case "min": case "max": if (m.in_period_aggregation !== "average") after = m.in_period_aggregation === "min" ? Math.min(there, v.value!) : Math.max(there, v.value!);
+            Object.assign(row, { outcome: "replaces", detail: `Counts towards ${FIGURE_WORDS[choiceOf(m)]} (now ${fv(there)}).` }); break;
           case "add": after = Math.round((there + v.value!) * 1e6) / 1e6; Object.assign(row, { outcome: "adds_up", detail: `Adds up: ${fv(there)} + ${fv(v.value!)} = ${fv(after)}.` }); break;
           default: Object.assign(row, { outcome: "kept_beside", detail: `Kept beside ${fv(there)}.` });
         }

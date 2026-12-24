@@ -26,3 +26,10 @@ export async function releaseRunningTotals(metricIds: number[], period?: string)
   const { error } = await write;
   if (error) throw new Error("The running totals could not be released.", { cause: error });
 }
+
+/** Whether releaseRunningTotals would publish something of this Metric. Internal to the core, like it. */
+export async function hasRunningTotals(metricId: number): Promise<boolean> {
+  const { count, error } = await db().from("period_states").select("metric_id", { count: "exact", head: true }).eq("metric_id", metricId).eq("so_far", true).eq("state", "submitted");
+  if (error) throw new Error("The running totals could not be read.");
+  return Boolean(count);
+}

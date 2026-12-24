@@ -13,7 +13,7 @@ export type Polarity = "higher" | "lower" | "target";
 /** Where values may arrive from. */
 export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams" | "whatsapp";
 /** What a second value for the same period does. */
-export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both";
+export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
 /** Which side of the number a unit stands on. */
 export type UnitPosition = "before" | "after";
 /** How a Metric's Attainment is computed. */
