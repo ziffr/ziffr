@@ -31,6 +31,8 @@ import { inUse, isArchived } from "@ziffr/core/metric-row";
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { cn } from "@/lib/utils";
 import { MetricExportBar, MetricTick, SelectAllMetrics } from "@/components/metric-export-bar";
+import { MetricChanges } from "@/components/metric-changes";
+import { METRIC_BULK_MAX } from "@ziffr/core/metric-bulk";
 import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
 import { SPREADSHEET_METRICS, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { QuickLookButton } from "@/components/metric-quick-look";
@@ -401,9 +403,10 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           </Table>
         </div>
         {/* The demo does not offer the download (spec 0056). */}
-        {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} />}
+        {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} change={actor.role === "guest" ? null : { max: METRIC_BULK_MAX, archived: showArchived }} />}
         </>
       )}
+      {!demo && actor.role !== "guest" && <MetricChanges />}
       {hiddenMetrics.length > 0 && (
         // Closed until opened; each row opens the Metric's page, where the switch is turned off again.
         <details id="hidden-metrics" open={showHidden} className="stock rounded-[var(--radius-card)] scroll-mt-20">

@@ -35,7 +35,7 @@ The panel also shows the newest [Value Note](#value-notes), **How it is defined*
 ### Download values
 
 1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric the list shows.
-2. In the bar at the foot of the screen, press **Download values**.
+2. In the bar at the foot of the screen, press **Download values**. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
 
 You get one CSV file with every value of those Metrics, one row per value, oldest first for each Metric.
 
@@ -51,6 +51,17 @@ The bar also has **Use in a spreadsheet**, **Ask for a note…** (see [Asking fo
 - Where a Metric keeps both values of a period, both are rows. A corrected value shows only the corrected number. A Derived Metric has no values of its own and adds no rows.
 
 The History tab of a Metric has its own **Download values**. Each download is written in the [Audit Log](26-members-and-access.md#audit-log) as a count, never names or numbers. The demo does not offer downloads; programs read values through the API.
+
+### Change many Metrics at once
+
+Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
+
+- **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
+- **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
+
+**What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
+
+Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving and restoring.
 
 ### Use in a spreadsheet
 
