@@ -50,7 +50,7 @@ function bundled(id: unknown): Bundled {
 }
 
 /** What one of Ziffr's own Packs brings, by kind: how many and the first names. Taken from the Pack file only. */
-export type IncludedBrings = { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "recipe"; count: number; names: string[] };
+export type IncludedBrings = { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "look" | "recipe"; count: number; names: string[] };
 
 /** One of Ziffr's own Packs as the Packs page lists it. */
 export type IncludedPackListing = {
@@ -79,6 +79,7 @@ export function bringsOf(pack: Pack, names = 5): IncludedBrings[] {
     ...of("view", c.views?.map((v) => v.design)),
     ...of("recipe", c.analyses?.map((a) => ({ name: a.recipe.name }))),
     ...of("theme", c.themes?.map((t) => t.theme)),
+    ...of("look", c.looks),
   ];
 }
 

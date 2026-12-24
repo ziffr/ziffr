@@ -8,7 +8,7 @@ import type { PackPreview, PackPreviewItem } from "@ziffr/core/packs";
 
 const ADDED: Record<PackPreviewItem["kind"], [one: string, many: string]> = {
   metric: ["Metric Catalog entry", "Metric Catalog entries"], dashboard: ["Dashboard Template", "Dashboard Templates"], deck: ["Deck Template", "Deck Templates"],
-  widget: ["Widget Template", "Widget Templates"], workflow: ["Workflow Template", "Workflow Templates"], view: ["View Design", "View Designs"], theme: ["Theme", "Themes"],
+  widget: ["Widget Template", "Widget Templates"], workflow: ["Workflow Template", "Workflow Templates"], view: ["View Design", "View Designs"], theme: ["Theme", "Themes"], look: ["App Look", "App Looks"],
 };
 
 /** What a Pack added, in words, and where to find it. */

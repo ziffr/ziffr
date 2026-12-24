@@ -36,7 +36,7 @@ const made: PackExportTry = {
   drawing: { sample: { pack: "northwind/sales", metrics: [] }, dashboard: { name: "Sales board", slots: [], body: { widgets: [] } }, deck: null },
   assistantTexts: [],
 };
-const options = { metrics: [{ id: 1, name: "Sales", detail: "by week" }], catalog: [], dashboards: [], decks: [], workflows: [], designs: [], themes: [] };
+const options = { metrics: [{ id: 1, name: "Sales", detail: "by week" }], catalog: [], dashboards: [], decks: [], workflows: [], designs: [], themes: [], looks: [] };
 
 let host: HTMLElement; let root: Root;
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });

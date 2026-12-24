@@ -1,5 +1,5 @@
 // What's in a Pack Draft (spec 0073, ticket 3; GLOSSARY: Pack Draft, Pack): the first step of making a Pack. A person
-// picks dashboards, decks, Workflows, widgets, Themes and Metrics of their Workspace, each is copied into the draft as the Pack
+// picks dashboards, decks, Workflows, widgets, Themes, saved App Looks and Metrics of their Workspace, each is copied into the draft as the Pack
 // file writes it (no team template is saved on the way), the Metrics they need come along, and one item can be taken
 // again from where it came. Every function takes the Actor first.
 // Visibility: what is offered and what is copied needs the sight Export as Pack asks for. A dashboard: one the person
@@ -31,7 +31,7 @@ export const PACK_DRAFT_SUMMARY = "A Starter Kit made with Ziffr.";
  * account: a person without a name is called by their sign-in address, and the author is listed for everyone. */
 export const PACK_DRAFT_NO_AUTHOR = "Unnamed";
 /** The kinds of thing step 1 picks. */
-export const PACK_DRAFT_KINDS = ["dashboards", "decks", "workflows", "widgets", "savedWidgets", "themes", "metrics"] as const;
+export const PACK_DRAFT_KINDS = ["dashboards", "decks", "workflows", "widgets", "savedWidgets", "themes", "looks", "metrics"] as const;
 /** One of the kinds of thing step 1 picks. */
 export type PackDraftKind = (typeof PACK_DRAFT_KINDS)[number];
 /** What the person picked, by kind, as ids of their Workspace's things. */
@@ -59,6 +59,7 @@ const KIND = {
   widgets: { source: "widget", list: "widgets", field: "template", one: "Widget", may: "A Starter Kit takes a widget from a dashboard you may change, when you see every Metric on the widget." },
   savedWidgets: { source: "saved-widget", list: "widgets", field: "template", one: "Widget Template", may: "A Starter Kit takes a Widget Template your team saved, when you see every Metric it was made with." },
   themes: { source: "theme", list: "themes", field: "theme", one: "Theme", may: "It is not a Theme of this Workspace." },
+  looks: { source: "look", list: "looks", field: "look", one: "App Look", may: "It is not a saved App Look of this Workspace." },
   metrics: { source: "metric", list: "metrics", field: "metric", one: "Metric", may: "You do not see it." },
 } as const;
 
@@ -73,14 +74,15 @@ const byName = (a: PackDraftOption, b: PackDraftOption) => a.name.localeCompare(
 export async function packDraftOptions(actor: Actor): Promise<PackDraftOptions> {
   assertMayHaveDrafts(actor);
   const ws = actor.workspaceId;
-  const [seen, dashboards, decks, workflows, themes] = await Promise.all([
+  const [seen, dashboards, decks, workflows, themes, looks] = await Promise.all([
     seenMetrics(actor),
     visibleDashboards(ws, actor.personId),
     db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId),
     db().from("workflows").select("id, name").eq("workspace_id", ws),
     db().from("themes").select("id, name").eq("workspace_id", ws),
+    db().from("app_looks").select("num, name").eq("workspace_id", ws).order("name"),
   ]);
-  for (const r of [decks, workflows, themes]) if (r.error) throw r.error;
+  for (const r of [decks, workflows, themes, looks]) if (r.error) throw r.error;
   const editable = dashboards.filter((d) => (d.role === "owner" || d.role === "editor") && (d as { kind?: string }).kind !== "story");
   const widgets = editable.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title").order("id").eq("workspace_id", ws).in("dashboard_id", editable.map((d) => d.id)) : { data: [], error: null };
   if (widgets.error) throw widgets.error;
@@ -94,6 +96,7 @@ export async function packDraftOptions(actor: Actor): Promise<PackDraftOptions> 
     widgets: (await draftWidgetOptions(actor, editable.map((d) => ({ id: d.id, name: String(d.name) })), widgets.data ?? [], seen)).sort(byName),
     savedWidgets: named(await savedWidgetTemplates(actor, seen)),
     themes: named(themes.data),
+    looks: (looks.data ?? []).map((r) => ({ id: Number(r.num), name: String(r.name), detail: "" })),
     metrics: [...seen.values()].map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })).sort(byName),
   };
 }
@@ -230,7 +233,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
 
   const others = doc ? allEntries(doc).filter((x) => x.key !== without) : [];
   const made = await gatherPack(actor, { ...head, ...(head.logo ? { logo: { data: head.logo } } : { logo: undefined }) }, {
-    metrics: [...metricIds], themes: wanted("themes"),
+    metrics: [...metricIds], themes: wanted("themes"), looks: wanted("looks"),
     dashboards: templates.filter((t) => t.kind === "dashboard").map((t) => t.id),
     decks: templates.filter((t) => t.kind === "deck").map((t) => t.id),
     workflows: templates.filter((t) => t.kind === "workflow").map((t) => t.id),
@@ -255,7 +258,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   }
   const contents = made.pack.contents as Doc["contents"];
   const offered: PackDraftOffered = Object.fromEntries(Object.entries(sources).flatMap(([key, from]) => (offeredBy.get(String(from))?.length ? [[key, offeredBy.get(String(from))!]] : [])));
-  const nameOf = (k: PackDraftKind, e: Entry) => String((e[KIND[k].field] as { name?: unknown }).name ?? e.key);
+  const nameOf = (k: PackDraftKind, e: Entry) => String((k === "looks" ? e : (e[KIND[k].field] as { name?: unknown })).name ?? e.key);
   // A widget without a title is named by its Metric, so the list of what went in says which names are widgets.
   const said = (k: PackDraftKind, e: Entry) => (KIND[k].list === "widgets" ? `${nameOf(k, e)} (widget)` : nameOf(k, e));
   const added: string[] = [];
@@ -326,7 +329,7 @@ export async function packDraftItems(actor: Actor, draftId: string): Promise<{ i
   const doc = parsed(draft);
   const from = new Map([...heldIn(doc, draft.takenFrom)].map(([source, key]) => [key, source]));
   const items = Object.entries(doc.contents).flatMap(([kind, entries]) => (entries ?? []).map((e) => {
-    const body = (e.metric ?? e.template ?? e.theme ?? e.design ?? e.recipe) as { name?: unknown } | undefined;
+    const body = (e.metric ?? e.template ?? e.theme ?? e.design ?? e.recipe ?? (kind === "looks" ? e : undefined)) as { name?: unknown } | undefined;
     const detail = kind === "widgets" ? viewName(e, doc.contents.views) : null;
     return { key: e.key, kind, name: String(body?.name ?? e.key), detail, from: from.get(e.key) ?? null };
   }));

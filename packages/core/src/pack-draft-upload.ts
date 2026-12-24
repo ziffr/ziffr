@@ -39,6 +39,7 @@ const ITEMS = [
   ["views", "View Design", "design"],
   ["analyses", "Analysis Recipe", "recipe"],
   ["themes", "Theme", "theme"],
+  ["looks", "App Look", null],
 ] as const;
 
 /** What stands beside an item's description, in a person's words. */

@@ -17,7 +17,7 @@ import type { Problem } from "@ziffr/core/json-check";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme" };
+const KIND: Record<UpdateItem["kind"], string> = { metric: "Metric Catalog entry", dashboard: "Dashboard Template", widget: "Widget Template", deck: "Deck Template", workflow: "Workflow Template", view: "View Design", theme: "Theme", look: "App Look" };
 const OUTCOME: Record<UpdateItem["outcome"], string> = {
   add: "Added", replace: "Replaced by the new version", offer: "Changed here: kept, the new version is offered beside it",
   delete: "Removed", unmark: "Kept, no longer from the Starter Kit", skip: "Removed here: not added again", none: "Stays as it is",

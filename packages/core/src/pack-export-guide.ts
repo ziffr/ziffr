@@ -101,6 +101,13 @@ async function installsOfPicked(actor: Actor, choice: ExportChoice): Promise<Set
     marked("team_templates", [...idsOf(choice, "dashboards"), ...idsOf(choice, "decks"), ...idsOf(choice, "workflows")]),
     marked("view_designs", idsOf(choice, "designs")),
     marked("themes", idsOf(choice, "themes")),
+    // Looks are picked by their number, not their uuid.
+    (async () => {
+      const nums = idsOf(choice, "looks");
+      if (!nums.length) return;
+      const { data } = await db().from("app_looks").select("pack_install_id").eq("workspace_id", actor.workspaceId).in("num", nums).not("pack_install_id", "is", null);
+      for (const r of data ?? []) found.add(Number(r.pack_install_id));
+    })(),
   ]);
   return found;
 }

@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { addAppLook, appLookOffers, applyAppLook, deleteAppLook, renameAppLook } from "./app-look-choice";
 import { db } from "./db";
+import { createPackDraftFromWorkspace, packDraftItems } from "./pack-draft-items";
+import { exportOptions, exportPack } from "./pack-export";
 import { installPackReport, listInstalledPacks, readPackFile } from "./packs";
 import { readPackUpdate, readUninstall, uninstallPack, updatePackFile } from "./pack-updates";
 import { workspace } from "./test/db-fixtures";
@@ -97,5 +99,26 @@ describe("App Looks in a Pack", () => {
     expect(await names(actor)).toEqual(["Ours", "Slate"]);
     const rows = await db().from("app_looks").select("pack_install_id, pack_key").eq("workspace_id", w.id);
     expect(rows.data?.every((r) => r.pack_install_id === null && r.pack_key === null)).toBe(true);
+  });
+});
+
+describe("making a Starter Kit with saved App Looks", () => {
+  afterEach(() => { delete process.env.ZIFFR_PACK_DRAFTS; });
+  it("takes the picked looks of this Workspace into the file and into a Pack Draft", async () => {
+    process.env.ZIFFR_PACK_DRAFTS = "1";
+    process.env.ZIFFR_SECRETS_KEY ||= Buffer.alloc(32, 73).toString("base64");
+    const { actor } = await setUp();
+    const other = await setUp();
+    await addAppLook(actor, "Harbour", look("#0B5563"));
+    await addAppLook(actor, "Slate", look("#334155"));
+    await addAppLook(other.actor, "Theirs", look("#111111"));
+    const picked = (await exportOptions(actor)).looks;
+    expect(picked.map((l) => l.name)).toEqual(["Harbour", "Slate"]);
+    const theirs = (await exportOptions(other.actor)).looks[0].id;
+    const made = await exportPack(actor, { id: "sam/looks", name: "Looks", version: "1.0.0", summary: "Looks.", author: "Sam", license: "CC-BY-4.0" }, { looks: [picked[0].id, theirs] });
+    const pack = JSON.parse(made.text) as { format: string; ziffr: string; contents: { looks: { name: string }[] } };
+    expect([pack.format, pack.ziffr, pack.contents.looks.map((l) => l.name)]).toEqual(["ziffr.pack/6", ">=0.47", ["Harbour"]]);
+    const draft = await createPackDraftFromWorkspace(actor, { name: "Looks", pick: { looks: [picked[0].id, picked[1].id] } });
+    expect((await packDraftItems(actor, draft.id)).items.map((i) => [i.kind, i.name])).toEqual([["looks", "Harbour"], ["looks", "Slate"]]);
   });
 });

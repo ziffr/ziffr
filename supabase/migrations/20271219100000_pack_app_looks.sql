@@ -3,6 +3,9 @@
 -- it: `pack_from` is its name in the Starter Kit, `pack_as` the name it was saved under, `pack_hash` what was installed.
 -- The install, update and uninstall steps gain their look part by wrapping the existing functions, so each stays one
 -- transaction and nothing that calls the existing ones changes. All three run for the service role only.
+-- A number for each look, so a Starter Kit is made from picks by number like every other thing (export, Pack Draft).
+alter table app_looks add column num bigint generated always as identity;
+
 alter table app_looks add column pack_install_id bigint references pack_installs (id) on delete set null,
   add column pack_key text check (length(pack_key) <= 100),
   add column pack_hash text check (length(pack_hash) <= 100),
