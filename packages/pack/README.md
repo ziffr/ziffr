@@ -48,6 +48,8 @@ if (!res.ok) for (const p of res.problems) console.log(p.line, p.path, p.message
 
 Each format has its own check and JSON Schema as well: `checkMetricFile`, `checkDashboardTemplateFile`, `checkWidgetTemplateFile`, `checkDeckTemplateFile`, `checkWorkflowTemplateFile`, `checkThemeFile`, `checkViewDesign`, `checkAnalysisRecipe`, and `PACK_SCHEMA`, `PACK_2_SCHEMA`, `PACK_3_SCHEMA`, `PACK_4_SCHEMA`, `PACK_5_SCHEMA`, `WIDGET_TEMPLATE_SCHEMA`, `METRIC_FILE_SCHEMA` and the others.
 
+`parseSetupFile` from `@ziffr/pack/setup-file` (with `SETUP_SCHEMA`) reads a Set-up File, `ziffr.setup/1`: a whole Workspace set-up in one file, of which a Starter Kit is one part.
+
 `checkDeckDescription` (with `DECK_DESCRIPTION_SCHEMA`) checks a deck description, `ziffr.deck/1`: what a deck that Ziffr makes stores of itself. It takes a value already read from JSON, not a file's text, and answers with a copy of it; use that copy.
 
 ## Writing one

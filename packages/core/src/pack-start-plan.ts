@@ -16,7 +16,12 @@ import type { Period, ShareRole } from "./types";
 /** Someone already in the Workspace who may be picked. */
 export type StartPickable = { id: string; name: string; kind: PersonKind };
 /** Who is here, as the plan reads it. `byEmail` (lower case address to id) is the server's, for typed addresses. */
-export type StartContext = { me: { id: string; name: string }; people: StartPickable[]; byEmail?: ReadonlyMap<string, string> };
+export type StartContext = {
+  me: { id: string; name: string }; people: StartPickable[]; byEmail?: ReadonlyMap<string, string>;
+  /** For a caller that may not learn what the Workspace holds about an address (`check_setup`): someone matched by
+   * address keeps the typed name, and a refusal does not say what kind of person they are. */
+  asTyped?: boolean;
+};
 
 /** A person the plan puts somewhere. `ref` names them within the plan; `id` is null for someone not here yet. */
 export type PlanPerson = { ref: string; id: string | null; name: string; kind: PersonKind | "me" | "new"; /** The address typed for them, if one was. */ email: string | null };
@@ -118,7 +123,11 @@ function personOf(p: Planning, choice: StartPerson | undefined): PlanPerson | nu
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return problem(`That email address does not look right${name ? ` for ${[...name].slice(0, NAME_MAX).join("")}` : ""}.`);
   // A person is found by email first: someone who is here is used as they are.
   const id = p.ctx.byEmail?.get(email);
-  if (id !== undefined) return here(id, email) ?? problem("Pick someone who is in this Workspace.");
+  if (id !== undefined) {
+    const found = here(id, email);
+    if (found && p.ctx.asTyped && name) found.name = name;
+    return found ?? problem("Pick someone who is in this Workspace.");
+  }
   const typed = p.people.get(`new:${email}`);
   if (typed) return typed;
   if (!name) return problem(`Give ${email} a name.`);
@@ -162,7 +171,8 @@ function holderOf(p: Planning, position: Asked, choice: StartPerson | undefined,
   }
   const refused = meant.kind === "me" || meant.kind === "new" ? null : whyNot(meant.kind, places);
   if (refused) {
-    p.plan.problems.push(`${meant.name} cannot be ${position.name}. ${refused}`);
+    const why = p.ctx.asTyped && choice?.who === "new" ? "" : ` ${refused}`;
+    p.plan.problems.push(`${meant.name} cannot be ${position.name}.${why}`);
     return null;
   }
   if (places.has("submit") || places.has("standIn")) provider(p, meant);

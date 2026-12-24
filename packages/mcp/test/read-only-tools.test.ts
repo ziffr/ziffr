@@ -10,6 +10,7 @@ import { createServer } from "../src/server.js";
 // get_deck_file only reads too: the file is written down in the Audit Log as an export.
 // delete_metric only answers what deleting would remove (the person deletes in Ziffr); run_analysis saves nothing.
 const PINNED: string[] = [
+  "check_setup",
   "delete_metric",
   "find", "get_away",
   "get_dashboard",

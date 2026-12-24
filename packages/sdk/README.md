@@ -61,6 +61,7 @@ A key sees exactly what the person who made it sees, no more. A Metric it may no
 | `away.get()`, `away.set(start, end)`, `away.clear()` | `GET`, `POST`, `DELETE /api/v1/away`: the key's creator's own Away dates; scopes `actions:read` and `away:write` |
 | `hierarchies()`, `hierarchyItem(itemId, { number, period })` | `GET /api/v1/hierarchies`, `GET /api/v1/hierarchies/items/{itemId}` |
 | `workspace()` | `GET /api/v1/workspace`: the month the fiscal year starts in, where quarters and years begin, the Number Style, the time zone, the hour Workflows ask at, the week start and how the key's creator can be reached |
+| `setups.check(file)` | `POST /api/v1/setups/check`: checks a Set-up File (`ziffr.setup/1`) and changes nothing; an Owner or Admin with `metrics:read` |
 | `schedule({ from, to, person_id })` | `GET /api/v1/schedule`: what the key's creator has to do, overdue first, then by day; an Owner or Admin may name a teammate |
 | `people.list(options)`, `people.all()` | `GET /api/v1/people` |
 | `groups.list(options)`, `groups.all()` | `GET /api/v1/groups` |
