@@ -97,7 +97,8 @@ type Confirmed = { lines: string[]; change: string; switchedAt: string | null };
 
 /** What a confirmation asked for this input has to say now. */
 async function confirmedNow(as: Actor, input: WorkspaceSettingsChange): Promise<Confirmed> {
-  const { confirm_token: _token, ...change } = input;
+  const change = { ...input };
+  delete change.confirm_token;
   const [lines, row] = await Promise.all([wouldBeSent(as), db().from("workspaces").select("hold_switched_at").eq("id", as.workspaceId).single()]);
   if (row.error) throw new Error("When the hold was switched could not be read.");
   return { lines, change: createHash("sha256").update(canonical(change)).digest("base64url"), switchedAt: (row.data.hold_switched_at as string | null) ?? null };

@@ -1999,7 +1999,7 @@ Changes what the Workspace settings screens change, as the key's creator, who mu
 | `app_look` | object or null | no | The Workspace's App Look, whole; null takes it away. |
 | `stage` | string, at most 200 characters or null | no | build, test, live or null. Owner only. |
 | `holds_what_goes_out` | boolean | no | Owner only. Turning it off takes two calls: see `confirm_token`. |
-| `confirm_token` | string, at most 200 characters | no | To stop holding what goes out. The first call, without it, changes nothing and answers 422 with `error.would_be_sent` (lines saying what is sent again) and `error.confirm_token`; send the same change again with that token within 10 minutes. It no longer fits when the list has changed. |
+| `confirm_token` | string, at most 200 characters | no | To stop holding what goes out. The first call, without it, changes nothing and answers 422 with `error.would_be_sent` (lines saying what is sent again) and `error.confirm_token`; send the same change again with that token within 10 minutes. It fits only the same change, and no longer once the list has changed or the hold was switched. |
 | `testers` | array of string, at most 100 characters (at most 100) | no | Person ids from GET /people who still receive what is held. Owner only; replaces the list. |
 | `profile` | object | no | The Workspace Profile; a field left out keeps its value, null clears it. |
 | `profile.industry` | string, at most 200 characters or null | no |  |
