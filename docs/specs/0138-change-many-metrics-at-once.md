@@ -1,6 +1,6 @@
 # 0138: Change many Metrics at once
 
-**Status:** draft. Mock-up shown to the owner. Tickets are made once the spec is accepted.
+**Status:** accepted 2026-12-24. Tracking issue: #3694.
 
 ## Why
 
