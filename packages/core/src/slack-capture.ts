@@ -20,6 +20,7 @@ import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
+import { roundupBlocks } from "./slack-roundup-blocks";
 import { claimKeptMessage, discardKeptMessage, listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
 import { callSlack } from "./slack-api";
@@ -62,7 +63,7 @@ async function post(bot: SlackBot, channel: string, user: string, reply: Capture
     const sent = await callSlack("chat.postMessage", {
       channel, ...(await slackIdentityOf(bot.workspaceId, bot.scopes)),
       text: slackEscape(reply.text).slice(0, 3000),
-      blocks: [words(reply.text), ...(elements.length ? [{ type: "actions", block_id: "ziffr", elements }] : [])],
+      blocks: [...(reply.rich?.kind === "roundup" ? roundupBlocks(reply.rich.roundup, reply.rich.language, reply.rich.site) : [words(reply.text)]), ...(elements.length ? [{ type: "actions", block_id: "ziffr", elements }] : [])],
       unfurl_links: false, unfurl_media: false,
     }, bot.token);
     return typeof sent.ts === "string" && /^\d{1,12}\.\d{1,9}$/.test(sent.ts) ? sent.ts : null;
