@@ -45,6 +45,8 @@ export type PromotionPreview = {
   parts: PreviewPart[];
   /** Same kind and name, not paired yet. A person confirms one (confirmPair); Ziffr never pairs on its own. */
   proposedPairs: { kind: PromotionKind; sourceId: string; targetId: string; name: string }[];
+  /** Parts of the target that are paired with none, to pick another pair from. */
+  unpaired: { kind: PromotionKind; targetId: string; name: string }[];
   /** Promoted before, now gone or archived in the source. Nothing is ticked. */
   noLongerInSource: { kind: PromotionKind; targetId: string; name: string }[];
   /** Parts the person may not see, on each side. */
@@ -86,7 +88,7 @@ async function offerWarnings(ends: Ends, parts: Part[], names: ReadonlyMap<strin
 const CHANNELS = { slack: ["slack_installations", "Slack"], teams: ["teams_connections", "Teams"], whatsapp: ["whatsapp_connections", "WhatsApp"] } as const;
 
 /** Sources of a Metric that stay off in the target, which lacks the Connection or Feed. */
-async function sourceWarnings(ends: Ends): Promise<(part: Part, existing: Part | undefined) => string[]> {
+async function sourceWarnings(ends: Ends): Promise<{ warn: (part: Part, existing: Part | undefined) => string[]; reachable: (part: Part, existing: Part) => Part }> {
   const connected = new Set<string>();
   for (const [source, [table]] of Object.entries(CHANNELS)) {
     const found = await db().from(table).select("workspace_id").eq("workspace_id", ends.target.workspaceId).throwOnError();
@@ -97,11 +99,19 @@ async function sourceWarnings(ends: Ends): Promise<(part: Part, existing: Part |
     ? (await db().from("tokens").select("metric_id").eq("workspace_id", ends.source.workspaceId).in("submitter_id", feeds.map((f) => f.person_id)).throwOnError()).data ?? []
     : [];
   const fed = new Set(tokens.map((t) => String(t.metric_id)));
-  return (part, existing) => {
+  // A channel the target cannot have is no difference: it is said as a warning, not shown as "Changed" for ever.
+  const reachable = (part: Part, existing: Part): Part => {
+    const wanted = part.fields.sources as string[] | undefined;
+    const had = (existing.fields.sources as string[] | undefined) ?? [];
+    if (!wanted) return part;
+    return { ...part, fields: { ...part.fields, sources: wanted.filter((s) => !(s in CHANNELS) || connected.has(s) || had.includes(s)) } };
+  };
+  const warn = (part: Part, existing: Part | undefined): string[] => {
     if (part.kind !== "metric") return [];
     const off = (part.metric?.sources ?? []).flatMap((s) => (s in CHANNELS && !connected.has(s) ? [`${CHANNELS[s as keyof typeof CHANNELS][1]} stays off: this Workspace has no such Connection.`] : []));
     return fed.has(part.id) && !existing ? [...off, "A Feed sends its values in the source. This Workspace needs a Feed of its own."] : off;
   };
+  return { warn, reachable };
 }
 
 /** The selected references and everything they need, with who needs what. */
@@ -176,16 +186,18 @@ export async function comparison(actor: Actor, input: { targetWorkspaceId: strin
     const needs = [...part.needs].flatMap((r) => { const n = source.parts.get(r); return n?.seen ? [{ kind: n.kind, id: n.id }] : []; });
     const shown: PreviewPart = {
       kind: part.kind, sourceId: part.id, targetId: existing?.id ?? null, name: part.name, status: "new", changes: [], needs,
-      selected: selected.has(ref), requiredBy: [...(requiredBy.get(ref) ?? [])], breaking: [], refusals: [], warnings: [...offers(part), ...channels(part, existing)],
+      selected: selected.has(ref), requiredBy: [...(requiredBy.get(ref) ?? [])], breaking: [], refusals: [], warnings: [...offers(part), ...channels.warn(part, existing)],
     };
     if (covers(source, part) || (existing && covers(target, existing))) {
       shown.status = "refused";
       shown.warnings = [];
       shown.refusals = ["It refers to something you may not see, so it is not compared or changed."];
     } else if (existing) {
-      const result = compare(part, existing, bases.last.get(baseKey(ref)), bases.hash, names);
+      const result = compare(channels.reachable(part, existing), existing, bases.last.get(baseKey(ref)), bases.hash, names);
       shown.status = result.status;
       shown.changes = result.changes;
+      // Nothing to carry over, so nothing to warn about.
+      if (result.status === "same") shown.warnings = [];
       differs.set(ref, result.keys.map((key, i) => ({ key, defaultTake: result.changes[i].defaultTake })));
       if (result.changes.length && existing.locked) shown.refusals = [existing.locked];
       if (part.kind === "metric") {
@@ -215,6 +227,7 @@ export async function comparison(actor: Actor, input: { targetWorkspaceId: strin
     source: { id: ends.source.workspaceId, name: ends.names.source },
     target: { id: ends.target.workspaceId, name: ends.names.target },
     parts, proposedPairs, noLongerInSource, settings,
+    unpaired: free.map((t) => ({ kind: t.kind, targetId: t.id, name: t.name })),
     hidden: { source: hidden(source), target: hidden(target) },
     token: fingerprint(source, target, bases, [settings, parts.map((p) => [p.breaking, p.refusals, p.warnings, p.takingSource])]),
   };

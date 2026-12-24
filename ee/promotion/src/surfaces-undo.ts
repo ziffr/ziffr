@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { can, Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertSharedMayShow } from "@ziffr/core/derived-offered";
+import { ConfirmNeeded } from "./confirm";
 import { assertRevealConfirmed, RevealNeedsConfirm } from "@ziffr/core/reveal-consent";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { allDeckMetricIds } from "@ziffr/core/visibility";
@@ -96,7 +97,7 @@ async function mayShowAgain(actor: Actor, type: "dashboard" | "deck", id: number
     await assertRevealConfirmed(actor, { type, id }, added, confirmReveal || undefined);
     await assertSharedMayShow(actor.workspaceId, { type, id }, added);
   } catch (e) {
-    if (e instanceof RevealNeedsConfirm) throw new Refused("Undo would show more people Metrics on a Dashboard or Deck again: confirm that they will see them.");
+    if (e instanceof RevealNeedsConfirm) throw new ConfirmNeeded("Undo would show more people Metrics on a Dashboard or Deck again: confirm that they will see them.", "reveal");
     if (e instanceof Forbidden || e instanceof Refused) return false;
     throw e;
   }

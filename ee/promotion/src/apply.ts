@@ -33,6 +33,7 @@ import { paced } from "./access";
 import { assertRanges, RANGE_FIELDS } from "./breaking";
 import { byId, idKey, type Part } from "./definitions";
 import { hierarchyOps } from "./hierarchies";
+import { ConfirmNeeded } from "./confirm";
 import type { PartRef, PromotionKind } from "./kinds";
 import { comparison, recordPromoted, type Comparison, type PreviewPart } from "./preview";
 import { canonical, REF } from "./refs";
@@ -373,7 +374,7 @@ async function metricOps(plan: Plan): Promise<void> {
       const changesList = w.take.has("total_parts") || w.take.has("total_targets");
       if (changesList && raw!.total_opened_at) {
         if (raw!.owner_id !== plan.actor.personId) throw new Refused(`${w.shown.name} is open to people who do not see every Metric it adds up, so only its owner changes what it adds up.`);
-        if (!plan.confirmedOpen.has(w.ref)) throw new Refused(`${w.shown.name} is open: confirm that people who do not see every part will see the change.`);
+        if (!plan.confirmedOpen.has(w.ref)) throw new ConfirmNeeded(`${w.shown.name} is open: confirm that people who do not see every part will see the change.`, "open", { kind: w.shown.kind, id: w.shown.sourceId });
       }
       const patch = Object.keys(values).length ? await sealedPatch("metrics", ws, old.id, values) : null;
       if (patch) plan.ops.push({ part, table: "metrics", op: "update", key: { id: old.id }, values: patch, expect: held(raw!, [...Object.keys(patch), ...RULES]) });
@@ -533,8 +534,8 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
       created: writing.filter((w) => !w.onto).map(said),
       updated: writing.filter((w) => w.onto).map(said),
       archived: archive,
-      todo: [...new Set([...plan.todo, ...// A Metric that was there keeps its sources unless they were taken, and then the line to connect one says so.
-      writing.flatMap((w) => (w.shown.targetId ? w.shown.warnings.filter((line) => !line.includes(" stays off: ")) : w.shown.warnings))])],
+      // A source that stays off is already said by its "Connect …" line.
+      todo: [...new Set([...plan.todo, ...writing.flatMap((w) => w.shown.warnings.filter((line) => !line.includes(" stays off: ")))])],
     };
   });
 }

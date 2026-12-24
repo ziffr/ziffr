@@ -22,6 +22,7 @@ import { recordVersion } from "@ziffr/core/versions";
 import { allRows, getMetrics } from "@ziffr/core/workspace-data";
 import { paced } from "./access";
 import { dropBase } from "./bases";
+import { ConfirmNeeded } from "./confirm";
 import type { Reading } from "./access";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
@@ -243,7 +244,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const mine = m.owner_id === actor.personId;
     if (m.total_opened_at && (listed || "total_targets" in changed || j.op === "insert")) {
       if (!mine) skipped.add(j.part);
-      else if (!confirmOpen) throw new Refused("A Total here is open to people who do not see every part: confirm that they will see the change.");
+      else if (!confirmOpen) throw new ConfirmNeeded("A Total here is open to people who do not see every part: confirm that they will see the change.", "open");
     }
     if (!listed && !mine && (j.op === "insert" || "workflow_id" in changed)) skipped.add(j.part);
     if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
