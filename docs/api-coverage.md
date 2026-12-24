@@ -822,6 +822,8 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `afterArchived` (archived-metrics.ts): what follows an archiving written elsewhere (a Promotion); the API archives through `archiveMetric`
+- `afterRestored` (archived-metrics.ts): the same for a Metric brought back; the API uses `restoreMetric`
 - `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
 - `auditSubmitters` (metrics.ts): writes the Audit Log lines of Submitters added or removed; only the core calls it
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
