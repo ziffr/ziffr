@@ -13,7 +13,7 @@ function chain() {
     if (name === "list_hierarchies") return JSON.stringify({ hierarchies: [{ name: "Chain", items: [{ item_id: "0", name: "Item0" }] }] });
     const n = Number(input.item_id);
     const row = (i: number) => ({ itemId: String(i), name: `Item${i}`, ref: `t${i}`, hasBelow: true });
-    facts.reads.push({ rows: [row(n), row(n + 1)], notShown: null, changes: [], highest: null, missing: [] });
+    facts.reads.push({ numberId: "n", period: "2026-11-01", rows: [row(n), row(n + 1)], notShown: null, changes: [], highest: null, missing: [] });
     return "{}";
   };
   return { calls, run };
@@ -44,7 +44,7 @@ function oneRead(more: { highest?: string | null; notShown?: boolean } = {}): Fa
   for (const [ref, text] of [["t1", "Top: 3"], ["t2", "A: 1"], ["t3", "B: 2"], ["t4", "More items are not shown."]]) facts.takeaways.set(ref!, { ref: ref!, text: text!, strength: null, footer: null, plain: true });
   const row = (itemId: string, ref: string) => ({ itemId, name: itemId, ref, hasBelow: false });
   facts.hierarchy = true;
-  facts.reads.push({ rows: [row("top", "t1"), row("a", "t2"), row("b", "t3")], notShown: more.notShown ? "t4" : null, changes: [], highest: more.highest ?? null, missing: [] });
+  facts.reads.push({ numberId: "n", period: "2026-11-01", rows: [row("top", "t1"), row("a", "t2"), row("b", "t3")], notShown: more.notShown ? "t4" : null, changes: [], highest: more.highest ?? null, missing: [] });
   facts.metrics.set("seen", { slug: "seen", name: "Seen", period: "month", unit: null, unit_position: null, decimals: null, values: new Map(), fetched: false, ranges: [] } satisfies MetricFact);
   return facts;
 }
@@ -97,7 +97,7 @@ function twins() {
     reads.push(input);
     const id = String(input.item_id);
     const rows = [{ itemId: id, name: id, ref: "t1", hasBelow: id.length === 1 }, ...(id.length === 1 ? [{ itemId: `${id}-de`, name: "Germany", ref: "t2", hasBelow: false }] : [])];
-    facts.reads.push({ rows, notShown: null, changes: [], highest: null, missing: [] });
+    facts.reads.push({ numberId: "n", period: "2026-11-01", rows, notShown: null, changes: [], highest: null, missing: [] });
     return "{}";
   };
   return { reads, run };

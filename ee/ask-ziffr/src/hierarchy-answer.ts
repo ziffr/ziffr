@@ -1,11 +1,11 @@
 // The answer Ask Ziffr writes about a Hierarchy (GLOSSARY: Ask Ziffr, Hierarchy, Hierarchy Item; spec 0131), whatever the model
 // wrote: one line per item, each a line Ziffr made from this question's reads. The model only picks which lines; its own words
 // are not shown, and where it picks nothing usable, Ziffr picks by the question. Where the model read no item, Ziffr reads the one
-// named. Visibility: every read goes through the same tools as the asker (`reads.ts`), so nothing here can show more than they
+// named; where the question asks for levels further below, Ziffr reads those too. Visibility: every read goes through the same tools as the asker (`reads.ts`), so nothing here can show more than they
 // show; a name the asker may not see is never confirmed or denied. Ziffr Business License, see ../../LICENSE.
 import type { DialogTurn } from "@ziffr/core/ask-dialog";
 import { figureLine, takeawayLine, uncheckedLine, type Lang, type Writer } from "./compose";
-import { CAPS, newFacts, type Budget, type Facts, type HierarchyRead, type RunTool } from "./tools";
+import { CAPS, newFacts, OutOfTime, type Budget, type Facts, type HierarchyRead, type RunTool } from "./tools";
 
 /** What the question asks for, read from the asker's own words (English and German). */
 const ASKS = {
@@ -23,6 +23,20 @@ const MONTHS = [
   /(?<!\p{L})(?:july|juli)(?!\p{L})/iu, /(?<!\p{L})august(?!\p{L})/iu, /(?<!\p{L})september(?!\p{L})/iu,
   /(?<!\p{L})o[ck]tober(?!\p{L})/iu, /(?<!\p{L})november(?!\p{L})/iu, /(?<!\p{L})de[cz]ember(?!\p{L})/iu,
 ];
+// How many levels below a question asks for: a count of levels, all of them, or "each X and the Y below".
+const LEVEL_COUNT = /(?<!\p{L})(two|three|four|[234]|zwei|drei|vier|all|alle[nr]?|every)\s+(?:\p{L}+\s+)?(?:levels?|ebenen?|stufen?)(?!\p{L})/iu;
+const ALL_DOWN = /all the way down|bis ganz (?:nach )?unten/iu;
+const EACH_AND_BELOW = /(?<!\p{L})(?:each|every|jede[rmns]?)(?!\p{L})[^.?!]{1,60}(?<!\p{L})(?:and|with|und|mit|samt)(?!\p{L})[^.?!]{0,50}(?<!\p{L})(?:below|under|underneath|within|darunter)(?!\p{L})/iu;
+const COUNTS: Record<string, number> = { two: 2, "2": 2, zwei: 2, three: 3, "3": 3, drei: 3, four: 4, "4": 4, vier: 4 };
+
+/** The levels below an item the question asks for; 1 where it asks no further than the items directly below. */
+export function levelsAsked(question: string): number {
+  const count = LEVEL_COUNT.exec(question)?.[1]?.toLowerCase();
+  if (count) return COUNTS[count] ?? CAPS.steps;
+  if (ALL_DOWN.test(question)) return CAPS.steps;
+  return EACH_AND_BELOW.test(question) ? 2 : 1;
+}
+
 /** The most items Ziffr reads in one question to find the one named: no more than the model may take steps. */
 const MAX_LOOKS = CAPS.steps;
 /** Whether the question's wall time is used up: no read is started then. */
@@ -108,7 +122,7 @@ function whichOne(several: [string, Seen][], lang: Lang): string {
 
 /** Where the model read no item and no Metric: reads, into `facts`, the item the question names, or for "there" the one an earlier question named. True where Ziffr read it; words to send where the name fits several items. */
 export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, question: string, earlier: readonly DialogTurn[], lang: Lang = "en"): Promise<boolean | string> {
-  if (facts.hierarchy || facts.takeaways.size || [...facts.metrics.values()].some((m) => m.fetched) || !ASKS.value.test(question)) return false;
+  if (facts.hierarchy || facts.takeaways.size || [...facts.metrics.values()].some((m) => m.fetched) || !(ASKS.value.test(question) || levelsAsked(question) > 1)) return false;
   const { items } = await visibleItems(run, budget);
   let found = itemsNamed(items, question);
   const asked = datesAsked(question);
@@ -131,6 +145,62 @@ export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, q
   // Another Hierarchy may hold the same name deeper than was looked: with more than one, say which this is.
   if (new Set([...items.values()].map((i) => i.hierarchy)).size > 1) facts.from = item.hierarchy;
   return facts.reads.length > 0;
+}
+
+/** The reads of a drill-down, the item's own first; `cut` where not every level asked for could be read. */
+export type Drill = { reads: HierarchyRead[]; cut: boolean };
+
+/** For a question about levels below: reads them, into `facts`, through the same read the model has, so only what the asker may see. It starts at the item the question names among those read (else the highest item read, else the one item the asker's view starts at), reads at most as many items as the model has steps, and stops when the question's time is used up. Null where the question asks for no further level or there is no item to start at. */
+export async function readLevels(run: RunTool, facts: Facts, budget: Budget, question: string): Promise<Drill | null> {
+  const levels = levelsAsked(question);
+  if (levels < 2) return null;
+  const out: HierarchyRead[] = [];
+  let looks = 0;
+  let cut = false;
+  const get = async (itemId: string, like?: HierarchyRead): Promise<HierarchyRead | undefined> => {
+    const have = facts.reads.find((r) => r.rows[0]?.itemId === itemId && (!like || (r.numberId === like.numberId && r.period === like.period)));
+    if (have) return have;
+    if (looks >= MAX_LOOKS || spent(budget)) return undefined;
+    looks++;
+    const before = facts.reads.length;
+    const period = like?.period ?? periodAsked(datesAsked(question));
+    try {
+      await run("get_hierarchy_item", { item_id: itemId, ...(like ? { number: like.numberId } : {}), ...(period ? { period } : {}) }, facts, budget);
+    } catch (e) {
+      if (!(e instanceof OutOfTime)) throw e;
+    }
+    return facts.reads.length > before ? facts.reads.at(-1) : undefined;
+  };
+  const rows = facts.reads.flatMap((r) => r.rows.map((x) => ({ ...x, read: r })));
+  const named = rows.filter((x) => names(question, x.name)).sort((a, b) => Number(b === b.read.rows[0]) - Number(a === a.read.rows[0]));
+  // The highest of the named ones: one that no other named read has directly below it.
+  const under = new Set(named.flatMap((n) => (n.itemId === n.read.rows[0]?.itemId ? n.read.rows.slice(1).map((r) => r.itemId) : [])));
+  const pick = named.find((n) => !under.has(n.itemId));
+  const below = new Set(facts.reads.flatMap((r) => r.rows.slice(1).map((x) => x.itemId)));
+  const first = facts.reads.find((r) => !below.has(r.rows[0]?.itemId ?? "")) ?? facts.reads[0];
+  let start = pick?.itemId ?? first?.rows[0]?.itemId;
+  if (!start) {
+    const top = await starts(run, budget, newFacts());
+    if (top.length !== 1) return null;
+    start = top[0]!.item_id;
+  }
+  const root = await get(start, pick?.read ?? first);
+  if (!root) return null;
+  let level = [root];
+  out.push(root);
+  if (root.notShown) cut = true;
+  for (let depth = 1; depth < levels && level.length; depth++) {
+    const next: HierarchyRead[] = [];
+    for (const row of level.flatMap((r) => r.rows.slice(1)).filter((x) => x.hasBelow)) {
+      const read = await get(row.itemId, root);
+      if (!read) { cut = true; continue; }
+      if (read.notShown) cut = true;
+      out.push(read);
+      next.push(read);
+    }
+    level = next;
+  }
+  return { reads: out, cut };
 }
 
 /** What the model pointed at: `unread` where a pick of a visible Metric cannot be shown or picks were cut, `unseen` where it named a Metric the asker was not given. */
@@ -185,8 +255,9 @@ async function picked(facts: Facts, w: Writer, lang: Lang, said: Said): Promise<
 const unseenLine = (lang: Lang): string => (lang === "de" ? "Etwas davon ist nicht in den Zahlen, die Sie sehen dürfen." : "Something asked for is not in the numbers you may see.");
 
 /** The answer about the items read in this question, one line each; null where none was read. `said` is what the model sent, or null where it read nothing itself. */
-export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, question: string, said: Said | null): Promise<string | null> {
-  const reads = facts.reads;
+export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, question: string, said: Said | null, drill: Drill | null = null): Promise<string | null> {
+  // A drill-down's own reads come first, so each item stands with the read of the same number and period.
+  const reads = drill ? [...drill.reads, ...facts.reads.filter((r) => !drill.reads.includes(r))] : facts.reads;
   if (!facts.hierarchy || !reads.length) return null;
   const p = said ? await picked(facts, w, lang, said) : noPicks();
   const asks = { missing: ASKS.missing.test(question), change: ASKS.change.test(question) || p.change, highest: ASKS.highest.test(question) };
@@ -203,6 +274,8 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
     else for (const x of rows) items.add(x.itemId);
   }
   for (const ref of chosen) if (!rowRefs.has(ref)) extra.add(ref);
+  // Levels below were asked for: every item of every level read is shown, whatever the model picked.
+  for (const r of drill?.reads ?? []) whole(r);
 
   // Where no Hierarchy line was picked, other lines do not stand in for the items read.
   const own = new Set(reads.flatMap((r) => [...r.changes, ...r.missing, r.highest, r.notShown]));
@@ -256,6 +329,7 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
   lines.push(...under.map((u) => u.line));
   lines.push(...p.lines.filter((l) => !shown.has(l)));
   if (!lines.length) return null;
+  if (drill?.cut) lines.push(lang === "de" ? "Nicht alle gefragten Ebenen darunter sind hier zu sehen; öffnen Sie die Hierarchie in Ziffr." : "Not every level asked for below is shown here; open the Hierarchy in Ziffr.");
   if (p.unseen || facts.unseen) lines.push(unseenLine(lang));
   if (p.unread || facts.failed) lines.push(uncheckedLine(lang));
   if (facts.from) lines.unshift(`${lang === "de" ? "Hierarchie" : "Hierarchy"}: ${facts.from}`);

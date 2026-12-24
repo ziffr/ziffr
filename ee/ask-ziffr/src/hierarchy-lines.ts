@@ -9,7 +9,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import { scaleOf, stepLabel } from "@ziffr/core/rating-scale";
 import type { ItemTable, TableRow } from "@ziffr/ee-hierarchies";
-import { hasLink, plain, stripMarkup } from "./compose";
+import { germanPeriod, hasLink, plain, stripMarkup } from "./compose";
 
 /** A name from the Workspace made safe to put in an answer: no markup, no link, at most 80 characters. */
 export function safeName(name: string): string {
@@ -51,9 +51,11 @@ export function itemLine(row: TableRow, n: HierarchyNumberShown, start: string, 
     }
     return parts.join("; ");
   };
-  const label = `${safeName(row.name)}, ${safeName(n.name)}, ${periodLabel(start, n.span, yearStart)}`;
+  const who = `${safeName(row.name)}, ${safeName(n.name)}`;
+  const day = periodLabel(start, n.span, yearStart);
+  const label = { en: `${who}, ${day}`, de: `${who}, ${germanPeriod(day)}` };
   const figure = { en: write(false), de: write(true) };
-  return { en: `${label}: ${figure.en}`, de: `${label}: ${figure.de}`, label: { en: label, de: label }, figure };
+  return { en: `${label.en}: ${figure.en}`, de: `${label.de}: ${figure.de}`, label, figure };
 }
 
 /** The one figure of a row that can be compared: the complete added-up sum, or the own figure of an item with nothing below. Null where there is none, or only part of a sum. */
@@ -79,13 +81,14 @@ export function changeLine(now: TableRow, before: TableRow | undefined, n: Hiera
   const prev = before ? comparable(before, n) : null;
   const [a, b] = [periodLabel(starts.now, n.span, yearStart), periodLabel(starts.before, n.span, yearStart)];
   const who = `${safeName(now.name)}, ${safeName(n.name)}`;
-  const label = { en: `${who}, ${a} against ${b}`, de: `${who}, ${a} im Vergleich zu ${b}` };
+  const [da, db] = [germanPeriod(a), germanPeriod(b)];
+  const label = { en: `${who}, ${a} against ${b}`, de: `${who}, ${da} im Vergleich zu ${db}` };
   if (cur === null || prev === null) {
     const missing = cur === null ? a : b;
     const unseen = noSumSeen(cur === null ? now : before, n);
     return {
       en: `${label.en}: no change can be told, ${unseen ? `no added-up figure you may see for ${missing}` : `${missing} has no complete figure`}`,
-      de: `${label.de}: keine Veränderung möglich, für ${missing} gibt es keine ${unseen ? "Summe, die Sie sehen dürfen" : "vollständige Zahl"}`,
+      de: `${label.de}: keine Veränderung möglich, für ${germanPeriod(missing)} gibt es keine ${unseen ? "Summe, die Sie sehen dürfen" : "vollständige Zahl"}`,
     };
   }
   const diff = Math.round((cur - prev) * 1e6) / 1e6;
@@ -110,8 +113,9 @@ export function highestLine(item: TableRow, below: readonly TableRow[], parent: 
   const final = below.every((r) => comparable(r, n) !== null || r.notApplicable);
   // Where the item's own sum is withheld, `below` may not be every item: the line speaks only of those the asker may see.
   const part = noSumSeen(item, n);
-  const rest = `${safeName(n.name)}, ${periodLabel(start, n.span, yearStart)}`;
-  const label = { en: `Highest directly below ${parent}${part ? " of those you may see" : ""}, ${rest}`, de: `Am höchsten direkt unter ${parent}${part ? " unter denen, die Sie sehen dürfen" : ""}, ${rest}` };
+  const day = periodLabel(start, n.span, yearStart);
+  const rest = `${safeName(n.name)}, ${day}`;
+  const label = { en: `Highest directly below ${parent}${part ? " of those you may see" : ""}, ${rest}`, de: `Am höchsten direkt unter ${parent}${part ? " unter denen, die Sie sehen dürfen" : ""}, ${safeName(n.name)}, ${germanPeriod(day)}` };
   const value = written(n, style)(top);
   return {
     en: `${label.en}${final ? "" : " so far (not every figure is in)"}: ${names}, ${value}`,
@@ -125,7 +129,7 @@ const dayText = (day: string, de: boolean): string => new Date(`${day}T00:00:00Z
 export function missingLine(cell: Missing["cells"][number], parent: string, number: string, period: string): Both {
   const path = cell.path.map(safeName).join(" / ");
   const head = `${parent}, ${number}, ${period}`;
-  const label = { en: `Missing below ${head}`, de: `Fehlt unter ${head}` };
+  const label = { en: `Missing below ${head}`, de: `Fehlt unter ${parent}, ${number}, ${germanPeriod(period)}` };
   const say = (de: boolean): string => {
     const who = cell.who.map(safeName).join(", ");
     const asked = cell.sentBy === "people" ? `${de ? "gefragt ist" : "asked"} ${who}` : cell.sentBy === "feed" ? (de ? "wird von einem Feed geschickt" : "sent by a Feed") : de ? "niemand ist gefragt" : "nobody is asked";
