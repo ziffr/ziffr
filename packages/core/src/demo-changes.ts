@@ -241,6 +241,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings/release-lists/actions:setReminder",
     "assistant-actions:disconnectAssistant",
     "assistant-actions:disconnectAssistantEverywhere",
+    "assistant-actions:setAssistantNewWorkspaceScopes",
     "assistant-actions:setAssistantScopes",
     "assistant-actions:makeAssistantDefault",
     "assistant-actions:addAssistantWorkspace",

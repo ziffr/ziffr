@@ -19,6 +19,7 @@ import * as promotions from "@/app/api/v1/promotions/route";
 import * as promotionPreview from "@/app/api/v1/promotions/preview/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
 import * as assistantInvite from "@/app/api/v1/assistant/proposals/invitation/route";
+import * as assistantWorkspace from "@/app/api/v1/assistant/proposals/workspace/route";
 import * as assistantFigures from "@/app/api/v1/assistant/proposals/figures/route";
 import * as assistantDeckMail from "@/app/api/v1/assistant/proposals/deck-mail/route";
 import * as assistantConfirm from "@/app/api/v1/assistant/confirm/route";
@@ -101,6 +102,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["promotions/preview", promotionPreview],
   ["share-proposals", shareProposals],
   ["assistant/proposals/invitation", assistantInvite],
+  ["assistant/proposals/workspace", assistantWorkspace],
   ["assistant/proposals/figures", assistantFigures],
   ["assistant/proposals/deck-mail", assistantDeckMail],
   ["assistant/confirm", assistantConfirm],
@@ -164,9 +166,9 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
 ];
 
 /** Route folders under /api/v1 that are deliberately not reachable from inside: Approvals (a person's check, never an
- * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), what a program's own Idempotency-Key recorded (ticket #2370: for the key that sent it), a Feed's own endpoints, fetching a Scheduled Export's runs (ticket #3517: a program's key only, never an assistant's), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
+ * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), what a program's own Idempotency-Key recorded (ticket #2370: for the key that sent it), a Feed's own endpoints, fetching a Scheduled Export's runs (ticket #3517: a program's key only, never an assistant's), creating a Workspace without a spoken yes (spec 0134: a program's key only), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
 export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "exports/[id]/runs", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]",
-  "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]"];
+  "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]", "workspaces"];
 
 /** The handler and path parameters for a path under /api/v1, or null. Segments are matched as given, never decoded
  * into a pattern, so a crafted path cannot reach another route. */

@@ -7,6 +7,7 @@ import { getShares } from "./access";
 import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, REMOVED_NUMBER_CELL, restoreMetric } from "./archived-metrics";
 import { db } from "./db";
 import { NUMBER_KINDS } from "./metric-bulk-numbers";
+import { PEOPLE_KINDS } from "./metric-bulk-people";
 import { PROCESS_KINDS } from "./metric-bulk-process";
 import type { RetentionPreview } from "./retention-setting";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
@@ -15,7 +16,7 @@ import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./ta
 import type { Metric } from "./types";
 
 /** What a change would do to one Metric. */
-export type ChangePlan = ({ outcome: "change" } | { outcome: "already" } | { outcome: "cannot"; reason: string }) & {
+export type ChangePlan = ({ outcome: "change"; /** A new owner who does not see the Metric yet. */ unseen?: true } | { outcome: "already" } | { outcome: "cannot"; reason: string }) & {
   /** This Metric needs the one yes before it changes. */ ask?: boolean;
   /** A line of what would happen to it. */ note?: string;
   /** The fingerprint of what the person was shown, sent back with Apply. */ shown?: string;
@@ -40,10 +41,11 @@ export type ChangeKind<Input, Context, Record> = {
   undo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<boolean | { note: string }>;
   /** Null when the Metric changed since; otherwise the record of what was done again. */
   redo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<Record | null>;
-  /** After Apply, once for all the Metrics it changed: what is told once instead of per Metric. */
-  finish?(actor: Actor, changed: { id: number; record: Record }[]): Promise<void>;
   /** What the sheet shows of the chosen Metrics before anything is picked; only what the actor sees. */
   describe?(actor: Actor, context: Context, metrics: Metric[]): unknown;
+  /** After an Apply: sends what goes once for the whole batch, from what `apply` collected in the context or from the
+   * Metrics it changed; may answer with words for the result. */
+  finish?(actor: Actor, context: Context, changed: { id: number; record: Record }[]): Promise<string | void>;
 };
 
 const kind = <I, C, R>(k: ChangeKind<I, C, R>) => k;
@@ -177,6 +179,6 @@ const restore: ChangeKind<null, Set<number>, RestoreRecord> = {
 };
 
 /** The registry: every change that can be made to many Metrics. */
-export const CHANGE_KINDS = { tags, archive, restore, ...PROCESS_KINDS, ...NUMBER_KINDS } as const;
+export const CHANGE_KINDS = { tags, archive, restore, ...PEOPLE_KINDS, ...PROCESS_KINDS, ...NUMBER_KINDS } as const;
 /** One of the registry's keys. */
 export type ChangeKindName = keyof typeof CHANGE_KINDS;

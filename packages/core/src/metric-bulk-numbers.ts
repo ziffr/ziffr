@@ -215,7 +215,7 @@ const retention: ChangeKind<RetentionInput, Map<number, Held>, RetentionRecord> 
     return { before: stateBefore(now), setting, startsOn: starts_on, pendingId: pending_id ?? null };
   },
   /** One notice per recipient for every Retention now waiting from this batch. */
-  finish: (actor, changed) => announceRetentions(actor, changed.flatMap(({ id, record }) => (record.pendingId ? [{ metricId: id, pendingId: record.pendingId }] : []))),
+  finish: (actor, _context, changed) => announceRetentions(actor, changed.flatMap(({ id, record }) => (record.pendingId ? [{ metricId: id, pendingId: record.pendingId }] : []))),
   /** What a failed step changed all the same. */
   async found(actor, had, m, _now, { setting }) {
     const before = had.get(m.id);

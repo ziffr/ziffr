@@ -95,6 +95,8 @@ export type MetricEffects = {
   recordCreated: (metricId: number, by: string, message: string) => Promise<void>;
   /** Sends a submitter their first Prompt. */
   promptSubmitter: (metricId: number, submitterId: string, by: string) => Promise<void | false | PromptOutcome>;
+  /** Hears which Submitter rows (Tokens) `addSubmitters` inserted, so that an Undo takes away only those. */
+  inserted?: (tokens: { id: number; submitter_id: string }[]) => void;
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
@@ -592,8 +594,10 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
   const done: string[] = [];
   const asked = new Set<string>();
   try {
-    if ((await db().from("tokens").insert(added.map((id) => newSubmitterToken(m.id as number, id)))).error) throw new Error(failed);
+    const inserted = await db().from("tokens").insert(added.map((id) => newSubmitterToken(m.id as number, id))).select("id, submitter_id");
+    if (inserted.error) throw new Error(failed);
     done.push(...added);
+    effects.inserted?.((inserted.data ?? []) as { id: number; submitter_id: string }[]);
     for (const s of added) if (await effects.promptSubmitter(m.id, s, actor.personId)) asked.add(s);
   } finally {
     await auditSubmitters(actor, "metric.submitter_added", added.filter((id) => done.includes(id)).map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));

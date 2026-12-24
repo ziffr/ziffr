@@ -42,7 +42,7 @@ import { workingPeriod } from "./workflow-rules";
 import { STARTER_THEME } from "./standard-themes";
 import { workspaceLook } from "./workspace-look";
 import { publicLook } from "./brand-logo";
-import { assertMayStart, createTrialWorkspace, trialSettingsInEffect } from "./trials";
+import { assertMayStart, createTrialWorkspace, trialSettingsInEffect, type WorkspaceWrite } from "./trials";
 import { countTrialStarted } from "./trial-count";
 import { organisationHasPaidPlan, settlePaidPlanOfWorkspace } from "./paid-plan";
 import { assertMayOwnDefault } from "./workspace-limits";
@@ -600,7 +600,7 @@ async function checkInStepsOf(metric: Metric, workspaceId: string): Promise<{ la
 }
 
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
-export async function createWorkspace(personId: string, name: string, organisationId?: string): Promise<string> {
+export async function createWorkspace(personId: string, name: string, organisationId?: string, write?: WorkspaceWrite): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();
   const title = String(name ?? "").trim().slice(0, 80);
@@ -613,7 +613,7 @@ export async function createWorkspace(personId: string, name: string, organisati
   const joins = trials ? (chosen ?? (await organisationOfNewWorkspace(personId))) : null;
   const paid = joins ? await organisationHasPaidPlan(joins) : false;
   const trial = paid ? null : trials;
-  const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid);
+  const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen, write) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid, write);
   // The plan may have become paid while the trial was being made.
   if (trial) await settlePaidPlanOfWorkspace(ws.id);
   // Hosted Ziffr counts started trials in its own statistics (never awaited: it must not slow or fail making a Workspace).
@@ -643,7 +643,7 @@ export async function createWorkspace(personId: string, name: string, organisati
 }
 
 /** An ordinary workspace with its Owner. */
-async function plainWorkspace(personId: string, title: string, chosen?: string, paid = false): Promise<{ id: string }> {
+async function plainWorkspace(personId: string, title: string, chosen?: string, paid = false, write?: WorkspaceWrite): Promise<{ id: string }> {
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
   // by create_trial_workspace, which keeps a trial's own limit of three. A paid plan has the Workspace Allowance instead.
   if (!paid) await assertMayOwnDefault(personId);
@@ -651,11 +651,19 @@ async function plainWorkspace(personId: string, title: string, chosen?: string, 
   const org = chosen ?? (await organisationOfNewWorkspace(personId));
   // Where trials are kept, a running trial's place counts too.
   if (org && !paid) await assertMayStart(org);
-  const insert = () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
+  const insert = write
+    ? async () => {
+        const made = await write({ name: title, org: org ?? null, trial: null, allowance: null });
+        return { data: typeof made.data === "string" && made.data.startsWith("ok:") ? { id: made.data.slice(3) } : null, error: made.error };
+      }
+    : () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
   // The People Allowance (spec 0087 D9): the Owner is counted only if new to the Organisation; checked before the Workspace is made.
   if (org) await assertPeopleRoom(org, { personId });
   const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
+  // With a write of its own the Owner is in it already, and a refusal at the last moment left nothing behind.
+  if (write && error?.code === PEOPLE_ALLOWANCE_CODE) await assertPeopleRoom(org as string, { personId });
   if (error || !ws) throw new Error("The workspace could not be created.");
+  if (write) return { id: ws.id as string };
   const joined = await db().from("memberships").insert({ workspace_id: ws.id, user_id: personId, role: "owner" });
   // Refused by the database at the last moment (someone else took the place): the empty Workspace goes, as at an import.
   if (joined.error?.code === PEOPLE_ALLOWANCE_CODE) {
