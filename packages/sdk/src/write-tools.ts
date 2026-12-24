@@ -26,6 +26,8 @@ export type WriteToolDef = {
   required: readonly string[];
   annotations: { readOnlyHint: false; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
   risk: WriteRisk;
+  /** What the MCP tool offers instead, where it offers less than the chat: its description and its inputs. */
+  mcp?: { description: string; properties: Record<string, ToolSchema> };
   chat: {
     disposition: "propose";
     /** The chat tool that prepares this change; the model proposes, the person confirms, nothing runs on the model's say-so. */
@@ -71,8 +73,7 @@ const OPEN_WORLD_OFF = { readOnlyHint: false, openWorldHint: false } as const;
 /** The most values one `submit_values` call takes (the SDK's VALUES_PER_CALL_MAX, pinned by a test). */
 export const WRITE_VALUES_PER_CALL_MAX = 50;
 
-/** The MCP tool that changes several Metrics at once (spec 0138), shared with the chat as `propose_change_metrics` (SHARED_WRITE_TOOLS). */
-export const METRIC_CHANGES_TOOL = {
+const METRIC_CHANGES = {
   name: "change_metrics",
   title: "Change several Metrics",
   description: "Makes one kind of change to many Metrics at once (at most 200), as the key's creator: add or remove Tags, Submitters or access, assign or remove a Workflow, set the period, unit, format, direction, Target Range, Allowed range or how values are collected, archive or restore. Call preview_metric_changes with the same inputs first, tell the user what will change, what already has it and what cannot with each reason, and call this only after their clear yes. Each Metric follows the rules of changing it alone; one that cannot change never stops the others. There is no undo: to take it back, send the opposite change. Handing a Metric over to another owner, hiding it in lists and Retention are set by a person in Ziffr, never here.",
@@ -103,6 +104,23 @@ export const METRIC_CHANGES_TOOL = {
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   risk: "access_or_settings",
 } as const satisfies Omit<WriteToolDef, "chat">;
+
+// Access is never changed through an assistant over MCP (the API refuses it too): only the chat, where the person confirms, offers it.
+const { group: _group, role: _role, ...mcpChangeProperties } = METRIC_CHANGES.properties;
+
+/** The MCP tool that changes several Metrics at once (spec 0138), shared with the chat as `propose_change_metrics` (SHARED_WRITE_TOOLS). */
+export const METRIC_CHANGES_TOOL = {
+  ...METRIC_CHANGES,
+  mcp: {
+    description: METRIC_CHANGES.description.replace("Tags, Submitters or access,", "Tags or Submitters,").replace("are set by a person in Ziffr, never here.", "are set by a person in Ziffr, never here. Who has access is never changed here."),
+    properties: {
+      ...mcpChangeProperties,
+      change: { ...METRIC_CHANGES.properties.change, enum: METRIC_CHANGES.properties.change.enum.filter((c) => c !== "access") },
+      mode: { ...METRIC_CHANGES.properties.mode, description: "For tags and submitters." },
+      person: { ...METRIC_CHANGES.properties.person, description: "For submitters: a person's id, from list_people." },
+    },
+  },
+} satisfies Omit<WriteToolDef, "chat">;
 
 /** The write tools the chat has as `propose_` variants, in the order the chat lists them. */
 export const SHARED_WRITE_TOOLS: readonly WriteToolDef[] = [

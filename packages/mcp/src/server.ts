@@ -6,7 +6,7 @@
 // state of its own. get_starter calls nothing: it answers this file's own text.
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
-import { PERIOD_WORDS, SHARED_READ_TOOLS, SHARED_WRITE_TOOLS, METRIC_CHANGES_TOOL, mcpDescription, mcpProperties, SERIES_ITEMS_MAX, Ziffr, ZiffrError, type Metric, type MetricChanges, type MetricDetail, type MetricMatch, type PeriodStatus, type Schedule, type ScheduleEntry, type SubmittedItem, type Undone } from "@ziffr/sdk";
+import { PERIOD_WORDS, SHARED_READ_TOOLS, SHARED_WRITE_TOOLS, mcpDescription, mcpProperties, SERIES_ITEMS_MAX, Ziffr, ZiffrError, type Metric, type MetricChanges, type MetricDetail, type MetricMatch, type PeriodStatus, type Schedule, type ScheduleEntry, type SubmittedItem, type Undone } from "@ziffr/sdk";
 import { z } from "zod";
 import { MCP_APP_MIME, SHARE_PROPOSAL_APP_HTML, SHARE_PROPOSAL_APP_META, SHARE_PROPOSAL_APP_URI } from "./share-proposal-app.js";
 import { VIEW_APP_META, VIEW_APPS, viewAppHtml, viewMeta } from "./views-app.js";
@@ -51,9 +51,10 @@ function toZod(schema: Record<string, unknown>, key = ""): z.ZodType {
 }
 
 /** The title, description, input shape and annotations of a write tool defined once in the SDK (spec 0123, ticket 1). */
-function sharedWrite(name: string, own?: typeof METRIC_CHANGES_TOOL): { title: string; description: string; inputSchema: Record<string, z.ZodType>; annotations: Record<string, boolean> } {
-  const def = own ?? SHARED_WRITE_TOOLS.find((t) => t.name === name);
-  if (!def) throw new Error(`No shared write tool ${name}.`);
+function sharedWrite(name: string): { title: string; description: string; inputSchema: Record<string, z.ZodType>; annotations: Record<string, boolean> } {
+  const shared = SHARED_WRITE_TOOLS.find((t) => t.name === name);
+  if (!shared) throw new Error(`No shared write tool ${name}.`);
+  const def = { ...shared, ...shared.mcp };
   const inputSchema: Record<string, z.ZodType> = {};
   for (const [key, schema] of Object.entries(def.properties)) {
     const field = toZod(schema, key);
@@ -561,15 +562,7 @@ function registerMetricEditing(server: McpServer, ziffr: Ziffr): void {
 /** Changing many Metrics at once (spec 0138): preview, then change after the user's yes. Both are one API call, so who may
  * change what is decided there, per Metric, as in the app. */
 function registerMetricChanges(server: McpServer, ziffr: Ziffr): void {
-  const def = sharedWrite("change_metrics", METRIC_CHANGES_TOOL);
-  // Access is never changed through an assistant (the API refuses it too): the chat keeps it in the shared definition, this tool does not offer it.
-  const { group: _group, role: _role, ...inputSchema } = def.inputSchema;
-  const { change, mode } = METRIC_CHANGES_TOOL.properties;
-  inputSchema.change = z.enum(change.enum.filter((c) => c !== "access") as [string, ...string[]]).describe(change.description);
-  inputSchema.mode = z.enum(mode.enum as unknown as [string, ...string[]]).optional().describe("For tags and submitters.");
-  inputSchema.person = z.string().min(1).max(64).optional().describe("For submitters: a person's id, from list_people.");
-  def.inputSchema = inputSchema;
-  def.description = def.description.replace("Tags, Submitters or access,", "Tags or Submitters,").replace("are set by a person in Ziffr, never here.", "are set by a person in Ziffr, never here. Who has access is never changed here.");
+  const def = sharedWrite("change_metrics");
   const run = (input: unknown, dryRun: boolean) => guarded(async () => answer({ ...(await ziffr.metrics.changeMany({ ...(input as MetricChanges), dry_run: dryRun })) }));
   server.registerTool("preview_metric_changes", {
     title: "Preview a change of several Metrics",
