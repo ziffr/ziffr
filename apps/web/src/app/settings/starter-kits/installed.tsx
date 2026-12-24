@@ -27,7 +27,7 @@ export type ShownPack = Omit<InstalledPack, "installedBy"> & { installedBy: stri
 
 const COUNTED: Record<InstalledPack["added"][number]["kind"], [string, string]> = {
   metric: ["Metric", "Metrics"], dashboard: ["dashboard", "dashboards"], widget: ["widget", "widgets"], deck: ["deck", "decks"],
-  workflow: ["Workflow", "Workflows"], view: ["View Design", "View Designs"], theme: ["Theme", "Themes"],
+  workflow: ["Workflow", "Workflows"], view: ["View Design", "View Designs"], theme: ["Theme", "Themes"], look: ["App Look", "App Looks"],
 };
 
 // A button or link that may take two lines at 320 pixels rather than push the page sideways.

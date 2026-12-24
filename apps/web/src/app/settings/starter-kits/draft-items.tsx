@@ -14,7 +14,7 @@ import type { PackDraftRemoval } from "@ziffr/core/pack-draft-remove";
 /** An item as the page lists it. */
 export type ListedItem = { key: string; kind: string; name: string; detail: string | null; canRetake: boolean };
 
-const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["widgets", "Widgets"], ["themes", "Themes"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
+const KINDS: [string, string][] = [["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["widgets", "Widgets"], ["themes", "Themes"], ["looks", "App Looks"], ["metrics", "Metrics"], ["views", "View Designs"], ["analyses", "Analyses"]];
 
 // A widget is often called like its Metric, so words about one say what it is and how it is drawn.
 const said = (i: ListedItem) => (i.kind === "widgets" ? `the widget ${i.name}${i.detail ? ` (${i.detail})` : ""}` : i.name);

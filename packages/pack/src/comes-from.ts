@@ -92,6 +92,8 @@ export type PackOverview = {
   decks: string[];
   views: string[];
   themes: string[];
+  /** The names of its App Looks; left out when it has none. */
+  looks?: string[];
 };
 
 /** The target a formula only reads, as in “target({commit})”: that number is the target of another. */
@@ -147,6 +149,7 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
     decks: (c.decks ?? []).map((d) => d.template.name),
     views: [...(c.views ?? []).map((v) => v.design.name), ...(c.analyses ?? []).map((a) => String((a.recipe as { name?: unknown }).name ?? ""))].filter(Boolean),
     themes: (c.themes ?? []).map((t) => t.theme.name),
+    ...(c.looks?.length ? { looks: c.looks.map((l) => l.name) } : {}),
   };
 }
 
@@ -244,6 +247,7 @@ export function includedAndNeeded(o: PackOverview, targets: string[] = []): { in
   for (const w of o.workflows) included.push(`Workflow ${w.name}: ${list(w.does.map((d) => DOES[d]))}`);
   say("View Design", "View Designs", o.views);
   say("Theme", "Themes", o.themes);
+  say("App Look", "App Looks", o.looks ?? []);
   const used = new Set(o.numbers.flatMap((n) => n.templates ?? []));
   const delivered = Object.entries(FEED_TEMPLATE_LABELS).flatMap(([id, label]) => (used.has(id) ? [label] : []));
   if (delivered.length) included.push(`${delivered.length === 1 ? "An n8n template" : "n8n templates"} for ${list(delivered)}`);
@@ -297,6 +301,7 @@ export const PACK_OVERVIEW_SCHEMA: Schema = {
     decks: names(L.entries, 80),
     views: names(2 * L.entries, 120),
     themes: names(L.entries, 80),
+    looks: names(L.entries, 80),
     targets: names(L.entries, 120),
   },
   required: ["numbers", "workflows", "dashboards", "decks", "views", "themes"],
