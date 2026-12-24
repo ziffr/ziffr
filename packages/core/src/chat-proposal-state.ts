@@ -14,6 +14,7 @@ import type { BeforeState } from "./chat-proposal-summary";
 import { undoOffers } from "./undo-offer";
 import { getMetrics } from "./workspace-data";
 import { valueOutlook } from "./workflow-engine";
+import { combinesValues } from "./metric-choices";
 
 /** What the executor's stale check compares later: the summary's own facts, as the asker may read them. */
 export type SeenState = { seen: "empty" | "value" | "unknown"; value?: number };

@@ -46,16 +46,16 @@ describe("an average is not told to the sender of one value", () => {
 
   it("is withheld from the Approval asked after a range approval", async () => {
     const w = await workspace("Combined range"); cleanups.push(w.cleanup);
-    const owner = await w.person("owner"); const ed = await w.person("member"); const kim = await w.person("member");
+    const owner = await w.person("owner"); const ed = await w.person("member"); const kim = await w.person("member"); const lee = await w.person("member");
     const m = await w.metric(owner, { in_period_aggregation: "average", sources: ["web_form"] });
-    for (const p of [ed, kim]) await share(w.actor(owner), "metric", m.id, p, "editor");
+    for (const p of [ed, kim, lee]) await share(w.actor(owner), "metric", m.id, p, "editor");
     const code = await w.token(m.id, ed);
-    await setMetricWorkflow(w.actor(owner), m.id, await saveWorkflow(w.actor(owner), null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [kim], values: "every" }, { type: "publish", lock: false }] }));
+    await setMetricWorkflow(w.actor(owner), m.id, await saveWorkflow(w.actor(owner), null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [kim, lee], values: "every" }, { type: "publish", lock: false }] }));
     await setAllowedRange(w.actor(owner), m.id, { min: 1, max: 5 });
     await submitValue({ source: "web_form", sender: code, text: "9" }, quiet());
     const tasks = async () => (await db().from("actions").select("id, held_recording_id, assignee_id, asker_id").eq("metric_id", m.id).eq("status", "open").eq("purpose", "approval")).data ?? [];
     const held = (await tasks()).find((t) => t.held_recording_id != null)!;
     await approve(w.id, held.id as number, held.assignee_id as string);
-    expect((await tasks()).filter((t) => t.held_recording_id == null)).toMatchObject([{ assignee_id: kim, asker_id: owner }]);
+    expect((await tasks()).filter((t) => t.held_recording_id == null)).toMatchObject([{ assignee_id: lee, asker_id: owner }]);
   });
 });

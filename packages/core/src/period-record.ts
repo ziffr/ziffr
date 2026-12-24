@@ -113,6 +113,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   if (!visible.has(metric.id)) return null;
   if (periodStart(period, metric.period, yearStart) !== period) return null;
 
+  const combined = combinesValues(metric);
   const [{ data: obsAll }, historyAll, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn, sent] = await Promise.all([
     db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
     // What each value was before it was replaced or added to (GLOSSARY: Superseded Value), in the order it happened.
@@ -124,7 +125,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
       .in("kind", ["approval.given", "approval.sent_back", "approval.skipped", "self_check.confirmed", "self_check.corrected", "correction.accepted", "correction.declined", "period.locked", "period.unlocked"])
       .order("id", { ascending: false }).limit(2000),
     fillInOffer(actor, metric.id, period),
-    recordings(ws, metric.id, period, combinesValues(metric)),
+    recordings(ws, metric.id, period, combined),
   ]);
 
   // A Guest is never shown the values of a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107).
