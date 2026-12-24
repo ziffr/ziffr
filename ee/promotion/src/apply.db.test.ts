@@ -183,6 +183,39 @@ describe("applyPromotion", () => {
     expect(row.offered_inputs).toEqual(kept);
   });
 
+  it("undo never takes the offered inputs from a calculation", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Base" }, hooks);
+    const d = await createDerivedMetric(test, { name: "Twice", formula: `{${a.slug}} * 2` }, hooks);
+    await promote(test, to);
+    await setMetricFormula(test, d.id, `{${a.slug}} * 3`);
+    const done = await promote(test, to);
+    const made = (await named(live, "Twice"))!;
+    // As the journal and the row are after a Promotion from an ordinary formula to one over an offered number.
+    const kept = [{ offer: "00000000-0000-4000-8000-000000000001" }];
+    await db().from("metrics").update({ uses_offered_inputs: true, offered_inputs: kept }).eq("id", made.id).throwOnError();
+    const { journal } = (await db().from("promotions").select("journal").eq("id", done.id).single().throwOnError()).data! as { journal: { table: string; op: string; before: object; after: object }[] };
+    const entry = journal.find((j) => j.table === "metrics" && j.op === "update")!;
+    Object.assign(entry.before, { uses_offered_inputs: false, offered_inputs: [] });
+    Object.assign(entry.after, { uses_offered_inputs: true, offered_inputs: kept });
+    await db().from("promotions").update({ journal }).eq("id", done.id).throwOnError();
+
+    expect((await undoPromotion(live, done.id)).skipped).toEqual([]);
+    const row = (await db().from("metrics").select("formula, uses_offered_inputs, offered_inputs").eq("id", made.id).single().throwOnError()).data!;
+    expect(row).toEqual({ formula: made.formula!.replace("* 3", "* 2"), uses_offered_inputs: true, offered_inputs: kept });
+  });
+
+  it("does not ask to connect a source that an existing Metric did not take", async () => {
+    const { test, live, to } = await setup();
+    const made = await createMetric(test, { name: "Chatty" }, hooks);
+    await db().from("metrics").update({ sources: ["slack"] }).eq("id", made.id).throwOnError();
+    await promote(test, to);
+    await db().from("metrics").update({ name: "Chatty more" }).eq("id", made.id).throwOnError();
+    const todo = (await promote(test, to)).todo;
+    expect((await named(live, "Chatty more"))).toBeDefined();
+    expect(todo.filter((line) => line.includes("stays off"))).toEqual([]);
+  });
+
   it("does not write an item only a Group may read where no Group is named for it", async () => {
     const { test, live, to } = await setup();
     const group = await createGroup(test, "Board");

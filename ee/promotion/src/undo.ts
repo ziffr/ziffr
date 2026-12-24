@@ -225,13 +225,23 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const total = j.table === "total_parts" ? metrics.get(String(j.key.total_id)) : undefined;
     if (total) ops.push({ part: j.part, table: "metrics", op: "check", key: { id: total.id }, expect: held(total, ["owner_id", "total_opened_at"]) });
     const now = j.table === "metrics" ? metrics.get(String(j.key.id)) : undefined;
-    const expect = { ...(now ? held(now, ["owner_id", "total_opened_at"]) : {}), ...without(j.after) };
+    // The offered columns are held too: they keep the audience of the values already built from those Offers.
+    const offers = Array.isArray(now?.offered_inputs) && now.offered_inputs.length > 0;
+    const expect = { ...(now ? held(now, ["owner_id", "total_opened_at", "offered_inputs"]) : {}), ...without(j.after) };
     if (kept.has(j.part)) {
       if (j.table === "metrics" && j.op === "insert") ops.push({ part: j.part, table: "metrics", op: "update", key: j.key, values: { archived_at: new Date().toISOString() }, expect });
       continue;
     }
     if (j.op === "insert") ops.push({ part: j.part, table: j.table, op: "delete", key: j.key, expect });
-    else if (j.op === "update") ops.push({ part: j.part, table: j.table, op: "update", key: j.key, values: without(j.before), expect });
+    else if (j.op === "update") {
+      const values = without(j.before);
+      // Undo never shrinks them: where the Metric reads offered numbers now, the flag and the entries stay as they are.
+      if (offers) {
+        delete values.uses_offered_inputs;
+        delete values.offered_inputs;
+      }
+      ops.push({ part: j.part, table: j.table, op: "update", key: j.key, values, expect });
+    }
     else ops.push({ part: j.part, table: j.table, op: "insert", values: j.before ?? {} });
   }
   return { ops: ops.filter((o) => o.op !== "update" || Object.keys(o.values ?? {}).length), kept };

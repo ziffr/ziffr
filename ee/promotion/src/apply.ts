@@ -500,7 +500,8 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
       created: writing.filter((w) => !w.onto).map(said),
       updated: writing.filter((w) => w.onto).map(said),
       archived: archive,
-      todo: [...new Set([...plan.todo, ...writing.flatMap((w) => w.shown.warnings)])],
+      todo: [...new Set([...plan.todo, ...// A Metric that was there keeps its sources unless they were taken, and then the line to connect one says so.
+      writing.flatMap((w) => (w.shown.targetId ? w.shown.warnings.filter((line) => !line.includes(" stays off: ")) : w.shown.warnings))])],
     };
   });
 }
