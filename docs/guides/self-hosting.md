@@ -200,6 +200,26 @@ If you use Scheduled Exports, also call `POST /api/jobs/exports` every five minu
 
 A new Workspace starts with First Steps ([Getting started](../user-guide/02-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Starter Kits come with the image (and with a build from source), so First Steps and **Workspace → Starter Kits** install them with no download and no Marketplace. To let people make their own Packs ([Starter Kits](packs.md)), set `ZIFFR_PACK_DRAFTS=1`. Without a mail server, the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
 
+### 7. Wire an automation tool on the same server (optional)
+
+With Docker, whoever holds the server can connect an automation tool (such as n8n) to Ziffr without a step in the app:
+
+```sh skip="needs a running Docker Installation"
+docker compose exec app node docker/automation-setup.mjs --admin you@example.com --name n8n --check
+```
+
+It makes what is missing: the Workspace (the oldest one that address is Owner or Admin of, else a new one), a Feed of that name and its Feed Key. `--admin` is the address of a Workspace Owner or Admin (an address nobody has yet gets a new Workspace of its own); a blocked person is refused. It prints one line of JSON; the key is shown only in the run that made it:
+
+```json
+{"workspace":{"id":"…","name":"My Workspace","created":true},"feed":{"id":"feed-…","name":"n8n","created":true},"feedKey":"zk_…","expiresOn":"2027-12-24","check":{"ok":true}}
+```
+
+A second run answers `"feedKeyExists":true` and no key. The key lasts 365 days (`expiresOn`). To renew it, run the command with `--rotate` before or after that day and put the new key into your tool; the old one stops. `--rotate` refuses when there is no such key, so a mistyped `--name` makes nothing. If the key was revoked or has expired, a run without `--rotate` refuses too. `--check` sends one value to a hidden test Metric and removes the Metric and the value again (the Audit Log keeps that they existed, and a sealed entry of what arrived stays in the intake log; a test Metric left by an interrupted run is removed by the next `--check`; a Webhook of yours that hears `value.recorded` is told of it). To check a key made earlier, give it in the environment: `docker compose exec -e ZIFFR_FEED_KEY app node docker/automation-setup.mjs --admin you@example.com --check`. Add the Metrics your tool sends to under **Who submits**.
+
+To also make a Webhook for the [Automation Templates](../automations/README.md) that hear from Ziffr, add `--webhook-url https://…`, or give the address in the environment so that it is not an argument (`docker compose exec -e ZIFFR_WEBHOOK_URL app node docker/automation-setup.mjs …`) (`--events` narrows the events; the default is `action.created,action.updated,action.done,alert.fired,export.ready,export.failed`). The line then has `"webhook":{"id":"…","secret":"whsec_…"}`, again only when made; `--rotate` gives a new secret. A run that names another address than the stored one is refused: delete that Webhook in the app, or use another `--name`. Events chosen before stay unless `--events` is given. The address must start with `https://`, and one on your own network must be named in `ZIFFR_WEBHOOK_PRIVATE_HOSTS` ([Webhooks](webhooks.md)).
+
+`--workspace <id>` picks another Workspace, `--workspace-name` names a new one. Sign in with the same address to see what was made. There is no web address for this command: it is not reachable from the network.
+
 ## Installation settings
 
 Here you set up what your Installation talks to, and its limits, on a page instead of in the settings file. Only its **Installation Admins** can open `/installation`. The [user guide](../user-guide/29-installation-settings.md) shows the page.

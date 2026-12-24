@@ -17,6 +17,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @ziffr/web... --filter @ziffr/feed-usage...
 # The Usage Feed (spec 0031) as one file the clock starts when the operator has turned it on.
 RUN pnpm --filter @ziffr/feed-usage bundle
+# The operator's command that wires an automation tool on the same server, as one file (core is not in the image as source).
+RUN pnpm --filter @ziffr/core bundle:automation-setup
 # The day this build was released (YYYY-MM-DD, UTC; spec 0087 D11) is written into a generated source file here, from a build argument that
 # exists only in this stage: the running image has no variable for it. A bad value fails the build; empty leaves the build unstamped.
 ARG ZIFFR_RELEASE_DATE=
@@ -67,6 +69,7 @@ COPY --chown=node:node supabase/config.toml ./supabase/config.toml
 COPY --chown=node:node supabase/migrations ./supabase/migrations
 COPY --chown=node:node docker/entrypoint.sh docker/init.mjs docker/migrate.mjs docker/demo-seed.mjs docker/clock.mjs docker/clock-schedule.mjs docker/showcase-admin.mjs docker/auth-allow-list.mjs docker/organisation-name.mjs docker/showcase-only.mjs docker/pdf-render.mjs ./docker/
 COPY --from=build --chown=node:node /repo/packages/feed-usage/dist/usage-feed.mjs ./docker/usage-feed.mjs
+COPY --from=build --chown=node:node /repo/dist/automation-setup.mjs ./docker/automation-setup.mjs
 # The keys volume takes this folder's owner when Docker first makes it, so node can write the keys.
 RUN mkdir -p /keys && chown node:node /keys && chmod 755 /app/docker/entrypoint.sh
 USER node
