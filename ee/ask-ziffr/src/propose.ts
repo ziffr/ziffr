@@ -228,10 +228,7 @@ const EDITOR = word("editors?|edit(?:ing)?(?: access| rights)?|bearbeit\\p{L}*")
 const ASK = word("ask\\p{L}*|frag\\p{L}*");
 const NOW = word("now|right away|immediately|jetzt|sofort|gleich");
 const REMOVE = word("remove\\p{L}*|delete\\p{L}*|clear|drop|stop|without|none|no workflow|(?:take|switch|turn)\\b[^\\n]{0,80}\\b(?:off|out|away)|entfern\\p{L}*|lösch\\p{L}*|ohne|kein\\p{L}*|raus|weg|(?:nimm|nehm\\p{L}*)\\b[^\\n]{0,80}\\b(?:aus|raus|weg|ab)");
-const EXCEPT = word("except|but not|außer|ausser|ohne die|nicht die");
-const ALL = word("(?:all|every)(?: of)?(?: my| the)? (?:metrics?|numbers?)|alle[n]?(?: meine[rn]?)? (?:metriken|kennzahlen|zahlen)");
-const MINE = word("my|meine[rn]?");
-const escapeRe = (t: string) => t.replace(/[\^$\\.*+?()[\]{}|]/g, "\\$&");
+const ALL = word("all|every|alles?|allen|sämtliche[nr]?|jede[nrs]?");
 
 /** Whether `typed` is one whole name the message holds: on word boundaries, and not only as part of a longer known name. */
 function typedIn(message: string, typed: string, known: readonly { key: string; names: readonly string[] }[]): boolean {
@@ -240,38 +237,28 @@ function typedIn(message: string, typed: string, known: readonly { key: string; 
   return namedKeys(message, same.length ? known : [...known, { key: "typed", names: [typed] }]).has(same[0]?.key ?? "typed");
 }
 
-/** The one person, Group or Workflow the typed words AND the message stand for, else null (none, or more than one). */
+/** The one person, Group or Workflow meant, else null: by full name when the message holds the full name; a person by first name
+ * only when exactly one in the whole list has it, whatever the model typed. */
 function named<T extends { id: string | number; name: string }>(message: string, typed: string, list: readonly T[], firstNames = false): T | null {
   const want = foldText(typed);
   if (!want) return null;
-  const inText = namedKeys(message, list.map((x) => ({ key: String(x.id), names: firstNames ? [x.name, x.name.split(" ")[0] ?? ""] : [x.name] })));
+  const first = (x: T) => x.name.split(" ")[0] ?? "";
   const whole = list.filter((x) => foldText(x.name) === want);
-  const fits = whole.length ? whole : firstNames ? list.filter((x) => foldText(x.name.split(" ")[0] ?? "") === want) : [];
-  return fits.length === 1 && inText.has(String(fits[0].id)) ? fits[0] : null;
+  const fits = whole.length ? whole : firstNames ? list.filter((x) => foldText(first(x)) === want) : [];
+  if (fits.length !== 1) return null;
+  const [hit] = fits;
+  if (namedKeys(message, list.map((x) => ({ key: String(x.id), names: [x.name] }))).has(String(hit.id))) return hit;
+  const alone = firstNames && list.filter((x) => foldText(first(x)) === foldText(first(hit))).length === 1;
+  return alone && namedKeys(message, list.map((x) => ({ key: String(x.id), names: [x.name, first(x)] }))).has(String(hit.id)) ? hit : null;
 }
 
-/** The slugs the message means, resolved by Ziffr: all Metrics or all with a Tag (then Ziffr's own list, not the model's), else
- * only Metrics the message names. Null when the model chose one the person did not. */
-function chosenMetrics(message: string, targets: ChatChangeTargets, others: ReadonlyMap<string, readonly string[]>, asked: readonly string[]): string[] | null {
-  const byName = namedKeys(message, [
-    ...targets.metrics.map((m) => ({ key: m.slug, names: [m.name, ...(others.get(m.slug) ?? [])] })),
-    ...targets.people.map((p) => ({ key: `person:${p.id}`, names: [p.name] })),
-    ...targets.groups.map((g) => ({ key: `group:${g.id}`, names: [g.name] })),
-  ]);
-  if (!EXCEPT.test(message)) {
-    const tag = [...new Set(targets.metrics.flatMap((m) => m.tags))].find((t) => {
-      const q = `["“„']?${escapeRe(t)}["“”']?`;
-      return word(`(?:tagged|with (?:the )?tag|mit (?:dem )?tag) ${q}|(?:all|every|alle[n]?)(?: of)?(?: the| my| meine[rn]?)? ${q}[ -](?:metrics|numbers|metriken|kennzahlen|zahlen)`).test(message);
-    });
-    if (tag) return targets.metrics.filter((m) => m.tags.includes(tag) || byName.has(m.slug)).map((m) => m.slug);
-    const all = ALL.exec(message);
-    // "all metrics of Anna" or "all metrics tagged x" with a Tag nobody has: not all of them.
-    if (all && !/^\s*(?:tagged|with|of|from|owned|by|in|mit|von|aus)(?!\p{L})/iu.test(message.slice(all.index + all[0].length))) {
-      const mine = MINE.test(all[0]);
-      return targets.metrics.filter((m) => !mine || m.mine || byName.has(m.slug)).map((m) => m.slug);
-    }
-  }
-  return asked.every((s) => byName.has(s)) ? [...asked] : null;
+/** Whether every Metric the model listed may stand: Ziffr never adds one. Each is named in the message, or the message says
+ * "all", or it names a Tag the Metric carries. The confirmation then lists every Metric by name. */
+function metricsAllowed(message: string, targets: ChatChangeTargets, others: ReadonlyMap<string, readonly string[]>, asked: readonly string[]): boolean {
+  const byName = namedKeys(message, targets.metrics.map((m) => ({ key: m.slug, names: [m.name, ...(others.get(m.slug) ?? [])] })));
+  const tags = namedKeys(message, [...new Set(targets.metrics.flatMap((m) => m.tags))].map((t) => ({ key: t, names: [t] })));
+  const all = ALL.test(message);
+  return asked.every((slug) => targets.metrics.some((m) => m.slug === slug && (all || byName.has(slug) || m.tags.some((t) => tags.has(t)))));
 }
 
 /** `propose_change_metrics` (spec 0138): the same "What happens" list as the app, made by a dry run; nothing is written here. */
@@ -285,9 +272,8 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
   if (input.change === "access") args.role = args.role === "editor" && EDITOR.test(message) ? "editor" : "viewer";
   if (args.ask_now !== undefined) args.ask_now = args.ask_now === true && ASK.test(message) && NOW.test(message);
   const [targets, writable, ctx] = await Promise.all([env.targets(actor), env.writable(actor, source.app, { anySource: true }), env.context(actor)]);
-  const chosen = chosenMetrics(message, targets, new Map(writable.map((m) => [m.slug, m.otherNames])), args.metrics as string[]);
-  if (!chosen?.length || chosen.length > 200) return { kind: "ask", words: say(l, "Which Metrics? Name each one, or say all Metrics or all with a Tag.", "Welche Kennzahlen? Nenne jede einzeln, oder sag alle Kennzahlen oder alle mit einem Tag.") };
-  args.metrics = chosen;
+  const chosen = args.metrics as string[];
+  if (!metricsAllowed(message, targets, new Map(writable.map((m) => [m.slug, m.otherNames])), chosen)) return { kind: "ask", words: say(l, "Which Metrics? Name each one in full, or say all or a Tag.", "Welche Kennzahlen? Nenne jede mit vollem Namen, oder sag alle oder einen Tag.") };
   const limits = (input.change === "targets" ? ["target_min", "target_max"] : input.change === "allowed" ? ["allowed_min", "allowed_max"] : []).flatMap((f) => (args[f] === undefined ? [] : [args[f]]));
   if (limits.some((v) => v !== null && !(typeof v === "number" && Number.isFinite(v)))) return { kind: "retry", result: BAD_INPUT };
   const typedNumbers = limits.filter((v): v is number => v !== null);

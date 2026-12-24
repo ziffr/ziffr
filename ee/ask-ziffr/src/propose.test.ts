@@ -21,7 +21,7 @@ function env(over: Partial<ProposeEnv> = {}) {
     periodsNamed: async () => [],
     recordState: async () => ({ ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }),
     undoTarget: async (_a, _m, start) => ({ recording: 77, period: start ?? "2026-12-01", label: "December 2026" }),
-    targets: async () => ({ people: [{ id: "p2", name: "Anna Berg" }, { id: "p3", name: "Ben Ode" }], groups: [{ id: 4, name: "Finance" }], workflows: [{ id: 9, name: "Monthly close" }], metrics: [{ slug: "revenue", name: "Revenue", mine: true, tags: ["sales"] }, { slug: "churn", name: "Churn", mine: false, tags: [] }] }),
+    targets: async () => ({ people: [{ id: "p2", name: "Anna Berg" }, { id: "p3", name: "Ben Ode" }], groups: [{ id: 4, name: "Finance" }], workflows: [{ id: 9, name: "Monthly close" }], metrics: [{ slug: "revenue", name: "Revenue", tags: ["sales"] }, { slug: "churn", name: "Churn", tags: [] }] }),
     plan: async (_a, input) => ({ dry_run: true, changed: input.metrics.length, already: 0, cannot: 0, metrics: input.metrics.map((s) => ({ metric: s, name: s === "revenue" ? "Revenue" : "Churn", outcome: "change" as const })) }),
     create: async (_a, input) => { made.push(input); return { ok: true, id: "prop-1" }; },
     ...over,
@@ -309,13 +309,27 @@ describe("propose_change_metrics takes nothing the person did not ask for", () =
     expect((await run(e, message, "propose_change_metrics", input)).kind).toBe("ask");
     expect(made).toHaveLength(0);
   });
-  it("resolves all Metrics and a Tag itself, whatever the model lists", async () => {
+  it("never adds a Metric to the model's list, and shows every listed one", async () => {
     const a = env();
     await run(a.e, "archive all metrics", "propose_change_metrics", { change: "archive", metrics: ["revenue"] });
-    expect(args(a.made).metrics).toEqual(both);
+    expect(args(a.made).metrics).toEqual(["revenue"]);
     const b = env();
-    await run(b.e, "archive all metrics tagged sales", "propose_change_metrics", { change: "archive", metrics: both });
-    expect(args(b.made).metrics).toEqual(["revenue"]);
+    const out = await run(b.e, "archive all except churn", "propose_change_metrics", { change: "archive", metrics: ["churn"] });
+    expect(args(b.made).metrics).toEqual(["churn"]);
+    expect(out.kind === "proposal" && out.summary.text).toContain("Churn");
+    expect(out.kind === "proposal" && out.summary.text).not.toContain("Revenue");
+    const c = env();
+    await run(c.e, "archive the sales ones", "propose_change_metrics", { change: "archive", metrics: ["revenue"] });
+    expect(args(c.made).metrics).toEqual(["revenue"]);
+    const d = env();
+    expect((await run(d.e, "archive the sales ones", "propose_change_metrics", { change: "archive", metrics: both })).kind).toBe("ask");
+  });
+  it.each(["Anna", "Anna Ode"])("asks which of two people sharing a first name is meant, when the model says %s", async (typed) => {
+    const { e, made } = env();
+    const known = await e.targets({} as never);
+    e.targets = async () => ({ ...known, people: [...known.people, { id: "p9", name: "Anna Ode" }] });
+    expect((await run(e, "give Anna access to revenue and churn", "propose_change_metrics", access({ person: typed }))).kind).toBe("ask");
+    expect(made).toHaveLength(0);
   });
   it("takes a range the message holds", async () => {
     const { e, made } = env();
