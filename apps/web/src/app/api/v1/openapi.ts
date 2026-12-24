@@ -241,7 +241,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/feeds", scope: "feeds:write", body: S.CreateFeed, ok: { status: 201, name: "CreatedFeed", schema: S.CreatedFeed },
     summary: "Create a Feed",
-    description: "Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, on the Team page. The answer says so. The Audit Log records it.",
+    description: "Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, under Connections → Coming in → Feeds. The answer says so. The Audit Log records it.",
     errors: [{ status: 403, description: "The key's creator is not an Owner or Admin, or this is the demo." }, { status: 422, description: "No name, or a limit of the plan (a Trial) is reached." }],
   },
   {

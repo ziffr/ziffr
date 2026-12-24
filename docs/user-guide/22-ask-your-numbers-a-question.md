@@ -1,17 +1,50 @@
-<!-- part: Ask your numbers -->
-<!-- covers: packages/core/src/method-picker.ts, packages/core/src/suitability.ts, packages/core/src/result-chart.ts, ee/peer-standing/src/standing.ts; terms: Metric, Takeaway, Heads-up, Breakdown, Target Range -->
+<!-- part: Present and understand -->
+<!-- covers: packages/core/src/method-picker.ts, packages/core/src/suitability.ts, packages/core/src/result-chart.ts, ee/peer-standing/src/standing.ts; terms: Ask Ziffr, Metric, Takeaway, Heads-up, Breakdown, Target Range -->
 
 # Ask your numbers a question
 
-This chapter is for anyone who keeps a few numbers, for a shop, a club, a small team or a household, and wants to ask something about them. You do not need to know any statistics. Find your question, and read one short page about it.
+On [Analyze](app:/analyze) you ask a plain question about your numbers and get a plain answer, without any statistics. Use it when you keep a few numbers, for a shop, a club, a team or a household, and want to know what they say.
 
-You ask on **Analyze**: drag the numbers (your **Metrics**) onto the canvas, choose **Pick a question**, choose the question, fill in what it asks for and press **Work it out**. [Analyze](13-analyze.md#pick-a-question) describes the screen. The answer is a **Takeaway**: one or two plain sentences with a chart under them. [Reading a Takeaway](../guides/reading-a-takeaway.md) explains its parts.
+## Ask a question
 
-Three things hold for every question on this page:
+These steps are for the usual Analyze screen, with a canvas. Where yours has a sentence at the bottom that begins **Show me**, follow [The new layout](19-analyze.md#the-new-layout); the questions and answers are the same.
+
+1. Choose **Analyze**, then **Add a Metric**. Press **+** beside each number (Metric) you want to look at. They appear on the canvas; the first is **The one to explain**.
+2. Choose **Pick a question**. Questions that fit what is on the canvas come first, with the Metrics' names filled in.
+3. Choose your question, fill in what it asks for, and choose **Work it out**.
+
+Under **Result** you see the answer, a **Takeaway**: how sure Ziffr is, one or two sentences, a chart and the notes that limit the answer. **How sure are we?** and **Show the numbers** open more. **Save as widget** keeps the question, so you can put it on a dashboard.
+
+For example, put Northwind's Revenue and Cost on the canvas and choose _Does Revenue move with Cost?_ The answer is "Yes, they move together", **Fairly sure**, "Revenue and Cost tend to move together over 41 months (strong)." A chart shows the change in each month, and the last line reads "This shows what has gone together, not what caused what."
+
+[Analyze](19-analyze.md#pick-a-question) describes the screen, and [Reading a Takeaway](../guides/reading-a-takeaway.md) the parts of an answer.
+
+Three things hold for every question:
 
 - Ziffr says what the numbers did. It never says what made them do it.
-- "Can't tell" and "Nothing stands out" are real answers. They mean the numbers you have do not show it, not that it is not there.
-- Every example sentence below is what Ziffr really answered for made-up numbers. Most are counted by the month. A Metric counted by the day or the week works the same way, in days or weeks.
+- "Can't tell" and "Nothing stands out" are real answers: your numbers do not show it, which is not the same as it not being there.
+- The example sentences below are what Ziffr answered for made-up numbers. Most are counted by the month; daily and weekly Metrics work the same way.
+
+## When a question is greyed
+
+A question that does not fit stays in the list, greyed, with the reason. **See an example** shows the answer on made-up numbers (**Hide the example** closes it). Nothing is saved.
+
+| You see | What to do |
+| --- | --- |
+| "Needs 2 Metrics on the canvas; there is 1." | Add another Metric. |
+| "Kiosk coffee has 4 of 6 months. 2 more needed." | Choose **Add earlier values** and paste or upload your history, or fill in a template. Or wait. |
+| "… has no Target Range, so there is nothing to reach." | Give the Metric a [Target Range](10-metrics.md#the-targets-tab). |
+| "… has no Breakdown for its latest period." | Record the value split into rows ([Breakdown](10-metrics.md#breakdown)). |
+
+## Which questions your plan includes
+
+If you use Ziffr at ziffr.net:
+
+| Questions | Plan |
+| --- | --- |
+| Where is it heading?, Will we reach the Target?, What is usual for it?, Does A move with B? | Free |
+| Where does each stand? | Free for up to 3 Metrics; more need Feature Access |
+| All the other questions | Business |
 
 ## Ziffr helps you judge. It does not judge for you
 
@@ -68,7 +101,9 @@ A number that only wobbles around the same level gets a dull answer, and a wide 
 
 > Visitors is expected to be 505 in September 2026 (likely between 450 and 560).
 
-With too little history: "Not enough months yet: 3 of 4 needed." With eight months, Ziffr answers, and adds that it cannot check for a yearly pattern yet and after how many more months it can.
+With too little history the question is greyed with the reason. With a few months, Ziffr answers and says how little it has to go on: with four months of one kiosk's coffee it answered **Not very sure**, "Worked out with a plain trend, over 4 months." and "Too few months yet to check how this forecast did on the past." With 14 months it added: "Your Metric has 14 months, and a yearly pattern needs 24 to be checked: check again after 10 more months."
+
+A month far from the rest is named: "This result is pulled by 1 month far from the rest; without them it reads 299."
 
 **The chart.** Your values so far, then a dashed line for what is expected, with a shaded range around it. Read the range, not only the line: the real figure can well be anywhere inside it, and sometimes outside.
 
@@ -84,7 +119,7 @@ _In everyday words: at this pace, what are the odds that we get there, or stay w
 - A volunteer team wants complaints to stay at 10 or fewer until December.
 - A shop wants to know whether it will reach 2,500 € a month by March.
 
-**What it needs.** One Metric with a [Target Range](10-metrics.md) and at least 4 periods of values. You may say how many periods ahead to look, from 1 to 60. Ziffr looks no further than 14 days, 52 weeks, 12 months, 4 quarters, 2 half-years or 1 year, and cuts a larger number to that without saying so. Gaps count as for the forecast.
+**What it needs.** One Metric with a [Target Range](10-metrics.md#the-targets-tab) and at least 4 periods of values. You may say how many periods ahead to look, from 1 to 60. Ziffr looks no further than 14 days, 52 weeks, 12 months, 4 quarters, 2 half-years or 1 year, and cuts a larger number to that without saying so. Gaps count as for the forecast.
 
 **What Ziffr answers**
 
@@ -112,7 +147,7 @@ _In everyday words: when one goes up, does the other tend to go up (or down) too
 - An ice cream stand wonders about temperature and sales.
 - A sports club wonders about training sessions and injuries.
 
-**What it needs.** Two Metrics with at least 6 periods in common. Far more helps: with few periods only a very close link shows. Where both grow or fall steadily, Ziffr compares how much each changed from one period to the next, not the figures themselves. For monthly or quarterly numbers with two years in common, where both clearly have a yearly pattern, it also sets that pattern aside. It says what it compared.
+**What it needs.** Two Metrics with at least 6 periods in common. Far more helps: with few periods only a very close link shows. Where both grow or fall steadily, Ziffr compares how much each changed from one period to the next, not the figures themselves. For monthly or quarterly numbers with two years in common, where both clearly have a yearly pattern, it also sets that pattern and each straight-line trend aside. It says what it compared.
 
 **What Ziffr answers**
 
@@ -141,7 +176,7 @@ _In everyday words: of all these numbers, which go together?_
 
 **What it needs.** From 3 to 12 Metrics. Each pair needs at least 6 periods in common, and is compared as in [Does A move with B?](#does-a-move-with-b).
 
-**What Ziffr answers.** One sentence, about the pair that moved together most closely, in the same words as for two Metrics. **Show the numbers** lists every pair.
+**What Ziffr answers.** One sentence, about the pair that moved together most closely, in the same words as for two Metrics. **Show the numbers** lists every pair. **Save as widget** keeps the grid.
 
 **The chart.** A grid with a square for every pair, holding a number from -1 to 1 and a word. Near 1: they rose and fell together. Near -1: one rose as the other fell. Near 0: no sign either way.
 
@@ -187,7 +222,7 @@ _In everyday words: is there still a link once we allow for this other thing?_
 
 > With Average temperature held the same, over 24 months, Ice cream sold and Cold drinks sold do not clearly move together: can't tell from these numbers.
 
-With too little: "Not enough months yet: 11 of 16 needed."
+With too little history the question is greyed with the count you still need.
 
 **The chart.** The two Metrics over time. There are no dots here, because plain dots would not show the link with the third thing allowed for.
 
@@ -283,7 +318,7 @@ With a change far beyond your experience it gives no range and says to treat it 
 
 > Nothing was found that clearly moves with Napkins, so there is nothing to say about a change in it.
 
-With fewer than 12 periods in common it says that instead: "Not enough months yet: 8 of 12 needed." With little more than that, "nothing was found" often means there was too little to see it, so try again later.
+With fewer than 12 periods in common the question is greyed. With little more than that, "nothing was found" often means there was too little to see it, so try again later.
 
 **The chart.** One row for your change and one for each number it reaches, each on its own scale, so do not compare the bar lengths with each other. The range shows how unsure each estimate is.
 
@@ -300,7 +335,7 @@ _In everyday words: since that day, has the number gone differently from the way
 - A shop kitchen started planning meals on 1 September: is there less food waste?
 - A club changed its fee: did sign-ups go differently?
 
-**What it needs.** The Metric, the day it started, and at least 6 periods before that day and some after. To get a claim, not just a figure, you need more: a monthly Metric needs 20 months before the day. You can set a second Metric beside it, one your action should not have touched.
+**What it needs.** The Metric, the day it started (required), and at least 6 periods before that day and some after. To get a claim, not just a figure, you need more: a monthly Metric needs 20 months before the day. You can set a second Metric beside it, one your action should not have touched.
 
 **What Ziffr answers.** With three years before and one year after:
 
@@ -316,7 +351,7 @@ With only 14 months before:
 
 **The chart.** Your values with the day marked. After it, two level lines: where the earlier trend pointed and where the number was, both on average. The gap between them is the answer.
 
-**When not to trust it.** It shows that the number went differently, not that your action did it. A bad summer or a new neighbour on the same day looks the same. A second Metric that moved too is a warning that something wider happened. See [Did it work?](13-analyze.md#did-it-work) for the rules.
+**When not to trust it.** It shows that the number went differently, not that your action did it. A bad summer or a new neighbour on the same day looks the same. A second Metric that moved too is a warning that something wider happened. See [Did it work?](19-analyze.md#did-it-work) for the rules.
 
 ### Did something change, and when?
 
@@ -350,7 +385,7 @@ _In everyday words: the total moved. Which parts moved it?_
 - Takings are up 500 € on last month. Which products did that?
 - The household spent more. On what?
 
-**What it needs.** A Metric with a [Breakdown](10-metrics.md) (the total split into rows) for both the latest period and the one before. No history beyond those two.
+**What it needs.** A Metric with a [Breakdown](10-metrics.md#breakdown) (the total split into rows) for both the latest period and the one before. No history beyond those two.
 
 **What Ziffr answers**
 
@@ -373,7 +408,7 @@ _In everyday words: what is normal for this number, and is today's figure outsid
 - 570 customers this month. Is that a lot?
 - A water bill of 90 €: normal, or worth a look for a leak?
 
-**What it needs.** One Metric with at least 8 periods of values. You may type the value you are asking about.
+**What it needs.** One Metric with at least 8 periods of values. You may type the value you are asking about, in **A value to check (optional)**.
 
 **What Ziffr answers**
 
@@ -381,7 +416,7 @@ _In everyday words: what is normal for this number, and is today's figure outsid
 
 > Customers is usually between 490 and 525, going by 24 months. Your value, 505, is inside the usual range.
 
-With too little: "Not enough months yet: 7 of 8 needed."
+With fewer than 8 values the question is greyed.
 
 **The chart.** Your values with the usual range as a band behind them, the middle value and, if you gave one, your value as a labelled line across the chart ("Your value: 570"), so you see it against the band even when it lies far outside; the chart makes room for it.
 
@@ -442,7 +477,16 @@ _In everyday words: of these shops, teams or products, who is highest, who is lo
 - Five market stalls and shops compare takings for August.
 - A league compares the attendance of its teams.
 
-**What it needs.** At least 3 Metrics that measure the same thing: same unit, same way of writing it, counted by the same period, and the same side being better. A Metric that aims for a range has no best side and cannot be placed. You may name a day; left empty, Ziffr takes the newest period in which at least 3 have a final value. Up to 3 are free; see [Analyze](13-analyze.md) for more.
+**What it needs.** At least 3 Metrics that measure the same thing: same unit, same way of writing it, counted by the same period, and the same side being better. A Metric that aims for a range has no best side and cannot be placed. You may name a day; left empty, Ziffr takes the newest period in which at least 3 have a final value. Up to 3 are free; more need Feature Access, and without it **Work it out** is greyed with the reason.
+
+**How to ask it**
+
+1. Put at least 3 Metrics of one kind on the canvas and choose **Pick a question**, then **Where does each stand?**
+2. Tick the Metrics under **Which Metrics measure the same thing? (3 or more, in the same unit)**. With three or more of one kind on the canvas, this question comes first with them ticked. A Metric calculated from others of them, such as a total beside its parts, is not ticked for you; untick a plain total yourself.
+3. If you like, choose **A day in the period you want (optional)**.
+4. Choose **Work it out**.
+
+If the Metrics disagree on which side is better (say Revenue and Cost), Ziffr answers "These Metrics do not agree on which side is better, so they cannot be ranked."
 
 **What Ziffr answers**
 
@@ -450,13 +494,15 @@ _In everyday words: of these shops, teams or products, who is highest, who is lo
 
 With three, only the ends, the middle and the places are given. A peer with no value in that period is left out and named; nothing is filled in.
 
-**The chart.** One bar for each, best first, with a line at the middle and, from five, the middle half shaded.
+**The chart.** One bar for each, best first, with a line at the middle and, from five, the middle half shaded. Under the answer, a line for each shows its place in the last four periods, from final values only.
+
+**Offered Metrics** count as peers when they are on your canvas, shown with their Workspace in brackets; only their final values count, and Guests, View Links and keys get "Not available". If an Offer ends, that peer drops out and the result says how many were used ("3 of 4 inputs used"); with fewer than three left it says "No longer available". **Save as widget** keeps your choice of peers, never the result; a View Link, deck or Snapshot shows "Not available" for it.
 
 **When not to trust it.** Size is not taken into account, and Ziffr cannot know whether everybody counts the same way. Last place in one month may be a closed week.
 
 ## Heads-ups
 
-You do not have to ask. Ziffr looks through your Metrics by itself and lists a **Heads-up** under the title of Analyze when something stands out. Most of the time there is none. [Heads-ups](13-analyze.md#heads-ups) says where they are, what each button does and how to turn them off.
+You do not have to ask. Ziffr looks through your Metrics by itself and lists a **Heads-up** under the title of Analyze when something stands out. Most of the time there is none. [Heads-ups](19-analyze.md#heads-ups) says where they are, what each button does and how to turn them off.
 
 **Two numbers started moving together.** Needs at least 12 periods in common.
 
@@ -480,4 +526,25 @@ You do not have to ask. Ziffr looks through your Metrics by itself and lists a *
 
 The range in such a sentence comes from only a few earlier years, three in this example, so it can be very narrow. Look at the numbers before you act on it.
 
+A Heads-up message starts with a line saying how sure Ziffr is, and says: "A help for your judgement, not a fact. Check before you decide."
+
 A Heads-up is a tap on the shoulder. Look at the chart, think about what you know that Ziffr does not, and then decide.
+
+## Ask in a chat app
+
+Analyze is on the screen. **Ask Ziffr** answers short questions in your own words, in a chat. It reads only what you may see.
+
+1. [Link your chat app](06-connecting.md#ask-ziffr-in-chat): Slack, Telegram or Microsoft Teams. WhatsApp is a preview.
+2. Write to Ziffr in your direct message with it, such as "how are we doing?", "what is waiting for me?" or "my week".
+
+These need no AI model. For open questions, an Owner or Admin first adds a [Model Key](25-workspace-settings.md#ask-ziffr) (on hosted Ziffr: Team, Business or a trial). Without one, Ziffr says "I cannot answer that here".
+
+To try it without a chat app, open your [Practice Workspace](02-getting-started.md#your-practice-workspace). Go to [Inbox](app:/inbox), choose **Chat**, type in the field and choose **Send**. The numbers there are made up.
+
+[Ask Ziffr in chat](06-connecting.md#ask-ziffr-in-chat) lists everything you can write.
+
+## Related
+
+- [Analyze](19-analyze.md): the canvas, saving a result and Heads-ups
+- [Reading a Takeaway](../guides/reading-a-takeaway.md): what each part of an answer means, and how much history it takes
+- [Writing an Analysis Recipe](../guides/analysis-recipes.md): your own analyses

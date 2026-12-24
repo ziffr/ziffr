@@ -1,6 +1,8 @@
 # Microsoft Excel to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads a table in an Excel workbook every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your workbook and never holds your Microsoft login; the Feed Key it sends with lives in an n8n credential. It is for numbers somebody already keeps in Excel, such as headcount, absence or the month's costs, without anyone retyping them. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) template, and it is built on the same shared steps and tested by the same checks.
+This n8n workflow reads a table in an Excel workbook every morning and records its numbers as the values of your Metrics. Use it when numbers such as headcount or monthly cost already live in Excel.
+
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your workbook and never holds your Microsoft login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
 
 <!-- tried:start n8n/excel (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,21 +12,25 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`excel-feed.json`](excel-feed.json) | Excel to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the table, checks each row, sends the good ones to the Feed endpoint, and fails the run if Ziffr refuses a value. |
+| [`excel-feed.json`](excel-feed.json) | Excel to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the table, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
 
 ## The table
 
-The workbook must be on **OneDrive or SharePoint** (n8n reads it through Microsoft's online service; a file that lives only on one computer cannot be reached). In it, make an Excel **table** (select the cells, **Insert → Table**, with headers) with these columns. The order does not matter, other columns are ignored and never leave the workbook, and capitals in a header do not matter:
+The workbook must be on OneDrive or SharePoint, because n8n reads it through Microsoft's online service. Select your cells and choose **Insert**, **Table**, with headers. The order of the columns does not matter, capitals in a header do not matter, and other columns never leave the workbook.
 
 | Column | What it holds |
 |---|---|
-| `metric` | The Metric's slug, as Ziffr shows it in the Metric's address (`headcount`, `monthly-absence`): lower case letters, digits and hyphens. |
-| `value` | A plain number: `42`, `3.5`, `-12`. Not text, not a percent (a cell that shows `12 %` holds `0.12`: use a column that holds the number you mean), no unit. |
-| `period` | Optional. The first day of the period the value is for. A date cell works (`2026-10-01`; Excel keeps it as a number, and the template turns it back into the day), and so does text written `2026-10-01`. Left empty, the value is for the current period. Use it to fill past months. |
+| `metric` | The Metric's slug, the last part of the Metric's address. |
+| `value` | A plain number. Not text and no unit. A cell that shows `12 %` holds `0.12`, so use a column that holds the number you mean. |
+| `period` | Optional. The first day of the period: a date cell or the text `2026-10-01`. Empty means the current period. |
 
-A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day, the same Metric and period twice) is skipped, and the run's output says which row and why. Empty rows are ignored. At most 500 rows are sent in one run.
+Northwind's finance lead keeps one row per Metric and month, for example `cost`, `182500`, `2026-11-01`, and adds three new rows at each month end.
+
+A row Ziffr would refuse (not a slug, not a number, not a day, or the same Metric and period twice) is skipped, and the run's output says which row and why. Empty rows are ignored. At most 500 rows go in one run.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/excel (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -47,26 +53,31 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
-## What it does with a value
+## What happens to a value
 
-- **A past period that already has a value is not sent again.** The first node asks Ziffr which periods are filled, so rerunning the workflow never overwrites or doubles what is there. A past period with no value is an **Import**, recorded without the Unusual Value check. To correct a past value, change it in Ziffr.
-- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a In-period Aggregation that adds (`add`) or keeps both (`keep_both`) a row that stays in the table is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
-- **Running twice records nothing twice.** The same rows send the same key, so a retried run replays Ziffr's first answer.
-- **A refused value fails the run**, so n8n shows it as failed and whoever watches it looks. The other values of the run were recorded all the same.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run. For a Metric whose values add up or are all kept, keep only new rows in the table, or use a Metric that takes the latest value.
+- A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
+- A **past period with no value** is an Import: recorded without the Unusual Value check.
+- Running twice records nothing twice.
+- A **refused value** fails the run in n8n. The other values of that run are recorded.
 
 ## Without n8n
 
-Ziffr never reads your workbook itself, so something outside Ziffr has to send the numbers. n8n is only one runner; the whole contract is one HTTPS call, `POST /api/v1/feed/observations`, shown with working examples under **Workspace → Connectors → Send values**. Other ways to make that call from Microsoft 365, **not built or tried here**:
+Ziffr never reads your workbook itself. n8n is only one way to send the numbers. Other ways, which we have not built or tried:
 
-- **Paste** the cells into Ziffr (**Paste values** in the Metrics list, or **Paste history** on a Metric): no connection at all, by hand.
-- **Power Automate** or an **Office Script** that reads the table and makes the call. A sender that does this itself must do what the template does for you: send only the figures, send the period's first day, send an `Idempotency-Key`, and read the Feed's list of filled periods (`GET /api/v1/feed`) so it does not resend them.
+- Copy the cells and use **Paste values** in the Metrics list, or **Paste history** on a Metric.
+- Write a Power Automate flow or an Office Script that calls `POST /api/v1/feed/observations`. Examples are in Ziffr under **Connections**, **Coming in**, **Send values**. Your script must send the period's first day, send an `Idempotency-Key` and read the filled periods (`GET /api/v1/feed`) so it does not send them again.
 
 ## Limits
 
-- **Numbers only.** The template does not read formatted cells (`12 %`, `€ 1,200`): make a column that holds the plain number, with a formula if needed.
-- **One table.** For several, import the workflow again for each.
-- **Dates before 1 March 1900** (Excel's numbers 1 to 60) are not read as dates; the row is skipped with its number named.
-- **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
-- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Connectors → Coming in → Feeds** and make another.
-- **The workbook's editors decide what is sent.** Whoever can edit the table can change a Metric's value. Share it as you would share the numbers.
-- **Microsoft can change.** If the Excel node of a newer n8n asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.
+- Numbers only, as above.
+- One table per workflow. For more, import it again.
+- Dates before 1 March 1900 are not read as dates; the row is skipped with its number.
+- A Feed may record 10,000 values a day unless your Installation sets another limit, at most 500 at a time.
+- The Feed Key can only write values for its Feed's Metrics. If it leaks, revoke it in Ziffr under **Connections**, **Coming in**, **Feeds**.
+- Whoever can edit the table can change a Metric's value.
+- If a newer n8n asks for other node settings, import the file again or fix the node.
+
+## Related
+
+[Feeds](../guides/feeds.md) · [Google Sheets](google-sheets-feed.md) · [Forms](forms-feed.md) · [All Automation Templates](README.md)

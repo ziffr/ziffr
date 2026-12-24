@@ -1,35 +1,97 @@
 # How we know the numbers are right
 
-Ziffr tells people things about their numbers: that two Metrics move together, that a line is likely to land between two values, that a change happened. This page says in plain words what is checked, how often, what a red night means, and what nobody checks. For the parts and how to add a case, see [How Ziffr's calculations are tested](calculation-tests.md); for each Method, see [Methods](methods.md).
+Use this page to see what is checked behind the numbers and sentences Ziffr shows you, and what nobody checks. Read it before you rely on a forecast or a "moves together", or when a check of the night failed.
 
-## On every pull request
+Ziffr tells you that two Metrics move together, that a line is likely to land between two values, or that a change happened. For how the tests are built, see [How Ziffr's calculations are tested](calculation-tests.md). For each Method, see [Methods](methods.md).
 
-- **The arithmetic** of every calculation is held to a second, independent way of working it out, on exact fractions, and to SciPy and NumPy answers kept in the repository.
-- **Mutation testing** changes the code on purpose in the lines a pull request touches (a `<` into `<=`) and runs the tests: a change no test notices fails the pull request.
-- **The wording** is checked: no word a non-analyst would have to look up, and each Takeaway says what the numbers say, not what caused them.
+## At a glance
 
-## Every night
+| When | What runs | It fails when |
+|---|---|---|
+| Every pull request | references, wording, mutation testing of the changed lines | a reference disagrees, or a test misses a change to the code |
+| Every night | the numbers run | a reference disagrees, the score is below 95 %, or a job does not finish |
+| Every night | the Methods run | a Method says more, or less, than it should |
+| Every night | the Period Figure soak | a stored figure differs from the model |
 
-Three runs, each with a new random seed that is printed, so a failure can be run again.
+Each night uses a new seed and prints it, so you can run a failure again.
 
-1. **The numbers run** (`numbers.yml`): the references at full strength, and mutation testing of every calculation module. Each module is mutated in a job of its own, and the score of all of them together must be at least 95 %.
-2. **The Methods run** (`methods-nightly.yml`), which asks the questions the references cannot: is the Method right when the data is not what it was made for?
-   - **Wrong-model simulations.** Each Method is run on many made-up series: random walks, series that carry over 80 % of last month, a season with a trend, heavy-tailed noise, and series that cannot go below zero, at 12, 24, 36 and 60 periods. For two Metrics that have nothing to do with each other, a Method may say "there is something here" in at most 7 of 100 cases (the rule is 5 in 100; the extra 2 is room for chance in the count). A range that is called "likely between" must hold the real value about four times in five (the room around that number is printed beside it); the forecast's range is measured on every kind of series above, by how far ahead it looks.
-   - **Reach chance.** Many series are made from a known model, the Method is asked for its chance of reaching a Target, and the chances are compared, tenth by tenth, with how often the Target was reached.
-   - **R.** Fixed monthly series are given to R (`cor.test`, `ppcor::pcor.test`, `forecast::ets`) and to Ziffr. The correlations must agree to nine decimals; the forecasts, whose start values differ by design, within half of R's typical miss.
-   - **The demo's story.** The demo Workspace's three years of history have relations planted on purpose. Each must be found, with the right direction and at least a "moderate" word; pairs that were not planted must rarely get a word; forecasts must stay inside their bounds; and the figure a sentence prints is worked out again by plain arithmetic.
-   - **The allowed range.** A Metric may have an allowed range, the lowest and highest value it can hold. A forecast, a What-if and a usual range are never cut or moved because of it; they only say, in a plain note, that a number lies outside it. On made-up series, with and without a range, the night checks that a Metric with no range gives output byte for byte as before, that a range no recorded value touches changes nothing, that any range changes only the notes, and that a forecast (or an end of its range) outside the range carries the note, one inside never does, and the note names the end as printed.
-3. **The Period Figure soak** (`soak-nightly.yml`, spec 0110 ticket H4): a model of a period's figure (`packages/core/src/test/period-figure-harness.ts`) is run against the real database through the core, with the secrets key set as in CI. It makes thousands of random sequences of 20 to 60 steps (values, Undo, Lock, restarts, decisions on Corrections) in up to 12 minutes, and after every step the stored figure must equal the model's. The seed comes from the date and is printed in the job summary. A failure prints the seed of the failing sequence and the shortest sequence that still differs, and opens an issue; replay it with `SOAK_SEED=<seed> SOAK_RUNS=1 pnpm --filter @ziffr/core test:soak` (needs `supabase start`), or with the seed as input of the workflow. `SOAK_RUNS`, `SOAK_MINUTES` and `SOAK_STEPS=<min>-<max>` change its size. The steps left out on purpose are named in `SKIPPED_FINDINGS` in the harness. The pull requests' own run of the same path (`period-figure-sequences.db.test.ts`) uses 200 short sequences.
+## What every pull request checks
 
-## What a red night means
+- **The arithmetic.** Every calculation is held to a second, independent way of working it out, on exact fractions. Some are also held to SciPy and NumPy answers kept in the repository.
+- **Mutation testing.** The code is changed on purpose in the lines the pull request touches (a `<` into `<=`) and the tests run. A change no test notices fails the pull request. If this takes more than 20 minutes, the step only warns, and the night checks it.
+- **The wording.** No word you would have to look up, and each Takeaway says what the numbers say, not what caused them.
 
-The numbers run is red when a reference disagrees, when the mutation score of all modules is below 95 %, or when a job does not finish: a night that did not finish has proven nothing. It opens the issue "The nightly Numbers run failed", or adds to the open one. Whoever maintains Ziffr reads the failing job, fixes the cause in a pull request and closes the issue after a green night.
+## What every night checks
 
-In the Methods run, a table in the job summary names the Method, the kind of series, the length and the rate that was out of tolerance, and an issue is opened. It means a Method says more, or less, than it should on that kind of data. Run it again with the printed seed. A fault that is known has its issue number in `packages/core/src/nightly/known-faults.ts`; at full size the night still fails if a known fault stops showing (one marked borderline excepted), so the entry is removed in the pull request that fixes it.
+### The numbers run
+
+`numbers.yml` runs the references at full strength and mutation testing of every calculation module. Each module has a job of its own. The score of all of them together must be at least 95 %.
+
+### The Methods run
+
+`methods-nightly.yml` asks what the references cannot: is the Method right when your data is not what it was made for?
+
+| Check | What it does |
+|---|---|
+| Wrong data | Runs each Method on made-up series: random walks, series that carry over 80 % of last month, a season with a trend, heavy-tailed noise, and series that cannot go below zero, each with 12, 24, 36 and 60 periods. |
+| No link | For two Metrics that have nothing to do with each other, a Method may say "there is something here" in at most 7 of 100 cases. The rule is 5 in 100; the extra 2 is room for chance. |
+| Ranges | A range called "likely between" must hold the real value about four times in five. The forecast's range is measured on every kind of series, by how far ahead it looks. |
+| Enough periods | When Ziffr says how many periods would let a check see a step, a step of that size must then be found in about 4 of 5 runs. |
+| Reach chance | The chance of reaching a Target is compared with how often made series from a known model did reach it. |
+| R | Fixed monthly series go to R (`cor.test`, `ppcor::pcor.test`, `forecast::ets`) and to Ziffr. Correlations must agree to nine decimals. Forecasts start from different values, so they must agree within half of R's typical miss. |
+| Demo story | The demo Workspace has links planted in three years of history. Each must be found, in the right direction, with at least the word "moderate". Unplanted pairs must rarely get a word, and each figure a sentence prints is worked out again by plain arithmetic. |
+| Allowed range | A Metric may have a lowest and highest value it can hold. That never cuts or moves a forecast, What-if or usual range; it only adds a note when a number lies outside. The night checks exactly that. |
+
+### The Period Figure soak
+
+`soak-nightly.yml` compares a model of a period's figure with the real database, through the core. It makes thousands of random runs of 20 to 60 steps (values, Undo, Lock, restarts, decisions on Corrections) for up to 12 minutes. After every step the stored figure must equal the model's.
+
+Pull requests run a shorter form of the same check, with 200 short runs.
+
+## Run a failed soak again
+
+1. Start the database with `supabase start`.
+2. Take the seed from the job summary.
+3. Run:
+
+```sh skip="needs a seed from a failed night and a database"
+SOAK_SEED=<seed> SOAK_RUNS=1 pnpm --filter @ziffr/core test:soak
+```
+
+4. Read the output. It names the shortest sequence of steps that still differs from the model.
+
+You can also give the seed as input of the workflow.
+
+| Setting | What it sets | Default |
+|---|---|---|
+| `SOAK_SEED` | the seed of the first sequence | from the date |
+| `SOAK_RUNS` | the most sequences | 3000 |
+| `SOAK_MINUTES` | the time for the sequences | 12 |
+| `SOAK_STEPS` | steps per sequence, as `<min>-<max>` | 20-60 |
+
+The steps left out on purpose are named in `SKIPPED_FINDINGS` in `packages/core/src/test/period-figure-harness.ts`.
+
+## When a night is red
+
+A red night opens an issue, or adds to the open one. Whoever maintains Ziffr reads the failing job, fixes the cause in a pull request and closes the issue after a green night.
+
+| Run | Issue title | What to read |
+|---|---|---|
+| Numbers | "The nightly Numbers run failed" | the failing job. A job that did not finish counts as failed: it has proven nothing. |
+| Methods | "The nightly Methods run failed" | the table in the job summary: Method, kind of series, length and rate. Run it again with `NIGHTLY_SEED=<seed>`. |
+| Soak | "The nightly soak of the Period Figure failed" | the seed and the shortest sequence |
+
+A known fault of a Method is listed with its issue number in `packages/core/src/nightly/known-faults.ts`. The night also fails when a known fault stops showing (unless it is marked borderline), so the entry goes in the pull request that fixes it.
 
 ## What is not checked
 
-- **Bad records.** If a person types 1,000 where they meant 100, every Method works correctly on the wrong number. The Unusual Value check looks for some of these; nobody checks the rest.
-- **Thin data.** With few periods, a Method says so ("not enough") or gives a wide range. That the words are honest is checked; that the data would have been enough is not.
+- **Wrong records.** If someone types 1,000 where they meant 100, every Method works correctly on the wrong number. The Unusual Value check finds some of these; nobody checks the rest.
+- **Thin data.** With few periods, a Method says "not enough" or gives a wide range. That the words are honest is checked; that the data would have been enough is not.
 - **Causes.** No test can say that one Metric makes another move.
-- **Real-world data.** Every series above is made up, by a seed or by hand. The demo is made up too, and has few Metrics, so it shows that the Methods find planted structure on realistic shapes; it cannot give a false-alarm rate.
+- **Real data.** Every series above is made up, by a seed or by hand. The demo is made up too and has few Metrics: it shows that the Methods find planted links, not how often they raise a false alarm.
+
+## Related
+
+- [How Ziffr's calculations are tested](calculation-tests.md)
+- [Methods](methods.md)
+- [Calculation Catalogue](../reference/calculations.md)

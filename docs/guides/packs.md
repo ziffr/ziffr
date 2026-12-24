@@ -1,10 +1,24 @@
 # Writing a Starter Kit
 
-A **Starter Kit** is one file of things to add to a Workspace: Metric Catalog entries, Dashboard and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Each thing in it is a document in a format Ziffr already checks, and Ziffr checks it exactly as it would on its own. The Starter Kit only wraps them, with a manifest that names the Starter Kit, its version, its author and its license.
+Here you write or change a Starter Kit file by hand, check it and add it to a Workspace. You need this when the export does not hold what you want, such as roles, lists, single widgets or your own words for the set-up.
 
-For the logo, sizes and the checks in one place, see [For Starter Kit creators](pack-creators.md). The quickest start is **Export as Starter Kit** in Ziffr (below). To give a file you downloaded an approver or a list, start with [Add a role to a Starter Kit file](add-a-role.md). To start from slides you have, [turn a PowerPoint into a Starter Kit](powerpoint-to-pack.md).
+A **Starter Kit** is one file of things to add to a Workspace: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. In the file it is called a Pack, so the format is `ziffr.pack` and the name ends in `.pack.json`. It holds no code, value or person. Each thing in it is a document in a format Ziffr already checks. A short **manifest** around them names the Starter Kit, its version, its author and its license.
 
-Ziffr checks every file you upload. You can also check a Starter Kit on your own computer with the same checks, from [`@ziffr/pack`](../../packages/pack/README.md) (MIT). The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
+| You want to | Start with |
+| --- | --- |
+| Make a file from your Workspace, without writing JSON | [Export as Starter Kit](#export-as-starter-kit) |
+| Add an approver or a list to an exported file | [Add a role to a Starter Kit file](add-a-role.md) |
+| Start from slides you have | [Turn a PowerPoint into a Starter Kit](powerpoint-to-pack.md) |
+| Add a logo and a guide, and see the checks in short | [For Starter Kit creators](pack-creators.md) |
+
+## Write and check a Starter Kit
+
+1. Copy the example under [The file](#the-file), or [export a file](#export-as-starter-kit) from your Workspace. Save it, for example as `northwind.pack.json`.
+2. Change `id`, `name`, `summary` and `author`, then the items under `contents`.
+3. [Import it](#import-your-file): Ziffr checks the file and shows a preview before anything is added.
+4. Raise `version` each time you share a change.
+
+You can also check the file on your own computer with the same checks Ziffr runs, from [`@ziffr/pack`](../../packages/pack/README.md) (MIT). The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
 
 ```sh skip="needs a copy of Ziffr's code and a Pack file of your own"
 pnpm install
@@ -13,29 +27,36 @@ node packages/pack/dist/cli.js check saas.pack.json
 ```
 
 ```text
-saas.pack.json: SaaS metrics 1.2.0 is a valid Pack, 9 items. It holds Themes: an Owner installs it.
+saas.pack.json: SaaS metrics 1.2.0 is a valid Pack, 4 items.
 ```
 
-A file with problems names each with its line and ends with 1, so it fits a build step. `--ziffr 0.12.0` also checks that the Starter Kit can be installed on that Ziffr. In a program, `import { checkPack } from "@ziffr/pack"` gives the same result as an object.
+For a file that is right, the check prints one line, as above; it adds that an Owner installs it when the Starter Kit holds Themes. A file with problems names each with its line and ends with 1, so it fits a build step. `--ziffr 0.12.0` also checks that the Starter Kit can be installed on that Ziffr. In a program, `import { checkPack } from "@ziffr/pack"` gives the same result as an object.
 
-The exact formats are JSON Schemas in `docs/reference/`, generated from the definitions the checks run:
+## Import your file
 
-| What | Format | Schema |
-| --- | --- | --- |
-| The Starter Kit and its manifest | `ziffr.pack/1`, `/2`, `/3` or `/4` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) and [`pack-4.schema.json`](../reference/pack-4.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) and [Widgets](#widgets-ziffrpack4) |
-| A Metric Catalog entry | `ziffr.metric/1`, `ziffr.metric/2` or `ziffr.metric/3` | [`metric.schema.json`](../reference/metric.schema.json), [`metric-2.schema.json`](../reference/metric-2.schema.json) and [`metric-3.schema.json`](../reference/metric-3.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated) |
-| A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
-| A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
-| A Deck Template | `ziffr.deck-template/1`, `/2`, `/3` or `/4` | [`deck-template.schema.json`](../reference/deck-template.schema.json), [`deck-template-2.schema.json`](../reference/deck-template-2.schema.json), [`deck-template-3.schema.json`](../reference/deck-template-3.schema.json) and [`deck-template-4.schema.json`](../reference/deck-template-4.schema.json), see [Slides that look designed](#slides-that-look-designed), [Live values in text and boxes](#live-values-in-text-and-boxes) and [Decks Ziffr makes](#decks-ziffr-makes-ziffrdeck-template4) |
-| A Workflow Template | `ziffr.workflow-template/1` or `ziffr.workflow-template/2` | [`workflow-template.schema.json`](../reference/workflow-template.schema.json) and [`workflow-template-2.schema.json`](../reference/workflow-template-2.schema.json), see [Who does what](#who-does-what-ziffrpack2) |
-| A View Design | `ziffr.view/1` | [`view-design.schema.json`](../reference/view-design.schema.json), see [Writing a View Design](view-designs.md) |
-| An Analysis Recipe | `ziffr.analysis/1` or `ziffr.analysis/2` | [`analysis-recipe.schema.json`](../reference/analysis-recipe.schema.json) and [`analysis-recipe-2.schema.json`](../reference/analysis-recipe-2.schema.json), see [Analysis Recipes](analysis-recipes.md) |
-| A Theme | `ziffr.theme/1`, `ziffr.theme/2` or `ziffr.theme/3` | [`theme.schema.json`](../reference/theme.schema.json), [`theme-2.schema.json`](../reference/theme-2.schema.json) and [`theme-3.schema.json`](../reference/theme-3.schema.json) |
+1. Open [Starter Kits](https://app.ziffr.net/settings/starter-kits) and choose **Import from file**.
+2. Pick your file. A **Preview** opens with sample data: where the numbers come from, what is included and what you still need. A file with problems is refused, and each problem is listed with its line.
+3. Tick **I add a file the Marketplace did not check.** and choose **Use this Starter Kit**.
+4. Answer the questions, for example **Who provides these numbers?**, then choose **Set it up**. Nothing is sent before that.
+5. Ziffr says the Starter Kit is set up. Choose **Open the dashboard** to see it.
+
+For example, a Northwind file with the two Metrics MRR and Customers, the Derived Metric Revenue per account and one dashboard makes 3 Metrics and 1 dashboard. To pick each part yourself later, open **Installed**, then **More** on the Starter Kit, and choose **Choose parts yourself** (Owners and Admins).
+
+Importing needs the right to install Starter Kits in the Workspace. A Starter Kit with Themes can be installed only by an Owner. [Starter Kits](../user-guide/23-starter-kits.md) describes every screen.
+
+## Export as Starter Kit
+
+On [Starter Kits](https://app.ziffr.net/settings/starter-kits), open the **Installed** tab and choose **Export as Starter Kit…**. It makes a Starter Kit of things you pick in your Workspace: Metrics (as Metric Catalog entries), the Workspace's own catalog entries from Starter Kits, Dashboard, Deck and Workflow Templates, View Designs and Themes. Give it a name, an id (your handle and a slug), a version, a summary, an author and a license, choose **Next: describe it**, and then **Download Starter Kit**. The Tags of the Metrics you pick go in, up to 5 per entry and only Tags you can see on those Metrics; untick **Carry the Tags** to leave them out.
+
+- It holds Metric Descriptions only, never a value, an owner, a Submitter or a Token, and only of Metrics you see.
+- The step **Describe your Starter Kit** writes the [Starter Kit Guide](#the-starter-kit-guide): one field per section, **Each part** starting with the list of what goes into the file. A Starter Kit with a guide is written as `ziffr.pack/2`; without one it stays `ziffr.pack/1`; with [set-up questions](#what-the-set-up-asks-ziffrpack3) it is written as `ziffr.pack/3`. A guide a Starter Kit was installed with can be taken over there.
+- A Slot suggests the catalog entry of the Metric the template was made with, when that Metric is in the Starter Kit too. A Derived Metric goes in only with the Metrics it is computed from.
+- Words that a Starter Kit may not hold, such as a description with a web address, stay out of the file. Drawings on slides stay out, and so does every logo but the one you choose: under **Logo (optional)** you take the logo of one of your Themes or upload a picture, and Themes that use it say `"logo": "pack"`. The **Author** starts as your name and is the publisher the logo is shown with. Ziffr lists everything that stayed out, and why.
+- Things a Starter Kit installed keep their keys, so exporting what a Starter Kit added gives the same file again.
 
 ## The file
 
-Ziffr's own starting Starter Kits, in [`packs/`](../../packs/README.md), are complete examples of every kind of item.
-
+Ziffr's own Starter Kits, in [`packs/`](../../packs/README.md), are complete examples. This one makes two Metrics, one Derived Metric (computed from the other two) and a dashboard:
 
 ```json
 {
@@ -72,22 +93,62 @@ Ziffr's own starting Starter Kits, in [`packs/`](../../packs/README.md), are com
 }
 ```
 
-- **`id`** is your Marketplace handle and a slug. It stays the same for every version.
-- **`version`** is three numbers: major, minor and patch. Each new version is higher than the last.
-- **`license`** is `CC-BY-4.0` or `MIT` for a free Starter Kit, `Ziffr-Pack-1.0` for a paid one. Nothing else is accepted.
-- **`ziffr`** is the oldest Ziffr that can install the Starter Kit. An older Ziffr says "needs Ziffr 0.12 or later" and installs nothing. A build that is not a release (the development app, the image of `main`, one you built yourself) takes any minimum of its major version, since it is newer than the releases.
-- **`listing`** holds the only web addresses a Starter Kit may have, `https` only: a homepage and a support page.
-- **Every item** has a `key`, unique in the Starter Kit and kept across versions. Updating and uninstalling match items by it.
+| Field | What it holds | Limit |
+| --- | --- | --- |
+| `format` | `ziffr.pack/1` to `ziffr.pack/5`. Use the lowest that holds what you write. Required. | |
+| `id` | Your Marketplace handle, a slash and a slug, in lower-case letters, digits and hyphens. The same for every version. Required. | 100 characters |
+| `name` | The Starter Kit's name. Required. | 80 characters |
+| `version` | Three numbers: major, minor, patch. Each new version is higher than the last. Required. | |
+| `summary` | What it brings. Required. | 300 characters |
+| `author` | `{ "name": "..." }`. Required. | 80 characters |
+| `license` | `CC-BY-4.0` or `MIT` for a free Starter Kit, `Ziffr-Pack-1.0` for a paid one. Required. | |
+| `ziffr` | The oldest Ziffr that can install it, such as `">=0.12"`. | |
+| `listing` | `homepage` and `support`, `https` addresses. | 200 characters each |
+| `contents` | The items, by kind: `metrics`, `dashboards`, `views`, `analyses`, `themes`, `decks`, `workflows` and, in `/4`, `widgets`. At least one item. Required. | 200 items, 50 of a kind |
+
+The optional fields `tags`, `madeFor`, `audience`, `logo` and `feeds` have their own sections below.
+
+An older Ziffr says "needs Ziffr 0.12 or later" and installs nothing. A build that is not a release (a development app, the image of `main`, one you built yourself) takes any minimum of its major version, since it is newer than the releases.
+
+**Every item** has a `key` of lower-case letters, digits and dashes. It is unique in the whole Starter Kit, across all kinds, and stays the same across versions. Updating and uninstalling match items by it. The item itself sits in a field of its own: `metric`, `template`, `design`, `recipe` or `theme`.
+
+The exact formats are JSON Schemas in `docs/reference/`, generated from the definitions the checks run:
+
+| What | Format | Schema |
+| --- | --- | --- |
+| The Starter Kit and its manifest | `ziffr.pack/1` to `/5` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) and [`pack-5.schema.json`](../reference/pack-5.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) and [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) |
+| A Metric Catalog entry | `ziffr.metric/1`, `ziffr.metric/2` or `ziffr.metric/3` | [`metric.schema.json`](../reference/metric.schema.json), [`metric-2.schema.json`](../reference/metric-2.schema.json) and [`metric-3.schema.json`](../reference/metric-3.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated). A Rating cannot be in a Starter Kit |
+| A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
+| A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
+| A Deck Template | `ziffr.deck-template/1`, `/2`, `/3` or `/4` | [`deck-template.schema.json`](../reference/deck-template.schema.json), [`deck-template-2.schema.json`](../reference/deck-template-2.schema.json), [`deck-template-3.schema.json`](../reference/deck-template-3.schema.json) and [`deck-template-4.schema.json`](../reference/deck-template-4.schema.json), see [Slides that look designed](#slides-that-look-designed), [Live values in text and boxes](#live-values-in-text-and-boxes) and [Decks Ziffr makes](#decks-ziffr-makes-ziffrdeck-template4) |
+| A Workflow Template | `ziffr.workflow-template/1` or `ziffr.workflow-template/2` | [`workflow-template.schema.json`](../reference/workflow-template.schema.json) and [`workflow-template-2.schema.json`](../reference/workflow-template-2.schema.json), see [Who does what](#who-does-what-ziffrpack2) |
+| A View Design | `ziffr.view/1` | [`view-design.schema.json`](../reference/view-design.schema.json), see [Writing a View Design](view-designs.md) |
+| An Analysis Recipe | `ziffr.analysis/1` or `ziffr.analysis/2` | [`analysis-recipe.schema.json`](../reference/analysis-recipe.schema.json) and [`analysis-recipe-2.schema.json`](../reference/analysis-recipe-2.schema.json), see [Analysis Recipes](analysis-recipes.md) |
+| A Theme | `ziffr.theme/1`, `ziffr.theme/2` or `ziffr.theme/3` | [`theme.schema.json`](../reference/theme.schema.json), [`theme-2.schema.json`](../reference/theme-2.schema.json) and [`theme-3.schema.json`](../reference/theme-3.schema.json). `/3` adds colours for a dark Appearance and newer fonts, and needs `ziffr` 0.23 or later |
+
+A Metric entry needs `format`, `name`, `period` (`day`, `week`, `month`, `quarter` or `year`), `aggregation` (`sum`, `average`, `last` or `none`) and `polarity` (`higher`, `lower` or `target`). It may also say:
+
+| Field | What it holds |
+| --- | --- |
+| `description`, `category` | What the number is, up to 1,000 characters; a heading in the Metric Catalog, up to 60. |
+| `unit`, `unitPosition` | Up to 20 characters; `before` or `after` (the default) the number. |
+| `valueFormat`, `decimals` | `number` (the default), `currency` or `percent`; 0 to 6 decimals. |
+| `targetMin`, `targetMax` | The Target Range. The lower is not above the upper. |
+| `attainmentMethod` | How Attainment is computed. |
+| `submissionRule` | What a second value for a period does: `overwrite` (the default), `reject`, `add` or `keep_both`. |
+| `sources` | How values may arrive: `web_form`, `mail`, `slack`, `teams`, `telegram`, `whatsapp`, `api`. All by default, none on a Derived Metric. |
+| `formula` | Makes it a Derived Metric, see [Items name each other by key](#items-name-each-other-by-key). |
+| `tags`, `industries`, `segments` | Tags and Metric Catalog suggestions, see [Items name each other by key](#items-name-each-other-by-key). |
 
 ## Items name each other by key
 
 An item may name another item of the same Starter Kit, and nothing outside it:
 
-- a Metric Catalog entry may carry up to 5 `tags`: free words a Metric made from the entry gets (`"tags": ["finance", "monthly review"]`). A Tag is 1 to 32 characters of plain text (no comma, markup, web address or control character), a word is one Tag whatever its capitals (`Finance` and `finance` twice is an error), and a leading `#` and extra spaces are dropped. They are the same rules as a Tag typed in Ziffr, checked by the Starter Kit checks with the same code, and a Tag that reads as an order to an assistant is listed for the person installing to read, like any text of a Starter Kit. Tags are not the `industries` and `segments` keys, which only suggest the entry to Workspaces of a kind. A Starter Kit that uses `tags` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. Installing a Starter Kit still makes no Tag; **Set up from this Starter Kit** or the Metric Catalog makes the Metric, matching the Workspace's Tags by name and making the others, within the Tag limits;
+- a Metric Catalog entry may carry up to 5 `tags`: free words a Metric made from the entry gets (`"tags": ["finance", "monthly review"]`). A Tag is 1 to 32 characters of plain text (no comma, markup, web address or control character), a word is one Tag whatever its capitals (`Finance` and `finance` twice is an error), and a leading `#` and extra spaces are dropped. They are the same rules as a Tag typed in Ziffr, checked by the Starter Kit checks with the same code, and a Tag that reads as an order to an assistant is listed for the person installing to read, like any text of a Starter Kit. Tags are not the `industries` and `segments` keys, which only suggest the entry to Workspaces of a kind. A Starter Kit that uses `tags` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. Installing a Starter Kit still makes no Tag; **Choose parts yourself** or the Metric Catalog makes the Metric, matching the Workspace's Tags by name and making the others, within the Tag limits;
 - a Dashboard Template's Slot may suggest one of the Starter Kit's Metric Catalog entries: `"suggests": "mrr"`;
 - a widget drawn by a View Design names one of the Starter Kit's View Designs: `"view": "design"`, `"settings": { "design": "trend" }`. Outside a Starter Kit, the design is written out in full instead;
 - a Deck Template names one of the Starter Kit's Themes, which a deck made from it starts with: `"theme": "board"`. Its Slots and widgets name entries and designs as a Dashboard Template's do;
-- a Derived Metric's formula names the Starter Kit's other entries in braces: `"{mrr} / {customers}"`, and may read another entry's target with `"target({mrr}) - {mrr}"` ([what it gives](../user-guide/10-metrics.md#reading-a-target); a Starter Kit carries no Target Series, so whoever sets it up gives that Metric its target). An older Ziffr refuses a Starter Kit with `target()` naming the character it cannot read. Its inputs follow the same rules as in a Workspace: no Derived Metric among them, all of the Derived Metric's own period, none set to Aggregation none.
+- a Derived Metric's formula names the Starter Kit's other entries in braces: `"{mrr} / {customers}"`, and may read another entry's target with `"target({mrr}) - {mrr}"` ([what it gives](../user-guide/12-managing-metrics.md#reading-a-target); a Starter Kit carries no Target Series, so whoever sets it up gives that Metric its target). An older Ziffr refuses a Starter Kit with `target()` naming the character it cannot read. Its inputs follow the same rules as in a Workspace: no Derived Metric among them, all of the Derived Metric's own period, none set to Aggregation none.
 
 ## Words a Metric answers to
 
@@ -107,7 +168,7 @@ An entry in the format `ziffr.metric/2` may carry a `calculationNote`: exactly w
 { "key": "mrr", "metric": { "format": "ziffr.metric/2", "name": "MRR", "period": "month", "aggregation": "last", "polarity": "higher", "calculationNote": "Active subscriptions at month end, after discounts. One-off fees are left out." } }
 ```
 
-An entry in the format `ziffr.metric/3` may also carry an allowed range as a suggestion: `allowedMin` and `allowedMax`, the lowest and highest value the Metric can hold, such as 0 to 100 for a share. They are numbers of the same size as a Target Range, the lowest not above the highest, and the Target Range must lie inside them. A Derived Metric and a Total carry none. For now Ziffr checks the fields in a file and does not install them. Entries in `ziffr.metric/1` and `/2` have no allowed range.
+An entry in the format `ziffr.metric/3` may also carry an allowed range as a suggestion: `allowedMin` and `allowedMax`, the lowest and highest value the Metric can hold, such as 0 to 100 for a share. They are numbers of the same size as a Target Range, the lowest not above the highest, and the Target Range must lie inside them. A Derived Metric and a Total carry none. Installing keeps them with the Metric Catalog entry as a suggestion. It sets no **Accepted values** on a Metric by itself; only the Metric's owner does. Entries in `ziffr.metric/1` and `/2` have no allowed range.
 
 Write `ziffr.metric/1` for an entry without a note. A Ziffr from before the note refuses a Starter Kit with a `ziffr.metric/2` entry and names the formats it reads, so set the Starter Kit's `ziffr` minimum to the release you tested it with. A Metric made from the entry gets the note, which its owner may then change. A slide shows it with the `definitions` Slide Element, or with the `{calculation note}` Placeholder in a widget's words or a Slide Element. A slide's `text` and `box` shapes hold that Placeholder only in `ziffr.deck-template/3` ([Live values in text and boxes](#live-values-in-text-and-boxes)); like their other values it is filled each time the slide is shown.
 
@@ -170,14 +231,14 @@ A Starter Kit may say which of Ziffr's ready n8n templates ([Automation Template
 "feeds": [{ "template": "google-sheets", "fills": ["headcount", "attrition"] }]
 ```
 
-- `template` is the id of a template Ziffr ships (today `google-sheets`, `excel`, `notion`, `stripe`, `shopify`, `hubspot`, `bigquery`, `snowflake`, `airtable`, and for a weekly sales forecast `hubspot-forecast`, `salesforce-forecast`, `pipedrive-forecast`, `attio-forecast`, `zoho-forecast` and `google-forms`; the ids are in `docs/automations/feed-templates.json`). A Starter Kit that names an id states a `ziffr` minimum that has it. Nothing else is accepted: a Starter Kit names a template, it never carries or links to a flow of its own.
+- `template` is the id of a template Ziffr ships (today `google-sheets`, `excel`, `notion`, `stripe`, `shopify`, `hubspot`, `bigquery`, `snowflake`, `airtable`, and for a weekly sales forecast `hubspot-forecast`, `salesforce-forecast`, `pipedrive-forecast`, `attio-forecast`, `zoho-forecast` and `google-forms`, and `any` for whatever system you read yourself in n8n; the ids are in `docs/automations/feed-templates.json`). A Starter Kit that names an id states a `ziffr` minimum that has it. Nothing else is accepted: a Starter Kit names a template, it never carries or links to a flow of its own.
 - `fills` are keys of the Starter Kit's own Metric Catalog entries that take values. A Derived Metric cannot be filled, and an entry or a template is named once.
 - Installing makes nothing of it. After setting up with **Choose parts yourself**, the page offers **Fill from n8n** for the Metrics made from those entries, with the template already chosen.
 - A Starter Kit that uses `feeds` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. The check command checks it with the same code as the server.
 
 ## Tags
 
-A Starter Kit may carry **Pack Tags**, words people can find it by, with an optional `tags` beside `ziffr` and `logo`, in every format:
+A Starter Kit may carry Starter Kit Tags, words people can find it by, with an optional `tags` beside `ziffr` and `logo`, in every format:
 
 ```json
 "ziffr": ">=0.22",
@@ -251,7 +312,7 @@ A Starter Kit in the format `ziffr.pack/2` may also say who does what, as **Posi
 
 Ziffr checks all of it and installs such a Starter Kit. The Starter Kits page shows its Positions, Repeats and proposed Shares before and after installing. Setting it up asks who fills each Position, shows who will then see what and which messages go out, and writes the people into the ordinary places; a proposed Share is made only when ticked, and one that would show someone more starts unticked. Nobody is asked for a number the Starter Kit says another system sends or one set as a target, also not whoever holds a Position that submits it, unless the person setting up chooses to be asked themselves; for such a holder Set up proposes a ticked Viewer Share, so they still see the number. For each Repeat it takes the lines a person types or pastes (at most 50, and at most 200 Metrics in one Set up), names each line's Metrics "<entry>, <line>", makes a Workflow and a dashboard of the Repeat once per line, and fills a Slot for several Metrics of a dashboard outside the Repeat with every line's. Each Total is made over the Metrics of every line, closed. **Add a …** on the installed Starter Kit makes one more line, and offers to add its Metrics to the shared Workflow and to the widgets that show the lines (a widget's offer starts unticked where it would show someone more). It also offers to count the new Metrics in the Totals that add them up. A Workflow Template stored by the Workspace holds neither Positions nor Tell steps: Set up reads them from the install. **Export as Starter Kit** does not write Repeats or Totals yet.
 
-Keep a file in `ziffr.pack/1` unless it uses something below (or [what the set-up asks](#what-the-set-up-asks-ziffrpack3), which needs `/3`): an older Ziffr refuses a `/2` file, saying which formats it reads. A whole example:
+Keep a file in `ziffr.pack/1` unless it uses something below (or [what the set-up asks](#what-the-set-up-asks-ziffrpack3), which needs `/3`): an older Ziffr refuses a `/2` file, saying which formats it reads. A `/1` file takes only `ziffr.workflow-template/1` Workflow Templates. A whole example:
 
 ```json
 {
@@ -269,7 +330,7 @@ Keep a file in `ziffr.pack/1` unless it uses something below (or [what the set-u
   "repeats": [{ "key": "site", "name": "Site", "max": 30 }],
   "guide": {
     "whatItsFor": [{ "type": "text", "text": "Each site reports its **incidents** every week." }],
-    "firstSteps": [{ "type": "list", "numbered": true, "items": ["Open Packs.", "Choose **Use this pack**."] }]
+    "firstSteps": [{ "type": "list", "numbered": true, "items": ["Open Starter Kits.", "Choose **Use this Starter Kit**."] }]
   },
   "contents": {
     "metrics": [
@@ -359,7 +420,7 @@ Put `**` before and after words to show them **bold**; there is no other formatt
 
 ## What the set-up asks (`ziffr.pack/3`)
 
-A Starter Kit in the format `ziffr.pack/3` holds everything a `/2` file holds, and may also declare what its set-up shows and asks, so that someone who has never seen your Starter Kit is asked in your words. Ziffr draws every Starter Kit the same way: a Starter Kit brings **short plain text only**, no screens, markup, code or web addresses. Every field below is optional. Ziffr 0.21 or later reads it, so say so in `ziffr`; an older Ziffr refuses a `/3` file, saying which formats it reads. The [guided set-up](../user-guide/19-starter-kits.md#use-this-starter-kit) asks them; installing keeps them.
+A Starter Kit in the format `ziffr.pack/3` holds everything a `/2` file holds, and may also declare what its set-up shows and asks, so that someone who has never seen your Starter Kit is asked in your words. Ziffr draws every Starter Kit the same way: a Starter Kit brings **short plain text only**, no screens, markup, code or web addresses. Every field below is optional. Ziffr 0.21 or later reads it, so say so in `ziffr`; an older Ziffr refuses a `/3` file, saying which formats it reads. The [guided set-up](../user-guide/23-starter-kits.md#use-this-starter-kit) asks them; installing keeps them.
 
 | Field | Limit | What it is |
 | --- | --- | --- |
@@ -397,61 +458,15 @@ A Starter Kit in the format `ziffr.pack/3` holds everything a `/2` file holds, a
 }
 ```
 
-**Export as Starter Kit** writes `setUp` and `ask` under [**Set-up questions**](../user-guide/19-starter-kits.md#set-up-questions-and-try-it), with **Try it** to walk the screens with made-up people. It writes no Position or Repeat, so add those and their questions to the file by hand.
+**Export as Starter Kit** writes `setUp` and `ask` under [**Set-up questions**](../user-guide/23-starter-kits.md#set-up-questions-and-try-it), with **Try it** to walk the screens with made-up people. It writes no Position or Repeat, so add those and their questions to the file by hand.
 
 ## The logo
 
-A Starter Kit may bring **one logo**, optionally, as a data address in the manifest's `logo` (beside `listing`, never in `contents`): `"logo": "data:image/png;base64,…"`. Its `author` is the publisher it is shown with. A Theme of the Starter Kit may say `"slides": { "logo": "pack" }` to use it; that is the only value the field takes, a Theme file on its own may not say it, and neither may a Theme of a Starter Kit without a logo. A Starter Kit with a logo needs a Ziffr that knows the field, so set `ziffr` to the version that does. A Starter Kit's licence covers its contents, not anyone's trademark: the logo stays the publisher's. Installing checks the logo again on the server and keeps only the form Ziffr wrote out itself (an SVG is serialized again from what was read); a Theme that says `"pack"` is installed with it, and installing never makes a Theme the team default.
-
-## What is refused
-
-Ziffr checks a Starter Kit in full on its server before it shows or installs anything:
-
-- a file over 1 MiB, more than 200 items, or more than 50 of one kind;
-- `tags` that are more than 5, too short or long, with other characters, the same twice or without a `ziffr` minimum of 0.22;
-- a `madeFor` with anything but `desktop` and `phone`, one twice, none at all or without a `ziffr` minimum of 0.22;
-- an `audience` with a key outside Ziffr's lists, a key twice, an empty part, a part Ziffr does not know or no `ziffr` minimum beside it;
-- a field Ziffr does not know, or one given twice. A field called `__proto__` is read as an unknown field, never as anything else;
-- a web address, HTML, a script, a template in braces or a line break in any text of `contents`. Words of widgets may hold the Placeholders Ziffr knows, such as `{metric}` or `{change yoy}`. The text check reads Unicode the way a person does: an address with an accent mark, an invisible character or letters of another width in it is an address too, while ordinary accented words pass;
-- images and fonts, except the Starter Kit's one `logo`: a Theme uses only fonts Ziffr ships, and its background image is set in Ziffr after installing;
-- a `logo` that is not a PNG, JPEG or plain SVG as a base64 data address, weighs over 128,000 bytes, measures over 512 pixels on a side, or whose bytes are not the type it says; an SVG with a script, a handler, foreign content, a link, a style, an entity or a `<!DOCTYPE>`. These are the checks a Theme's logo has, the very same code. The check command reports them with the line of `logo`;
-- a Dashboard Template with a Free Layout or a Note Widget (a Starter Kit carries no notes), a Slot it does not have, or widgets that overlap;
-- a slide of a Deck Template with anything but widgets, text, simple boxes and Slide Elements, or a shape past the slide's edge;
-- a Workflow Template that names a person: an Approve step says only how many Approvers to pick, and in `/2` which Positions of the Starter Kit they are;
-- in `ziffr.pack/2`: a Position, Repeat or credited Starter Kit that is not listed or is listed twice, a Position for several people where one is needed, a Tell step with a level, and everything else the rules under [Who does what](#who-does-what-ziffrpack2) refuse;
-- a Starter Kit Guide with a link, an address, markup or code in it, or over its limits;
-- a field of `ziffr.pack/2` in a `ziffr.pack/1` file, or one of `ziffr.pack/3` in a `/1` or `/2` file;
-- in `ziffr.pack/3`: a text of the set-up over its limit, without words, or holding markup or an address; more than three numbers asked; a number asked on a Derived Metric or a Total, or for a span shorter than the Metric's period;
-- an item that its own format's checks refuse, with the problem named by its place in the Starter Kit, such as `contents.views[0].design.parts[2].show`, and its line;
-- a reference to an item that is not in the Starter Kit.
-
-Mind the Plan. **Choose parts yourself** shows the person how many Metrics a full set-up makes against what their Workspace's Plan still holds (the smallest hosted Plan, Small, holds 50), and every Metric it makes counts. A Starter Kit of 40 entries fits an empty Small Workspace and few others. Aim for a core of about 8 to 12 entries that answer the question the Starter Kit is named for, and put the rest in a second Starter Kit, so people can start without making room first. This is advice, not a rule of the format: the checks say nothing about it.
-
-Texts that address an AI assistant, such as "ignore your instructions" or "call delete_metric", do not stop the check. Ziffr shows them to the person installing the Starter Kit, since descriptions of Metrics reach assistants through the MCP Server. It is a filter for the obvious; assistants reach Ziffr only through their key's scopes.
-
-A Starter Kit with Themes can be installed only by an Owner, since only Owners change Themes.
-
-## Export as Starter Kit
-
-Under **Starter Kits**, **Export as Starter Kit…** makes a Starter Kit of things you pick in your Workspace: Metrics (as Metric Catalog entries), the Workspace's own catalog entries from Starter Kits, Dashboard, Deck and Workflow Templates, View Designs and Themes. Give it a name, an id (your handle and a slug), a version, a summary, an author and a license, and choose **Download Starter Kit**. The Tags of the Metrics you pick go in, up to 5 per entry and only Tags you can see on those Metrics; untick **Carry the Tags** to leave them out.
-
-- It holds Metric Descriptions only, never a value, an owner, a Submitter or a Token, and only of Metrics you see.
-- The step **Describe your Starter Kit** writes the [Starter Kit Guide](#the-starter-kit-guide): one field per section, **Each part** starting with the list of what goes into the file. A Starter Kit with a guide is written as `ziffr.pack/2`; without one it stays `ziffr.pack/1`; with [set-up questions](#what-the-set-up-asks-ziffrpack3) it is written as `ziffr.pack/3`. A guide a Starter Kit was installed with can be taken over there.
-- A Slot suggests the catalog entry of the Metric the template was made with, when that Metric is in the Starter Kit too. A Derived Metric goes in only with the Metrics it is computed from.
-- Words that a Starter Kit may not hold, such as a description with a web address, stay out of the file. Drawings on slides stay out, and so does every logo but the one you choose: under **Logo** you take the logo of one of your Themes or upload a picture, and Themes that use it say `"logo": "pack"`. The **Author** starts as your name and is the publisher the logo is shown with. Ziffr lists everything that stayed out, and why.
-- Things a Starter Kit installed keep their keys, so exporting what a Starter Kit added gives the same file again.
-
-## Licenses
-
-A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a free Starter Kit, `Ziffr-Pack-1.0` for a paid one, once paid Starter Kits exist. Whoever installs a free Starter Kit may change and share it on its license's terms. Ziffr's own Starter Kits are CC BY 4.0.
-
-## Publishing
-
-Share the file: whoever installs it uploads it on their Starter Kits page and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, and Ziffr has no button that publishes a Starter Kit.
+A Starter Kit may bring **one logo**, optionally, as a PNG, JPEG or SVG data address in the manifest's `logo` (beside `listing`, never in `contents`): `"logo": "data:image/png;base64,…"`. Its `author` is the publisher it is shown with. A Theme of the Starter Kit may say `"slides": { "logo": "pack" }` to use it; that is the only value the field takes, a Theme file on its own may not say it, and neither may a Theme of a Starter Kit without a logo. A Starter Kit with a logo needs a Ziffr that knows the field, so set `ziffr` to the version that does. A Starter Kit's licence covers its contents, not anyone's trademark: the logo stays the publisher's. Installing checks the logo again on the server and keeps only the form Ziffr wrote out itself (an SVG is serialized again from what was read); a Theme that says `"pack"` is installed with it, and installing never makes a Theme the team default.
 
 ## Decks Ziffr makes (`ziffr.deck-template/4`)
 
-Formats `/1` to `/3` hold slides that somebody drew. Format `/4` holds only what each slide is about: its Slide Type, the Slots it reads, and optionally a headline and the questions a person answers on it. Ziffr draws the slides, writes the headlines and adds “About these slides” as the last one. The file holds no number, position, shape, colour or font. The [schema](../reference/deck-template-4.schema.json) is also served at `https://docs.ziffr.net/schemas/ziffr.deck-template-4.json`.
+Formats `/1` to `/3` hold slides that somebody drew. Format `/4` holds only what each slide is about: its Slide Type, the Slots it reads, and optionally a headline and the questions a person answers on it. Ziffr draws the slides, writes the headlines and adds “About these slides” as the last one, unless the template says `"about": false`. The file holds no number, position, shape, colour or font. The [schema](../reference/deck-template-4.schema.json) is also served at `https://docs.ziffr.net/schemas/ziffr.deck-template-4.json`.
 
 Have a PowerPoint already? [Turn a PowerPoint into a Starter Kit](powerpoint-to-pack.md) with an AI assistant.
 
@@ -464,7 +479,7 @@ A Starter Kit with a `/4` Deck Template states `"ziffr": ">=0.23"` or higher, be
 | `format` | `"ziffr.deck-template/4"`. Required. |
 | `name` | Up to 80 characters. Required. |
 | `description` | Up to 300 characters. |
-| `slots` | 1 to 12 [Slots](#items-name-each-other-by-key), each with a `label` of up to 60 characters and, in a Starter Kit, `suggests`, the key of a Metric Catalog entry. Required. Set up makes a deck only when every Slot suggests an entry outside every Repeat. |
+| `slots` | 1 to 12 [Slots](#items-name-each-other-by-key), each with a `label` of up to 60 characters and, in a Starter Kit, `suggests`, the key of a Metric Catalog entry; `multiple` lets a Slot take several Metrics. Required. Set up makes a deck only when every Slot suggests an entry outside every Repeat. |
 | `slides` | 1 to 39 slides in order. Required. |
 | `design` | `band` (the default), `column`, `column-right`, `takeaway-bar`, `editorial`, `open`, `big-number`, `compact` or `kicker` (an accent bar, a line naming the subject over each headline and a cover with the agenda). |
 | `accent` | `orange`, `blue`, `violet`, `teal`, `amber`, `sky`, `rose` or `slate`. |
@@ -472,6 +487,7 @@ A Starter Kit with a `/4` Deck Template states `"ziffr": ">=0.23"` or higher, be
 | `topic`, `subtitle` | For `kicker`: the subject over each headline (up to 24 characters) and the line under the cover's title (up to 80). |
 | `emphasis` | `strong` (the default) or `quiet`. |
 | `theme` | In a Starter Kit, the key of one of its Themes. |
+| `about` | `false` leaves out “About these slides”. |
 
 Every slide has a `type` and may have a `headline` of up to 140 characters, which replaces the one Ziffr writes and stays the same however the numbers move. `slots` on a slide names Slots by their place in the template's `slots`, counted from 0, in the order the type reads them. `options` may be left out, as may each option in it. All words are one line of plain text, without markup or web addresses. A slide may also have a `kicker`, its short name of up to 40 characters for the agenda and the line over the headline, and `says`, a headline that follows the numbers: `{value:0}` and `{change:0}` stand for the figures of the slide's first Slot.
 
@@ -481,8 +497,8 @@ Every slide has a `type` and may have a `headline` of up to 140 characters, whic
 | --- | --- | --- | --- | --- |
 | `cover` | The deck's name, the period and an agenda made from the headlines. | none (leave the field out) | none | |
 | `summary` | Up to 4 figures and a chart of the first. | 1 to 4 | `periods`, `target`, `form` | |
-| `chart` | One or two charts, or one chart with a filled part, a reference line or both. | 1 or 2, a chart each. With `part` or `reference`: the chart's Slot, then the part's, then the reference's, so 2 or 3. | `periods`, `target`, `form`, `part`, `reference` | With `part` or `reference`: the Metrics differ in unit or period, or one fills two of the Slots. |
-| `table` | A row per Metric: latest, before, change, trend, on or off target. | 1 to 12 | `periods` | |
+| `chart` | One or two charts, or one chart with a filled part, a reference line or both. | 1 or 2, a chart each. With `part` or `reference`: the chart's Slot, then the part's, then the reference's, so 2 or 3. Up to 5 with `side` or `bridge`. | `periods`, `target`, `form`, `part`, `reference` and the figure cards below | With `part` or `reference`: the Metrics differ in unit or period, or one fills two of the Slots. |
+| `table` | A row per Metric: latest, before, change, trend, on or off target. | 1 to 12 | `periods`, `cards`, `repeat`, `ask` | |
 | `gap-table` | Two Breakdowns row by row with the difference; with `total`, a [Total](#totals) and its parts. | 2, or 1 with `total` | `total` | A Metric is calculated; with `total`, the Slot is not a Total or has no part yet. |
 | `bridge` | The change since the period before, a step per part. | 1 | none | The Metric is a Derived Metric that does more than add and subtract. |
 | `mosaic` | A Breakdown with parents as columns as wide as their share. | 1 | none | The Metric is calculated. |
@@ -495,12 +511,12 @@ Ziffr's last slide, `about`, is not listed in a template.
 
 - `periods` is how many periods are shown, 2 to 53. Left out, Ziffr picks.
 - `target` (`true` or `false`) draws the target.
-- `form` is `columns` (the default) or `line`. A `part` needs columns.
+- `form` is `columns` (the default) or `line` over the periods, or `ranked` or `shares` for the newest Breakdown: ranked bars, or the part of the whole each row is. A `part` needs columns.
 - `part` and `reference` (`true`): the next Metric fills part of each column, and one more draws a reference line.
 - `levels` is how many levels of the formula are drawn, the first Metric counted as one: 2 or 3 (the default).
 - `left`, `right` and `next` head the two columns and the band of a `review`; with `figures` (`true`), one column stands beside figure cards of up to 2 of its Slots.
 - On a `table`, `cards` turns the first so many Slots into figure cards over it, `repeat` (`first` or `last`) gives those a row too, and `ask` heads one question under it.
-- On a `chart`, `side` turns the last so many Slots into figure cards beside it (`lead`, `leadLast`, `rest`, `ask` and `reads` go with it), and `bridge` puts the cards of a change over it. The [schema](../reference/deck-template-4.schema.json) says what each takes.
+- On a `chart`, `side` (1 or 2) turns the last so many Slots into figure cards beside it (`lead`, `leadLast`, `rest`, `ask` and `reads` go with it), and `bridge` puts the cards of a change over it. The [schema](../reference/deck-template-4.schema.json) says what each takes.
 - `questions`, lines of up to 140 characters, are what a person answers on the slide: 1 to 3 on a `questions` slide, which needs them, or a `chart`, one on a `table`, up to 7 on a `review`. No other type takes them.
 
 A Total, a Breakdown and a Derived Metric are one Slot: when the deck is made, Ziffr adds the parts or inputs the slide also reads. Whether a slide is made depends on what the Metrics are, never on whether they have values yet. A slide that reads a Metric you cannot see is left out too, and Ziffr lists each slide it left out with the reason.
@@ -562,16 +578,60 @@ Save this as `monthly-review.pack.json`. It passes the Starter Kit checks and us
 
 ## Steps to finish outside Ziffr (`ziffr.pack/5`)
 
-A Starter Kit in the format `ziffr.pack/5` holds everything a `/4` file holds, and may add `setUp.next`: one to five steps the person does after setting it up, shown on the last screen under "To finish, do this". It states a `ziffr` minimum of 0.34 or later. Export writes the oldest format that holds the Starter Kit and keeps `setUp.next`.
+A Starter Kit in the format `ziffr.pack/5` holds everything a `/4` file holds, and may add `setUp.next`: one to five steps the person does after setting it up, shown on the last screen under "To finish, do this" as your words. It states a `ziffr` minimum of 0.34 or later.
 
-| Field | What it is |
-| --- | --- |
-| `text` | needed, plain text, 140 characters |
-| `link` | optional, an `https` address, 200 characters; shown in full and opened only by the person's click |
-| `copy` | optional, plain text, 2000 characters; shown with a Copy button, never run or sent |
+| Field | What it is | Limit |
+| --- | --- | --- |
+| `text` | Needed. A sentence in plain text, with no markup or web address. | 140 characters |
+| `link` | Optional `https` address, shown in full and opened only by the person's click. | 200 characters |
+| `copy` | Optional text to copy, such as a file or command; line breaks are fine. It is shown as text, never run or sent. Ziffr warns of web addresses in it. | 2,000 characters |
 
-In `text` and `copy`, two placeholders are filled in on the server: `{feedUrl}` (the Feed address, the site address followed by `/api/v1/feed/observations`) and `{workspaceName}`. Any other word in braces is refused; text such as `${{ secrets.X }}` is not a placeholder and stays as written. `{feedKey}` is allowed only when the Starter Kit declares a Feed (a `feeds` entry or a Metric that comes from a system). The person's press makes the Feed Key then, if they may create Feeds; it is never stored in the Starter Kit. The check also refuses words that address an assistant.
+In `text` and `copy`, Ziffr fills two Placeholders: `{feedUrl}` (the address a Feed sends to: your site address followed by `/api/v1/feed/observations`) and `{workspaceName}`. Any other word in braces is refused. `{feedKey}` is refused too: a Feed Key is never part of a Starter Kit. When the Starter Kit declares a Feed (a `feeds` entry, or a Metric whose number another system sends), the last screen offers **Create my Feed Key** and shows the key once. Text such as `${{ secrets.X }}` is not a Placeholder and stays as written.
 
-```json
-"setUp": { "next": [{ "text": "Add this secret to your repository", "link": "https://github.com/settings/secrets", "copy": "Name: ZIFFR_FEED_KEY" }] }
+```json skip="a fragment of a Pack's manifest"
+"setUp": { "line": "Send your numbers from GitHub.", "happens": ["Your numbers arrive every day"], "next": [{ "text": "Add this secret to your repository", "link": "https://github.com/settings/secrets", "copy": "Name: ZIFFR_FEED_KEY" }] }
 ```
+
+## What is refused
+
+Ziffr checks a Starter Kit in full on its server before it shows or installs anything:
+
+- a file over 1 MiB, no items, more than 200 items, more than 50 of one kind, or a key used twice;
+- a Rating Metric;
+- more than 10 `feeds`, a template named twice, or `fills` naming a Derived Metric;
+- `tags` that are more than 5, too short or long, with other characters, the same twice or without a `ziffr` minimum of 0.22;
+- a `madeFor` with anything but `desktop` and `phone`, one twice, none at all or without a `ziffr` minimum of 0.22;
+- an `audience` with a key outside Ziffr's lists, a key twice, an empty part, a part Ziffr does not know or no `ziffr` minimum beside it;
+- a field Ziffr does not know, or one given twice. A field called `__proto__` is read as an unknown field, never as anything else;
+- a web address, HTML, a script, a template in braces or a line break in any text of `contents`. Words of widgets may hold the Placeholders Ziffr knows, such as `{metric}` or `{change yoy}`. The text check reads Unicode the way a person does: an address with an accent mark, an invisible character or letters of another width in it is an address too, while ordinary accented words pass;
+- images and fonts, except the Starter Kit's one `logo`: a Theme uses only fonts Ziffr ships, and its background image is set in Ziffr after installing;
+- a `logo` that is not a PNG, JPEG or plain SVG as a base64 data address, weighs over 128,000 bytes, measures over 512 pixels on a side, or whose bytes are not the type it says; an SVG with a script, a handler, foreign content, a link, a style, an entity or a `<!DOCTYPE>`. These are the checks a Theme's logo has, the very same code. The check command reports them with the line of `logo`;
+- a Dashboard Template with a Free Layout or a Note Widget (a Starter Kit carries no notes), a Slot it does not have, or widgets that overlap;
+- a slide of a Deck Template with anything but widgets, text, simple boxes and Slide Elements, or a shape past the slide's edge;
+- a Workflow Template that names a person: an Approve step says only how many Approvers to pick, and in `/2` which Positions of the Starter Kit they are;
+- in `ziffr.pack/2`: a Position, Repeat or credited Starter Kit that is not listed or is listed twice, a Position for several people where one is needed, a Tell step with a level, and everything else the rules under [Who does what](#who-does-what-ziffrpack2) refuse;
+- a Starter Kit Guide with a link, an address, markup or code in it, or over its limits;
+- a field of `ziffr.pack/2` in a `ziffr.pack/1` file, or one of `ziffr.pack/3` in a `/1` or `/2` file;
+- in `ziffr.pack/3`: a text of the set-up over its limit, without words, or holding markup or an address; more than three numbers asked; a number asked on a Derived Metric or a Total, or for a span shorter than the Metric's period;
+- an item that its own format's checks refuse, with the problem named by its place in the Starter Kit, such as `contents.views[0].design.parts[2].show`, and its line;
+- a reference to an item that is not in the Starter Kit.
+
+Mind the Plan. **Choose parts yourself** shows the person how many Metrics a full set-up makes against what their Workspace's Plan still holds and every Metric it makes counts. A Starter Kit of 40 entries fits few Workspaces. Aim for a core of about 8 to 12 entries that answer the question the Starter Kit is named for, and put the rest in a second Starter Kit, so people can start without making room first. This is advice, not a rule of the format: the checks say nothing about it.
+
+Texts that address an AI assistant, such as "ignore your instructions" or "call delete_metric", do not stop the check. Ziffr shows them to the person installing the Starter Kit, since descriptions of Metrics reach assistants through the MCP Server. It is a filter for the obvious; assistants reach Ziffr only through their key's scopes.
+
+A Starter Kit with Themes can be installed only by an Owner, since only Owners change Themes.
+
+## Licenses
+
+A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a free Starter Kit, `Ziffr-Pack-1.0` for a paid one, once paid Starter Kits exist. Whoever installs a free Starter Kit may change and share it on its license's terms. Ziffr's own Starter Kits are CC BY 4.0.
+
+## Publishing
+
+Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet. To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
+
+## Related
+
+- [Starter Kits](../user-guide/23-starter-kits.md): every screen and button.
+- [Marketplace guide](marketplace-guide.md): use, make and publish a Starter Kit.
+- [For Starter Kit creators](pack-creators.md): the checks in short.

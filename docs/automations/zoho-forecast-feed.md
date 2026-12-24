@@ -1,8 +1,8 @@
 # Zoho CRM sales forecast to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that asks Zoho CRM for deal totals every day and sends the **Closed** and **Pipeline** figures of any Metric to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It follows the Feed's schedule (when you get it from Ziffr, the Schedule node has the timing you set there) and fills the **last ended period** of each Metric the Feed may fill: a day, week, month, quarter or year. Read [what the CRM forecast templates have in common](crm-forecast-feeds.md) for reruns and salespeople.
+With this n8n workflow, won deals and the open pipeline arrive in Ziffr from Zoho CRM without anyone typing them. It runs on your [Feed](../guides/feeds.md)'s schedule (every day unless you change it) and fills the **last ended period** of each Metric: a day, week, month, quarter or year.
 
-**No commit and no best case:** Zoho CRM has no forecast category that maps to them cleanly, so a person sends those, as the Pack expects.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. There is **no commit and no best case**, because Zoho CRM has no forecast category that maps to them cleanly: a person sends those. Reruns, salespeople and late figures work as in [the CRM forecast templates](crm-forecast-feeds.md).
 
 <!-- tried:start n8n/zoho-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,47 +10,11 @@ An earlier version was tried on 2026-12-22 against Zoho CRM, EU data centre, API
 
 <!-- tried:end -->
 
-**Not yet run against a real Zoho CRM:** the open-pipeline query without a date (`Stage not in (...)` alone, all open deals as they stand), the figures read from the Feed's figure text, the Metrics' own periods, a quarter and a figure per owner. Not yet tried over a longer time (several weeks, several currencies). A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not tell you how many.
-
-| File | Direction | What it does |
-|---|---|---|
-| [`zoho-forecast-feed.json`](zoho-forecast-feed.json) | Zoho CRM to Ziffr | Every day (or as the Feed says): asks Ziffr which Metrics the Feed may fill and which periods hold a value, picks the ended, still empty periods, asks Zoho for the totals they need (read only, one grouped COQL query for each distinct question), sends the figures to the Feed endpoint, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
-
-## The figures
-
-The Feed tells the template which figure each Metric is. In Ziffr you set it on the Metric's Feed line as the **figure text**; it is data, never code.
-
-| Figure text | Kind | What is added up |
-|---|---|---|
-| `closed` | range | Deals won in the period (their `Closing_Date` falls in it). Read for the period itself, so it is exact however late it is filed. |
-| `closed-qtd` | as without `-qtd` | The same, with the won deals counted **quarter to date**: from the first day of the quarter up to the end of the period, starting again with each quarter (a week that spans two quarters counts for the one it starts in). |
-| `pipeline-qtd` | snapshot | The open deals that close by the end of the quarter. |
-| `pipeline` | snapshot | All open deals as they stand when the run reads them. Inside the first days after the period ended (`closingDays`, 2) it is filed as it is; after that it is still filed, with a Value Note that it is approximate and how many days late it was. |
-| `closed:owner=<id>` | range | The same for one salesperson. `<id>` is the Zoho user id (digits only). |
-| `pipeline:owner=<id>` | snapshot | The same for one salesperson. |
-
-**Which closed figure?** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack, use the figure with `-qtd`, such as `closed-qtd` or `closed-qtd:owner=<id>`. For a Metric that counts each period by itself, such as won amount per week or month, use the one without. The old settings mean quarter to date for a weekly Metric and the period itself for any other.
-
-**Open deals by quarter.** With `-qtd` (`pipeline-qtd`) the open deals are only those that close by the end of the quarter the period starts in; overdue ones count. This is what the Sales forecast Pack's **Pipeline value** means. Without `-qtd`, every open deal counts, whatever its close date.
-
-Anything else (an unknown name, an id that is not digits, a text with a quote or a semicolon) is skipped with its reason in the run report and never reaches a Zoho query: the owner id is not put into the query at all, the template groups by `Owner` and picks the owner's group itself.
-
-A Metric the Feed gives no figure text is looked up in the old settings: the slugs `closedMetric` and `pipelineMetric` in **Settings**, and the table in the **Owners** node (`owner`, `closed`, `pipeline`). That keeps a template you set up before working.
-
-## How Zoho CRM is read
-
-| What | How |
-|---|---|
-| Won | Deals in a won stage (setting `wonStages`, default `Closed Won`) whose `Closing_Date` falls between the period's first and last day. |
-| Open | Deals in no won and no lost stage (`lostStages`, default `Closed Lost` and `Closed Lost to Competition`), whatever their `Closing_Date`. This query has no date and is not tried against a real Zoho yet. |
-| Amount | `Amount`, summed by Zoho itself (`SUM(Amount) ... GROUP BY Owner`), so no deal reaches n8n, only a total per owner. |
-| Currency | Zoho adds up each deal in its own currency. If your Zoho has more than one, set `currency`: the totals are then grouped by currency too, and one in another currency stops the run rather than send a mixed sum. Leave it empty when you have one. |
-| Owner | `Owner`, a Zoho user id. |
-| Size | One query for each period asked about and one for the open deals, at most 200 groups each; more stops the run. Metrics that share a period share the query. |
-
-The addresses differ by data centre. Set `zohoApiDomain` to yours: `https://www.zohoapis.com` (US), `.eu`, `.in`, `.com.au`, `.jp`, `.ca`, `.com.cn` or `.sa`. Anything else is refused, so the login is never sent elsewhere.
+**Not yet run against a real Zoho CRM:** the open-pipeline query without a date (`Stage not in (...)` alone, all open deals as they stand), figures read from the Feed's figure text, the Metrics' own periods, a quarter and a figure per owner, and use over several weeks or several currencies. A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not say how many.
 
 ## Set up
+
+Before the steps, [create the Feed in Ziffr](crm-forecast-feeds.md#set-up-the-part-in-ziffr) at [app.ziffr.net/connectors/coming-in/feeds](https://app.ziffr.net/connectors/coming-in/feeds) (you need to be a Workspace Owner or Admin). Where the steps say the **Sales forecast** Starter Kit, they mean the **Sales forecast** Starter Kit. Connect n8n to Zoho as in [Connect n8n to Zoho CRM](#connect-n8n-to-zoho-crm).
 
 <!-- steps:start n8n/zoho-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -76,6 +40,12 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+**About late figures:** the steps mention a note for a pipeline read late. A Feed you make with **New Feed** saves no Value Notes: the figure is filed as it stands, and only the run's output in n8n says it was late. See [When it runs](crm-forecast-feeds.md#when-it-runs-and-which-period-it-fills).
+
+**About "Closed this quarter":** take `closed-qtd`; `closed` counts only the deals won within the Metric's own period. See [The figures](crm-forecast-feeds.md#the-figures).
+
+Example: Northwind gives the monthly Metric "Closed-won value" the figure `closed` and the monthly Metric "Pipeline value" the figure `pipeline`. The first run in December sends November's won deals and the pipeline as it stands.
+
 ## Connect n8n to Zoho CRM
 
 The workflow reads Zoho with n8n's **Zoho OAuth2 API** credential, so n8n holds the login and Ziffr never sees it. The two scopes it needs are `ZohoCRM.modules.deals.READ` (read deals) and `ZohoCRM.coql.READ` (run the totals query). Nothing else is needed, and nothing is written to Zoho.
@@ -87,20 +57,63 @@ The workflow reads Zoho with n8n's **Zoho OAuth2 API** credential, so n8n holds 
 5. Back in the API Console enter any **Client Name** and **Homepage URL**, paste the callback URL as **Authorized Redirect URI**, and create the client. Copy its **Client ID** and **Client Secret** into the n8n credential.
 6. In n8n choose **Connect my account** (or **Sign in with Zoho**) and agree. Name the credential `Zoho account`.
 7. The scopes n8n asks for are fixed by n8n and wider than ours (it covers the whole Zoho CRM node). Zoho shows them on the consent page; if you want to be sure nothing is written, give n8n's Zoho user a profile that may only read deals.
-8. In the **Settings** node of the workflow set `zohoApiDomain` to the API address of the same data centre: `https://www.zohoapis.eu` for a .eu account (the table above lists the others). A wrong pair, such as an EU login against `https://www.zohoapis.com`, answers with an authorisation error.
+8. In the **Settings** node of the workflow set `zohoApiDomain` to the API address of the same data centre: `https://www.zohoapis.eu` for a .eu account ([How Zoho CRM is read](#how-zoho-crm-is-read) lists the others). A wrong pair, such as an EU login against `https://www.zohoapis.com`, answers with an authorisation error.
 
 ## Trying it for the first time
 
-The older form of this template has run against a real Zoho CRM (see above); the present one has not. On your own account go in this order:
+The older form of this template has run against a real Zoho CRM (see above); the present one has not. On your own account, go in this order:
 
-1. Import `zoho-forecast-feed.json`, fill the **Settings** node and connect the credential as above. In Ziffr, make the Feed with a Feed Key, and put the Key in n8n as the Header Auth credential `Ziffr Feed Key` ([how](crm-forecast-feeds.md#set-up-the-part-in-ziffr)).
+1. Import `zoho-forecast-feed.json`, fill the **Settings** node and connect the credential as above. In Ziffr, make the Feed with a Feed Key, and put the key into the file's credential `Ziffr Feed Key: your Feed` ([how](crm-forecast-feeds.md#set-up-the-part-in-ziffr)).
 2. Run the workflow by hand (**Execute workflow**). Nothing is sent until the reads have answered.
-3. Open **Read totals** in n8n. Look for: an answer with a `data` list (not an error about the scope or the domain); the names `SUM(Amount)` and `COUNT(Amount)`; the `Owner` as an object with an id.
-4. Open **Figures** and add up the won deals of the period by hand in Zoho (**Deals**, filter by stage and Closing Date). The totals must match.
-5. Check the Metrics in Ziffr show the period's values, and that the pipeline's Value Note says approximate when it was filed late.
+3. Open **Read totals** in n8n. Look for an answer with a `data` list (not an error about the scope or the domain), the names `SUM(Amount)` and `COUNT(Amount)`, and `Owner` as an object with an id.
+4. Open **Figures**, and in Zoho add up the won deals of the period by hand (**Deals**, filter by stage and Closing Date). The totals must match.
+5. Check that the Metrics in Ziffr show the period's values. If the pipeline was read late, the run's output says so.
+
+## The figures
+
+Set each Metric's figure on its Feed line in Ziffr (the field **Figure**). It is data, never code.
+
+| Figure | What is added up |
+|---|---|
+| `closed-qtd` | Closed this quarter: won since the quarter began, up to the end of the period. |
+| `pipeline-qtd` | The pipeline as it stands now, only deals closing by the end of the quarter. |
+| `closed` | Deals won in the period (their `Closing_Date` falls in it). Exact however late it is filed. |
+| `pipeline` | All open deals as they stand when the run reads them. Within `closingDays` (2) after the period ended it is filed as it is; later it is still filed, and the run says how many days late. |
+| `closed:owner=<id>` | `closed` for one salesperson. `<id>` is the Zoho user id (digits only). |
+| `pipeline:owner=<id>` | `pipeline` for one salesperson. |
+
+Anything else (an unknown name, an id that is not digits, a text with a quote or a semicolon) is skipped with its reason and never reaches a Zoho query. The owner id is not put into the query: the template groups by `Owner` and picks the owner's group itself.
+
+A Metric without a figure is looked up in the older settings: the slugs `closedMetric` and `pipelineMetric` in **Settings**, and the table in the **Owners** node (`owner`, `closed`, `pipeline`).
+
+**Which closed figure?** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack, use the `-qtd` figure, such as `closed-qtd` or `closed-qtd:owner=<id>`; for a Metric counting each period by itself, leave `-qtd` off. The older settings mean quarter to date for a weekly Metric, and the period itself for any other.
+
+**Open deals by quarter.** With `-qtd`, open deals are only those closing by the end of the quarter the period starts in. An overdue deal counts; one without a close date does not. This is what the Pack's Pipeline value means. Without `-qtd`, every open deal counts.
+
+## How Zoho CRM is read
+
+| What | How |
+|---|---|
+| Won | Deals in a won stage (setting `wonStages`, default `Closed Won`) whose `Closing_Date` falls between the period's first and last day. |
+| Open | Deals in no won and no lost stage (`lostStages`, default `Closed Lost` and `Closed Lost to Competition`), whatever their `Closing_Date`. This query has no date and is not tried against a real Zoho yet. |
+| Amount | `Amount`, added up by Zoho itself (`SUM(Amount) ... GROUP BY Owner`), so no deal reaches n8n, only a total per owner. |
+| Currency | Zoho adds up each deal in its own currency. If your Zoho has more than one, set `currency`: the totals are then grouped by currency too, and one in another currency stops the run. Leave it empty when you have one. |
+| Owner | `Owner`, a Zoho user id. |
+| Size | One query for each period asked about and one for the open deals, at most 200 groups each; more stops the run. Metrics that share a period share the query. |
+
+The addresses differ by data centre. Set `zohoApiDomain` to yours: `https://www.zohoapis.com` (US), `.eu`, `.in`, `.com.au`, `.jp`, `.ca`, `.com.cn` or `.sa`. Anything else is refused, so the login is never sent elsewhere.
+
+| File | Direction | What it does |
+|---|---|---|
+| [`zoho-forecast-feed.json`](zoho-forecast-feed.json) | Zoho CRM to Ziffr | Asks Ziffr which Metrics the Feed fills and which periods hold a value, picks the ended, still empty periods, asks Zoho for the totals (read only, one grouped COQL query for each distinct question), sends the figures, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
 
 ## Limits
 
-- Zoho counts each COQL call against your API credits (one for up to 200 rows); one for each distinct question a day is nothing.
+- Zoho counts each COQL call against your API credits (one for up to 200 rows); one for each distinct question a day is very little.
 - **One currency** per run when `currency` is set; otherwise the amounts are added as they are.
 - The OAuth login stays in n8n; remove the connection in Zoho if it leaks.
+
+## Related
+
+- [What the CRM forecast templates have in common](crm-forecast-feeds.md)
+- [Feeds](../guides/feeds.md)

@@ -55,7 +55,7 @@ function guideLines(file: string, skip: (heading: string) => boolean): string[] 
 describe("the guides", () => {
   it("the Analyze chapter, and so the help index entries cut from it, hold no banned word", () => {
     // The help index (apps/web/src/lib/help-index-build.ts) is cut from the user guide chapters, so its text is a part of this one.
-    const file = "docs/user-guide/13-analyze.md";
+    const file = "docs/user-guide/19-analyze.md";
     // Lines allowed to hold a word, by their start, each with its reason.
     const allowed: Record<string, string> = {
       "An **Analysis Recipe** is": "names the functions a recipe author writes (standard deviation, z-score); the page for people who write recipes",

@@ -1,6 +1,8 @@
 # Google Forms to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads the answers of a Google Form from its response sheet and sends them, added up for each period, to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It follows the Feed's schedule (when you get it from Ziffr, the Schedule node has the timing you set there) and fills the **last ended period** of each Metric the Feed may fill: a day, week, month, quarter or year.
+With this n8n workflow you turn the answers of a Google Form into numbers in Ziffr: a count, an average or a share for each period. Use it for surveys and check-ins that people answer in a form.
+
+It is an [Automation Template](../../GLOSSARY.md), a file you import into your own n8n. It reads the form's response sheet (read only) and sends through a [Feed](../guides/feeds.md).
 
 <!-- tried:start n8n/google-forms (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,7 +12,38 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`google-forms-feed.json`](google-forms-feed.json) | Google Forms to Ziffr | Every day (or as the Feed says): asks Ziffr which Metrics the Feed may fill and which periods hold a value, picks the ended, still empty periods, reads the response sheet (read only), adds the answers up for each period, sends one value for each Metric and period, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
+| [`google-forms-feed.json`](google-forms-feed.json) | Google Forms to Ziffr | Every day (or on the Feed's schedule): asks Ziffr which Metrics the Feed may fill, picks the ended, still empty periods, adds the answers up and sends one value for each Metric and period. A run with nothing to do ends quietly; a refused value fails the run. |
+
+It fills the **last ended period** (day, week, month, quarter or year) of each Metric.
+
+Northwind example: Northwind asks customers for a satisfaction score in a form. The monthly Metric "Satisfaction" has the figure text `avg:satisfaction-score`, so on 1 December it gets November's average.
+
+## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr), add it under **Who submits** of each Metric and give each Metric its figure text ([see below](#the-figures)). Then:
+
+<!-- steps:start n8n/google-forms (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Google Forms open your form, choose **Responses**, then **Link to Sheets**: Google keeps every answer as a row in that sheet (the tab is usually called `Form Responses 1`, the first row holds the questions, and the first column `Timestamp` is when the answer came). If the form has no sheet yet, this makes one.
+2. In Ziffr make a Metric for each figure you want, of the period you want to see (day, week, month, quarter or year), and let the Feed fill it.
+3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+4. In n8n choose **Workflows, Import from file** and pick `google-forms-feed.json`.
+5. In n8n add a credential **Google Sheets OAuth2 API** named `Google Sheets account` and choose it in **Read the form answers**. The Google account needs to read the response sheet.
+6. Open the **Settings** node: your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`), the tab name (`Form Responses 1` unless you renamed it), your time zone, and only if they differ from the defaults `periodColumn` (the question that holds the period, `Timestamp` unless a question asks the person to type one), `numberFormat` (`auto`, `us` for 1,234.5 or `european` for 1.234,5) and `dateOrder` (`month-first` for 12/05/2026 as 5 December, or `day-first`).
+7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+8. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): `count` (how many answered), `count:<question>`, `avg:<question>`, `sum:<question>`, `min:<question>`, `max:<question>` or `share:<question>=<answer>` (the percent who gave that answer). Write the question as its header in small letters with hyphens: **Satisfaction score** is `satisfaction-score`. A figure with `=` can only be set by an Owner or Admin. The guide has a table.
+9. Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow.
+10. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
+
+On the first run, watch for:
+
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
+- The run ends green and **Send to Ziffr** shows one result for each figure. A run with nothing new ends green and sends nothing.
+- If the run stops with a list of headers, the `periodColumn` in **Settings** is not one of them: copy it from that list.
+- A line in the output of **Figures** such as "3 answers skipped, not a period" names the rows whose period could not be read. They are left out of every figure.
+- A period in which nobody answered gets no value, not 0. An answer 401 means the Feed Key is wrong, ended or revoked.
+
+<!-- steps:end -->
 
 ## The sheet
 
@@ -26,7 +59,7 @@ A tick-box answer is the ticked items joined with commas, and a skipped question
 
 ## The figures
 
-The Feed tells the template which figure each Metric is. In Ziffr you set it on the Metric's Feed line as the **figure text**; it is data, never code. A figure is written in small letters only, so **a question is its header in small letters with hyphens**: `Satisfaction score` is `satisfaction-score`, `Would you recommend us?` is `would-you-recommend-us`.
+The Feed tells the template which figure each Metric is. In Ziffr, open the Metric, choose the **Settings** tab and, under **Who submits**, type the **figure text** in **Figure for** followed by your Feed's name, then press **Save**. It is data, never code. A figure is written in small letters only, so **a question is its header in small letters with hyphens**: `Satisfaction score` is `satisfaction-score`, `Would you recommend us?` is `would-you-recommend-us`.
 
 | Figure text | What it is for the period |
 |---|---|
@@ -63,31 +96,6 @@ Numbers are read both ways: `1.234,5` and `1,234.5` (set `numberFormat` to `us` 
 
 **The closing window does not apply.** The snapshot figures of the CRM templates are read when the run happens, so one filed late carries "Approximate: filed N days late". Here each answer carries its own time, so the figure of a period is exact however late it is filed and has no such note.
 
-## Set up
-
-<!-- steps:start n8n/google-forms (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
-
-1. In Google Forms open your form, choose **Responses**, then **Link to Sheets**: Google keeps every answer as a row in that sheet (the tab is usually called `Form Responses 1`, the first row holds the questions, and the first column `Timestamp` is when the answer came). If the form has no sheet yet, this makes one.
-2. In Ziffr make a Metric for each figure you want, of the period you want to see (day, week, month, quarter or year), and let the Feed fill it.
-3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-4. In n8n choose **Workflows, Import from file** and pick `google-forms-feed.json`.
-5. In n8n add a credential **Google Sheets OAuth2 API** named `Google Sheets account` and choose it in **Read the form answers**. The Google account needs to read the response sheet.
-6. Open the **Settings** node: your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`), the tab name (`Form Responses 1` unless you renamed it), your time zone, and only if they differ from the defaults `periodColumn` (the question that holds the period, `Timestamp` unless a question asks the person to type one), `numberFormat` (`auto`, `us` for 1,234.5 or `european` for 1.234,5) and `dateOrder` (`month-first` for 12/05/2026 as 5 December, or `day-first`).
-7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-8. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): `count` (how many answered), `count:<question>`, `avg:<question>`, `sum:<question>`, `min:<question>`, `max:<question>` or `share:<question>=<answer>` (the percent who gave that answer). Write the question as its header in small letters with hyphens: **Satisfaction score** is `satisfaction-score`. A figure with `=` can only be set by an Owner or Admin. The guide has a table.
-9. Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow.
-10. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
-
-On the first run, watch for:
-
-- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
-- The run ends green and **Send to Ziffr** shows one result for each figure. A run with nothing new ends green and sends nothing.
-- If the run stops with a list of headers, the `periodColumn` in **Settings** is not one of them: copy it from that list.
-- A line in the output of **Figures** such as "3 answers skipped, not a period" names the rows whose period could not be read. They are left out of every figure.
-- A period in which nobody answered gets no value, not 0. An answer 401 means the Feed Key is wrong, ended or revoked.
-
-<!-- steps:end -->
-
 ## Settings
 
 | Setting | Default | Meaning |
@@ -100,6 +108,13 @@ On the first run, watch for:
 | `dateOrder` | `month-first` | `month-first` or `day-first`, for dates such as 12/05/2026. |
 | `timeZone` | | The time zone "the last ended period" is counted in, such as `Europe/Berlin`. |
 
-## Limits
+## Rules and limits
 
-The template reads at most 50,000 responses and 200 columns, and the first 200 characters of a cell; more stops the run with the reason and sends nothing (copy old responses to another tab). It never writes to the sheet, and no answer, name or address leaves n8n: only the Metric, the period and the number are sent to Ziffr.
+- At most 50,000 responses and 200 columns are read, and the first 200 characters of a cell. More stops the run with the reason and sends nothing: copy old responses to another tab.
+- The workflow never writes to the sheet.
+- Only the Metric, the period and the number are sent to Ziffr. No answer, name or address leaves n8n.
+
+## Related
+
+- [Forms to Ziffr](forms-feed.md)
+- [Google Sheets](google-sheets-feed.md)

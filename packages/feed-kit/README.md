@@ -1,16 +1,24 @@
 # @ziffr/feed-kit
 
-Write a [Ziffr](https://github.com/ziffr/ziffr) Feed: a program that brings values for some Metrics from another system (a CRM, a data warehouse, a help desk) into Ziffr on a schedule. You say how to fetch one period's value; the kit asks Ziffr which periods are current or still missing, fetches them, and records them. MIT licensed, Node 20 or later. Publish your Feed however you like: free, paid or closed.
+Write a [Ziffr](https://github.com/ziffr/ziffr) Feed: a small program that brings values for some Metrics from another system (a CRM, a data warehouse, a help desk) into Ziffr on a schedule. Use it when the numbers already live in a system you can query, so that nobody types them.
 
-## A first Feed
+You say how to fetch one period's value. The kit asks Ziffr which periods are current or still missing, fetches them and records them. MIT licensed, Node 20 or later. Publish your Feed however you like: free, paid or closed.
 
-1. In Ziffr, an Owner or Admin opens Connections → Coming in → Feeds, creates a Feed and a Feed Key for it, and copies the key (shown once).
-2. On each Metric the Feed should fill, its owner opens Settings, "Who submits", and adds the Feed.
-3. Write the Feed:
+## Set up the Feed in Ziffr
+
+1. As an Owner or Admin, open **Connections → Coming in → Feeds** and create a Feed.
+2. Create a Feed Key for it and copy the key. It is shown once.
+3. On each Metric the Feed should fill, its owner adds the Feed under **Who submits** on the Metric's **Description** tab.
+
+## Write the Feed
+
+Install the kit:
 
 ```sh skip="installs a package"
 npm install @ziffr/feed-kit
 ```
+
+Describe each Metric by its slug, the last part of the Metric's address, with a `fetch` function:
 
 ```js skip="a Feed for a CRM that is not there"
 // crm.feed.mjs
@@ -33,7 +41,11 @@ export default defineFeed({
 });
 ```
 
-4. Run it, from cron, a GitHub Action, a container or anywhere else:
+`fetch` returns a number, or `{ value, breakdown, note }` (`note` is a Value Note of at most 1,000 characters), or `null` when there is no value yet.
+
+## Run it
+
+Run the Feed from cron, a GitHub Action, a container or anywhere else:
 
 ```sh skip="needs a Feed Key and the CRM Feed above"
 export ZIFFR_URL=https://ziffr.example.com ZIFFR_FEED_KEY=zk_...
@@ -41,17 +53,9 @@ npx ziffr-feed run crm.feed.mjs --dry-run       # shows what it would send
 npx ziffr-feed run crm.feed.mjs --backfill 24   # also fills the 24 periods before this one where they are empty
 ```
 
-## What a run does
+`--json` prints the report as JSON.
 
-- **It fetches the current period** of each Metric every time, since its value may still change, and **each earlier period that is still empty**, up to `--backfill N` periods back. Ziffr says which period is current, so the Feed fetches the periods Ziffr counts wherever it runs.
-- **Quarterly and yearly Metrics** get one fetch per quarter or year, from its first day to the day after its last. Quarters and years start from the workspace's year start, which `GET /feed` names as `year_start_month`; `periodStart(day, period, yearStartMonth)` gives the period a day falls in.
-- **It keeps no state.** The periods Ziffr already has are the state, so you can run it as often as you like.
-- **It records nothing twice.** Each batch carries an idempotency key made from the Feed and its values, so a repeated run with the same values replays Ziffr's first answer.
-- **Imports skip the Unusual Value check.** A value for a past period that had none is an Import: Ziffr records it without asking for Approval and marks it as imported. The current period is checked as usual.
-- **One failure stops nothing else.** A fetch that throws is reported and the rest are sent. The command exits with 1 when a fetch failed or Ziffr refused a value, so your scheduler notices.
-- **Your secrets stay with you.** Only values and Breakdowns go to Ziffr. Keep the other system's credentials in the environment where the Feed runs.
-
-## From code
+## Run it from your own code
 
 ```ts skip="needs the CRM Feed above"
 import { runFeed, summary } from "@ziffr/feed-kit";
@@ -63,8 +67,25 @@ console.log(summary(report)); // "CRM: sent 4 values: 1 recorded, 3 imported, 0 
 
 The report lists the items sent, Ziffr's result for each, the periods that had no value yet, failed fetches, and slugs Ziffr does not list for the Feed: either the Feed is not a Submitter of that Metric yet, or its API Source is off.
 
+## What a run does
+
+- **It fetches the current period** of each Metric every time, since its value may still change, and **each earlier period that is still empty**, up to `--backfill N` periods back. Ziffr says which period is current, so the Feed counts periods as Ziffr does wherever it runs.
+- **Quarterly and yearly Metrics** get one fetch per quarter or year, from its first day to the day after its last. Quarters and years start from the Workspace's fiscal year start, which `GET /api/v1/feed` names as `year_start_month`; `periodStart(day, period, yearStartMonth)` gives the period a day falls in.
+- **It keeps no state.** The periods Ziffr already has are the state, so you can run it as often as you like.
+- **It records nothing twice.** Each batch carries an idempotency key made from the Feed and its values, so a repeated run with the same values replays Ziffr's first answer.
+- **Imports skip the Unusual Value check.** A value for a past period that had none is an Import: Ziffr records it without asking for Approval and marks it as imported. The current period is checked as usual.
+- **One failure stops nothing else.** A fetch that throws is reported and the rest are sent. The command exits with 1 when a fetch failed or Ziffr refused a value, so your scheduler notices.
+- **Your secrets stay with you.** Only values and Breakdowns (and the notes you return) go to Ziffr. Keep the other system's credentials in the environment where the Feed runs.
+
 ## Limits
 
-A Feed may make about 60 calls a minute and record 10,000 values a day, counted over all its keys. The runner sends at most 500 values per call and waits out a 429.
+| Limit | Amount (counted over all of a Feed's keys) |
+| --- | --- |
+| Calls | about 60 a minute |
+| Values recorded | 10,000 a day |
+| Values per call | 500; the runner splits larger runs and waits out a 429 |
 
-More, including n8n and the SQL Feed: [Feeds guide](https://github.com/ziffr/ziffr/blob/main/docs/guides/feeds.md).
+## Related
+
+- [Feeds guide](https://github.com/ziffr/ziffr/blob/main/docs/guides/feeds.md): n8n, the SQL Feed and the errors.
+- [`@ziffr/feed-sql`](../feed-sql/README.md): a ready Feed for SQL databases, with no code.

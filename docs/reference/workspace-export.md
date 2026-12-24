@@ -1,10 +1,42 @@
 # Workspace Export format
 
-A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record) and `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) and `/5` (version 4 with room for more Tags, Slots, widgets and Metrics than the older versions held) and `/6` (version 5 with a `lineage` label), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. Use it to keep your own copy of your numbers or to move a Workspace to another Ziffr; this page shows how to do both and then describes the file.
 
-Moving a Workspace, an Organisation or a person's own settings between Installations, and the records and file header planned for it, are described in [Organisation Export and the records of a Move](organisation-export.md).
+## Download a Workspace Export
 
-A Workspace Export is as private as the Workspace was: it holds every value in the clear. It is never stored as a file of the Workspace: it is built while it downloads and held in a temporary file on the server only until it has been sent. The file is deleted when the download ends or is cut off; if the server stops in the middle, at its next start. A Workspace has one export at a time and a server makes at most six (another is told to try again in a few minutes with HTTP 429); a download not read from for two minutes, or lasting more than 30 minutes, is cut off and its file deleted, and a file past the download limit is refused while it is written. A very large Workspace sends nothing until the file is ready, so a reverse proxy's read timeout (Nginx `proxy_read_timeout`, 60 s by default) can cut the download: raise it for `/settings/export/download`, for example `proxy_read_timeout 600s;`.
+Only the Workspace's Owner can do this, after a sign-in from the last 10 minutes. The demo cannot be exported.
+
+1. Open [Settings, Workspace Export](https://app.ziffr.net/settings/export).
+2. Under **Choose**, everything is ticked. Untick what should stay out (a dashboard or deck brings the Metrics it uses). Choose **Continue**.
+3. Under **Check**, read what the file will hold and **What cannot travel, and why**. **Add it back** ticks something you left out. Choose **Continue to the download**.
+4. Choose **Download the Workspace Export**. If you signed in longer ago, the button reads **Sign in again to download**, and you come back with your choice kept.
+
+You get one gzipped file (`.jsonl.gz`). After an import elsewhere, make again the things a file never holds, such as Access Keys, Feed Keys, Webhooks and chat connections. Keep it private: it holds every value in the clear. Ziffr does not keep a copy.
+
+## Import a Workspace Export
+
+Import works on an Installation that is not hosted Ziffr (a new Workspace on hosted Ziffr is a trial).
+
+1. Choose your Workspace's name at the top of the sidebar, then **New workspace**. On the page that opens, choose **Coming from another Ziffr? Start from a Workspace Export**. An Owner can also open [Settings, Import a Workspace](https://app.ziffr.net/welcome/import).
+2. Under **From a Workspace Export**, choose **Choose the file**, then **Continue**.
+3. If offered, untick what should stay out under **Choose what comes in**, then choose **Check your choice**.
+4. Read **What this file would make**. It shows counts, the sum of all values, the Contacts with their email addresses and what is left out. Nothing has been written yet.
+5. Tick **I have read this and want to import it.** and choose **Import this file**.
+6. When it says **Your Workspace is ready**, the page counts what came in. Choose **Open the Workspace**. You are its Owner. The people of the file are invitations that have not been sent.
+
+Moving an Organisation or your own settings is described in [Organisation Export and the records of a Move](organisation-export.md).
+
+## Limits and the server
+
+- One export per Workspace at a time, at most six on a server. A further one is told to try again in a few minutes (HTTP 429).
+- A download that nothing reads for two minutes, or that lasts more than 30 minutes, is cut off.
+- The file may be at most 200 MB and its unzipped text 1 GB.
+- The file is built while it downloads and held in a temporary file on the server until it has been sent. That file is deleted when the download ends or is cut off, or at the next start of the server.
+- A very large Workspace sends nothing until the file is ready, so a reverse proxy's read timeout (Nginx `proxy_read_timeout`, 60 s by default) can cut the download. Raise it for `/settings/export/download`, for example `proxy_read_timeout 600s;`.
+
+## The format
+
+The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) `/5` (version 4 with room for more Tags, Slots, widgets and Metrics) and `/6` (version 5 with a `lineage` label). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
 ## The file
 
@@ -57,15 +89,15 @@ A period is the first day of the period as `YYYY-MM-DD`: a Monday for a weekly M
 
 ## What is never carried
 
-Access Keys, Feed Keys, Webhook addresses and secrets, Connector links (Slack, Telegram), Contacts' details, anything sealed in the form it has in the database, the Workspace Key, the Audit Log, Delivery history, the Outbox and Pack Drafts (each is one person's own). Every record is closed: a field the schema does not list is refused, and a field whose name says it is a key, secret, token, link to another system or sealed data is refused in words. Where a sealed value had to travel (a Webhook's secret) it does not: the import page lists the names so they can be made again.
+Access Keys, Feed Keys, Webhook addresses and secrets, Connector links (Slack, Telegram), chat links and phone numbers of Contacts, anything sealed in the form it has in the database, the Workspace Key, the Audit Log, Delivery history, the Outbox and Pack Drafts (each is one person's own). Every record is closed: a field the schema does not list is refused, and a field whose name says it is a key, secret, token, link to another system or sealed data is refused in words. Where a sealed value had to travel (a Webhook's secret) it does not: the import page lists the names so they can be made again.
 
-Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Delivery Preferences; each addition is a new version number. A reader of version 1 refuses a record kind it does not know rather than skip it.
+Findings and people's Delivery Preferences are not carried. Each new kind of record comes with a new version number. A reader of an older version refuses a record kind it does not know rather than skip it.
 
 **Version 2** adds the `total` record. A file is written as version 2 only when it holds one, so an older Ziffr reads every other file and refuses this one by naming its format.
 
 **Version 3** adds the `offer` record, for the same reason: a file is written as version 3 only when it holds one (and then it may hold Totals too). A Metric offered to this Workspace is not one of its Metrics: the file holds no number of it, only its name, and only when the person who exports sees it.
 
-**Version 4** adds the kinds `note`, `lock`, `approval`, `decision`, `thread`, `snapshot`, `alert`, `retention`, `contact` and `standin`, and the optional field `asking` of a `workflow` record (its own asking days and hour, the Prompt rule). A file is written as version 4 only when it holds one of them, and then it may hold Totals and Offers too. They come after the numbers (step 7), and the end record counts each kind only where the file holds one. An older Ziffr reads every other file and refuses this one by its format name, with the words "This file is in format ziffr.workspace-export/4; this Ziffr reads ...". Each kind is read by the rule of its own screen: only what the person who exports may see. Guests need no record of their own: a Guest is a `person` of role `guest`, and what they were shared is in the `share` records. Never carried: any key, token, Webhook address, chat link, phone number, password hash, session or sealed value as stored. A Ziffr that reads version 4 today checks these records and does not yet bring them in (spec 0111).
+**Version 4** adds the kinds `note`, `lock`, `approval`, `decision`, `thread`, `snapshot`, `alert`, `retention`, `contact` and `standin`, and the optional field `asking` of a `workflow` record (its own asking days and hour, the Prompt rule). A file is written as version 4 only when it holds one of them, and then it may hold Totals and Offers too. They come after the numbers (step 7), and the end record counts each kind only where the file holds one. An older Ziffr reads every other file and refuses this one by its format name, with the words "This file is in format ziffr.workspace-export/4; this Ziffr reads ...". Each kind is read by the rule of its own screen: only what the person who exports may see. Guests need no record of their own: a Guest is a `person` of role `guest`, and what they were shared is in the `share` records. Never carried: any key, token, Webhook address, chat link, phone number, password hash, session or sealed value as stored. Ziffr's import checks all of these and brings in Value Notes, locks, your own Alerts (paused) and Contacts; the rest is named in its report and left out.
 
 **Version 5** lifts the content limits of the older versions, which the export no longer holds a Workspace to: a Metric may carry up to 1,000 Tags (it was 12), a dashboard or deck up to 100 Slots (12) and a dashboard up to 400 widgets (40), a Slot up to 1,000 Metrics (50) and a Total adds up to 1,000 Metrics (50). What is left are size limits that protect the reader: a line, the file, the depth and the number of records. A file is written as version 5 only when something is over the older limits, and then it may hold everything the older versions do; an older Ziffr reads every other file and refuses this one by its format name. A file whose header says an older version and goes over those limits is refused, naming version 5. (A dashboard's Metric Set still holds the 50 Metrics a Metric Set holds in Ziffr.)
 
@@ -95,8 +127,7 @@ Names, descriptions, Tags, Groups, people and Breakdown labels hold whatever a p
 - A Workflow keeps its Due Date, reminders, escalations, check and publish steps, and how many Approvers there are; who approves, its Tell steps, its own asking days and its lock summary stay behind. A Workflow no Metric uses has no record.
 - A Share is of a dashboard, deck or Metric with a person or Group of the file; editing rights become viewing, and Shares with Everyone, or with someone or something not in the file, stay out.
 - An Offer is listed only while the Installation has Offers on: the ones this Workspace made for Metrics in the file, and the ones made to it for Metrics the person sees now (by name only, no value). An import makes none.
-- A Target Series point is one number: the upper end of the range for a Metric where lower is better, the lower end otherwise. Condensed Values, Archived Metrics' state, period states, Threads, Findings and Snapshots stay behind (later versions).
-- An import of version 4 (spec 0111 ticket 4) first answers with a dry-run report that writes nothing: counts and sums per kind and per Metric, the Contacts' list with their addresses, and what it leaves out and why; its `confirmation` is a digest of the report, and the import starts only when it is handed back with the same file. It then writes Value Notes (under the importing Owner, the writer's name quoted), Locks, the Owner's own Alerts (always paused) and Contacts (name and address, no Metric to submit, so no Prompt). Approvals, decided Approvals, Threads, Snapshots, Retentions and Stand-ins, and a Workflow's `asking` days, are reported as left out and not written. Afterwards it compares each Metric's values and sum with the report and undoes the import on a difference. A limit of the Plan is never changed by a file.
+- A Target Series point is one number: the upper end of the range for a Metric where lower is better, the lower end otherwise. Condensed Values, the archived state of an Archived Metric, period states and Findings stay behind.
 - A Contact and a person without an email address are no invitation, so a Metric's Submitters are only the people of the file; an owner or Submitter who is a Guest is a `guest` person, for the importer to decide.
 - Text keeps what was typed but control and direction characters, which are removed, and line breaks become spaces. Text longer than a field allows, a value with more than eight decimals or of 10^15 or more, or a period that starts no period of its Metric leaves that item out and is counted; a Breakdown that does not fit leaves only the Breakdown off its value.
 
@@ -129,6 +160,13 @@ In a program, `import { checkWorkspaceExport, WorkspaceExportChecker } from "@zi
 
 ## What Ziffr's import does
 
-On an Installation that is not hosted Ziffr, **New workspace, From a Workspace Export** reads a file in two passes. The first checks every line with the checks above, writes nothing, and adds what only this Installation knows: the time zone against its database, the number of Metrics against its Workspace Limit, the number of Themes and people against its limits. The second makes a new Workspace marked as importing, with its own Workspace Key, and writes the records in the order of the file through the core's ordinary operations, so every rule of the app applies. A label is replaced through a table of what it became; a label the file never listed stops the import and is never used as an id. At the first problem, or when the job stops, the Workspace is deleted with its key.
+On an Installation that is not hosted Ziffr, the import reads a file in two passes. The first checks every line with the checks above, writes nothing, and adds what only this Installation knows: the time zone against its database, the number of Metrics against its Workspace Limit, the number of Themes and people against its limits. The second makes a new Workspace marked as importing, with its own Workspace Key, and writes the records in the order of the file through the core's ordinary operations, so every rule of the app applies. A label is replaced through a table of what it became; a label the file never listed stops the import and is never used as an id. At the first problem, or when the job stops, the Workspace is deleted with its key.
 
 What the import makes of each record: Groups and Themes as they are; Metrics owned by whoever imports (the owner and Submitters the file names are applied when those people join); Derived Metrics with their formulas by the new Metrics' slugs and no values; Totals with their lists, closed, whatever `open` says; dashboards from their templates with every Slot filled; decks as an empty deck with its Deck Template and fills, laid out when first opened; Workflows with the importer as every Approver; Shares with Groups at once and with people when they join; values as imports, sealed for their row, with their Breakdown, recording time and the submitter's name (sealed, shown as "(imported)"). People become invitations on hold: they cannot be accepted and send nothing until the new Owner presses **Invite everyone**; the importer's own address is never invited. The sizes the byte reader accepts are `ZIFFR_IMPORT_MAX_FILE_MB` (default 200) and `ZIFFR_IMPORT_MAX_TEXT_MB` (default 1,024).
+
+The import first answers with a dry-run report that writes nothing: counts and sums per kind and per Metric, the Contacts' list with their addresses, and what it leaves out and why; its `confirmation` is a digest of the report, and the import starts only when it is handed back with the same file. It then writes Value Notes (under the importing Owner, the writer's name quoted), Locks, the Owner's own Alerts (always paused) and Contacts (name and address, no Metric to submit, so no Prompt). Approvals, decided Approvals, Threads, Snapshots, Retentions and Stand-ins, and a Workflow's `asking` days, are reported as left out and not written. Afterwards it compares each Metric's values and sum with the report and undoes the import on a difference. A limit of the Plan is never changed by a file.
+
+## Related
+
+- [Organisation Export and the records of a Move](organisation-export.md)
+- [Workspace settings in the user guide](../user-guide/25-workspace-settings.md)
