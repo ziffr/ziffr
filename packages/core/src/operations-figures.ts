@@ -9,7 +9,7 @@ import { allRows } from "./workspace-data";
 
 /** Before these Metrics pass to `successorId`: unless that is an Installation Admin, deletes what was recorded on those of
  * them that hold operations figures (or are calculated or added up from such a Metric), and the Snapshots that kept a
- * copy. The caller has checked that the hand-over is allowed. Throws rather than let a value pass. */
+ * copy. Those that held the figures then lose their mark, so they count towards limits like any Metric. The caller has checked that the hand-over is allowed. Throws rather than let a value pass. */
 export async function dropOperationsFigures(ws: string, passing: readonly number[], successorId: string): Promise<void> {
   if (!passing.length || await isInstallationAdmin({ personId: successorId })) return;
   const fail = () => new Error("The handover did not work; nothing was changed.");
@@ -26,6 +26,12 @@ export async function dropOperationsFigures(ws: string, passing: readonly number
     for (const p of parts) if (tainted.has(p.part_id)) tainted.add(p.total_id);
   }
   const must = (r: { error: unknown }) => { if (r.error) throw fail(); };
+  const flagged = passing.filter((id) => metrics.some((m) => m.id === id && m.installation_figures));
+  // What is computed from a Metric that loses its mark keeps no stored copy either: no later hand-over would find it.
+  for (const id of flagged.length ? [...tainted].filter((m) => !passing.includes(m)) : []) {
+    must(await db().from("condensed_values").delete().eq("workspace_id", ws).eq("metric_id", id));
+    must(await db().from("dashboard_snapshots").delete().eq("workspace_id", ws).contains("frozen->metricIds", JSON.stringify([id])));
+  }
   for (const id of passing.filter((m) => tainted.has(m))) {
     await removeValuesAndHistory(ws, id);
     must(await db().from("condensed_values").delete().eq("workspace_id", ws).eq("metric_id", id));
@@ -33,4 +39,6 @@ export async function dropOperationsFigures(ws: string, passing: readonly number
     // A Snapshot holds copies, and is read by whoever sees the Metric: it goes whole.
     must(await db().from("dashboard_snapshots").delete().eq("workspace_id", ws).contains("frozen->metricIds", JSON.stringify([id])));
   }
+  // Only now, with their values gone: from here on they are ordinary Metrics, and the pool counts them (same transaction).
+  if (flagged.length) must(await db().from("metrics").update({ installation_figures: false }).eq("workspace_id", ws).in("id", flagged));
 }

@@ -1,6 +1,7 @@
 // Handover when someone leaves (GLOSSARY: Workspace Role, Access Key, Stand-in, Version): an Owner or Admin removes a
 // member and picks who takes over what they own. Nothing others built on is deleted; their Tokens, stand-in roles,
 // Shares, Group memberships and Access Keys end at once; the handover shows in each object's version history.
+import { endOperationsExemptions } from "./installation-admins";
 import { db } from "./db";
 import { dropOperationsFigures } from "./operations-figures";
 import { assertCan, Forbidden, type Actor } from "./actor";
@@ -119,6 +120,7 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
     if (/only Owners remove an Owner/.test(error.message)) throw new Forbidden("Only Owners remove an Owner.");
     throw new Error(/at least one Owner/.test(error.message) ? LAST_OWNER_MESSAGE : "The handover did not work; nothing was changed.");
   }
+  await endOperationsExemptions();
   // A Checklist Task handed on from them is no longer theirs to read.
   await db().from("actions").update({ previous_assignee_id: null }).eq("workspace_id", ws).eq("previous_assignee_id", personId);
   await dropFromWorkflowSteps(ws, personId);

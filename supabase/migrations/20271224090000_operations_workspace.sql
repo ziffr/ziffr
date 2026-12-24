@@ -160,3 +160,50 @@ begin
   end if;
   return old;
 end $$;
+
+-- The exemption ends when a Workspace has no Owner who is an Installation Admin: added here, or named by the server's
+-- settings (the core passes those addresses; the database cannot see them). The Workspace and its Metrics stay, they
+-- count again, and only new ones are refused. The pool is counted again by the trigger below, in this transaction.
+create function end_operations_exemptions(p_server_admins text[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare v int;
+begin
+  update workspaces w set operations_workspace = false where w.operations_workspace and not exists (
+    select 1 from memberships m join profiles p on p.id = m.user_id where m.workspace_id = w.id and m.role = 'owner'
+      and (exists (select 1 from installation_admins a where a.person_id = m.user_id)
+        or (p.auth_user_id is not null and lower(p.email) = any (coalesce(p_server_admins, '{}')))));
+  get diagnostics v = row_count;
+  return v;
+end $$;
+revoke execute on function end_operations_exemptions(text[]) from public, anon, authenticated;
+grant execute on function end_operations_exemptions(text[]) to service_role;
+
+drop trigger workspaces_pool_recount on workspaces;
+create trigger workspaces_pool_recount after update of trial_ends_at, practice_for, hold_sending, operations_workspace on workspaces
+  for each row when (old.trial_ends_at is distinct from new.trial_ends_at or old.practice_for is distinct from new.practice_for
+    or old.hold_sending is distinct from new.hold_sending or old.operations_workspace is distinct from new.operations_workspace)
+  execute function workspaces_pool_recount();
+
+-- A Metric that loses (or gains) the mark starts (or stops) counting: the pool is counted again.
+create function metrics_figures_recount() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_org uuid := metric_pool_org(new.workspace_id);
+begin
+  if v_org is null then return null; end if;
+  perform 1 from organisations where id = v_org for share;
+  perform 1 from organisation_pools where organisation_id = v_org for update;
+  update organisation_pools set used = organisation_pool_count(v_org) where organisation_id = v_org;
+  return null;
+end $$;
+create trigger metrics_figures_recount after update of installation_figures on metrics
+  for each row when (old.installation_figures is distinct from new.installation_figures)
+  execute function metrics_figures_recount();
+
+-- One operations set-up at a time in the whole Installation, so two presses cannot make two Workspaces.
+create table operations_set_up_claim (
+  one boolean primary key default true check (one),
+  claimed_at timestamptz not null default now()
+);
+alter table operations_set_up_claim enable row level security;
+revoke all on operations_set_up_claim from anon, authenticated;
+grant select, insert, delete on operations_set_up_claim to service_role;

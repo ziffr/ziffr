@@ -21,7 +21,7 @@ With Docker, the server can do this without a click: see [Set up Ziffr operation
 
 Rules:
 
-- **Your Ziffr** does not count towards the Organisation's Workspace limit, and the operations Metrics the button makes do not count towards any Metric limit or price. Metrics you add there count as usual. Only this set-up (the button or the server command) makes such a Workspace: naming a Workspace "Your Ziffr" does not.
+- **Your Ziffr** does not count towards the Organisation's Workspace limit, and the operations Metrics the button makes do not count towards any Metric limit or price. Metrics you add there count as usual. Only this set-up (the button or the server command) makes such a Workspace: naming a Workspace "Your Ziffr" does not. It stays one only while at least one of its Owners is an Installation Admin; after that its Metrics count as usual. Setting up again (after you deleted the Feed, say) takes up the Metrics that are already there.
 - There is one set-up per Installation. If it is filling another Installation Admin's Workspace, the card says so; ask them to invite you. A set-up made earlier in another Workspace stays where it is and counts as before.
 - The Metrics are private to you until you share them. Nothing is sent to anyone.
 - The Feed (named "Ziffr operations" or "Workspace usage") takes no Feed Key.

@@ -647,6 +647,8 @@ export async function createWorkspace(personId: string, name: string, organisati
  * that keeps it out of the Workspace Allowance, set here and nowhere else, so the Installation Admin check is here too and
  * no caller can leave it out. Never a Trial Workspace: it is the operator's, on an Installation that offers trials as well. */
 export async function createOperationsWorkspace(admin: InstallationActor, title: string): Promise<string> {
+  refuseNewWorkspaceInDemoOnly();
+  refuseNewWorkspaceInShowcaseOnly();
   await assertInstallationAdmin(admin);
   const name = String(title ?? "").trim().slice(0, 80);
   if (!name) throw new Error("Give the workspace a name.");

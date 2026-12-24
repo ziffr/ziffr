@@ -13,6 +13,7 @@ const acceptRoom: typeof withPeopleRoom = async (...a) => { try { return await w
 import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { hashToken } from "./link-token";
+import { endOperationsExemptions } from "./installation-admins";
 import { db } from "./db";
 import { assertNotMadeUp } from "./made-up-person";
 import { sendingLimit } from "./sending-limit";
@@ -566,6 +567,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   // A Guest has no Personal Webhooks: they ended with the change (the database removed them); the Audit Log says so.
   if (role === "guest" && current.role !== "guest") await recordPersonalWebhookEnds({ workspaceId: actor.workspaceId, personId, by: actor.personId });
   if (current.role !== role && !involvesGuest) await audit(actor, roleEvent);
+  if (current.role === "owner" && role !== "owner") await endOperationsExemptions();
 }
 
 const ONLY_OWNER_TRANSFERS = "Only an Owner can transfer ownership.";
@@ -584,6 +586,7 @@ export async function transferOwnership(actor: Actor, personId: string, transpor
     if (/transfer_not_owner/.test(error.message)) throw new Forbidden(ONLY_OWNER_TRANSFERS);
     throw new Error(/transfer_target/.test(error.message) ? "Pick an Admin or a Member of this Workspace." : "Ownership could not be transferred; nothing was changed.");
   }
+  await endOperationsExemptions();
   const { was, revoked } = data as { was: string; revoked: { id: number; email: string | null; role: string; contact_person_id: string | null }[] };
   await audit(actor, { kind: "member.ownership_transferred", object: { type: "person", id: to, name: await personName(to, actor.workspaceId) }, details: { from: was } });
   for (const inv of revoked) await audit(actor, { kind: "invitation.revoked", object: { type: "invitation", id: inv.id, name: await invitationName(inv, actor.workspaceId) }, details: { role: inv.role } });

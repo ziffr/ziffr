@@ -17,7 +17,7 @@ import { usageFiguresSeenBy } from "./api-usage";
 import { db } from "./db";
 import { createFeed, deleteFeed, submitFeedObservations, type FeedItem } from "./feeds";
 import { installIncludedPack, listIncludedPacks } from "./included-packs";
-import { assertInstallationAdmin, isInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, isInstallationAdmin, type InstallationActor, endOperationsExemptions } from "./installation-admins";
 import { storedUsageDays } from "./installation-usage";
 import { assertNotMadeUp } from "./made-up-person";
 import { packSetupOptions, setUpFromPack } from "./pack-setup";
@@ -132,6 +132,12 @@ async function ownWorkspace(admin: SetUpActor, name: string): Promise<{ id: stri
   for (const w of owned.filter((o) => o.space.name === name)) {
     const counts = await Promise.all((["memberships", "metrics"] as const).map((t) => db().from(t).select("workspace_id", { count: "exact", head: true }).eq("workspace_id", w.id)));
     if (counts.some((c) => c.error) || counts[0].count !== 1 || counts[1].count !== 0) continue;
+    const used = await Promise.all([
+      db().from("invitations").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).is("revoked_at", null).is("accepted_at", null),
+      db().from("dashboards").select("id", { count: "exact", head: true }).eq("workspace_id", w.id),
+      db().from("workspace_imports").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).in("status", ["uploading", "checking", "importing"]),
+    ]);
+    if (used.some((c) => c.error || c.count !== 0)) continue;
     const { error: kept } = await db().from("workspaces").update({ operations_workspace: true }).eq("id", w.id);
     if (kept) throw new Error("The set-up could not be kept.");
     return { id: w.id, name, created: false };
@@ -155,6 +161,24 @@ export async function setUpOperations(
   await assertInstallationAdmin(admin);
   if (await personBlocked(admin.personId)) throw new Forbidden("That person is blocked on this Installation.");
 
+  return oneAtATime(() => operationsSetUp(admin, opts));
+}
+
+/** Runs one operations set-up at a time in the whole Installation: a second press is told to try again, so it can never
+ * make a second Workspace or set of Metrics. A claim left by a run that died lapses after ten minutes. */
+async function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+  const busy = () => new Refused("Ziffr operations is being set up. Try again in a moment.");
+  await db().from("operations_set_up_claim").delete().lt("claimed_at", new Date(Date.now() - 600_000).toISOString());
+  const { data: mine, error } = await db().from("operations_set_up_claim").insert({}).select("claimed_at").single();
+  if (error) throw busy();
+  try {
+    return await run();
+  } finally {
+    await db().from("operations_set_up_claim").delete().eq("claimed_at", mine.claimed_at as string);
+  }
+}
+
+async function operationsSetUp(admin: SetUpActor, opts: Parameters<typeof setUpOperations>[1] & object): Promise<OperationsSetUp> {
   const there = await liveOperations(admin.personId);
   if (there) {
     if (!(await roleIn(admin.personId, there.workspace_id))) throw new Refused("Ziffr operations is already set up in another Installation Admin's Workspace. Ask them to invite you.");
@@ -196,6 +220,9 @@ export async function setUpUsage(actor: SetUpActor, kind: UsageKind, now: Date =
     const made = await setUpFromPack(actor, installId, { metrics: options.entries.map((e) => e.key), feed: feedId, dashboard: { key: kit.dashboard } }, uncounted);
     const figures = Object.fromEntries(made.metrics.map((m) => [String(m.id), m.key.replace(/-/g, "_")]));
     await keepIn(ws, kind, feedId, made.metrics.map((m) => m.id));
+    // An Archived Metric of an earlier set-up is kept, not made again, and takes no figures.
+    const { data: archived } = await db().from("metrics").select("id").eq("workspace_id", ws).in("id", made.metrics.map((m) => m.id)).not("archived_at", "is", null);
+    for (const m of archived ?? []) delete figures[String(m.id)];
     const { error } = await db().from("usage_set_ups").update({ feed_person_id: feedId, dashboard_id: made.dashboardId, figures }).eq("workspace_id", ws).eq("kind", kind);
     if (error) throw new Error("The set-up could not be kept.");
   } catch (e) {
@@ -275,6 +302,8 @@ async function stillMay(row: Row): Promise<WorkspaceRoleName | null> {
 /** The nightly fill (a job, after the rollup): every set-up whose person still may and whose Feed is still there. Takes no
  * actor: only the job secret reaches it. One that fails does not stop the others. Answers counts. */
 export async function usageFillJob(now: Date = new Date()): Promise<{ filled: number; skipped: number }> {
+  // Admins named by the server's settings can stop being named without any change in the database.
+  await endOperationsExemptions();
   const rows = await allRows<Row>((a, b) => db().from("usage_set_ups").select("*").not("feed_person_id", "is", null).order("workspace_id").order("kind").range(a, b));
   let filled = 0;
   let skipped = 0;
