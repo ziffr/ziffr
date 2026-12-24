@@ -92,7 +92,7 @@ Owners and Admins set the Workspace's time zone and the hour its Workflows run u
 
 ## The demo's reset
 
-- A reset reseeds the demo in one locked step, then restores pins, Snapshots and examples. There is no reset button in the app. The job answers `{ "reset": false }` when the demo was seeded less than a minute before, and 404 where the demo is off.
+- A reset reseeds the demo in one locked step, then restores pins, Snapshots and examples. There is no reset button in the app. The job answers `{ "reset": false }` when the demo was seeded less than a minute before. Where the demo is not offered (`ZIFFR_DEMO=0`) it still seeds it, closed to visitors, because [Practice Workspaces](../specs/0063-practice-workspace.md) are copied from it, so call it nightly there too; only a Showcase-only Ziffr without the demo answers 404.
 - Without `ZIFFR_DEMO_CHANGES`, every call resets, and the clock calls nightly.
 - With `ZIFFR_DEMO_CHANGES=1` **and** `ZIFFR_DEMO_ONLY=1`, visitors may change the demo. Call the job at 10, 25, 40 and 55 past each hour. It resets only a demo that was changed or is a day old or from an earlier UTC date. With the Docker clock, set both in your settings file.
 - Visitors' limits need `ZIFFR_DEMO_ADDRESS_KEY` and `ZIFFR_PROXY_HOPS`.

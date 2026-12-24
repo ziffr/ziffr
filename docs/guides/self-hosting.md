@@ -76,7 +76,7 @@ Ziffr keeps everything in Postgres. The server makes outgoing connections to Sup
    supabase db push
    ```
 
-3. The demo is on unless `ZIFFR_DEMO=0`. To offer it, fill in its made-up company once, in the SQL editor:
+3. The demo is on unless `ZIFFR_DEMO=0`. Its made-up company is also what every person's [Practice Workspace](../user-guide) is copied from, so it is filled in either way: by the reset job, or at the first sign-in while it is still empty. With `ZIFFR_DEMO=0` visitors have no way into it. To fill it in right away, run once, in the SQL editor:
 
    ```sql
    select demo_reset(interval '0 seconds');
@@ -729,7 +729,7 @@ Visitors are told one plain sentence. Your reasons are in the server's log, once
 | `demo: no trusted client address: check ZIFFR_PROXY_HOPS; visitors' changes are refused` | The address header has too few entries for `ZIFFR_PROXY_HOPS`. Visitors see "The demo is busy". Check the number of hops, and that Caddy trusts your proxy |
 | `demo: no usable address key: set ZIFFR_DEMO_ADDRESS_KEY (at least 32 characters); visitors' changes are refused` | The key is missing or too short |
 | `Demo: no showcase; visits stay refused until the next reset` | The step that protects the demo's own examples failed. The demo is closed to changes; the next reset tries again. If it comes back every time, read the lines before it |
-| `demo-reset: 404` (the clock's log) | The demo is not offered here (`ZIFFR_DEMO=0`), or the job secret is wrong |
+| `demo-reset: 404` (the clock's log) | The job secret is wrong, or this is a Showcase-only Ziffr without the demo |
 | `demo-reset: 200 {"reset":false}` for hours while visitors say they change things | The job does not see the setting: check `ZIFFR_DEMO_CHANGES` where the app runs |
 
 Also watch the CPU, the database's size and WAL around the quarter hours, and how often the demo really resets.
@@ -906,7 +906,7 @@ Tick these off before you hand out the address.
 - [ ] A sign-in link arrives, opens Ziffr and signs you in
 - [ ] Email: `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM` set, with SPF and DKIM for the sender's domain; an invitation reaches a test inbox
 - [ ] Scheduler: the [jobs](jobs.md) called with `ZIFFR_JOB_SECRET`; after the run hour, the Workflows page shows a run "by the clock"
-- [ ] The demo: filled in with `demo_reset`, or switched off with `ZIFFR_DEMO=0`; if visitors may change it, the [checklist](#before-you-open-it-a-checklist) done
+- [ ] The demo: filled in (the reset job does it) and offered or switched off with `ZIFFR_DEMO=0`; if visitors may change it, the [checklist](#before-you-open-it-a-checklist) done
 - [ ] Replies by email, if used: the inbound domain's MX records, a signed forwarder, and `ZIFFR_INBOUND_AUTHSERV_ID`
 - [ ] Slack, if used: the app made from the manifest, its event and interactivity URLs verified by Slack, `ZIFFR_SECRETS_KEY` backed up
 - [ ] Backups on, and one restore tried (with Docker: both volumes, `ziffr_db` and `ziffr_keys`)

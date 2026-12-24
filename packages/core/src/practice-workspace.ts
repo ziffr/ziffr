@@ -6,9 +6,11 @@
 // the Practice Workspace made for the person asking (delete_practice_workspace); no other Workspace can be reached by it.
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { ensureDemoSeeded } from "./demo-reset";
 import { DEMO_TAKES_NO_WORKSPACES, refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { recordInstallationEvent } from "./installation-admins";
 import { makeFromDemo } from "./practice-copy";
+import { showcaseOnly } from "./showcase-switch";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { revokePracticeSlack } from "./slack-connection";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -126,6 +128,30 @@ async function remove(personId: string, workspaceId: string): Promise<void> {
   if (data !== true) throw new Forbidden(NOT_YOURS);
 }
 
+/** Makes sure the demo has something to copy, before anything of the person's is touched; a server where the demo is not
+ * offered may never have filled it. */
+async function readySource(): Promise<void> {
+  // Where only Showcases live no Practice Workspace is made (createPlace refuses), so the demo is not filled for one.
+  if (showcaseOnly()) return;
+  try {
+    await ensureDemoSeeded();
+  } catch (e) {
+    console.error("The demo could not be filled for a Practice Workspace:", (e as Error).message);
+    throw new PracticeWorkspaceRefused("The Practice Workspace could not be made. Try again in a minute.");
+  }
+}
+
+/** Whether a Practice Workspace was made while the demo held nothing: no Metric, Dashboard or Deck and no made-up person.
+ * Reads counts of the person's own Practice Workspace only. */
+async function neverFilled(workspaceId: string): Promise<boolean> {
+  const counts = await Promise.all((["memberships", "metrics", "dashboards", "decks"] as const).map(async (table) => {
+    const { count, error } = await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+    if (error) throw new Error("Your Practice Workspace could not be checked.");
+    return count ?? 0;
+  }));
+  return counts[0] === 1 && counts.slice(1).every((n) => n === 0);
+}
+
 /** Makes and fills a new one, then opens it for use; a half-made one is deleted whatever goes wrong. */
 async function build(personId: string): Promise<string> {
   let made: string | null = null;
@@ -161,8 +187,9 @@ export async function makePracticeWorkspace(actor: PracticeActor, now = new Date
   if (w) {
     if (w.importingAt === null) throw new PracticeWorkspaceRefused("You have a Practice Workspace already. Open it, or start it over.");
     if (now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
-    await remove(actor.personId, w.id);
   }
+  await readySource();
+  if (w) await remove(actor.personId, w.id);
   const id = await build(actor.personId);
   await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", actor.personId);
   await recordInstallationEvent(actor.personId, "practice_workspace.made", id);
@@ -175,6 +202,7 @@ export async function startOverPracticeWorkspace(actor: PracticeActor, workspace
   if (refused) throw new PracticeWorkspaceRefused(refused);
   refuseNewWorkspaceInDemoOnly();
   const w = await ownConfirmed(actor.personId, workspaceId, now);
+  await readySource();
   // Each way to oneself is switched off first, which ends its connection (a Slack token is revoked at Slack).
   await remove(actor.personId, w.id);
   await recordInstallationEvent(actor.personId, "practice_workspace.removed", w.id);
@@ -202,6 +230,13 @@ export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Prom
   try {
     if (!id || process.env.ZIFFR_DEMO_ONLY === "1") return;
     await assertRealPerson({ personId: id });
+    // One made while the demo was empty (a server that does not offer the demo) is replaced by a filled one.
+    const empty = await own(id);
+    if (empty && empty.importingAt === null && (await neverFilled(empty.id))) {
+      await readySource();
+      await remove(id, empty.id);
+      await db().from("profiles").update({ practice_offered_at: null }).eq("id", id);
+    }
     const { data: claimed, error } = await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", id).is("practice_offered_at", null).select("id");
     if (error || !claimed?.length) return;
     try {
