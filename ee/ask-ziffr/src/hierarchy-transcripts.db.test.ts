@@ -3,7 +3,7 @@
 // whole final text asserted. No model is called.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "@ziffr/core/actor";
-import { setAskMemory } from "@ziffr/core/ask-dialog";
+import { readVisibleDialog, setAskMemory } from "@ziffr/core/ask-dialog";
 import { db } from "../../../packages/core/src/db";
 import type { ChatBlock, ChatTurn } from "../../../packages/core/src/model-provider";
 import { submitValue } from "../../../packages/core/src/submissions";
@@ -13,6 +13,7 @@ import { attachNumber, giveItemAccess } from "../../hierarchies/src/numbers";
 import { runHierarchySums } from "../../hierarchies/src/sums";
 import { realDeps } from "./index";
 import { _resetRunning, runAsk, type LoopDeps } from "./loop";
+import { newFacts, OutOfTime } from "./tools";
 
 type Ws = Awaited<ReturnType<typeof workspace>>;
 let ws: Ws, owner: Actor, lead: Actor;
@@ -163,6 +164,8 @@ describe("the lead's run, who may see Nordics only", () => {
     const text = await ask(lead, q, [list(), turn(use("find", { words: "Central Europe revenue November" })), refusal]);
     expect(text).toBe(NOT_SEEN);
     expect(text).not.toMatch(hidden);
+    // The reply names items, so the turn is not remembered: it could not be checked again once access changes.
+    expect(await readVisibleDialog(lead, "slack")).toEqual([]);
   });
 
   it("Q9: no asking back whether it might be a Metric", async () => {
@@ -170,6 +173,8 @@ describe("the lead's run, who may see Nordics only", () => {
     const back = say("I see there is a Sales hierarchy, but it starts with the Nordics region. Could you check if \"Northwind Group\" might be a Metric itself?");
     expect(await ask(lead, q, [list(), back])).toBe(NOT_SEEN);
     expect(await ask(lead, q, [turn(use("find", { words: "Northwind" }), use("list_metrics", {})), say("I found nothing.")])).toBe(NOT_SEEN);
+    // Here only Ziffr listed the names: not remembered either.
+    expect(await readVisibleDialog(lead, "slack")).toEqual([]);
   });
 
   it("Q10: our regions, one line each with the biggest, no warning", async () => {
@@ -179,5 +184,15 @@ describe("the lead's run, who may see Nordics only", () => {
     for (const said of [say(sent), say("{{takeaway:t40}}"), say("Norway and Sweden."), takeaways("highest"), turn(use("give_answer", { items: "all" }))]) {
       expect(await ask(lead, q, [list(), read("Nordics"), said])).toBe(answer);
     }
+  });
+});
+
+describe("the time of a question", () => {
+  it("stops a Hierarchy read between its reads", async () => {
+    let asked = 0;
+    const budget = { remainingMs: () => (asked++ === 0 ? 20_000 : 0) };
+    const facts = newFacts();
+    await expect(realDeps.tools(owner)("get_hierarchy_item", { item_id: items.get("Northwind Group"), period: NOV }, facts, budget)).rejects.toBeInstanceOf(OutOfTime);
+    expect(facts.reads).toEqual([]);
   });
 });

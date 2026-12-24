@@ -5,7 +5,7 @@
 // show; a name the asker may not see is never confirmed or denied. Ziffr Business License, see ../../LICENSE.
 import type { DialogTurn } from "@ziffr/core/ask-dialog";
 import { figureLine, takeawayLine, uncheckedLine, type Lang, type Writer } from "./compose";
-import { newFacts, type Budget, type Facts, type HierarchyRead, type RunTool } from "./tools";
+import { CAPS, newFacts, type Budget, type Facts, type HierarchyRead, type RunTool } from "./tools";
 
 /** What the question asks for, read from the asker's own words (English and German). */
 const ASKS = {
@@ -23,8 +23,10 @@ const MONTHS = [
   /(?<!\p{L})(?:july|juli)(?!\p{L})/iu, /(?<!\p{L})august(?!\p{L})/iu, /(?<!\p{L})september(?!\p{L})/iu,
   /(?<!\p{L})o[ck]tober(?!\p{L})/iu, /(?<!\p{L})november(?!\p{L})/iu, /(?<!\p{L})de[cz]ember(?!\p{L})/iu,
 ];
-/** The most items Ziffr reads to find the one named. */
-const MAX_LOOKS = 12;
+/** The most items Ziffr reads in one question to find the one named: no more than the model may take steps. */
+const MAX_LOOKS = CAPS.steps;
+/** Whether the question's wall time is used up: no read is started then. */
+const spent = (budget: Budget) => budget.remainingMs() <= 1_000;
 
 /** The first day of the month a question names, in the year of the latest such month; nothing where it names none. */
 function monthAsked(question: string, now = new Date()): string | undefined {
@@ -44,44 +46,50 @@ function names(said: string, name: string): boolean {
   return false;
 }
 
-/** The items where the asker's view starts, through the same read the model has. */
-async function starts(run: RunTool, budget: Budget): Promise<{ item_id: string; name: string }[]> {
-  const out = await run("list_hierarchies", {}, newFacts(), budget);
+/** The items where the asker's view starts, through the same read the model has; `facts` takes their names as listed. */
+async function starts(run: RunTool, budget: Budget, facts: Facts): Promise<{ item_id: string; name: string }[]> {
+  if (spent(budget)) return [];
+  const out = await run("list_hierarchies", {}, facts, budget);
   try {
     const r = JSON.parse(out.split("\n")[0]!) as { hierarchies?: { items: { item_id: string; name: string }[] }[] };
     return (r.hierarchies ?? []).flatMap((h) => h.items);
   } catch { return []; }
 }
 
-/** The visible item a text names (the longest name wins), looking level by level from where the asker's view starts. */
-async function itemNamed(run: RunTool, budget: Budget, said: string): Promise<string | null> {
-  const queue = await starts(run, budget);
-  const seen = new Map(queue.map((i) => [i.item_id, i.name]));
-  for (let looked = 0; queue.length && looked < MAX_LOOKS; looked++) {
-    const next = queue.shift()!;
+/** The items the asker may see, by id, looked up level by level from where their view starts; stops at the most looks or when time is up. */
+async function visibleItems(run: RunTool, budget: Budget): Promise<Map<string, string>> {
+  const top = await starts(run, budget, newFacts());
+  const queue = top.map((i) => i.item_id);
+  const seen = new Map(top.map((i) => [i.item_id, i.name]));
+  for (let looked = 0; queue.length && looked < MAX_LOOKS && !spent(budget); looked++) {
     const scratch = newFacts();
-    await run("get_hierarchy_item", { item_id: next.item_id }, scratch, budget);
+    await run("get_hierarchy_item", { item_id: queue.shift()! }, scratch, budget);
     for (const row of scratch.reads[0]?.rows.slice(1) ?? []) {
       if (seen.has(row.itemId)) continue;
       seen.set(row.itemId, row.name);
-      queue.push({ item_id: row.itemId, name: row.name });
+      if (row.hasBelow) queue.push(row.itemId);
     }
   }
-  return [...seen].filter(([, n]) => names(said, n)).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
+  return seen;
 }
+
+/** The visible item a text names; the longest name wins. */
+const itemNamed = (items: Map<string, string>, said: string): string | null =>
+  [...items].filter(([, n]) => names(said, n)).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
 
 /** Where the model read no item and no Metric: reads, into `facts`, the item the question names, or for "there" the one an earlier question named. True where Ziffr read it. */
 export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, question: string, earlier: readonly DialogTurn[]): Promise<boolean> {
   if (facts.hierarchy || facts.takeaways.size || [...facts.metrics.values()].some((m) => m.fetched) || !ASKS.value.test(question)) return false;
-  let id = await itemNamed(run, budget, question);
+  const items = await visibleItems(run, budget);
+  let id = itemNamed(items, question);
   let month = monthAsked(question);
   if (!id && ASKS.followUp.test(question)) {
     for (const t of [...earlier].reverse()) {
-      id = await itemNamed(run, budget, t.question);
+      id = itemNamed(items, t.question);
       if (id) { month ??= monthAsked(t.question); break; }
     }
   }
-  if (!id) return false;
+  if (!id || spent(budget)) return false;
   await run("get_hierarchy_item", { item_id: id, ...(month ? { period: month } : {}) }, facts, budget);
   return facts.reads.length > 0;
 }
@@ -196,7 +204,8 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
 export async function visibleStarts(run: RunTool, facts: Facts, budget: Budget, question: string, said: string, lang: Lang): Promise<string | null> {
   if (facts.hierarchy || !facts.tools.length || facts.takeaways.size || [...facts.metrics.values()].some((m) => m.fetched) || !ASKS.number.test(question)) return null;
   if ([...facts.metrics.values()].some((m) => names(said, m.name))) return null;
-  const at = [...new Set((await starts(run, budget)).map((i) => i.name))].slice(0, 10).join(", ");
+  // Into the real facts: a turn that names items only listed is not remembered.
+  const at = [...new Set((await starts(run, budget, facts)).map((i) => i.name))].slice(0, 10).join(", ");
   if (!at) return null;
   return lang === "de"
     ? `Dazu finde ich in den Zahlen, die Sie sehen dürfen, nichts. Sie können nach diesen Einträgen und allem darunter fragen: ${at}.`

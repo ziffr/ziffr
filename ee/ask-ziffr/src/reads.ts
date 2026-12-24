@@ -155,7 +155,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return { how: "These are the items where the asker's view starts: anything above or beside them is not theirs to see.", hierarchies, more };
     }
     case "get_hierarchy_item":
-      return hierarchyItem(ka, input, facts);
+      return hierarchyItem(ka, input, facts, budget);
     case "run_analysis": {
       const slotsIn = input.slots && typeof input.slots === "object" && !Array.isArray(input.slots) ? (input.slots as Record<string, unknown>) : {};
       const slots: Record<string, string[]> = {};
@@ -171,9 +171,12 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
 }
 
 /** One item with the items directly below it, the change against the period before, the highest of them and what is missing: all from reads that cut to what the asker may see. */
-async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts: Facts): Promise<unknown> {
+async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts: Facts, budget?: Budget): Promise<unknown> {
+  // Asked before every read: the wall time of the question holds here too.
+  const inTime = () => { if (budget && budget.remainingMs() <= TIME_KEPT_MS) throw new OutOfTime(); };
   // What may be seen is decided by `readItemWithKey` alone, as for the API and MCP: an item out of sight is not found.
   const ask = { itemId: text(input.item_id, 64), numberId: text(input.number, 64) || undefined, period: text(input.period, 10) || undefined };
+  inTime();
   const t = await readItemWithKey(ka, ask);
   const hierarchy = { name: safeName(t.hierarchy.name) };
   if (!t.number || !t.period) {
@@ -182,6 +185,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   }
   const { number, period } = t;
   facts.hierarchy = true;
+  inTime();
   const style = await numberStyleOf(ka.workspaceId);
   const rows: { item_id: string; ref: string; line: string; metric: string | null; has_below: boolean }[] = [];
   const shownRows: ItemTable["below"] = [];
@@ -206,6 +210,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   const note = (line: { en: string; de: string }): string => noteLine(facts, line.en, line.de);
 
   const changes: { ref: string; item: string }[] = [];
+  inTime();
   const before = await readItemWithKey(ka, { itemId: ask.itemId, numberId: number.id, period: period.previous }).catch(() => null);
   if (before?.number?.id === number.id && before.period) {
     const was = new Map([before.item, ...before.below].map((r) => [r.itemId, r]));
@@ -221,6 +226,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   let moreMissing: string | undefined;
   const sum = t.item.sum;
   if (t.item.hasBelow && number.addedUp && sum && sum.countIn !== null && sum.countIn < sum.countOf) {
+    inTime();
     const found = await readMissingWithKey(ka, { itemId: t.item.itemId, numberId: number.id, period: period.start });
     const parent = safeName(t.item.name);
     const label = periodLabel(period.start, number.span, t.yearStart);
@@ -233,7 +239,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
 
   const highestRef = highest ? note(highest) : null;
   facts.reads.push({
-    rows: shownRows.map((r, i) => ({ itemId: r.itemId, name: safeName(r.name), ref: rows[i]!.ref })),
+    rows: shownRows.map((r, i) => ({ itemId: r.itemId, name: safeName(r.name), ref: rows[i]!.ref, hasBelow: r.hasBelow })),
     notShown: more ?? null, changes: changes.map((c) => c.ref), highest: highestRef, missing: [...missing.map((m) => m.ref), ...(moreMissing ? [moreMissing] : [])],
   });
 
