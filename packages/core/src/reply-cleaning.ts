@@ -100,11 +100,18 @@ function namesTheQuoted(lines: readonly string[], i: number): boolean {
   const next = lines[i + 1] ?? "";
   // A date word is an everyday word too ("Am", "Il"): when the header only starts on the next line, this one is the person's.
   if (startsWithDateWord(next) && attributionAt(lines, i + 1)) return false;
+  // The same when a whole header of any shape follows and this line holds no date or time of its own.
+  if (startsWithDateWord(lines[i]) && !holdsWhen(lines[i]) && attributionAt(lines, i + 1)) return false;
   // A whole header that begins with the bare address: only Ziffr's sender name above it belongs to it.
   if (/^</.test(next) && attributionAt(lines, i + 1)) return /Ziffr\s*$/i.test(lines[i]);
   // Words a person wrote right above the header must not be taken for its start: the later start wins, unless that line
   // is the wrapped address of the name on this one.
   return startsWithDateWord(lines[i]) || /^</.test(next) || !attributionAt(lines, i + 1);
+}
+
+/** Whether a line holds a time, a date or a year, as the first line of a wrapped header does. */
+function holdsWhen(line: string): boolean {
+  return TIME.test(line) || DATE.test(line) || /(?:^|\D)20\d\d(?!\d)/.test(line);
 }
 
 function startsWithDateWord(line: string): boolean {

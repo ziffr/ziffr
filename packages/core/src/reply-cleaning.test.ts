@@ -307,3 +307,9 @@ describe("a footer under a reply", () => {
     expect(noteFrom([note])).toEqual({ text: note, cut: false });
   });
 });
+
+it("a person's line that opens like a date stays above a header that begins with the sender's name", () => {
+  for (const line of ["Il totale è 68", "On reflection it is 68", "El valor correcto es 68"]) {
+    expect(newText(`12\n${line}\nZiffr <ziffr@ziffr.net> wrote:\n> Did you mean 12?`)).toContain("68");
+  }
+});
