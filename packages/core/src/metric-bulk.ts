@@ -138,7 +138,7 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
   });
   if (stored.items.length && k.finish) {
     // The changes are saved: a notice that cannot go must not fail them.
-    try { await k.finish(actor, stored.items.map((i) => i.id)); } catch (e) { why(e); }
+    try { await k.finish(actor, stored.items); } catch (e) { why(e); }
   }
   if (!stored.items.length) {
     await forget(actor, batch);

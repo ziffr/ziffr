@@ -41,7 +41,7 @@ export type ChangeKind<Input, Context, Record> = {
   /** Null when the Metric changed since; otherwise the record of what was done again. */
   redo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<Record | null>;
   /** After Apply, once for all the Metrics it changed: what is told once instead of per Metric. */
-  finish?(actor: Actor, ids: number[]): Promise<void>;
+  finish?(actor: Actor, changed: { id: number; record: Record }[]): Promise<void>;
   /** What the sheet shows of the chosen Metrics before anything is picked; only what the actor sees. */
   describe?(actor: Actor, context: Context, metrics: Metric[]): unknown;
 };

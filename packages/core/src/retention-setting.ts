@@ -295,8 +295,10 @@ export async function retentionPreviewAll(actor: Actor, rawSetting: unknown): Pr
 }
 
 /** Tells people about Metrics, each only about those they still see: a notice goes to a recipient who is still a member
- * and sees the Metric, never to anyone else. Names only, never a value. `link` is where the notice leads. */
-async function tell(ws: string, metrics: Pick<Row, "id" | "slug" | "name">[], recipients: string[], subject: string, text: (seen: Pick<Row, "id" | "slug" | "name">[]) => string): Promise<void> {
+ * and sees the Metric, never to anyone else. Names only, never a value. `link` is where the notice leads. False when one
+ * could not be written. */
+async function tell(ws: string, metrics: Pick<Row, "id" | "slug" | "name">[], recipients: string[], subject: string, text: (seen: Pick<Row, "id" | "slug" | "name">[]) => string | string[]): Promise<boolean> {
+  let written = true;
   const ids = [...new Set(recipients)];
   const { data: members } = await db().from("memberships").select("user_id").eq("workspace_id", ws).in("user_id", ids);
   const all = await getMetrics(ws);
@@ -305,12 +307,14 @@ async function tell(ws: string, metrics: Pick<Row, "id" | "slug" | "name">[], re
     const mine = metrics.filter((m) => seen.has(m.id));
     if (!mine.length) continue;
     try {
-      await deliverNotice(ws, { recipientId, senderId: null, subject, text: text(mine), link: mine.length === 1 ? `/metrics/${mine[0].slug}` : "/metrics" });
+      for (const words of [text(mine)].flat()) await deliverNotice(ws, { recipientId, senderId: null, subject, text: words, link: mine.length === 1 ? `/metrics/${mine[0].slug}` : "/metrics" });
     } catch {
       // A message that cannot go must not undo a setting that was saved: the Metric page says it all the same.
       console.error("Retention: a notice could not be written");
+      written = false;
     }
   }
+  return written;
 }
 
 const summary = (r: Retention | null) => (r ? retentionWords(r) : "none").slice(0, 120);
@@ -321,8 +325,8 @@ function scheduledText(m: Pick<Row, "name">, p: PendingRetention): string {
 }
 
 /** A confirmation, as stored: when it starts at the earliest, and what the person was shown. */
-function newPending(setting: Retention, who: string, today: string, counted: Counted): PendingRetention {
-  return { id: randomUUID(), retention: setting, starts_on: firstRunDay(today), starts_after: new Date(Date.now() + CANCEL_DAYS * 86_400_000).toISOString(), confirmed_on: today, set_by: who, counted, told: true, reminded: false };
+function newPending(setting: Retention, who: string, today: string, counted: Counted, told = true): PendingRetention {
+  return { id: randomUUID(), retention: setting, starts_on: firstRunDay(today), starts_after: new Date(Date.now() + CANCEL_DAYS * 86_400_000).toISOString(), confirmed_on: today, set_by: who, counted, told, reminded: false };
 }
 
 /** Whether a waiting Retention's first day has come: the day, and at least 7 days since it was confirmed, whatever the
@@ -369,7 +373,8 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
   if (preview.problem) throw new Refused(preview.problem);
   if (confirm.shown !== preview.fingerprint) throw new Refused(NUMBERS_CHANGED);
   if (!how.applied) assertTyped(setting, m.name, confirm.typed);
-  const pending = newPending(setting, actor.personId, when.today, { periods: preview.periods, values: preview.values, held_back_periods: preview.heldBack, held_back_values: preview.heldBackValues });
+  // Quietly means the notice is still owed: `tellOnceEach` marks it once written.
+  const pending = newPending(setting, actor.personId, when.today, { periods: preview.periods, values: preview.values, held_back_periods: preview.heldBack, held_back_values: preview.heldBackValues }, !how.quiet);
   if (!(await update({ retention_pending: pending }))) return { pending: null, changed: false };
   await audit(actor, { kind: "metric.retention_set", object: { type: "metric", id: m.id, name: m.name }, details: { from: summary(active), to: summary(setting), starts_on: pending.starts_on, ...(how.applied ? { applied_to_all: true } : {}) } });
   if (!how.quiet) await tell(actor.workspaceId, [m], [m.owner_id, actor.personId], `Retention of ${m.name}`, () => scheduledText(m, pending));
@@ -446,32 +451,82 @@ export async function applyRetentionToExisting(actor: Actor, rawSetting: unknown
       changed++;
     }
   }
-  await tellOnceEach(actor, all.setting, done);
+  await tellOnceEach(actor.workspaceId, actor.personId, done);
   return { applied: done.length, changed };
 }
 
-/** One notice for each owner, naming their Metrics, and one for the person who set them: nobody gets two. */
-async function tellOnceEach(actor: Actor, setting: Retention, done: { row: Row; pending: PendingRetention }[]): Promise<void> {
-  if (!done.length) return;
-  const by = new Map<string, Row[]>();
-  for (const { row } of done) by.set(row.owner_id, [...(by.get(row.owner_id) ?? []), row]);
-  by.set(actor.personId, done.map((d) => d.row));
-  const starts = done[0].pending.starts_on;
-  for (const [recipient, own] of by) {
-    await tell(actor.workspaceId, own, [recipient], "Retention set for your Metrics", (seen) => `A Retention was set: ${retentionWords(setting)}. It starts on ${dayWords(starts)}, for ${seen.slice(0, 10).map((s) => s.name).join(", ")}${seen.length > 10 ? ` and ${seen.length - 10} more` : ""}. Until then each can be cancelled on its Metric page; nothing is condensed or deleted before.`);
+type Scheduled = { row: Pick<Row, "id" | "slug" | "name" | "owner_id">; pending: PendingRetention };
+/** Room for names in one notice: the shortest message a Connector takes is about 4000 characters. */
+const NAMES_PER_NOTICE = 3000;
+
+/** The names in pieces that each fit one notice; every name is in one of them. */
+function namePieces(names: string[]): string[] {
+  const pieces: string[] = [];
+  for (const name of names) {
+    const last = pieces.length - 1;
+    if (last >= 0 && pieces[last].length + name.length + 2 <= NAMES_PER_NOTICE) pieces[last] += `, ${name}`;
+    else pieces.push(name);
+  }
+  return pieces;
+}
+
+/** For each owner and for the person who set them, one notice per setting and first day, naming every Metric: nobody is
+ * told twice. A confirmation whose notices were all written is then marked `told`; the daily job sends the others. */
+async function tellOnceEach(ws: string, setBy: string, done: Scheduled[]): Promise<void> {
+  const groups = new Map<string, Scheduled[]>();
+  for (const d of done) {
+    const key = `${d.pending.starts_on} ${retentionWords(d.pending.retention)}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  const failed = new Set<number>();
+  for (const group of groups.values()) {
+    const { retention, starts_on } = group[0].pending;
+    const by = new Map<string, Scheduled["row"][]>();
+    for (const { row } of group) by.set(row.owner_id, [...(by.get(row.owner_id) ?? []), row]);
+    by.set(setBy, group.map((d) => d.row));
+    for (const [recipient, own] of by) {
+      const written = await tell(ws, own, [recipient], "Retention set for your Metrics", (seen) => namePieces(seen.map((s) => s.name)).map((names) => `A Retention was set: ${retentionWords(retention)}. It starts on ${dayWords(starts_on)}, for ${names}. Until then each can be cancelled on its Metric page; nothing is condensed or deleted before.`));
+      if (!written) for (const m of own) failed.add(m.id);
+    }
+  }
+  for (const { row, pending } of done) {
+    if (failed.has(row.id)) continue;
+    pending.told = true;
+    // Only the confirmation that was told: a newer one keeps its own mark.
+    await db().from("metrics").update({ retention_pending: pending }).eq("id", row.id).eq("workspace_id", ws).eq("retention_pending->>id", pending.id);
   }
 }
 
-/** Tells owners and the actor, once each, about the Retentions the actor confirmed quietly on these Metrics (a bulk change). */
-export async function announceRetentions(actor: Actor, metricIds: number[]): Promise<void> {
-  const { data, error } = await db().from("metrics").select(COLUMNS).eq("workspace_id", actor.workspaceId).in("id", metricIds).not("retention_pending", "is", null);
+/** Tells owners and the actor, once each, about the confirmations the actor made quietly (a bulk change): exactly those
+ * named by `pendingId`, and none that replaced them or was told already. */
+export async function announceRetentions(actor: Actor, made: { metricId: number; pendingId: string }[]): Promise<void> {
+  if (!made.length) return;
+  const ids = new Map(made.map((m) => [m.metricId, m.pendingId]));
+  const { data, error } = await db().from("metrics").select(COLUMNS).eq("workspace_id", actor.workspaceId).in("id", [...ids.keys()]).not("retention_pending", "is", null);
   if (error) throw new Error("The Metrics could not be read.");
   const rows = (await openRows("metrics", actor.workspaceId, data as Record<string, unknown>[] | null)) as unknown as Row[];
   const done = rows.flatMap((row) => {
     const pending = storedPending(row.retention_pending);
-    return pending && pending.set_by === actor.personId ? [{ row, pending }] : [];
+    return pending && !pending.told && pending.set_by === actor.personId && pending.id === ids.get(row.id) ? [{ row, pending }] : [];
   });
-  if (done.length) await tellOnceEach(actor, done[0].pending.retention, done);
+  await tellOnceEach(actor.workspaceId, actor.personId, done);
+}
+
+/** How long a quiet confirmation is left to the change that made it before the daily job tells of it. */
+const UNTOLD_AFTER_MS = 15 * 60_000;
+
+/** Sends the notices a cut-off bulk change never did. */
+async function tellUntold(waiting: (Row & { workspace_id: string })[], pendings: Map<number, PendingRetention>, now: Date): Promise<void> {
+  const by = new Map<string, { ws: string; setBy: string; done: Scheduled[] }>();
+  for (const row of waiting) {
+    const pending = pendings.get(row.id);
+    if (!pending || pending.told || Date.parse(pending.starts_after) - CANCEL_DAYS * 86_400_000 > now.getTime() - UNTOLD_AFTER_MS || Date.parse(pending.starts_after) <= now.getTime()) continue;
+    const key = `${row.workspace_id} ${pending.set_by}`;
+    const group = by.get(key) ?? { ws: row.workspace_id, setBy: pending.set_by, done: [] };
+    group.done.push({ row, pending });
+    by.set(key, group);
+  }
+  for (const g of by.values()) await tellOnceEach(g.ws, g.setBy, g.done);
 }
 
 /** The Retention a Metric made now would start with: the Workspace default when it fits the Metric, waiting 7 days like
@@ -516,8 +571,10 @@ export async function settleRetentions(now = new Date(), only?: { workspaceId: s
   const zones = new Map<string, string>();
   let begun = 0;
   let reminded = 0;
+  const pendings = new Map(rows.flatMap((m) => { const p = storedPending(m.retention_pending); return p ? [[m.id, p] as const] : []; }));
+  await tellUntold(rows, pendings, now);
   for (const m of rows) {
-    const p = storedPending(m.retention_pending);
+    const p = pendings.get(m.id);
     if (!p) continue;
     if (!zones.has(m.workspace_id)) zones.set(m.workspace_id, await workspaceToday(m.workspace_id, now));
     const today = zones.get(m.workspace_id)!;

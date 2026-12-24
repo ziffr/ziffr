@@ -5,7 +5,8 @@ import { db } from "./db";
 import { applyChange, previewChange, redoChange, undoChange } from "./metric-bulk";
 import { NUMBER_KINDS } from "./metric-bulk-numbers";
 import { CHANGED_SINCE, updateMetricDetails } from "./metrics";
-import { retentionPreview, setRetention } from "./retention-setting";
+import { announceRetentions, retentionPreview, setRetention, settleRetentions } from "./retention-setting";
+import { openOne } from "./sealed-columns";
 import { getMetrics } from "./workspace-data";
 import { workspace } from "./test/db-fixtures";
 
@@ -28,7 +29,7 @@ async function team() {
   const a = id(await w.metric(sara)); const b = id(await w.metric(sara)); const other = id(await w.metric(ben));
   // Read through the core: the Target Range is sealed in the row.
   const row = async (metricId: number) => (await getMetrics(w.id)).find((m) => m.id === metricId)! as unknown as Record<string, unknown>;
-  return { w, a, b, other, as: w.actor(sara, "owner"), row };
+  return { w, a, b, other, as: w.actor(sara, "owner"), owner: sara, row };
 }
 
 describe("bulk changes to numbers", () => {
@@ -160,5 +161,79 @@ describe("bulk changes to numbers", () => {
     await setRetention(t.as, t.a, setting, row.shown, name);
     expect((await undoChange(t.as, done.batch)).changed).toBe(0);
     expect(await pending(t.a)).not.toBeNull();
+  });
+
+  it("remembers the earlier Retention when a step fails after the write", async () => {
+    const t = await team();
+    const earlier = { keep_months: 36, then: "delete" };
+    await db().from("metrics").update({ retention: earlier }).eq("id", t.a);
+    const m = (await getMetrics(t.w.id)).find((x) => x.id === t.a)!;
+    const setting = { keep_months: 24, then: "delete" as const };
+    const [row] = await previewChange(t.as, "retention", [t.a], { setting });
+    const input = { setting, shown: { [t.a]: row.shown! }, typed: "delete" };
+    const had = await NUMBER_KINDS.retention.load(t.as, [m]);
+    await NUMBER_KINDS.retention.apply(t.as, had, m, input);
+    const record = await NUMBER_KINDS.retention.found(t.as, had, m, m, input);
+    expect(record).toMatchObject({ before: { retention: earlier, pending: null }, setting });
+    expect(record!.pendingId).toBeTruthy();
+  });
+
+  /** A Retention step on Metric `a` taken apart, to look at what `found` claims. */
+  async function step(t: Awaited<ReturnType<typeof team>>) {
+    const setting = { keep_months: 24, then: "delete" as const };
+    const m = (await getMetrics(t.w.id)).find((x) => x.id === t.a)!;
+    const [row] = await previewChange(t.as, "retention", [t.a], { setting });
+    const input = { setting, shown: { [t.a]: row.shown! }, typed: "delete" };
+    const had = await NUMBER_KINDS.retention.load(t.as, [m]);
+    return { m, input, had };
+  }
+  const notices = async (ws: string) => (await db().from("deliveries").select("recipient_id").eq("workspace_id", ws).eq("kind", "notice")).data!;
+
+  it("claims after a failed step only the confirmation that step made", async () => {
+    const t = await team();
+    const { m, input, had } = await step(t);
+    const record = (await NUMBER_KINDS.retention.apply(t.as, had, m, input))!;
+    const mine = (await pending(t.a)) as Record<string, unknown>;
+    // Someone else's confirmation of the same setting is not this step's.
+    await db().from("metrics").update({ retention_pending: { ...mine, id: "another", set_by: "someone-else" } }).eq("id", t.a);
+    expect(await NUMBER_KINDS.retention.found(t.as, had, m, m, input)).toBeNull();
+    // Nor is one that was there before the step.
+    had.set(t.a, { ...had.get(t.a)!, pendingId: record.pendingId });
+    await db().from("metrics").update({ retention_pending: mine }).eq("id", t.a);
+    expect(await NUMBER_KINDS.retention.found(t.as, had, m, m, input)).toBeNull();
+  });
+
+  it("has the daily job send the notice of a change that was cut off, once", async () => {
+    const t = await team();
+    const { m, input, had } = await step(t);
+    await NUMBER_KINDS.retention.apply(t.as, had, m, input);
+    expect(await pending(t.a)).toMatchObject({ told: false });
+    expect(await notices(t.w.id)).toHaveLength(0);
+    const later = new Date(Date.now() + 3_600_000);
+    await settleRetentions(later, { workspaceId: t.w.id });
+    await settleRetentions(later, { workspaceId: t.w.id });
+    expect(await notices(t.w.id)).toHaveLength(1);
+    expect(await pending(t.a)).toMatchObject({ told: true });
+  });
+
+  it("announces only the confirmations the batch made", async () => {
+    const t = await team();
+    const { m, input, had } = await step(t);
+    await NUMBER_KINDS.retention.apply(t.as, had, m, input);
+    await announceRetentions(t.as, [{ metricId: t.a, pendingId: "an-older-one" }]);
+    expect(await notices(t.w.id)).toHaveLength(0);
+  });
+
+  it("names every Metric of a long batch in the notice", async () => {
+    const t = await team();
+    const ids = [t.a, t.b];
+    for (let i = 0; i < 10; i++) { const made = await t.w.metric(t.owner); ids.push(typeof made === "number" ? made : (made as { id: number }).id); }
+    const setting = { keep_months: 24, then: "delete" };
+    const rows = await previewChange(t.as, "retention", ids, { setting });
+    expect((await applyChange(t.as, "retention", ids, { setting, shown: Object.fromEntries(rows.map((r) => [r.id, r.shown])), typed: "delete" })).changed).toBe(12);
+    const { data } = await db().from("deliveries").select("*").eq("workspace_id", t.w.id).eq("kind", "notice");
+    expect(data).toHaveLength(1);
+    const text = JSON.stringify(await openOne("deliveries", t.w.id, data![0] as Record<string, unknown>));
+    for (const metric of (await getMetrics(t.w.id)).filter((x) => ids.includes(x.id))) expect(text).toContain(metric.name);
   });
 });

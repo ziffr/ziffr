@@ -163,9 +163,18 @@ const stateOf = async (actor: Actor, id: number): Promise<State & { canSet: bool
   const r = await retentionFor(actor, id);
   return { retention: storedRetention(r.retention), pending: r.pending ? { retention: storedPending({ ...r.pending, id: "x" })?.retention ?? r.pending.retention, starts_on: r.pending.starts_on } : null, canSet: r.canSet };
 };
+/** As stored, in one read: what a failed step is later compared with. Only for a Metric the actor was found to see. */
+type Held = State & { pendingBy: string | null; pendingId: string | null };
+const held = async (actor: Actor, id: number): Promise<Held> => {
+  const { data, error } = await db().from("metrics").select("retention, retention_pending").eq("workspace_id", actor.workspaceId).eq("id", id).maybeSingle();
+  if (error || !data) throw new Error("The Retention could not be read.");
+  const p = storedPending(data.retention_pending);
+  return { retention: storedRetention(data.retention), pending: p && { retention: p.retention, starts_on: p.starts_on }, pendingBy: p?.set_by ?? null, pendingId: p?.id ?? null };
+};
+const stateBefore = ({ retention, pending }: Held): State => ({ retention, pending });
 const already = (now: State, setting: Retention | null) => (now.pending ? same(now.pending.retention, setting) : same(now.retention, setting));
 
-const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
+const retention: ChangeKind<RetentionInput, Map<number, Held>, RetentionRecord> = {
   /** Checks what the browser sent. */
   parse(input) {
     const i = input as { setting?: unknown; shown?: unknown; typed?: unknown } | null;
@@ -174,8 +183,8 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
     const shown = Object.fromEntries(Object.entries((i?.shown && typeof i.shown === "object" ? i.shown : {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length <= 64).slice(0, 200));
     return { setting: p.retention, shown, typed: typeof i?.typed === "string" ? i.typed.slice(0, 20).trim() : "" };
   },
-  /** Nothing is read for all of them. */
-  load: async () => null,
+  /** Where `apply` keeps each Metric's state before the write: the Metric rows do not carry Retention. */
+  load: async () => new Map(),
   /** What it would do to this one. */
   async plan(actor, _c, m, { setting }) {
     try {
@@ -195,26 +204,29 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
     } catch (e) { return refusal(e); }
   },
   /** Changes it through the Metric page operation. */
-  async apply(actor, _c, m, { setting, shown, typed }) {
-    const now = await stateOf(actor, m.id);
+  async apply(actor, had, m, { setting, shown, typed }) {
+    const now = await held(actor, m.id);
     if (already(now, setting)) return null;
+    had.set(m.id, now);
     if (setting?.then === "delete" && needsConfirmation(now.retention, setting) && typed !== DELETE_WORD) throw new Refused(`Type "${DELETE_WORD}" to confirm deleting.`);
     // The operation asks for the Metric's name before a delete; the one word typed for all of them stands for it.
     // Quietly: `finish` tells each person once for the whole batch.
     const { starts_on, pending_id } = await setRetention(actor, m.id, setting, shown[String(m.id)] ?? null, typed === DELETE_WORD ? m.name : null, { quiet: true });
-    return { before: { retention: now.retention, pending: now.pending }, setting, startsOn: starts_on, pendingId: pending_id ?? null };
+    return { before: stateBefore(now), setting, startsOn: starts_on, pendingId: pending_id ?? null };
   },
   /** One notice per recipient for every Retention now waiting from this batch. */
-  finish: (actor, ids) => announceRetentions(actor, ids),
+  finish: (actor, changed) => announceRetentions(actor, changed.flatMap(({ id, record }) => (record.pendingId ? [{ metricId: id, pendingId: record.pendingId }] : []))),
   /** What a failed step changed all the same. */
-  async found(actor, _c, before, _now, { setting }) {
-    const now = await stateOf(actor, before.id);
-    if (!already(now, setting)) return null;
-    const had = { retention: storedRetention((before as { retention?: unknown }).retention), pending: storedPending((before as { retention_pending?: unknown }).retention_pending) };
-    // The Metric as read for the sheet does not carry the confirmation's id.
-    const { data } = await db().from("metrics").select("retention_pending").eq("workspace_id", actor.workspaceId).eq("id", before.id).maybeSingle();
-    const pendingId = storedPending((data as { retention_pending?: unknown } | null)?.retention_pending)?.id ?? null;
-    return { before: had, setting, startsOn: now.pending?.starts_on ?? null, pendingId };
+  async found(actor, had, m, _now, { setting }) {
+    const before = had.get(m.id);
+    if (!before) return null; // The write was never reached.
+    const now = await held(actor, m.id);
+    // A waiting one is this step's only if the actor set it and it was not there before; one without a wait only if this
+    // change needed none. Anything else is someone else's, and Undo must not touch it.
+    const mine = now.pendingId
+      ? now.pendingBy === actor.personId && now.pendingId !== before.pendingId && same(now.pending!.retention, setting)
+      : same(now.retention, setting) && !needsConfirmation(before.retention, setting) && (!same(before.retention, setting) || Boolean(before.pending));
+    return mine ? { before: stateBefore(before), setting, startsOn: now.pending?.starts_on ?? null, pendingId: now.pendingId } : null;
   },
   /** Puts it back if unchanged since. */
   async undo(actor, _c, m, record) {
