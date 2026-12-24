@@ -19,7 +19,7 @@ git switch -C docs-live v0.46.0          # the newest tag; if docs-live already 
 # edit the file, or copy one from main: git checkout origin/main -- docs/guides/api.md
 git commit -am "Docs: what was wrong"
 git push --force-with-lease origin docs-live
-gh workflow run docs.yml --ref main -f docs_live=true
+gh workflow run docs.yml --ref main -f docs_commit="$(git rev-parse HEAD)"
 ```
 
-Fix it on `main` as well, or the next release brings the mistake back. Copy a whole file from `main` only when it describes nothing that is not released yet. Only the repository owner can start the publish, and it stops if anything but documentation differs from the release.
+Fix it on `main` as well, or the next release brings the mistake back. Copy a whole file from `main` only when it describes nothing that is not released yet. Only the repository owner can start the publish, you give it the exact commit, and it stops if anything but documentation differs from the release.
