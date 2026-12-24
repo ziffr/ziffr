@@ -3,6 +3,7 @@
 //  - closed: the amounts of opportunities won whose close date is in the period;  pipeline: the amounts open now (a snapshot);
 //  - commit: closed plus the open amounts in the forecast category Commit;  bestcase: closed plus the open amounts in Commit, Best case and
 //    Most likely (the open part is a snapshot of now, filed late with a Value Note);
+//  - a quarter-to-date figure ("pipeline-qtd", "commit-qtd", "bestcase-qtd") takes only the open ones that close by the quarter's end;
 //  - the team's figure adds up every owner; a figure of one salesperson ("closed:owner=<Salesforce user id>") takes that owner's group only;
 //  - 0 is sent when Salesforce showed opportunities and this figure's own add up to nothing. When Salesforce showed no group at all (for the
 //    team, or for that owner), nothing is sent: that is more often a missing right or a wrong id than a real nothing, and a wrong 0 would stay.
@@ -24,9 +25,9 @@ const groupsOf = (answer, key) => {
     const amount = r.amountSum === null || r.amountSum === undefined ? 0 : Number(r.amountSum);
     if (!Number.isFinite(amount)) throw new Error('Salesforce gave a total that is not a number. No figure was sent.');
     const c = r.ForecastCategory;
-    if (key === 'open' && c !== null && c !== undefined && !KNOWN.includes(c)) throw new Error('Salesforce named a forecast category this template does not know: ' + String(c).slice(0, 40) + '. No figure was sent.');
+    if (key.startsWith('open') && c !== null && c !== undefined && !KNOWN.includes(c)) throw new Error('Salesforce named a forecast category this template does not know: ' + String(c).slice(0, 40) + '. No figure was sent.');
     const unpriced = Math.max(0, Number(r.dealCount || 0) - Number(r.pricedCount || 0));
-    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key === 'open' ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
+    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key.startsWith('open') ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
   });
 };
 const byKey = new Map();
@@ -39,7 +40,7 @@ const mine = [];
 for (const j of picked.jobs) {
   const name = j.figure.name;
   const won = name === 'pipeline' ? [] : byKey.get('won|' + j.from + '|' + j.to) ?? [];
-  const open = (byKey.get('open') ?? []).filter((g) => name === 'pipeline' || (CATEGORIES[name] ?? []).includes(g.category));
+  const open = (byKey.get(j.until ? 'open|' + j.until : 'open') ?? []).filter((g) => name === 'pipeline' || (CATEGORIES[name] ?? []).includes(g.category));
   const owner = j.figure.args.owner;
   const same = (g) => g.owner === owner;
   const groups = [...won, ...open];

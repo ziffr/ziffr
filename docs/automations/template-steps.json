@@ -13,7 +13,7 @@
       "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.",
       "crmRun": "Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.",
       "crmOwners": "For salespeople with their own Metrics, fill in the **Owners** node.",
-      "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
+      "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed-qtd` or `pipeline`. For **Closed this quarter** take `closed-qtd` (won since the quarter began); `closed` is the Metric's own period only. For **Pipeline value** take `pipeline-qtd` (what can still close this quarter); where the CRM has commit and best case, they take their `-qtd` figures too. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
       "check": {
         "text": "In Ziffr press **Check my setup** under {feed}, or open {checkLink}. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).",
         "link": "check"
@@ -197,7 +197,7 @@
         "@feedKey",
         "@import",
         "Open the **Settings** node: your time zone.",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.",
         "Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.",
         "@headerAuth",
         "@crmRun",
@@ -216,7 +216,7 @@
         "@feedKey",
         "@import",
         "Open the **Settings** node: your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.",
         "Choose the Salesforce credential in **Read totals**.",
         "@headerAuth",
         "@crmRun",
@@ -236,7 +236,7 @@
         "Open the **Settings** node: your deals' currency (such as `EUR`) and your time zone.",
         "In n8n add a credential of the type **Header Auth** named `Pipedrive API Token`: name `x-api-token`, value the token. Choose it in **Read won deals** and **Read open deals**. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter `api.pipedrive.com`.",
         "@headerAuth",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their Pipedrive user id>`.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their Pipedrive user id>`.",
         "@crmRun",
         "@check"
       ],
@@ -256,7 +256,7 @@
         "Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.",
         "In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.",
         "@headerAuth",
-        "@crmFigures",
+        "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closedWon` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
         "Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.",
         "@check"
       ],
@@ -278,7 +278,7 @@
         "In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read totals**.",
         "Open the **Settings** node: `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.",
         "@headerAuth",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.",
         "@crmRun",
         "@check"
       ],
