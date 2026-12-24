@@ -638,6 +638,8 @@ export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-t
 
 /** What an Invitation Proposal asks for: the email, the role and any Shares that come with it. */
 export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[] };
+/** What a new Workspace proposal asks for. */
+export type NewWorkspaceProposal = { name: string; organisation?: string; timeZone?: string; weekStart?: "monday" | "sunday"; yearStartMonth?: number; currency?: string };
 /** A change as proposed: nothing happens until the person says yes to the read-back. */
 export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
 /** What came of confirming a proposal; `repeated` means it had been confirmed before. */
@@ -1247,6 +1249,8 @@ export class Ziffr {
 
   /** What an assistant does after the person's spoken yes (spec 0134; GLOSSARY: Assistant Proposal), where the Workspace allows it. */
   readonly assistant = {
+    /** Checks a new Workspace and answers the words to read back and a confirm id. Makes nothing. */
+    proposeWorkspace: async (input: NewWorkspaceProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/workspace", undefined, input)).body,
     /** Checks an invitation and answers the words to read back and a confirm id. Invites and sends nothing. */
     proposeInvitation: async (input: NewInvitationProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/invitation", undefined, input)).body,
     /** Checks a Figures Message and answers the words to read back and a confirm id. Sends nothing. */
