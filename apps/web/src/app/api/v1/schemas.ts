@@ -1080,6 +1080,13 @@ export const ProposeInvitation = z.object({
   email: z.string().min(3).max(254).describe("The address to invite."),
   role: z.enum(["guest", "member"]).optional().describe("Guest unless said otherwise; a Member also sees everything shared with Everyone."),
   shares: z.array(z.object({ type: z.enum(["metric", "dashboard"]), id: z.number().int().positive() }).strict()).max(10).optional().describe("Up to 10 Metrics or dashboards the person owns, which the invited person will see."),
+  figures: z.boolean().optional().describe("Also send them the latest figures of the shared Metrics once they join. Needs `figures:send`."),
+  task: z.object({
+    metric: z.number().int().positive().describe("One of the shared Metrics, by id."),
+    text: z.string().min(1).max(2000).describe("The words of the Task."),
+    period: z.string().max(20).optional().describe("The first day of its period, or a word such as current or last; fixed now, current when left out."),
+    due: z.string().max(10).optional().describe("Due date (YYYY-MM-DD)."),
+  }).strict().optional().describe("One Task about one of the shared Metrics, given to them once they join. Needs `actions:ask`."),
 }).strict();
 
 /** POST /workspaces and /assistant/proposals/workspace. */

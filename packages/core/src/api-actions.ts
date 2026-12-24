@@ -164,7 +164,7 @@ export async function listActionsWithKey(actor: KeyActor, page: { after?: number
 /** The checks every message a key sends is bound to, run against the state of now (the ask, and the retry that sends a saved Action): a Guest asks
  * nobody, the creator still sees the Metric (a missing one and a hidden one answer the same, Forbidden, after the same work), the assignee is still in the
  * Workspace and still sees it. Refusals are plain (ActionRefused); nothing is sent when one fails. Returns the Metric. */
-async function assertMayAsk(actor: KeyActor, which: { slug: string } | { id: number }, assigneeId: string): Promise<Awaited<ReturnType<typeof getMetrics>>[number]> {
+export async function assertMayAsk(actor: KeyActor, which: { slug: string } | { id: number }, assigneeId: string): Promise<Awaited<ReturnType<typeof getMetrics>>[number]> {
   if (actor.role === "guest") throw new Forbidden("The key's creator may not ask questions or tasks.");
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);

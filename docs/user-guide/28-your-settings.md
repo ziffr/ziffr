@@ -319,7 +319,7 @@ Only you, signed in, can widen what it may do or add a Workspace. The Default ca
 
 Where an assistant may act after your yes, **Connected assistants** lists what it did in the last 30 days.
 
-With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address.
+With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address. An invitation by an assistant can hold figures and a Task until the person joins; **Undo** or **This was not me** drops them.
 
 | Button or case | What happens |
 | --- | --- |

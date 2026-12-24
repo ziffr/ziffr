@@ -500,7 +500,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/assistant/proposals/invitation", scope: "people:invite", body: S.ProposeInvitation, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
     summary: "Propose an invitation after a spoken yes",
-    description: "For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns) and answers the words to read back and a confirm id. Invites and sends nothing.",
+    description: "For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns; in the same yes, the latest figures of those Metrics and one Task about one of them may wait until the person joins) and answers the words to read back and a confirm id. Invites and sends nothing.",
     errors: [{ status: 422, description: "A bad address, a person already in the Workspace, an allowance or limit; the message says which." }],
   },
   {
