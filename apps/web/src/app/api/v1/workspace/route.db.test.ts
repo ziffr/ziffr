@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
 import { setYearStart } from "@ziffr/core/fiscal-year";
+import { workspaceName } from "@ziffr/core/workspace-settings";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { GET } from "./route";
 
@@ -16,12 +17,18 @@ describe("GET /api/v1/workspace", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner"); const ben = await w.person("member");
     const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Read", scopes: ["metrics:read"], expiresOn: inDays(30) });
-    expect(await (await get(secret)).json()).toEqual({ year_start_month: 1, number_style: "1,234.5", time_zone: "UTC", run_hour: 8, week_start: "monday", reached_by: ["email"] });
+    expect(await (await get(secret)).json()).toMatchObject({ id: w.id, name: expect.any(String), year_start_month: 1, number_style: "1,234.5", time_zone: "UTC", run_hour: 8, week_start: "monday", reached_by: ["email"] });
     await setYearStart(w.actor(sara), 4);
     const res = await get(secret);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ year_start_month: 4, number_style: "1,234.5" });
     const { secret: submitOnly } = await createAccessKey(w.actor(ben, "member"), { name: "Submit", scopes: ["values:submit"], expiresOn: inDays(30) });
     expect((await get(submitOnly)).status).toBe(403);
+  });
+  it("names the key's own Workspace, with the settings groups its creator sees", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const ben = await w.person("member");
+    const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Read", scopes: ["metrics:read"], expiresOn: inDays(30) });
+    expect(await (await get(secret)).json()).toMatchObject({ id: w.id, name: await workspaceName(w.actor(ben, "member")), app_look: null, settings: { attainment_method: expect.any(String) }, admin_settings: null, owner_settings: null });
   });
 });
