@@ -39,7 +39,7 @@ import type { ComponentProps } from "react";
 import { MAX_OFFERED_PER_DECK } from "@ziffr/core/offered-limits";
 import { DeleteDeckDialog } from "../delete-deck";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null; startSlide?: string; partForms?: Record<string, PartForm[]> };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null; startSlide?: string; partForms?: Record<string, PartForm[]>; promote?: string | null };
 /** What saving the deck as a Deck Template needs; sent to its owner only. */
 type AsTemplate = Pick<ComponentProps<typeof SaveMadeDeckDialog>, "metrics" | "existing">;
 
@@ -53,7 +53,7 @@ const OPENER = "inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-co
 const SAVE_AFTER_MS = 900;
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null, startSlide, partForms }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null, startSlide, partForms, promote = null }: Props) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -226,10 +226,11 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             {asTemplate && <DropdownMenuItem onClick={() => (unsaved ? toast.error("Wait until it is saved", { description: "A Deck Template is made from the deck as saved." }) : setTimeout(() => setSavingTemplate(true), 0))} className="min-h-11 text-base md:text-sm">Save as Deck Template…</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
-        {(hasAnswers || sharing) && (
+        {(hasAnswers || sharing || promote) && (
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="More for this deck" className={`${OPENER} justify-center`}><MoreHorizontal aria-hidden className="size-4" /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw-2rem)]">
+              {promote && <DropdownMenuItem onClick={() => router.push(promote)} className="min-h-11 text-base md:text-sm">Promote…</DropdownMenuItem>}
               {hasAnswers && <DropdownMenuItem disabled={pending} onClick={clear} className="min-h-11 text-base md:text-sm">Clear answers</DropdownMenuItem>}
               {hasAnswers && sharing && <DropdownMenuSeparator />}
               {sharing && <DropdownMenuItem variant="destructive" onClick={() => setTimeout(() => setDeleting(true), 0)} className="min-h-11 text-base md:text-sm">Delete deck…</DropdownMenuItem>}

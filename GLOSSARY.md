@@ -753,7 +753,7 @@ A person of a Practice Workspace who does not exist: a member with a name, a Wor
 _Avoid_: Fake user, test user, dummy, bot
 
 **Stage**:
-A label on a Workspace that says what it is for in its Organisation's chain of set-up: **Development**, **Test** or **Production**, or none. It changes no rights and no numbers.
+A label on a Workspace that says what it is for in its Organisation's chain of set-up: **Build**, **Test** or **Live**, or none. It changes no rights and no numbers.
 _Avoid_: Environment, tier, instance
 
 **Promotion**:
@@ -1307,6 +1307,10 @@ _Avoid_: Public link, guest access, embed
 **Share Proposal**:
 A sharing an assistant or program only prepares, which waits in the person's Actions for 7 days until they confirm it in Ziffr with their own sign-in. It names a dashboard the person owns (or one of its shown Snapshots) and either a View Link to an email address with an end date and an optional message, or a Share to a Member or a Group. It shows what the recipient would see, with the address and message in plain words. Only on confirming does Ziffr make the View Link or give the Share, and email the link and message to the address; declining or letting it run out shares and sends nothing. Never confirmed through an assistant's token, and never for people or Approvals. Not a Share, which already gives access, nor a Correction, which proposes a value.
 _Avoid_: Draft share, pending share
+
+**Set-up File**:
+Proposed (spec 0135). One document that says everything about setting up a Workspace: a Starter Kit for its structure, and what a Starter Kit cannot hold, such as people by address, Groups, past values and Shares. An assistant or program writes it, Ziffr checks it, and nothing in it happens until the person confirms.
+_Avoid_: Set-up plan, setup script, import file
 
 **Assistant Proposal**:
 One exact change an assistant has prepared, which runs when the person says yes and the assistant confirms it (ADR 0024). It holds the arguments and a fingerprint of what was read back. Its confirm id works once, for ten minutes, for the same Access Key, person and Workspace; one is open per connection, and a confirm in the first five seconds is refused. Confirming checks everything again as the person is then and runs it at most once; a repeated confirm gives the first answer. A person makes at most 60 a day. Not a Share Proposal and not a prepared Deck Mail, which the person confirms in Ziffr, and not a Chat Proposal, which is confirmed with a button.

@@ -468,6 +468,17 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "A condition the Metric cannot give, or a way of delivery that is not one." }],
   },
   {
+    method: "get", path: "/promotions", scope: "promotions:propose", ok: { status: 200, name: "PromotionList", schema: S.PromotionList },
+    summary: "List Promotions",
+    description: "The Promotions into and from the key's Workspace, newest first, and the Workspaces this connection can preview a Promotion into. Owners only. Needs promotions:propose, metrics:read, dashboards:read and decks:read. No key can apply or undo a Promotion.",
+  },
+  {
+    method: "post", path: "/promotions/preview", scope: "promotions:propose", body: S.PreviewPromotion, ok: { status: 200, name: "PromotionPreview", schema: S.PromotionPreviewResult },
+    summary: "Preview a Promotion for the person to confirm",
+    description: "Compares the key's Workspace with another one the same Assistant Connection reaches: each part as New, Changed, Same or Changed in both, what it needs and what could break numbers. It changes and stores nothing; the answer's `url` is where the person confirms. A program's own Access Key reaches one Workspace and is refused. Needs promotions:propose, metrics:read, dashboards:read and decks:read in both Workspaces.",
+    errors: [{ status: 422, description: "The two Workspaces cannot be compared, a ticked part is gone, or too many asks; the message says which." }],
+  },
+  {
     method: "post", path: "/share-proposals", scope: "shares:propose", body: S.CreateShareProposal, ok: { status: 201, name: "ShareProposal", schema: S.ApiShareProposal },
     summary: "Propose a share for the person to confirm",
     description: "Prepares a View Link (to an email address, ending within 90 days, with an optional message) of one dashboard the key's creator owns (or of one of its shown Snapshots), or a Share (to a Member or a Group, as Viewer or Editor) of a dashboard or of up to 10 Metrics they own. It shares nothing and sends nothing: the proposal waits in the creator's Actions for seven days, and they confirm or decline it in Ziffr with their own sign-in. Only an Assistant Connection they gave the permission to act after a yes also gets `confirm`: the words to read back and an id for POST /assistant/confirm (10 minutes). On confirming, Ziffr makes the View Link or gives the Share through the same operations the app uses, and emails the address its link with the message. Needs shares:propose and dashboards:read, and metrics:read to name Metrics. At most 10 proposals wait at once. Never for people or Approvals.",

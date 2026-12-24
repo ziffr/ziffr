@@ -14,13 +14,19 @@ const between = (from, to) => {
   return ' AND CloseDate >= ' + from + ' AND CloseDate <= ' + to;
 };
 const won = (from, to) => 'SELECT OwnerId, ' + sums + ' WHERE IsWon = true' + between(from, to) + ' GROUP BY OwnerId';
-// Open opportunities as they stand now, whatever their close date: the forecast category is asked too, for commit and best case.
-const open = 'SELECT OwnerId, ForecastCategory, ' + sums + ' WHERE IsClosed = false GROUP BY OwnerId, ForecastCategory';
+// Open opportunities as they stand now: the forecast category is asked too, for commit and best case. A quarter-to-date figure takes only
+// those that close by its quarter's end (`until`); the plain figures take them whatever their close date.
+const open = (until) => {
+  if (until !== undefined && !DAY.test(String(until))) throw new Error('A period of Pick periods is not written as days. No question was asked.');
+  return 'SELECT OwnerId, ForecastCategory, ' + sums + ' WHERE IsClosed = false' + (until ? ' AND CloseDate <= ' + until : '') + ' GROUP BY OwnerId, ForecastCategory';
+};
 const asked = new Map();
 for (const j of picked.jobs) {
   // closed is the period's own days; the others also look at what is open now (a snapshot, filed late with a Value Note).
   if (j.figure.name === 'closed' || j.figure.name === 'commit' || j.figure.name === 'bestcase') asked.set('won|' + j.from + '|' + j.to, won(j.from, j.to));
-  if (j.figure.kind === 'snapshot') asked.set('open', open);
+  if (j.figure.kind === 'snapshot') asked.set(j.until ? 'open|' + j.until : 'open', open(j.until));
 }
+// Who has opportunities at all (for a true 0) is judged by every open one, whenever it closes.
+if ([...asked.keys()].some((k) => k.startsWith('open|'))) asked.set('open', open());
 if (asked.size === 0) return [{ json: { idle: true, key: 'idle', query: won(picked.today, picked.today) } }];
 return [...asked].map(([key, query]) => ({ json: { key, query } }));

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
-import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users } from "lucide-react";
+import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users, Rocket } from "lucide-react";
 import { NewDashboardDialog } from "@/components/new-dashboard-dialog";
 import { useDeleteDashboard } from "@/components/delete-dashboard-dialog";
 import { SaveDashboardTemplateDialog } from "@/components/save-dashboard-template-dialog";
@@ -97,6 +97,8 @@ type Props = {
   frontOffered?: boolean;
   /** Whether the desktop-only message of Edit mode offers "Send me the link" (not in the demo or to a Guest). */
   sendLink?: boolean;
+  /** Where Promote leads, for an Owner with another Workspace to promote to. */
+  promote?: string | null;
   /** The current dashboard's Snapshots the viewer may open (spec 0013). */
   snapshots?: SnapshotSummary[];
   /** The way to record a value, for the Metrics on this dashboard that have none yet and that the viewer submits. */
@@ -151,6 +153,10 @@ function RoleLine({ role, owner }: { role: DashboardAccess["role"]; owner?: stri
 
 /** Grid and Read, with the Front page where it is offered, are the first entries of the More menu, each a switch that shows
  * which view is on (spec 0080). */
+/** "Promote…" for an Owner with another Workspace to promote to (spec 0136). */
+function promoteEntries(href: string | null | undefined, go: (href: string) => void): MenuEntry[] {
+  return href ? [{ label: "Promote…", icon: <Rocket aria-hidden />, onSelect: () => go(href) }] : [];
+}
 /** The ⋯ menu's "Make a deck…" for whoever may create (the same rule as before); on a phone the sheet has the button below instead. */
 function makeDeckEntries(canCreate: boolean, open: () => void): MenuEntry[] {
   return canCreate ? [{ label: "Make a deck…", icon: <Presentation aria-hidden />, notInSheet: true, onSelect: open }] : [];
@@ -188,7 +194,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, waiting, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, promote, offers = NO_OFFERS, waiting, start: startChoices = null, example = null }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -310,6 +316,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 fonts={editable ? { value: current.font_set ?? null, tokens: themeFor(data.themes, current.theme_id)?.tokens, teamDefault: data.teamFontSet, onChange: (key) => setDashboardFontSet(current.id, key) } : null}
                 menu={[
                   ...viewEntries,
+                  ...promoteEntries(promote, router.push),
                   ...(snapshotEntry.entry ? [snapshotEntry.entry] : []),
                   // Make a deck sits with the other entries that make something. On a phone the sheet shows it as a button under Present and Edit instead (notInSheet).
                   ...makeDeckEntries(canCreate, () => setTimeout(() => setMakingDeck(true), 0)),

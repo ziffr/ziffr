@@ -210,7 +210,11 @@ describe("applyPromotion", () => {
     const { test, live, to } = await setup();
     const made = await createMetric(test, { name: "Chatty" }, hooks);
     await db().from("metrics").update({ sources: ["slack"] }).eq("id", made.id).throwOnError();
-    await promote(test, to);
+    const first = (await promote(test, to)).todo;
+    // Said once, by the line that asks to connect it, and the Metric just made is not called changed for it.
+    expect(first).toContain("Connect Slack for Chatty: its Slack source is off.");
+    expect(first.filter((line) => line.includes("stays off"))).toEqual([]);
+    expect((await previewPromotion(test, to)).parts.find((p) => p.name === "Chatty")?.status).toBe("same");
     await db().from("metrics").update({ name: "Chatty more" }).eq("id", made.id).throwOnError();
     const todo = (await promote(test, to)).todo;
     expect((await named(live, "Chatty more"))).toBeDefined();

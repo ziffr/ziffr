@@ -23,9 +23,15 @@ The Feed tells the template which figure each Metric is. In Ziffr you set it on 
 | Figure text | Kind | What is added up |
 |---|---|---|
 | `closed` | range | Deals won in the period (their `Closing_Date` falls in it). Read for the period itself, so it is exact however late it is filed. |
+| `closed-qtd` | as without `-qtd` | The same, with the won deals counted **quarter to date**: from the first day of the quarter up to the end of the period, starting again with each quarter (a week that spans two quarters counts for the one it starts in). |
+| `pipeline-qtd` | snapshot | The open deals that close by the end of the quarter. |
 | `pipeline` | snapshot | All open deals as they stand when the run reads them. Inside the first days after the period ended (`closingDays`, 2) it is filed as it is; after that it is still filed, with a Value Note that it is approximate and how many days late it was. |
 | `closed:owner=<id>` | range | The same for one salesperson. `<id>` is the Zoho user id (digits only). |
 | `pipeline:owner=<id>` | snapshot | The same for one salesperson. |
+
+**Which closed figure?** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack, use the figure with `-qtd`, such as `closed-qtd` or `closed-qtd:owner=<id>`. For a Metric that counts each period by itself, such as won amount per week or month, use the one without. The old settings mean quarter to date for a weekly Metric and the period itself for any other.
+
+**Open deals by quarter.** With `-qtd` (`pipeline-qtd`) the open deals are only those that close by the end of the quarter the period starts in; overdue ones count. This is what the Sales forecast Pack's **Pipeline value** means. Without `-qtd`, every open deal counts, whatever its close date.
 
 Anything else (an unknown name, an id that is not digits, a text with a quote or a semicolon) is skipped with its reason in the run report and never reaches a Zoho query: the owner id is not put into the query at all, the template groups by `Owner` and picks the owner's group itself.
 
@@ -56,7 +62,7 @@ The addresses differ by data centre. Set `zohoApiDomain` to yours: `https://www.
 6. In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read totals**.
 7. Open the **Settings** node: `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.
 8. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-9. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.
+9. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed-qtd` or `pipeline`. For **Closed this quarter** take `closed-qtd` (won since the quarter began); `closed` is the Metric's own period only. For **Pipeline value** take `pipeline-qtd` (what can still close this quarter); where the CRM has commit and best case, they take their `-qtd` figures too. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.
 10. Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.
 11. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 

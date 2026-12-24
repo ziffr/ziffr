@@ -31,6 +31,7 @@ export const HELP_ROUTES: readonly (readonly [string, string])[] = [
   ["/connectors/going-out/release-lists", "release-lists"],
   ["/settings/starter-kits", "starter-kits"],
   ["/settings/library", "analyze"],
+  ["/settings/promotions", "promotions"],
   ["/team", "workspace-settings"],
   ["/connectors", "workspace-settings"],
   ["/sources", "workspace-settings"],

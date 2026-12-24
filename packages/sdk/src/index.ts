@@ -776,6 +776,28 @@ export type ZiffrOptions = {
 export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
+/** A part a Promotion moves, by kind and id in the Workspace it comes from. */
+export type PromotionPartRef = { kind: "metric" | "tag" | "hierarchy" | "workflow" | "dashboard" | "deck" | "template" | "theme" | "view_design" | "analysis"; id: string };
+
+/** A Workspace's Promotions (GLOSSARY: Promotion) and the Workspaces it can be previewed into. */
+export type PromotionList = {
+  targets: { id: string; name: string }[];
+  items: { id: string; at: string; by: string | null; direction: "in" | "out"; other: string | null; parts: { kind: PromotionPartRef["kind"]; action: string; name: string | null }[]; undoneAt: string | null; undoable: boolean }[];
+  url: string;
+};
+
+/** What a Promotion would change; `url` is where the person confirms it. */
+export type PromotionPreview = {
+  source: { id: string; name: string };
+  target: { id: string; name: string };
+  parts: { kind: PromotionPartRef["kind"]; sourceId: string; targetId: string | null; name: string; status: string; changes: { field: string; item: string | null; was: unknown; now: unknown; changedSide: string | null; defaultTake: boolean }[]; needs: PromotionPartRef[]; selected: boolean; requiredBy: string[]; breaking: { field: string; values: number; sentence: string }[]; refusals: string[]; warnings: string[] }[];
+  proposedPairs: { kind: PromotionPartRef["kind"]; sourceId: string; targetId: string; name: string }[];
+  noLongerInSource: { kind: PromotionPartRef["kind"]; targetId: string; name: string }[];
+  hidden: { source: number; target: number };
+  settings: { setting: string; label: string; source: unknown; target: unknown }[];
+  url: string;
+};
+
 /** A Hierarchy you may open (GLOSSARY: Hierarchy), with the items where your view starts. */
 export type Hierarchy = { id: string; name: string; items: { id: string; name: string }[] };
 
@@ -1087,6 +1109,14 @@ export class Ziffr {
 
   /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
   deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
+
+  /** The Workspace's Promotion history and where it can be previewed to (scope promotions:propose and the read scopes).
+   * There is no call to apply or undo: a person does that in Ziffr. */
+  promotions = async (): Promise<PromotionList> => this.get<PromotionList>("/promotions");
+
+  /** What a Promotion into `target` would change, and the page where the person confirms it. Changes nothing. */
+  previewPromotion = async (target: string, parts?: PromotionPartRef[]): Promise<PromotionPreview> =>
+    (await this.request<PromotionPreview>("POST", "/promotions/preview", undefined, { target, parts })).body;
 
   /** The Hierarchies the key's creator may open, each with the items where their view starts (scope metrics:read). */
   hierarchies = async (): Promise<Hierarchy[]> => (await this.get<{ items: Hierarchy[] }>("/hierarchies")).items;

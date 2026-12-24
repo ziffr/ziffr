@@ -3,6 +3,8 @@
 //  - closed: the amounts of deals won whose closing day is in the period;  pipeline: the amounts open now (a snapshot);
 //  - commit: closed plus the open amounts in the forecast category Commit;  best-case: closed plus the open amounts in Commit, Best case and
 //    Most likely (both snapshots: the open part is what HubSpot says now);
+//  - a quarter-to-date figure ("pipeline-qtd", "commit-qtd", "best-case-qtd") takes only the open deals whose closing day is no later than the
+//    quarter's end (overdue ones included; one without a closing day is left out);
 //  - the team's figure adds up every owner; a figure of one salesperson ("closed:owner=<HubSpot owner id>") takes that owner's deals only;
 //  - 0 is sent when HubSpot showed deals and this figure's own add up to nothing. When it showed no deal at all (for the team, or for that
 //    owner), nothing is sent: that is more often a missing right or a wrong id than a real nothing, and a wrong 0 would stay.
@@ -42,9 +44,12 @@ const amountOf = (p) => {
   if (given(p.deal_currency_code)) throw new Error('HubSpot gave a deal in ' + String(p.deal_currency_code).slice(0, 3) + ' without its amount in your company currency, so the deals cannot be added up. No figure was sent.');
   return Number(p.amount);
 };
-const closedAt = (p) => {
+const dateOf = (p) => {
   const v = String(p.closedate ?? '');
-  const ms = /^\d+$/.test(v) ? Number(v) : Date.parse(v);
+  return /^\d+$/.test(v) ? Number(v) : Date.parse(v);
+};
+const closedAt = (p) => {
+  const ms = dateOf(p);
   if (!Number.isFinite(ms)) throw new Error('HubSpot gave a won deal without a closing day. No figure was sent.');
   return ms;
 };
@@ -52,12 +57,13 @@ const take = (node, kind) => dealsOf(node).map((p) => {
   const amount = amountOf(p);
   if (!Number.isFinite(amount)) throw new Error('HubSpot gave an amount that is not a number. No figure was sent.');
   const c = String(p.hs_manual_forecast_category ?? '');
-  return { owner: String(p.hubspot_owner_id ?? ''), kind, amount, at: kind === 'won' ? closedAt(p) : 0, category: kind === 'won' ? '' : COMMIT.includes(c) ? 'commit' : UPSIDE.includes(c) ? 'upside' : '' };
+  return { owner: String(p.hubspot_owner_id ?? ''), kind, amount, at: kind === 'won' ? closedAt(p) : dateOf(p), category: kind === 'won' ? '' : COMMIT.includes(c) ? 'commit' : UPSIDE.includes(c) ? 'upside' : '' };
 });
 const deals = [...(asked.needWon ? take('Read won deals', 'won') : []), ...(asked.needOpen ? take('Read open deals', 'open') : [])];
 const sum = (list) => list.reduce((t, l) => t + l.amount, 0);
 const rows = [];
 const mine = [];
+const undated = new Set();
 if (unpriced) mine.push({ metric: '(deals)', why: unpriced + ' deal(s) have no amount and count as 0' });
 for (const j of picked.jobs) {
   const owner = j.figure.args.owner;
@@ -71,11 +77,16 @@ for (const j of picked.jobs) {
   const needsWon = j.figure.name !== 'pipeline';
   if (needsWon && (!w || !asked.needWon)) throw new Error('The won deals of ' + j.from + ' to ' + j.to + ' were not read for the figure ' + String(j.figure.name).slice(0, 40) + '. No figure was sent.');
   const won = w ? sum(own.filter((l) => l.kind === 'won' && l.at >= w[0] && l.at < w[1])) : 0;
-  const open = own.filter((l) => l.kind === 'open');
+  let open = own.filter((l) => l.kind === 'open');
+  if (j.until && j.figure.name !== 'closed') {
+    open.filter((l) => !Number.isFinite(l.at)).forEach((l) => undated.add(l));
+    open = open.filter((l) => l.at < asked.limits[j.until]);
+  }
   const value = { closed: won, pipeline: sum(open), commit: won + sum(open.filter((l) => l.category === 'commit')), 'best-case': won + sum(open.filter((l) => l.category !== '')) }[j.figure.name];
   if (value === undefined) throw new Error('The figure ' + String(j.figure.name).slice(0, 40) + ' is not one this template adds up. No figure was sent.');
   rows.push({ metric: j.metric, period: j.period, value: Math.round(value * 100) / 100, ...(j.note ? { note: j.note } : {}) });
 }
+if (undated.size) mine.push({ metric: '(deals)', why: undated.size + ' open deal(s) without a close date are not counted in the quarter-to-date figures' });
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);
 if (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }
 return [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];

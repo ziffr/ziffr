@@ -1,4 +1,5 @@
 import { currentActor } from "@/lib/viewer";
+import { promoteHref } from "@/lib/promote";
 import { chosenHomeIdOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
 import { closedDashboardOwner, dashboardWidgets, savedWidgets } from "@ziffr/core/page-data";
 import { chartNotes } from "@ziffr/core/chart-notes";
@@ -105,6 +106,6 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
-    <DashboardScreen data={data} today={today} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
+    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
   </>;
 }

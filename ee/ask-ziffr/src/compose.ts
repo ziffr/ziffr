@@ -49,7 +49,7 @@ export function parsePlan(input: unknown): Plan | null {
 export type Writer = { value(f: MetricFact, v: number): string; period(f: MetricFact, start: string): string; resolve(f: MetricFact, day: string): Promise<string | null>; /** The Workspace's own label for a date a period marker names without a Metric ("November 2026" for the first of a month); without it the date is written as given. */ dateLabel?(day: string): string };
 
 /** One line for a figure, copied from the values the tools returned, or the words for a value that is missing. */
-async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null, lang: Lang = "en"): Promise<string | null> {
+export async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null, lang: Lang = "en"): Promise<string | null> {
   const none = lang === "de" ? "kein Wert erfasst" : "no value recorded";
   const f = facts.metrics.get(metric);
   if (!f?.fetched) return null;
@@ -183,7 +183,7 @@ export function checkReading(raw: string | null, lang: Lang = "en", quiet = fals
 }
 
 /** How a noted fact is written in an answer: a Takeaway under its label, a line Ziffr wrote as it is. */
-function takeawayLine(t: Facts["takeaways"] extends Map<string, infer T> ? T : never, lang: Lang): string {
+export function takeawayLine(t: Facts["takeaways"] extends Map<string, infer T> ? T : never, lang: Lang): string {
   if (t.plain) return (lang === "de" ? t.de : undefined) ?? t.text;
   return `Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
 }
