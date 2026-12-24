@@ -24,6 +24,7 @@ vi.mock("./telegram-connect", () => ({ TelegramConnect: () => null }));
 vi.mock("./teams-connect", () => ({ TeamsConnect: () => null }));
 vi.mock("./whatsapp-connect", () => ({ WhatsAppConnect: () => null }));
 vi.mock("server-only", () => ({}));
+vi.mock("@ziffr/core/settings-in-effect", () => ({ settingsInEffect: async () => ({ ZIFFR_DEMO: process.env.ZIFFR_DEMO }) }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (seen.cookie === undefined ? undefined : { value: seen.cookie }) }) }));
 vi.mock("@/app/actions", () => ({ submitWebForm: async () => null }));
 vi.mock("@/app/series-actions", () => ({ recordValue: async () => null }));
@@ -112,6 +113,18 @@ describe("a form link of the demo", () => {
     seen.cookie = "0123456789abcdef0123456789abcdef";
     await draw();
     expect(seen.demoVisit).toEqual([false, false, true]);
+  });
+
+  it("is never asked for as a visit where the demo is off, whatever cookie the request carries", async () => {
+    vi.stubEnv("ZIFFR_DEMO", "0");
+    try {
+      seen.demoVisit.length = 0;
+      seen.cookie = "0123456789abcdef0123456789abcdef";
+      await (SubmitPage as unknown as (p: unknown) => Promise<unknown>)({ params: Promise.resolve({ code: "tk-test" }) });
+      expect(seen.demoVisit).toEqual([false]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

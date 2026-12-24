@@ -22,6 +22,7 @@ import { CURRENT_PERIOD, periodLabel } from "@ziffr/core/periods";
 import { periodOffer } from "./period-choices";
 import { BrandBar } from "@/components/brand-bar";
 import { LookScope } from "@/components/look-scope";
+import { demoEnabled } from "@/lib/demo-mode";
 import { DEMO_VISIT_COOKIE, visitIdOf } from "@/lib/demo-visit-cookie";
 import { recordValueHref } from "@/lib/record-value-link";
 import { optionalActor } from "@/lib/viewer";
@@ -46,7 +47,8 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   const { code } = await params;
   // The code is the credential; a stand-in's form works only while they are the stand-in (GLOSSARY: Stand-in).
   // A form of the demo Workspace opens only with a demo visit's cookie (spec 0051): a link a visitor made is no page for anyone else.
-  const form = await submissionForm(code, visitIdOf((await cookies()).get(DEMO_VISIT_COOKIE)?.value) !== null);
+  // The visit's cookie costs nothing to make up, so it counts only where the demo is offered.
+  const form = await submissionForm(code, (await demoEnabled()) && visitIdOf((await cookies()).get(DEMO_VISIT_COOKIE)?.value) !== null);
   if (!form) notFound();
   // Telegram is offered only where the workspace turned it on (spec 0016).
   const telegram = await formTelegramLink(code);

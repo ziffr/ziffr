@@ -9,7 +9,7 @@ import { db } from "./db";
 import { ensureDemoSeeded } from "./demo-reset";
 import { DEMO_TAKES_NO_WORKSPACES, refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { recordInstallationEvent } from "./installation-admins";
-import { makeFromDemo } from "./practice-copy";
+import { makeFromDemo, PRACTICE_NAME } from "./practice-copy";
 import { showcaseOnly } from "./showcase-switch";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { revokePracticeSlack } from "./slack-connection";
@@ -141,15 +141,18 @@ async function readySource(): Promise<void> {
   }
 }
 
-/** Whether a Practice Workspace was made while the demo held nothing: no Metric, Dashboard or Deck and no made-up person.
- * Reads counts of the person's own Practice Workspace only. */
-async function neverFilled(workspaceId: string): Promise<boolean> {
-  const counts = await Promise.all((["memberships", "metrics", "dashboards", "decks"] as const).map(async (table) => {
-    const { count, error } = await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", workspaceId);
-    if (error) throw new Error("Your Practice Workspace could not be checked.");
-    return count ?? 0;
-  }));
-  return counts[0] === 1 && counts.slice(1).every((n) => n === 0);
+/** Replaces nothing yet: deletes the person's own Practice Workspace if nothing was ever put into it (one made while the demo
+ * was empty), so that it can be made again. The database checks and deletes in one locked step and records the removal;
+ * the demo is filled first, and only for one that looks untouched. */
+async function removeIfUntouched(personId: string, workspaceId: string): Promise<void> {
+  const about = { p_workspace: workspaceId, p_person: personId, p_name: PRACTICE_NAME };
+  const looked = await db().rpc("practice_workspace_untouched", about);
+  if (looked.error) throw new Error("Your Practice Workspace could not be checked.");
+  if (looked.data !== true) return;
+  await readySource();
+  const removed = await db().rpc("remove_untouched_practice_workspace", about);
+  if (removed.error) throw new Error("Your Practice Workspace could not be deleted.");
+  if (removed.data === true) forgetWorkspaceKey(workspaceId);
 }
 
 /** Makes and fills a new one, then opens it for use; a half-made one is deleted whatever goes wrong. */
@@ -230,13 +233,9 @@ export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Prom
   try {
     if (!id || process.env.ZIFFR_DEMO_ONLY === "1") return;
     await assertRealPerson({ personId: id });
-    // One made while the demo was empty (a server that does not offer the demo) is replaced by a filled one.
+    // One made while the demo was empty (a server with ZIFFR_DEMO=0 before the demo was filled for this): replaced.
     const empty = await own(id);
-    if (empty && empty.importingAt === null && (await neverFilled(empty.id))) {
-      await readySource();
-      await remove(id, empty.id);
-      await db().from("profiles").update({ practice_offered_at: null }).eq("id", id);
-    }
+    if (empty && empty.importingAt === null) await removeIfUntouched(id, empty.id);
     const { data: claimed, error } = await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", id).is("practice_offered_at", null).select("id");
     if (error || !claimed?.length) return;
     try {
