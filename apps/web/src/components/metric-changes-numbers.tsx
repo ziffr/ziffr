@@ -155,10 +155,10 @@ export function NumberFields({ kind, selection, onInput }: { kind: NumberKind; s
   }
   if (kind === "numbers") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-3">
         <Text label="Unit" value={v.unit ?? ""} placeholder={hint("unit")} disabled={clear} maxLength={20} onChange={set("unit")} />
         <Choice name="unitPosition" value={v.unitPosition ?? ""} common={common("unitPosition")} onChange={set("unitPosition")} />
-        <div className="sm:col-span-2"><Check label="Take the unit off" checked={clear} onChange={setClear} /></div>
+        <Check label="Take the unit off" checked={clear} onChange={setClear} />
         {["format", "decimals", "polarity", "aggregation"].map((f) => <Choice key={f} name={f} value={v[f] ?? ""} common={common(f)} onChange={set(f)} />)}
       </div>
     );
@@ -192,7 +192,7 @@ export function AskOnce({ input, rows, yes, onYes }: { input: unknown; rows: Bul
   const setting = (input as { setting?: { then?: string } } | null)?.setting;
   return (
     <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-destructive p-3">
-      <p className="font-medium">{setting ? "This removes values from:" : "These have values, and this changes what they say:"}</p>
+      <p className="font-medium">{setting ? "This removes older values from:" : "These have values, and this changes what they say:"}</p>
       <ul className="list-disc pl-5 [overflow-wrap:anywhere]">{asked.map((r) => <li key={r.id}>{r.name}</li>)}</ul>
       {setting && <p className="text-muted-foreground">It starts after 7 days, and until then Undo cancels it. Once values have been condensed or deleted, Undo cannot bring them back.</p>}
       {setting?.then === "delete" ? <Text label={`Type ${DELETE_WORD} to confirm`} value={yes.typed} maxLength={20} onChange={(typed) => onYes({ ...yes, typed })} />

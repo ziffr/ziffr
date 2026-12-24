@@ -178,7 +178,7 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
       if (p.problem) return { outcome: "cannot", reason: p.problem };
       if (!needsConfirmation(now.retention, setting)) return { outcome: "change", note: `${retentionWords(setting)}.${waiting}` };
       const what = setting.then === "delete" ? `${p.values} values in ${p.periods} periods are deleted` : `${p.values} values in ${p.periods} periods become ${p.condensedValues} condensed values`;
-      return { outcome: "change", ask: true, shown: p.fingerprint, note: `${p.periods ? what : "Nothing is old enough yet"}, after 7 days.${waiting}` };
+      return { outcome: "change", ask: true, shown: p.fingerprint, note: `${p.periods ? `${what}, after 7 days.` : "Nothing is old enough yet. Starts after 7 days."}${waiting}` };
     } catch (e) { return refusal(e); }
   },
   /** Changes it through the Metric page operation. */
