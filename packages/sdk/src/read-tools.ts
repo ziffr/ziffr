@@ -166,6 +166,7 @@ export function chatInputSchema(def: ReadToolDef): ToolSchema {
 
 /** The read tools the MCP server has and the chat does not, each with why: this is where a gap is made visible, on purpose. */
 export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
+  check_setup: "MCP only: checks a Set-up File, a JSON document of up to 1 MiB, which a chat message cannot carry.",
   list_promotions: "Promotion needs an Assistant Connection over two Workspaces; the chat speaks for one.",
   preview_promotion: "Promotion needs an Assistant Connection over two Workspaces; the chat speaks for one.",
   delete_metric: "MCP only: a preview of what deleting would remove; the chat never changes anything or prepares a change.",

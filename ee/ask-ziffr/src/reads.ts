@@ -175,10 +175,16 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
   return { error: "There is no such tool." };
 }
 
+/** Whether a text can be an item id at all; a made-up word such as "central-europe" is not read. */
+export const isItemId = (id: unknown): boolean => UUID.test(String(id ?? ""));
+/** Said to the model for an id it made up, so it does not guess again. */
+const NO_SUCH_ID = { refused: "That is not an item_id, so nothing was read. Call list_hierarchies, then use the item_id it or get_hierarchy_item returned; never make one up from a name." };
+
 /** One item with the items directly below it, the change against the period before, the highest of them and what is missing: all from reads that cut to what the asker may see. */
 async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts: Facts, budget?: Budget): Promise<unknown> {
   // Asked before every read: the wall time of the question holds here too.
   const inTime = () => { if (budget && budget.remainingMs() <= TIME_KEPT_MS) throw new OutOfTime(); };
+  if (!isItemId(input.item_id)) return NO_SUCH_ID;
   // What may be seen is decided by `readItemWithKey` alone, as for the API and MCP: an item out of sight is not found.
   const ask = { itemId: text(input.item_id, 64), numberId: text(input.number, 64) || undefined, period: text(input.period, 10) || undefined };
   inTime();
@@ -244,6 +250,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
 
   const highestRef = highest ? note(highest) : null;
   facts.reads.push({
+    numberId: number.id, period: period.start,
     rows: shownRows.map((r, i) => ({ itemId: r.itemId, name: safeName(r.name), ref: rows[i]!.ref, hasBelow: r.hasBelow })),
     notShown: more ?? null, changes: changes.map((c) => c.ref), highest: highestRef, missing: [...missing.map((m) => m.ref), ...(moreMissing ? [moreMissing] : [])],
   });

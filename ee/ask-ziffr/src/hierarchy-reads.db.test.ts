@@ -75,6 +75,7 @@ describe("the Hierarchy lookups of Ask Ziffr", () => {
     expect((await call(outsider, "list_hierarchies", {})).out).not.toContain("DACH");
     const no = (await call(outsider, "get_hierarchy_item", { item_id: items.get("DACH") })).out;
     expect(no).toContain("That was not found.");
-    expect((await call(outsider, "get_hierarchy_item", { item_id: "x' or 1=1" })).out).toBe(no);
+    // A made-up word is not read at all, so it gets its own words; they say nothing about what exists.
+    expect((await call(outsider, "get_hierarchy_item", { item_id: "x' or 1=1" })).out).toContain("That is not an item_id");
   });
 });

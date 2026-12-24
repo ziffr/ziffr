@@ -16,6 +16,7 @@ import { _resetRunning, runAsk, type LoopDeps } from "./loop";
 import { newFacts, OutOfTime } from "./tools";
 
 type Ws = Awaited<ReturnType<typeof workspace>>;
+let realNow = () => Date.now();
 let ws: Ws, owner: Actor, lead: Actor;
 const items = new Map<string, string>();
 const slugs = new Map<string, string>();
@@ -70,6 +71,7 @@ async function ask(who: Actor, question: string, steps: (ChatTurn | (() => ChatT
     claim: async () => ({ ok: true }),
     record: async () => {},
     quality: async () => "fast",
+    now: () => realNow(),
     chat: async () => { const s = steps.shift(); return s === undefined ? { result: "unavailable" } : typeof s === "function" ? s() : s; },
   };
   return ((await runAsk(deps, who, question, "slack")) as { text: string }).text;
@@ -85,6 +87,11 @@ const HIGHEST = "Highest directly below Northwind Group, Revenue, November 2026 
 const HIGHEST_NORDICS = "Highest directly below Nordics, Revenue, November 2026: Sweden, 160";
 const COUNTRIES = [CENTRAL, `• ${value("Austria", 110)}`, `• ${value("Germany", 440)}`].join("\n");
 const NORDIC_LINES = [NORDICS, `• ${value("Norway", 95)}`, `• ${value("Sweden", 160)}`].join("\n");
+const TREE = [
+  TOTAL, `• ${CENTRAL}`, `  • ${value("Austria", 110)}`, `  • ${value("Germany", 440)}`,
+  `• ${NORDICS}`, `  • ${value("Norway", 95)}`, `  • ${value("Sweden", 160)}`,
+  `• ${SOUTH}`, `  • ${value("Italy", 210)}`, `  • Spain, Revenue, November 2026: no value recorded`,
+].join("\n");
 const MISSING = /^Missing below Northwind Group, Revenue, November 2026: Southern Europe \/ Spain: asked owner[^\n]*$/;
 
 describe("the owner's run, as the model sent it", () => {
@@ -108,21 +115,33 @@ describe("the owner's run, as the model sent it", () => {
     }
   });
 
-  it("Q4: a drill-down run together on one line comes as one line per item", async () => {
+  it("Q4: a drill-down run together on one line comes as one line per item, from the top", async () => {
     const q = "Drill down from Northwind Group two levels for November: each region and the countries below it.";
     const reads = () => [list(), read("Northwind Group"), read("Central Europe", "Nordics", "Southern Europe")];
-    const text = await ask(owner, q, [...reads(), say("{{takeaway:t11}} {{takeaway:t12}} {{takeaway:t13}} {{takeaway:t18}} {{takeaway:t19}} {{takeaway:t20}} {{takeaway:t25}} {{takeaway:t26}} {{takeaway:t27}} {{takeaway:t31}}")]);
-    const lines = text.split("\n");
-    expect(lines.slice(0, -1)).toEqual([
-      CENTRAL, `• ${value("Austria", 110)}`, `• ${value("Germany", 440)}`,
-      NORDICS, `• ${value("Norway", 95)}`, `• ${value("Sweden", 160)}`,
-      SOUTH, `• ${value("Italy", 210)}`, `• ${value("Spain", 0).replace(": 0", ": no value recorded")}`,
-    ]);
-    expect(lines.at(-1)).toMatch(/^Missing below Southern Europe/);
-    // Nothing usable sent: the whole tree, from the top.
-    const all = await ask(owner, q, [...reads(), say("Here is the drill-down.")]);
-    expect(all.split("\n").slice(0, 3)).toEqual([TOTAL, `• ${CENTRAL}`, `  • ${value("Austria", 110)}`]);
-    expect(all.split("\n")).toHaveLength(10);
+    for (const said of [say("{{takeaway:t11}} {{takeaway:t12}} {{takeaway:t13}}"), say("Here is the drill-down.")]) {
+      expect(await ask(owner, q, [...reads(), said])).toBe(TREE);
+    }
+  });
+
+  it("Q4: guessed ids, then only the regions read: Ziffr reads the countries itself", async () => {
+    const q = "Drill down from Northwind Group two levels for November: each region and the countries below it.";
+    const guesses = () => turn(...["northwind-group", "central-europe", "nordics", "southern-europe"].map((id) => use("get_hierarchy_item", { item_id: id, period: NOV })));
+    const cannot = say("I can show the regions under Northwind Group, but I've used all my steps and cannot drill down another level to show the countries below each region. Here is what I found:\n\nThe regions making up Northwind Group are:\n\n- {{takeaway:t2}} Central Europe\n- {{takeaway:t3}} Nordics\n- {{takeaway:t4}} Southern Europe\n\nTo see the countries within each region, you would need to drill down into each region separately in another question.");
+    expect(await ask(owner, q, [guesses(), list(), read("Northwind Group"), cannot])).toBe(TREE);
+    // Nothing read at all, and more reads wanted than there are steps.
+    expect(await ask(owner, q, [guesses(), say("I could not read it.")])).toBe(TREE);
+    expect(await ask(owner, q, [list(), read("Northwind Group"), read("Northwind Group", "Northwind Group", "Northwind Group", "Northwind Group", "Northwind Group")])).toBe(TREE);
+    // The guesses cost no step: the model's own two levels still fit.
+    expect(await ask(owner, q, [guesses(), list(), read("Northwind Group"), read("Central Europe", "Nordics", "Southern Europe"), say("Done.")])).toBe(TREE);
+  });
+
+  it("Q4: where the time ran out, it says that not every level is shown", async () => {
+    let now = 0;
+    realNow = () => now;
+    const q = "Drill down from Northwind Group two levels for November: each region and the countries below it.";
+    const text = await ask(owner, q, [read("Northwind Group"), () => { now = 29_500; return say("{{takeaway:t2}}"); }]);
+    realNow = () => Date.now();
+    expect(text).toBe(`${REGIONS}\nNot every level asked for below is shown here; open the Hierarchy in Ziffr.`);
   });
 
   it("Q5: the change, with none of the model's filler", async () => {
@@ -151,6 +170,19 @@ describe("the owner's run, as the model sent it", () => {
     expect(await ask(owner, q, [invalid])).toBe(answer);
     expect(await ask(owner, q, [say("Could you say which region you mean?")])).toBe(answer);
     expect(await ask(owner, q, [list(), say("{{takeaway:t1}}")])).toBe(answer);
+  });
+
+});
+
+describe("a German question", () => {
+  it("has German words and month names, and names as typed", async () => {
+    const q = "Wie hoch war der Umsatz von Northwind Group im Oktober, und wie hat er sich verändert?";
+    const oct = turn(use("get_hierarchy_item", { item_id: items.get("Northwind Group"), period: OCT }));
+    const text = await ask(owner, q, [oct, say("{{takeaway:t1}}")]);
+    expect(text).toBe([
+      "Northwind Group, Revenue, Oktober 2026: 1,060 zusammen, 6 von 6 da",
+      "Northwind Group, Revenue, Oktober 2026 im Vergleich zu September 2026: keine Veränderung möglich, für September 2026 gibt es keine vollständige Zahl",
+    ].join("\n"));
   });
 });
 
@@ -204,5 +236,10 @@ describe("the time of a question", () => {
     const facts = newFacts();
     await expect(realDeps.tools(owner)("get_hierarchy_item", { item_id: items.get("Northwind Group"), period: NOV }, facts, budget)).rejects.toBeInstanceOf(OutOfTime);
     expect(facts.reads).toEqual([]);
+  });
+
+  it("Q4: the lead's drill-down starts where their view starts and shows nothing above or beside it", async () => {
+    const q = "Drill down two levels for November.";
+    expect(await ask(lead, q, [say("I cannot.")])).toBe(`This is where your view starts.\n${NORDIC_LINES}`);
   });
 });
