@@ -53,6 +53,19 @@ export function PromoteForm({ preview, owners, first }: { preview: PromotionPrev
   const [result, setResult] = useState<Applied | null>(null);
   const to = preview.target;
 
+  // A tick that lets something through was given for what was shown: a new comparison asks again.
+  const forgetConsent = () => {
+    setTaken(new Set());
+    setAccepted(new Set());
+    setConfirms([]);
+    setConfirmed(new Set());
+  };
+  const [judgedToken, setJudgedToken] = useState(preview.token);
+  if (judgedToken !== preview.token) {
+    setJudgedToken(preview.token);
+    forgetConsent();
+  }
+
   // What the ticked parts need, directly or through others, and who needs each.
   const parts = new Map(preview.parts.map((p) => [key(p.kind, p.sourceId), p]));
   const neededBy = new Map<string, Set<string>>();
@@ -105,7 +118,7 @@ export function PromoteForm({ preview, owners, first }: { preview: PromotionPrev
       ownerId, newParts, confirmOpen: refsOf("open"), confirmReveal: refsOf("reveal"), archive: [...archive].map(toRef),
     });
     if ("confirm" in answer) {
-      setConfirms((before) => [...before, answer]);
+      setConfirms((before) => [...before.filter((c) => c.confirm !== answer.confirm || c.part?.kind !== answer.part?.kind || c.part?.id !== answer.part?.id), answer]);
       toast.error(answer.error);
       return;
     }
@@ -118,7 +131,7 @@ export function PromoteForm({ preview, owners, first }: { preview: PromotionPrev
     setResult(answer);
     setTicked(new Set());
     setArchive(new Set());
-    setConfirms([]);
+    forgetConsent();
     router.refresh();
   });
 
