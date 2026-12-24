@@ -4,6 +4,7 @@
 // decides who may change what; names shown here are only those it sent back.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { X } from "lucide-react";
+import { AskOnce, isNumberKind, NUMBER_EXPLAIN, NUMBER_TITLES, NumberFields, yesFor } from "@/components/metric-changes-numbers";
 import { applyTicked, describeTicked, previewTicked, replayBatch } from "@/app/metrics/bulk-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,11 +21,12 @@ export function openMetricChange(kind: ChangeKindName, ids: number[]) {
 }
 
 const many = (n: number) => `${n} ${n === 1 ? "Metric" : "Metrics"}`;
-const title = ({ kind, ids }: Opened) => (kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
+const title = ({ kind, ids }: Opened) => (isNumberKind(kind) ? `${NUMBER_TITLES[kind]} ${many(ids.length)}` : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
 const EXPLAIN: Record<ChangeKindName, string> = {
   tags: "Add Tags to what these Metrics carry, or take some off. Other Tags stay.",
   archive: "Archived Metrics leave the list and nobody is asked for them. Their values are kept.",
   restore: "They come back to the list, with their values.",
+  ...NUMBER_EXPLAIN,
 };
 
 /** The message after a batch: what it did, and the one step still open. */
@@ -137,11 +139,16 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
   const [error, setError] = useState("");
   const [applying, start] = useTransition();
   const tags = kind === "tags";
-  const input = tags ? { mode, names } : null;
-  const ready = !tags || names.length > 0;
+  const numbers = isNumberKind(kind);
+  const [set, setSet] = useState<{ input: unknown; problem: string }>({ input: null, problem: "" });
+  const [yes, setYes] = useState({ ticked: false, typed: "" });
+  // New fields need a new yes.
+  const onInput = useCallback((value: unknown, problem: string) => { setSet({ input: value, problem }); setYes({ ticked: false, typed: "" }); }, []);
+  const input = tags ? { mode, names } : numbers ? set.input : null;
+  const ready = tags ? names.length > 0 : !numbers || set.input !== null;
 
   useEffect(() => {
-    if (!tags) return;
+    if (!tags && !numbers) return;
     let stale = false;
     void describeTicked(kind, ids).then((r) => {
       if (stale) return;
@@ -149,7 +156,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
       else setSelection(r as Selection);
     });
     return () => { stale = true; };
-  }, [kind, ids, tags]);
+  }, [kind, ids, tags, numbers]);
 
   // "What happens" follows the fields; a late answer to older fields is dropped.
   const wanted = JSON.stringify(input);
@@ -165,6 +172,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
   }, [kind, ids, wanted, ready]);
 
   const shown = ready ? rows : null;
+  const said = yesFor(input, shown, yes);
   const change = shown?.filter((r) => r.outcome === "change").length ?? 0;
   const already = shown?.filter((r) => r.outcome === "already").length ?? 0;
   const cannot = shown?.flatMap((r) => (r.outcome === "cannot" ? [r] : [])) ?? [];
@@ -176,7 +184,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
       e.preventDefault();
       start(async () => {
         try {
-          const r = await applyTicked(kind, ids, input);
+          const r = await applyTicked(kind, ids, input && { ...(input as object), ...said.extra });
           if ("error" in r) setError(r.error);
           else onDone(r);
         } catch {
@@ -189,6 +197,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         <SheetDescription>{EXPLAIN[kind]}</SheetDescription>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {numbers && <NumberFields kind={kind} selection={selection} onInput={onInput} />}
         {tags && (
           <>
             <fieldset className="flex gap-2">
@@ -239,10 +248,15 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         )}
         <div aria-live="polite" className="rounded-[var(--radius-card)] border border-border p-3">
           <p className="font-medium">What happens</p>
-          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
+          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : numbers ? set.problem || "Set what to change." : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
             <>
               <p className="font-semibold">{change} will change</p>
               {already > 0 && <p className="text-muted-foreground">{already} already {already === 1 ? "has" : "have"} it</p>}
+              {shown.some((r) => r.note) && (
+                <ul className="list-disc pl-5 text-muted-foreground">
+                  {shown.filter((r) => r.note).map((r) => <li key={r.id} className="[overflow-wrap:anywhere]">{r.name}: {r.note}</li>)}
+                </ul>
+              )}
               {cannot.length > 0 && (
                 <>
                   <p className="text-[var(--warning-foreground,inherit)]">{cannot.length} cannot:</p>
@@ -254,11 +268,12 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
             </>
           )}
         </div>
+        <AskOnce input={input} rows={shown} yes={yes} onYes={setYes} />
         {error && <p role="alert" className="text-destructive">{error}</p>}
       </div>
       <div className="flex justify-end gap-2 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button type="button" variant="outline" className="min-h-11 max-sm:hidden sm:min-h-9" onClick={onCancel}>Cancel</Button>
-        <Button type="submit" className="min-h-11 max-sm:w-full sm:min-h-9" disabled={applying || !change || !ready}>{applying ? "Changing…" : `Apply to ${many(change)}`}</Button>
+        <Button type="submit" className="min-h-11 max-sm:w-full sm:min-h-9" disabled={applying || !change || !ready || !said.ready}>{applying ? "Changing…" : `Apply to ${many(change)}`}</Button>
       </div>
     </form>
   );

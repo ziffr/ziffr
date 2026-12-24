@@ -12,6 +12,7 @@ import { parseRetention, type Retention } from "./retention-rules";
 import { cancelRetention, retentionFor, retentionPreview, setRetention } from "./retention-setting";
 import type { Metric } from "./types";
 import { UNIT_POSITIONS } from "./units";
+import { workspaceNumberStyle } from "./workspace-settings";
 
 /** A refusal the operation words itself becomes the reason this Metric cannot take the change; anything else is passed on. */
 function refusal(e: unknown): ChangePlan {
@@ -70,6 +71,11 @@ function details(fields: readonly Field[]): ChangeKind<DetailsInput, null, Detai
       return { patch, confirmed: i.confirmed === true };
     },
     load: async () => null,
+    // What the fields start with: the value all of them share, or "mixed"; only Metrics the actor sees come here.
+    describe: async (actor, _c, metrics) => ({
+      numberStyle: (await workspaceNumberStyle(actor)).style,
+      common: Object.fromEntries(fields.map((f) => [f, metrics.every((m) => current(m, f) === current(metrics[0], f)) ? (metrics[0] ? current(metrics[0], f) : null) : "mixed"])),
+    }),
     async plan(actor, _c, m, { patch }) {
       const changed = differing(m, patch);
       if (!changed.length) return { outcome: "already" };
@@ -111,20 +117,27 @@ async function hide(actor: Actor, metricId: number, on: boolean, dryRun = false)
 }
 
 const lists: ChangeKind<ListsRecord, null, ListsRecord> = {
+  /** Checks what the browser sent. */
   parse(input) {
     const on = (input as { on?: unknown } | null)?.on;
     if (typeof on !== "boolean") throw new Refused("Say whether to hide or show.");
     return { on };
   },
+  /** Nothing is read for all of them. */
   load: async () => null,
+  /** What it would do to this one. */
   async plan(actor, _c, m, { on }) {
     if (Boolean(m.hidden_from_lists) === on) return { outcome: "already" };
     try { await hide(actor, m.id, on, true); } catch (e) { return refusal(e); }
     return { outcome: "change" };
   },
+  /** Changes it through the Metric page operation. */
   apply: async (actor, _c, m, { on }) => ((await hide(actor, m.id, on)) ? { on } : null),
+  /** What a failed step changed all the same. */
   found: async (_actor, _c, before, now, { on }) => (Boolean(before.hidden_from_lists) !== on && Boolean(now.hidden_from_lists) === on ? { on } : null),
+  /** Puts it back if unchanged since. */
   undo: async (actor, _c, m, { on }) => (Boolean(m.hidden_from_lists) === on ? hide(actor, m.id, !on) : false),
+  /** Does it again if unchanged since. */
   redo: async (actor, _c, m, { on }) => (Boolean(m.hidden_from_lists) !== on && (await hide(actor, m.id, on)) ? { on } : null),
 };
 
@@ -143,6 +156,7 @@ const stateOf = async (actor: Actor, id: number): Promise<State & { canSet: bool
 const already = (now: State, setting: Retention | null) => (now.pending ? same(now.pending.retention, setting) : same(now.retention, setting));
 
 const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
+  /** Checks what the browser sent. */
   parse(input) {
     const i = input as { setting?: unknown; shown?: unknown; typed?: unknown } | null;
     const p = parseRetention(i?.setting === undefined ? "" : i.setting);
@@ -150,7 +164,9 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
     const shown = Object.fromEntries(Object.entries((i?.shown && typeof i.shown === "object" ? i.shown : {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length <= 64).slice(0, 200));
     return { setting: p.retention, shown, typed: typeof i?.typed === "string" ? i.typed.slice(0, 20).trim() : "" };
   },
+  /** Nothing is read for all of them. */
   load: async () => null,
+  /** What it would do to this one. */
   async plan(actor, _c, m, { setting }) {
     try {
       const now = await stateOf(actor, m.id);
@@ -165,6 +181,7 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
       return { outcome: "change", ask: true, shown: p.fingerprint, note: `${p.periods ? what : "Nothing is old enough yet"}, after 7 days.${waiting}` };
     } catch (e) { return refusal(e); }
   },
+  /** Changes it through the Metric page operation. */
   async apply(actor, _c, m, { setting, shown, typed }) {
     const now = await stateOf(actor, m.id);
     if (already(now, setting)) return null;
@@ -173,12 +190,14 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
     const { starts_on } = await setRetention(actor, m.id, setting, shown[String(m.id)] ?? null, typed === DELETE_WORD ? m.name : null);
     return { before: { retention: now.retention, pending: now.pending }, setting, startsOn: starts_on };
   },
+  /** What a failed step changed all the same. */
   async found(actor, _c, before, _now, { setting }) {
     const now = await stateOf(actor, before.id);
     if (!already(now, setting)) return null;
     const had = { retention: storedRetention((before as { retention?: unknown }).retention), pending: storedPending((before as { retention_pending?: unknown }).retention_pending) };
     return { before: had, setting, startsOn: now.pending?.starts_on ?? null };
   },
+  /** Puts it back if unchanged since. */
   async undo(actor, _c, m, record) {
     const now = await stateOf(actor, m.id);
     if (record.startsOn) {
@@ -191,6 +210,7 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
     await setRetention(actor, m.id, record.before.retention);
     return true;
   },
+  /** Does it again if unchanged since. */
   async redo(actor, _c, m, record) {
     const now = await stateOf(actor, m.id);
     if (now.pending || !same(now.retention, record.before.retention)) return null;

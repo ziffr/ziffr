@@ -57,11 +57,14 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
+- **Unit, format and direction…** (also Aggregation), **Target…** and **Allowed range…** change only the fields you set; where the Metrics differ, a field left alone stays as each has it (owner or Editor; the Allowed range only the owner). Changing the unit, format or direction of Metrics with values asks for one yes.
+- **Hide or show…** does what "Hide from lists" does on the Metric's page.
+- **Retention…** sets how long values are kept. Removing values asks for one yes (for deleting, type `delete`), starts after 7 days and can be undone only until then: condensed or deleted values never come back.
 - **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
 
 **What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
 
-Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving and restoring.
+Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving, restoring, hiding, Retention and Allowed range changes. Undo cannot put a stricter Retention back without your yes: set it again.
 
 ### Use in a spreadsheet
 
