@@ -40,8 +40,9 @@ begin
       continue;
     end if;
     saved := app_look_free_name(p_workspace, item->>'name', null);
-    insert into app_looks (workspace_id, name, look, pack_install_id, pack_key, pack_hash, pack_from, pack_as)
-      values (p_workspace, saved, item->'look', p_install, item->>'key', item->>'hash', item->>'name', saved);
+    insert into app_looks (workspace_id, name, look, pack_install_id, pack_key, pack_hash, pack_from, pack_as, created_at)
+      -- The list is ordered by when a look was made: the clock, so the looks of one install keep their order.
+      values (p_workspace, saved, item->'look', p_install, item->>'key', item->>'hash', item->>'name', saved, clock_timestamp());
   end loop;
   if cardinality(full_keys) > 0 then
     update pack_installs set item_keys = array(select k from unnest(item_keys) k where k <> all (full_keys))
