@@ -77,7 +77,6 @@ export async function setAskCaps(actor: Actor, caps: { person: number; workspace
   if (!whole(caps?.person, p)) throw new Error(`The daily limit for one person is a whole number from ${p.min} to ${p.max}.`);
   if (!whole(caps?.workspace, w)) throw new Error(`The daily limit for the Workspace is a whole number from ${w.min} to ${w.max}.`);
   if (caps.person > caps.workspace) throw new Error("One person's daily limit cannot be higher than the Workspace's.");
-  if (actor.checkOnly) return;
   const { data, error } = await db().from("workspace_model_keys").update({ daily_cap_person: caps.person, daily_cap_workspace: caps.workspace }).eq("workspace_id", actor.workspaceId).select("workspace_id");
   if (error) throw new Error("That could not be changed. Try again in a moment.");
   if (!data?.length) throw new Error("There is no key yet. Add one first.");

@@ -2,7 +2,6 @@
 // the Workspace settings screens, several at once. Every value and every role is checked by the same core setter the
 // app's screens call; here is only who may use a key for it, the fields' names, and "all or nothing".
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
-import { WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { setWorkspaceAppLook } from "./app-look-choice";
 import { announcementState, keepingSwitch, workspaceAnnouncementFields, WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
@@ -85,35 +84,6 @@ async function countAnnouncements(actor: Actor, add: AnnouncementChange[], chang
   if (add.length && all.length > WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX) throw new Refused(`A Workspace can keep at most ${WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX} Announcements. Delete some that are over first.`);
   // Those switched off or ended first, so the number on only grows towards the final, allowed one.
   return changed.sort((a, b) => Number(a.on) - Number(b.on)).map((c) => c.change);
-}
-
-/** The Announcement changes in an order the database accepts, refused before anything is written where it would not: an
- * id named twice, or more Announcements on, or kept, than a Workspace may have. Those switched off come first, so no
- * step in between is over the limit. */
-async function announcementChanges(actor: Actor, input: WorkspaceSettingsChange["announcements"]) {
-  const { add = [], change = [], remove = [] } = input ?? {};
-  if (!add.length && !change.length && !remove.length) return { add, change, remove };
-  const ids = [...remove, ...change.map((c) => c.id)].map((id) => id.toLowerCase());
-  if (new Set(ids).size !== ids.length) throw new Refused("Name each Announcement only once in remove and change.");
-  const kept = await workspaceAnnouncements(actor);
-  if (ids.some((id) => !kept.some((k) => k.id === id))) throw new Forbidden("That Announcement does not exist.");
-  const over = (end: unknown) => typeof end === "string" && Date.parse(end) <= Date.now();
-  const changed = new Map(change.map((c) => [c.id.toLowerCase(), c]));
-  const stays = kept.filter((k) => !remove.some((id) => id.toLowerCase() === k.id));
-  if (add.length && stays.length + add.length > WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX) {
-    throw new Refused(`A Workspace can keep at most ${WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX} Announcements. Delete some that are over first.`);
-  }
-  // A change replaces the whole Announcement (an end left out is no end), but keeps the switch when it says nothing.
-  const on = [
-    ...stays.map((k) => { const c = changed.get(k.id); return c ? (c.active ?? k.active) !== false && !over(c.ends_at) : k.active && k.state !== "ended"; }),
-    ...add.map((a) => a.active !== false && !over(a.ends_at)),
-  ].filter(Boolean).length;
-  const switchesOn = add.length > 0 || change.length > 0;
-  if (switchesOn && on > WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX) {
-    throw new Refused(`At most ${WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX} Announcements can be on at once. Switch one off or delete one first.`);
-  }
-  const off = (c: AnnouncementChange) => c.active === false || over(c.ends_at);
-  return { add, change: [...change].sort((a, b) => Number(off(b)) - Number(off(a))), remove };
 }
 
 /** The setter calls a change stands for, in the order they are written: Announcements first, because the database may still

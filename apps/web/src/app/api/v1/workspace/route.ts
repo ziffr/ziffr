@@ -47,5 +47,5 @@ export const PATCH = keyRoute("workspace:write", async (actor, req) => {
   };
   const result = idem === null ? await answer() : await once(actor, idem, { workspace: input }, answer, { items: 1 });
   // A repeat answers the Workspace as the creator sees it now, not as it was stored: their role may have changed since.
-  return idempotentAnswer("replayed" in result && result.status === 200 ? { ...result, body: await describe(actor) } : result, "change", null);
+  return idempotentAnswer("replayed" in result && result.replayed === true && "status" in result && result.status === 200 ? { ...result, body: await describe(actor) } : result, "change", null);
 });

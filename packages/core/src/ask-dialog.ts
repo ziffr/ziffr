@@ -74,7 +74,6 @@ export async function askDialogSettings(actor: Actor): Promise<AskDialogSettings
 export async function setAskMemory(actor: Actor, memory: AskMemory): Promise<void> {
   await mayManage(actor);
   if (!isMemory(memory)) throw new Error("Choose Off, 1 hour, 24 hours or 7 days.");
-  if (actor.checkOnly) return;
   const { data: set, error } = await db().rpc("ask_dialog_set_memory", { p_workspace: actor.workspaceId, p_memory: memory, p_person: actor.personId });
   // One transaction: for Off the setting and the deletion of every remembered turn happen together, or the call fails and the audit line is not written.
   if (error) throw new Error(memory === "off" ? "Memory could not be switched off, and nothing was deleted. Ask Ziffr still remembers conversations. Try again in a moment." : "The change could not be confirmed. Check the Memory setting and try again.");
@@ -86,7 +85,6 @@ export async function setAskMemory(actor: Actor, memory: AskMemory): Promise<voi
 export async function setAskQuality(actor: Actor, quality: "fast" | "better"): Promise<void> {
   await mayManage(actor);
   if (!(ASK_QUALITY_CHOICES as readonly unknown[]).includes(quality)) throw new Error("Choose Fast and cheap or Better.");
-  if (actor.checkOnly) return;
   const { data, error } = await db().from("workspace_model_keys").update({ ask_quality: quality }).eq("workspace_id", actor.workspaceId).select("workspace_id");
   if (error) throw new Error("That could not be changed. Try again in a moment.");
   if (!data?.length) throw new Error("There is no key yet. Add one first.");

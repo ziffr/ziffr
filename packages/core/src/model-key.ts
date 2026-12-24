@@ -106,7 +106,6 @@ export async function removeModelKey(actor: Actor): Promise<void> {
 export async function setModelKeyEnabled(actor: Actor, enabled: boolean): Promise<void> {
   await mayManage(actor);
   if (enabled) await assertFeature(actor, "ask_with_own_key");
-  if (actor.checkOnly) return;
   const { data, error } = await db().from("workspace_model_keys").update({ enabled }).eq("workspace_id", actor.workspaceId).select("workspace_id");
   if (error) throw new Error("That could not be changed. Try again in a moment.");
   if (!data?.length) throw new Error("There is no key yet. Add one first.");
@@ -123,7 +122,6 @@ export async function setChatWrites(actor: Actor, on: boolean): Promise<void> {
   if (readError) throw new Error("That could not be changed. Try again in a moment.");
   if (!row) throw new Error("There is no key yet. Add one first.");
   if (on && !row.enabled) throw new Error("Switch Ask Ziffr on first.");
-  if (actor.checkOnly) return;
   const { error } = await db().from("workspace_model_keys").update({ chat_writes: on }).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("That could not be changed. Try again in a moment.");
   await audit(actor, { kind: on ? "ask_ziffr.chat_writes_on" : "ask_ziffr.chat_writes_off", object: { type: "workspace", id: actor.workspaceId } });

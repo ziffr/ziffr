@@ -37,7 +37,7 @@ Each item carries more fields than shown here. The **slug** (`orders`) is the Me
 
 A key with **Change Workspace settings** (`workspace:write`) changes what the Workspace settings screens change. Only an Owner or Admin can give a key or an assistant this scope, it is never ticked for you, and it stops working when its creator is no longer one. Send only what changes:
 
-```sh
+```sh skip="changes a real Workspace and needs a key with Change Workspace settings"
 curl -X PATCH https://your-ziffr.example/api/v1/workspace \
   -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" -H "Content-Type: application/json" \
   -H "Idempotency-Key: settings-2026-12" \

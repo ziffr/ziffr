@@ -413,13 +413,13 @@ export type Workspace = {
     stage: string | null;
     holds_what_goes_out: boolean;
     profile: { industry: string | null; segment: string | null; country: string | null; currency: string | null; employee_band: string | null; revenue_band: string | null };
+    quick_add: boolean;
     quiet_hours: { from_hour: number; to_hour: number; days: number[]; time_zone: string | null } | null;
     answer_languages: string[];
-    attainment_method: "ratio" | "distance";
-    quick_add: boolean;
     assistants_act_after_yes: boolean | null;
     font_set: string | null;
     default_theme: { id: string; name: string } | null;
+    attainment_method: "ratio" | "distance";
     ask_ziffr_active: boolean;
     spreadsheet_links_on: boolean;
     personal_webhooks_allowed: boolean;
