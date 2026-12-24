@@ -8,6 +8,8 @@ import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
 import { db } from "./db";
 import { can, Forbidden, Refused, type Actor } from "./actor";
 import { ratingChangeRefusal } from "./rating-scale";
+import { storedChoice } from "./metric-choices";
+import type { PeriodChoice } from "./types";
 import { checkedFormula } from "./derived-metrics";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
@@ -307,7 +309,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A restore never turns a Derived Metric into a plain one or back: the kind stays what it is now, with its Sources.
       // A formula it brings back goes through the checks of changing one, so an old formula cannot reach what a change
       // would be refused (an input the Editor or the owner may not share, a Metric that is Derived since, itself).
-      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, kind, scale, aggregation, unit, unit_position, format, decimals, submission_rule, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
+      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, kind, scale, aggregation, unit, unit_position, format, decimals, submission_rule, in_period_aggregation, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
       const patch = Object.fromEntries(fields.filter((f) => f in kept).map((f) => [f, kept[f]]));
       // A Version without a Calculation Note had none, so a restore takes today's away (spec 0060).
       patch.calculation_note = calculationNoteFrom(kept.calculation_note);
@@ -333,6 +335,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       await keepAllowedRange(actor, id, now, patch);
       // A Rating's Scale is fixed and so is what goes with it: a Version brings back only what keeps the Steps' meaning (spec 0122).
       // Opened first, with its id (a sealed number is bound to its row): where targets are sealed the raw row holds none, and the check must see today's.
+      // A Version keeps the choice; the row keeps it in two columns.
+      if ("submission_rule" in patch) Object.assign(patch, storedChoice(patch.submission_rule as PeriodChoice));
       if (now?.kind === "rating") { delete patch.allowed_min; delete patch.allowed_max; const why = ratingChangeRefusal((await openOne("metrics", ws, { ...now, id }))!, patch); if (why) throw new Refused(`This version cannot be restored: ${why}`); }
       mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.

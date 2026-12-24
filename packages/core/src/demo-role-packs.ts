@@ -5,6 +5,7 @@
 // Only ever the demo Workspace, only from the reset (seedingDemo). Visitors still install nothing: installPack and its
 // refusal in the demo are untouched, and the seed calls the database's install step itself.
 // Visibility: every Share is written here by name. The Guest is named nowhere, so she sees what she saw before.
+import { storedChoice } from "./metric-choices";
 import type { DeckDesign } from "@ziffr/pack/deck-description";
 import type { Actor } from "./actor";
 import { targetFor } from "./compare";
@@ -228,7 +229,7 @@ async function seed(today: string): Promise<void> {
         workspace_id: demo, owner_id: role.lead, slug, name,
         // Every demo Metric says what it is and where it belongs.
         description: `${entry.description} Northwind Goods keeps this every ${period} as part of the ${pack.name} Pack. The figures in this demo are made up.`, unit: entry.unit, unit_position: entry.unit_position,
-        format: entry.format, decimals: entry.decimals, period, submission_rule: formula ? "reject" : entry.submission_rule, polarity: entry.polarity,
+        format: entry.format, decimals: entry.decimals, period, ...storedChoice(formula ? "reject" : entry.submission_rule), polarity: entry.polarity,
         target_min: entry.target_min, target_max: entry.target_max, ...LIMITS[entry.key], sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
         ...(total ? { formula, total_targets: total.targets, inputs_checked: true } : {}),
         calculation_note: "calculation_note" in entry ? entry.calculation_note : null,

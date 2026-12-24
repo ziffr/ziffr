@@ -6,6 +6,7 @@
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
+import { PERIOD_CHOICES } from "./metric-choices";
 import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
 import { cleanAllowedRange } from "./allowed-range";
@@ -36,7 +37,7 @@ import { normalizeMetric } from "./metric-row";
 import { CALCULATION_NOTE_MAX } from "./calculation-note";
 import { getMetrics, getSeriesValues } from "./workspace-data";
 import { peopleFor, visibleToPrograms } from "./access";
-import type { Metric, SourceId } from "./types";
+import type { Metric, PeriodChoice, SourceId } from "./types";
 import { workspaceToday } from "./workspace-clock";
 import { cleanOtherNames } from "./other-names";
 import { teamsOffered } from "./teams-api";
@@ -354,7 +355,7 @@ export type ApiMetricPatch = {
   format?: "number" | "currency" | "percent";
   /** Only while the Metric has no values and no targets or projections by period (the core says so otherwise). */
   period?: "day" | "week" | "month" | "quarter" | "year";
-  submission_rule?: "reject" | "overwrite" | "add" | "keep_both";
+  submission_rule?: PeriodChoice;
   /** Its Sources, all of them: the ones left out are turned off. */
   sources?: string[];
   polarity?: "higher" | "lower" | "target";
@@ -377,7 +378,7 @@ export type ApiMetricPatch = {
 
 const FORMAT_WORDS = ["number", "currency", "percent"];
 const PERIOD_WORDS = ["day", "week", "month", "quarter", "year"];
-const RULE_WORDS = ["reject", "overwrite", "add", "keep_both"];
+const RULE_WORDS = PERIOD_CHOICES;
 const POLARITY_WORDS = ["higher", "lower", "target"];
 
 /** Refuses, before the Metric exists, a Target Range that lies outside the range asked for (the rule of assertTargetRangeInside). */

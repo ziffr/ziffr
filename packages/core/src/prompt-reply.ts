@@ -8,6 +8,7 @@
 // of a note never go into the intake log. Where a value came without a note, the answer may end with the question
 // "anything behind it?" (note-question.ts), which never says why it is asked. A chat window's fields come here too
 // (slack-window.ts) and go the same way.
+import { choiceOf, offerRule } from "./metric-choices";
 import { otherNamesFrom } from "./other-names";
 import { ARCHIVED_REFUSAL } from "./archived-metrics";
 import { ASK_NOTE_DEFAULT, noteQuestion } from "./ask-note";
@@ -210,7 +211,7 @@ function readerFigure(f: Figure, combined: boolean): ReplyFigure {
   const closed = combined && f.closedWhy !== null;
   return {
     name: f.metric?.name ?? "", otherNames: f.otherNames, unit: f.metric?.unit ?? "", period: f.metric?.period ?? "month", promptPeriod: f.prompt?.period_start ?? null,
-    value: closed ? null : (f.held?.value ?? null), rule: f.held?.forAnother ? "reject" : (f.metric?.submission_rule ?? "reject"), locked: f.locked, closed,
+    value: closed ? null : (f.held?.value ?? null), rule: f.held?.forAnother ? "reject" : (f.metric ? offerRule(f.metric) : "reject"), locked: f.locked, closed,
   };
 }
 
@@ -574,7 +575,7 @@ export async function windowFigures(d: PromptDelivery, source: ReplyFrom["source
   const out: WindowFigure[] = [];
   for (const f of (await windowOf(d, source)) ?? []) {
     if (f.closedWhy !== null || !f.prompt || !f.metric) continue;
-    out.push({ position: f.position, promptId: f.prompt.id, label: `${d.combined ? `${f.position}. ` : ""}${await labelOf({ d }, f)}`, rule: f.held ? RULE_LABEL[f.metric.submission_rule] : null });
+    out.push({ position: f.position, promptId: f.prompt.id, label: `${d.combined ? `${f.position}. ` : ""}${await labelOf({ d }, f)}`, rule: f.held ? RULE_LABEL[choiceOf(f.metric)] : null });
   }
   return out;
 }

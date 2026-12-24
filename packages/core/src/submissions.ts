@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { SET_NOT_REPLACEABLE_CODE } from "./feed-state";
 import { getMetrics, heldPeriods } from "./workspace-data";
 import { assertPeriodTaken, periodStartOf } from "./period-taken";
@@ -401,11 +402,11 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const before = data.before === null ? null : Number(data.before);
   // A Filled-in Value the submitter replaces with their own says so: who had entered it (a Guest is told "a colleague").
   const replacedBy = data.replacedFilledIn ? await enteredByWords(workspaceId, submitterId, data.replacedFilledIn, profiles) : null;
-  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink, hideEarlier });
+  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink, hideEarlier, preview });
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
-  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(result.outcome, { value, before, after: Number(data.after), fv, hideEarlier }) });
+  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(result.outcome, { value, before, after: Number(data.after), fv, hideEarlier, figure: FIGURE_WORDS[choiceOf(metric)] }) });
   const closeFilled = async () => {
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
@@ -527,9 +528,10 @@ async function earlierStaysUnsaid(ws: string, metric: Metric, period: string, fi
 
 // What became of the earlier and the new number where the request had its answer already (prompt-ways.ts). A held
 // period's earlier number is not named.
-function secondWords(outcome: string, c: { value: number; before: number | null; after: number; fv: (v: number) => string; hideEarlier?: boolean }): string {
+function secondWords(outcome: string, c: { value: number; before: number | null; after: number; fv: (v: number) => string; hideEarlier?: boolean; figure?: string }): string {
   const before = c.before === null || c.hideEarlier ? null : c.fv(c.before);
   const value = c.fv(c.value);
+  if (outcome === "overwritten" && c.figure) return c.hideEarlier ? `${value} counts towards ${c.figure}.` : `${value} counts towards ${c.figure}, which is now ${c.fv(c.after)}.`;
   if (outcome === "overwritten") return before === null ? `${value} has replaced the earlier number.` : `${value} has replaced the earlier ${before}.`;
   if (outcome === "added") return before === null ? `${value} was added to the earlier number.` : `${value} was added to the earlier ${before}, so the total is now ${c.fv(c.after)}.`;
   if (outcome === "kept_both") return `the earlier number and ${value} are both kept.`;
@@ -537,10 +539,17 @@ function secondWords(outcome: string, c: { value: number; before: number | null;
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */
-function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean }): SubmissionResult {
+function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean; preview?: boolean }): SubmissionResult {
   const { metric, when, value, before, fv } = c;
   // An earlier period taken from a form link has its own words, should it be answered in the meantime (form-link-rules.ts).
   if (c.earlierByLink && before !== null) return answeredMeanwhile(data.outcome, `${fv(value)} recorded for ${metric.name}, ${when}.`);
+  // With Average, Min and Max a later value replaces nothing: it counts with the others. A preview cannot tell the new
+  // figure, and a held period's is not named.
+  const figure = FIGURE_WORDS[choiceOf(metric)];
+  if (figure && data.outcome === "overwritten") {
+    const now = c.preview || (c.hideEarlier && before !== null) ? `It counts towards ${figure}.` : `${figure.charAt(0).toUpperCase()}${figure.slice(1)} is now ${fv(Number(data.after))}.`;
+    return { ok: true, outcome: "overwritten", detail: `${fv(value)} recorded for ${metric.name}, ${when}. ${now}` };
+  }
   // The earlier value of a held period is not named: the outcome stays, the number goes.
   if (c.hideEarlier && before !== null) {
     switch (data.outcome) {

@@ -4,6 +4,7 @@
 // Visibility: everything is made as the asker. A Metric is found by its name in the person's own visible, listable, not
 // archived Metrics, compared in memory, never as a query filter; a Hidden Metric or one the person may not see is
 // "unknown" and nothing is offered from it. "Who has not answered" names people only for Metrics the asker owns.
+import { offerRule } from "./metric-choices";
 import { allSeriesFor, visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
 import { candidatesOf, contextOf } from "./capture";
@@ -44,7 +45,7 @@ export async function visibleFigures(actor: Actor): Promise<{ figures: CaptureFi
   const others = new Map(mine.map((c) => [c.metric.id, c.otherNames]));
   return {
     metrics: own,
-    figures: own.map((m) => ({ id: m.id, name: m.name, otherNames: others.get(m.id) ?? [], unit: m.unit, format: m.format, period: m.period, rule: m.submission_rule })),
+    figures: own.map((m) => ({ id: m.id, name: m.name, otherNames: others.get(m.id) ?? [], unit: m.unit, format: m.format, period: m.period, rule: offerRule(m) })),
   };
 }
 

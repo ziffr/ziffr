@@ -332,6 +332,7 @@ What **Accept** does depends on the Metric's In-period Aggregation:
 | --- | --- |
 | **Sum** | Adds it to the total at that moment, also twice for two late values. Breakdown rows are added per label. The question says "add it to the value?" and shows the Metric Owner what accepting does, such as "Accepting adds it: 1,233 becomes 1,633." |
 | **Keep all values** | Keeps it beside the other values |
+| **Average**, **Min**, **Max** | Counts it with the period's other values |
 | Any other | Replaces the value |
 
 The total is shown to the Metric Owner only, not in the Thread or any message, because the sender may not be allowed to see it. So the sender is never asked to approve or check the new total. Where they are the only Approver, the Metric Owner is asked. If the In-period Aggregation changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
