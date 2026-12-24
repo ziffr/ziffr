@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/keys/**, apps/web/src/app/settings/feeds/**, apps/web/src/app/settings/webhooks/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/usage/**, apps/web/src/app/settings/tags/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/team/**, apps/web/src/app/content/**, apps/web/src/app/connectors/**, apps/web/src/app/try/**, apps/web/src/app/sources/**, apps/web/src/app/audit/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts, apps/web/src/app/inbox/** -->
+<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/keys/**, apps/web/src/app/settings/feeds/**, apps/web/src/app/settings/webhooks/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/usage/**, apps/web/src/app/settings/tags/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/promotions/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/team/**, apps/web/src/app/content/**, apps/web/src/app/connectors/**, apps/web/src/app/try/**, apps/web/src/app/sources/**, apps/web/src/app/audit/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts, apps/web/src/app/inbox/** -->
 <!-- covers: packages/core/src/workspace-*.ts, packages/core/src/tokens.ts, packages/core/src/invitations.ts, packages/core/src/feeds.ts; terms: Workspace, Access Key, Feed, Connection -->
 # Workspace settings
 
@@ -445,6 +445,18 @@ An Owner can delete the Workspace under **Settings**, **Workspace**, **Delete th
 The demo's sidebar has the same user menu at the bottom as any Workspace: **My schedule**, **Profile**, **Your channels**, **Emails** and **Alerts** open from it, so a visitor does not have to find them in the side list. Under **Dashboards** the demo's sidebar shows a few pinned dashboards (where the demo is read-only, pinning is off there, so they stay as they are; where visitors may change it, pins and your main dashboard are kept in your own browser). A change the demo refuses says "The demo can't be changed." with **Try it with a trial of your own** beside it.
 
 In the demo nobody changes these settings, also where visitors may change the rest of it (they would change what every visitor sees): the page shows them without the controls and says "The demo can't be changed." The demo has no Workspace time: its date is the pretend date on the Workflows page. Its year starts in January, it writes numbers as 1,234.5, and it computes Attainment by ratio.
+
+## Promotions
+
+An Owner of two Workspaces in the same Organisation can carry definitions from one into the other: Metrics, Tags, Hierarchies, Workflows, Dashboards, Decks and more. Values are never copied. This is **Promotion**, part of the Business plan of the Workspace you promote into.
+
+1. In the Workspace that has the changes, open **Settings**, then **Promotions**, and choose the Workspace under **Promote into**.
+2. Tick what to bring over. What a part needs is ticked with it. Each part says whether it is **New**, **Changed**, the **Same** or **Changed in both**, and **What differs** shows the old and new value of each field.
+3. Where something was changed only in the other Workspace, it stays unless you tick **Also replace what was changed**. A change that can break numbers needs a tick of its own.
+4. Where both Workspaces have a part of the same name, **Pair** them if they are the same thing. **Unpair** takes that back.
+5. Choose who owns the new parts, then **Apply**. Everything is applied or nothing is. The result says what still needs you there.
+
+**History** on the same page lists earlier Promotions. In the Workspace that received one, **Undo** puts the definitions back. A new Metric that has values by then is archived, not deleted, and anything changed since is left alone. Undo works without the plan.
 
 ## Members and Groups
 
