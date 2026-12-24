@@ -607,7 +607,7 @@ A Starter Kit may carry App Looks: the colours, fonts, corner radius and shadow 
 - Each look has a `key`, a `name` (up to 60 characters) and, under `look`, `light` and `dark`: CSS variables to their values. A file downloaded from the Appearance page is exactly the `look`.
 - Installing adds the looks to the Workspace's saved looks and applies none. Each look can then be applied from the list by an Owner or Admin.
 - A look is checked as an upload is: a value that is not allowed, or colours that are hard to read, leave that look out with the reason, and the rest of the Starter Kit is installed. A Workspace keeps at most 20 saved looks; looks that do not fit are left out and named.
-- An update replaces a look nobody changed. Uninstalling removes the Starter Kit's looks, except the one that is applied.
+- An update replaces a look nobody changed, except the one that is applied. Uninstalling removes the Starter Kit's looks, except the one that is applied.
 
 ## What is refused
 

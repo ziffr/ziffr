@@ -24,7 +24,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { settingsInEffect } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
 import { checkPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
-import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead } from "./packs";
+import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead, type LooksReport } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { privateMailHost } from "./mail-hosts";
@@ -384,11 +384,11 @@ export async function marketplaceReportLinks(actor: Actor): Promise<{ installId:
 
 /** Installs a Pack from the Marketplace (Owners and Admins; Owners for one with Themes): its signature checked, then
  * every check of an upload; texts aimed at assistants only after they were read. Audited as from the Marketplace. */
-export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean }): Promise<number> {
+export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean }, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, origin } = await signedFile(packId, version);
-  return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+  return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
 }
 
 /** A Marketplace Pack the guided set-up starts before it is installed. `mark` tells one file from another. */
@@ -398,7 +398,7 @@ export type MarketplacePackToStart = {
   /** The SHA-256 of the file all of this was read from. */
   mark: string;
   /** Installs that very file, as `installFromMarketplace` does. */
-  install: (confirmed?: { assistantTexts?: boolean }) => Promise<number>;
+  install: (confirmed?: { assistantTexts?: boolean }, report?: LooksReport) => Promise<number>;
 };
 
 /** A Marketplace version's file, fetched now with its signature and every check, for the guided set-up (Owners and
@@ -415,7 +415,7 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
     pack: res.pack,
     preview: { ...preview, report: reportAddress(url, packId, version) },
     mark: createHash("sha256").update(file).digest("hex"),
-    install: (confirmed) => installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }),
+    install: (confirmed, report) => installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report),
   };
 }
 

@@ -8,6 +8,7 @@ import { MAX_APP_LOOKS } from "./app-look-choice";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
+import { assertNotMadeUp } from "./made-up-person";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
@@ -115,6 +116,8 @@ export type UpdateItem = {
   outcome: "add" | "replace" | "offer" | "delete" | "unmark" | "skip" | "none";
   /** An Analysis Recipe (or a template holding one) the plan does not include: an installed copy stays untouched, a new one is not added. */
   leftOut?: true;
+  /** Why a copy stays as it is although the new version differs: the applied App Look (spec 0121). */
+  note?: string;
   /** A Metric entry whose new version suggests an Allowed range (spec 0107): the lowest and highest, either may be null.
    * Only a suggestion kept on the Metric Catalog entry: no Metric is given a range by an update, and nothing applies one
    * while the range is off for people. This plan is for Owners and Admins only (planUpdate). */
@@ -227,6 +230,9 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
     const changedHere = c.currentHash !== c.installedHash;
     if (n.hash === c.installedHash) {
       items.push({ key: n.key, kind: n.kind, name: c.name, change: "same", changedHere, outcome: "none" });
+    } else if (c.applied) {
+      // The applied look dresses the whole Workspace's screens: it keeps its content and `pack_hash`, so a later update can replace it.
+      items.push({ key: n.key, kind: n.kind, name: c.name, change: "changed", changedHere, outcome: "none", note: "Applied: kept as it is" });
     } else if (!changedHere) {
       ops[n.table].replace.push({ ...n.row, id: c.id });
       ops.guard.push(...guardOf(c));
@@ -259,7 +265,8 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
   const looksLeftOut = await looksNotTaken(actor, pack, ops, items);
   const plan: UpdatePlan = { ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
-  return { ok: true as const, plan, ops, pack, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
+  const holdsLooks = Boolean(pack.contents.looks?.length) || copies.some((c) => c.table === "looks");
+  return { ok: true as const, plan, ops, pack, holdsLooks, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
     keptKeys: [...leftOutKeys, ...failing].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
 }
 
@@ -280,6 +287,8 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   const res = await planUpdate(actor, Number(installId), text);
   if (!res.ok) throw new Error(`The Starter Kit cannot be updated: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   if (res.plan.blocked) throw new Forbidden(res.plan.blocked);
+  // A borrowed made-up Admin changes no saved look, by any way (app-look-choice.ts).
+  if (res.holdsLooks) await assertNotMadeUp(actor, "change the Workspace's App Looks");
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.plan.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   // The Audit Log notes that the logo was added, changed or removed, never its bytes.
@@ -325,7 +334,7 @@ async function planUninstall(actor: Actor, installId: number) {
   }
   if (logoThemes.length) plan.logo = { author: install.manifest.author.name, themes: logoThemes.map((t) => t.name) };
   if (copies.some((c) => c.table === "themes") && actor.role !== "owner") plan.blocked = "This Starter Kit holds Themes, and only Owners change Themes: an Owner uninstalls it.";
-  return { plan, del, install, logoThemes };
+  return { plan, del, install, logoThemes, holdsLooks: copies.some((c) => c.table === "looks") };
 }
 
 /** What uninstalling an installed Pack would do (Owners and Admins); nothing is written. */
@@ -337,8 +346,9 @@ export async function readUninstall(actor: Actor, installId: number): Promise<Un
  * audited. Metrics and everything else made from the Pack stay as they are. With `removeLogo`, the kept Themes that still
  * show the Pack's logo, exactly, lose it afterwards; a logo the Workspace chose is never touched (spec 0039). */
 export async function uninstallPack(actor: Actor, installId: number, opts: { removeLogo?: boolean } = {}): Promise<UninstallPlan> {
-  const { plan, del, install, logoThemes } = await planUninstall(actor, Number(installId));
+  const { plan, del, install, logoThemes, holdsLooks } = await planUninstall(actor, Number(installId));
   if (plan.blocked) throw new Forbidden(plan.blocked);
+  if (holdsLooks) await assertNotMadeUp(actor, "change the Workspace's App Looks");
   const { error } = await db().rpc("uninstall_pack_with_looks", { p_workspace: actor.workspaceId, p_install: Number(installId), p_delete: del });
   if (error) throw new Error(error.code === "40001" ? "Something of this Starter Kit changed meanwhile; look at what uninstalling does again." : "The Starter Kit could not be uninstalled; nothing was changed.");
   let logoRemoved = 0;

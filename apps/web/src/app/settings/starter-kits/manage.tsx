@@ -92,7 +92,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
                   <TableRow key={i.key}>
                     <TableCell className="whitespace-normal">{i.name}<span className="block text-xs text-muted-foreground">{KIND[i.kind]}</span></TableCell>
                     <TableCell className="whitespace-normal capitalize">{i.change}</TableCell>
-                    <TableCell className="whitespace-normal">{OUTCOME[i.outcome]}</TableCell>
+                    <TableCell className="whitespace-normal">{i.note ?? OUTCOME[i.outcome]}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

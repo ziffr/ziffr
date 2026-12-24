@@ -87,6 +87,31 @@ describe("App Looks in a Pack", () => {
     ]);
   });
 
+  it("keeps an applied look that nobody changed as it is, so no screen changes unannounced", async () => {
+    const { actor, w } = await setUp();
+    const { id } = await install(actor, kit([HARBOUR]));
+    await applyAppLook(actor, await idOf(actor, "Harbour"));
+    const applied = async () => (await db().from("workspaces").select("app_look").eq("id", w.id).single()).data?.app_look;
+    const before = [(await appLookOffers(actor)).looks, await applied()];
+    const next = kit([{ ...HARBOUR, look: look("#063B46") }], "1.1.0");
+    const plan = await readPackUpdate(actor, id, next);
+    expect(plan.ok && plan.plan.items.map((i) => [i.outcome, i.note])).toEqual([["none", "Applied: kept as it is"]]);
+    await updatePackFile(actor, id, next, yes);
+    expect([(await appLookOffers(actor)).looks, await applied()]).toEqual(before);
+  });
+
+  it("refuses a made-up Admin installing, updating or uninstalling a Pack with looks", async () => {
+    const w = await workspace("Made up", { practice: true }); cleanups.push(w.cleanup);
+    const real = w.actor(await w.person("owner", { id: w.practiceFor! }));
+    const fake = w.actor(await w.madeUp("admin"), "admin");
+    const refused = /made-up person cannot change the Workspace's App Looks/;
+    await expect(install(fake, kit([HARBOUR]))).rejects.toThrow(refused);
+    const { id } = await install(real, kit([HARBOUR]));
+    await expect(updatePackFile(fake, id, kit([HARBOUR, SLATE], "1.1.0"), yes)).rejects.toThrow(refused);
+    await expect(uninstallPack(fake, id)).rejects.toThrow(refused);
+    expect(await names(real)).toEqual(["Harbour"]);
+  });
+
   it("uninstalling removes the Pack's looks, except the applied one and a changed one", async () => {
     const { actor, w } = await setUp();
     await addAppLook(actor, "Ours", look("#222222"));

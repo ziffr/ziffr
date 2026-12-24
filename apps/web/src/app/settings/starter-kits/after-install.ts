@@ -3,6 +3,7 @@
 // something up opens its guided set-up at the first question; any other says what was added and where it is.
 import { useRouter } from "next/navigation";
 import { fromPath, setsUp } from "@/app/use-pack/paths";
+import { keepLooksNotice, noticeLooks, type LooksLeftOut } from "@/components/looks-notice";
 import { useInstalledToast } from "@/components/pack-guide-help";
 import type { PackPreview, PackPreviewItem } from "@ziffr/core/packs";
 
@@ -24,12 +25,18 @@ function addedWords(items: readonly Pick<PackPreviewItem, "kind">[]): string {
 
 /** What to call with the new install once the Preview's button added the Pack. The guided set-up is loaded
  * as a whole page, with nothing of this one left open. */
-export function useAfterInstall(): (installId: number, preview: PackPreview) => void {
+export function useAfterInstall(): (done: { id: number; looksLeftOut: LooksLeftOut }, preview: PackPreview) => void {
   const router = useRouter();
   const installedToast = useInstalledToast();
-  return (installId, preview) => {
-    if (setsUp(preview.items.map((i) => i.kind))) return window.location.assign(fromPath(`/use-pack/${installId}`, "preview"));
-    installedToast(installId, preview.manifest, addedWords(preview.items));
+  return ({ id: installId, looksLeftOut }, preview) => {
+    if (setsUp(preview.items.map((i) => i.kind))) {
+      keepLooksNotice(looksLeftOut);
+      return window.location.assign(fromPath(`/use-pack/${installId}`, "preview"));
+    }
+    // What was left out is not counted as added.
+    const lost = new Set(looksLeftOut.map((l) => l.name));
+    installedToast(installId, preview.manifest, addedWords(preview.items.filter((i) => i.kind !== "look" || !lost.has(i.name))));
+    noticeLooks(looksLeftOut);
     router.refresh();
   };
 }

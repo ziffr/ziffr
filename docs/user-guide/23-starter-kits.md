@@ -516,6 +516,6 @@ A Starter Kit can carry several App Looks. Its preview shows each one with its c
 - A look whose colours are too hard to read is left out, with the reason; the rest of the Starter Kit installs.
 - A Workspace keeps at most 20 saved looks. Looks that do not fit are named in the preview; delete one and take the next version to get them.
 - A name already in use gets a number, such as "Harbour 2".
-- An update replaces the looks you have not changed. Uninstalling removes them, except the applied look and looks you changed or renamed.
+- An update replaces the looks you have not changed, except the applied one, which stays as it is so that nobody's screens change unannounced. Uninstalling removes them, except the applied look and looks you changed or renamed.
 
 To put your own saved looks into a Starter Kit, pick them under **App Looks** when you export or create one.

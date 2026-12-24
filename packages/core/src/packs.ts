@@ -8,6 +8,7 @@
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { refuseInDemo } from "./demo";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -342,14 +343,19 @@ export function looksLeftOut(pack: Pack, full: unknown): { name: string; reason:
 /** Installs an uploaded Pack file (Owners and Admins; Owners for one with Themes; never in the demo), after the person
  * confirmed the file did not come from the Marketplace, and, when it has any, that they read its texts aimed at
  * assistants. Checked again in full here. One database step: the Pack is installed whole or not at all. Audited. */
-export async function installPackFile(actor: Actor, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<number> {
-  return installPack(actor, text, UPLOAD, confirmed);
+export async function installPackFile(actor: Actor, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }, report?: LooksReport): Promise<number> {
+  return installPack(actor, text, UPLOAD, confirmed, report);
 }
+
+/** Told the App Looks an install left out, by name with the reason (none: an empty list). */
+export type LooksReport = (lost: { name: string; reason: string }[]) => void;
 
 /** Installs a Pack's file from `origin`: an unsigned one only after the person confirmed it; texts aimed at assistants
  * only after they were read. Everything else as for an upload. */
-export async function installPack(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<number> {
-  return (await installPackReport(actor, text, origin, confirmed)).id;
+export async function installPack(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }, report?: LooksReport): Promise<number> {
+  const done = await installPackReport(actor, text, origin, confirmed);
+  report?.(done.looksLeftOut);
+  return done.id;
 }
 
 /** `installPack`, and with the id the names of the Analysis Recipes left out because the plan has none (spec 0116: a Starter Kit's
@@ -359,6 +365,8 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   const res = checkPack(typeof text === "string" ? text : "");
   if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   const { pack } = res;
+  // A borrowed made-up Admin adds no saved look, by any way (app-look-choice.ts).
+  if (pack.contents.looks?.length) await assertNotMadeUp(actor, "change the Workspace's App Looks");
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   const blocked = await blockedFor(actor, pack);

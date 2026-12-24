@@ -96,7 +96,7 @@ begin
   for item in select * from jsonb_array_elements(coalesce(p_ops->'looks'->'replace', '[]')) loop
     saved := app_look_free_name(p_workspace, item->>'name', (item->>'id')::uuid);
     update app_looks set name = saved, look = item->'look', pack_hash = item->>'hash', pack_from = item->>'name', pack_as = saved
-     where id = (item->>'id')::uuid and workspace_id = p_workspace and pack_install_id = p_install;
+     where id = (item->>'id')::uuid and workspace_id = p_workspace and pack_install_id = p_install and not applied;
   end loop;
   full_keys := pack_add_looks(p_workspace, p_install, p_ops->'looks'->'insert');
   return jsonb_build_object('full', to_jsonb(full_keys));
