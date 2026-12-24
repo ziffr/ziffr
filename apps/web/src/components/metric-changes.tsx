@@ -38,8 +38,8 @@ type Done = { batch: number | null; next: "undo" | "redo" | null; text: string; 
 
 function report(r: BulkResult, did: "apply" | "undo" | "redo"): Done {
   const verb = did === "apply" ? "changed" : did === "undo" ? "put back" : "changed again";
-  const text = `${many(r.changed)} ${verb}${r.already ? `, ${r.already} already had it` : ""}${r.skipped.length ? `, ${r.skipped.length} skipped` : ""}`;
-  return { batch: r.batch, next: r.batch === null ? null : did === "undo" ? "redo" : did === "apply" ? "undo" : null, text, skipped: r.skipped };
+  const text = `${many(r.changed)} ${verb}${r.already ? `, ${r.already} already had it` : ""}${r.skipped.length ? `, ${r.skipped.length} skipped` : ""}${r.notes?.length ? `, ${r.notes.length} to set again` : ""}`;
+  return { batch: r.batch, next: r.batch === null ? null : did === "undo" ? "redo" : did === "apply" ? "undo" : null, text, skipped: [...r.skipped, ...(r.notes ?? [])] };
 }
 
 /** True where ⌘Z belongs to the text being typed, or to an open dialog. */

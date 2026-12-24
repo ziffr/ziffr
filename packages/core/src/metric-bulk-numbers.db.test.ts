@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { applyChange, previewChange, redoChange, undoChange } from "./metric-bulk";
-import { updateMetricDetails } from "./metrics";
+import { NUMBER_KINDS } from "./metric-bulk-numbers";
+import { CHANGED_SINCE, updateMetricDetails } from "./metrics";
+import { retentionPreview, setRetention } from "./retention-setting";
 import { getMetrics } from "./workspace-data";
 import { workspace } from "./test/db-fixtures";
 
@@ -43,7 +45,7 @@ describe("bulk changes to numbers", () => {
     expect(refused).toMatchObject({ changed: 1 });
     expect(refused.skipped.map((s) => s.id)).toEqual([t.a]);
 
-    const done = await applyChange(t.as, "numbers", [t.a, t.b], { ...input, confirmed: true });
+    const done = await applyChange(t.as, "numbers", [t.a, t.b], { ...input, confirmed: [t.a] });
     expect(done).toMatchObject({ changed: 1, already: 1 });
     await updateMetricDetails(t.as, t.a, { decimals: 3 });
     const undone = await undoChange(t.as, done.batch);
@@ -90,7 +92,8 @@ describe("bulk changes to numbers", () => {
     await t.w.value(t.a, "2020-01-01", 5);
     const setting = { keep_months: 24, then: "delete" };
     const [row] = await previewChange(t.as, "retention", [t.a], { setting });
-    expect(row).toMatchObject({ outcome: "change", ask: true });
+    // Finding 2: everything it removes comes with the row, in counts.
+    expect(row).toMatchObject({ outcome: "change", ask: true, preview: { periods: 1, values: 1 } });
     expect(await pending(t.a)).toBeNull();
     expect((await applyChange(t.as, "retention", [t.a], { setting, shown: { [t.a]: row.shown } })).changed).toBe(0);
     const done = await applyChange(t.as, "retention", [t.a], { setting, shown: { [t.a]: row.shown }, typed: "delete" });
@@ -98,5 +101,64 @@ describe("bulk changes to numbers", () => {
     expect(await pending(t.a)).not.toBeNull();
     expect((await undoChange(t.as, done.batch)).changed).toBe(1);
     expect(await pending(t.a)).toBeNull();
+  });
+
+  it("writes only over the values it compared, and a Metric without a unit is not refused for that", async () => {
+    const t = await team();
+    const before = (await getMetrics(t.w.id)).find((m) => m.id === t.a)!;
+    await db().from("metrics").update({ unit: null }).eq("id", t.b);
+    const done = await applyChange(t.as, "numbers", [t.b], { patch: { unit: "kg" } });
+    expect(done.changed).toBe(1);
+    expect((await undoChange(t.as, done.batch)).changed).toBe(1);
+    expect((await redoChange(t.as, done.batch)).changed).toBe(1);
+
+    // An edit made after the Metric was read is left alone.
+    await updateMetricDetails(t.as, t.a, { decimals: 4 });
+    await expect(NUMBER_KINDS.numbers.apply(t.as, null, before, { patch: { decimals: 1 }, confirmed: [] })).rejects.toThrow(CHANGED_SINCE);
+    expect(Number((await t.row(t.a)).decimals)).toBe(4);
+  });
+
+  it("takes the yes only for the Metrics that were named", async () => {
+    const t = await team();
+    await t.w.value(t.a, "2026-01-01", 5);
+    await t.w.value(t.b, "2026-01-01", 5);
+    const done = await applyChange(t.as, "numbers", [t.a, t.b], { patch: { unit: "kg" }, confirmed: [t.a] });
+    expect(done.changed).toBe(1);
+    expect(done.skipped.map((s) => s.id)).toEqual([t.b]);
+  });
+
+  it("tells each person once about the Retentions of a batch", async () => {
+    const t = await team();
+    const setting = { keep_months: 24, then: "delete" };
+    const rows = await previewChange(t.as, "retention", [t.a, t.b], { setting });
+    const shown = Object.fromEntries(rows.map((r) => [r.id, r.shown]));
+    expect((await applyChange(t.as, "retention", [t.a, t.b], { setting, shown, typed: "delete" })).changed).toBe(2);
+    const { data } = await db().from("deliveries").select("recipient_id").eq("workspace_id", t.w.id).eq("kind", "notice");
+    expect(data).toHaveLength(1);
+  });
+
+  it("says that a waiting Retention it replaced has to be set again", async () => {
+    const t = await team();
+    const first = { keep_months: 36, then: "delete" };
+    const name = String((await getMetrics(t.w.id)).find((m) => m.id === t.a)!.name);
+    await setRetention(t.as, t.a, first, (await retentionPreview(t.as, t.a, first)).fingerprint, name);
+    const setting = { keep_months: 24, then: "delete" };
+    const [row] = await previewChange(t.as, "retention", [t.a], { setting });
+    const done = await applyChange(t.as, "retention", [t.a], { setting, shown: { [t.a]: row.shown }, typed: "delete" });
+    const undone = await undoChange(t.as, done.batch);
+    expect(undone.changed).toBe(1);
+    expect(undone.notes?.map((n) => n.id)).toEqual([t.a]);
+  });
+
+  it("does not cancel a confirmation made after the batch", async () => {
+    const t = await team();
+    const setting = { keep_months: 24, then: "delete" };
+    const [row] = await previewChange(t.as, "retention", [t.a], { setting });
+    const done = await applyChange(t.as, "retention", [t.a], { setting, shown: { [t.a]: row.shown }, typed: "delete" });
+    const name = String((await getMetrics(t.w.id)).find((m) => m.id === t.a)!.name);
+    // The same setting confirmed again is a new confirmation with its own id.
+    await setRetention(t.as, t.a, setting, row.shown, name);
+    expect((await undoChange(t.as, done.batch)).changed).toBe(0);
+    expect(await pending(t.a)).not.toBeNull();
   });
 });

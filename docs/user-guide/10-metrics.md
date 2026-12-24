@@ -61,14 +61,14 @@ Tick the Metrics and press **Change…** in the bar. Guests and the demo have no
 - **Period…** sets how often they have a value (owner or Editor). A Metric with values, or with targets or planned values by period, keeps its Period.
 - **Unit and format…** (also decimals, which way is good and Aggregation), **Target…** and **Allowed range…** change only the fields you set; where the Metrics differ, a field left alone stays as each has it (owner or Editor; the Allowed range only the owner). Changing the unit, format or which way is good for Metrics with values asks for one yes.
 - **Hide or show…** does what "Hide from lists" does on the Metric's page.
-- **Retention…** sets how long values are kept. Removing values asks for one yes (for deleting, type `delete`), starts after 7 days and can be undone only until then: condensed or deleted values never come back.
+- **Retention…** sets how long values are kept. Removing values asks for one yes (for deleting, type `delete`), starts after 7 days and can be undone only until then: condensed or deleted values never come back. The sheet lists for each Metric everything that goes, with **Download these values** for a delete, and you and each Metric Owner get one notice for all of them.
 - **Archive…** is for Owners, Admins and the Metric's owner. Under **Archived** there is only **Restore…**.
 
 A field you leave as it is stays as it is on each Metric; **Mixed** means they differ now. No message is sent for each Metric.
 
 **What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
 
-Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving, restoring, hiding, Retention and Allowed range changes. Undo cannot put a stricter Retention back without your yes: set it again.
+Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving, restoring, hiding, Retention and Allowed range changes. Undo cannot put a stricter Retention back without your yes: set it again. The same holds for a Retention that was still waiting and that your change replaced: the message names those Metrics.
 
 ### Use in a spreadsheet
 

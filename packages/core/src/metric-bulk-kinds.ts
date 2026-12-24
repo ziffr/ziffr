@@ -8,6 +8,7 @@ import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, R
 import { db } from "./db";
 import { NUMBER_KINDS } from "./metric-bulk-numbers";
 import { PROCESS_KINDS } from "./metric-bulk-process";
+import type { RetentionPreview } from "./retention-setting";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
 import { tagSight } from "./tag-sight";
 import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./tags";
@@ -18,6 +19,7 @@ export type ChangePlan = ({ outcome: "change" } | { outcome: "already" } | { out
   /** This Metric needs the one yes before it changes. */ ask?: boolean;
   /** A line of what would happen to it. */ note?: string;
   /** The fingerprint of what the person was shown, sent back with Apply. */ shown?: string;
+  /** For a Retention: everything it would remove, in counts. */ preview?: RetentionPreview;
 };
 
 /**
@@ -34,10 +36,12 @@ export type ChangeKind<Input, Context, Record> = {
   apply(actor: Actor, context: Context, metric: Metric, input: Input): Promise<Record | null>;
   /** After `apply` failed unexpectedly: what it changed all the same, from the Metric read again (`now`); null for nothing. */
   found(actor: Actor, context: Context, before: Metric, now: Metric, input: Input): Promise<Record | null>;
-  /** False when the Metric changed since, and was therefore left alone. */
-  undo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<boolean>;
+  /** False when the Metric changed since, and was therefore left alone; a note when it was put back but something is left to do. */
+  undo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<boolean | { note: string }>;
   /** Null when the Metric changed since; otherwise the record of what was done again. */
   redo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<Record | null>;
+  /** After Apply, once for all the Metrics it changed: what is told once instead of per Metric. */
+  finish?(actor: Actor, ids: number[]): Promise<void>;
   /** What the sheet shows of the chosen Metrics before anything is picked; only what the actor sees. */
   describe?(actor: Actor, context: Context, metrics: Metric[]): unknown;
 };

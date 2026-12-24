@@ -381,20 +381,20 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
  * what it would do has changed since, it is refused: "The numbers changed; look again."), and for a delete `typed`, the
  * Metric's name; the Retention then waits 7 days to be cancelled in. Making it longer, softer, or turning it off takes
  * effect at once. For the Metric's owner, an Owner or an Admin; never from a program. */
-export async function setRetention(actor: Actor, metricId: number, rawSetting: unknown, shown?: unknown, typed?: unknown): Promise<{ starts_on: string | null }> {
+export async function setRetention(actor: Actor, metricId: number, rawSetting: unknown, shown?: unknown, typed?: unknown, how: { /** The caller tells people once for many Metrics (announceRetentions). */ quiet?: boolean } = {}): Promise<{ starts_on: string | null; /** Names this confirmation, for cancelRetention. */ pending_id?: string }> {
   const m = await settableMetric(actor, Number(metricId));
   const setting = parsed(rawSetting);
   const [ys, today, ctx] = await Promise.all([yearStartOf(actor.workspaceId), workspaceToday(actor.workspaceId), context(actor)]);
-  const r = await store(actor, m, setting, { shown: typeof shown === "string" ? shown : null, typed }, { today, ys, ctx });
-  return { starts_on: r.pending?.starts_on ?? null };
+  const r = await store(actor, m, setting, { shown: typeof shown === "string" ? shown : null, typed }, { today, ys, ctx }, { quiet: how.quiet });
+  return { starts_on: r.pending?.starts_on ?? null, ...(r.pending ? { pending_id: r.pending.id } : {}) };
 }
 
 /** Cancels a confirmed Retention that has not started: nothing was condensed or deleted. Anyone who may set it may
  * cancel it, until its first day. */
-export async function cancelRetention(actor: Actor, metricId: number): Promise<{ cancelled: boolean }> {
+export async function cancelRetention(actor: Actor, metricId: number, /** Cancel only this confirmation. */ only?: string): Promise<{ cancelled: boolean }> {
   const m = await settableMetric(actor, Number(metricId));
   const waiting = storedPending(m.retention_pending);
-  if (!waiting) return { cancelled: false };
+  if (!waiting || (only !== undefined && waiting.id !== only)) return { cancelled: false };
   if (started(waiting, await workspaceToday(actor.workspaceId), new Date())) throw new Error(`It started on ${dayWords(waiting.starts_on)} and can no longer be cancelled. Turn it off instead; what it has done stays done.`);
   // Only the confirmation that was read: a newer one confirmed in between is not cancelled by this.
   const { data, error } = await db().from("metrics").update({ retention_pending: null }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("retention_pending->>id", waiting.id).select("id");
@@ -446,15 +446,32 @@ export async function applyRetentionToExisting(actor: Actor, rawSetting: unknown
       changed++;
     }
   }
-  // One notice for each owner, and one for the person who applied it, naming what they own (or see).
-  const metrics = done.map((d) => d.row);
-  const by = new Map<string, typeof metrics>();
-  for (const m of metrics) by.set(m.owner_id, [...(by.get(m.owner_id) ?? []), m]);
-  const starts = done[0]?.pending.starts_on;
-  for (const [owner, own] of [...by, [actor.personId, metrics] as const]) {
-    await tell(actor.workspaceId, own, [owner], "Retention set for your Metrics", (seen) => `A Retention was set: ${retentionWords(all.setting)}. It starts on ${dayWords(starts!)}, for ${seen.slice(0, 10).map((s) => s.name).join(", ")}${seen.length > 10 ? ` and ${seen.length - 10} more` : ""}. Until then each can be cancelled on its Metric page; nothing is condensed or deleted before.`);
-  }
+  await tellOnceEach(actor, all.setting, done);
   return { applied: done.length, changed };
+}
+
+/** One notice for each owner, naming their Metrics, and one for the person who set them: nobody gets two. */
+async function tellOnceEach(actor: Actor, setting: Retention, done: { row: Row; pending: PendingRetention }[]): Promise<void> {
+  if (!done.length) return;
+  const by = new Map<string, Row[]>();
+  for (const { row } of done) by.set(row.owner_id, [...(by.get(row.owner_id) ?? []), row]);
+  by.set(actor.personId, done.map((d) => d.row));
+  const starts = done[0].pending.starts_on;
+  for (const [recipient, own] of by) {
+    await tell(actor.workspaceId, own, [recipient], "Retention set for your Metrics", (seen) => `A Retention was set: ${retentionWords(setting)}. It starts on ${dayWords(starts)}, for ${seen.slice(0, 10).map((s) => s.name).join(", ")}${seen.length > 10 ? ` and ${seen.length - 10} more` : ""}. Until then each can be cancelled on its Metric page; nothing is condensed or deleted before.`);
+  }
+}
+
+/** Tells owners and the actor, once each, about the Retentions the actor confirmed quietly on these Metrics (a bulk change). */
+export async function announceRetentions(actor: Actor, metricIds: number[]): Promise<void> {
+  const { data, error } = await db().from("metrics").select(COLUMNS).eq("workspace_id", actor.workspaceId).in("id", metricIds).not("retention_pending", "is", null);
+  if (error) throw new Error("The Metrics could not be read.");
+  const rows = (await openRows("metrics", actor.workspaceId, data as Record<string, unknown>[] | null)) as unknown as Row[];
+  const done = rows.flatMap((row) => {
+    const pending = storedPending(row.retention_pending);
+    return pending && pending.set_by === actor.personId ? [{ row, pending }] : [];
+  });
+  if (done.length) await tellOnceEach(actor, done[0].pending.retention, done);
 }
 
 /** The Retention a Metric made now would start with: the Workspace default when it fits the Metric, waiting 7 days like

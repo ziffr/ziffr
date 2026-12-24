@@ -6,10 +6,10 @@ import { db } from "./db";
 import { HideRefused, setMetricHidden } from "./hidden-metrics";
 import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
 import { AGGREGATIONS, FORMATS, POLARITIES } from "./metric-choices";
-import { updateMetricDetails, type MetricDetails } from "./metrics";
+import { CHANGED_SINCE, updateMetricDetails, type MetricDetails } from "./metrics";
 import { DELETE_WORD, needsConfirmation, retentionWords, storedPending, storedRetention } from "./retention-words";
 import { parseRetention, type Retention } from "./retention-rules";
-import { cancelRetention, retentionFor, retentionPreview, setRetention } from "./retention-setting";
+import { announceRetentions, cancelRetention, retentionFor, retentionPreview, setRetention } from "./retention-setting";
 import type { Metric } from "./types";
 import { UNIT_POSITIONS } from "./units";
 import { workspaceNumberStyle } from "./workspace-settings";
@@ -24,8 +24,8 @@ function refusal(e: unknown): ChangePlan {
 
 type Field = "unit" | "unitPosition" | "format" | "decimals" | "polarity" | "aggregation" | "targetMin" | "targetMax" | "allowedMin" | "allowedMax";
 type Values = Partial<Record<Field, string | number | null>>;
-/** `confirmed` is the one yes for a unit, format or direction change on Metrics with values. */
-type DetailsInput = { patch: Values; confirmed: boolean };
+/** `confirmed` holds the ids the person was named and said yes for: a unit, format or direction change on Metrics with values. */
+type DetailsInput = { patch: Values; confirmed: number[] };
 type DetailsRecord = { before: Values; after: Values };
 
 const COLUMN: Record<Field, keyof Metric> = { unit: "unit", unitPosition: "unit_position", format: "format", decimals: "decimals", polarity: "polarity", aggregation: "aggregation", targetMin: "target_min", targetMax: "target_max", allowedMin: "allowed_min", allowedMax: "allowed_max" };
@@ -56,7 +56,19 @@ async function hasValues(actor: Actor, metricId: number): Promise<boolean> {
   return Boolean(count);
 }
 
-const write = (actor: Actor, metricId: number, values: Values, dryRun = false) => updateMetricDetails(actor, metricId, values as MetricDetails, { dryRun });
+/** Writes through the Metric page operation; with `from`, only while the Metric still holds those values. */
+const write = (actor: Actor, metricId: number, values: Values, opts: { dryRun?: boolean; from?: Values } = {}) => updateMetricDetails(actor, metricId, values as MetricDetails, opts as { dryRun?: boolean; from?: MetricDetails });
+
+/** False when the Metric no longer holds `from`, so it is left alone. */
+async function writeIfStill(actor: Actor, metricId: number, from: Values, to: Values): Promise<boolean> {
+  try {
+    await write(actor, metricId, to, { from });
+    return true;
+  } catch (e) {
+    if (e instanceof Refused && e.message === CHANGED_SINCE) return false;
+    throw e;
+  }
+}
 
 /** One kind that writes some of the Metric's details; only the fields that were set are touched, so "Mixed" ones stay. */
 function details(fields: readonly Field[]): ChangeKind<DetailsInput, null, DetailsRecord> {
@@ -68,7 +80,8 @@ function details(fields: readonly Field[]): ChangeKind<DetailsInput, null, Detai
       const patch: Values = {};
       for (const f of fields) if (sent[f] !== undefined) patch[f] = cleanValue(f, sent[f]);
       if (!Object.keys(patch).length) throw new Refused("Say what to change.");
-      return { patch, confirmed: i.confirmed === true };
+      const confirmed = Array.isArray(i.confirmed) ? i.confirmed.slice(0, 200).filter((x): x is number => Number.isSafeInteger(x)) : [];
+      return { patch, confirmed };
     },
     load: async () => null,
     // What the fields start with: the value all of them share, or "mixed"; only Metrics the actor sees come here.
@@ -79,31 +92,26 @@ function details(fields: readonly Field[]): ChangeKind<DetailsInput, null, Detai
     async plan(actor, _c, m, { patch }) {
       const changed = differing(m, patch);
       if (!changed.length) return { outcome: "already" };
-      try { await write(actor, m.id, patch, true); } catch (e) { return refusal(e); }
+      try { await write(actor, m.id, patch, { dryRun: true }); } catch (e) { return refusal(e); }
       const ask = changed.some((f) => NEEDS_YES.includes(f)) && (await hasValues(actor, m.id));
       return ask ? { outcome: "change", ask } : { outcome: "change" };
     },
     async apply(actor, _c, m, { patch, confirmed }) {
       const changed = differing(m, patch);
       if (!changed.length) return null;
-      if (!confirmed && changed.some((f) => NEEDS_YES.includes(f)) && (await hasValues(actor, m.id))) throw new Refused("It has values, so changing its unit or direction needs your yes.");
-      await write(actor, m.id, patch);
-      return { before: pickValues(m, changed), after: Object.fromEntries(changed.map((f) => [f, patch[f]!])) };
+      if (!confirmed.includes(m.id) && changed.some((f) => NEEDS_YES.includes(f)) && (await hasValues(actor, m.id))) throw new Refused("It has values, so changing its unit or direction needs your yes.");
+      // Only the changed fields, and only while they hold what was compared: an edit made meanwhile is not overwritten.
+      const before = pickValues(m, changed);
+      const after: Values = Object.fromEntries(changed.map((f) => [f, patch[f]!]));
+      await write(actor, m.id, after, { from: before });
+      return { before, after };
     },
     async found(_actor, _c, before, now, { patch }) {
       const changed = differing(before, patch).filter((f) => current(now, f) === patch[f]);
       return changed.length ? { before: pickValues(before, changed), after: pickValues(now, changed) } : null;
     },
-    async undo(actor, _c, m, record) {
-      if (differing(m, record.after).length) return false;
-      await write(actor, m.id, record.before);
-      return true;
-    },
-    async redo(actor, _c, m, record) {
-      if (differing(m, record.before).length) return null;
-      await write(actor, m.id, record.after);
-      return record;
-    },
+    undo: (actor, _c, m, record) => writeIfStill(actor, m.id, record.after, record.before),
+    redo: async (actor, _c, m, record) => ((await writeIfStill(actor, m.id, record.before, record.after)) ? record : null),
   };
 }
 
@@ -146,7 +154,9 @@ const lists: ChangeKind<ListsRecord, null, ListsRecord> = {
 /** `shown` (per Metric id) and `typed` come with Apply only: what the person was shown and, for a delete, the word typed. */
 type RetentionInput = { setting: Retention | null; shown: Record<string, string>; typed: string };
 type State = { retention: Retention | null; pending: { retention: Retention | null; starts_on: string } | null };
-type RetentionRecord = { before: State; setting: Retention | null; startsOn: string | null };
+/** `pendingId` is the confirmation this batch made: Undo cancels that one and no newer one. */
+type RetentionRecord = { before: State; setting: Retention | null; startsOn: string | null; pendingId: string | null };
+const LOST_WAITING = "The Retention that was waiting before this change is not put back. Set it again on the Metric's page.";
 
 const same = (a: Retention | null, b: Retention | null) => JSON.stringify(a && [a.keep_months, a.then, "into" in a ? a.into : null]) === JSON.stringify(b && [b.keep_months, b.then, "into" in b ? b.into : null]);
 const stateOf = async (actor: Actor, id: number): Promise<State & { canSet: boolean }> => {
@@ -178,7 +188,10 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
       if (p.problem) return { outcome: "cannot", reason: p.problem };
       if (!needsConfirmation(now.retention, setting)) return { outcome: "change", note: `${retentionWords(setting)}.${waiting}` };
       const what = setting.then === "delete" ? `${p.values} values in ${p.periods} periods are deleted` : `${p.values} values in ${p.periods} periods become ${p.condensedValues} condensed values`;
-      return { outcome: "change", ask: true, shown: p.fingerprint, note: `${p.periods ? `${what}, after 7 days.` : "Nothing is old enough yet. Starts after 7 days."}${waiting}` };
+      const gone = [p.periods, p.forecasts, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].some((x) => x > 0);
+      const says = p.periods ? `${what}, after 7 days.` : gone ? "Older records are removed, after 7 days." : "Nothing is old enough yet. Starts after 7 days.";
+      // The counts go to the browser as the Metric page's preview does: the core gave them to someone who may set it.
+      return { outcome: "change", ask: true, shown: p.fingerprint, preview: p, note: `${says}${waiting}` };
     } catch (e) { return refusal(e); }
   },
   /** Changes it through the Metric page operation. */
@@ -187,28 +200,35 @@ const retention: ChangeKind<RetentionInput, null, RetentionRecord> = {
     if (already(now, setting)) return null;
     if (setting?.then === "delete" && needsConfirmation(now.retention, setting) && typed !== DELETE_WORD) throw new Refused(`Type "${DELETE_WORD}" to confirm deleting.`);
     // The operation asks for the Metric's name before a delete; the one word typed for all of them stands for it.
-    const { starts_on } = await setRetention(actor, m.id, setting, shown[String(m.id)] ?? null, typed === DELETE_WORD ? m.name : null);
-    return { before: { retention: now.retention, pending: now.pending }, setting, startsOn: starts_on };
+    // Quietly: `finish` tells each person once for the whole batch.
+    const { starts_on, pending_id } = await setRetention(actor, m.id, setting, shown[String(m.id)] ?? null, typed === DELETE_WORD ? m.name : null, { quiet: true });
+    return { before: { retention: now.retention, pending: now.pending }, setting, startsOn: starts_on, pendingId: pending_id ?? null };
   },
+  /** One notice per recipient for every Retention now waiting from this batch. */
+  finish: (actor, ids) => announceRetentions(actor, ids),
   /** What a failed step changed all the same. */
   async found(actor, _c, before, _now, { setting }) {
     const now = await stateOf(actor, before.id);
     if (!already(now, setting)) return null;
     const had = { retention: storedRetention((before as { retention?: unknown }).retention), pending: storedPending((before as { retention_pending?: unknown }).retention_pending) };
-    return { before: had, setting, startsOn: now.pending?.starts_on ?? null };
+    // The Metric as read for the sheet does not carry the confirmation's id.
+    const { data } = await db().from("metrics").select("retention_pending").eq("workspace_id", actor.workspaceId).eq("id", before.id).maybeSingle();
+    const pendingId = storedPending((data as { retention_pending?: unknown } | null)?.retention_pending)?.id ?? null;
+    return { before: had, setting, startsOn: now.pending?.starts_on ?? null, pendingId };
   },
   /** Puts it back if unchanged since. */
   async undo(actor, _c, m, record) {
     const now = await stateOf(actor, m.id);
     if (record.startsOn) {
       // Still waiting: cancelling it leaves everything as it was. Once it has started, values are gone for good.
-      if (!now.pending || now.pending.starts_on !== record.startsOn || !same(now.pending.retention, record.setting)) return false;
-      return (await cancelRetention(actor, m.id)).cancelled;
+      if (!now.pending || !record.pendingId || !same(now.pending.retention, record.setting)) return false;
+      if (!(await cancelRetention(actor, m.id, record.pendingId)).cancelled) return false;
+      return record.before.pending ? { note: LOST_WAITING } : true;
     }
     if (now.pending || !same(now.retention, record.setting)) return false;
     if (needsConfirmation(now.retention, record.before.retention)) throw new Refused("Putting back the stricter Retention needs your yes again. Set it here or on the Metric's page.");
     await setRetention(actor, m.id, record.before.retention);
-    return true;
+    return record.before.pending ? { note: LOST_WAITING } : true;
   },
   /** Does it again if unchanged since. */
   async redo(actor, _c, m, record) {

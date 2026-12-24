@@ -3,6 +3,7 @@
 // range, Retention, Hide from lists; spec 0138), and the one yes some of them need. A field left alone is not sent, so
 // what differs between the Metrics stays as it is. The core checks every Metric again.
 import { useEffect, useId, useState } from "react";
+import { RetentionCounts } from "@/components/retention-form";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -181,7 +182,7 @@ export function yesFor(input: unknown, rows: BulkPreviewRow[] | null, yes: { tic
   const deletes = setting?.then === "delete";
   return {
     ready: deletes ? yes.typed.trim() === DELETE_WORD : yes.ticked,
-    extra: setting ? { shown: Object.fromEntries(asked.map((r) => [r.id, r.shown])), typed: deletes ? yes.typed.trim() : "" } : { confirmed: true },
+    extra: setting ? { shown: Object.fromEntries(asked.map((r) => [r.id, r.shown])), typed: deletes ? yes.typed.trim() : "" } : { confirmed: asked.map((r) => r.id) },
   };
 }
 
@@ -193,7 +194,17 @@ export function AskOnce({ input, rows, yes, onYes }: { input: unknown; rows: Bul
   return (
     <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-destructive p-3">
       <p className="font-medium">{setting ? "This removes older values from:" : "These have values, and this changes what they say:"}</p>
-      <ul className="list-disc pl-5 [overflow-wrap:anywhere]">{asked.map((r) => <li key={r.id}>{r.name}</li>)}</ul>
+      <ul className="list-disc pl-5 [overflow-wrap:anywhere]">
+        {asked.map((r) => (
+          <li key={r.id}>
+            {r.name}
+            {r.preview && <RetentionCounts p={r.preview} />}
+            {r.preview && r.preview.setting.then === "delete" && (
+              <p><a className="inline-flex min-h-11 items-center underline sm:min-h-8" href={`/retention-values?metric=${r.id}&keep=${encodeURIComponent(String(r.preview.setting.keep_months))}&then=delete`} download>Download these values</a></p>
+            )}
+          </li>
+        ))}
+      </ul>
       {setting && <p className="text-muted-foreground">It starts after 7 days, and until then Undo cancels it. Once values have been condensed or deleted, Undo cannot bring them back.</p>}
       {setting?.then === "delete" ? <Text label={`Type ${DELETE_WORD} to confirm`} value={yes.typed} maxLength={20} onChange={(typed) => onYes({ ...yes, typed })} />
         : <Check label="Yes, change them" checked={yes.ticked} onChange={(ticked) => onYes({ ...yes, ticked })} />}
