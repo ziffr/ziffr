@@ -23,7 +23,7 @@ export function pageViewSetting(env: Record<string, string | undefined>, siteUrl
 }
 
 /** The first parts of the addresses that carry a secret or a personal token, or lead straight to one. Never counted. */
-export const UNCOUNTED = ["/v", "/invite", "/submit", "/schedule/submit", "/print-pass", "/cal", "/r", "/act", "/send", "/api", "/auth", "/oauth", "/showcase"];
+const UNCOUNTED = ["/v", "/invite", "/submit", "/schedule/submit", "/print-pass", "/cal", "/r", "/act", "/send", "/api", "/auth", "/oauth", "/showcase"];
 
 /** Whether this path is one the Page View Script is never loaded on and never told about. */
 export function uncounted(pathname: string): boolean {
