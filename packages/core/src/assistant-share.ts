@@ -85,7 +85,8 @@ async function recipientOf(actor: Actor, row: StoredProposal) {
 /** The person's Actor when only their id is known (the undo of a confirm), or null once they left the Workspace. */
 async function personActor(by: { personId: string; workspaceId: string | null }): Promise<Actor | null> {
   if (!by.workspaceId) return null;
-  const { data } = await db().from("memberships").select("role").eq("workspace_id", by.workspaceId).eq("user_id", by.personId).maybeSingle();
+  const { data, error } = await db().from("memberships").select("role").eq("workspace_id", by.workspaceId).eq("user_id", by.personId).maybeSingle();
+  if (error) throw new Error("The membership could not be read.");
   return data ? { personId: by.personId, workspaceId: by.workspaceId, role: data.role as Actor["role"], viaKey: true } : null;
 }
 
@@ -226,5 +227,12 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
 /** A stopped proposal takes the waiting Share Proposal with it, so that nobody confirms it later by mistake. */
 async function dropProposal(by: { personId: string; workspaceId: string | null }, args: ShareConfirmArgs): Promise<void> {
   const person = await personActor(by);
-  if (person) await declineShareProposal({ ...person, viaKey: undefined }, args.proposal).catch(() => {});
+  if (!person) return;
+  try {
+    await declineShareProposal({ ...person, viaKey: undefined }, args.proposal);
+  } catch (e) {
+    // Only a proposal read as decided, run out or gone has nothing left waiting.
+    const { data, error } = await db().from("share_proposals").select("status, expires_at").eq("id", args.proposal).eq("proposer_id", by.personId).eq("workspace_id", person.workspaceId).maybeSingle();
+    if (error || (data?.status === "open" && Date.parse(data.expires_at as string) > Date.now())) throw e;
+  }
 }

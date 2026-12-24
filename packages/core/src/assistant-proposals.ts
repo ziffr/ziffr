@@ -7,7 +7,7 @@ import { creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { actorOfKey, KEY_ROW } from "./access-keys";
 import { audit, auditedAsActor } from "./audit-log";
 import { db } from "./db";
-import { undoCancelled } from "./assistant-held";
+import { dropLeft, stopAndDrop, undoCancelled } from "./assistant-held";
 import { sendActionNotice } from "./assistant-notices";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { sendingLimit } from "./sending-limit";
@@ -280,6 +280,8 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     const refusal = ran ? (words ? `${words} ${WORDS.unsure}` : WORDS.unsure) : (words ?? WORDS.failed);
     await finish("failed", { refusal, ran, w: note?.what } satisfies Kept);
     await record("assistant_proposal.failed", { outcome: ran ? "unknown" : "refused" });
+    // Stopped meanwhile: what it left waiting goes too.
+    if ((await cancelRequested(row.id).catch(() => false)) && !(await dropLeft({ ...row, person_id: now.actor.personId }, handlers))) throw new Error("Not everything could be taken back. Try again.");
     if (!ran) throw e;
     const unsure = refuse("unsure", refusal);
     unsure.cause = e;
@@ -300,7 +302,7 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     }
     // What waits to leave does not leave unless its person could be told (or if they stopped it before it was held).
     if (held && (!told || (await cancelRequested(row.id).catch(() => true)))) {
-      await db().rpc("assistant_proposal_stop", { p_id: row.id });
+      await stopAndDrop({ ...row, person_id: now.actor.personId }, handlers);
       return { kind: row.kind, state: "stopped", result: null, repeated: false };
     }
   }
