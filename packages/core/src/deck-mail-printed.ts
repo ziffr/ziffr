@@ -24,15 +24,14 @@ function newest(m: Metric, data: CanvasData): string[] {
   return all.includes(before) ? [before, last] : [last];
 }
 
-/** The periods of the Metric that a chart led by `lead` draws: the lead's periods, not the Metric's own newest ones. */
-function drawnOver(lead: Metric, m: Metric, slide: SlideSource, data: CanvasData): string[] {
-  const has = new Set(known(m, data));
-  return historyOf(lead, data, periodCount(slide)).periods.filter((p) => has.has(p));
-}
+/** The whole window a chart of the Metric draws, periods without a value included: a target or projection stands there. */
+const windowOf = (m: Metric, slide: SlideSource, data: CanvasData) => historyOf(m, data, periodCount(slide)).periods;
 
-/** The periods a headline Ziffr words may speak of: where the newest period still runs, it says the change between the two
- * before. None under a person's own headline. */
-const told = (slide: SlideSource, m: Metric, data: CanvasData) => (slide.headline ? [] : known(m, data).slice(-3));
+/** The periods of that window that have a value. */
+function valuesDrawn(m: Metric, slide: SlideSource, data: CanvasData): string[] {
+  const has = new Set(known(m, data));
+  return windowOf(m, slide, data).filter((p) => has.has(p));
+}
 
 /** Whether the form draws the rows of a Breakdown, whose period need not be the newest with a value. */
 const ofParts = (slide: SlideSource) => slide.options.form === "ranked" || slide.options.form === "shares";
@@ -57,8 +56,8 @@ export function shows(slide: SlideSource, data: CanvasData): Shows {
   switch (slide.type) {
     case "summary":
       // Four at least; a dense design shows more, which is not counted on.
-      for (const m of metrics.slice(0, 4)) add(m, newest(m, data));
-      if (!ofParts(slide)) add(first, drawnOver(first, first, slide, data));
+      for (const m of metrics.slice(0, 4)) add(m, newest(m, data).slice(-1));
+      if (!ofParts(slide)) add(first, valuesDrawn(first, slide, data));
       break;
     case "table":
       // Cards beside the rows are not counted on.
@@ -70,8 +69,8 @@ export function shows(slide: SlideSource, data: CanvasData): Shows {
       const roles = chartRoles(slide, metrics);
       // A chart of a Breakdown prints its rows, not the Metric's own values.
       if (roles.why || ofParts(slide)) break;
-      for (const m of roles.charted) add(m, drawnOver(m, m, slide, data));
-      for (const m of [roles.part, roles.reference]) if (m) add(m, drawnOver(roles.charted[0]!, m, slide, data));
+      // A part or a reference is read off the chart only roughly: nothing is claimed for it.
+      for (const m of roles.charted) add(m, valuesDrawn(m, slide, data));
       break;
     }
   }
@@ -101,8 +100,9 @@ export function mayPrint(slide: SlideSource, m: Metric, data: CanvasData): strin
     case "chart": {
       if (ofParts(slide)) return every();
       const lead = data.metrics.find((x) => x.id === slide.metrics[0]);
-      const overLead = slide.type === "chart" && lead ? drawnOver(lead, m, slide, data) : [];
-      return some([...drawnOver(m, m, slide, data), ...overLead, ...newest(m, data), ...told(slide, m, data)]);
+      const overLead = slide.type === "chart" && lead ? windowOf(lead, slide, data) : [];
+      // A headline Ziffr words may speak of a running period or a long streak: every period then.
+      return some([...windowOf(m, slide, data), ...overLead, ...newest(m, data), ...(slide.headline ? [] : every())]);
     }
     default:
       return every();

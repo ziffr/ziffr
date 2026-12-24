@@ -18,20 +18,26 @@ import type { CanvasData, Metric } from "./types";
 import { getMetrics } from "./workspace-data";
 
 /** The Workspace members this address belongs to, as written or as its mailbox (the key Deck Mails count by): none for
- * an outsider, one invited who has not joined included. */
-async function membersWith(ws: string, email: string): Promise<string[]> {
+ * an outsider, one invited who has not joined included. `exact`: one of them has the address as written. */
+async function membersWith(ws: string, email: string): Promise<{ ids: string[]; exact: boolean }> {
   const fail = () => new Error("Who the recipient is could not be read. Try again in a moment.");
   const key = mailboxKey(email);
   const joined = await db().from("memberships").select("user_id").eq("workspace_id", ws);
   if (joined.error) throw fail();
   const ids = joined.data.map((m) => m.user_id);
   const found: string[] = [];
+  let exact = false;
   for (let at = 0; at < ids.length; at += 100) {
     const known = await db().from("profiles").select("id, email").in("id", ids.slice(at, at + 100));
     if (known.error) throw fail();
-    found.push(...known.data.filter((p) => p.email && (p.email.toLowerCase() === email.toLowerCase() || mailboxKey(p.email) === key)).map((p) => p.id));
+    for (const p of known.data) {
+      if (!p.email) continue;
+      const same = p.email.toLowerCase() === email.toLowerCase();
+      if (same) exact = true;
+      if (same || mailboxKey(p.email) === key) found.push(p.id);
+    }
   }
-  return found;
+  return { ids: found, exact };
 }
 
 /** Whether every Total that counts in these periods is open, or every Metric it counts is seen for that period. */
@@ -71,23 +77,26 @@ export async function slidesForRecipient(ws: string, email: string, slides: Slid
 
   const [all, totals, members] = await Promise.all([getMetrics(ws), readParts(ws), membersWith(ws, email)]);
   // More than one member behind one mailbox: only what each of them sees.
-  const seen = await Promise.all(members.map((id) => visibleMetricIds(ws, id, all)));
+  const seen = await Promise.all(members.ids.map((id) => visibleMetricIds(ws, id, all)));
   const theirs = seen.length ? new Set([...seen[0]!].filter((id) => seen.every((one) => one.has(id)))) : null;
   const open = new Set(all.filter((m) => m.total?.open).map((m) => m.id));
+  // Which rules a slide has to pass, as a member (true) or as anyone else (false). An address that only shares a member's
+  // mailbox may be someone else's: both.
+  const rules = [...(theirs ? [true] : []), ...(theirs && members.exact ? [] : [false])];
 
   // What each live number rests on, in every period the file may show. A Total without any period yet is judged by the
   // Metrics it counts from now on.
   const targets = Object.fromEntries([...live.keys()].map((id) => [id, [...(full.targets[id] ?? []), ...(full.projections[id] ?? [])]]));
   const rests = restsFor({ metrics: [...live.values()], series: full.series, targets, pending: {} } as Parameters<typeof restsFor>[0], all, totals);
   /** A live number on this slide. A member is judged in every period, anyone else in those the slide may print. */
-  const liveMayRead = (s: SlideDescription, m: Metric, sees: Sees): boolean => {
+  const liveMayRead = (s: SlideDescription, m: Metric, sees: Sees, asMember: boolean): boolean => {
     const periods = Object.keys(rests[m.id] ?? {});
-    if (periods.length) return readable(rests, m.id, theirs ? periods : mayPrint(s as SlideSource, m, full), open, sees);
+    if (periods.length) return readable(rests, m.id, asMember ? periods : mayPrint(s as SlideSource, m, full), open, sees);
     return !m.total || open.has(m.id) || (totals[m.id] ?? []).every((p) => p.last !== null || sees(p.part));
   };
 
   // A kept number is judged by what its Snapshot counted then, and only kept numbers of the same Snapshot vouch for it.
-  const keptMayRead = new Map<string, (sees: Sees) => boolean>();
+  const keptMayRead = new Map<string, (sees: Sees, asMember: boolean) => boolean>();
   const printed = new Map<string, { from: number | null; shows: Shows }>();
   for (const s of slides) {
     const part = parts.get(s.id);
@@ -101,11 +110,11 @@ export async function slidesForRecipient(ws: string, email: string, slides: Slid
     const kept = keptOf(s);
     if (!kept) continue;
     const on = await keptRests(ws, part.snapshot.id);
-    const periodsOf = (m: Metric) => {
+    const periodsOf = (m: Metric, asMember: boolean) => {
       const data = new Set([...(part.snapshot.data.series[m.slug] ?? []), ...(part.snapshot.data.targets[m.id] ?? [])].map((p) => p.period));
-      return theirs ? [...data] : mayPrint(form, m, part.snapshot.data).filter((p) => data.has(p));
+      return asMember ? [...data] : mayPrint(form, m, part.snapshot.data).filter((p) => data.has(p));
     };
-    keptMayRead.set(s.id, (sees) => kept.held.every((m) => (!theirs || theirs.has(m.id)) && periodsOf(m).every((period) => {
+    keptMayRead.set(s.id, (sees, asMember) => kept.held.every((m) => (!asMember || theirs!.has(m.id)) && periodsOf(m, asMember).every((period) => {
       const rows = on?.[m.id]?.[period];
       // A Total open when it was deleted is no longer in `open`, so it is judged as closed here.
       return Boolean(rows?.length) && rows!.every((r) => open.has(r.total) || r.parts.every((id) => sees(id, period)));
@@ -116,16 +125,18 @@ export async function slidesForRecipient(ws: string, email: string, slides: Slid
   let given = slides;
   for (;;) {
     const of = (from: number | null) => together(given.flatMap((s) => (printed.get(s.id)?.from === from ? [printed.get(s.id)!.shows] : [])));
-    const seeing = (from: number | null): Sees => {
-      if (theirs) return (id) => theirs.has(id);
+    const seeing = (from: number | null, asMember: boolean): Sees => {
+      if (asMember) return (id) => theirs!.has(id);
       const shown = of(from);
       return (id, period) => (period === undefined ? shown.has(id) : (shown.get(id)?.has(period) ?? false));
     };
-    const liveSees = seeing(null);
-    const next = given.filter((s) => s.metrics.every((id) => {
-      const m = live.get(id);
-      return !m || ((!theirs || theirs.has(id)) && liveMayRead(s, m, liveSees));
-    }) && (keptMayRead.get(s.id)?.(seeing(printed.get(s.id)!.from)) ?? true));
+    const next = given.filter((s) => rules.every((asMember) => {
+      const liveSees = seeing(null, asMember);
+      return s.metrics.every((id) => {
+        const m = live.get(id);
+        return !m || ((!asMember || theirs!.has(id)) && liveMayRead(s, m, liveSees, asMember));
+      }) && (keptMayRead.get(s.id)?.(seeing(printed.get(s.id)?.from ?? null, asMember), asMember) ?? true);
+    }));
     if (next.length === given.length) break;
     given = next;
   }

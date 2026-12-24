@@ -168,7 +168,12 @@ describe("a Total in a Deck Mail", () => {
 
   it("takes another spelling of a member's mailbox as that member", async () => {
     const s = await setup();
-    expect(await slidesTo(s, s.partial.email.toUpperCase().replace("@", "+BOARD@"))).toEqual(["sl_rev"]);
+    const spelled = (email: string) => email.toUpperCase().replace("@", "+BOARD@");
+    expect(await slidesTo(s, spelled(s.partial.email))).toEqual(["sl_rev"]);
+    // It may be someone else's address: the file has to show what a Total adds up, too.
+    await s.redraw([slide("sl_rev", "summary", [s.rev.id]), slide("sl_total", "summary", [s.total.id])]);
+    expect(await slidesTo(s, s.full.email.toUpperCase())).toEqual(["sl_rev", "sl_total"]);
+    expect(await slidesTo(s, spelled(s.full.email))).toEqual(["sl_rev"]);
   });
 
   it("sends nothing when only the cover would be left", async () => {
