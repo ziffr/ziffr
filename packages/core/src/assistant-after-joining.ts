@@ -11,23 +11,22 @@ import { assertMayActAfterYes } from "./after-a-yes";
 import { figuresHandler } from "./assistant-figures";
 import { invitationArgs, type InvitationArgs } from "./assistant-invitation";
 import { sendCheckNotice, sendNotSentNotice } from "./assistant-notices";
-import { unseal } from "./assistant-proposals";
+import { FOLLOW_BROKEN_OFF, unseal } from "./assistant-proposals";
 import { db } from "./db";
 import type { MailTransport } from "./mail";
 import { assertWithinAskLimits } from "./questions";
 
 type Invited = { id: number; workspace_id: string; created_by: string };
 
-/** Sending that has not ended after this was broken off. */
-const BROKEN_OFF = 15 * 60_000;
 /** After this, what waited is too old to leave without being proposed again. */
 const TOO_LATE = 24 * 3600_000;
 
 const whatWaits = (args: InvitationArgs) => `${args.figures ? "figures" : ""}${args.figures && args.task ? " and " : ""}${args.task ? "a Task" : ""} for ${args.email}, waiting until they joined.`;
 
-/** Marks what waited as dealt with: it is never picked up again. */
+/** Marks what waited as dealt with: it is never picked up again. The mark that it was being sent goes, so that a mark left
+ * standing always reads as sending that was broken off. */
 async function done(id: string): Promise<void> {
-  const { error } = await db().from("assistant_proposals").update({ followed_done_at: new Date().toISOString() }).eq("id", id);
+  const { error } = await db().from("assistant_proposals").update({ followed_done_at: new Date().toISOString(), follow_sending_at: null }).eq("id", id);
   if (error) console.error("Assistant Proposals: what waited could not be marked as dealt with.");
 }
 
@@ -64,8 +63,9 @@ export async function sendWhatWaited(invitation: Invited, joinerId: string, tran
         slug = (await assertMayAsk(actor, { id: args.task.metric }, joinerId)).slug;
         await assertWithinAskLimits(creatorOf(actor), joinerId);
       }
-      // From here a break-off is not tried again, as part of it may have left. A stop or an undo meanwhile wins.
-      const { data: go, error: e } = await db().from("assistant_proposals").update({ follow_sending_at: new Date().toISOString() }).eq("id", at.id).is("followed_done_at", null).select("id");
+      // From here a break-off is not tried again, as part of it may have left. A stop or an undo meanwhile wins, and of two runs only
+      // the first to note it sends.
+      const { data: go, error: e } = await db().from("assistant_proposals").update({ follow_sending_at: new Date().toISOString() }).eq("id", at.id).is("followed_done_at", null).is("follow_sending_at", null).select("id");
       if (e) throw new Error("It could not be noted that this is being sent.");
       if (!go?.length) return;
       await auditedAsActor(actor, async () => {
@@ -93,7 +93,7 @@ export async function sendWhatWaited(invitation: Invited, joinerId: string, tran
 /** The release job: what waited for an invitation that was accepted, where the acceptance was broken off before it was dealt with.
  * Not started yet: sent now, checked again. Broken off while sending: never sent twice, and its person is told to check. */
 export async function sendWhatStillWaits(transport?: MailTransport): Promise<void> {
-  const stale = new Date(Date.now() - BROKEN_OFF).toISOString();
+  const stale = new Date(Date.now() - FOLLOW_BROKEN_OFF).toISOString();
   const broken = () => db().from("assistant_proposals").update({ followed_at: null }).eq("kind", "invitation").lt("followed_at", stale).is("followed_done_at", null).is("follow_sending_at", null);
   const released = await broken();
   if (released.error) throw new Error("What waits could not be read.");
@@ -101,8 +101,13 @@ export async function sendWhatStillWaits(transport?: MailTransport): Promise<voi
     .eq("kind", "invitation").lt("follow_sending_at", stale).is("followed_done_at", null).select("id, person_id, workspace_id, args");
   if (cutError) throw new Error("What waits could not be read.");
   for (const row of cut ?? []) {
-    const args = invitationArgs(await unseal({ id: row.id as string, workspaceId: row.workspace_id as string }, "args", row.args as string).catch(() => null));
-    await sendCheckNotice(row.person_id as string, row.workspace_id as string, "Check in Ziffr: what your assistant prepared", [`Sending this was broken off, so it is not certain whether it left: ${args ? whatWaits(args) : "figures or a Task waiting until someone joined."}`, "It is not tried again. Check in Ziffr."], transport);
+    // One notice that cannot be sent keeps no other back; the person's list says it too.
+    try {
+      const args = invitationArgs(await unseal({ id: row.id as string, workspaceId: row.workspace_id as string }, "args", row.args as string).catch(() => null));
+      await sendCheckNotice(row.person_id as string, row.workspace_id as string, "Check in Ziffr: what your assistant prepared", [`Sending this was broken off, so it is not certain whether it left: ${args ? whatWaits(args) : "figures or a Task waiting until someone joined."}`, "It is not tried again. Check in Ziffr."], transport);
+    } catch {
+      console.error("Assistant Proposals: a broken-off sending could not be told by email.");
+    }
   }
   // A few minutes' grace: the acceptance itself sends at once.
   const { data, error } = await db().rpc("assistant_follow_due", { p_before: new Date(Date.now() - 5 * 60_000).toISOString(), p_limit: 20 });

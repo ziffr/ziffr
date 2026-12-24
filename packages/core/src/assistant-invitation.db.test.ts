@@ -125,6 +125,26 @@ describe("an invitation by spoken yes", () => {
     expect(data?.flatMap((k) => k.scopes)).not.toContain("people:invite");
   });
 
+  it("emails that a held one was not sent, and a notice that fails keeps the next from being handled", async () => {
+    const { w, me, key } = await setup();
+    await confirmed(key, me, address(40));
+    await confirmed(key, me, address(41));
+    await db().from("workspaces").update({ assistants_act_after_yes: false }).eq("id", w.id);
+    const states = async () => (await db().from("assistant_proposals").select("state").eq("person_id", me)).data!.map((r) => r.state);
+    await due(me);
+    mails.broken = true;
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    expect(await states()).toEqual(["failed", "failed"]);
+    mails.broken = false;
+    await db().from("workspaces").update({ assistants_act_after_yes: true }).eq("id", w.id);
+    await confirmed(key, me, address(42));
+    await db().from("workspaces").update({ assistants_act_after_yes: false }).eq("id", w.id);
+    mails.sent.length = 0;
+    await due(me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    expect(mails.sent.filter((m) => m.to === `owner-${me}@example.test` && m.text.includes("This was not done"))).toHaveLength(1);
+  });
+
   it("is not sent when the permission or the setting is gone before it leaves", async () => {
     const { w, me, key } = await setup();
     await confirmed(key, me, address(4));
@@ -373,6 +393,34 @@ describe("figures and a Task that wait for the invitation (ticket #3603)", () =>
     await sendWhatStillWaits();
     expect(await tasks(s.w.id)).toHaveLength(0);
     expect(toInviter(s.me).match(/it is not certain whether it left/g)).toHaveLength(1);
+    const [listed] = await assistantActions(s.w.actor(s.me, "owner"));
+    expect(listed).toMatchObject({ uncertain: true });
+    expect(listed.why).toContain("broken off");
+  });
+
+  it("leaves it to the run that noted first that it is sending", async () => {
+    const s = await waiting();
+    // Another run gets there while this one is still checking.
+    vi.mocked(assertWithinAskLimits).mockImplementationOnce(async () => {
+      await db().from("assistant_proposals").update({ follow_sending_at: new Date().toISOString() }).eq("person_id", s.me).eq("kind", "invitation");
+    });
+    const { personId } = await join(s);
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(await figuresFor(s.w.id, personId)).toHaveLength(0);
+  });
+
+  it("waits for a Share of the invitation still to be applied, for at most a day", async () => {
+    const s = await waiting();
+    await brokenOff(s, { followed_at: null, follow_sending_at: null });
+    await db().from("invitation_shares").update({ applied_at: null }).eq("workspace_id", s.w.id);
+    await sendWhatStillWaits();
+    expect(await followed(s.me)).toBeNull();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    await db().from("invitations").update({ accepted_at: new Date(Date.now() - 25 * 3600_000).toISOString() }).eq("workspace_id", s.w.id);
+    await sendWhatStillWaits();
+    expect(await followed(s.me)).not.toBeNull();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(toInviter(s.me)).toContain("more than a day");
   });
 
   it("sends neither when the day's asks are used up", async () => {

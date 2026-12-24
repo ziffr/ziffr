@@ -16,6 +16,9 @@ import { openSecretRotating, sealSecret, secretsKey } from "./secrets";
 import { openRow, sealRow } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 
+/** Sending of what waited for an invitation that has not ended after this long was broken off. */
+export const FOLLOW_BROKEN_OFF = 15 * 60_000;
+
 /** The proposals one person may make in 24 hours, over all connections and API calls (spec 0134, section 9). */
 export const ASSISTANT_PROPOSALS_PER_DAY = 60;
 /** The most the arguments of one proposal may take as JSON; a set-up round (spec 0135) holds several changes. */

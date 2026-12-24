@@ -275,4 +275,35 @@ describe("what a broken-off or failed run leaves in the list", () => {
     const noMail = { sendMail: async () => { throw new Error("no mail"); } } as never;
     expect((await confirmAssistantProposal(s.key, p.id, t.handlers, noMail)).state).toBe("done");
   });
+
+  it("leaves the claim of an undo that took over where it is", async () => {
+    const s = await confirmed({});
+    const other = new Date(Date.now() + 1000).toISOString();
+    s.handler.undo = async () => {
+      // As after five minutes: another run has claimed it since.
+      await db().from("assistant_proposals").update({ undo_started_at: other }).eq("person_id", s.me);
+      throw new Error("could not");
+    };
+    await expect(undoConfirmed(s.key, s.p.id, s.handlers)).rejects.toThrow("could not");
+    expect(Date.parse((await row(s.me)).undo_started_at as string)).toBe(Date.parse(other));
+  });
+
+  it("says to look in Ziffr once an unfinished undo can no longer be tried again", async () => {
+    const s = await confirmed({});
+    const old = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    await db().from("assistant_proposals").update({ confirmed_at: old, undo_started_at: old }).eq("person_id", s.me);
+    const line = await listed(s);
+    expect(line).toMatchObject({ canUndo: false, uncertain: true });
+    expect(line.why).toContain("Look in Ziffr");
+    expect(line.why).not.toContain("Try again");
+  });
+
+  it("names as still in only who joined", async () => {
+    for (const joined of [true, false]) {
+      const s = await confirmed({});
+      s.handler.undo = async () => ({ words: "It stays.", stays: "Ada", joined });
+      const counts = await thisWasNotMe(s.person, (await row(s.me)).id, s.handlers);
+      expect(counts).toMatchObject(joined ? { stays: 1, stillIn: ["Ada"], kept: [] } : { stays: 1, stillIn: [], kept: ["It stays."] });
+    }
+  });
 });

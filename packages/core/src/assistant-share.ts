@@ -227,7 +227,13 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
 /** A stopped proposal takes the waiting Share Proposal with it, so that nobody confirms it later by mistake. */
 async function dropProposal(by: { personId: string; workspaceId: string | null }, args: ShareConfirmArgs): Promise<void> {
   const person = await personActor(by);
-  if (!person) return;
+  if (!person) {
+    // Someone who has left no longer acts in the Workspace: their own waiting proposal is declined directly.
+    if (!by.workspaceId) return;
+    const { error } = await db().from("share_proposals").update({ status: "declined", decided_at: new Date().toISOString() }).eq("id", args.proposal).eq("proposer_id", by.personId).eq("workspace_id", by.workspaceId).eq("status", "open");
+    if (error) throw new Error("The waiting Share Proposal could not be declined.");
+    return;
+  }
   try {
     await declineShareProposal({ ...person, viaKey: undefined }, args.proposal);
   } catch (e) {
