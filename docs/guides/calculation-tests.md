@@ -20,7 +20,7 @@ pnpm --filter @ziffr/core test:numbers
 
 3. To test the tests themselves, run mutation testing. It takes hours for all modules, so run one (see [When a mutant survives](#when-a-mutant-survives)).
 
-```sh skip="takes hours"
+```sh skip="the run takes hours"
 pnpm --filter @ziffr/core test:mutation
 ```
 

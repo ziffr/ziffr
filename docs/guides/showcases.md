@@ -32,7 +32,7 @@ The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The 
 | `brief.md` | What the Showcase must show, in plain words. Write it first and check the file against it. |
 | `logo/` | PNG or JPEG logos that Themes name, at most 150 KB each. |
 
-## Start from an interview
+## Start with the interview
 
 If you have no brief yet, answer questions instead. The interview has 15 topics, asked one at a time ("topic 3 of 15"): the business, the key numbers, numbers worked out from others, who reports them, how and when each arrives, who sees what, reminders, alerts, approvals, Dashboards, the story, the look and the connections. Each has a suggested answer, so you can often say "yes". A vague answer gets at most three follow-ups; then you choose "not decided", "postponed", "waiting on someone" or "use a default".
 

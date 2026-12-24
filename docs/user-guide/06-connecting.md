@@ -74,7 +74,7 @@ Ziffr comes with two ready-made kinds of program for a Feed: one for people who 
 
 Northwind sends December's new customers:
 
-```sh
+```sh skip="needs a real Feed Key"
 curl -X POST 'https://app.ziffr.net/api/v1/feed/observations' \
   -H "Authorization: Bearer $ZIFFR_FEED_KEY" \
   -H 'Content-Type: application/json' \

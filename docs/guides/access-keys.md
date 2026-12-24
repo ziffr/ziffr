@@ -19,7 +19,7 @@ The key appears under **Your keys** with its options, its end date and "No calls
 
 Send it in the `Authorization` header:
 
-```sh
+```sh skip="needs a real Access Key"
 curl -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" https://app.ziffr.net/api/v1/metrics/revenue/observations
 ```
 

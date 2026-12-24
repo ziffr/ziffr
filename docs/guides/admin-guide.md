@@ -231,8 +231,8 @@ A key lets a program or assistant act for the person who made it. It never sees 
 
 To check that it works:
 
-```sh
-curl -H "Authorization: Bearer YOUR_KEY" https://app.ziffr.net/api/v1/metrics
+```sh skip="needs a real Access Key"
+curl -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" https://app.ziffr.net/api/v1/metrics
 ```
 
 **Revoke** ends a key at once, without asking again; later calls are refused. Owners and Admins see every key of the Workspace under [Keys](https://app.ziffr.net/connectors/going-out/keys). Guests have no keys. See [Access Keys](access-keys.md).
