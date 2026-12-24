@@ -221,6 +221,26 @@ To also make a Webhook for the [Automation Templates](../automations/README.md) 
 
 `--workspace <id>` picks another Workspace, `--workspace-name` names a new one. Sign in with the same address to see what was made. There is no web address for this command: it is not reachable from the network.
 
+### 8. Set up Ziffr operations (optional)
+
+With Docker, whoever holds the server can do what the button [Set up Ziffr operations](usage.md#with-one-button) does, without a click:
+
+```sh skip="needs a running Docker Installation"
+docker compose exec app node docker/usage-setup.mjs --admin you@example.com --check
+```
+
+`--admin` is an Installation Admin. On a fresh server, name that address in `ZIFFR_INSTALLATION_ADMINS` in your settings file before you start Ziffr. If nobody has signed in with it yet, the command makes the account, without a password, so set up email for them to sign in with an email link. It makes no account where Auth has a sign-in provider other than Google switched on (`SUPABASE_AUTH_EXTERNAL_*`), or does not say which it has: then sign in once with that address by email link and run the command again. An address that is not an Installation Admin is refused, and so is a blocked person.
+
+It makes what is missing: a Workspace named **Your Ziffr** owned by that address (`--workspace-name` picks another name), the operations Metrics and their dashboard. It counts yesterday's totals and fills them in at once. It prints one line of JSON and can be run again:
+
+```json
+{"account":{"created":true},"workspace":{"id":"…","name":"Your Ziffr","created":true},"usage":{"dashboardId":1,"created":true,"lastFilledOn":"2026-12-24"},"check":{"ok":true}}
+```
+
+The nightly fill is the `usage-rollup` job at 04:40 UTC. With Docker Compose the `clock` container calls it, so keep that container running; nothing else is needed. `--check` calls the job now and confirms it filled the set-up; it does not test the clock container (`docker compose ps clock`). Keep the admin named, or a filled Installation Admin on the page: without one the filling stops.
+
+Where `ZIFFR_ADMIN_MFA=required`, the command refuses, because it cannot give a second-factor code. Sign in and press the button.
+
 ## Installation settings
 
 Here you set up what your Installation talks to, and its limits, on a page instead of in the settings file. Only its **Installation Admins** can open `/installation`. The [user guide](../user-guide/29-installation-settings.md) shows the page.

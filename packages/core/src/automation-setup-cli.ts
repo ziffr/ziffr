@@ -2,10 +2,8 @@
 // Installation, Feed Key, Webhook): `docker compose exec app node docker/automation-setup.mjs --admin <email> --name n8n`.
 // Bundled into docker/automation-setup.mjs by the image build. One JSON object goes to stdout; secrets appear there only when
 // made in that run and are never logged.
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkFeedKey, setUpAutomation, TEMPLATE_EVENTS, type AutomationRequest, type AutomationResult, type SendValue } from "./automation-setup";
+import { readArgs, runIfMain, Usage } from "./server-cli";
 import { WEBHOOK_EVENTS, type WebhookEvent } from "./webhooks";
 
 /** The words shown for a wrong call. */
@@ -15,23 +13,12 @@ export const USAGE = `Usage: node docker/automation-setup.mjs --admin <email> [-
 --rotate replaces the Feed Key (and the Webhook's secret).
 The Webhook address may be given in ZIFFR_WEBHOOK_URL instead of --webhook-url.`;
 
-/** A wrong call: exit 2 with the usage. */
-export class Usage extends Error {}
+export { Usage };
 
 /** Reads the arguments. */
 export function parseArgs(args: string[]): AutomationRequest & { check: boolean } {
-  const values: Record<string, string> = {};
-  const flags = new Set<string>();
   const valued = ["--admin", "--name", "--workspace", "--workspace-name", "--webhook-url", "--events"];
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--check" || a === "--rotate") flags.add(a);
-    else if (valued.includes(a)) {
-      const v = args[++i];
-      if (a in values || v === undefined || v.startsWith("--")) throw new Usage(`${a} needs one value.`);
-      values[a] = v;
-    } else throw new Usage(`Unknown argument ${a}.`);
-  }
+  const { values, flags } = readArgs(args, valued, ["--check", "--rotate"]);
   if (!values["--admin"]) throw new Usage("--admin <email> is needed.");
   const name = (values["--name"] ?? "n8n").trim().slice(0, 80);
   if (!name) throw new Usage("--name must not be empty.");
@@ -80,22 +67,4 @@ export async function run(args: string[], print: (line: string) => void, send: S
   return out.check && !out.check.ok ? 1 : 0;
 }
 
-// `docker compose exec` skips the image's entrypoint, so the settings docker/init.mjs wrote are loaded by running through it once.
-function throughEntrypoint(): number | null {
-  const entry = "/app/docker/entrypoint.sh";
-  if (process.env.SUPABASE_URL || !existsSync(entry)) return null;
-  const child = spawnSync(entry, [process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: "inherit" });
-  return child.status ?? 1;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const done = throughEntrypoint();
-  if (done !== null) process.exit(done);
-  run(process.argv.slice(2), (line) => console.log(line)).then(
-    (code) => process.exit(code),
-    (e) => {
-      console.error(e instanceof Usage ? `${e.message}\n${USAGE}` : (e as Error).message);
-      process.exit(e instanceof Usage ? 2 : 1);
-    },
-  );
-}
+runIfMain(import.meta.url, USAGE, run);

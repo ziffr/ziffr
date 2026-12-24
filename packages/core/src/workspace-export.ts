@@ -9,6 +9,7 @@
 // rows, so no database or sign-in id is in the file; secrets, keys, Connector links and Webhooks have no record kind, and
 // each record is held to the format's closed schema by the writer. What does not fit the format is left out and said,
 // never cut short; the Audit Log records that it started and how it ended, never what it held.
+import { choiceOf } from "./metric-choices";
 import { holdOf } from "./held-sending";
 import { pairLabels } from "./lineage";
 import { currentForecasts } from "./forecast-values";
@@ -53,7 +54,7 @@ import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
 import { scaleOf } from "./rating-scale";
 import type { WorkflowTemplateFile } from "@ziffr/pack/workflow-template-file";
-import type { Metric, SlideShape, Slot, WidgetSettings, WorkflowConfig, Widget } from "./types";
+import type { PeriodChoice, Metric, SlideShape, Slot, WidgetSettings, WorkflowConfig, Widget } from "./types";
 import { otherNamesFrom } from "./other-names";
 import type { ExportSelection } from "./workspace-export-selection";
 export { cleanExportSelection, parseExportSelection, SELECTION_MAX_TEXT, SelectionProblem, type ExportSelection } from "./workspace-export-selection";
@@ -400,7 +401,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     const file: MetricFile = {
       // The newer format only for a Metric that has a Calculation Note, so an older Ziffr reads every other (spec 0060).
       format: scale ? "ziffr.metric/4" : note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(scale ? { kind: "rating" as const, scale } : {}), ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
-      ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: m.submission_rule,
+      ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: choiceOf(m as { submission_rule: PeriodChoice; in_period_aggregation?: string | null }),
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}), ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method } : {}),
       ...(formula ? { formula } : m.total ? {} : { sources: fromOffered ? [] : (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),

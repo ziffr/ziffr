@@ -21,6 +21,7 @@ import { dueDate, unusualReasons, workingPeriod } from "./workflow-rules";
 import { localTime } from "./workspace-clock";
 import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
 import { cellValueHidden } from "./cell-sight";
+import { combinesValues } from "./metric-choices";
 import { cellsAmong } from "./hierarchy-access";
 import { belowOfCell } from "./hierarchy-lead-hook";
 import { addDaysTo, nextAskingDay } from "./asking-schedule";
@@ -415,7 +416,7 @@ async function judgeAgain(ws: string, metrics: Metric[], actorId: string, yearSt
       const value = await latestValue(ws, metricId, period);
       if (!value) continue;
       // Under Add up the restored value is a total its sender may not be told (#1524).
-      const done = await rejudgeRestored(metricId, period, value.submitter_id ?? actorId, { withheld: m.submission_rule === "add" });
+      const done = await rejudgeRestored(metricId, period, value.submitter_id ?? actorId, { withheld: combinesValues(m) });
       log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
     } catch (e) {
       console.error("A period held after an Undo could not be checked:", e);
@@ -427,7 +428,7 @@ async function judgeAgain(ws: string, metrics: Metric[], actorId: string, yearSt
 /** Judges the values that wait for Approval with no one looking at them: held in the write that stored them (GLOSSARY:
  * Approval), but their Workflow run failed or never came. `minAgeMs` leaves a value alone whose own request may still be
  * running. A failure never stops the others: the next run tries again. */
-export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "name" | "period" | "submission_rule">[], actorId: string, asOf: string | undefined, yearStart: YearStart, minAgeMs = 5 * 60_000): Promise<string[]> {
+export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "name" | "period" | "submission_rule" | "in_period_aggregation">[], actorId: string, asOf: string | undefined, yearStart: YearStart, minAgeMs = 5 * 60_000): Promise<string[]> {
   if (!metrics.length) return [];
   const byId = new Map(metrics.map((m) => [m.id, m]));
   const { data: waiting, error } = await db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", [...byId.keys()]).eq("unapproved", true).eq("state", "submitted").eq("so_far", false).lte("updated_at", new Date(Date.now() - minAgeMs).toISOString()).order("updated_at").limit(200);
@@ -445,7 +446,7 @@ export async function judgeUnapproved(ws: string, metrics: Pick<Metric, "id" | "
       }
       const { data: row } = await db().from("observations").select("imported").eq("workspace_id", ws).eq("id", value.id).maybeSingle();
       // Under Add up the value is a total its sender may not be told (#1524).
-      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: m.submission_rule === "add", retry: true });
+      const done = await onValue(m.id, period, value.submitter_id ?? actorId, { asOf, imported: !!row?.imported, withheld: combinesValues(m), retry: true });
       log.push(...done.map((x) => `${m.name}, ${periodLabel(period, m.period, yearStart)}: ${x}`));
     } catch (e) {
       console.error("A held value could not be checked:", e instanceof Error ? e.message : e);
@@ -1320,13 +1321,14 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
   const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
   const sender = state?.approval_for ?? value?.submitter_id ?? null;
   // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
-  const handBack = decision === "approve" && Boolean(await metricCtx(a.metric_id, a.period_start));
+  const ctx = decision === "approve" ? await metricCtx(a.metric_id, a.period_start) : null;
+  const handBack = Boolean(ctx);
   const words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value?.entered_by ?? null }, source, handBack, batch);
-  if (handBack) {
+  if (ctx) {
     // The Workflow could not take the value on (an error, or it wrote nothing): the range hold and its task come back, so the
     // period never waits with nobody asked.
     let failed: unknown = null;
-    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, { rangeApprovedBy: by }); } catch (e) { failed = e; }
+    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, { rangeApprovedBy: by, withheld: combinesValues(ctx.m) }); } catch (e) { failed = e; }
     if (value) await restoreHold(ws, a.metric_id, a.period_start, sender, value.entered_by, Number(value.value)).catch((e) => console.error("The range hold could not be restored:", e instanceof Error ? e.message : e));
     if (failed) throw new Error("The approval was given, but the value could not be passed on to the Workflow. It waits for approval again.", { cause: failed });
   }

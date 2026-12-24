@@ -135,7 +135,7 @@ A Metric entry needs `format`, `name`, `period` (`day`, `week`, `month`, `quarte
 | `valueFormat`, `decimals` | `number` (the default), `currency` or `percent`; 0 to 6 decimals. |
 | `targetMin`, `targetMax` | The Target Range. The lower is not above the upper. |
 | `attainmentMethod` | How Attainment is computed. |
-| `submissionRule` | What a second value for a period does: `overwrite` (the default), `reject`, `add` or `keep_both`. |
+| `submissionRule` | What a second value for a period does: `overwrite` (the default), `reject`, `add`, `average`, `min`, `max` or `keep_both`. Ziffr versions without `average`, `min` and `max` refuse a file that uses them. |
 | `sources` | How values may arrive: `web_form`, `mail`, `slack`, `teams`, `telegram`, `whatsapp`, `api`. All by default, none on a Derived Metric. |
 | `formula` | Makes it a Derived Metric, see [Items name each other by key](#items-name-each-other-by-key). |
 | `tags`, `industries`, `segments` | Tags and Metric Catalog suggestions, see [Items name each other by key](#items-name-each-other-by-key). |

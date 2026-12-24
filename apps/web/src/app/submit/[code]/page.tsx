@@ -2,6 +2,7 @@
 // signing in. The code in the address is the credential; no words from the address are ever shown (ticket 183). While
 // a request for an earlier period waits, the form starts at that period. On a phone it is the short Record a value flow
 // (spec 0055): the same page, narrowed by CSS.
+import { choiceOf } from "@ziffr/core/metric-choices";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -87,11 +88,11 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
               <p className="mt-1 text-sm text-muted-foreground">{m.description}</p>
             </>
           }
-          rule={RULE_PLAIN[m.submission_rule]}
+          rule={RULE_PLAIN[choiceOf(m)]}
           // Said of the running period only: the answer it speaks of was for that one.
           answered={form.answeredOn != null && (
             <p role="status" className="mt-3 rounded-lg border px-3 py-2 text-sm">
-              Already answered{form.answeredOn in SOURCE_LABEL ? ` on ${SOURCE_LABEL[form.answeredOn as keyof typeof SOURCE_LABEL]}` : ""}. Please note: {RULE_PLAIN[m.submission_rule]}.
+              Already answered{form.answeredOn in SOURCE_LABEL ? ` on ${SOURCE_LABEL[form.answeredOn as keyof typeof SOURCE_LABEL]}` : ""}. Please note: {RULE_PLAIN[choiceOf(m)]}.
             </p>
           )}
           next={extras?.next ? { href: recordValueHref(extras.next.slug, extras.next.period), name: extras.next.name, periodLabel: extras.next.periodLabel } : null}
