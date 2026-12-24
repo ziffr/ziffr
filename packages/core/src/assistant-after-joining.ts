@@ -1,24 +1,39 @@
 // The figures and the Task that wait for an invitation made by spoken yes (spec 0134, section 4; GLOSSARY: Assistant Proposal,
 // Invitation, Figures Message). They leave when the invited address accepts, checked again as the inviter, their connection and the
 // joiner are then. Security: all or nothing is checked before the first leaves, they leave at most once, and a stop, an undo or
-// "This was not me" drops them (assistant-held.ts). The inviter is told when nothing is sent.
-import { assertScope, Forbidden, Refused } from "./actor";
+// "This was not me" drops them (assistant-held.ts). The inviter is told when nothing is sent. The release job picks up what a
+// broken-off acceptance left behind (sendWhatStillWaits).
+import { assertScope, creatorOf, Forbidden, Refused } from "./actor";
 import { actorOfKey, KEY_ROW } from "./access-keys";
-import { askWithKey, assertMayAsk } from "./api-actions";
+import { AskedNotTold, askWithKey, assertMayAsk } from "./api-actions";
 import { auditedAsActor } from "./audit-log";
 import { assertMayActAfterYes } from "./after-a-yes";
 import { figuresHandler } from "./assistant-figures";
-import { invitationArgs } from "./assistant-invitation";
-import { sendNotSentNotice } from "./assistant-notices";
+import { invitationArgs, type InvitationArgs } from "./assistant-invitation";
+import { sendCheckNotice, sendNotSentNotice } from "./assistant-notices";
 import { unseal } from "./assistant-proposals";
 import { db } from "./db";
 import type { MailTransport } from "./mail";
+import { assertWithinAskLimits } from "./questions";
 
 type Invited = { id: number; workspace_id: string; created_by: string };
 
+/** Sending that has not ended after this was broken off. */
+const BROKEN_OFF = 15 * 60_000;
+/** After this, what waited is too old to leave without being proposed again. */
+const TOO_LATE = 24 * 3600_000;
+
+const whatWaits = (args: InvitationArgs) => `${args.figures ? "figures" : ""}${args.figures && args.task ? " and " : ""}${args.task ? "a Task" : ""} for ${args.email}, waiting until they joined.`;
+
+/** Marks what waited as dealt with: it is never picked up again. */
+async function done(id: string): Promise<void> {
+  const { error } = await db().from("assistant_proposals").update({ followed_done_at: new Date().toISOString() }).eq("id", id);
+  if (error) console.error("Assistant Proposals: what waited could not be marked as dealt with.");
+}
+
 /** Sends what waited for this invitation, now that `joinerId` has accepted it. Never throws: the joining stands either way. The caller
- * has checked that the joiner is the invited address. */
-export async function sendWhatWaited(invitation: Invited, joinerId: string, transport?: MailTransport): Promise<void> {
+ * has checked that the joiner is the invited address. `late`: found so long after the joining that it no longer leaves. */
+export async function sendWhatWaited(invitation: Invited, joinerId: string, transport?: MailTransport, late = false): Promise<void> {
   try {
     // Claimed in one statement, so two tabs send once, and a stopped or undone invitation is never picked up.
     const { data, error } = await db().from("assistant_proposals").update({ followed_at: new Date().toISOString() })
@@ -30,10 +45,11 @@ export async function sendWhatWaited(invitation: Invited, joinerId: string, tran
     if (!row) return;
     const at = { id: row.id as string, workspaceId: row.workspace_id as string };
     const args = invitationArgs(await unseal(at, "args", row.args as string));
-    if (!args || (!args.figures && !args.task)) return;
-    const what = `${args.figures ? "figures" : ""}${args.figures && args.task ? " and " : ""}${args.task ? "a Task" : ""} for ${args.email}, waiting until they joined.`;
+    if (!args || (!args.figures && !args.task)) return await done(at.id);
+    const what = whatWaits(args);
     let sent = false;
     try {
+      if (late) throw new Refused("It waited more than a day after they joined, so it was not sent. Propose it again.");
       if (row.state === "failed") throw new Refused("It is not certain that the invitation was made as you said yes to it.");
       const { data: key } = await db().from("access_keys").select(KEY_ROW).eq("id", row.access_key_id).maybeSingle();
       const actor = key && key.created_by === row.person_id && key.workspace_id === row.workspace_id ? await actorOfKey(key, { touch: false }) : null;
@@ -46,7 +62,12 @@ export async function sendWhatWaited(invitation: Invited, joinerId: string, tran
       if (args.task) {
         assertScope(actor, "actions:ask");
         slug = (await assertMayAsk(actor, { id: args.task.metric }, joinerId)).slug;
+        await assertWithinAskLimits(creatorOf(actor), joinerId);
       }
+      // From here a break-off is not tried again, as part of it may have left. A stop or an undo meanwhile wins.
+      const { data: go, error: e } = await db().from("assistant_proposals").update({ follow_sending_at: new Date().toISOString() }).eq("id", at.id).is("followed_done_at", null).select("id");
+      if (e) throw new Error("It could not be noted that this is being sent.");
+      if (!go?.length) return;
       await auditedAsActor(actor, async () => {
         if (figures) {
           await figuresHandler.run(actor, figures);
@@ -55,10 +76,38 @@ export async function sendWhatWaited(invitation: Invited, joinerId: string, tran
         if (args.task) await askWithKey(actor, { metric: slug!, period: args.task.period!, assignee: joinerId, kind: "task", text: args.task.text, due: args.task.due }, { type: "mcp" });
       });
     } catch (e) {
-      const why = e instanceof Refused || e instanceof Forbidden ? e.message : "It could not be done.";
-      await sendNotSentNotice(invitation.created_by, invitation.workspace_id, what, sent ? `The figures were sent, the Task was not. ${why}` : why, transport);
+      const figuresSent = sent ? "The figures were sent. " : "";
+      if (e instanceof AskedNotTold) {
+        await sendCheckNotice(invitation.created_by, invitation.workspace_id, "Saved, but not sent: the Task your assistant prepared", [`${figuresSent}The Task for ${args.email} is saved in Ziffr, but they could not be told about it.`, "Tell them yourself, or ask again in Ziffr."], transport);
+      } else {
+        const why = e instanceof Refused || e instanceof Forbidden ? e.message : "It could not be done.";
+        await sendNotSentNotice(invitation.created_by, invitation.workspace_id, what, sent ? `The figures were sent, the Task was not. ${why}` : why, transport);
+      }
     }
+    await done(at.id);
   } catch (e) {
     console.error(`Assistant Proposals: what waited for an invitation could not be sent (${e instanceof Error ? e.message : "error"}).`);
+  }
+}
+
+/** The release job: what waited for an invitation that was accepted, where the acceptance was broken off before it was dealt with.
+ * Not started yet: sent now, checked again. Broken off while sending: never sent twice, and its person is told to check. */
+export async function sendWhatStillWaits(transport?: MailTransport): Promise<void> {
+  const stale = new Date(Date.now() - BROKEN_OFF).toISOString();
+  const broken = () => db().from("assistant_proposals").update({ followed_at: null }).eq("kind", "invitation").lt("followed_at", stale).is("followed_done_at", null).is("follow_sending_at", null);
+  const released = await broken();
+  if (released.error) throw new Error("What waits could not be read.");
+  const { data: cut, error: cutError } = await db().from("assistant_proposals").update({ followed_done_at: new Date().toISOString() })
+    .eq("kind", "invitation").lt("follow_sending_at", stale).is("followed_done_at", null).select("id, person_id, workspace_id, args");
+  if (cutError) throw new Error("What waits could not be read.");
+  for (const row of cut ?? []) {
+    const args = invitationArgs(await unseal({ id: row.id as string, workspaceId: row.workspace_id as string }, "args", row.args as string).catch(() => null));
+    await sendCheckNotice(row.person_id as string, row.workspace_id as string, "Check in Ziffr: what your assistant prepared", [`Sending this was broken off, so it is not certain whether it left: ${args ? whatWaits(args) : "figures or a Task waiting until someone joined."}`, "It is not tried again. Check in Ziffr."], transport);
+  }
+  // A few minutes' grace: the acceptance itself sends at once.
+  const { data, error } = await db().rpc("assistant_follow_due", { p_before: new Date(Date.now() - 5 * 60_000).toISOString(), p_limit: 20 });
+  if (error) throw new Error("What waits could not be read.");
+  for (const i of (data ?? []) as { invitation_id: number; workspace_id: string; created_by: string; accepted_by: string; accepted_at: string }[]) {
+    await sendWhatWaited({ id: i.invitation_id, workspace_id: i.workspace_id, created_by: i.created_by }, i.accepted_by, transport, Date.parse(i.accepted_at) < Date.now() - TOO_LATE);
   }
 }

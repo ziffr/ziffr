@@ -64,6 +64,20 @@ export async function whoCanBeAsked(actor: Actor, metricId: number, candidateIds
   return shown.filter((_, i) => sees[i]).map((p) => p.id);
 }
 
+/** Refuses as insertWithinLimits would, counted beforehand, for a caller that must not send anything else when the ask cannot be
+ * saved. The count at saving still decides. */
+export async function assertWithinAskLimits(actor: Actor, assigneeId: string): Promise<void> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const count = async (column: "asker_id" | "assignee_id", person: string) => {
+    const { count: n, error } = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq(column, person).gte("created_at", since);
+    if (error || n === null) throw new Error("The day's limits could not be read.");
+    return n;
+  };
+  const asked = await count("asker_id", actor.personId);
+  if (asked >= (actor.viaKey ? ASKS_PER_KEY_CREATOR_PER_DAY : ASKS_PER_PERSON_PER_DAY)) throw new Refused(`You have asked ${asked} questions and tasks today; try again tomorrow.`);
+  if (actor.viaKey && (await count("assignee_id", assigneeId)) >= ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS) throw new Refused("This person has been asked a lot today; try again tomorrow.");
+}
+
 /** Saves the Action unless the day's limits (ask-limits.ts) are used up, counting and saving in one database transaction
  * (`ask_within_limits` locks the asker, and for a key or assistant the assignee) so that asks made at the same moment cannot all
  * pass the count. The words are sealed here as insertSealed does, as the key is not in the database. A count that cannot be made

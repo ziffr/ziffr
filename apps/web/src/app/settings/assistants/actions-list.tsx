@@ -67,12 +67,12 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
           <li key={a.id} className="min-w-0 rounded-[var(--radius-card)] border border-border p-3 text-sm">
             <p className="break-words first-letter:uppercase">{a.what}</p>
             <p className="text-muted-foreground break-words">
-              {a.state === "failed" && a.canUndo ? "Not certain" : STATE[a.state]}
+              {a.uncertain ? "Not certain" : STATE[a.state]}
               {a.heldUntil ? `, leaves ${when(a.heldUntil)}` : ""} · {a.assistant} · {when(a.at)}
             </p>
             {a.why && <p className="break-words">{a.why}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              {a.canUndo && <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => undo(a)}>{a.state === "held" ? "Stop" : "Undo"}</Button>}
+              {a.canUndo && <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => undo(a)}>{a.state === "held" ? "Stop" : a.clearing ? "Try again" : "Undo"}</Button>}
               <Button type="button" variant="ghost" className="max-md:min-h-11 first:-ml-4" disabled={pending} onClick={() => notMe(a)}>This was not me</Button>
             </div>
           </li>

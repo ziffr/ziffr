@@ -281,7 +281,7 @@ export async function myInvitations(actor: Actor): Promise<MyInvitation[]> {
 }
 
 /** Takes back an invitation the person made through an assistant, when it was not accepted: it only narrows, so it needs no role. */
-export async function withdrawOwnInvitation(by: { personId: string; workspaceId: string }, id: number): Promise<{ words: string; stays?: string }> {
+export async function withdrawOwnInvitation(by: { personId: string; workspaceId: string }, id: number): Promise<{ words: string; stays?: string; joined?: boolean }> {
   const { data, error } = await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).is("accepted_at", null).is("revoked_at", null).select("id, role, email");
   if (error) throw new Error("The invitation could not be revoked. Try again.");
   if (data?.length) {
@@ -293,7 +293,7 @@ export async function withdrawOwnInvitation(by: { personId: string; workspaceId:
   if (e) throw new Error("The invitation could not be read. Try again.");
   if (!now?.accepted_at) return { words: "The invitation no longer stands." };
   const who = (now.email as string | null) ?? "The person invited";
-  return { words: `${who} has already joined and is still in, with what was shared. Remove them under Members and Groups.`, stays: who };
+  return { words: `${who} has already joined and is still in, with what was shared. Remove them under Members and Groups.`, stays: who, joined: true };
 }
 
 /** Emails an open invitation again, for Owners and Admins: at most three sends in all, a minute apart. */

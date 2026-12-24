@@ -329,6 +329,10 @@ With its permission, an assistant can also send figures after your yes (up to 10
 | A Workspace it created | It stays. The assistant loses its access to it, and Ziffr says where you delete it |
 | Someone already joined | They stay in. Ziffr says who, with a link to **Members and Groups**, where you remove them |
 | Could not leave within an hour of its time | It is not sent, and Ziffr tells you |
+| **Not certain** | Something was broken off, so Ziffr cannot say whether it was done or taken back. Check in Ziffr; where **Undo** is offered, you can try it again |
+| **Try again** | Something stopped or undone left a part waiting that could not be removed yet. Ziffr also tries this itself |
+| You asked to stop, and it left anyway | Where it could not be taken back, Ziffr emails you |
+| A Task waiting for someone to join | If it cannot be sent, or they cannot be told about it, Ziffr emails you |
 
 Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Claude Code as `/ziffr:weekly_review` or `/mcp__ziffr__weekly_review 2026-03`):
 

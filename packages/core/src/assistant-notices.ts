@@ -61,6 +61,13 @@ export async function sendNotSentNotice(personId: string, workspaceId: string, w
   if (to) await mail(workspaceId, to, "Not sent: what your assistant prepared", [`This was not done: ${what}`, why], "See it in Ziffr", transport);
 }
 
+/** Tells the person that something their assistant prepared needs a look: it could not be taken back, or not all of it is known. */
+export async function sendCheckNotice(personId: string, workspaceId: string, subject: string, lines: string[], transport?: MailTransport): Promise<void> {
+  if (!(await mailOn())) return;
+  const to = await emailOf(personId);
+  if (to) await mail(workspaceId, to, subject, lines, "See it in Ziffr", transport);
+}
+
 /** Tells the creator of a program key that it made a Workspace: nobody was asked first, so this is how they learn of it. */
 export async function sendProgramWorkspaceNotice(personId: string, workspaceId: string, keyName: string, quotedName: string, transport?: MailTransport): Promise<void> {
   if (!(await mailOn())) return;

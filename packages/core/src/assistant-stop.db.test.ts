@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Refused, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
-import { assistantActions, releaseHeldProposals, thisWasNotMe, undoConfirmed } from "./assistant-held";
+import { assistantActions, releaseHeldProposals, retryOwedDrops, thisWasNotMe, undoConfirmed } from "./assistant-held";
 import { confirmAssistantProposal, proposeChange, type AssistantProposalHandler } from "./assistant-proposals";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
@@ -223,5 +223,56 @@ describe("an undo, and \"This was not me\"", () => {
     const fixed = stub(s.me, {});
     expect((await undoConfirmed(s.key, s.p.id, fixed.handlers)).outcome).toBe("undone");
     expect((await undoConfirmed(s.key, s.p.id, fixed.handlers)).outcome).toBe("nothing");
+  });
+});
+
+describe("what a broken-off or failed run leaves in the list", () => {
+  it("offers a stopped one again until its clean-up has worked, and the job retries it", async () => {
+    const knobs: Knobs = { hold: true, dropFails: true };
+    const s = await confirmed(knobs);
+    await expect(undoConfirmed(s.key, s.p.id, s.handlers)).rejects.toThrow("Not everything");
+    expect(await listed(s)).toMatchObject({ state: "stopped", clearing: true, canUndo: true });
+    knobs.dropFails = false;
+    await retryOwedDrops(s.handlers);
+    expect(s.state.waiting).toBe(false);
+    expect(await listed(s)).toMatchObject({ clearing: false, canUndo: false });
+  });
+
+  it("does not read an undo that was broken off as undone, and it can be tried again", async () => {
+    const s = await confirmed({});
+    await db().from("assistant_proposals").update({ undo_started_at: new Date(Date.now() - 600_000).toISOString() }).eq("person_id", s.me);
+    expect(await listed(s)).toMatchObject({ state: "done", uncertain: true, canUndo: true });
+    expect((await undoConfirmed(s.key, s.p.id, s.handlers)).outcome).toBe("undone");
+    expect(await listed(s)).toMatchObject({ state: "undone", uncertain: false });
+  });
+
+  it("takes nothing while another undo runs", async () => {
+    const s = await confirmed({});
+    await db().from("assistant_proposals").update({ undo_started_at: new Date().toISOString() }).eq("person_id", s.me);
+    expect((await undoConfirmed(s.key, s.p.id, s.handlers)).outcome).toBe("pending");
+    expect(s.state.made).toBe(true);
+  });
+
+  it("reads a killed run as not certain, not as not done", async () => {
+    const s = await confirmed({ hold: true });
+    await db().from("assistant_proposals").update({ state: "failed" }).eq("person_id", s.me);
+    expect(await listed(s)).toMatchObject({ state: "failed", uncertain: true });
+  });
+
+  it("does not answer stopped for what the release job has sent meanwhile", async () => {
+    const real = db().rpc.bind(db());
+    vi.spyOn(db(), "rpc").mockImplementation(((name: string, args: never) => {
+      if (name !== "assistant_proposal_stop") return real(name, args);
+      return db().from("assistant_proposals").update({ state: "done" }).eq("id", (args as { p_id: string }).p_id).then(() => ({ data: null, error: null }));
+    }) as never);
+    const s = await setup();
+    const t = stub(s.me, { hold: true });
+    const p = await proposeChange(s.key, t.handler, {});
+    t.state.proposed = true;
+    await db().from("assistant_proposals").update({ created_at: new Date(Date.now() - 6000).toISOString() }).eq("person_id", s.me);
+    // A notice that cannot be sent is what makes the confirm try to stop it.
+    t.handler.notice = () => ({ what: "a change" });
+    const noMail = { sendMail: async () => { throw new Error("no mail"); } } as never;
+    expect((await confirmAssistantProposal(s.key, p.id, t.handlers, noMail)).state).toBe("done");
   });
 });

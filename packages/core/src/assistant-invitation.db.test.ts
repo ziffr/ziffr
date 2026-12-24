@@ -10,7 +10,20 @@ vi.mock("./mail", async (original) => ({
   sendMail: vi.fn(async (m: { to: string; text?: string }) => { mails.sent.push({ to: m.to, text: String(m.text ?? "") }); }),
 }));
 
-import type { Actor, KeyActor, Scope } from "./actor";
+// Passed through; a test makes one call fail.
+vi.mock("./questions", async (original) => {
+  const m = await original<typeof import("./questions")>();
+  return { ...m, assertWithinAskLimits: vi.fn(m.assertWithinAskLimits) };
+});
+vi.mock("./api-actions", async (original) => {
+  const m = await original<typeof import("./api-actions")>();
+  return { ...m, askWithKey: vi.fn(m.askWithKey) };
+});
+
+import { Refused, type Actor, type KeyActor, type Scope } from "./actor";
+import { sendWhatStillWaits } from "./assistant-after-joining";
+import { AskedNotTold, askWithKey } from "./api-actions";
+import { assertWithinAskLimits } from "./questions";
 import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed, undoAssistantAction } from "./assistant-held";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
@@ -331,6 +344,53 @@ describe("figures and a Task that wait for the invitation (ticket #3603)", () =>
       expect(mails.sent.length).toBe(count);
     });
   }
+
+  /** As after an acceptance that was broken off ten minutes ago, before anything waiting was dealt with. */
+  async function brokenOff(s: Awaited<ReturnType<typeof waiting>>, proposal: { followed_at: string | null; follow_sending_at: string | null }) {
+    await join(s);
+    await db().from("actions").delete().eq("workspace_id", s.w.id);
+    await db().from("invitations").update({ accepted_at: new Date(Date.now() - 600_000).toISOString() }).eq("workspace_id", s.w.id);
+    await db().from("assistant_proposals").update({ ...proposal, followed_done_at: null }).eq("person_id", s.me).eq("kind", "invitation");
+    mails.sent.length = 0;
+  }
+  const toInviter = (me: string) => mails.sent.filter((m) => m.to === `owner-${me}@example.test`).map((m) => m.text).join("\n");
+  const longAgo = () => new Date(Date.now() - 3600_000).toISOString();
+
+  for (const [name, followedAt] of [["before it was picked up", null], ["after it was picked up, before sending", "old"]] as const) {
+    it(`sends what waited once when the acceptance broke off ${name}`, async () => {
+      const s = await waiting();
+      await brokenOff(s, { followed_at: followedAt && longAgo(), follow_sending_at: null });
+      await sendWhatStillWaits();
+      await sendWhatStillWaits();
+      expect(await tasks(s.w.id)).toHaveLength(1);
+    });
+  }
+
+  it("never sends twice what broke off while sending, and says to check", async () => {
+    const s = await waiting();
+    await brokenOff(s, { followed_at: longAgo(), follow_sending_at: longAgo() });
+    await sendWhatStillWaits();
+    await sendWhatStillWaits();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(toInviter(s.me).match(/it is not certain whether it left/g)).toHaveLength(1);
+  });
+
+  it("sends neither when the day's asks are used up", async () => {
+    const s = await waiting();
+    vi.mocked(assertWithinAskLimits).mockRejectedValueOnce(new Refused("You have asked 20 questions and tasks today; try again tomorrow."));
+    const { personId } = await join(s);
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(await figuresFor(s.w.id, personId)).toHaveLength(0);
+    expect(toInviter(s.me)).toContain("try again tomorrow");
+  });
+
+  it("says a saved Task was saved when the person could not be told", async () => {
+    const s = await waiting();
+    vi.mocked(askWithKey).mockRejectedValueOnce(new AskedNotTold(1));
+    await join(s);
+    expect(toInviter(s.me)).toContain("is saved in Ziffr");
+    expect(toInviter(s.me)).not.toContain("This was not done");
+  });
 
   it("sends nothing after This was not me", async () => {
     const s = await waiting();
