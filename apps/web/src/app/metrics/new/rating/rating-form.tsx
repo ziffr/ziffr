@@ -22,7 +22,7 @@ const START: StepRow[] = [{ label: "", value: "1" }, { label: "", value: "2" }];
 export type RatingPerson = { id: string; name: string; role: string; color: string };
 
 /** The form: name, description, how often, which way is better, who gives the values (the creator ticked, as for a Number) and the Scale. `available` is false on a plan without Ratings. */
-export function RatingForm({ available, defaultName = "", people = [], viewer = null }: { available: boolean; defaultName?: string; people?: RatingPerson[]; viewer?: string | null }) {
+export function RatingForm({ available, defaultName = "", people = [], viewer = null, extra }: { extra?: React.ReactNode; available: boolean; defaultName?: string; people?: RatingPerson[]; viewer?: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export function RatingForm({ available, defaultName = "", people = [], viewer = 
           setError(null);
           try {
             const steps = rows.map((r) => ({ label: r.label, value: r.value.trim() === "" ? null : Number(r.value) }));
-            const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: preset, steps });
+            const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: preset, steps, settings: text("settings") });
             if (isActionError(made)) { setError(made.error); return; }
             router.push(`/metrics/${made.slug}?created=1`);
           } catch {
@@ -114,6 +114,7 @@ export function RatingForm({ available, defaultName = "", people = [], viewer = 
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
         {!available && <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">Ratings are part of a paid plan. You can read this page, but making a Rating needs a plan that includes them. <Link href="/settings/plan" className="inline-flex min-h-11 items-center underline sm:min-h-0">See the plans</Link></p>}
         {error && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      {extra}
         <PendingButton pending={pending} size="lg" className="w-full max-sm:min-h-11" disabled={!available}>Create rating</PendingButton>
         <Link href="/metrics/new" className={buttonVariants({ variant: "ghost", className: "w-full max-sm:min-h-11" })}>Cancel</Link>
       </aside>

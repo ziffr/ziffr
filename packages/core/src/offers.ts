@@ -168,6 +168,18 @@ export async function listOfferTargets(actor: Actor, metricId: number): Promise<
   return (data ?? []).filter((w) => isOrdinaryWorkspace(w as Row) && !taken.has(w.id as string)).map((w) => ({ id: w.id as string, name: String(w.name) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** listOfferTargets before the Metric exists, for the new-Metric form: its creator will own it, so who may offer is who
+ * may offer a Metric of their own. makeOffer checks everything again for the Metric made. */
+export async function listOfferTargetsForNew(actor: Actor): Promise<OfferTarget[]> {
+  const role = await memberRole(actor);
+  if (!role || !mayOffer(role, actor.personId, actor.personId)) return [];
+  const src = (await workspaceRows([actor.workspaceId])).get(actor.workspaceId);
+  if (!src || !isOrdinaryWorkspace(src) || src.organisation_id === null) return [];
+  const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").eq("organisation_id", src.organisation_id as string).eq("accepts_offers", true).neq("id", actor.workspaceId).is("practice_for", null).is("trial_ends_at", null);
+  if (error) throw new Error(READ_FAILED);
+  return (data ?? []).filter((w) => isOrdinaryWorkspace(w as Row)).map((w) => ({ id: w.id as string, name: String(w.name) })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Offers a Metric of the actor's Workspace to one other Workspace of its Organisation that accepts Offers (never the switch for
  * going beyond its members: that is off). Answers "made", or "already" when a live Offer of it to that Workspace exists. Refuses,
  * in one answer for every reason of the target, a Workspace that is not an ordinary, accepting one of the same Organisation. */

@@ -23,6 +23,10 @@ import { isArchived } from "@ziffr/core/metric-row";
 import { mayAddPack } from "@ziffr/core/packs";
 import { packMetricChoices } from "@ziffr/core/pack-pick";
 import { createMetric } from "@/app/actions";
+import { CreateForm } from "./create-form";
+import { ExtraDetails } from "./extra-details";
+import { extraChoices } from "./extra-choices";
+import { ExtraSettings } from "./extra-settings";
 import { newMetricRefusal } from "@ziffr/core/workspace-limits";
 import { metricsOfLimit, nearLimitNote } from "@ziffr/core/workspace-usage";
 import { PageHeader } from "@/components/page-header";
@@ -110,10 +114,11 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.derived && !picked && !copy) {
     const calcActor = await currentActor();
     const [formulas, totals, refusal, yearStart, today] = await Promise.all([formulaChoices(calcActor), totalChoices(calcActor), newMetricRefusal(calcActor), getYearStart(), getToday()]);
+    const choices = await extraChoices(calcActor);
     return (
       <FormPage title="New calculated metric" sub="Worked out from other Metrics. Nobody is asked for its values.">
         <LimitNotes refusal={refusal} note={note} />
-        <CalculatedTabs initial={sp.add ? "total" : "formula"} formula={<DerivedForm choices={formulas} once={randomUUID()} />} total={<TotalForm choices={totals} yearStart={yearStart} today={today} />} />
+        <CalculatedTabs initial={sp.add ? "total" : "formula"} formula={<DerivedForm choices={formulas} once={randomUUID()} extra={<ExtraDetails kind="calculated" choices={choices} />} />} total={<TotalForm choices={totals} yearStart={yearStart} today={today} extra={<ExtraDetails kind="total" choices={choices} />} />} />
       </FormPage>
     );
   }
@@ -121,11 +126,12 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.rating && !picked && !copy) {
     const ratingActor = await currentActor();
     const [access, refusal, profiles, viewer] = await Promise.all([featureAccess(ratingActor, "goals_ratings"), newMetricRefusal(ratingActor), getProfiles(), viewerId()]);
+    const choices = await extraChoices(ratingActor);
     return (
       <>
         <PageHeader title="New metric" sub="Name it and say how often it is reported. You can change everything afterwards." />
         <LimitNotes refusal={refusal} note={note} />
-        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} people={profiles.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color }))} viewer={viewer} />
+        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} people={profiles.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color }))} viewer={viewer} extra={<ExtraDetails kind="rating" choices={choices} />} />
       </>
     );
   }
@@ -133,6 +139,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   // them; a duplicate keeps its original's. The owner can narrow it here or later on the Metric's Description tab.
   const actor = await currentActor();
   const [people, viewer, demo, profile, numberStyle, attainmentMethod, refusal, allMetrics, feeds] = await Promise.all([getProfiles(), viewerId(), isDemo(), workspaceProfile(actor), getNumberStyle(), getAttainmentMethod(), newMetricRefusal(actor), getMetrics(), feedChoices(actor)]);
+  const choices = await extraChoices(actor);
   // The suggestions while typing: Metrics the person sees (the same visibility as their Metrics list), the entries of
   // Packs added to the Workspace (only for those who may add a Pack; the core decides again) and the catalog. Only
   // names, slugs and the few fields a suggestion shows go to the browser.
@@ -155,7 +162,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       {!copy && mayUseMetricFile(actor) && !demo && <p className="mb-4 text-sm text-muted-foreground">Many at once? <Link href="/metrics/new/from-file" className="inline-flex min-h-11 items-center underline sm:min-h-0">Create them from a file</Link></p>}
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
-      <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="space-y-6">
+      <CreateForm key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="space-y-6">
         {/* One press, one Metric (lib/once). */}
         <input type="hidden" name="once" value={randomUUID()} />
         <input type="hidden" name="from_catalog_id" value={copy ? "" : picked?.id ?? ""} />
@@ -260,6 +267,9 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <AttainmentMethodField id="new-attainment" value={d.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
               <AskNoteField id="new-ask-note" value={d.ask_note} className="sm:col-span-2" />
             </div>
+            <div className="mt-4 border-t border-[var(--border)] pt-4">
+              <ExtraSettings kind="metric" choices={choices} copiedWorkflow={Boolean(copy?.workflow)} />
+            </div>
           </MoreOptions>
 
           {/* The same switch and words as under "Calculated" (spec 0119); a copy starts shown, whatever its original is. */}
@@ -272,7 +282,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           </Section>
         </div>
         </UnitProvider>
-      </form>
+      </CreateForm>
     </>
   );
 }

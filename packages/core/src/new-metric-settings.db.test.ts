@@ -1,0 +1,57 @@
+// The settings sent with a new Metric against the real database (GLOSSARY: Metric): set before the first Prompt, all or
+// nothing, and only by the Metric's own Owner.
+import { afterEach, describe, expect, it } from "vitest";
+import { Forbidden, Refused } from "./actor";
+import { db } from "./db";
+import { createMetric } from "./metrics";
+import { applyNewMetricSettings, parseNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
+import { opened, workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+
+async function setup() {
+  const w = await workspace(); cleanups.push(w.cleanup);
+  const sara = await w.person("owner"); const ed = await w.person("member");
+  const prompted: (string | null)[] = [];
+  const make = (name: string, settings: NewMetricSettings) => createMetric(w.actor(sara), { name, period: "month", submitters: [sara], settings }, {
+    recordCreated: async () => undefined,
+    // What is stored at the moment someone is asked: the settings must already be there.
+    promptSubmitter: async () => { prompted.push((await db().from("metrics").select("accepts_future").eq("workspace_id", w.id).single()).data?.accepts_future ? "set" : null); return false as const; },
+  });
+  const rows = async () => opened("metrics", w.id, (await db().from("metrics").select("*").eq("workspace_id", w.id)).data ?? []);
+  return { w, sara, ed, make, rows, prompted };
+}
+
+describe("settings sent with a new Metric", () => {
+  it("are all applied before anyone is asked for a value", async () => {
+    const { w, ed, make, rows, prompted } = await setup();
+    const made = await make("Satisfaction", { targetValue: 80, allowedMin: 0, allowedMax: 100, acceptsFuture: true, tags: ["service"], people: [{ id: ed, role: "editor" }], targets: "2027-01 70", pin: true });
+    const [m] = await rows();
+    expect([m.target_min, m.target_max, m.allowed_min, m.allowed_max, m.accepts_future]).toEqual([80, 80, 0, 100, true]);
+    expect(prompted).toEqual(["set"]);
+    expect((await db().from("shares").select("user_id, role").eq("object_id", made.id).eq("workspace_id", w.id)).data).toEqual([{ user_id: ed, role: "editor" }]);
+  });
+
+  it("leave no Metric and ask nobody when one of them is refused", async () => {
+    const { make, rows, prompted } = await setup();
+    await expect(make("Wrong range", { tags: ["x"], allowedMin: 10, allowedMax: 1 })).rejects.toBeInstanceOf(Refused);
+    await expect(make("Wrong line", { targets: "soon many" })).rejects.toBeInstanceOf(Refused);
+    await expect(make("Delete unconfirmed", { retention: { keep_months: 36, then: "delete" } })).rejects.toBeInstanceOf(Refused);
+    expect(await rows()).toEqual([]);
+    expect(prompted).toEqual([]);
+  });
+
+  it("are applied only by the Metric's Owner", async () => {
+    const { w, ed, make, rows } = await setup();
+    const made = await make("Mine", {});
+    await expect(applyNewMetricSettings(w.actor(ed), made.id, { tags: ["x"] }, "1,234.5")).rejects.toBeInstanceOf(Forbidden);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("are refused when the browser sends another shape", () => {
+    for (const bad of ["nope", "[]", '{"allowedMin":"1"}', '{"people":[{"id":"a","role":"owner"}]}', '{"groups":[{"id":"1","role":"viewer"}]}']) expect(() => parseNewMetricSettings(bad)).toThrow(Refused);
+    expect(parseNewMetricSettings("")).toBeUndefined();
+    expect(parseNewMetricSettings('{"allowedMin":1,"unknown":true}')).toEqual({ allowedMin: 1 });
+  });
+});

@@ -399,6 +399,26 @@ A folded section below Target. Opening it shows the fields below; leave it close
 
 Defaults: the unit stands where its sign suggests (before a "$", after a "%" or "d"), **Decimals** 0, **How a period's value is made** is Last (the newer value replaces the older), **How periods add up** is Sum, all **Sources** are ticked, **Attainment** follows the Workspace, and **Ask for a note** is **Always**.
 
+**Everything else from the Metric's page.** Below these, **More options** also holds what you would otherwise set after creating the Metric. All of it is optional, and each follows the same rules as on its page.
+
+| Field | What it does |
+| --- | --- |
+| **Target value (exact)** | One number as the Target. Fill in this, or **Target from** and **Target to**, not both. |
+| **Lowest accepted** and **Highest accepted** | The Allowed range: a value outside it waits for approval first. |
+| **Tags** | Separate them with commas. |
+| **Accepts forecasts for future periods** | Lets values be sent for periods still to come. |
+| **Workflow** | The path values take each period. It also decides which values count as unusual. |
+| **Stand-in for …** | Who answers for a Submitter who is away, one choice for each person who sends values. |
+| **Figure the Feed … brings** | Which figure of a Feed this Metric takes, when the Feed brings several. |
+| **Targets and planned values by period** | Paste one period and number on each line. |
+| **Who can see it** | Share with people and Groups, to view or to edit. |
+| **Offer to other Workspaces** | Where your Organisation allows it, with the same three switches as on the page. |
+| **How long values are kept** | Retention. A choice that deletes asks you to type the Metric's name. |
+| **For you** | **Pin to Home**, **Add to dashboard** and **Alert me**. |
+| **Owner** | Hand the new Metric to someone else; you stay on as Editor. |
+
+It is all or nothing: if one of these is refused, the form says why, keeps what you typed, and no Metric is created and nobody is asked for a value. Everything is in place before the first request for a value goes out. **Calculated**, **Total** and **Rating** forms have their own **More options** with the settings that apply to them: nobody sends values to a Calculated Metric or a Total, so they have no Workflow, Stand-in, Feed figure, Allowed range or forecasts, and a Rating has no exact target, offers or Alert.
+
 #### Two different questions
 
 Two settings sound alike and answer two different questions. Do not mix them up.

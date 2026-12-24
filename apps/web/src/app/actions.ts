@@ -19,6 +19,8 @@ import { demoVisitRefusal } from "@ziffr/core/demo-visit-action";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { createMetric as coreCreateMetric } from "@ziffr/core/metrics";
 import { once } from "@/lib/once";
+import { parseNewMetricSettings } from "@ziffr/core/new-metric-settings";
+import { getNumberStyle } from "@/lib/data";
 import { createDerivedMetric as coreCreateDerivedMetric } from "@ziffr/core/derived-metrics";
 import { attempt } from "@/lib/action-result";
 import { asVisitor, attemptAsVisitor } from "@/lib/demo-write";
@@ -39,10 +41,13 @@ export async function setViewer(id: string) {
 }
 
 /** Creates a Metric from the form; the core checks the role and every field. */
-export async function createMetric(form: FormData) {
+export async function createMetric(form: FormData): Promise<ActionError | void> {
   const num = (k: string) => (form.get(k) === null || form.get(k) === "" ? null : Number(form.get(k)));
   const actor = await currentActor();
-  const made = await once(actor, form, () => asVisitor("actions:createMetric", async () => coreCreateMetric(await currentActor(), {
+  // Extra settings can be refused for reasons the form cannot check, so those are answered in words and the form stays.
+  const run = form.get("settings") ? attemptAsVisitor : asVisitor;
+  const made = await once(actor, form, () => run("actions:createMetric", async () => coreCreateMetric(await currentActor(), {
+    settings: parseNewMetricSettings(form.get("settings")), numberStyle: await getNumberStyle(),
     name: String(form.get("name") ?? ""), description: String(form.get("description") ?? ""), calculationNote: String(form.get("calculation_note") ?? ""), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: String(form.get("unit") ?? ""), unitPosition: String(form.get("unit_position") ?? ""),
     format: String(form.get("format") ?? ""), decimals: Number(form.get("decimals") ?? 0), period: String(form.get("period") ?? ""),
     submissionRule: String(form.get("submission_rule") ?? ""), polarity: String(form.get("polarity") ?? ""), aggregation: String(form.get("aggregation") ?? ""),
@@ -53,7 +58,8 @@ export async function createMetric(form: FormData) {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
     if (e instanceof LimitReached) return null;
     throw e;
-  })));
+  })), (r) => r !== null && !isActionError(r));
+  if (isActionError(made)) return made;
   if (!made) {
     const back = num("duplicate_of") ? `copy=${num("duplicate_of")}` : num("from_catalog_id") ? `catalog=${num("from_catalog_id")}` : "scratch=1";
     redirect(`/metrics/new?${back}`);
@@ -72,6 +78,7 @@ export async function createDerivedMetric(_previous: ActionError | null, form: F
   const made = await once(actor, form, () => attemptAsVisitor("actions:createDerivedMetric", async () => coreCreateDerivedMetric(await currentActor(), {
     name: String(form.get("name") ?? ""), formula: String(form.get("formula") ?? "").replace(/\r\n/g, "\n"), description: text("description"), calculationNote: text("calculation_note"), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: text("unit"), decimals: num("decimals"),
     period: text("period"), polarity: text("polarity"), targetMin: num("target_min"), targetMax: num("target_max"), hidden: form.get("hidden") === "1",
+    settings: parseNewMetricSettings(form.get("settings")), numberStyle: await getNumberStyle(),
   })), (r) => !isActionError(r));
   if (isActionError(made)) return made;
   revalidatePath("/", "layout");
