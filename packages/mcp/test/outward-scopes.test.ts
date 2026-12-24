@@ -17,6 +17,7 @@ const NEEDS: Record<string, Scope[]> = {
   create_workflow_from_template: ["workflows:write"],
   run_workflow: ["workflows:run"],
   propose_invitation: ["people:invite"],
+  propose_workspace: ["workspaces:create"],
   propose_figures: ["figures:send"],
   propose_deck_mail: ["addresses:new"],
   confirm_proposal: ["people:invite", "shares:confirm", "figures:send", "addresses:new"],

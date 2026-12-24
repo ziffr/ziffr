@@ -95,6 +95,8 @@ export type MetricEffects = {
   recordCreated: (metricId: number, by: string, message: string) => Promise<void>;
   /** Sends a submitter their first Prompt. */
   promptSubmitter: (metricId: number, submitterId: string, by: string) => Promise<void | false | PromptOutcome>;
+  /** Hears which Submitter rows (Tokens) `addSubmitters` inserted, so that an Undo takes away only those. */
+  inserted?: (tokens: { id: number; submitter_id: string }[]) => void;
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
@@ -592,8 +594,10 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
   const done: string[] = [];
   const asked = new Set<string>();
   try {
-    if ((await db().from("tokens").insert(added.map((id) => newSubmitterToken(m.id as number, id)))).error) throw new Error(failed);
+    const inserted = await db().from("tokens").insert(added.map((id) => newSubmitterToken(m.id as number, id))).select("id, submitter_id");
+    if (inserted.error) throw new Error(failed);
     done.push(...added);
+    effects.inserted?.((inserted.data ?? []) as { id: number; submitter_id: string }[]);
     for (const s of added) if (await effects.promptSubmitter(m.id, s, actor.personId)) asked.add(s);
   } finally {
     await auditSubmitters(actor, "metric.submitter_added", added.filter((id) => done.includes(id)).map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));
@@ -732,6 +736,8 @@ const DETAIL_COLUMN: Record<keyof MetricDetails, string> = {
 // One form for a field as expected and as read, so both compare.
 function comparable(field: keyof MetricDetails, v: unknown): string {
   if (field === "targetMin" || field === "targetMax" || field === "allowedMin" || field === "allowedMax" || field === "decimals") return JSON.stringify(numOrNull(v));
+  // A Metric without a unit holds null or "", which say the same.
+  if (field === "unit") return JSON.stringify(v ?? "");
   if (field === "otherNames") return JSON.stringify(otherNamesFrom(v));
   if (field === "calculationNote") return JSON.stringify(calculationNoteFrom(v));
   if (field === "attainmentMethod") return JSON.stringify(methodOrNull(v));
@@ -748,8 +754,12 @@ async function stillHolds(ws: string, metricId: number, from: MetricDetails): Pr
   for (const field of Object.keys(from) as (keyof MetricDetails)[]) {
     const column = DETAIL_COLUMN[field];
     if (!column || from[field] === undefined) continue;
-    if (!now || comparable(field, now[column]) !== comparable(field, from[field])) throw new Refused(CHANGED_SINCE);
+    // The choice of a period's value is kept in two columns (`storedChoice`): both are compared and both required.
+    const two = field === "submissionRule";
+    const holds = two && now ? choiceOf(now as Parameters<typeof choiceOf>[0]) : now?.[column];
+    if (!now || comparable(field, holds) !== comparable(field, from[field])) throw new Refused(CHANGED_SINCE);
     stored.push([column, raw![column]]);
+    if (two) stored.push(["in_period_aggregation", raw!.in_period_aggregation]);
     if ((SEALED_NUMBERS.metrics as readonly string[]).includes(column)) stored.push([sealedNumberColumn(column), raw![sealedNumberColumn(column)]]);
   }
   return stored;
@@ -835,7 +845,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // An end sent as null is cleared, so it does not fall back to the old one (a Rating moves its Step from one end to the other).
   const lo = ("target_min" in update ? update.target_min : m.target_min) as number | null;
   const hi = ("target_max" in update ? update.target_max : m.target_max) as number | null;
-  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");
+  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Refused("The lower target is above the upper one.");
   // An expected value cannot lie outside what the Metric can hold: a Target Range and every Target Series value stay inside (spec 0107).
   if (rangeNext !== rangeNow || "target_min" in update || "target_max" in update) assertTargetRangeInside(rangeNext, lo === null ? null : Number(lo), hi === null ? null : Number(hi));
   if (rangeNext !== rangeNow) await assertRangeFitsTargets(ws, m, rangeNext);
@@ -855,6 +865,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // against the final values, after the period above is settled.
   assertRetentionFits(m, { period: (update.period ?? m.period) as Period, aggregation: (update.aggregation ?? m.aggregation) as Aggregation });
   await assertKeepsTotals(ws, m, update);
+  // A preview (spec 0138) runs every check above and writes nothing.
   if (opts.dryRun) return;
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
   let write = db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);

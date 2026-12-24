@@ -3453,6 +3453,76 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Create a Workspace
+
+`POST /workspaces` · scope `workspaces:create`
+
+For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. At most 1 a day and 3 in 30 days per person. The key does not reach the new Workspace. Assistants propose and confirm instead.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 200 characters | yes | The Workspace's name. Links are taken out of it. |
+| `organisation` | string, at most 120 characters | no | Where you administer several Organisations: the one it joins, by id or name. |
+| `timeZone` | string, at most 64 characters | yes | The time zone, such as "Europe/Berlin": it decides what day it is and when people are asked. |
+| `weekStart` | `"monday"`, `"sunday"` | no | Monday unless said otherwise. |
+| `yearStartMonth` | integer, 1 to 12 | no | The month the year starts in; January unless said otherwise. |
+| `currency` | string, at most 8 characters | no | A currency code such as "EUR", from the list the Workspace settings offer. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `workspaceId` | string | yes |  |
+| `name` | string | yes |  |
+| `reached` | boolean | yes | Whether the calling connection reaches it now. |
+| `note` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Propose a new Workspace after a spoken yes
+
+`POST /assistant/proposals/workspace` · scope `workspaces:create`
+
+Checks a new Workspace and answers the words to read back and a confirm id. Makes nothing. Starts no plan and buys nothing.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 200 characters | yes | The Workspace's name. Links are taken out of it. |
+| `organisation` | string, at most 120 characters | no | Where you administer several Organisations: the one it joins, by id or name. |
+| `timeZone` | string, at most 64 characters | yes | The time zone, such as "Europe/Berlin": it decides what day it is and when people are asked. |
+| `weekStart` | `"monday"`, `"sunday"` | no | Monday unless said otherwise. |
+| `yearStartMonth` | integer, 1 to 12 | no | The month the year starts in; January unless said otherwise. |
+| `currency` | string, at most 8 characters | no | A currency code such as "EUR", from the list the Workspace settings offer. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `readBack` | string | yes |  |
+| `facts` | any | yes |  |
+| `expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Propose an invitation after a spoken yes
 
 `POST /assistant/proposals/invitation` · scope `people:invite`

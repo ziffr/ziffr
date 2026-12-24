@@ -465,6 +465,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE` | Values sent from the web form per person per minute | `30` | The values one person may send from a Metric's page in any 60 seconds. A person typing never reaches the default; it stops a script, which would load the server. 10 to 600; empty: 30. |
 | `ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY` | Invitations by spoken yes per person per day | `5` | The invitations one person's assistants may make in 24 hours after a spoken yes, over all connections. 1 to 5; empty: 5. |
 | `ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY` | Shares by spoken yes per person per day | `20` | The Shares one person's assistants may give in 24 hours after a spoken yes. 1 to 20; empty: 20. |
+| `ZIFFR_LIMIT_ASSISTANT_WORKSPACES_PER_PERSON_PER_MONTH` | Workspaces made by assistants and programs per person in 30 days | `3` | The Workspaces one person's assistants and programs may make in 30 days, over all connections and API calls. One a day in any case. 1 to 3; empty: 3. |
 | `ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY` | New outside addresses by spoken yes per person per day | `5` | The new outside addresses one person's assistants may reach in 24 hours after a spoken yes, all ways together. 1 to 5; empty: 5. |
 
 **How long logs are kept**

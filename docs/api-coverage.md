@@ -338,6 +338,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `disconnectMine` (assistant-connections.ts): one's own assistant connections
 - `addWorkspaceToConnection` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
 - `setConnectionWorkspaceScopes` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
+- `setNewWorkspaceScopes` (assistant-connections.ts): what an assistant gets in Workspaces it creates, a signed-in person's act that no key may do
 - `disconnectEverywhere` (assistant-connections.ts): one's own assistant connections
 - `makeSpreadsheetLink` (spreadsheet-links.ts): an address that outlives a key; a signed-in person only
 - `mySpreadsheetLinks` (spreadsheet-links.ts): one's own Spreadsheet Links; a signed-in person only
@@ -368,6 +369,11 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `updateMyProfile` (profile.ts): one's own profile
 - `setMyAppearance` (profile.ts): one's own Appearance
 - `setMyAppLookChoice` (app-look-choice.ts): one's own choice of App Look
+- `addAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `saveAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `renameAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `applyAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `deleteAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
 - `setMyBusinessFunction` (business-function.ts): one's own Business Function, which no program may read or set: it is seen only by the person and the Workspace's Owners and Admins
 - `setPreference` (questions.ts): one's own reminder channel
 - `whoCanBeAsked` (questions.ts): the person picker of the app's Question forms; the API refuses an assignee who cannot see the Metric
@@ -845,6 +851,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `retentionPreview` (retention-setting.ts): the Metric page's preview; setting a Retention needs the page, the counts and a confirmation, so a program only reads it (spec 0033)
 - `retentionPreviewAll` (retention-setting.ts): the Workspace settings' preview of Apply to existing Metrics (spec 0033)
 - `setRetention` (retention-setting.ts): a Metric's Retention is set on its page, never by a program (spec 0033)
+- `announceRetentions` (retention-setting.ts): the one notice per person after a bulk Retention change; a program never sets a Retention (spec 0033)
 - `announceDefaultRetention` (retention-setting.ts): records and tells the default Retention copied into a new Metric, inside Metric creation (spec 0033)
 - `retentionFor` (retention-setting.ts): the Metric page reads its Retention; the API and the MCP Server show it with the Metric through `getMetric` and `listMetrics`, read only (spec 0033)
 - `retentionValuesCsv` (retention-setting.ts): the download of the values a Retention would delete, offered on the Metric page before a delete is confirmed; a program never sets or deletes by Retention (spec 0033), so it has no use for it

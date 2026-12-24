@@ -38,6 +38,8 @@ const IN_CORE = core([
   "hierarchy-submitters",
   // The server operator's command acts as the named person in the chosen Workspace: a person blocked there is refused.
   "automation-setup",
+  // Setting up a Workspace an assistant or program has just made acts as its person there: asked first, and nothing is set for a paused one.
+  "assistant-workspace",
   // The server operator's usage set-up acts as the named Installation Admin in their Workspace: a person blocked there is refused.
   "usage-server-set-up",
 ]);

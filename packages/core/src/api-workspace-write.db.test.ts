@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "./access-keys";
 import { assertScope, Forbidden, Refused, type KeyActor } from "./actor";
 import { workspaceSettings } from "./api-workspace";
+import { appLookOffers } from "./app-look-choice";
 import { changeWorkspaceSettingsWithKey, ConfirmSendingNeeded } from "./api-workspace-write";
 import { auditLog } from "./audit-log";
 import { db } from "./db";
@@ -38,6 +39,18 @@ describe("changeWorkspaceSettingsWithKey", () => {
     const now = await workspaceSettings(w.actor(owner, "owner"));
     expect(now).toMatchObject({ name: "Renamed", settings: { quick_add: false, quiet_hours: { from_hour: 19 } }, admin_settings: { default_retention: { keep_months: 24 }, announcements: [{ text: "Month end" }] } });
     expect((await auditLog(w.actor(owner, "owner"))).events.length).toBeGreaterThan(0);
+  });
+
+  it("writes the App Look into the applied saved look, and null keeps the list", async () => {
+    const { w, owner, key } = await setup();
+    const actor = await key(owner, "owner");
+    const looks = async () => (await appLookOffers(w.actor(owner, "owner"))).looks.map((l) => ({ applied: l.applied, look: l.look?.light }));
+    await changeWorkspaceSettingsWithKey(actor, { app_look: { light: { "--color-primary": "#1d4ed8", "--color-primary-foreground": "#FFFFFF" }, dark: {} } });
+    await changeWorkspaceSettingsWithKey(actor, { app_look: { light: { "--color-primary": "#1e40af", "--color-primary-foreground": "#FFFFFF" }, dark: {} } });
+    expect(await looks()).toEqual([{ applied: true, look: expect.objectContaining({ "--color-primary": expect.stringMatching(/1e40af/i) }) }]);
+    await changeWorkspaceSettingsWithKey(actor, { app_look: null });
+    expect((await workspaceSettings(w.actor(owner, "owner"))).app_look).toBeNull();
+    expect(await looks()).toEqual([{ applied: false, look: expect.objectContaining({ "--color-primary": expect.stringMatching(/1e40af/i) }) }]);
   });
 
   it("changes nothing when an Admin sends a setting only an Owner may change", async () => {

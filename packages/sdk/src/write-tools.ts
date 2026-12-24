@@ -160,6 +160,7 @@ const settings = "Never in chat: what grants or takes away access or changes set
 
 /** The write tools the MCP server has and the chat does not, each with risk class and why: a new MCP write tool must be added here or shared above. */
 export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException>> = {
+  propose_workspace: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat creates no Workspace."),
   propose_invitation: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat invites nobody."),
   propose_figures: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat sends no figures."),
   propose_deck_mail: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat has its own Deck Mail confirmation."),

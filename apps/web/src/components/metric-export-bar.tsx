@@ -14,6 +14,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { ASK_NOTE_MANY } from "@ziffr/core/ask-note";
 
+const CHANGE_LABELS = { tags: "Tags…", owner: "Owner…", submitters: "Submitters…", access: "Access…", numbers: "Unit and format…", targets: "Target…", allowed: "Allowed range…", lists: "Hide or show…", retention: "Retention…", workflow: "Workflow…", period: "Period…", collecting: "Collecting…", archive: "Archive…", restore: "Restore…" };
+
 /** The id the checkboxes name in their `form` attribute. */
 const FORM = "metrics-export";
 
@@ -108,10 +110,10 @@ export function MetricExportBar({ max, list, canDelete, spreadsheetMax, change =
             <DropdownMenuTrigger render={<Button type="button" className="min-h-11 max-md:order-3 sm:min-h-9" disabled={picked > change.max} />}>
               Change… <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" className="w-48">
-              {(change.archived ? (["restore"] as const) : (["tags", "workflow", "period", "collecting", "archive"] as const)).map((k) => (
+            <DropdownMenuContent side="top" className="w-60 max-w-[calc(100vw-1rem)]">
+              {(change.archived ? (["restore"] as const) : (["tags", "owner", "submitters", "access", "workflow", "period", "collecting", "numbers", "targets", "allowed", "lists", "retention", "archive"] as const)).map((k) => (
                 <DropdownMenuItem key={k} className="min-h-11 sm:min-h-8" onClick={() => openMetricChange(k, ids)}>
-                  {k === "tags" ? "Tags…" : k === "workflow" ? "Workflow…" : k === "period" ? "Period…" : k === "collecting" ? "Collecting…" : k === "archive" ? "Archive…" : "Restore…"}
+                  {CHANGE_LABELS[k]}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

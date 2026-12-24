@@ -67,14 +67,42 @@ export async function setAppLookChoice(choice: string) {
   });
 }
 
-/** Sets the Workspace's App Look from a look or the text of a look file, or resets it to Ziffr's own with null (Owners and Admins). The core checks every value and contrast and refuses the whole look with its reasons. */
-export async function saveWorkspaceAppLook(input: string | { light?: Record<string, string>; dark?: Record<string, string> } | null) {
+type LookInput = string | { light?: Record<string, string>; dark?: Record<string, string> };
+
+/** One change of the Workspace's saved App Looks (Owners and Admins; refused in the demo). The core checks who, ids, names and every value. */
+function changeAppLooks<T>(action: string, change: (actor: Awaited<ReturnType<typeof currentActor>>) => Promise<T>) {
   return attempt(async () => {
     const actor = await currentActor();
-    refuseInDemo(actor, "settings-actions:saveWorkspaceAppLook");
-    await appLook.setWorkspaceAppLook(actor, input);
+    refuseInDemo(actor, `settings-actions:${action}`);
+    const out = await change(actor);
     revalidatePath("/", "layout");
+    return out;
   });
+}
+
+/** Adds a look, or the text of a look file, to the Workspace's saved App Looks; applies nothing. */
+export async function addWorkspaceAppLook(name: string, input: LookInput) {
+  return changeAppLooks("addWorkspaceAppLook", (actor) => appLook.addAppLook(actor, name, input));
+}
+
+/** Writes new values into one saved App Look. */
+export async function saveWorkspaceAppLook(id: string, input: LookInput) {
+  return changeAppLooks("saveWorkspaceAppLook", async (actor) => { await appLook.saveAppLook(actor, id, input); });
+}
+
+/** Renames one saved App Look. */
+export async function renameWorkspaceAppLook(id: string, name: string) {
+  return changeAppLooks("renameWorkspaceAppLook", async (actor) => { await appLook.renameAppLook(actor, id, name); });
+}
+
+/** Applies one saved App Look for everyone, or goes back to Ziffr's own with null. */
+export async function applyWorkspaceAppLook(id: string | null) {
+  return changeAppLooks("applyWorkspaceAppLook", (actor) => appLook.applyAppLook(actor, id));
+}
+
+/** Deletes one saved App Look that is not applied. */
+export async function deleteWorkspaceAppLook(id: string) {
+  return changeAppLooks("deleteWorkspaceAppLook", (actor) => appLook.deleteAppLook(actor, id));
 }
 
 /** Renames the workspace (Owners and Admins). */

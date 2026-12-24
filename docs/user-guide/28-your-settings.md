@@ -199,9 +199,9 @@ A held Alert says why: "you cannot see this Metric now", "the Metric is archived
 
 1. Open [Appearance](app:/settings/appearance), tab **User**.
 2. Under **Look**, choose **System** (as your device), **Light**, **Dark** or **High contrast**.
-3. Under **Colours**, choose **Your Workspace's look** or **Ziffr's look**.
+3. Under **Colours**, choose **Your Workspace's look**, **Ziffr's look** or one of the Workspace's saved looks.
 
-It is saved to you, so every device and Workspace looks the same. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
+**Look** is saved to you, so every device and Workspace looks the same. **Colours** is saved for each Workspace on its own. If a saved look you chose is deleted, you see the Workspace's look again. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
 
 ## Your profile
 
@@ -309,6 +309,8 @@ One connection reaches several Workspaces; you do not add it again for each. Say
 
 Only you, signed in, can widen what it may do or add a Workspace. The Default can be removed only when one other Workspace is left. A new Workspace may not appear until a new chat. With an Access Key it has only the key's Workspace.
 
+**Workspaces an assistant creates.** Where this is offered, an assistant with **Create Workspaces** can set up a new Workspace after your yes, with you as its Owner. When you connect it and tick that box, a section **In Workspaces this assistant creates** asks what it may do there: reading, sending values and creating and changing Metrics are ticked to begin with. The same section shows when you tick the box later, under **Change** or **Add a workspace**, and you can change it any time with **New workspaces** on the assistant's card; Workspaces it already made do not change. You are told by email, at most one Workspace a day and three in 30 days can be made this way, and only you can delete it: switch to that Workspace, then open Settings, then Workspace. A program's Access Key with this permission can create a Workspace too; you get an email each time, and the key does not reach it.
+
 ### Working with an assistant
 
 #### Ready-made requests
@@ -324,6 +326,7 @@ With its permission, an assistant can also send figures after your yes (up to 10
 | **Stop** | Something going to an outside address waits 5 minutes; **Stop** keeps it from leaving |
 | **Undo** | Takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. A message already sent cannot be taken back; Ziffr says what stays, and the list says when a stop came too late |
 | **This was not me** | Stops and undoes what that assistant did and takes away its permission to act after a yes |
+| A Workspace it created | It stays. The assistant loses its access to it, and Ziffr says where you delete it |
 | Someone already joined | They stay in. Ziffr says who, with a link to **Members and Groups**, where you remove them |
 | Could not leave within an hour of its time | It is not sent, and Ziffr tells you |
 

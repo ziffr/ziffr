@@ -44,14 +44,14 @@ export const workspaceSettingsOf = memoised("workspace", async (workspaceId: str
   return (data as Row | null) ?? null;
 });
 
-/** One person's role and chosen Home in a Workspace (null when not a member). Only their own row is asked for. */
+/** One person's role, chosen Home and choice of App Look in a Workspace (null when not a member). Only their own row is asked for. */
 export const membershipOf = memoised("membership", async (workspaceId: string, personId: string): Promise<Row | null> => {
-  const { data } = await db().from("memberships").select("role, home_dashboard_id").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
+  const { data } = await db().from("memberships").select("role, home_dashboard_id, app_look_choice").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   return (data as Row | null) ?? null;
 });
 
 /** One person's own display choices (null when there is no such person). Only their own row is asked for. */
 export const profileSettingsOf = memoised("profile", async (personId: string): Promise<Row | null> => {
-  const { data } = await db().from("profiles").select("appearance, app_look_choice").eq("id", personId).maybeSingle();
+  const { data } = await db().from("profiles").select("appearance").eq("id", personId).maybeSingle();
   return (data as Row | null) ?? null;
 });

@@ -617,6 +617,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4H5` | A Hierarchy takes at most 10 numbers |
 | `ZF4H6` | A number of a Hierarchy is shared only through the Hierarchy |
 | `ZF4H7` | A formula cannot read a number of a Hierarchy |
+| `ZF4LK` | A Workspace keeps at most 20 App Looks. |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_replies; practice_refused:practice_ways; practice_refused:profiles |

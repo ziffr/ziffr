@@ -442,16 +442,25 @@ In the demo, where visitors may change things, you can copy, add and shape Theme
 
 ## The App tab
 
-The **App** tab sets the look of Ziffr's own screens for everyone in the Workspace who has not chosen Ziffr's look on the **User** tab. Owners and Admins change it, Members see it, Guests do not have the tab.
+The **App** tab holds the Workspace's **saved looks** for Ziffr's own screens. One of them can be applied: everyone in the Workspace wears it who has not chosen another on the **User** tab. Owners and Admins manage the looks, Members see them, Guests do not have the tab.
 
-1. Open **Appearance** and the **App** tab.
+A Workspace keeps at most 20 saved looks. Each row has a name and these actions:
+
+- **Apply** makes it the Workspace's look, after you confirm.
+- The **...** menu has **Edit**, **Rename**, **Download** and **Delete**.
+
+**New look** starts from Ziffr's look. **Load a look file** adds the file to the list and replaces nothing. A new or loaded look changes nothing for anyone until you apply it.
+
+To edit a look:
+
+1. Open **Appearance** and the **App** tab, and pick the look in the list.
 2. Pick a section: **Menu**, **Logo**, **Buttons**, **Page**, **Text**, **Lines**, **Status**, **Charts**, **Fonts** or **Corners**. Each colour has a picker and a hex field (rgb(r g b) and oklch(L C H) work too). Choose **Light** or **Dark** to set each.
-3. Watch the picture; nothing else changes until you save.
-4. Choose **Save**. Ziffr says "App saved".
+3. Watch the picture; nothing changes until you save.
+4. Choose **Save**. If this is the applied look, everyone sees the change.
 
-Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Files and starting points** has **Start from Ziffr's look**, **Load a look file** and **Download the look**. The logo is the team default App Content's, so it shows on slides and mails too. These colours and fonts replace the ones App Content gives the app.
+Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Files and starting points** has **Start from Ziffr's look** and **Download the look**. The logo is the team default App Content's, so it shows on slides and mails too. These colours and fonts replace the ones App Content gives the app.
 
-Ziffr checks contrast: text needs 4.5:1, outlines and chart colours 3:1. A failing pair is named, **Make readable** fixes it, and **Save** stays off until all pass. **Discard** returns to the saved look and **Reset to Ziffr's** removes it after you confirm with **Reset**; the logo stays. High contrast ignores any look, and the Ziffr wordmark stays.
+Ziffr checks contrast: text needs 4.5:1, outlines and chart colours 3:1. A failing pair is named, **Make readable** fixes it, and **Save** stays off until all pass. **Discard** returns to the saved look and **Reset to Ziffr's** stops applying any look after you confirm with **Reset**; your saved looks and the logo stay. The applied look cannot be deleted: apply another one or reset first. High contrast ignores any look, and the Ziffr wordmark stays.
 
 ## Related
 

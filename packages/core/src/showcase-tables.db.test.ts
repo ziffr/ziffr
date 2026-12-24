@@ -7,6 +7,8 @@ import { db } from "./db";
 
 /** The tables a Showcase Workspace may hold rows in: its own records, nothing that reaches outside or lets anyone in. */
 const SHOWCASE_MAY_HOLD: string[] = [
+  // Saved App Looks are colours, fonts and corners: they reach nothing outside and let nobody in (#3704).
+  "app_looks",
   // A sealed Undo record only its own person reads; it reaches nothing outside and lets nobody in (spec 0138).
   "metric_change_batches",
   "access_requests", "actions", "alert_day_counts",
@@ -27,6 +29,8 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "pack_setup_items", "pack_setup_lines", "pack_setup_people", "pack_setups",
   "period_states", "person_settable_limits", "personal_webhook_ends", "pinned_dashboards", "pinned_metrics", "practice_inbox", "dashboard_metrics",
   "practice_replies", "practice_ways", "prompts",
+  // The count of a person's Workspaces made by an assistant or program (spec 0134): a row for the limits; it sends nothing and lets nobody in.
+  "assistant_workspace_creations",
   // A Promotion's record and Undo journal: two Workspaces of this Installation, definitions only; it sends nothing and lets nobody in.
   "promotions", "quiet_hours",
   "recipient_sessions", "recipient_sign_ins", "release_confirmations",

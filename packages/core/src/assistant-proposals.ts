@@ -56,16 +56,21 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** Drops what a proposal left waiting elsewhere, when it is stopped before anything was made. */
   drop?(by: { personId: string; workspaceId: string | null }, args: A): Promise<void>;
   /** Takes back what `run` made, only narrowing access. Answers what stays. */
-  undo?(by: { personId: string; workspaceId: string | null }, args: A, result: R): Promise<TakenBack>;
+  undo?(by: { personId: string; workspaceId: string | null; connectionId?: string | null }, args: A, result: R): Promise<TakenBack>;
 };
 
 /** What `undo` answers: the words for the person, and `stays` (who it is) when someone who came in through it is still in. */
-export type TakenBack = { words: string; stays?: string };
+export type TakenBack = { words: string; stays?: string; /** Something stays that only the person removes: the words are repeated by "This was not me". */ kept?: boolean };
 
 /** The most one person's confirms may do in 24 hours, over all connections (spec 0134, section 9). */
 export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outside_figures: 5, new_addresses: 5, workspaces: 1 } as const;
 /** A kind of change counted against a day's limit. */
 export type AssistantLimit = keyof typeof ASSISTANT_LIMITS;
+
+/** The most invitations by spoken yes into a Workspace in its first 24 hours, when an assistant made it. */
+export const NEW_WORKSPACE_INVITATIONS_MAX = 3;
+/** Why such an invitation is refused. */
+export const NEW_WORKSPACE_INVITATIONS = `A Workspace an assistant made takes ${NEW_WORKSPACE_INVITATIONS_MAX} invitations by spoken yes in its first 24 hours. Wait a day, or invite in Ziffr.`;
 
 /** The limits in force: an Installation Admin may lower some (never switch one off). */
 export async function assistantLimits(): Promise<Record<AssistantLimit, number>> {
@@ -265,6 +270,7 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     if (fingerprintOf(id, checked) !== row.fingerprint) throw refuse("changed");
     const taken = await db().rpc("assistant_limit_take", { p_id: row.id, p_uses: handler.uses?.(args, checked.facts) ?? {}, p_max: await assistantLimits() });
     if (taken.error) throw new Error("The day's limits could not be read.");
+    if (taken.data === "new_workspace_invitations") throw refuse("limit", NEW_WORKSPACE_INVITATIONS);
     if (taken.data !== "ok") throw refuse("limit", "That is as many of these as a day allows. Try again tomorrow, or do it in Ziffr.");
     note = handler.notice?.(args, checked.facts);
     const minutes = typeof handler.holdMinutes === "function" ? handler.holdMinutes(args) : handler.holdMinutes;

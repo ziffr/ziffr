@@ -6,14 +6,22 @@ import { Refused, type Actor } from "./actor";
 import { getShares } from "./access";
 import { archiveMetric, cellsOfRemovedNumbers, mayArchiveSeen, NOT_TO_ARCHIVE, REMOVED_NUMBER_CELL, restoreMetric } from "./archived-metrics";
 import { db } from "./db";
+import { NUMBER_KINDS } from "./metric-bulk-numbers";
+import { PEOPLE_KINDS } from "./metric-bulk-people";
 import { PROCESS_KINDS } from "./metric-bulk-process";
+import type { RetentionPreview } from "./retention-setting";
 import { cleanTagNames, tagKey, TAGS_PER_METRIC } from "./tag-names";
 import { tagSight } from "./tag-sight";
 import { addMetricTags, changeMetricTagsReporting, removeMetricTags } from "./tags";
 import type { Metric } from "./types";
 
 /** What a change would do to one Metric. */
-export type ChangePlan = { outcome: "change" } | { outcome: "already" } | { outcome: "cannot"; reason: string };
+export type ChangePlan = ({ outcome: "change"; /** A new owner who does not see the Metric yet. */ unseen?: true } | { outcome: "already" } | { outcome: "cannot"; reason: string }) & {
+  /** This Metric needs the one yes before it changes. */ ask?: boolean;
+  /** A line of what would happen to it. */ note?: string;
+  /** The fingerprint of what the person was shown, sent back with Apply. */ shown?: string;
+  /** For a Retention: everything it would remove, in counts. */ preview?: RetentionPreview;
+};
 
 /**
  * One kind of change. `Input` is what the sheet's fields send (checked by `parse`), `Context` is read once for all the chosen
@@ -29,12 +37,15 @@ export type ChangeKind<Input, Context, Record> = {
   apply(actor: Actor, context: Context, metric: Metric, input: Input): Promise<Record | null>;
   /** After `apply` failed unexpectedly: what it changed all the same, from the Metric read again (`now`); null for nothing. */
   found(actor: Actor, context: Context, before: Metric, now: Metric, input: Input): Promise<Record | null>;
-  /** False when the Metric changed since, and was therefore left alone. */
-  undo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<boolean>;
+  /** False when the Metric changed since, and was therefore left alone; a note when it was put back but something is left to do. */
+  undo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<boolean | { note: string }>;
   /** Null when the Metric changed since; otherwise the record of what was done again. */
   redo(actor: Actor, context: Context, metric: Metric, record: Record): Promise<Record | null>;
   /** What the sheet shows of the chosen Metrics before anything is picked; only what the actor sees. */
   describe?(actor: Actor, context: Context, metrics: Metric[]): unknown;
+  /** After an Apply: sends what goes once for the whole batch, from what `apply` collected in the context or from the
+   * Metrics it changed; may answer with words for the result. */
+  finish?(actor: Actor, context: Context, changed: { id: number; record: Record }[]): Promise<string | void>;
 };
 
 const kind = <I, C, R>(k: ChangeKind<I, C, R>) => k;
@@ -168,6 +179,6 @@ const restore: ChangeKind<null, Set<number>, RestoreRecord> = {
 };
 
 /** The registry: every change that can be made to many Metrics. */
-export const CHANGE_KINDS = { tags, archive, restore, ...PROCESS_KINDS } as const;
+export const CHANGE_KINDS = { tags, archive, restore, ...PEOPLE_KINDS, ...PROCESS_KINDS, ...NUMBER_KINDS } as const;
 /** One of the registry's keys. */
 export type ChangeKindName = keyof typeof CHANGE_KINDS;
