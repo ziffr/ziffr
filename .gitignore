@@ -70,5 +70,5 @@ packages/core/unit-blobs/
 apps/web/src/lib/help-index.generated.json
 showcase-conformance-shots/
 
-# The self-hosting command bundle (pnpm --filter @ziffr/core bundle:automation-setup)
+# The self-hosting command bundle (pnpm --filter @ziffr/core bundle:automation-setup, bundle:usage-setup)
 /dist/
