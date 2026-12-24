@@ -1,24 +1,25 @@
-<!-- part: Screen by screen -->
+<!-- part: Run your Workspace -->
+<!-- screens: apps/web/src/app/settings/promotions/** -->
 <!-- covers: ee/promotion/src/**; terms: Promotion, Stage, Hold what goes out -->
 # Promotions
 
-A **Promotion** brings what you set up in one Workspace into another Workspace of the same Organisation. You build or change something where a mistake does no harm, try it, and then bring it to where your real numbers are. Promotion is part of the Business plan and the trial; on a self-hosted Ziffr it is always there.
+A **Promotion** brings set-up from one Workspace into another of the same Organisation: you try a change where a mistake does no harm, then bring it to your real numbers. Promotion is part of the Business plan and the trial; on a self-hosted Ziffr it is always there.
 
 ## Set up the places
 
-A common order is three Workspaces: one to build, one to test and one that is live.
+A common order is three Workspaces: build, test and live.
 
 1. Create the Workspaces in the same Organisation and make yourself Owner of each.
-2. Give each a [Stage](16-workspace-settings.md#stage): **Build**, **Test** or **Live**. The Stage is a label that tells you where you are. It does not change what anyone can do.
-3. In the Workspaces where you try things, turn on [Hold what goes out](16-workspace-settings.md#hold-what-goes-out), so that nothing reaches people by accident. Pick **testers** to receive messages, and fill Metrics with **made-up numbers** so that dashboards and decks have something to show.
+2. Give each a [Stage](25-workspace-settings.md#stage): **Build**, **Test** or **Live**. The Stage is a label that tells you where you are. It does not change what anyone can do.
+3. In the Workspaces where you try things, turn on [Hold what goes out](25-workspace-settings.md#hold-what-goes-out), so that nothing reaches people by accident. Pick **testers** to receive messages, and fill Metrics with **made-up numbers** so that dashboards and decks have something to show.
 
-You can also promote without any Stage, and between any two Workspaces you own.
+No Stage is needed, and any two such Workspaces will do.
 
 ## Who can promote
 
 You need to be an Owner of both Workspaces, and both must belong to the same Organisation. A Practice Workspace takes no part, and neither does a Workspace that is closed, being imported or being deleted. An Access Key or a Feed Key cannot promote, and nothing is applied until a person chooses it on screen.
 
-The plan that counts is that of the Workspace you promote **into**.
+The plan that counts is that of the Workspace you promote **into**. When that plan ends, stages, held sending and everything already promoted stay. You cannot apply a new Promotion, but you can still undo, turn **Hold what goes out** off and remove made-up numbers.
 
 ## What moves and what stays
 
@@ -36,7 +37,7 @@ A new part belongs to the person you choose as its owner and is shared with nobo
 
 Open the Workspace that has the changes and go to **Settings**, then **Promotions**. Choose the other Workspace under **Promote into**; where there is only one, it is already chosen. Ziffr compares the two and writes nothing.
 
-You can also start from a part: **Promote…** on a Metric, a Dashboard, a Deck or a Workflow opens the same page with that part ticked.
+You can also start from a part: **Promote…** on a Metric, a Dashboard, a Deck or a Workflow opens the same page with that part ticked. A link to a comparison, such as one a program gives you, says which Workspace it promotes from; while you are in another one, the page shows no comparison and offers **Switch to** that Workspace.
 
 Each part is listed with what it is:
 
@@ -49,8 +50,6 @@ Each part is listed with what it is:
 **What differs** shows the old and new value of each field. **Before you start** names settings that differ between the two and change what numbers mean, such as the start of the fiscal year or the time zone, and counts the parts you may not see. Those are never named and never overwritten.
 
 The page also warns you where the other Workspace lacks something a part needs: an Offer of an Offered Metric, a chat Connection, or a Feed of its own. Ziffr makes none of these for you.
-
-### Pairs
 
 Ziffr remembers which part in one Workspace is which in the other, so a renamed Metric is updated, not made a second time. Parts that were made separately have no such link yet. Where two have the same name, the page lists them under **Same names in both**: choose **Pair** if they are the same thing. You can also pick an existing part under **Or update one that is there**. Ziffr never pairs on its own, and **Unpair** takes a pair back.
 
@@ -71,7 +70,3 @@ Removing something does not travel. A part that was promoted before and is now g
 **History** on the same page lists the Promotions from and into this Workspace, with the name and kind of each part. Parts that are gone or hidden from you are only counted. In the Workspace that received one, choose **Undo**, then **Undo this Promotion**. The last 20 Promotions into a Workspace can be undone.
 
 Undo puts the definitions back as they were. A new Metric that has values by then is archived, not deleted, and anything changed since the Promotion is left alone.
-
-## When a plan ends
-
-Stages, held sending and everything already promoted stay. You cannot apply a new Promotion, but you can still undo, turn **Hold what goes out** off and remove made-up numbers.

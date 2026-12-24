@@ -11,7 +11,7 @@ import { applyNumstat, shortPath } from "./short-path.mjs";
 
 const BASE = {
   "packages/core/src/retention-words.ts": `export const A = "Keep your numbers safe.";\n`,
-  "docs/user-guide/16-workspace-settings.md": "# Settings\nText here.\n",
+  "docs/user-guide/25-workspace-settings.md": "# Settings\nText here.\n",
   "GLOSSARY.md": "# Glossary\n",
   "packages/sdk/README.md": "# SDK\n",
   "supabase/migrations/1_a.sql": "select 1;\n",
@@ -46,7 +46,7 @@ function ask(change, { binary = false } = {}) {
 
 test("a guide sentence, a glossary line, a readme line and a release note take the short path", () => {
   const r = ask({
-    "docs/user-guide/16-workspace-settings.md": "# Settings\nBetter text here, see [the API](https://example.test) or run `pnpm x`.\n",
+    "docs/user-guide/25-workspace-settings.md": "# Settings\nBetter text here, see [the API](https://example.test) or run `pnpm x`.\n",
     "GLOSSARY.md": "# Glossary\n\nTerm.\n",
     "packages/sdk/README.md": "# SDK\nMore.\n",
     ".changeset/x.md": "---\n---\nA word.\n",
@@ -84,12 +84,12 @@ test("a deleted document and a binary file do not", () => {
 });
 
 test("markup that could run in a guide chapter does not", () => {
-  assert.equal(ask({ "docs/user-guide/16-workspace-settings.md": "# S\n<img src=x onerror=alert(1)>\n" }).short, false);
-  assert.equal(ask({ "docs/user-guide/16-workspace-settings.md": "# S\n<script>x</script>\n" }).short, false);
-  assert.equal(ask({ "docs/user-guide/16-workspace-settings.md": "# S\n[x](javascript:alert(1))\n" }).short, false);
+  assert.equal(ask({ "docs/user-guide/25-workspace-settings.md": "# S\n<img src=x onerror=alert(1)>\n" }).short, false);
+  assert.equal(ask({ "docs/user-guide/25-workspace-settings.md": "# S\n<script>x</script>\n" }).short, false);
+  assert.equal(ask({ "docs/user-guide/25-workspace-settings.md": "# S\n[x](javascript:alert(1))\n" }).short, false);
 });
 
-const G = "docs/user-guide/16-workspace-settings.md";
+const G = "docs/user-guide/25-workspace-settings.md";
 
 test("raw tags, character references and unsafe link schemes do not", () => {
   for (const line of [

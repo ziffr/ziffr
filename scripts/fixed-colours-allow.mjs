@@ -50,7 +50,7 @@ export const ALLOWED = [
   { path: "packages/core/src/profile.ts", why: "the colours a person picks for their own avatar" },
   { path: "packages/core/src/feeds.ts", why: "the avatar colour of a Feed's person row" },
   { path: "packages/core/src/practice-copy.ts", why: "the avatar colour kept for a made-up person" },
-  { path: "packages/core/src/showcase-operator.ts", why: "the avatar colour of a new person row" },
+  { path: "packages/core/src/person-by-address.ts", why: "the avatar colour of a new person row" },
   { path: "packages/core/src/showcase-runner-actor.ts", why: "the avatar colour of the Runner person row" },
   { path: "packages/core/src/showcase-runner.ts", why: "the avatar colour of a made-up person row" },
   { path: "packages/core/src/team.ts", why: "the avatar colour of a Contact's person row" },

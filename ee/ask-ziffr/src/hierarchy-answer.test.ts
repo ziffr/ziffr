@@ -1,7 +1,7 @@
 // The reads Ask Ziffr makes itself to find a named Hierarchy Item (GLOSSARY: Ask Ziffr, Hierarchy Item): within the question's time,
 // once per question and no more than the step cap.
 import { describe, expect, it } from "vitest";
-import { hierarchyAnswer, readForAsker } from "./hierarchy-answer";
+import { hierarchyAnswer, readForAsker, readLevels } from "./hierarchy-answer";
 import type { Writer } from "./compose";
 import { CAPS, newFacts, type Facts, type MetricFact, type RunTool } from "./tools";
 
@@ -121,5 +121,47 @@ describe("the item a question names", () => {
     expect(reads.at(-1)).toEqual({ item_id: "s-de", period: "2024-03-01" });
     await readForAsker(run, newFacts(), time, "What was the Sales value of Germany in 2023?", []);
     expect(reads.at(-1)).toEqual({ item_id: "s-de", period: "2023-12-01" });
+  });
+});
+
+/** One item where the view starts, "Top", with "A" below it, which has "A1" below; "A" is read as `below` says. */
+function twoLevels(below: { numberId?: string; period?: string } = {}) {
+  const run: RunTool = async (name, input, facts) => {
+    if (name === "list_hierarchies") return JSON.stringify({ hierarchies: [{ name: "H", items: [{ item_id: "top", name: "Top" }] }] });
+    const id = String(input.item_id);
+    const [under, at] = id === "top" ? ["a", {}] : ["a1", below];
+    const row = (itemId: string) => {
+      const ref = `${itemId}-${facts.takeaways.size}`;
+      facts.takeaways.set(ref, { ref, text: `${itemId} read at ${id}`, strength: null, footer: null, plain: true });
+      return { itemId, name: itemId.toUpperCase(), ref, hasBelow: itemId === "a" };
+    };
+    facts.hierarchy = true;
+    facts.reads.push({ numberId: "n", period: "2026-11-01", ...at, rows: [row(id), row(under!)], notShown: null, changes: [], highest: null, missing: [] });
+    return "{}";
+  };
+  return async (question: string, lang: "en" | "de" = "en") => {
+    const facts = newFacts(), budget = { remainingMs: () => 20_000 };
+    const drill = await readLevels(run, facts, budget, question);
+    return (await hierarchyAnswer(facts, writer, lang, question, null, drill))!.split("\n");
+  };
+}
+
+describe("a drill-down", () => {
+  it("says first that it starts where the view starts, the same for a hidden name and a made-up one", async () => {
+    const hidden = await twoLevels()("Drill down two levels below Hidden Region.");
+    expect(hidden[0]).toBe("This is where your view starts.");
+    expect(await twoLevels()("Drill down two levels below Atlantis.")).toEqual(hidden);
+    expect((await twoLevels()("Zwei Ebenen unter Atlantis.", "de"))[0]).toBe("Hier beginnt Ihre Ansicht.");
+    expect((await twoLevels()("Drill down two levels below Top."))[0]).toBe("top read at top");
+  });
+
+  it("treats a read below of another number or month as not read, and says not every level is shown", async () => {
+    for (const other of [{ numberId: "m" }, { period: "2026-10-01" }]) {
+      const lines = await twoLevels(other)("Drill down two levels below Top.");
+      expect(lines.slice(0, 2)).toEqual(["top read at top", "• a read at top"]);
+      expect(lines.join("\n")).not.toContain("read at a\n");
+      expect(lines.join("\n")).not.toContain("a1");
+      expect(lines.at(-1)).toMatch(/^Not every level asked for below is shown here/);
+    }
   });
 });

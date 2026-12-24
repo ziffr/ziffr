@@ -7,4 +7,4 @@ pnpm --filter @ziffr/docs dev      # sync, then a live site on http://localhost:
 pnpm --filter @ziffr/docs build    # sync and build into apps/docs/dist; broken internal links fail it
 ```
 
-A new file in one of those folders needs a line in the `pages` tables of `scripts/sync.mjs` to appear (user guide chapters and automation templates are picked up by their folder). `DOCS_CHANNEL=next` builds the "next" view (main); `.github/workflows/docs.yml` deploys both channels to Cloudflare Pages.
+A new file in one of those folders needs a line in the page tables of `scripts/sync.mjs` to appear (user guide chapters and automation templates are picked up by their folder), and a place in one of the sidebar sets listed there, one per reader (spec 0137). The build stops when a page is in no set. A page's address is its section and slug; regrouping the sidebar does not change it, and a change of address needs a redirect in `astro.config.mjs`. `DOCS_CHANNEL=next` builds the "next" view (main); `.github/workflows/docs.yml` deploys both channels to Cloudflare Pages.

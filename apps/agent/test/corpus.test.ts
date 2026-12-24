@@ -18,7 +18,7 @@ describe("corpus allow-list", () => {
   it("refuses everything else", () => {
     for (const p of ["docs/specs/0099-sales-agent.md", "docs/adr/0001.md", "docs/security/threat-model.md", "docs/reviews/x.md", "docs/brand/x.md", "CHANGELOG.md", "docs/guides/examples/a.md", "docs/automations/x/y.md",
       // allowed-looking but not published on docs.ziffr.net (not in the docs sync tables)
-      "docs/reference/cloud-api.md", "docs/reference/license-format.md", "docs/reference/marketplace.md", "docs/reference/calculations.md", "docs/guides/analytics.md", "docs/guides/methods.md", "docs/guides/side-panel.md", "docs/guides/pack-creators.md", "packages/figures/README.md", "docs/user-guide/README.md",
+      "docs/reference/cloud-api.md", "docs/reference/license-format.md", "docs/reference/marketplace.md", "docs/reference/calculations.md", "docs/guides/analytics.md", "docs/guides/side-panel.md", "packages/figures/README.md", "docs/user-guide/README.md",
       "docs/reference/metric.schema.json", "docs/guides/security-notes.md", "packages/sdk/CHANGELOG.md", "packages/sdk/src/README.md", "../secrets.md", "/etc/passwd", "docs/user-guide/../specs/a.md", "AGENTS.md"]) expect(isAllowed(p), p).toBe(false);
   });
   it("lists only allowed files, none with security in the path, from the real repository", () => {

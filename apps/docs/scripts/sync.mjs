@@ -18,7 +18,8 @@ const BRANCH = process.env.DOCS_REF ?? "main";
 /** The newest release tag (null where the checkout has none): the pages name it, and /version.json carries it (ticket #2458). */
 const release = currentRelease(repo);
 
-/** repo path -> [section, slug, order]; the order is the position in its section's sidebar. */
+/** repo path -> [section, slug, order]. Section and slug make the page's address, which the app and mails link to, so
+ * it does not change when the sidebar is regrouped; the sidebar sets are listed further down (spec 0137). */
 const pages = new Map();
 const add = (file, section, slug, order) => pages.set(file, { section, slug, order });
 const list = (dir) => readdirSync(join(repo, dir)).filter((f) => f.endsWith(".md")).sort();
@@ -27,9 +28,12 @@ list("docs/user-guide").forEach((f) => {
   const m = /^(\d+)-(.+)\.md$/.exec(f);
   if (!m) return; // README.md is the table of contents, which the sidebar replaces
   const n = Number(m[1]);
-  add(`docs/user-guide/${f}`, [1, 2, 3, 7].includes(n) ? "getting-started" : "user-guide", m[2], n);
+  add(`docs/user-guide/${f}`, [1, 2, 3, 4, 5].includes(n) ? "getting-started" : "user-guide", m[2], n);
 });
 const guides = {
+  "integration-guide": ["integration", "guide"], "admin-guide": ["admin", "guide"], "marketplace-guide": ["marketplace", "guide"],
+  "reading-a-takeaway": ["user-guide", "reading-a-takeaway"], methods: ["reference", "methods"], "pack-creators": ["packs-and-themes", "pack-creators"],
+  "showcase-service": ["packs-and-themes", "showcase-service"], "showcase-self-hosted": ["packs-and-themes", "showcase-self-hosted"],
   "self-hosting": ["self-hosting", "self-hosting"], email: ["self-hosting", "email"], jobs: ["self-hosting", "jobs"],
   usage: ["self-hosting", "usage"],
   api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], "github-feed": ["feeds", "github-feed"], zapier: ["feeds", "zapier"],
@@ -43,6 +47,8 @@ const guides = {
 };
 Object.entries(guides).forEach(([name, [section, slug]], i) => add(`docs/guides/${name}.md`, section, slug, i));
 list("docs/automations").forEach((f, i) => add(`docs/automations/${f}`, "webhooks", f === "README.md" ? "automation-templates" : `automation-${f.slice(0, -3)}`, 10 + i));
+["calculations", "marketplace", "workspace-export", "organisation-export"]
+  .forEach((name, i) => add(`docs/reference/${name}.md`, "reference", name, i));
 [["sdk", "sdk", "index"], ["mcp", "mcp", "package"], ["feed-kit", "feeds", "feed-kit"], ["feed-sql", "feeds", "feed-sql"],
   ["feed-github", "feeds", "feed-github"], ["feed-usage", "feeds", "feed-usage"], ["pack", "packs-and-themes", "pack-package"],
   ["design-tokens", "packs-and-themes", "design-tokens"]]
@@ -58,6 +64,52 @@ list("docs/automations").forEach((f, i) => add(`docs/automations/${f}`, "webhook
 const special = new Map([["docs/reference/api.md", "api/reference/"]]);
 
 const pageUrl = (p) => `${p.section}/${p.slug}/`;
+
+// The sidebar: one set per reader (spec 0137). Every page belongs to exactly one; the build stops when one is in none or two.
+const guide = (...names) => names.map((n) => `docs/guides/${n}.md`);
+const readme = (...names) => names.map((n) => `packages/${n}/README.md`);
+const chapters = list("docs/user-guide").filter((f) => /^\d+-/.test(f)).map((f) => `docs/user-guide/${f}`);
+const between = (from, to) => chapters.filter((f) => { const n = Number(/(\d+)-/.exec(f)[1]); return n >= from && n <= to; });
+const sets = [
+  { label: "Start here", items: between(1, 8) },
+  { label: "User guide", items: [
+    { label: "Numbers", items: between(9, 16) },
+    { label: "Present and understand", items: [...between(17, 22), ...guide("reading-a-takeaway")] },
+    { label: "Run your Workspace", items: between(23, 32) },
+    ...between(90, 90),
+  ] },
+  { label: "Integration guide", items: [
+    ...guide("integration-guide", "ways-in-and-out", "form-links", "quick-add", "view-links", "access-keys", "scheduled-exports"),
+    { label: "Connect Slack, Teams, Telegram and WhatsApp", items: guide("chat-apps", "slack", "teams", "telegram", "whatsapp") },
+    { label: "API and MCP", items: guide("api", "mcp") },
+    { label: "Feeds", items: [...guide("feeds", "connect-any-system", "github-feed", "zapier"), ...readme("feed-kit", "feed-sql", "feed-github", "feed-usage")] },
+    { label: "Webhooks and templates", items: [...guide("webhooks"), "docs/automations/README.md", ...list("docs/automations").filter((f) => f !== "README.md").map((f) => `docs/automations/${f}`)] },
+  ] },
+  { label: "Admin guide", items: guide("admin-guide") },
+  { label: "Marketplace guide", items: [
+    ...guide("marketplace-guide", "packs", "pack-creators", "powerpoint-to-pack", "add-a-role", "themes", "view-designs", "analysis-recipes", "answer-languages", "showcases", "showcase-service", "showcase-self-hosted"),
+    ...readme("pack"),
+  ] },
+  { label: "Self-hosting", items: guide("self-hosting", "email", "jobs", "usage") },
+  { label: "Reference", items: [
+    ...readme("sdk", "mcp"), ...guide("methods", "how-we-know-the-numbers-are-right"),
+    ...["calculations", "marketplace", "workspace-export", "organisation-export"].map((n) => `docs/reference/${n}.md`),
+  ] },
+  { label: "Brand", items: ["docs/brand/README.md", "docs/brand/colours.md", "packages/design-tokens/generated/brand/swatches.md", "packages/design-tokens/generated/brand/contrast.md",
+    "docs/brand/type.md", "docs/brand/charts.md", "docs/brand/components.md", "docs/brand/voice.md", ...readme("design-tokens")] },
+  { label: "Contributing", items: ["CONTRIBUTING.md", "GLOSSARY.md", "SECURITY.md", "CODE_OF_CONDUCT.md", ...guide("documentation", "phone-screens", "components", "calculation-tests")] },
+];
+const placed = new Set();
+const sidebarItem = (item) => {
+  if (typeof item !== "string") return { label: item.label, items: item.items.map(sidebarItem) };
+  const p = pages.get(item);
+  if (!p || placed.has(item)) throw new Error(`sidebar: ${item} ${p ? "is in two sets" : "is no page"}`);
+  placed.add(item);
+  return { slug: p.slug === "index" ? p.section : `${p.section}/${p.slug}` };
+};
+const sidebar = sets.map(sidebarItem);
+const unplaced = [...pages.keys()].filter((f) => !placed.has(f));
+if (unplaced.length) throw new Error(`sidebar: in no set: ${unplaced.join(", ")}`);
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 const SCHEME = /^([a-z][a-z0-9+.-]*:|#|\/\/)/i;
 
@@ -130,6 +182,8 @@ for (const [file, page] of pages) {
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, convert(file, page, readFileSync(join(repo, file), "utf8")));
 }
+mkdirSync(join(app, "generated"), { recursive: true });
+writeFileSync(join(app, "generated/sidebar.json"), JSON.stringify(sidebar, null, 2));
 // The landing page is the one file written here by hand.
 writeFileSync(join(out, "index.mdx"), readFileSync(join(app, "landing.mdx"), "utf8").replace("%%current-release%%", releaseLine(release)));
 // The tab icon is the brand mark itself.

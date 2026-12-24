@@ -147,8 +147,8 @@ export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, q
   return facts.reads.length > 0;
 }
 
-/** The reads of a drill-down, the item's own first; `cut` where not every level asked for could be read. */
-export type Drill = { reads: HierarchyRead[]; cut: boolean };
+/** The reads of a drill-down, the item's own first; `cut` where not every level asked for could be read; `fromStart` where the question named none of the items read and it starts where the asker's view starts. */
+export type Drill = { reads: HierarchyRead[]; cut: boolean; fromStart: boolean };
 
 /** For a question about levels below: reads them, into `facts`, through the same read the model has, so only what the asker may see. It starts at the item the question names among those read (else the highest item read, else the one item the asker's view starts at), reads at most as many items as the model has steps, and stops when the question's time is used up. Null where the question asks for no further level or there is no item to start at. */
 export async function readLevels(run: RunTool, facts: Facts, budget: Budget, question: string): Promise<Drill | null> {
@@ -179,11 +179,13 @@ export async function readLevels(run: RunTool, facts: Facts, budget: Budget, que
   const below = new Set(facts.reads.flatMap((r) => r.rows.slice(1).map((x) => x.itemId)));
   const first = facts.reads.find((r) => !below.has(r.rows[0]?.itemId ?? "")) ?? facts.reads[0];
   let start = pick?.itemId ?? first?.rows[0]?.itemId;
+  // Visibility: told from the asker's own view only, so a hidden name and a made-up one give the same answer.
+  const top = pick ? [] : await starts(run, budget, newFacts());
   if (!start) {
-    const top = await starts(run, budget, newFacts());
     if (top.length !== 1) return null;
     start = top[0]!.item_id;
   }
+  const fromStart = !top.some((t) => names(question, t.name)) && top.some((t) => t.item_id === start);
   const root = await get(start, pick?.read ?? first);
   if (!root) return null;
   let level = [root];
@@ -194,13 +196,19 @@ export async function readLevels(run: RunTool, facts: Facts, budget: Budget, que
     for (const row of level.flatMap((r) => r.rows.slice(1)).filter((x) => x.hasBelow)) {
       const read = await get(row.itemId, root);
       if (!read) { cut = true; continue; }
+      // Where this asker does not see the number or month there, another one is read: not part of this list.
+      if (read.numberId !== root.numberId || read.period !== root.period) {
+        facts.reads = facts.reads.filter((r) => r.rows[0]?.itemId !== row.itemId);
+        cut = true;
+        continue;
+      }
       if (read.notShown) cut = true;
       out.push(read);
       next.push(read);
     }
     level = next;
   }
-  return { reads: out, cut };
+  return { reads: out, cut, fromStart };
 }
 
 /** What the model pointed at: `unread` where a pick of a visible Metric cannot be shown or picks were cut, `unseen` where it named a Metric the asker was not given. */
@@ -333,6 +341,7 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
   if (p.unseen || facts.unseen) lines.push(unseenLine(lang));
   if (p.unread || facts.failed) lines.push(uncheckedLine(lang));
   if (facts.from) lines.unshift(`${lang === "de" ? "Hierarchie" : "Hierarchy"}: ${facts.from}`);
+  if (drill?.fromStart) lines.unshift(lang === "de" ? "Hier beginnt Ihre Ansicht." : "This is where your view starts.");
   return lines.join("\n");
 }
 

@@ -1,11 +1,11 @@
 # Running Ziffr yourself
 
-Ziffr is source-available: you can run it yourself, for your team, on your own machines. There are two ways:
+Install Ziffr on your own machines, set it up, upgrade it and back it up. Do this if your team wants to keep its numbers on its own servers.
 
-- **With Docker** (start here): one file, two commands, everything inside. [Docker](#with-docker) below and [docker/README.md](../../docker/README.md).
-- **With your own Supabase project**: if you already run Supabase or want a hosted one, the app on a Node server of your choice. [The steps](#with-your-own-supabase-project) below.
+There are two ways. Both end with the same [checklist](#before-you-invite-anyone).
 
-Both end with the same [checklist](#before-you-invite-anyone). The [scheduled jobs](jobs.md) and [email](email.md) guides cover those two parts in more depth.
+- **[With Docker](#with-docker)** (start here): one file, two commands, everything inside. Settings, upgrades and backups are in [docker/README.md](../../docker/README.md).
+- **[With your own Supabase project](#with-your-own-supabase-project)**: if you already run Supabase or want a hosted one, with the app on a Node server of your choice.
 
 ## The license
 
@@ -23,28 +23,33 @@ The license text decides; this is only the short version. Questions about a use 
 
 You need Docker with Compose 2.24 or newer, and about 1 GB of free memory.
 
+1. In an empty folder, download the compose file and start:
+
 ```sh skip="installs Ziffr with Docker"
 curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/compose.yml -o compose.yml
 docker compose up -d
 ```
 
-Open http://localhost, sign in with your email address (without a mail server the link lands in Mailpit, at http://localhost:8025), and create a workspace: you are its Owner.
+2. Open http://localhost. Enter your address under **Work email** and click **Send me a sign-in link**.
+3. Without a mail server the link lands in Mailpit, at http://localhost:8025. Click it.
+4. Under **Set up your Workspace**, enter a **Workspace name**, such as `Northwind`, and click **Create Workspace**. You are its Owner.
+5. To run the Installation from the page too, open `/installation`, enter the **Setup code** from `docker compose logs app` and click **Claim**. See [Installation settings](#installation-settings).
 
-On a server, point a domain at it, open ports 80 and 443, and put `ZIFFR_DOMAIN=ziffr.example.com` in a `.env` file next to `compose.yml`. Ziffr is then at `https://ziffr.example.com` with a certificate from Let's Encrypt. Your mail server goes in the same file as `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM`.
+**On a server,** point a domain at it, open ports 80 and 443, and put `ZIFFR_DOMAIN=ziffr.example.com` in a `.env` file next to `compose.yml`. Ziffr is then at `https://ziffr.example.com` with a certificate from Let's Encrypt. Your mail server goes in the same file as `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM`.
 
-Or let the installer ask for the folder, the domain, the mail server and what your organisation is called:
+**Or let the installer ask** for the folder, the domain, the mail server, the demo and what your organisation is called:
 
 ```sh skip="installs Ziffr with Docker"
 curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | sh
 ```
 
-The organisation name (1 to 80 characters, no line breaks or tabs) is the one people see in Ziffr. Press Enter to skip it and it is called "My organisation". With the two commands above, set `ZIFFR_ORGANISATION_NAME='Acme GmbH'` next to `compose.yml` the same way. It is applied only while the organisation still has its first name, so a rename in Ziffr is never overwritten; an Installation that already runs keeps its name until an Installation Admin renames it.
+The organisation name (1 to 80 characters, no line breaks or tabs) is the one people see in Ziffr. Press Enter to skip it and it is called "My organisation". With the commands above, set `ZIFFR_ORGANISATION_NAME='Acme GmbH'` in `.env` instead. It is applied only while the organisation still has its first name, so a rename in Ziffr is never overwritten.
 
-The stack makes its own keys on the first start, applies the migrations on every start and calls the two jobs itself, so steps 1 to 5 below are done for you. [docker/README.md](../../docker/README.md) lists every setting, and says how to upgrade and back up an Installation run with Docker.
+The stack makes its own keys on the first start, applies the migrations on every start and calls the [scheduled jobs](jobs.md), so steps 1 to 5 below are done for you.
 
 ## With your own Supabase project
 
-Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in service). These steps take it from an empty Supabase project to a team using it.
+Use this if you already run Supabase or want a hosted one. Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in service), and you run the app on a Node server of your choice. Work through the six steps in order, then the [checklist](#before-you-invite-anyone).
 
 ### What you run
 
@@ -53,25 +58,25 @@ Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in se
 | The app | `apps/web`, a Next.js server on Node 22 | yes |
 | Supabase | Postgres with Ziffr's migrations, and Supabase Auth for sign-in links and providers | yes, hosted or self-hosted |
 | SMTP | Any mail provider, for Prompts, reminders and invitations | strongly advised: without it nothing reaches anyone |
-| A scheduler | Calls two jobs, hourly and every few minutes | yes, for Workflows to run and email to be retried |
-| A mailbox for replies | One IMAP mailbox only for Ziffr, for replies by email (or, as the advanced option, a domain whose mail is forwarded to Ziffr) | optional |
-| A Slack app | Made from the manifest in the [Slack](slack.md) guide, for messages and answers on Slack | optional |
+| A scheduler | Calls Ziffr's jobs, some hourly, some every few minutes | yes, or Workflows never run and failed emails are never retried |
+| A mailbox for replies | One IMAP mailbox only for Ziffr (or, as the advanced option, a domain whose mail is forwarded to Ziffr) | optional |
+| A Slack app | Made from the manifest in the [Slack](slack.md) guide | optional |
 | A Microsoft Teams bot | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
-| A Telegram bot | Made with @BotFather as the [Telegram](telegram.md) guide says, for messages and answers by Telegram. Ziffr's [logo and chat pictures](../brand/README.md) are there to upload | optional |
+| A Telegram bot | Made with @BotFather as the [Telegram](telegram.md) guide says. Ziffr's [logo and chat pictures](../brand/README.md) are there to upload | optional |
 
-Ziffr keeps everything in Postgres. The server makes outgoing connections only to Supabase and to your SMTP server, and to Slack and Telegram once you set them up.
+Ziffr keeps everything in Postgres. The server makes outgoing connections to Supabase and your SMTP server, and to Slack and Telegram once you set them up.
 
 ### 1. The database
 
 1. Create a Supabase project (or run Supabase yourself).
-2. Apply Ziffr's migrations from a checkout of the release you run:
+2. From a checkout of the release you run, apply Ziffr's migrations:
 
    ```sh skip="needs a Supabase project of your own"
    supabase link --project-ref <your project ref>
    supabase db push
    ```
 
-3. If you offer the demo (on unless `ZIFFR_DEMO=0`), fill in its made-up company once, in the SQL editor:
+3. The demo is on unless `ZIFFR_DEMO=0`. To offer it, fill in its made-up company once, in the SQL editor:
 
    ```sql
    select demo_reset(interval '0 seconds');
@@ -88,23 +93,25 @@ Ziffr keeps everything in Postgres. The server makes outgoing connections only t
    select prototype_seed_showcase();
    ```
 
-   The demo sits beside your real workspaces and reaches only its own made-up people ([ADR 0005](../adr/0005-demo-beside-real-accounts.md)). The demo is seeded again by the reset job (`POST /api/jobs/demo-reset`, [Scheduled jobs](jobs.md#the-demos-reset)), which does so at most once a minute; nothing in the app resets it for a visitor. To let visitors change it, see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change).
+The demo sits beside your real Workspaces and reaches only its own made-up people ([ADR 0005](../adr/0005-demo-beside-real-accounts.md)). The reset job (`POST /api/jobs/demo-reset`, [Scheduled jobs](jobs.md#the-demos-reset)) seeds it again, at most once a minute. Nothing in the app resets it for a visitor. To let visitors change it, see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change).
 
 ### 2. Sign-in
 
-In the Supabase dashboard, under Authentication:
+In the Supabase dashboard, under "Authentication":
 
-- **Site URL:** where Ziffr is reached, the same as `ZIFFR_SITE_URL`, such as `https://ziffr.example.com`.
-- **Redirect URLs:** add `https://ziffr.example.com/auth/callback`.
-- **Email confirmations:** on. Ziffr counts an address as a person's only when a sign-in proved it.
-- **Sign-in emails through Ziffr** (recommended): under Authentication, Hooks, add a **Send Email** hook of type HTTPS with the address `https://ziffr.example.com/api/auth/send-email`, let Supabase make its secret, and set that secret (`v1,whsec_…`) as `ZIFFR_AUTH_HOOK_SECRET` where Ziffr runs. Ziffr then sends sign-in links with its own mail server, also one saved on the [Installation settings](#installation-settings) page. Without the hook, set your own SMTP server here: Supabase's built-in sender is meant for trying things out and sends only a few emails an hour.
-- **Providers** (optional): Google, Microsoft (azure), GitHub or LinkedIn, each with its client id and secret. List the ones you set up in `ZIFFR_AUTH_PROVIDERS`, comma separated.
+1. Set "Site URL" to where Ziffr is reached, the same as `ZIFFR_SITE_URL`, such as `https://ziffr.example.com`.
+2. Under "Redirect URLs", add `https://ziffr.example.com/auth/callback`.
+3. Turn "Email confirmations" on. Ziffr counts an address as a person's only when a sign-in proved it.
+4. Send sign-in emails through Ziffr (recommended). Under "Hooks", add a "Send Email" hook of type HTTPS with the address `https://ziffr.example.com/api/auth/send-email`, let Supabase make its secret, and set that secret (`v1,whsec_…`) as `ZIFFR_AUTH_HOOK_SECRET` where Ziffr runs. Ziffr then sends sign-in links with its own mail server, also one saved on the [Installation settings](#installation-settings) page. Without the hook, set your own SMTP server in Supabase: its built-in sender is meant for trying things out and sends only a few emails an hour.
+5. Optional: add "Providers" (Google, Microsoft (azure), GitHub or LinkedIn), each with its client id and secret, and list the ones you set up in `ZIFFR_AUTH_PROVIDERS`, comma separated.
 
-Under Project Settings, API, keep **Max Rows** at 1000 or more (1000 is the default). Ziffr reads long lists page by page, 1000 rows at a time; with a lower limit, a list would end early.
+Then, under "Project Settings, API", keep "Max Rows" at 1000 or more (1000 is the default). Ziffr reads long lists 1000 rows at a time; with a lower limit, a list ends early.
 
 ### 3. The app's settings
 
-Set these where the app runs. `.env.example` has them all with a comment each.
+Set these where the app runs. `.env.example` lists them all with a comment each. Keep the secrets in your platform's secret store, never in the repository.
+
+**The ones you need:**
 
 | Setting | What it is |
 | --- | --- |
@@ -112,83 +119,165 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `SUPABASE_SERVICE_ROLE_KEY` | The service role key. Server only: it never reaches a browser, and the build fails if it would |
 | `SUPABASE_ANON_KEY` | The public anon key, for sign-in; Row Level Security lets it read nothing. Read when the app starts, so one build serves any project. Before 0.8, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` did this, and they still work |
 | `ZIFFR_SITE_URL` | Where Ziffr is reached, with `https://`; links in emails and sign-in lead here |
-| `ZIFFR_AUTH_PROVIDERS` | Sign-in providers besides the email link, if any |
-| `ZIFFR_DEMO` | `0` to offer no demo, `1` to offer it; or choose on the Installation settings page |
-| `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: nobody signs in or makes an account, and the sign-in page offers only the demo |
-| `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial and no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox), and no call to any address outside, not even a name lookup. Set it on a Showcase Installation of its own, never beside real Workspaces; auth must send no mail either: with this on, `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set |
-| `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters (`openssl rand -hex 32`) under which changes are counted per network address. See [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change) |
-| `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
-| `ZIFFR_ANALYZE_LAYOUT` | `new` to show the new layout of the Analyze screen; the usual layout unless set; or choose on the Installation settings page |
-| `ZIFFR_ORGANISATION_ADMIN` | `true` to switch on the Organisation Admin screens; meant for hosted Ziffr, off unless set, and a License cannot switch it on; or choose on the Installation settings page |
-| `ZIFFR_BILLING_AT_ORGANISATION` | `true` to let the Organisation's Billing Owner pay for the Plan and tell the other Organisation Admins about problems; meant for hosted Ziffr, off unless set; or choose on the Installation settings page |
-| `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
-| `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel; it also sends the two reminder emails to finish setting up, after 2 and 7 days); or choose on the Installation settings page |
-| `ZIFFR_TRIAL_SUMMARY` | hosted Ziffr only: `true` to email the Installation Admins a daily summary of new trials; off unless set; or choose on the Installation settings page |
-| `ZIFFR_FEEDBACK_PER_DAY` | The most feedback the whole Installation takes in 24 hours, central version (ziffr.net) only; 20 to 100,000, `200` unless set; or choose on the Installation settings page |
-| `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
-| `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |
 | `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` | Sending email ([email](email.md)); or set them on the [Installation settings](#installation-settings) page |
+| `ZIFFR_JOB_SECRET` | The secret your scheduler sends to the jobs, at least 32 characters ([jobs](jobs.md)) |
+| `ZIFFR_SECRETS_KEY` | The key that seals saved secrets and Workspace Keys (`openssl rand -base64 32`). Back it up with the database ([Changing keys](#changing-keys)) |
+
+**Sign-in, administrators and the network:**
+
+| Setting | What it is |
+| --- | --- |
+| `ZIFFR_AUTH_PROVIDERS` | Sign-in providers besides the email link, if any |
+| `ZIFFR_INSTALLATION_ADMINS` | Email addresses of the people who run this Installation, separated by commas, optional: they are Installation Admins without the setup code ([Installation settings](#installation-settings)) |
+| `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional ([how](#an-address-of-its-own-for-the-installation-settings)) |
+| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. Docker turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project, switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under **Authentication > Hooks**, or both rules hold only on Ziffr's own pages |
+| `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, so set it so that a client that guesses codes is also stopped by its address. Lets the Webhook inbound gate count failed requests per address and remember real senders: without it, a flood of failed requests past 600 a minute locks out the real sender until it stops. A public demo that visitors may change needs it |
 | `ZIFFR_ALLOW_PRIVATE_MAIL_HOST` | `1` lets the Installation settings page save a mail server inside this server's network (`localhost`, `10.x`, a Docker service such as `mail`); off by default, so the page cannot reach into your network |
-| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection ([Packs](packs.md)): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also on the [Installation settings](#installation-settings) page. With it on, the Packs page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Packs are those that come with Ziffr or installed from a file |
+| `ZIFFR_WEBHOOK_PRIVATE_HOSTS` | Exact host names (comma separated, no ranges or wildcards) that Ziffr may send webhooks to although they are inside this server's network, such as a self-hosted n8n. Every other address inside your network stays refused, and only https is used. List only names your own DNS answers: a listed name may reach any address. It never applies to a trial. Only you set it here; a Workspace Admin cannot |
+
+**Channels and features** (all optional):
+
+| Setting | What it is |
+| --- | --- |
+| `ZIFFR_INBOUND_DOMAIN`, `ZIFFR_INBOUND_SECRET`, `ZIFFR_INBOUND_AUTHSERV_ID` | Replies by email by the signed forward, the advanced option ([email](email.md#with-a-signed-forward-advanced)). Without `ZIFFR_INBOUND_AUTHSERV_ID`, no provider vouches for senders, so each reply is held until the person confirms it with a one-time link emailed to the address on file (a forged sender never sees the link); the Installation settings page says so while it is empty |
+| `ZIFFR_SLACK_CLIENT_ID`, `ZIFFR_SLACK_CLIENT_SECRET`, `ZIFFR_SLACK_SIGNING_SECRET` | Slack ([Slack](slack.md)), with `ZIFFR_SECRETS_KEY`; or set the three on the [Installation settings](#installation-settings) page, which also makes the app from its manifest. `ZIFFR_SECRETS_KEY_PREVIOUS` while changing the key |
+| `ZIFFR_TELEGRAM_BOT_TOKEN` | Telegram ([Telegram](telegram.md)), with `ZIFFR_SECRETS_KEY`; Telegram sends answers to `ZIFFR_SITE_URL`, which must be https |
+| `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
+| `ZIFFR_PDF_RENDER_URL`, `ZIFFR_PDF_SECRET` | The optional service that makes PDF files of Decks on the server: its address and a secret of at least 32 characters shared with it. Docker sets both when `COMPOSE_PROFILES=pdf` is set ([PDF files made on the server](https://github.com/ziffr/ziffr/blob/main/docker/README.md#pdf-files-made-on-the-server-optional)). The service reads the secret from `ZIFFR_PDF_SECRET` or the file in `ZIFFR_PDF_SECRET_FILE`, finds its browser or takes `ZIFFR_PDF_BROWSER`, listens on `ZIFFR_PDF_PORT` (`3100`), and gets its files from the `init` step in `ZIFFR_PDF_DIR` |
+| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection for [Starter Kits](packs.md): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also under **Feature access** on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Packs are those that come with Ziffr or installed from a file |
 | `ZIFFR_MARKETPLACE_PUBLIC_KEY` | Marketplace Keys Ziffr trusts besides its own, for a Marketplace you run yourself ([your own key](#a-marketplace-key-of-your-own)); never set on a page |
 | `ZIFFR_ALLOW_PRIVATE_MARKETPLACE` | `1` lets the Marketplace address be inside this server's network; off by default |
-| `ZIFFR_WEBHOOK_PRIVATE_HOSTS` | Exact host names (comma-separated, no ranges or wildcards) that Ziffr may send webhooks to even though they are inside this server's network, such as a self-hosted n8n. Every other address inside your network stays refused, and only https is used. List only names your own DNS answers: a listed name may reach any address. The list never applies to a trial. Only you set it here; a Workspace Admin cannot |
-| `ZIFFR_INSTALLATION_ADMINS` | Email addresses of the people who run this Installation, separated by commas, optional: they are Installation Admins without the setup code ([Installation settings](#installation-settings)) |
-| `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional: they then answer only there ([how](#an-address-of-its-own-for-the-installation-settings)) |
-| `ZIFFR_JOB_SECRET` | The secret your scheduler sends to the jobs, at least 32 characters ([jobs](jobs.md)) |
-| `ZIFFR_INBOUND_DOMAIN`, `ZIFFR_INBOUND_SECRET`, `ZIFFR_INBOUND_AUTHSERV_ID` | Replies by email by the signed forward, the advanced option ([email](email.md#with-a-signed-forward-advanced)). Without `ZIFFR_INBOUND_AUTHSERV_ID`, no provider vouches for senders, so each reply is held until the person confirms it with a one-time link emailed to the address on file (a forged sender never sees the link); the Installation Settings page says so while it is empty |
-| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. The Docker setup turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under Authentication > Hooks, or both rules hold only on Ziffr's own pages |
-| `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, not per address: set it so a client that guesses codes is also stopped by its address. A public demo that visitors may change needs it, and `ZIFFR_DEMO_ADDRESS_KEY` beside it: see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change). Also lets the Webhook inbound gate count failed requests per address and remember real senders: without it a flood of failed requests past 600 a minute locks out the real sender until it stops |
-| `ZIFFR_PDF_RENDER_URL`, `ZIFFR_PDF_SECRET` | The optional service that makes PDF files of Decks on the server: its address and a secret of at least 32 characters shared with it. The Docker setup sets both when `COMPOSE_PROFILES=pdf` is set ([PDF files made on the server](https://github.com/ziffr/ziffr/blob/main/docker/README.md#pdf-files-made-on-the-server-optional)). The service itself reads the secret from `ZIFFR_PDF_SECRET` or the file in `ZIFFR_PDF_SECRET_FILE`, finds its browser or takes `ZIFFR_PDF_BROWSER`, listens on `ZIFFR_PDF_PORT` (`3100`), and gets its files from the `init` step in `ZIFFR_PDF_DIR` |
-| `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
-| `ZIFFR_TELEGRAM_BOT_TOKEN` (with `ZIFFR_SECRETS_KEY`) | Telegram, optional ([Telegram](telegram.md)); Telegram sends answers to `ZIFFR_SITE_URL`, which must be https |
-| `ZIFFR_SLACK_CLIENT_ID`, `ZIFFR_SLACK_CLIENT_SECRET`, `ZIFFR_SLACK_SIGNING_SECRET`, `ZIFFR_SECRETS_KEY` | Slack, optional ([Slack](slack.md)); or set the three Slack values on the [Installation settings](#installation-settings) page, which also makes the app from its manifest; back up `ZIFFR_SECRETS_KEY`, which seals the stored bot tokens; `ZIFFR_SECRETS_KEY_PREVIOUS` while changing it ([Slack](slack.md)) |
+| `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
+| `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy |
 
-Keep the secrets in your platform's secret store, never in the repository.
+**Demo, and the switches mostly meant for hosted Ziffr.** Unless a row says otherwise, each is off unless set, and can also be chosen on the Installation settings page.
+
+| Setting | What it is |
+| --- | --- |
+| `ZIFFR_DEMO` | `0` offers no demo, `1` offers it |
+| `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: nobody signs in or makes an account, and the sign-in page offers only the demo. Server setting only |
+| `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters under which changes are counted per network address. See [the public demo](#running-a-public-demo-that-visitors-may-change) |
+| `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial, no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox) and no call to any outside address, not even a name lookup. Use it on a Showcase Installation of its own, never beside real Workspaces. The sign-in service must send no mail either: `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set. Server setting only |
+| `ZIFFR_FEEDBACK_PROMPT` | `true` asks signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub); on for hosted Ziffr |
+| `ZIFFR_FEEDBACK_PER_DAY` | Central version (ziffr.net) only: the most feedback the whole Installation takes in 24 hours, 20 to 100,000 (`200` unless set) |
+| `ZIFFR_ANALYZE_LAYOUT` | `new` shows the new layout of the Analyze screen |
+| `ZIFFR_ORGANISATION_ADMIN` | `true` switches on the Organisation Admin screens. A License cannot switch it on |
+| `ZIFFR_BILLING_AT_ORGANISATION` | `true` lets the Organisation's Billing Owner pay for the Plan and tell the other Organisation Admins about problems |
+| `ZIFFR_TIPS` | `true` offers Tips by email to people who say yes |
+| `ZIFFR_WELCOME_MAIL` | `true` sends one welcome email to each new person, and reminder emails to finish setting up after 2 and 7 days; it links Ziffr's own guide and YouTube channel |
+| `ZIFFR_TRIAL_SUMMARY` | Hosted only: `true` emails the Installation Admins a daily summary of new trials |
 
 ### 4. Build and run
 
-With pnpm and Node 22, from the repository root:
+1. With pnpm and Node 22, from the repository root:
 
-```sh skip="builds and starts the app; CI already does this before the examples run"
-pnpm install --frozen-lockfile
-pnpm --filter @ziffr/web build
-pnpm --filter @ziffr/web start        # listens on port 3000; set PORT to change it
-```
+   ```sh skip="builds and starts the app; CI already does this before the examples run"
+   pnpm install --frozen-lockfile
+   pnpm --filter @ziffr/web build
+   pnpm --filter @ziffr/web start        # listens on port 3000; set PORT to change it
+   ```
 
-Any host that runs a Node server works: a virtual machine behind a reverse proxy, a container platform, or a Node hosting service pointed at `apps/web`. Serve it over HTTPS only. Behind a proxy that changes the host name, add that name to `serverActions.allowedOrigins` in `apps/web/next.config.ts`, or Next.js refuses the app's forms as coming from another site.
+2. Serve it over HTTPS only. Any host that runs a Node server works: a virtual machine behind a reverse proxy, a container platform, or a Node hosting service pointed at `apps/web`.
+3. If your proxy changes the host name, add that name to `serverActions.allowedOrigins` in `apps/web/next.config.ts`, or Next.js refuses the app's forms as coming from another site.
 
 ### 5. The scheduler
 
-Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every few minutes, each with `Authorization: Bearer $ZIFFR_JOB_SECRET`. [Scheduled jobs](jobs.md) has example cron lines. Without the first, Workflows never ask anyone; without the second, the emails of the daily run and of reminders sent in bulk are never sent, and a failed email is never tried again. If you use Scheduled Exports, also call `POST /api/jobs/exports` every five minutes: it writes the files that are due, pushes them to a team's storage and tries again after an outage, and deletes those past their time (`ZIFFR_EXPORT_KEEP_HOURS`, default 48; one run holds at most `ZIFFR_EXPORT_MAX_MB`, default 50).
+Call the jobs with `Authorization: Bearer $ZIFFR_JOB_SECRET`. [Scheduled jobs](jobs.md) lists every one, with cron lines. You cannot do without these two:
+
+| Job | How often | Without it |
+| --- | --- | --- |
+| `POST /api/jobs/workflows` | every hour | Workflows never ask anyone |
+| `POST /api/jobs/deliveries` | every few minutes | the emails of the daily run and of reminders sent in bulk are never sent, and a failed email is never tried again |
+
+If you use Scheduled Exports, also call `POST /api/jobs/exports` every five minutes. It writes the files that are due, pushes them to a team's storage, tries again after an outage and deletes files past their time (`ZIFFR_EXPORT_KEEP_HOURS`, default 48; one run holds at most `ZIFFR_EXPORT_MAX_MB`, default 50).
 
 ### 6. The first workspace
 
-Open Ziffr, sign in with an email link, and create a workspace: you are its Owner. To run the Installation from the page as well, claim it at `/installation` with the setup code from the log ([Installation settings](#installation-settings)). On the Team page, set the workspace's time zone and the hour its Workflows run, and invite the others.
+1. Open Ziffr, sign in with an email link and create a Workspace, such as `Northwind`. You are its Owner.
+2. To run the Installation from the page too, open `/installation` and enter the setup code from the log ([Installation settings](#installation-settings)).
+3. Under **Workspace → Settings → General**, set the Workspace's time zone and the hour its Workflows run.
+4. Invite the others under **Workspace → Members and Groups**.
 
-A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. To let people make their own Packs (**My Packs**, see [Packs](packs.md)), set `ZIFFR_PACK_DRAFTS=1`; it is off unless set. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
+A new Workspace starts with First Steps ([Getting started](../user-guide/02-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Starter Kits come with the image (and with a build from source), so First Steps and **Workspace → Starter Kits** install them with no download and no Marketplace. To let people make their own Packs ([Starter Kits](packs.md)), set `ZIFFR_PACK_DRAFTS=1`. Without a mail server, the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
+
+### 7. Wire an automation tool on the same server (optional)
+
+With Docker, whoever holds the server can connect an automation tool (such as n8n) to Ziffr without a step in the app:
+
+```sh skip="needs a running Docker Installation"
+docker compose exec app node docker/automation-setup.mjs --admin you@example.com --name n8n --check
+```
+
+It makes what is missing: the Workspace (the oldest one that address is Owner or Admin of, else a new one), a Feed of that name and its Feed Key. `--admin` is the address of a Workspace Owner or Admin (an address nobody has yet gets a new Workspace of its own); a blocked person is refused. It prints one line of JSON; the key is shown only in the run that made it:
+
+```json
+{"workspace":{"id":"…","name":"My Workspace","created":true},"feed":{"id":"feed-…","name":"n8n","created":true},"feedKey":"zk_…","expiresOn":"2027-12-24","check":{"ok":true}}
+```
+
+A second run answers `"feedKeyExists":true` and no key. The key lasts 365 days (`expiresOn`). To renew it, run the command with `--rotate` before or after that day and put the new key into your tool; the old one stops. `--rotate` refuses when there is no such key, so a mistyped `--name` makes nothing. If the key was revoked or has expired, a run without `--rotate` refuses too. `--check` sends one value to a hidden test Metric and removes the Metric and the value again (the Audit Log keeps that they existed, and a sealed entry of what arrived stays in the intake log; a test Metric left by an interrupted run is removed by the next `--check`; a Webhook of yours that hears `value.recorded` is told of it). To check a key made earlier, give it in the environment: `docker compose exec -e ZIFFR_FEED_KEY app node docker/automation-setup.mjs --admin you@example.com --check`. Add the Metrics your tool sends to under **Who submits**.
+
+To also make a Webhook for the [Automation Templates](../automations/README.md) that hear from Ziffr, add `--webhook-url https://…`, or give the address in the environment so that it is not an argument (`docker compose exec -e ZIFFR_WEBHOOK_URL app node docker/automation-setup.mjs …`) (`--events` narrows the events; the default is `action.created,action.updated,action.done,alert.fired,export.ready,export.failed`). The line then has `"webhook":{"id":"…","secret":"whsec_…"}`, again only when made; `--rotate` gives a new secret. A run that names another address than the stored one is refused: delete that Webhook in the app, or use another `--name`. Events chosen before stay unless `--events` is given. The address must start with `https://`, and one on your own network must be named in `ZIFFR_WEBHOOK_PRIVATE_HOSTS` ([Webhooks](webhooks.md)).
+
+`--workspace <id>` picks another Workspace, `--workspace-name` names a new one. Sign in with the same address to see what was made. There is no web address for this command: it is not reachable from the network.
 
 ## Installation settings
 
-Some of what an Installation talks to can be set on a page instead of in the settings file: `/installation`, for its **Installation Admins** only. For now that is the mail server and the sender (`ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM`); replies by email, Telegram, Slack, the check against bots, trials and the demo follow. The [user guide](../user-guide/18-installation-settings.md) shows the page.
+Here you set up what your Installation talks to, and its limits, on a page instead of in the settings file. Only its **Installation Admins** can open `/installation`. The [user guide](../user-guide/29-installation-settings.md) shows the page.
 
-- **The first Installation Admin.** While there is none, Ziffr writes a one-time setup code to its log at every start, and when someone opens `/installation`. With Docker: `docker compose logs app | grep "setup code"`. Sign in, open `/installation` and enter it; it works once. Anyone who can read the log can claim the Installation, so claim it before you hand out the address. Or name the admins in `ZIFFR_INSTALLATION_ADMINS` and skip the code. With several app servers on one database, each start makes a new code and the older ones stop working: take the code from the log of the server that started last.
-- **Which value counts.** The environment first, then the page, then the default (Docker's Mailpit). A setting in the environment is shown on the page as "set on the server" and cannot be changed there, so an Installation set up with a file works as before. A saved value takes effect within seconds, without a restart.
+### Become the first Installation Admin
+
+While there is none, Ziffr writes a one-time setup code to its log at every start, and when someone opens `/installation`.
+
+1. Read the code. With Docker: `docker compose logs app | grep "setup code"`.
+2. Sign in and open `/installation`.
+3. Enter it under **Setup code** and click **Claim**. It works once. The page then opens on **Overview**.
+
+Anyone who can read the log can claim the Installation, so claim it before you hand out the address. Or name the admins in `ZIFFR_INSTALLATION_ADMINS` and skip the code. With several app servers on one database, each start makes a new code and the older ones stop working: take the code from the log of the server that started last.
+
+### Find a setting
+
+| In the menu | What is there |
+| --- | --- |
+| **Connections** | Mail server and sender, replies by email, Telegram, Slack, Microsoft Teams |
+| **Feature access** | Marketplace, check against bots, demo, Tips, feedback |
+| **Messaging limits** | How much may be sent, and how long logs are kept |
+| **Trials and limits** | Workspace Limits and allowances (trials on hosted Ziffr) |
+| **Announcements** | Notices above every screen |
+| **Encryption and keys** | Workspace encryption |
+| **Health** | What works and what does not |
+
+The menu also has pages for users, Workspaces, deletions, usage, license, administrators, second factor and the Practice Workspace, and the **Audit** log.
+
+### Which value counts
+
+The environment first, then the page, then the default (Docker's Mailpit). A setting in the environment shows on the page as "set on the server" and cannot be changed there, so an Installation set up with a file works as before. A saved value takes effect within seconds, without a restart. `ZIFFR_DEMO_ONLY` stays a server setting, since it also stops Supabase Auth from making accounts. With Docker, `ZIFFR_DEMO` in the settings file wins; on a domain the demo is off on the server unless the settings file sets `ZIFFR_DEMO=1`, so the page shows it as set on the server, while on a laptop the page may switch it off.
+
+### Set up email and replies
+
+1. Open **Connections**. Enter the mail server and the **Sender**, save, and click **Send a test email**.
+2. For replies by email, choose **A mailbox** or **Forwarding by a mail provider**, then use **Receive a test email** to check the way back.
+
 - **Secrets.** The mail server's address holds its password, so it is sealed with `ZIFFR_SECRETS_KEY` before it is stored, and never shown again. Docker makes that key on the first start; elsewhere set it before saving secrets on the page. Back it up with the database: without it, sealed settings no longer open and must be saved again. The public addresses of Theme logos are keyed with it too: changing it changes every one, so a logo linked elsewhere (a Slack message, a View Link page already open) stops loading until the message or page is made again. Emails embed the logo and keep it.
 - **The mail server's address** is read for its host, port, user and password only, also from the environment: options in a query (`?…`) are ignored, and the page refuses them. A host inside your own network, written so or resolving there, is refused on the page unless `ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1`; Ziffr connects to the address it checked.
-- **Sign-in links** go through Ziffr's mail settings too: Supabase Auth hands each one to Ziffr (its Send Email Hook), which Docker sets up by itself. With your own Supabase project, add the hook as above; without it, Auth keeps its own mail settings for sign-in links.
-- **The check against bots and the demo** are set up on the page too, as the user guide's Installation settings chapter shows. `ZIFFR_DEMO_ONLY` stays a server setting, since it also stops Supabase Auth from making accounts. With Docker, `ZIFFR_DEMO` in the settings file wins. On a domain the demo is off on the server unless the settings file sets `ZIFFR_DEMO=1`, so the page shows it as set on the server; on a laptop the page may switch it off.
-- **Mailbox for replies** is the simple way to take replies by email: one mailbox only for Ziffr (address, IMAP host, port, user, password; an app password for Gmail and Microsoft 365), read every minute, at most 50 messages a run. It must accept plus addresses (`ziffr+anything@company.com`). Ziffr deletes each reply once it is saved, so give the mailbox to nobody else and limit who can open it; Gmail keeps deleted mail in Trash for its own period; a held reply stays flagged for 14 days; nothing is deleted while the mailbox cannot be reached; the password is sealed and never shown again. **Send a test email** and **Receive a test email** check the way out and back, and **Health** shows the mailbox and, after three failed minutes in a row, the Installation Admins get one email. Replies from the mailbox are held unless **Provider that vouches for senders** is set, until the sender check from the test's server name is built (ticket #1781); [email](email.md#with-a-mailbox) says what is deleted and when.
-- **Replies by email by signed forward** (the advanced option) are set up on the page too: the domain for replies, a signing secret the page makes for your provider's forwarder (shown once), the provider that vouches for senders, the MX record the domain needs and what it has now, and a test that emails you and waits for your reply to come back.
-- **What is recorded.** Claiming, adding and removing Installation Admins, and every change of a setting, by name and never by value, with who did it, in a log the page shows.
+- **Sign-in links** use these mail settings too: Supabase Auth hands each one to Ziffr (its Send Email Hook), which Docker sets up by itself. With your own Supabase project, add the hook as above; without it, Auth keeps its own mail settings for sign-in links.
+- **A mailbox** is the simple way: one mailbox only for Ziffr (address, IMAP host, port, user, password; an app password for Gmail and Microsoft 365), read every minute, at most 50 messages a run. It must accept plus addresses (`ziffr+anything@company.com`). Ziffr deletes each reply once it is saved, so give the mailbox to nobody else and limit who can open it; Gmail keeps deleted mail in Trash for its own period. A held reply stays flagged for 14 days. Nothing is deleted while the mailbox cannot be reached. The password is sealed and never shown again. **Health** shows the mailbox, and after three failed minutes in a row the Installation Admins get one email. Replies from the mailbox are held unless **Provider that vouches for senders** is set, until the sender check from the test's server name is built (ticket #1781); [email](email.md#with-a-mailbox) says what is deleted and when.
+- **Forwarding by a mail provider** (advanced) sets up the domain for replies, a signing secret the page makes for your provider's forwarder (shown once), the provider that vouches for senders, the MX record the domain needs and what it has now, and a test that emails you and waits for your reply to come back.
+- **What is recorded.** Claiming, adding and removing Installation Admins, and every change of a setting, by name and never by value, with who did it.
 
 ### An address of its own for the Installation settings
 
-The Installation settings and their Users, Workspaces and Health pages answer wherever Ziffr does, to Installation Admins only. You can give them an **Admin Address** of their own and restrict who reaches it:
+The Installation settings answer wherever Ziffr does, to Installation Admins only. To restrict who can reach them, give them an **Admin Address** of their own.
 
-```sh skip="a setting for your settings file"
-ZIFFR_ADMIN_URL=https://admin.example.com
-```
+1. Make a DNS record for the name, and a certificate. A name that only a private network reaches cannot prove itself to Let's Encrypt over HTTP: use the DNS challenge.
+2. Have your proxy send the name on to Ziffr with the `Host` header unchanged, and let only the people you choose reach it, for example an access list for your VPN's addresses. If the proxy passes `X-Forwarded-Host`, it must name the same host as `Host`. With Docker's own Caddy and `ZIFFR_DOMAIN` set, name both addresses for the `proxy` service in a `compose.override.yml` (`ZIFFR_SITE_ADDRESS: "ziffr.example.com, admin.example.com"`); behind your own proxy, with `ZIFFR_DOMAIN` empty, Caddy answers any name.
+3. Make sure that only this proxy reaches Ziffr's port: whoever reaches the port directly can send any `Host` header, and then only the sign-in and the Installation Admin check stand.
+4. Allow `<ZIFFR_ADMIN_URL>/auth/callback` in the sign-in service. Docker adds it by itself; with your own Supabase project, add it to the redirect URLs.
+5. With the check against bots, add the name to the Turnstile widget unless its domain covers it.
+6. Set the address and restart:
+
+   ```sh skip="a setting for your settings file"
+   ZIFFR_ADMIN_URL=https://admin.example.com
+   ```
 
 With it set:
 
@@ -197,57 +286,59 @@ With it set:
 - the Admin Address serves signing in and those pages, and nothing else of Ziffr;
 - sign-in links asked for there lead back there. You sign in there separately, as the session belongs to the address; signing in returns you to the Admin Address (after an upgrade, restart the stack so the sign-in service learns it).
 
-A value that is not an address (a path, no `https://`) or that names the same host as `ZIFFR_SITE_URL` closes the pages everywhere and leaves the rest of Ziffr as it is. Unset it to go back. It is read from the server only, never from the page.
-
-What is yours to set up, since Ziffr restricts nobody's network:
-
-1. A DNS record for the name, and a certificate. A name that only a private network reaches cannot prove itself to Let's Encrypt over HTTP: use the DNS challenge.
-2. Your proxy sends the name on to Ziffr with the `Host` header unchanged, and lets only the people you choose reach it, for example an access list for your VPN's addresses. If the proxy passes `X-Forwarded-Host`, it must name the same host as `Host`.
-3. Make sure that only this proxy reaches Ziffr's port: whoever reaches the port directly can send any `Host` header, and then only the sign-in and the check of the Installation Admin stand.
-4. With Docker's own Caddy and `ZIFFR_DOMAIN` set, Caddy answers only that domain: name both for the `proxy` service in a `compose.override.yml` (`ZIFFR_SITE_ADDRESS: "ziffr.example.com, admin.example.com"`). Behind a proxy of your own, with `ZIFFR_DOMAIN` empty, Caddy answers any name.
-5. The sign-in service must allow `<ZIFFR_ADMIN_URL>/auth/callback`. Docker adds it by itself; with your own Supabase project, add it to the redirect URLs.
-6. With the check against bots, add the name to the Turnstile widget unless its domain covers it.
-
-The restriction is on the Admin Address only. Everything else of Ziffr stays as reachable as before, and every page and operation still checks that the person is an Installation Admin.
+A value that is not an address (a path, no `https://`) or that names the same host as `ZIFFR_SITE_URL` closes the pages everywhere and leaves the rest of Ziffr as it is. Unset it to go back. It is read from the server only, never from the page. The restriction is on the Admin Address only: everything else stays as reachable as before, and every page and operation still checks that the person is an Installation Admin.
 
 ### A Marketplace key of your own
 
-Ziffr takes a Pack from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself, name its public keys in `ZIFFR_MARKETPLACE_PUBLIC_KEY`, each the base64 of the raw 32-byte Ed25519 key, separated by commas:
+Ziffr takes a Starter Kit from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself:
 
-```text
-ZIFFR_MARKETPLACE_PUBLIC_KEY=signing:<base64 of the signing key>,reserve:<base64 of the reserve key>
-```
+1. Name its public keys, each the base64 of the raw 32-byte Ed25519 key, separated by commas, and restart Ziffr:
 
-- The **signing** key signs the statements. A key with no part named is a signing key.
-- The **reserve** key is optional and stays unused until the signing key is lost or misused. Then it signs a revocation, which your Marketplace sends with its answers, and signs the statements from there on. Ziffr keeps the revocation and refuses the old key, whatever later answers say.
-- **Keep the reserve key offline**: its private key belongs on no machine the Marketplace runs on, and not beside the signing key. Whoever holds it can take your signing key out of use and sign in its place.
-- Name two different keys. A key listed as both signing and reserve cannot be taken out of use; Ziffr says so in its log at start.
-- Ziffr never needs a private key.
+   ```text
+   ZIFFR_MARKETPLACE_PUBLIC_KEY=signing:<base64 of the signing key>,reserve:<base64 of the reserve key>
+   ```
+
+2. Keep the reserve private key offline: it belongs on no machine the Marketplace runs on, and not beside the signing key. Whoever holds it can take your signing key out of use and sign in its place.
+
+| Key | What it does |
+| --- | --- |
+| `signing:` | Signs the statements. A key with no part named is a signing key |
+| `reserve:` | Optional, unused until the signing key is lost or misused. Then it signs a revocation, which your Marketplace sends with its answers, and signs the statements from there on. Ziffr keeps the revocation and refuses the old key, whatever later answers say |
+
+Name two different keys: a key listed as both cannot be taken out of use, and Ziffr says so in its log at start. Ziffr never needs a private key.
 
 If the signing key is lost or misused:
 
 1. Take the reserve private key from where you keep it, and sign a revocation of the signing key with it.
 2. Give the reserve key to your signer, sign every published version again and send the revocation with your answers.
 3. Make a new reserve key pair, and keep its private key offline.
-4. Change the setting: the former reserve key as `signing:`, the new one as `reserve:`, and the revoked key gone. Restart Ziffr.
-
-Until the setting is changed, no key can take the former reserve key out of use.
+4. Change the setting: the former reserve key as `signing:`, the new one as `reserve:`, and the revoked key gone. Restart Ziffr. Until then, no key can take the former reserve key out of use.
 
 A Marketplace that signed the file itself, as Ziffr took it up to this release, has to sign statements now.
 
 ## Seeing how your Installation is used
 
-Installation Admins can read daily totals across all Workspaces (counts only, never a name) on the Installation settings page, and bring them into a Workspace of their own as Metrics with the Usage Feed, which is off until you set its two keys. Setup, the settings and what happens when the Installation is down are in the [Usage guide](usage.md).
+Installation Admins read daily totals across all Workspaces (counts only, never a name) under **Usage** on the Installation settings page. To bring them into a Workspace of your own as Metrics, use the Usage Feed, which is off until you set its two keys. The [Usage guide](usage.md) covers setup, settings and what happens when the Installation is down.
 
 ## Limits per Workspace
 
-Self-hosted Ziffr has no limits unless you set one (spec 0029). A **Workspace Limit** is the most Metrics a Workspace may hold (Archived Metrics and the demo do not count). Set a default for every Workspace with `ZIFFR_DEFAULT_METRICS_LIMIT` and `ZIFFR_DEFAULT_LIMIT_LABEL` (such as 10 and "Standard"), or in the **Workspace Limits** section of the Installation settings page, where an Installation Admin also gives one Workspace a limit of its own. Nothing about it is a price: Ziffr itself knows only numbers and a name.
+Self-hosted Ziffr has no limits unless you set one (spec 0029). A **Workspace Limit** is the most Metrics a Workspace may hold (Archived Metrics and the demo do not count). Nothing about it is a price: Ziffr itself knows only numbers and a name.
 
-- **Over the limit** a Workspace keeps working and every value keeps arriving. The first Metric over the limit starts 14 days in which it may hold 10 % more (at least one); after that no new Metric can be made until it holds fewer than the limit. The database enforces it for every way a Metric is made, so the API, the MCP Server, Feeds, Packs and the forms are all refused alike.
-- **`ZIFFR_DEFAULT_LIMIT_PER_PERSON`** (default 3, unset where you do not set a default limit) caps how many Workspaces on the default limit one person may own.
-- **Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Plan or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
-- **Hosted only, Organisations without a paid plan:** `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE`, `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` and `ZIFFR_DEFAULT_GUEST_ALLOWANCE` (the Installation must also be set as hosted) cap the Workspaces, the people and the Guests of an Organisation that nobody granted anything. A grant or a paid plan overrides them and the default Workspace Limit; when the plan ends they apply again. Nobody and nothing is removed, only another one waits. With `ZIFFR_TRIAL_THEN` set to `keep`, an ended trial stays as a Workspace under these limits (the earliest made first, as far as the Workspace Allowance goes). An Organisation without a paid plan then starts no more Workspaces, trials included, than that allowance. An ended trial there is no room for is cut off (keys, Slack, Telegram and the like) and never deleted. Trials already closed for deletion when you switch to `keep` are still deleted. Set `ZIFFR_LIMIT_GRACE_DAYS` to 0 for a Metric limit without the 14 days' extra room.
-- Workspaces deleted for being unused are in their own section below. Trials are hosted Ziffr's ([below](#trials-are-hosted-ziffrs)).
+1. Open **Trials and limits** on the Installation settings page.
+2. Under **Workspace Limits**, set **Default limit** and **Name of the default** (such as 10 and "Standard"), or set `ZIFFR_DEFAULT_METRICS_LIMIT` and `ZIFFR_DEFAULT_LIMIT_LABEL`. The page then says how many Metrics a Workspace without a limit of its own may hold.
+3. To give one Workspace its own limit, click **Change** next to it under **Workspaces**.
+
+| Rule | Detail |
+| --- | --- |
+| Over the limit | A Workspace keeps working and every value keeps arriving. The first Metric over the limit starts 14 days in which it may hold 10 % more (at least one). After that, no new Metric can be made until it holds fewer than the limit. The database enforces it for the API, the MCP Server, Feeds, Packs and forms alike |
+| Per person | `ZIFFR_DEFAULT_LIMIT_PER_PERSON` (default 3 where you set a default limit) caps how many Workspaces on the default limit one person may own |
+| Without the extra room | Set `ZIFFR_LIMIT_GRACE_DAYS` to 0 |
+| Unused Workspaces | [Below](#deleting-unused-workspaces) |
+| Trials | Only on hosted Ziffr ([below](#trials-are-hosted-ziffrs)) |
+
+**Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Plan or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
+
+**Hosted only, Organisations without a paid plan:** `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE`, `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` and `ZIFFR_DEFAULT_GUEST_ALLOWANCE` (the Installation must also be set as hosted) cap the Workspaces, people and Guests of an Organisation that nobody granted anything. A grant or a paid plan overrides them and the default Workspace Limit; when the plan ends they apply again. Nobody and nothing is removed, only another one waits. With `ZIFFR_TRIAL_THEN` set to `keep`, an ended trial stays as a Workspace under these limits (the earliest made first, as far as the Workspace Allowance goes). An Organisation without a paid plan then starts no more Workspaces, trials included, than that allowance. An ended trial there is no room for is cut off (keys, Slack, Telegram and the like) and never deleted. Trials already closed for deletion when you switch to `keep` are still deleted.
 
 ### Every Installation Setting
 
@@ -463,20 +554,47 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 ## Sending limits
 
-The abuse safeguards (emails and chat messages per Workspace and person per day, Alerts, values per person, Workspace, form link and API key, calls per API key, Webhooks, sign-in links per network address, Contacts, Snapshots) have normal values that suit most Installations. Move one within its range with a `ZIFFR_LIMIT_*` variable (all are listed in `.env.example`) or in the **Sending limits** section of the Installation Settings page; a variable wins. A small mail provider may need the emails per day lowered, a busy Feed the values per day raised. None can be switched off: a value outside its range is refused on the page and ignored in the environment. Lowering one never deletes or stops what exists, and a change takes effect within seconds. They are the same for every Workspace. The user guide, chapter 18, has every range. An Installation whose API keys together send more than 10,000 values a day should raise the Workspace limit.
+These safeguards cap how much is sent or received: emails and chat messages per Workspace and person per day, Alerts, values per person, Workspace, form link and API key, calls per API key, Webhooks, sign-in links per network address, Contacts and Snapshots. The normal values suit most Installations.
+
+1. Open **Messaging limits** on the Installation settings page.
+2. Change a number within its range and save. A `ZIFFR_LIMIT_*` variable (all listed in `.env.example`) wins over the page, which then shows it as set on the server.
+
+A small mail provider may need the emails per day lowered, a busy Feed the values per day raised. An Installation whose API keys together send more than 10,000 values a day should raise the Workspace limit. None can be switched off: the page refuses a value outside its range. Lowering one never deletes or stops what exists, a change takes effect within seconds, and the limits are the same for every Workspace. The [Installation settings chapter](../user-guide/29-installation-settings.md) lists every range.
+
 ## How long logs are kept, and the days around limits and trials
 
-These are Installation Settings (spec 0025, ticket #517), on the page and in the environment; the environment wins. A value outside its range is ignored and the default applies. `ZIFFR_KEEP_AUDIT_DAYS` (365 to 3650, default 730) is the Audit Log; it is never kept for fewer days than a Retention or an Approval still refers to, the page refuses a lower number, and the database never removes an event younger than a year. `ZIFFR_KEEP_ACCESS_LOG_DAYS` (7 to 730, default 90), `ZIFFR_KEEP_WEBHOOK_LOG_DAYS` (1 to 90, default 14), `ZIFFR_KEEP_VIEW_COUNT_DAYS` (90 to 800, default 400) and `ZIFFR_RETENTION_VALUES_PER_RUN` (500 to 100000, default 5000) are the other log lengths and the nightly Retention budget. `ZIFFR_LIMIT_GRACE_DAYS` (0 to 90, default 14), `ZIFFR_LIMIT_GRACE_EVERY_DAYS` (0 to 730, default 90), `ZIFFR_TRIAL_GRACE_DAYS` (1 to 60, default 7, a Trial Limit) and `ZIFFR_UNUSED_WAIT_DAYS` (7 to 90, default 14) set the days over a Workspace Limit, between two such periods, a trial's data stays after its end, and from the warning of an unused Workspace to its deletion. On a Ziffr Cloud deployment (`ZIFFR_CLOUD_KEY` set) the Workspace Limits, these four and the trial and unused-Workspace days are fixed by Ziffr Cloud; the page shows them as set by Ziffr Cloud.
+These are Installation Settings (spec 0025), on the page and in the environment; the environment wins. A value outside its range is ignored and the default applies. The log lengths are on the **Messaging limits** page.
+
+| Setting | What it sets | Range | Default |
+| --- | --- | --- | --- |
+| `ZIFFR_KEEP_AUDIT_DAYS` | Days the Audit Log is kept. Never fewer than a Retention or an Approval still refers to (the page refuses a lower number), and the database never removes an event younger than a year | 365 to 3650 | 730 |
+| `ZIFFR_KEEP_ACCESS_LOG_DAYS` | Access Log | 7 to 730 | 90 |
+| `ZIFFR_KEEP_WEBHOOK_LOG_DAYS` | Webhook log | 1 to 90 | 14 |
+| `ZIFFR_KEEP_VIEW_COUNT_DAYS` | View counts | 90 to 800 | 400 |
+| `ZIFFR_RETENTION_VALUES_PER_RUN` | The nightly Retention budget | 500 to 100000 | 5000 |
+| `ZIFFR_LIMIT_GRACE_DAYS` | Days over a Workspace Limit | 0 to 90 | 14 |
+| `ZIFFR_LIMIT_GRACE_EVERY_DAYS` | Days between two such periods | 0 to 730 | 90 |
+| `ZIFFR_TRIAL_GRACE_DAYS` | Days a trial's data stays after its end (a Trial Limit) | 1 to 60 | 7 |
+| `ZIFFR_UNUSED_WAIT_DAYS` | Days from the warning of an unused Workspace to its deletion | 7 to 90 | 14 |
+
+On a Ziffr Cloud deployment (`ZIFFR_CLOUD_KEY` set), Ziffr Cloud fixes the Workspace Limits, the last four days above and the trial and unused-Workspace days; the page shows them as set by Ziffr Cloud.
 
 ## Deleting unused Workspaces
 
-With a default Workspace Limit (spec 0029) and working email, `ZIFFR_DELETE_UNUSED_AFTER_DAYS` (30 to 3650, also on the Installation Settings page) deletes Workspaces on that default that nobody used for that many days: no sign-in and no value by any Source. Their Owners get one warning first; 14 days later, still unused, the Workspace is deleted with its key destroyed, and members whose only Workspace it was go with their sign-in. One sign-in or one value stops it. Trials, the demo, Workspaces with a limit of their own and those of a paying Organisation are never touched. The scheduler calls `POST /api/jobs/unused-workspaces` daily ([jobs](jobs.md)); Docker Compose does it at 04:10 UTC. Unset, nothing is deleted.
+With a default Workspace Limit and working email, this removes Workspaces on that default that nobody uses.
+
+1. Set `ZIFFR_DELETE_UNUSED_AFTER_DAYS` (30 to 3650), or **Delete unused Workspaces after** under **Trials and limits**. Unset, nothing is deleted.
+2. Call `POST /api/jobs/unused-workspaces` daily ([jobs](jobs.md)). Docker Compose does it at 04:10 UTC.
+
+"Nobody uses" means no sign-in and no value by any Source for that many days. The Owners get one warning first. If the Workspace is still unused 14 days later, it is deleted with its key destroyed, and members whose only Workspace it was go with their sign-in. One sign-in or one value stops it. Trials, the demo, Workspaces with a limit of their own and those of a paying Organisation are never touched.
 
 ## Trials are hosted Ziffr's
 
-A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an Installation switches on ([spec 0040](../specs/0040-team-trials.md), [ADR 0015](../adr/0015-trials-only-on-hosted-ziffr-and-open-to-a-team.md)). Without `ZIFFR_CLOUD_KEY` there are no trials: no trial settings, no Trials section on the Installation settings page, no trial on the sign-in page, and every Workspace made here is an ordinary one that you can invite people to. A Ziffr that still has `ZIFFR_TRIAL_DAYS` set, on the server or in the Trials section an older version had on the Installation settings page, makes no Workspace at all until you remove it or set a Cloud key, so strangers never get ordinary Workspaces by mistake; the other `ZIFFR_TRIAL_*` variables only matter for trials that already exist. To let strangers look around, offer the shared demo (`ZIFFR_DEMO`, `ZIFFR_DEMO_ONLY`).
+A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an Installation switches on ([spec 0040](../specs/0040-team-trials.md), [ADR 0015](../adr/0015-trials-only-on-hosted-ziffr-and-open-to-a-team.md)). Without `ZIFFR_CLOUD_KEY` there are no trials: no trial settings, no trial on the sign-in page, and every Workspace made here is an ordinary one that you can invite people to. To let strangers look around, offer the shared demo (`ZIFFR_DEMO`, `ZIFFR_DEMO_ONLY`).
 
-**Trial Limits** are the numbers that bound every trial on hosted Ziffr. Ziffr Cloud sets them through its signed API (`PUT /api/cloud/v1/trial-limits`, see the [Cloud API](../reference/cloud-api.md)), an Installation Admin sets them on the Installation settings page (the days a trial lasts and its data stays are Ziffr Cloud's alone, set by this call or the server's environment), and the server's environment wins over both. A limit set in the environment reaches the database's checks within the hour, with the next run of the trial job. A value outside its range is ignored and the default applies. A change applies to running trials at once, except the days, which apply to trials made afterwards. Lowering a limit never deletes or stops what a trial has: only what is new waits. The database enforces the Metrics, keys, Feeds, assistants and View Links, so no request can pass them.
+If `ZIFFR_TRIAL_DAYS` is still set without a Cloud key (on the server, or in the Trials section of an older version), Ziffr makes no Workspace at all until you remove it or set the key, so strangers never get ordinary Workspaces by mistake. The other `ZIFFR_TRIAL_*` variables only matter for trials that already exist.
+
+**Trial Limits** bound every trial on hosted Ziffr. Ziffr Cloud sets them through its signed API (`PUT /api/cloud/v1/trial-limits`, see the [Cloud API](../reference/cloud-api.md)), an Installation Admin sets them on the Installation settings page (the days a trial lasts and its data stays are Ziffr Cloud's alone, set by this call or the server's environment), and the server's environment wins over both. A limit set in the environment reaches the database's checks within the hour, with the next run of the trial job. A value outside its range is ignored and the default applies. A change applies to running trials at once, except the days, which apply to trials made afterwards. Lowering a limit never deletes or stops what a trial has: only what is new waits. The database enforces the Metrics, keys, Feeds, assistants and View Links, so no request can pass them.
 
 | Setting | Trial Limit | Range | Default |
 | --- | --- | --- | --- |
@@ -498,23 +616,25 @@ A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an
 
 ## Running a public demo that visitors may change
 
-A demo-only Ziffr (`ZIFFR_DEMO_ONLY=1`) can let visitors try the everyday work, not only look: enter values, make dashboards and decks, take Snapshots, define Metrics, ask Questions, share among the demo's made-up people. It is one shared demo: what a visitor changes, every other visitor sees, and it is gone when the demo starts fresh, every 15 minutes after a change ([spec 0051](../specs/0051-interactive-demo.md), [ADR 0016](../adr/0016-the-demo-opens-to-visitors-on-a-demo-only-installation.md); what visitors see: [Getting started](../user-guide/07-getting-started.md#when-the-demo-lets-you-change-things)). It is off unless you switch it on, and anything but a demo-only Installation ignores the switch. Nothing is ever sent from it: no email, Slack or Telegram message, no Webhook, no upload, no link to anything outside the demo.
+A demo-only Ziffr (`ZIFFR_DEMO_ONLY=1`) can let visitors try the everyday work: enter values, make dashboards and decks, take Snapshots, define Metrics, ask Questions, share among the demo's made-up people ([spec 0051](../specs/0051-interactive-demo.md), [ADR 0016](../adr/0016-the-demo-opens-to-visitors-on-a-demo-only-installation.md); what visitors see: [Getting started](../user-guide/02-getting-started.md#when-the-demo-lets-you-change-things)). It is one shared demo: what a visitor changes, every other visitor sees, and it is gone when the demo starts fresh, every 15 minutes after a change. It is off unless you switch it on, and any Installation that is not demo-only ignores the switch. Nothing is ever sent from it: no email, Slack or Telegram message, no Webhook, no upload, no link to anything outside the demo.
+
+Do it in this order: check what you need, set the settings, set the clock, measure on a copy, switch it on, watch.
 
 ### What you need first
 
-- **An Installation that is a demo and nothing else**, with `ZIFFR_DEMO_ONLY=1`: nobody signs in or makes an account there. Never run it next to real Workspaces or on a database that holds real numbers; anonymous visitors write into that database. The demo beside real Workspaces on your company's Ziffr stays read-only whatever you set. This is enforced: the core will not open the demo to visitors, and the database refuses their writes, while a Workspace other than the demo exists, and a demo-only Ziffr takes no new Workspace ("This Ziffr is a demo and takes no new Workspaces.").
+- **An Installation that is a demo and nothing else** (`ZIFFR_DEMO_ONLY=1`): nobody signs in or makes an account there. Never run it next to real Workspaces or on a database that holds real numbers; anonymous visitors write into that database. The demo beside real Workspaces on your company's Ziffr stays read-only whatever you set. This is enforced: the core does not open the demo to visitors, and the database refuses their writes, while a Workspace other than the demo exists, and a demo-only Ziffr takes no new Workspace ("This Ziffr is a demo and takes no new Workspaces.").
 - **The job secret** (`ZIFFR_JOB_SECRET`, at least 32 characters), because the reset is a job a clock calls ([Scheduled jobs](jobs.md#the-demos-reset)).
-- **A client address Ziffr can trust**, so that limits can count by address (below), and **a secret to count them under**.
-- **Room for a reset.** A reset seeds the made-up company again, at most 96 times a day and only after a change. Measure what one costs on your hardware before you open it (below).
+- **A client address Ziffr can trust**, so that limits can count by address, and **a secret to count them under**.
+- **Room for a reset.** A reset seeds the made-up company again, at most 96 times a day and only after a change. Measure what one costs on your hardware before you open it.
 
 ### The settings
 
 | Setting | Value | What it does |
 | --- | --- | --- |
-| `ZIFFR_DEMO_ONLY` | `1` | Makes this Ziffr a public demo and nothing else. A server setting, not on the Installation settings page |
-| `ZIFFR_DEMO_CHANGES` | `1` | Lets visitors change the demo. Off by default. In effect only together with `ZIFFR_DEMO_ONLY=1`. Also on the Installation settings page (Demo section) as **Visitors may change the demo**, but give it to the clock as well (below) |
-| `ZIFFR_DEMO_ADDRESS_KEY` | at least 32 characters | The secret under which a visitor's network address and network are counted as keyed hashes (HMAC-SHA256), never stored as they are. Without it every change is refused and the log says so |
-| `ZIFFR_PROXY_HOPS` | how many proxies add to `X-Forwarded-For` | Where the client address is read from. Behind Caddy alone it is `1` (the Docker default); behind another proxy as well, `2`. Without an address every change is refused and the log says so; Action links then count their tries per link only |
+| `ZIFFR_DEMO_ONLY` | `1` | Makes this Ziffr a public demo and nothing else. Server setting only |
+| `ZIFFR_DEMO_CHANGES` | `1` | Lets visitors change the demo. Off by default, in effect only with `ZIFFR_DEMO_ONLY=1`. Also **Visitors may change the demo** under **Feature access** on the Installation settings page, but give it to the clock as well (below) |
+| `ZIFFR_DEMO_ADDRESS_KEY` | at least 32 characters | The secret under which a visitor's address and network are counted as keyed hashes (HMAC-SHA256), never stored as they are. Without it, every change is refused and the log says so |
+| `ZIFFR_PROXY_HOPS` | proxies that add to `X-Forwarded-For` | Where the client address is read from. Behind Caddy alone it is `1` (the Docker default); behind another proxy as well, `2`. Without an address, every change is refused and the log says so |
 
 Make the key once and keep it with your other secrets. Changing it only starts every address's count again; sharing it does nothing good.
 
@@ -526,27 +646,29 @@ openssl rand -hex 32
 
 ### The clock
 
-The reset is `POST /api/jobs/demo-reset`. Where visitors may change the demo, call it every 15 minutes, at 10, 25, 40 and 55 past the hour (away from the hourly Workflows and from a release follower that updates at 2, 17, 32 and 47 past). It resets only a demo that was changed since its last reset or that is no longer young (a day old, or from an earlier UTC date), so a quiet demo costs nothing. With your own scheduler:
+The reset is `POST /api/jobs/demo-reset`. Where visitors may change the demo, call it at 10, 25, 40 and 55 past the hour (away from the hourly Workflows and from a release follower that updates at 2, 17, 32 and 47 past). It resets only a demo that was changed since its last reset or is no longer young (a day old, or from an earlier UTC date), so a quiet demo costs nothing.
+
+With your own scheduler:
 
 ```sh skip="a crontab line with the job secret, which the test app does not set"
 10,25,40,55 * * * *  curl -fsS -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" https://demo.example.com/api/jobs/demo-reset
 ```
 
-With Docker Compose the clock does this on its own when both settings are in the settings file next to `compose.yml`: the init step copies `ZIFFR_DEMO_ONLY` and `ZIFFR_DEMO_CHANGES` into the clock's own file, which is all the clock reads. With only one of them, the clock calls the job once a night at 03:30 UTC, and what visitors changed stays until then. A demo whose seed did not finish (a step failed, so every visit is refused) is reset again at the next call, whatever the schedule's cheap checks say, and the server log says so each time. `docker compose logs clock` shows each call (`demo-reset: 200 {"reset":false}` for a demo nobody changed).
+With Docker Compose the clock does this itself when both `ZIFFR_DEMO_ONLY` and `ZIFFR_DEMO_CHANGES` are in the settings file next to `compose.yml`: the init step copies them into the clock's own file. With only one of them, the clock calls the job once a night at 03:30 UTC, and what visitors changed stays until then. A demo whose seed did not finish (a step failed, so every visit is refused) is reset again at the next call, and the server log says so each time. `docker compose logs clock` shows the schedule at start and each call (`demo-reset: 200 {"reset":false}` for a demo nobody changed).
 
 ### Measure before you open it
 
-Both scripts need a **copy** of the demo, never the live one: one resets it twice and the other hammers it.
+Both scripts need a **copy** of the demo, never the live one: one resets it twice, the other hammers it.
 
-1. Make a copy: a dump of the demo's database restored into a second database, with the app started against it (on another port, with its own `ZIFFR_JOB_SECRET`). The copy of a demo-only Installation is itself a demo.
-2. **What a reset costs:** `scripts/demo-reset-measure.mjs` prints the time, the rows touched and the WAL written by `demo_reset` alone and by the whole job (the difference is the core's part: Snapshots, pins, the close, the Outbox). It needs `psql`, the app running against that database and the job secret, and `ZIFFR_DEMO_CHANGES` off (or the demo marked changed), since the job skips a clean, young demo where it is on. Watch the box's CPU while it runs. If a reset takes more than a few seconds, or writes more than you want 96 times a day, do not open the demo yet.
+1. Restore a dump of the demo's database into a second database, and start the app against it (another port, its own `ZIFFR_JOB_SECRET`).
+2. Measure what a reset costs. The script prints the time, rows touched and WAL written by `demo_reset` alone and by the whole job (the difference is the core's part). It needs `psql`, the app running against that database, the job secret, and `ZIFFR_DEMO_CHANGES` off (or the demo marked changed). Watch the CPU meanwhile. If a reset takes more than a few seconds, or writes more than you want 96 times a day, do not open the demo yet.
 
    ```sh skip="needs a copy of the demo's database and a running app"
    DATABASE_URL=postgresql://user:password@127.0.0.1:5432/postgres_copy \
    ZIFFR_APP_URL=http://localhost:3000 ZIFFR_JOB_SECRET=... node scripts/demo-reset-measure.mjs
    ```
 
-3. **Whether the limits hold:** `scripts/demo-load.mjs` writes from many made-up visits at once while the reset runs, and reports where the first refusal came, how long a plain page took before, during and after, and whether the reset finished. It exits 1 if no refusal comes within 1.5 times an address's budget, if a page slows to more than three times its idle time, or if the reset job does not answer 200. It needs a copy with `ZIFFR_DEMO_ONLY=1`, `ZIFFR_DEMO_CHANGES=1`, the address key and the proxy hops set, and a POST path a visitor's change goes through (`ZIFFR_DEMO_WRITE_PATH`). Use an https address (plain http only for localhost). The job secret is sent only with `--reset` and `--yes-this-is-the-demo`, only to the address you give it, and a redirect is never followed.
+3. Check that the limits hold. The script writes from many made-up visits at once while the reset runs, and reports where the first refusal came, how long a plain page took before, during and after, and whether the reset finished. It needs a copy with `ZIFFR_DEMO_ONLY=1`, `ZIFFR_DEMO_CHANGES=1`, the address key and proxy hops set, and a POST path that a visitor's change goes through (`ZIFFR_DEMO_WRITE_PATH`). It exits 1 if no refusal comes within 1.5 times an address's budget, if a page slows to more than three times its idle time, or if the reset job does not answer 200. Use an https address (plain http only for localhost). The job secret is sent only with `--reset` and `--yes-this-is-the-demo`, only to the address you give, and a redirect is never followed.
 
    ```sh skip="needs a copy of the demo with visitors' changes on"
    ZIFFR_DEMO_URL=https://demo-copy.example.com ZIFFR_DEMO_WRITE_PATH=/some/write \
@@ -555,110 +677,133 @@ Both scripts need a **copy** of the demo, never the live one: one resets it twic
 
 ### Switching it on
 
-1. **Upgrade first and reset once with the setting off.** The demo's own examples (the showcase) are marked by a reset, and the database refuses every visitor's change until one ran since the upgrade. With `ZIFFR_DEMO_CHANGES` still off, every call of the job resets, so call it once and wait for it to answer `{"reset":true}`.
+1. Upgrade, and reset once with the setting still off. The demo's own examples are marked by a reset, and the database refuses every visitor's change until one ran since the upgrade. Call the job and wait for `{"reset":true}`:
 
    ```sh skip="calls a server with the job secret"
    curl -fsS -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" https://demo.example.com/api/jobs/demo-reset
    ```
 
-2. Set `ZIFFR_DEMO_ONLY=1`, `ZIFFR_DEMO_CHANGES=1`, `ZIFFR_DEMO_ADDRESS_KEY` and `ZIFFR_PROXY_HOPS` (the Docker clock gets the two demo settings from the init step). Restart so every service has them (`docker compose up -d`).
-3. Call the job once more, the same way. Its first act is to tell the database that visitors may change the demo, and the database refuses a visitor until it has heard that. It answers `{"reset":false}` now, since the demo is clean and young; that is right. Without this call the door opens at the next quarter hour.
-4. Open the demo in a private window. The line above the page should end with "Resets in" and a number of minutes. Change a value, check that a second private window sees it, and that after the next 10, 25, 40 or 55 past the demo starts fresh.
-5. Watch the log for the first hour (next section).
+2. Set `ZIFFR_DEMO_ONLY=1`, `ZIFFR_DEMO_CHANGES=1`, `ZIFFR_DEMO_ADDRESS_KEY` and `ZIFFR_PROXY_HOPS`, and restart every service (`docker compose up -d`).
+3. Call the job once more, the same way. Its first act is to tell the database that visitors may change the demo; the database refuses a visitor until it has heard that. It answers `{"reset":false}` now, since the demo is clean and young. Without this call the door opens at the next quarter hour.
+4. Open the demo in a private window. The notice above the page says it is a shared demo that anyone can change; after a change it ends with "Resets in" and a number of minutes. Make a dashboard, check that a second private window sees it, and that the demo starts fresh after the next 10, 25, 40 or 55 past.
+5. Watch the log for the first hour.
 
 ### What to watch
 
-What a visitor is told is always a plain sentence; the operator's reasons are in the server's log, once per 15-minute window, never one line per request, and never naming an address or a visit:
+Visitors are told one plain sentence. Your reasons are in the server's log, once per 15-minute window, never one line per request, and never naming an address or a visit:
 
 | Log line (the app's log) | What it means and what to do |
 | --- | --- |
 | `demo: no trusted client address: check ZIFFR_PROXY_HOPS; visitors' changes are refused` | The address header has too few entries for `ZIFFR_PROXY_HOPS`. Visitors see "The demo is busy". Check the number of hops, and that Caddy trusts your proxy |
 | `demo: no usable address key: set ZIFFR_DEMO_ADDRESS_KEY (at least 32 characters); visitors' changes are refused` | The key is missing or too short |
-| `Demo: no showcase; visits stay refused until the next reset` | The step that protects the demo's own examples failed. The demo is closed to changes, never open; the next reset tries again. If it comes back every time, read the lines before it |
+| `Demo: no showcase; visits stay refused until the next reset` | The step that protects the demo's own examples failed. The demo is closed to changes; the next reset tries again. If it comes back every time, read the lines before it |
 | `demo-reset: 404` (the clock's log) | The demo is not offered here (`ZIFFR_DEMO=0`), or the job secret is wrong |
 | `demo-reset: 200 {"reset":false}` for hours while visitors say they change things | The job does not see the setting: check `ZIFFR_DEMO_CHANGES` where the app runs |
 
-Also watch the box: the CPU and the database's size and WAL around the quarter hours, and how many times a day the demo really resets.
+Also watch the CPU, the database's size and WAL around the quarter hours, and how often the demo really resets.
 
 ### Switching it off, and going back
 
-Set `ZIFFR_DEMO_CHANGES` to `0` (or remove it) and restart the app. From the next request the app no longer lets a visitor change anything: the demo says "The demo can't be changed." again, as before. The database closes its own door when the reset job next runs, which is the first thing the job does; the clock still on the 15-minute schedule does it within 15 minutes, and a call by hand does it at once (with the setting off every call also seeds the demo again, so what visitors made is gone). Remove the clock's `ZIFFR_DEMO_CHANGES` as well, so it goes back to the nightly call. Nothing else needs undoing: no table, no data and no migration is specific to switching it on.
+1. Set `ZIFFR_DEMO_CHANGES` to `0` (or remove it) and restart the app. From the next request the app lets no visitor change anything.
+2. Call the job once, or wait up to 15 minutes. The database closes its own door when the job runs. With the setting off, every call also seeds the demo again, so what visitors made is gone.
+3. Remove the clock's `ZIFFR_DEMO_CHANGES` too, so it goes back to the nightly call.
+
+Nothing else needs undoing: no table, data or migration is specific to switching it on.
 
 ### Before you open it: a checklist
 
-- [ ] This Installation is a demo and nothing else (`ZIFFR_DEMO_ONLY=1`), and no real Workspace or real number is in its database
+- [ ] This Installation is a demo and nothing else (`ZIFFR_DEMO_ONLY=1`), and no real Workspace or number is in its database
 - [ ] `ZIFFR_DEMO_ADDRESS_KEY` is set (32 characters or more) and kept with your other secrets
 - [ ] `ZIFFR_PROXY_HOPS` matches the proxies in front of it and, behind another proxy, Caddy trusts it: two private windows on different networks do not share one address's limits
 - [ ] `ZIFFR_JOB_SECRET` is set, and the clock (or your cron line) calls `demo-reset` at 10, 25, 40 and 55 past; with Docker, the clock has both demo settings
 - [ ] `scripts/demo-reset-measure.mjs` ran on a copy, and one reset is small enough 96 times a day
 - [ ] `scripts/demo-load.mjs` ran against a copy with visitors' changes on, and ended with "OK: the limits held."
-- [ ] One reset by hand with the setting off answered `{"reset":true}`, and after switching on the line on the demo's pages ends with "Resets in"
+- [ ] One reset by hand with the setting off answered `{"reset":true}`, and after switching on, the demo's notice ends with "Resets in" after a change
 - [ ] A change in one window shows in another and is gone after the next quarter hour
 - [ ] Email, Slack and Telegram are not set up here, and nothing arrives anywhere when a visitor answers a Prompt or shares something
 - [ ] You know where the log lines above show, and who looks at them in the first hour
-- [ ] You know how to switch it off (above), and tried it once on the copy
+- [ ] You know how to switch it off, and tried it once on the copy
 - [ ] You have read the [threat model](../security/threat-model.md#the-shared-demo-that-visitors-may-change-spec-0051-adr-0016): there is no check against bots here, the limits are the protection, and a group of networks can use up the demo's changes for a window
 
 ## Announcing maintenance
 
-An **Announcement** is one plain line above every screen of the app. An Installation Admin writes it under **Installation settings, Announcements** ([the page](../user-guide/18-installation-settings.md#announcements)); nothing outside your own Installation is involved. Use it for a maintenance window, a new release or a fix people have waited for.
+An **Announcement** is one plain line above every screen of the app. Use it for a maintenance window, a new release or a fix people have waited for. Nothing outside your own Installation is involved.
 
-- **Fields.** The words (plain text, 1 to 280 characters, never markup; control and direction-changing characters are removed), an optional link (an `https://` address of at most 500 characters with no name or password in it, plus a label of at most 40 characters; `http:`, `javascript:` and `data:` are refused), a level (**info** or **warning**), an optional start and end, who sees it (everyone, or the demo only), **Also show it on the sign-in page**, **Cannot be dismissed** and **Switched on**.
-- **The window.** Without a start an Announcement shows at once; without an end it stays until you switch it off. With both it can be written a day ahead and goes by itself, and the end shows within about a minute. Times are typed and shown in the time zone of your browser, which the panel names beside the field: check it when you announce a window in UTC.
-- **Level.** Use a warning for maintenance: it is shown before an info and begins with the word "Warning:", so it is never told by colour alone.
-- **Cannot be dismissed.** Tick it while a window is running, so nobody dismisses the notice and then wonders why saving fails. Otherwise a person dismisses an Announcement for their visit only: it comes back with the next sign-in, and when its words change.
-- **The sign-in page.** Tick **Also show it on the sign-in page** (offered for an Announcement for everyone) so that people who cannot sign in read that it is down on purpose. The page shows only the words, the link and the level of public Announcements that are on and inside their window, and has no Dismiss button.
-- **The demo.** The demo's own reset notice is built in: it shows whenever the demo is on, and cannot be edited or deleted. An Announcement for the demo only shows to visitors of the demo, after it.
-- **Limits.** At most 20 Announcements switched on at once (a refusal says so). Three show at once, the rest behind "+N more announcements", a warning before an info and then the earlier start.
-- **What is recorded.** Adding, changing, switching on or off and deleting are in the Installation's log (**Changes**), with who did it and the words at the time. Only Installation Admins can change an Announcement, and a link is never opened by itself, so keep the Installation Admins few. See [the threat model](../security/threat-model.md).
+1. Open **Installation settings, Announcements** ([the page](../user-guide/29-installation-settings.md#announcements)) and click **Add an Announcement**.
+2. Fill in **Words**, then choose the **Level**, **Starts** and **Ends**, and **Shown to**.
+3. Check the **Preview** and click **Add**. The page says "Announcement added." and lists it with its window and status.
+4. To edit, stop or remove it, click **Change**, **Switch off** or **Delete** in the list.
 
-Worked examples, each one **Add an Announcement**:
+| Field | Rule |
+| --- | --- |
+| **Words** | Plain text, 1 to 280 characters, never markup; control and direction-changing characters are removed |
+| **Link (optional)** and **Words for the link** | An `https://` address of at most 500 characters with no name or password in it, and a label of at most 40 characters. `http:`, `javascript:` and `data:` are refused |
+| **Level** | **Info** or **Warning (shown first)**. Use a warning for maintenance: it begins with the word "Warning:", so it is never told by colour alone |
+| **Starts**, **Ends** | Without a start it shows at once; without an end it stays until you switch it off. The end shows within about a minute. Times are in your browser's time zone, named beside the field |
+| **Shown to** | **Everyone** or **The demo only** |
+| **Also show it on the sign-in page, to people who are not signed in** | For everyone only. The sign-in page shows the words, link and level of public Announcements that are on and inside their window, with no Dismiss button |
+| **Cannot be dismissed** | For a window that is running, so nobody dismisses the notice and then wonders why saving fails. Otherwise a person dismisses an Announcement for their visit only: it comes back with the next sign-in, and when its words change |
+| **Switched on** | Ticked to start with |
 
-1. **Maintenance on Saturday, 02:00 to 03:00 UTC.** Words: "Ziffr is down for maintenance on Saturday from 02:00 to 03:00 UTC." Level warning, shown to everyone, **Also show it on the sign-in page** on. **Starts** a day ahead, on Friday at 02:00 UTC, and **Ends** on Saturday at 03:00 UTC; if your browser is not on UTC, type the times of your zone that match. People can plan, and it ends by itself. While the work runs it should not be dismissed: either tick **Cannot be dismissed** (then the day-ahead notice cannot be dismissed either), or write a second Announcement that starts on Saturday at 02:00 UTC with that box ticked and leave the first one dismissible.
-2. **New release 0.17.** Words: "Ziffr 0.17 is installed." Link `https://github.com/ziffr/ziffr/releases` with the words "Release notes". Level info, **Ends** a week later, dismissible, not public.
-3. **A known bug is fixed.** Words: "Saving a value from the phone works again. If it failed for you, enter it once more." Level info, no link, **Ends** after a few days, dismissible. Switch it off early once people have read it, and **Delete** it when you no longer want it in the list.
+At most 20 Announcements can be switched on at once (a refusal says so). Three show at once, the rest behind "+N more announcements", a warning before an info and then the earlier start. The demo's own reset notice is built in: it shows whenever the demo is on and cannot be edited or deleted; an Announcement for the demo only follows it. Adding, changing, switching on or off and deleting are in the Installation's log (**Changes**), with who did it and the words at the time. Only Installation Admins can change an Announcement, and a link is never opened by itself, so keep the Installation Admins few. See [the threat model](../security/threat-model.md).
+
+Examples:
+
+1. **Maintenance at Northwind on Saturday, 02:00 to 03:00 UTC.** Words: "Ziffr is down for maintenance on Saturday from 02:00 to 03:00 UTC." Level warning, for everyone, **Also show it on the sign-in page** on. **Starts** on Friday at 02:00 UTC and **Ends** on Saturday at 03:00 UTC (if your browser is not on UTC, type the matching times of your zone). To stop dismissing only while the work runs, write a second Announcement that starts on Saturday at 02:00 UTC with **Cannot be dismissed** ticked.
+2. **New release.** Words: "Ziffr 0.46 is installed." Link `https://github.com/ziffr/ziffr/releases` with the words "Release notes". Level info, **Ends** a week later.
+3. **A known bug is fixed.** Words: "Saving a value from the phone works again. If it failed for you, enter it once more." Level info, **Ends** after a few days. Switch it off early once people have read it, and **Delete** it when you no longer want it in the list.
 
 ## What the fresh-install test proves
 
-Before every release, `docker/e2e-test.sh` installs the image into an empty folder and walks the path of a new operator the way a person would: it claims the Installation with the setup code from the server log, signs in through the emailed link, sets up email on the Installation settings page and sends its test email, breaks the mail server (wrong password, wrong host) and checks that the page says why in plain words, makes a Workspace, a Metric and a Workflow, opens the form link from the Prompt email and submits a value, checks that the Source and Submitter rules held, sets up the mailbox for replies and checks, against a real IMAP server, that a wrong mailbox password is named in plain words, that Receive a test email deletes its own message, that a reply to the Prompt is recorded and the mailbox is empty afterwards, that a message without a token is left alone and that a reply nobody vouches for waits in the mailbox, checks that the background jobs ran, takes the backup described under [Backups](#backups), wipes everything and restores it with `docker/restore.sh`, and upgrades a running install from the previous release. Mailpit and a small IMAP server (GreenMail) are the only mail servers, so nothing leaves the machine. Run it yourself with `ZIFFR_IMAGE=ziffr:candidate sh docker/e2e-test.sh`. It sets `ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1`, as you must if your mail server is inside your own network: the settings page refuses private addresses without it.
+Before every release, `docker/e2e-test.sh` installs the image into an empty folder and walks the path of a new operator. You can run it yourself with `ZIFFR_IMAGE=ziffr:candidate sh docker/e2e-test.sh`. It:
 
-**What it does not prove.** Mail that arrives in Mailpit says the settings work, not that real inboxes accept it. Whether your mail lands in the inbox or in spam depends on your domain's SPF, DKIM and DMARC records and on your provider, none of which a test on one machine can see. Check them with your provider's own tools, such as [Google's Admin Toolbox](https://toolbox.googleapps.com/apps/checkmx/) or [mail-tester.com](https://www.mail-tester.com/), and send a test email from the settings page to an address you own. The test also does not cover real providers, your own domain and certificates, other databases than the bundled one, or the load of real use. Health shows a mail server as working when it is set, and only reports failed messages once some have failed, so a wrong password shows on the settings page's test email first.
+- claims the Installation with the setup code from the log, and signs in through the emailed link;
+- sets up email on the Installation settings page and sends its test email, then breaks the mail server (wrong password, wrong host) and checks that the page says why in plain words;
+- makes a Workspace, a Metric and a Workflow, opens the form link from the Prompt email, submits a value, and checks that the Source and Submitter rules held;
+- sets up the mailbox for replies against a real IMAP server: a wrong password is named in plain words, **Receive a test email** deletes its own message, a reply to the Prompt is recorded and the mailbox is empty afterwards, a message without a token is left alone, and a reply nobody vouches for waits in the mailbox;
+- checks that the background jobs ran, takes the backup described under [Backups](#backups), wipes everything, restores it with `docker/restore.sh`, and upgrades a running install from the previous release.
+
+Mailpit and a small IMAP server (GreenMail) are the only mail servers, so nothing leaves the machine. It sets `ZIFFR_ALLOW_PRIVATE_MAIL_HOST=1`, as you must if your mail server is inside your own network.
+
+**What it does not prove.** Mail that arrives in Mailpit says the settings work, not that real inboxes accept it. Whether your mail lands in the inbox or in spam depends on your domain's SPF, DKIM and DMARC records and on your provider. Check them with your provider's own tools, such as [Google's Admin Toolbox](https://toolbox.googleapps.com/apps/checkmx/) or [mail-tester.com](https://www.mail-tester.com/), and send a test email from the settings page to an address you own. The test also does not cover real providers, your own domain and certificates, other databases than the bundled one, or the load of real use. Health shows a mail server as working when it is set, and reports failed messages only once some have failed, so a wrong password shows on the test email first.
 
 ## Other variables
 
-These variables are read by the Docker files, the installer and the scheduler rather than listed on the Installation settings page. Names and meaning only: never put a secret value in a document or a log. A script (`node scripts/check-env-docs.mjs`) fails the pull request when code reads a `ZIFFR_` variable that no doc names, unless it is a variable for developers, tests or CI.
+These variables are read by the Docker files, the installer and the scheduler rather than listed on the Installation settings page. The table gives names and meaning only: never put a secret value in a document or a log. A script (`node scripts/check-env-docs.mjs`) fails the pull request when code reads a `ZIFFR_` variable that no doc names, unless it is a variable for developers, tests or CI.
 
 **Any setting can have a default.** A setting `ZIFFR_NAME` that the page knows also reads `ZIFFR_NAME_DEFAULT` as the last choice: the environment wins, then the value saved on the page, then the `_DEFAULT`. Docker uses it for the mail sender, the Mailpit address and the demo, so the page can still change them. Trial limits work the same way: `ZIFFR_TRIAL_LIMIT_<NAME>_DEFAULT` is the default of `ZIFFR_TRIAL_LIMIT_<NAME>` in the [table above](#trials-are-hosted-ziffrs).
 
 | Variable | Used by | What it does | Default or required |
 | --- | --- | --- | --- |
-| `ZIFFR_MAIL_FROM_DEFAULT` | the app | The sender of Ziffr's emails, as a default the Installation settings page may change. Docker writes it unless you set `ZIFFR_MAIL_FROM` | Docker: a sender on your domain. Elsewhere unset |
+| `ZIFFR_MAIL_FROM_DEFAULT` | the app | The sender of Ziffr's emails, as a default the page may change. Docker writes it unless you set `ZIFFR_MAIL_FROM` | Docker: a sender on your domain. Elsewhere unset |
 | `ZIFFR_TELEGRAM_BOT_TOKEN_DEFAULT` | the app | A Telegram bot token used when no `ZIFFR_TELEGRAM_BOT_TOKEN` is set and none is saved on the page. Ziffr then registers its own address with Telegram, so the bot's answers come here | Optional, unset |
-| `ZIFFR_POSTHOG_KEY`, `ZIFFR_ANALYTICS_SALT`, `ZIFFR_POSTHOG_HOST` | the app | Product analytics of hosted Ziffr: events sent from the server to PostHog, with a salted hash for each person. Optional and normally unset: nothing is sent unless both the key and the salt are set. The host defaults to `https://eu.i.posthog.com`. See [Product analytics](analytics.md) | Unset: off |
-| `ZIFFR_DEMO_DEFAULT` | the app | Whether the login page offers the demo, as a default the page may change. Docker writes it where `ZIFFR_DEMO` is not set in the settings file | Docker: on for a laptop, off on a domain |
-| `ZIFFR_TRIAL_DAYS_DEFAULT` | the app | The default of `ZIFFR_TRIAL_DAYS`, the days a trial lasts. Read only with `ZIFFR_CLOUD_KEY` set; without it, a value here makes no Workspace at all, as `ZIFFR_TRIAL_DAYS` does | Optional, hosted Ziffr only |
-| `ZIFFR_TRIAL_LIMIT_ASSISTANTS_DEFAULT`, `ZIFFR_TRIAL_LIMIT_FEEDS_DEFAULT` | the app | The defaults of two Trial Limits, as in the sentence above. The other limits have a `_DEFAULT` of their own in the same way | Optional, hosted Ziffr only |
-| `ZIFFR_TRIAL_CLEANUP` | the scheduler | `0` stops the hourly call that ends trials and deletes their data after the grace days. Any other value, or none, leaves it on | On |
-| `ZIFFR_OWN_POWERPOINT` | the app | Switch for filling your own PowerPoint. On unless set to `off`, which hides its screens and refuses uploads; a Workspace also needs a plan that includes it. Read at start. With Docker, set it in the settings file | Unset: on |
+| `ZIFFR_POSTHOG_KEY`, `ZIFFR_ANALYTICS_SALT`, `ZIFFR_POSTHOG_HOST` | the app | Product analytics of hosted Ziffr: events sent from the server to PostHog, with a salted hash for each person. Nothing is sent unless both the key and the salt are set. The host defaults to `https://eu.i.posthog.com`. See [Product analytics](analytics.md) | Unset: off |
+| `ZIFFR_DEMO_DEFAULT` | the app | Whether the sign-in page offers the demo, as a default the page may change. Docker writes it where `ZIFFR_DEMO` is not set in the settings file | Docker: on for a laptop, off on a domain |
+| `ZIFFR_TRIAL_DAYS_DEFAULT` | the app | The default of `ZIFFR_TRIAL_DAYS`. Read only with `ZIFFR_CLOUD_KEY` set; without it, a value here makes no Workspace at all, as `ZIFFR_TRIAL_DAYS` does | Optional, hosted Ziffr only |
+| `ZIFFR_TRIAL_LIMIT_ASSISTANTS_DEFAULT`, `ZIFFR_TRIAL_LIMIT_FEEDS_DEFAULT` | the app | The defaults of two Trial Limits. The other limits have a `_DEFAULT` of their own in the same way | Optional, hosted Ziffr only |
+| `ZIFFR_TRIAL_CLEANUP` | the scheduler | `0` stops the hourly call that ends trials and deletes their data after the grace days | On |
+| `ZIFFR_OWN_POWERPOINT` | the app | Filling your own PowerPoint. `off` hides its screens and refuses uploads; a Workspace also needs a plan that includes it. Read at start. With Docker, set it in the settings file | Unset: on |
 | `ZIFFR_DEMO_RESET` | the scheduler | `0` stops the demo's reset job: the nightly seed (03:30 UTC) and, where visitors may change the demo, the 15-minute reset | On |
 | `ZIFFR_SETTINGS_FILE` | the Docker entrypoint | The file in the `keys` volume that holds one service's settings. Docker sets it for each service; the entrypoint reads that file and keeps any setting the service was given directly | Set by `compose.yml`; leave it alone |
 | `ZIFFR_KEYS_DIR` | the Docker setup and migration | The folder of the `keys` volume, where the made keys and settings files live | `/keys` |
-| `ZIFFR_DB_URL` | the Docker migration | The address of the database that the migration job applies the migrations to. Holds the database password, so treat it as a secret. Docker writes it into the migration job's settings file; with your own Supabase project you run `supabase db push` yourself | Written by Docker |
+| `ZIFFR_DB_URL` | the Docker migration | The address of the database the migrations are applied to. Holds the database password, so treat it as a secret. Docker writes it into the migration job's settings file; with your own Supabase project you run `supabase db push` yourself | Written by Docker |
 | `ZIFFR_AUTH_DB_PASSWORD`, `ZIFFR_REST_DB_PASSWORD` | the Docker database | The passwords of the database roles that Supabase Auth and the REST service sign in as. Docker makes them on the first start and passes them only to the database container | Made by Docker; do not set |
 | `ZIFFR_DIR` | the installer | The folder the installer puts Ziffr in when it has no terminal to ask in | `./ziffr` |
 | `ZIFFR_COMPOSE_URL` | the installer | Where the installer downloads `compose.yml` from. Use it to test an installer against a compose file of your own | The compose file of the same release on GitHub |
-| `ZIFFR_NONINTERACTIVE` | the installer | Any value: the installer asks nothing, even on a terminal, and takes `ZIFFR_DIR`, `ZIFFR_DOMAIN`, `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM` from the environment | Unset: asks on a terminal |
-| `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` when it measures a demo (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
+| `ZIFFR_NONINTERACTIVE` | the installer | Any value: the installer asks nothing, even on a terminal, and takes `ZIFFR_DIR`, `ZIFFR_DOMAIN`, `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` and `ZIFFR_ORGANISATION_NAME` from the environment | Unset: asks on a terminal |
+| `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
+
+**A server with little memory.** If you limit the app's container to about 640 MiB, also set `NODE_OPTIONS=--max-old-space-size=448` for it, so it does not run out of memory when several pages are opened at once.
 
 ## Upgrading
 
 <!-- current-release -->
 
-To hear about each release, watch the repository's releases on GitHub (Watch, then Custom, then Releases) or subscribe to the Atom feed, `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you, so this is how you find out. A script or monitor of your own can read the newest release number from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else). Read "For self-hosters" in the notes before you upgrade.
+**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
 
-With Docker: [docker/README.md](../../docker/README.md#upgrading). With your own Supabase project:
+**Upgrade with Docker:** follow [docker/README.md](../../docker/README.md#upgrading).
 
-Releases are tagged `vX.Y.Z`, and each has its notes on the [Releases page](https://github.com/ziffr/ziffr/releases) ([ADR 0014](../adr/0014-a-release-is-a-tag-on-main.md); versions up to 0.11.0 are in `CHANGELOG.md`). Notes for you are under "For self-hosters" and come first. To upgrade:
+**Upgrade with your own Supabase project.** Releases are tagged `vX.Y.Z`, with notes on the [Releases page](https://github.com/ziffr/ziffr/releases) ([ADR 0014](../adr/0014-a-release-is-a-tag-on-main.md); versions up to 0.11.0 are in `CHANGELOG.md`). Notes for you are under "For self-hosters" and come first.
 
 1. Read the notes of every release between your version and the new one.
 2. Apply the new migrations: `supabase db push`. They only add, so the old app keeps working until it is replaced.
@@ -674,17 +819,17 @@ docker compose exec -T db psql -U postgres -h localhost -d postgres < find-typed
 
 ## Addresses that hold a secret
 
-Some addresses carry their own secret in the path, so whoever has one reads what it shows: Spreadsheet Links (`/api/spreadsheet/…`), Import Links (`/api/release-import/…`) and Calendar Links (`/cal/…`). If your reverse proxy or load balancer writes access logs, leave these paths out or shorten them, and keep the logs as closely as other secrets.
+Spreadsheet Links (`/api/spreadsheet/…`), Import Links (`/api/release-import/…`) and Calendar Links (`/cal/…`) carry their own secret in the path, so whoever has one reads what it shows. If your reverse proxy or load balancer writes access logs, leave these paths out or shorten them, and keep the logs as closely as other secrets.
 
 ## Backups
 
-With Docker, back up the `ziffr_db` and `ziffr_keys` volumes ([docker/README.md](../../docker/README.md#backups)). With your own Supabase project:
+**With Docker,** back up the `ziffr_db` and `ziffr_keys` volumes: the two commands are in [docker/README.md](../../docker/README.md#backups).
 
 **Restoring with Docker.** Put the keys back, start only the database (`docker compose up -d --wait db`), download `restore.sh` from the release you run (`curl -fsSLO https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/restore.sh`), then run `sh restore.sh ziffr-2026-12-01.dump` in the folder of `compose.yml`. The script stops the app, restores the dump, checks that sign-in data and Metrics are back, starts the app again and says in plain words what it found. Why it matters: it restores as `supabase_admin`, the database's own superuser; a restore as the `postgres` role silently loses the sign-in data and most tables. It never replaces Metrics without being told: if the database already holds some, add `--yes`. The steps, the keys and a check by hand are in [docker/README.md](../../docker/README.md#restoring-a-backup). Try a restore once, on a spare machine, before you rely on the backup. The fresh-install test runs the same script.
 
-All of Ziffr's data is in the Postgres database: Metrics, values, dashboards, decks, Threads and the Access Log. Back it up the way your Supabase plan or your own Postgres does, and try a restore once before you rely on it.
+**With your own Supabase project,** all of Ziffr's data is in the Postgres database: Metrics, values, dashboards, decks, Threads and the Access Log. Back it up the way your Supabase plan or your own Postgres does, keep `ZIFFR_SECRETS_KEY` apart from it, and try a restore once before you rely on it.
 
-**Encrypting what was written before.** Since spec 0028 every Workspace has a Workspace Key and new data is sealed with it. Data written before is sealed by a job, `POST /api/jobs/workspace-keys` ([scheduled jobs](jobs.md)), a few hundred rows at a time; Docker Compose's clock calls it every five minutes, elsewhere call it from your scheduler. Nothing stops while it runs, and it needs no setting beyond `ZIFFR_SECRETS_KEY`: without that key it waits. Watch it on the Installation settings page, under Encryption of Workspaces. **Back up `ZIFFR_SECRETS_KEY` (with Docker, the `ziffr_keys` volume) apart from the database before you upgrade:** once data is sealed, losing the key loses every Workspace, with no way back. A dump stored next to the key protects nothing.
+**Encrypting what was written before.** Since spec 0028 every Workspace has a Workspace Key and new data is sealed with it. Data written before is sealed by a job, `POST /api/jobs/workspace-keys` ([scheduled jobs](jobs.md)), a few hundred rows at a time; Docker Compose's clock calls it every five minutes, elsewhere call it from your scheduler. Nothing stops while it runs, and it needs no setting beyond `ZIFFR_SECRETS_KEY`: without that key it waits. Watch it under **Encryption and keys** on the Installation settings page. **Back up `ZIFFR_SECRETS_KEY` (with Docker, the `ziffr_keys` volume) apart from the database before you upgrade:** once data is sealed, losing the key loses every Workspace, with no way back. A dump stored next to the key protects nothing.
 
 **Deleted Workspaces and backups.** Deleting a Workspace, such as a trial that ended, destroys its Workspace Key first (spec 0028). Once a Workspace's data is sealed with that key (from spec 0028's step 1 on), the live database and every backup taken afterwards cannot open what is left of it. A backup taken before the deletion still holds the wrapped key, and `ZIFFR_SECRETS_KEY` still unwraps it, so that backup opens until it is itself deleted. A deleted Workspace is therefore unreadable in backups after the retention period: tell people your retention period (N days), and promise nothing stronger.
 
@@ -692,20 +837,35 @@ All of Ziffr's data is in the Postgres database: Metrics, values, dashboards, de
 
 ## Changing keys
 
-Two keys can change without taking Ziffr down. Neither is on a schedule you must keep, but the first is cheap enough to do once a year, and both are for after an incident.
+Two keys can change without taking Ziffr down. Neither has a schedule you must keep: change the first about once a year, and either after an incident.
 
-**The Installation's key, `ZIFFR_SECRETS_KEY`**, once a year and after an incident (spec 0028, spec 0009):
+### The Installation's key, `ZIFFR_SECRETS_KEY`
 
 1. Keep the old key somewhere safe. Make a new one: `openssl rand -base64 32`.
 2. Set `ZIFFR_SECRETS_KEY_PREVIOUS` to the old key and `ZIFFR_SECRETS_KEY` to the new one, and restart. With Docker, put both in the settings file: a value there wins over the key kept in the `ziffr_keys` volume, which still holds the old one, so do not rely on the volume any more and back the new key up apart from the database.
-3. The job ([scheduled jobs](jobs.md)) wraps every Workspace Key again under the new key, one row per Workspace, within a few runs. Watch the Installation settings page, under Encryption of Workspaces: it says when no Workspace Key is wrapped under the previous key any more. The job's answer counts the keys it could not open (`rewrapFailed`).
-4. Then remove `ZIFFR_SECRETS_KEY_PREVIOUS` and restart. Slack bot tokens and the Installation's own sealed settings are sealed again as they are used ([Slack](slack.md)); check them before the old key goes.
+3. Wait for the job ([scheduled jobs](jobs.md)) to wrap every Workspace Key again under the new key, one row per Workspace, within a few runs. **Encryption and keys** on the Installation settings page says when no Workspace Key is wrapped under the previous key any more. The job's answer counts the keys it could not open (`rewrapFailed`).
+4. Check that Slack and the Installation's own sealed settings still work: they are sealed again as they are used ([Slack](slack.md)). Then remove `ZIFFR_SECRETS_KEY_PREVIOUS` and restart.
 
-Start with the new key alone, without the old one in `ZIFFR_SECRETS_KEY_PREVIOUS`, and no Workspace can be opened: put the old key back as previous at once, nothing is lost as long as you still have it.
+If you start with the new key alone, without the old one as previous, no Workspace can be opened. Put the old key back as previous at once: nothing is lost as long as you still have it.
 
-**A Workspace's key**, when an Owner asks or after an incident, never on a schedule. On the Installation settings page, under Encryption of Workspaces, an Installation Admin picks **Change key** on the Workspace. The new key version is added at once but takes over only after about eleven minutes, so that every running server has loaded it (servers keep a Workspace's keys for 10 minutes) before anything is sealed with it. Then it seals everything written from then on, and the job seals everything written before again under it, a few hundred rows at a time while Ziffr keeps running; a big Workspace takes a while. The old key version is destroyed by the job once nothing is sealed under it any more and 15 minutes have passed since it was retired, by which time no running server can still write under it; the page lists it as retired until then. A removed Contact whose Workspace cannot be told (from before this release) keeps old key versions alive, since their name may be sealed under any of them. A value that does not open keeps the old version alive: the page counts those. Changing a Workspace's key protects what is written after it and the live database. A dump or backup taken before the change still holds the old key in wrapped form, and `ZIFFR_SECRETS_KEY` still unwraps it: that copy stays readable until it is deleted.
+### A Workspace's key
+
+Change it when an Owner asks or after an incident, never on a schedule.
+
+1. On the Installation settings page, open **Encryption and keys**.
+2. Click **Change key** on the Workspace, then **Change the key**.
+
+| What happens | Detail |
+| --- | --- |
+| The new key version takes over | After about ten minutes, so that every running server has loaded it (servers keep a Workspace's keys for 10 minutes). From then on everything written is sealed with it |
+| Old data | The job seals it again under the new version, a few hundred rows at a time while Ziffr keeps running; a big Workspace takes a while |
+| The old version | Destroyed once nothing is sealed under it any more and 15 minutes have passed since it was retired; the page lists it as retired until then |
+| What keeps an old version alive | A removed Contact whose Workspace cannot be told (from before this release), since their name may be sealed under any version; and a value that does not open, which the page counts |
+| Backups | Changing a Workspace's key protects what is written afterwards and the live database. A dump or backup taken before still holds the old key in wrapped form, and `ZIFFR_SECRETS_KEY` still unwraps it: that copy stays readable until it is deleted |
 
 ## Before you invite anyone
+
+Tick these off before you hand out the address.
 
 - [ ] Migrations applied, and `supabase db push` reports nothing left to do (with Docker: `migrate` did it; `docker compose logs migrate`)
 - [ ] Supabase Auth: Site URL and the `/auth/callback` redirect set, email confirmations on, your own SMTP for sign-in links (with Docker: set from `ZIFFR_DOMAIN` and `ZIFFR_SMTP_URL`)
@@ -713,9 +873,17 @@ Start with the new key alone, without the old one in `ZIFFR_SECRETS_KEY_PREVIOUS
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` and every other secret are in a secret store, not in a file in the repository
 - [ ] A sign-in link arrives, opens Ziffr and signs you in
 - [ ] Email: `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM` set, with SPF and DKIM for the sender's domain; an invitation reaches a test inbox
-- [ ] Scheduler: both jobs called with `ZIFFR_JOB_SECRET`; after the run hour, the Workflows page shows a run "by the clock"
+- [ ] Scheduler: the [jobs](jobs.md) called with `ZIFFR_JOB_SECRET`; after the run hour, the Workflows page shows a run "by the clock"
 - [ ] The demo: filled in with `demo_reset`, or switched off with `ZIFFR_DEMO=0`; if visitors may change it, the [checklist](#before-you-open-it-a-checklist) done
 - [ ] Replies by email, if used: the inbound domain's MX records, a signed forwarder, and `ZIFFR_INBOUND_AUTHSERV_ID`
 - [ ] Slack, if used: the app made from the manifest, its event and interactivity URLs verified by Slack, `ZIFFR_SECRETS_KEY` backed up
 - [ ] Backups on, and one restore tried (with Docker: both volumes, `ziffr_db` and `ziffr_keys`)
-- [ ] The workspace's time zone and run hour set on the Team page
+- [ ] The Workspace's time zone and run hour set under **Workspace → Settings → General**
+
+## Related
+
+- [Ziffr with Docker](../../docker/README.md): every setting, upgrades and backups
+- [Scheduled jobs](jobs.md)
+- [Email](email.md)
+- [Usage figures](usage.md)
+- [Product analytics](analytics.md)

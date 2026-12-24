@@ -240,6 +240,6 @@ describe("the time of a question", () => {
 
   it("Q4: the lead's drill-down starts where their view starts and shows nothing above or beside it", async () => {
     const q = "Drill down two levels for November.";
-    expect(await ask(lead, q, [say("I cannot.")])).toBe(NORDIC_LINES);
+    expect(await ask(lead, q, [say("I cannot.")])).toBe(`This is where your view starts.\n${NORDIC_LINES}`);
   });
 });

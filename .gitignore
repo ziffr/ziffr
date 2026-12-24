@@ -69,3 +69,6 @@ packages/core/unit-blobs/
 # the Help panel's search index, built from docs/user-guide (apps/web/scripts/help-index.mjs)
 apps/web/src/lib/help-index.generated.json
 showcase-conformance-shots/
+
+# The self-hosting command bundle (pnpm --filter @ziffr/core bundle:automation-setup)
+/dist/

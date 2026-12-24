@@ -1,6 +1,8 @@
 # Any system to Ziffr (Automation Template for a Feed)
 
-One n8n workflow with everything on the Ziffr side done, so that only your own system's side is left to you: you put your system's nodes in one marked place and hand over plain rows. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your system's login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`. Use it when your system is not one of the other templates (Google Sheets, Excel, Stripe, HubSpot, BigQuery, Snowflake).
+With this n8n workflow you send numbers from any system into your Metrics: Ziffr's side is done, and you add only the nodes that read your system. Use it when there is no template for your system.
+
+An [Automation Template](../../GLOSSARY.md) is a file you import into your own n8n. Ziffr never runs it and never holds your system's login. It sends through a [Feed](../guides/feeds.md).
 
 <!-- tried:start n8n/any (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -8,25 +10,15 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 <!-- tried:end -->
 
-**How far it was checked:** The Code nodes are tested against fixtures; the workflow itself has not been opened in n8n.
-
 | File | Direction | What it does |
 |---|---|---|
-| [`any-feed.json`](any-feed.json) | Your system to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, runs your nodes, checks and shapes the rows, sends them to the Feed endpoint, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused. |
+| [`any-feed.json`](any-feed.json) | Your system to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, runs your nodes, checks the rows, sends them to the Feed, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused. |
 
-## The rows
-
-The node **Figures**, after your own nodes, must hand over plain rows and nothing else:
-
-| Field | Meaning |
-|---|---|
-| `metric` | The Metric's slug (in the Metric's address): lower case letters, digits and hyphens. |
-| `value` | A number. |
-| `period` | Optional: the period's first day as `YYYY-MM-DD`. Without it the row is for the current period. A past period that already has a value is left out. |
-
-At most 500 rows go in one run. A row Ziffr would refuse (not a slug, not a number, a period that is not a date) is skipped and reported, not sent. As shipped, **Figures** passes on rows that already have a `metric` and a `value`, and when there are none it sends one example row for the Metric named in Settings, so the workflow runs from end to end the first time. Make your Metric match the period you send: a monthly Metric refuses a value for a day.
+Northwind example: Northwind counts its staff in an HR tool that has no template. The nodes in "Put your system here" read the count and hand over one row for the Metric `headcount`.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/any (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -50,22 +42,36 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+## Hand over your rows
+
+1. Put your system's nodes in the place marked **Put your system here**. Only read from your system, and keep its login in an n8n credential.
+2. End with plain rows in these fields. The node **Figures** takes them from there.
+
+| Field | Meaning |
+|---|---|
+| `metric` | The Metric's slug (the last part of its address): lower case letters, digits and hyphens. |
+| `value` | A number. |
+| `period` | Optional: the period's first day as `YYYY-MM-DD`. Without it the row is for the current period. A past period that already has a value is left out. |
+
+3. Press **Execute workflow** once. As shipped, with no rows of yours, it sends one example row for the Metric named in **Settings**. Use a Metric made for testing.
+
 ## The yellow notes
 
-The workflow carries n8n's own yellow notes, so the canvas explains itself:
+The workflow has n8n's yellow notes on the canvas: **Read me** (the whole set-up), **Settings**, **Put your system here**, **What is filled**, **Shape values**, **Send to Ziffr** and **Ziffr did not take the values**. The last one is the single place a failed delivery ends: wire Slack, mail or an Error Trigger there. The notes hold no key and no real address, and you may delete them.
 
-- **Read me** (top): what the workflow does, the four things to do (Settings, put your system in, the credential for the Feed Key, turn on the schedule) and what it never does (hold your system's login for Ziffr, send anything but rows).
-- **Settings**: the Ziffr address and the Metric slug, and where to find them.
-- **Put your system here**: read only, the login in an n8n credential, and the shape of the rows, the `period` rule and the limit of 500.
-- **What is filled** and **Shape values**: what they do and that you leave them as they are; a row Ziffr would refuse is skipped and reported.
-- **Send to Ziffr**: it sends again with the same key for up to about 24 hours, so nothing is recorded twice.
-- **Ziffr did not take the values**: the one place a failed delivery ends, and where to wire Slack, mail or an Error Trigger.
+## Rules and limits
 
-The notes hold no key and no real address. Delete them when you no longer need them.
+- At most 500 rows go in one run.
+- A row that is not a slug, not a number or has a period that is not a date is skipped and reported, not sent.
+- The period must fit the Metric: a monthly Metric refuses a day that is not the first of a month.
+- Ziffr cannot tell whether your nodes read the right thing: check the first numbers yourself.
+- A first value for a past period is an Import and is recorded without the Unusual Value check.
+- A refused value fails the run, so n8n shows it as failed.
+- A failed delivery is sent again with the same key for up to about 24 hours, so nothing is recorded twice.
+- The Feed Key can write values for its Feed's Metrics and nothing else. If it leaks, revoke it under **Connections → Coming in → Feeds**.
+- If n8n changes and a node asks for other settings, import the file again or fix the node.
 
-## Limits
+## Related
 
-- **Your side is yours.** Ziffr checks the rows, not whether your nodes read the right thing: look at the first run's numbers yourself. A first value for a past period is an Import and is recorded without the Unusual Value check.
-- **A refused value fails the run**, so n8n shows it as failed.
-- **The Feed Key can write values for its Feed's Metrics and nothing else.** If it leaks, revoke it under **Connectors → Coming in → Feeds**.
-- **n8n can change.** If a node asks for other settings, import the workflow again from this repository or fix the node.
+- [Set up a Feed](README.md#set-up-a-feed-in-ziffr)
+- [Connect any system to Ziffr](../guides/connect-any-system.md)

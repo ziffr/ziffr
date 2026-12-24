@@ -35,7 +35,7 @@ export default async function ScheduledExportsPage() {
       {!rules.why && (list.length < SCHEDULED_EXPORTS_PER_WORKSPACE
         ? <Link href="/connectors/going-out/exports/new" className={buttonVariants({ className: "min-h-11 self-start" })}>New Scheduled Export</Link>
         : <p className="text-sm text-muted-foreground">You have {count(list.length, "Scheduled Export")}, the most a Workspace holds. Delete one to add another.</p>)}
-      <HowTo path="user-guide/workspace-settings/#scheduled-exports">How to set up a Scheduled Export</HowTo>
+      <HowTo path="user-guide/connections-and-data/#scheduled-exports">How to set up a Scheduled Export</HowTo>
     </SubPage>
   );
 }
