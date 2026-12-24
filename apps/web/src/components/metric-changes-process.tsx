@@ -7,11 +7,12 @@ import { describeTicked } from "@/app/metrics/bulk-actions";
 import { PeriodOptions } from "@/components/period-options";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL } from "@/lib/period-words";
+import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL } from "@/lib/period-words";
 import { ASK_NOTE, ASK_NOTE_HINT, ASK_NOTE_LABEL, ASK_NOTE_SETTING, type AskNote } from "@ziffr/core/ask-note";
 import { RULE_LABEL } from "@ziffr/core/format";
+import { PERIOD_CHOICES } from "@ziffr/core/metric-choices";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
-import type { Period, SubmissionRule } from "@ziffr/core/types";
+import type { Period, PeriodChoice } from "@ziffr/core/types";
 
 /** What each process change is called and says above its fields. */
 export const PROCESS_TEXT = {
@@ -30,15 +31,13 @@ type Info = {
   workflows?: { id: number; name: string }[];
   now?: number | null | "mixed";
   period?: Period | "mixed";
-  submissionRule?: SubmissionRule | "mixed";
+  submissionRule?: PeriodChoice | "mixed";
   askNote?: AskNote | "mixed";
   acceptsFuture?: boolean | "mixed";
 };
 
-const RULES = ["overwrite", "reject", "add", "keep_both"] as const;
-
 // What a rule is called inside the closed field, where the whole RULE_LABEL does not fit a phone.
-const RULE_SHORT: Record<SubmissionRule, string> = { reject: "First", overwrite: "Last", add: "Sum", keep_both: "Keep all" };
+const RULE_SHORT: Record<PeriodChoice, string> = { reject: "First", overwrite: "Last", add: "Sum", average: "Average", min: "Min", max: "Max", keep_both: "Keep all" };
 
 /** One labelled choice whose first option leaves the field alone. */
 function Choice({ id, label, now, value, onChange, hint, children }: { id: string; label: string; now?: string; value: string; onChange: (v: string) => void; hint?: string; children: ReactNode }) {
@@ -108,8 +107,8 @@ export function ProcessFields({ kind, ids, onInput, onError }: { kind: ProcessKi
   }
   return (
     <>
-      <Choice id="bulk-rule" label={PERIOD_VALUE_LABEL} hint={PERIOD_VALUE_HELP} value={set.submissionRule ?? ""} onChange={(v) => change("submissionRule", v)} now={shown(info.submissionRule, (r) => RULE_SHORT[r])}>
-        {RULES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
+      <Choice id="bulk-rule" label={PERIOD_VALUE_LABEL} hint={`${PERIOD_VALUE_HELP} ${FOLDING_NOTE}`} value={set.submissionRule ?? ""} onChange={(v) => change("submissionRule", v)} now={shown(info.submissionRule, (r) => RULE_SHORT[r])}>
+        {PERIOD_CHOICES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
       </Choice>
       <Choice id="bulk-ask-note" label={ASK_NOTE_SETTING} hint={ASK_NOTE_HINT} value={set.askNote ?? ""} onChange={(v) => change("askNote", v)} now={shown(info.askNote, (a) => ASK_NOTE_LABEL[a])}>
         {ASK_NOTE.map((a) => <option key={a} value={a}>{ASK_NOTE_LABEL[a]}</option>)}
