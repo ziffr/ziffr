@@ -2,7 +2,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { countedAddress, countedReferrer, hideReferrer, openedFrom, pageViewSetting, uncounted } from "./page-views";
+import { countedAddress, countedReferrer, FIXED_PAGES, hideReferrer, MASKED_PAGES, maskedPath, openedFrom, pageViewSetting, uncounted } from "./page-views";
 
 const SITE = "https://ziffr.example.com";
 const set = (script?: string, domain?: string) => pageViewSetting({ ZIFFR_PAGE_VIEW_SCRIPT: script, ZIFFR_PAGE_VIEW_DOMAIN: domain }, SITE);
@@ -56,22 +56,35 @@ describe("what is never counted", () => {
   });
 });
 
-// A new route with a changing part has to be decided here: counted (its ids open nothing by themselves) or not.
-const COUNTED_DYNAMIC = [
-  "/actions/[id]", "/actions/deck/[id]", "/actions/share/[id]", "/connectors/apps/[app]", "/connectors/going-out/exports/[id]",
-  "/dashboards/[id]", "/dashboards/[id]/present", "/dashboards/[id]/snapshots/[sid]", "/decks/[id]", "/decks/[id]/present", "/decks/[id]/print",
-  "/decks/[id]/slides", "/decks/own-powerpoint/[id]", "/decks/own-powerpoint/[id]/check", "/guide/[chapter]", "/hierarchies/[id]",
-  "/hierarchies/items/[itemId]", "/installation/users/[id]", "/installation/users/[id]/delete", "/installation/workspaces/[id]",
-  "/metrics/[slug]", "/metrics/[slug]/[period]", "/metrics/offered/[id]", "/settings/starter-kits/drafts/[id]", "/settings/starter-kits/drafts/[id]/about",
-  "/settings/starter-kits/drafts/[id]/preview", "/settings/starter-kits/drafts/[id]/publish", "/settings/starter-kits/drafts/[id]/publish/send",
-  "/settings/starter-kits/drafts/[id]/questions", "/stories/[id]", "/use-pack/[ref]", "/use-pack/[ref]/[task]", "/welcome/import/[id]",
-];
+describe("names and ids", () => {
+  it("never leave the browser, and the section stays", () => {
+    expect(countedAddress(`${SITE}/metrics/salary-of-ann?tab=x#y`)).toBe(`${SITE}/metrics/:metric`);
+    expect(maskedPath("/metrics/salary-of-ann/2026-01/")).toBe("/metrics/:metric/:period");
+    expect(maskedPath("/metrics/offered/abc")).toBe("/metrics/offered/:metric");
+    expect(maskedPath("/dashboards/12/snapshots/34")).toBe("/dashboards/:dashboard/snapshots/:snapshot");
+    expect(maskedPath("//decks//12")).toBe("/decks/:deck");
+    expect(maskedPath("/metrics/new")).toBe("/metrics/new");
+    expect(maskedPath("/metrics")).toBe("/metrics");
+    expect(maskedPath("/")).toBe("/");
+    expect(maskedPath("/metrics/a/b/c")).toBe("/metrics/:other");
+    expect(maskedPath("/Acme-revenue")).toBe("/:other");
+  });
+  it("stay masked on a second look", () => {
+    for (const p of [...MASKED_PAGES, "/metrics/:other", "/:other"]) expect(maskedPath(p)).toBe(p);
+  });
+});
 
-describe("page routes with a changing part", () => {
-  it("are each decided", () => {
-    const app = path.join(__dirname, "../app");
-    const pages = (readdirSync(app, { recursive: true }) as string[])
-      .filter((f) => f.endsWith("page.tsx") && f.includes("[")).map((f) => `/${path.dirname(f).split(path.sep).join("/")}`);
-    expect(pages.filter((p) => !uncounted(p) && !COUNTED_DYNAMIC.includes(p))).toEqual([]);
+// A new page has to be listed in lib/page-views.ts (fixed or masked), or it is reported as `:other`.
+describe("page routes", () => {
+  const app = path.join(__dirname, "../app");
+  const pages = (readdirSync(app, { recursive: true }) as string[])
+    .filter((f) => path.basename(f) === "page.tsx").map((f) => `/${path.dirname(f).split(path.sep).join("/")}`.replace(/^\/\.$/, "/"))
+    .filter((p) => !uncounted(p));
+  it("without a changing part are each listed", () => {
+    expect(pages.filter((p) => !p.includes("[")).sort()).toEqual([...FIXED_PAGES].sort());
+  });
+  it("with a changing part are each masked", () => {
+    const shape = (p: string) => p.replace(/\[[^\]]+\]|:[a-z]+/g, "*");
+    expect(pages.filter((p) => p.includes("[")).map(shape).sort()).toEqual(MASKED_PAGES.map(shape).sort());
   });
 });

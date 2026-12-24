@@ -1,7 +1,7 @@
 "use client";
 
 // The Page View Script (GLOSSARY), as the browser runs it: added on the first page that is counted, then told of each
-// counted page by hand, client-side navigation included. What it is told is origin and path only (lib/page-views.ts).
+// counted page by hand, client-side navigation included. What it is told is origin and masked path only (lib/page-views.ts).
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { countedAddress, hideReferrer, type PageViewSetting } from "@/lib/page-views";
@@ -45,8 +45,9 @@ export function PageViews({ src, domain }: PageViewSetting) {
   useEffect(() => {
     // The browser's own address: a rewritten page (the phone notice) keeps it.
     const address = countedAddress(window.location.href);
-    if (address === last.current) return;
-    last.current = address;
+    // Compared by the real path: two Metrics report the same masked address and are both counted.
+    if (window.location.pathname === last.current) return;
+    last.current = window.location.pathname;
     if (!address) return;
     load({ src, domain });
     window.plausible?.("pageview", { u: address, url: address });

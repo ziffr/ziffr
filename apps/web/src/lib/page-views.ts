@@ -1,6 +1,6 @@
 // The Page View Script (GLOSSARY): an Installation's own, Plausible-compatible counter of the pages opened, off unless
 // ZIFFR_PAGE_VIEW_SCRIPT is set. Pure rules, imported by the root layout and the browser: which script address is taken,
-// which pages are never counted, and what of an address may leave the browser (never a query string or a fragment).
+// which pages are never counted, and what of an address may leave the browser (never a query string, a fragment or a part that names one thing).
 
 /** What the browser is given to load the Page View Script: its address and the site's domain. */
 export type PageViewSetting = { src: string; domain: string };
@@ -35,10 +35,66 @@ export function uncounted(pathname: string): boolean {
   return UNCOUNTED.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
-/** The address of a page as it may be reported: origin and path only; null for an uncounted page. */
+/** Every counted page whose address has no changing part (the test holds this to the folders under app/). */
+export const FIXED_PAGES = new Set([
+  "/", "/actions", "/analyze", "/audit", "/changes", "/closed", "/connectors", "/connectors/coming-in",
+  "/connectors/coming-in/arrived", "/connectors/coming-in/feeds", "/connectors/coming-in/form-links",
+  "/connectors/coming-in/replies", "/connectors/coming-in/send", "/connectors/going-out",
+  "/connectors/going-out/exports", "/connectors/going-out/exports/new", "/connectors/going-out/keys",
+  "/connectors/going-out/links", "/connectors/going-out/messages", "/connectors/going-out/release-lists",
+  "/connectors/going-out/webhooks", "/connectors/outbox", "/connectors/who-gets-what", "/content", "/dashboards",
+  "/decks", "/decks/own-powerpoint", "/demo/confirm", "/first-steps", "/gallery", "/guide", "/hierarchies",
+  "/hierarchies/new", "/hierarchies/values", "/inbox", "/installation", "/installation/announcements",
+  "/installation/audit", "/installation/connections", "/installation/deletions", "/installation/feature-access",
+  "/installation/feedback", "/installation/health", "/installation/license", "/installation/messaging-limits",
+  "/installation/security/administrators", "/installation/security/keys", "/installation/security/practice",
+  "/installation/security/second-factor", "/installation/trials", "/installation/usage", "/installation/users",
+  "/installation/workspaces", "/login", "/metrics", "/metrics/new", "/metrics/new/from-file",
+  "/metrics/new/from-starter-kit", "/metrics/new/rating", "/my-data", "/my-data/owned", "/organisation/billing",
+  "/organisation/log", "/organisation/people", "/organisation/plan", "/organisation/plan/activating",
+  "/organisation/requests", "/paste-values", "/paused", "/phone-notice", "/schedule", "/settings", "/settings/alerts",
+  "/settings/appearance", "/settings/assistants", "/settings/deliveries", "/settings/emails", "/settings/export",
+  "/settings/keys", "/settings/library", "/settings/library/playground", "/settings/organisation-requests",
+  "/settings/plan", "/settings/profile", "/settings/promotions", "/settings/schedule", "/settings/size/make-room",
+  "/settings/starter-kits", "/settings/starter-kits/new", "/settings/tags", "/settings/usage", "/settings/workspace",
+  "/settings/your-webhooks", "/setup", "/sources", "/stories", "/team", "/themes", "/try", "/try/n8n", "/try/start",
+  "/welcome", "/welcome/import", "/workflows",
+]);
+
+/** Every counted page with a changing part, as it is reported: `:word` stands for the name or id that stays in the browser.
+ * The first that fits wins, so a pattern with a fixed word comes before one with a placeholder there. */
+export const MASKED_PAGES = [
+  "/actions/:action", "/actions/deck/:deck", "/actions/share/:share", "/connectors/apps/:app",
+  "/connectors/going-out/exports/:export", "/dashboards/:dashboard", "/dashboards/:dashboard/present",
+  "/dashboards/:dashboard/snapshots/:snapshot", "/decks/:deck", "/decks/:deck/present", "/decks/:deck/print",
+  "/decks/:deck/slides", "/decks/own-powerpoint/:deck", "/decks/own-powerpoint/:deck/check", "/guide/:chapter",
+  "/hierarchies/:hierarchy", "/hierarchies/items/:item", "/installation/users/:user",
+  "/installation/users/:user/delete", "/installation/workspaces/:workspace", "/metrics/:metric",
+  "/metrics/offered/:metric", "/metrics/:metric/:period", "/settings/starter-kits/drafts/:draft",
+  "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
+  "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",
+  "/settings/starter-kits/drafts/:draft/questions", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
+  "/welcome/import/:import",
+];
+
+const PATTERNS = MASKED_PAGES.map((p) => p.split("/"));
+const SECTIONS = new Set([...FIXED_PAGES, ...MASKED_PAGES].map((p) => p.split("/")[1]));
+
+/** A path with everything that names one thing replaced: names people chose (a Metric's address comes from its name) and ids.
+ * A path that is no page of ours keeps only its section, so a mistyped address names nothing either. */
+export function maskedPath(pathname: string): string {
+  const path = pathname.replace(/\/{2,}/g, "/").replace(/(.)\/$/, "$1");
+  if (FIXED_PAGES.has(path)) return path;
+  const parts = path.split("/");
+  const pattern = PATTERNS.find((p) => p.length === parts.length && p.every((part, i) => part.startsWith(":") || part === parts[i]));
+  if (pattern) return pattern.join("/");
+  return SECTIONS.has(parts[1]) ? `/${parts[1]}/:other` : "/:other";
+}
+
+/** The address of a page as it may be reported: origin and masked path only; null for an uncounted page. */
 export function countedAddress(href: string): string | null {
   const url = new URL(href);
-  return uncounted(url.pathname) ? null : url.origin + url.pathname;
+  return uncounted(url.pathname) ? null : url.origin + maskedPath(url.pathname);
 }
 
 /** A referrer as it may be reported: another site's origin and nothing more. Our own pages are no referrer, so a
