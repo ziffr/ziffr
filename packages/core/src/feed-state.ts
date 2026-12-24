@@ -147,7 +147,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       // A set replaces the period's figure, which record_feed_set allows only under "Last: the newer value replaces the older" (or over a
       // value somebody filled in for this Feed). Said here in words; the database would refuse it as a fault. The words hold no value.
       const own = latest as { entered_by?: string | null; submitter_id?: string | null } | null;
-      if (own && metric.submission_rule !== "overwrite" && !(own.entered_by != null && own.submitter_id === row.submitter_id)) {
+      if (own && (metric.submission_rule !== "overwrite" || aggregation !== "last") && !(own.entered_by != null && own.submitter_id === row.submitter_id)) {
         return { data: null, error: { code: SET_NOT_REPLACEABLE_CODE, message: `This Metric already has a value for ${period}, and its "How a period's value is made" setting does not let a Feed that updates as state replace it. Set it to "${RULE_LABEL.overwrite}" on the Metric's page, or stop sending this Metric from this Feed.` } };
       }
       const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
