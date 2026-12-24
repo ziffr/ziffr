@@ -1,13 +1,22 @@
 // GET /api/v1/workspace over HTTP (spec 0017; GLOSSARY: Fiscal Year): any person's key that may read metrics reads
 // the year start; a Feed Key reads it in GET /feed instead.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
 import { setRole } from "@ziffr/core/invitations";
 import { setYearStart } from "@ziffr/core/fiscal-year";
-import { workspaceName } from "@ziffr/core/workspace-settings";
+import { setQuickAdd, workspaceName } from "@ziffr/core/workspace-settings";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { setHoldWhatGoesOut } from "@ziffr/core/held-sending-settings";
+import { idempotencyStatus } from "@ziffr/core/api-submissions";
+import type { KeyActor } from "@ziffr/core/actor";
+import { runFromMcp } from "@/lib/mcp-context";
 import { GET, PATCH } from "./route";
+
+// The real setters, except that one test makes one save fail after the checks.
+vi.mock("@ziffr/core/workspace-settings", async (original) => {
+  const real = await original<typeof import("@ziffr/core/workspace-settings")>();
+  return { ...real, setQuickAdd: vi.fn(real.setQuickAdd) };
+});
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -83,5 +92,38 @@ describe("PATCH /api/v1/workspace", () => {
     expect(error).toMatchObject({ code: "unprocessable", would_be_sent: expect.any(Array), confirm_token: expect.any(String) });
     expect((await patch(secret, { holds_what_goes_out: false }, "hold")).headers.get("idempotent-replayed")).toBeNull();
     expect(await (await patch(secret, { holds_what_goes_out: false, confirm_token: error.confirm_token })).json()).toMatchObject({ settings: { holds_what_goes_out: false } });
+  });
+  it("limits a call through the remote MCP Server to the assistant's fields, also with a program's key", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const { secret } = await createAccessKey(w.actor(sara), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    expect((await runFromMcp(() => patch(secret, { quick_add: false }))).status).toBe(403);
+    expect((await runFromMcp(() => patch(secret, { name: "Renamed" }))).status).toBe(200);
+    expect((await patch(secret, { quick_add: false })).status).toBe(200);
+  });
+  it("keeps no settings under an Idempotency-Key", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const { id, secret } = await createAccessKey(w.actor(sara), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    expect((await patch(secret, { quick_add: false }, "kept")).status).toBe(200);
+    const actor = { ...w.actor(sara), key: { id: String(id), name: "Settings", scopes: ["workspace:write"] } } as KeyActor;
+    expect((await idempotencyStatus(actor, "kept"))!.results).toEqual([{ saved: true }]);
+  });
+  it("answers 500 when a save fails after the checks, and tries again on a repeat", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const { secret } = await createAccessKey(w.actor(sara), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    const real = vi.mocked(setQuickAdd).getMockImplementation()!;
+    vi.mocked(setQuickAdd).mockImplementation(async (actor, value) => {
+      if (!actor.checkOnly) throw new Error("the database is away");
+      return real(actor, value);
+    });
+    const res = await patch(secret, { name: "Renamed", quick_add: false }, "broken");
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.message).toContain("some of these settings may be saved");
+    vi.mocked(setQuickAdd).mockImplementation(real);
+    const again = await patch(secret, { name: "Renamed", quick_add: false }, "broken");
+    expect(again.status).toBe(200);
+    expect(again.headers.get("idempotent-replayed")).toBeNull();
   });
 });

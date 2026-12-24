@@ -1,5 +1,6 @@
 // Changing Workspace settings with an Access Key (GLOSSARY: Access Key, Workspace): each role's reach, all or nothing,
 // the creator's role checked at use, and the Audit Log.
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "./access-keys";
 import { assertScope, Forbidden, Refused, type KeyActor } from "./actor";
@@ -132,7 +133,36 @@ describe("changeWorkspaceSettingsWithKey", () => {
     await w.person("member"); // the list changes
     const again = await refused(actor, first.token);
     expect(await holds()).toBe(true);
-    await changeWorkspaceSettingsWithKey(actor, { holds_what_goes_out: false, confirm_token: again.token });
+    await changeWorkspaceSettingsWithKey(actor, { name: "Renamed", holds_what_goes_out: false, confirm_token: again.token });
     expect(await holds()).toBe(false);
+  });
+
+  it("fits a confirm token to the same change and to one switch of the hold", async () => {
+    const { w, owner, key } = await setup();
+    const actor = await key(owner, "owner");
+    const hold = (on: boolean) => db().from("workspaces").update({ hold_sending: on }).eq("id", w.id).throwOnError();
+    const tokenFor = async (input: object) => ((await changeWorkspaceSettingsWithKey(actor, input).then(() => null, (x: unknown) => x)) as ConfirmSendingNeeded).token;
+    await hold(true);
+    const token = await tokenFor({ holds_what_goes_out: false });
+    await expect(changeWorkspaceSettingsWithKey(actor, { name: "Added later", holds_what_goes_out: false, confirm_token: token })).rejects.toBeInstanceOf(ConfirmSendingNeeded);
+    await changeWorkspaceSettingsWithKey(actor, { holds_what_goes_out: false, confirm_token: token });
+    await hold(true);
+    await expect(changeWorkspaceSettingsWithKey(actor, { holds_what_goes_out: false, confirm_token: token })).rejects.toBeInstanceOf(ConfirmSendingNeeded);
+  });
+
+  it("opens domain joining only for an address the app counts as proven", async () => {
+    const { w, key } = await setup();
+    const domain = `${randomUUID().slice(0, 8)}.example`;
+    for (const provider of ["azure", "google"]) {
+      const owner = await w.person("owner");
+      const { data, error } = await db().auth.admin.createUser({ email: `${provider}@${domain}`, email_confirm: true, app_metadata: { provider } });
+      expect(error).toBeNull();
+      cleanups.push(async () => { await db().auth.admin.deleteUser(data.user!.id); });
+      await db().from("profiles").update({ auth_user_id: data.user!.id }).eq("id", owner).throwOnError();
+      const change = changeWorkspaceSettingsWithKey(await key(owner, "owner"), { domain_joining: true });
+      if (provider === "azure") await expect(change).rejects.toThrow("needs to be verified");
+      else await change;
+      expect((await db().from("workspaces").select("join_domain").eq("id", w.id).single().throwOnError()).data!.join_domain).toBe(provider === "azure" ? null : domain);
+    }
   });
 });

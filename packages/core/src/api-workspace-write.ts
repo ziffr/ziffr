@@ -1,11 +1,12 @@
 // Changing a Workspace's settings with an Access Key (GLOSSARY: Access Key, Workspace; issue #3710): the settings of
 // the Workspace settings screens, several at once. Every value and every role is checked by the same core setter the
 // app's screens call; here is only who may use a key for it, the fields' names, and "all or nothing".
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { setAcceptsOffers } from "./accepts-offers";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { setWorkspaceAppLook } from "./app-look-choice";
 import { announcementState, keepingSwitch, workspaceAnnouncementFields, WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
+import { canonical } from "./api-submissions";
 import { auditedAsKey } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -15,7 +16,7 @@ import { setJoinDomain } from "./invitations";
 import { setWorkspaceSettableLimit } from "./limits";
 import { setAddWithoutAsking } from "./organisation-auto-approval";
 import { setPersonalWebhooksAllowed } from "./personal-webhooks";
-import { verifiedSignInAddress } from "./practice";
+import { provenSignInAddress } from "./proven-email";
 import { setWorkspaceQuietHours } from "./quiet-hours";
 import { setDefaultRetention } from "./retention-setting";
 import { secretsKey } from "./secrets";
@@ -69,13 +70,16 @@ const ASSISTANT_FIELDS: ReadonlySet<string> = new Set<keyof WorkspaceSettingsCha
   "name", "time_zone", "run_hour", "week_start", "year_start_month", "number_style", "attainment_method", "profile", "app_look", "font_set", "default_theme",
 ]);
 
-/** Refuses any other field to a key that is not a program's. The kind is read from the key's own row, whatever the Actor
- * says, and a missing or unreadable row is refused like an assistant's. */
-async function assertAssistantFields(actor: KeyActor, input: WorkspaceSettingsChange): Promise<void> {
+/** How the call came in: `assistant` says an assistant made it (the remote MCP Server), whatever kind of key it holds. */
+export type WorkspaceSettingsCall = { assistant?: boolean };
+
+/** Refuses any other field to an assistant: a call said to be one, or a key that is not a program's. The kind is read from
+ * the key's own row, whatever the Actor says, and a missing or unreadable row is refused like an assistant's. */
+async function assertAssistantFields(actor: KeyActor, input: WorkspaceSettingsChange, call: WorkspaceSettingsCall): Promise<void> {
   const other = Object.entries(input).filter(([field, value]) => value !== undefined && !ASSISTANT_FIELDS.has(field)).map(([field]) => field);
   if (!other.length) return;
   const { data } = await db().from("access_keys").select("kind").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (data?.kind !== "program") throw new Forbidden(`An assistant's sign-in does not change ${other.join(", ")}: do that in Ziffr, under Workspace settings.`);
+  if (call.assistant || data?.kind !== "program") throw new Forbidden(`An assistant's sign-in does not change ${other.join(", ")}: do that in Ziffr, under Workspace settings.`);
 }
 
 const CONFIRM_MINUTES = 10;
@@ -88,27 +92,39 @@ export class ConfirmSendingNeeded extends Refused {
   }
 }
 
-/** Signs what was shown, for one key of one Workspace until `expires`; keyed by the Installation's secret, set apart by a label. */
-function confirmation(actor: KeyActor, lines: string[], expires: number): string {
+/** What a confirmation is for: what was shown, the change asked for, and the switch of the hold it would undo. */
+type Confirmed = { lines: string[]; change: string; switchedAt: string | null };
+
+/** What a confirmation asked for this input has to say now. */
+async function confirmedNow(as: Actor, input: WorkspaceSettingsChange): Promise<Confirmed> {
+  const { confirm_token: _token, ...change } = input;
+  const [lines, row] = await Promise.all([wouldBeSent(as), db().from("workspaces").select("hold_switched_at").eq("id", as.workspaceId).single()]);
+  if (row.error) throw new Error("When the hold was switched could not be read.");
+  return { lines, change: createHash("sha256").update(canonical(change)).digest("base64url"), switchedAt: (row.data.hold_switched_at as string | null) ?? null };
+}
+
+/** Signs what was confirmed, for one key of one Workspace until `expires`; keyed by the Installation's secret, set apart by a label. */
+function confirmation(actor: KeyActor, what: Confirmed, expires: number): string {
   const base = secretsKey() ?? Buffer.from(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", "utf8");
   if (base.length === 0) throw new Error("No secret to sign the confirmation with.");
   const key = createHmac("sha256", base).update("ziffr-hold-end").digest();
-  return `${expires}.${createHmac("sha256", key).update(JSON.stringify([actor.workspaceId, actor.key.id, lines, expires])).digest("base64url")}`;
+  return `${expires}.${createHmac("sha256", key).update(JSON.stringify([actor.workspaceId, actor.key.id, what.lines, what.change, what.switchedAt, expires])).digest("base64url")}`;
 }
 
-/** Passes only with a token signed here for this Workspace, key and the list as it is now, not yet expired. */
-async function assertConfirmed(actor: KeyActor, as: Actor, token: unknown): Promise<void> {
-  const lines = await wouldBeSent(as);
+/** Passes only with a token signed here for this Workspace, key, change, list and switch of the hold, not yet expired. */
+async function assertConfirmed(actor: KeyActor, as: Actor, input: WorkspaceSettingsChange): Promise<void> {
+  const what = await confirmedNow(as, input);
+  const token: unknown = input.confirm_token;
   const now = Date.now();
   if (typeof token === "string") {
     const expires = Number(token.split(".")[0]);
     if (Number.isSafeInteger(expires) && expires > now && expires <= now + CONFIRM_MINUTES * 60_000) {
       const given = Buffer.from(token);
-      const right = Buffer.from(confirmation(actor, lines, expires));
+      const right = Buffer.from(confirmation(actor, what, expires));
       if (given.length === right.length && timingSafeEqual(given, right)) return;
     }
   }
-  throw new ConfirmSendingNeeded(lines, confirmation(actor, lines, now + CONFIRM_MINUTES * 60_000));
+  throw new ConfirmSendingNeeded(what.lines, confirmation(actor, what, now + CONFIRM_MINUTES * 60_000));
 }
 
 const announcement = ({ starts_at, ends_at, ...rest }: AnnouncementChange) => ({ ...rest, startsAt: starts_at, endsAt: ends_at });
@@ -187,7 +203,7 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange, confirm: (
   on("accepts_offers", setAcceptsOffers);
   if (input.domain_joining !== undefined) {
     // The domain is the creator's own verified one, as on the screen: a call can never name a domain.
-    const email = input.domain_joining ? await verifiedSignInAddress(actor.personId) : null;
+    const email = input.domain_joining ? await provenSignInAddress(actor.personId) : null;
     steps.push((as) => setJoinDomain(as, email, input.domain_joining!));
   }
   on("add_without_asking", setAddWithoutAsking);
@@ -200,20 +216,32 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange, confirm: (
   return steps;
 }
 
+/** A save failed after all settings had passed their checks: some may be saved. Never the answer to keep for a repeat. */
+export class PartlySaved extends Error {
+  constructor(cause: unknown) {
+    super("Saving failed, and some of these settings may be saved. Read the Workspace's settings before you send the change again.", { cause });
+  }
+}
+
 /** Changes the settings of the key's Workspace as its creator (scope workspace:write). The creator must be an Owner or Admin now,
  * and each setting asks for the role it asks for in the app. An assistant's sign-in changes only ASSISTANT_FIELDS, and ending
  * Hold what goes out takes two calls (ConfirmSendingNeeded). All settings are checked before the first is written, so a
- * refused call changes nothing; the Audit Log names the key. */
-export async function changeWorkspaceSettingsWithKey(actor: KeyActor, input: WorkspaceSettingsChange): Promise<void> {
+ * refused call changes nothing (PartlySaved if a save itself fails); the Audit Log names the key. */
+export async function changeWorkspaceSettingsWithKey(actor: KeyActor, input: WorkspaceSettingsChange, call: WorkspaceSettingsCall = {}): Promise<void> {
   assertScope(actor, "workspace:write");
   if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins change the Workspace's settings.");
   const creator = creatorOf(actor);
   refuseInDemo(creator);
-  await assertAssistantFields(actor, input);
+  await assertAssistantFields(actor, input, call);
   await auditedAsKey(Number(actor.key.id), async () => {
-    const steps = await stepsFor(creator, input, (as) => assertConfirmed(actor, as, input.confirm_token));
+    const steps = await stepsFor(creator, input, (as) => assertConfirmed(actor, as, input));
     if (!steps.length) throw new Refused("Send at least one setting to change.");
     for (const step of steps) await step({ ...creator, checkOnly: true });
-    for (const step of steps) await step(creator);
+    try {
+      for (const step of steps) await step(creator);
+    } catch (e) {
+      console.error("Workspace settings: a save failed after the checks", e);
+      throw new PartlySaved(e);
+    }
   });
 }
