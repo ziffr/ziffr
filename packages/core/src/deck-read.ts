@@ -126,7 +126,8 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
-  const sent = description.slides.filter((s) => role !== "viewer" || !s.hidden);
+  // A file for a recipient is drawn without hidden slides, so they neither count nor vouch for anything.
+  const sent = description.slides.filter((s) => (role !== "viewer" && opts.mailTo === undefined) || !s.hidden);
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { cells: [...listed], seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
   const seen = new Set(full.metrics.map((m) => m.id));

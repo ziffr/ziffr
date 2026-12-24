@@ -4,11 +4,12 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { actorForSecret, createAccessKey } from "./access-keys";
+import { actorForSecret, actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import type { KeyActor } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
 import { takeDeckPrintPass } from "./deck-pdf";
+import { proposeDeckMail } from "./assistant-figures";
 import { prepareDeckMail, sendDeckMail, sendDeckMailAfterYes, sendDeckMailWithKey, type DeckMailFile } from "./deck-mails";
 import { readDeck, type ReadDeck } from "./deck-read";
 import { makeMadeDeckFromSnapshot } from "./deck-write";
@@ -19,6 +20,8 @@ import { must } from "./test/offered-fixtures";
 import { createTotal } from "./total-changes";
 import { openTotal, totalOpening } from "./total-opening";
 
+// Acting after a spoken yes is switched off in the product; here it is on, to check what is read back.
+vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 const SETTINGS = { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test", ZIFFR_SECRETS_KEY: Buffer.alloc(32, 32).toString("base64") };
 const saved: Record<string, string | undefined> = {};
@@ -54,8 +57,9 @@ async function setup() {
   const deck = (await must(db().from("decks").insert({ name: "Quarter", made: true, owner_id: me.id, workspace_id: w.id, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides } }).select("id").single()))!.id as number;
   const { secret } = await createAccessKey(owner, { name: "Assistant", scopes: ["decks:read", "decks:send"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
   const key = (await actorForSecret(secret)) as KeyActor;
+  const redraw = (next: object[]) => must(db().from("decks").update({ document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: next } }).eq("id", deck));
   const open = async () => openTotal(owner, total.id, (await totalOpening(owner, total.id)).fingerprint);
-  return { w, me, full, partial, owner, rev, costs, total, deck, key, open };
+  return { w, me, full, partial, owner, rev, costs, total, deck, key, open, redraw };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 const given = (read: ReadDeck) => read.deck.description.slides.map((s) => s.id);
@@ -65,6 +69,22 @@ const seenBy = () => {
   const file: DeckMailFile = async (read) => { reads.push(read); return { filename: "Quarter.pptx", content: Buffer.from("slides") }; };
   return { reads, file };
 };
+
+/** A stub PDF service: `onPass` does with the Print Pass what the print page would. */
+async function printService(onPass: (pass: string) => Promise<void>) {
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => { body += c; });
+    req.on("end", () => void (async () => {
+      await onPass((JSON.parse(body) as { pass: string }).pass);
+      res.writeHead(200, { "content-type": "application/pdf" }); res.end("%PDF-1.4 stub");
+    })());
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  process.env.ZIFFR_PDF_RENDER_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  process.env.ZIFFR_PDF_SECRET = "p".repeat(32);
+  cleanups.push(async () => { delete process.env.ZIFFR_PDF_RENDER_URL; delete process.env.ZIFFR_PDF_SECRET; server.close(); });
+}
 
 describe("a Total in a Deck Mail", () => {
   it("is judged by what a member sees, and for anyone else by what the file shows", async () => {
@@ -107,24 +127,86 @@ describe("a Total in a Deck Mail", () => {
 
   it("stays out of the PDF: the print page is cut for the mail's address", async () => {
     const s = await setup(); const mail = outbox(); const printed: string[][] = [];
-    const server = createServer((req, res) => {
-      let body = "";
-      req.on("data", (c) => { body += c; });
-      req.on("end", () => void (async () => {
-        const { pass } = JSON.parse(body) as { pass: string };
-        const page = await takeDeckPrintPass(pass, s.deck);
-        printed.push(page ? given(page.read) : []);
-        res.writeHead(200, { "content-type": "application/pdf" }); res.end("%PDF-1.4 stub");
-      })());
+    await printService(async (pass) => {
+      const page = await takeDeckPrintPass(pass, s.deck);
+      printed.push(page ? given(page.read) : []);
     });
-    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-    process.env.ZIFFR_PDF_RENDER_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    process.env.ZIFFR_PDF_SECRET = "p".repeat(32);
-    cleanups.push(async () => { delete process.env.ZIFFR_PDF_RENDER_URL; delete process.env.ZIFFR_PDF_SECRET; server.close(); });
     const file: DeckMailFile = async (_read, _today, pdf) => ({ filename: "Quarter.pdf", content: Buffer.from(await pdf!()) });
     const m = await prepareDeckMail(s.key, { deck: s.deck, format: "pdf", email: s.partial.email });
     await sendDeckMail(s.owner, m.id, {}, file, mail.transport);
     expect(printed).toEqual([["sl_rev"]]);
+  });
+
+  it("is not vouched for by a hidden slide, which the file does not hold", async () => {
+    const s = await setup();
+    await s.redraw([slide("sl_rev", "summary", [s.rev.id]), slide("sl_total", "summary", [s.total.id]), { ...slide("sl_all", "summary", [s.total.id, s.rev.id, s.costs.id]), hidden: true }]);
+    expect(await slidesTo(s)).toEqual(["sl_rev", "sl_total", "sl_all"]);
+    const cut = await readDeck(s.owner, s.deck, { forFile: true, mailTo: outsider() });
+    expect([given(cut), cut.leftOut, cut.keptFromRecipient]).toEqual([["sl_rev"], 1, 1]);
+    expect(given(await readDeck(s.owner, s.deck, { forFile: true, mailTo: s.full.email }))).toEqual(["sl_rev", "sl_total"]);
+  });
+
+  it("is not vouched for by a slide that only names the Metrics", async () => {
+    const s = await setup();
+    await s.redraw([slide("sl_total", "summary", [s.total.id]), slide("sl_def", "definitions", [s.total.id, s.rev.id, s.costs.id]), slide("sl_q", "questions", [s.rev.id, s.costs.id])]);
+    expect(await slidesTo(s, outsider())).toEqual(["sl_def", "sl_q"]);
+  });
+
+  it("needs what it adds up in the same periods as the file shows the Total", async () => {
+    const s = await setup();
+    for (const [period, a, b] of [["2026-09-01", 100, 1], ["2026-10-01", 200, 2]] as const) {
+      await s.w.value(s.rev.id, period, a, s.me.id);
+      await s.w.value(s.costs.id, period, b, s.me.id);
+    }
+    // The list shows the two newest periods of what is added up, the chart of the Total all three.
+    await s.redraw([slide("sl_parts", "summary", [s.rev.id, s.costs.id]), slide("sl_chart", "chart", [s.total.id])]);
+    expect(await slidesTo(s, outsider())).toEqual(["sl_parts"]);
+    expect(await slidesTo(s, s.full.email)).toEqual(["sl_parts", "sl_chart"]);
+    await s.redraw([slide("sl_parts", "chart", [s.rev.id, s.costs.id]), slide("sl_chart", "chart", [s.total.id])]);
+    expect(await slidesTo(s, outsider())).toEqual(["sl_parts", "sl_chart"]);
+  });
+
+  it("takes another spelling of a member's mailbox as that member", async () => {
+    const s = await setup();
+    expect(await slidesTo(s, s.partial.email.toUpperCase().replace("@", "+BOARD@"))).toEqual(["sl_rev"]);
+  });
+
+  it("sends nothing when only the cover would be left", async () => {
+    const s = await setup();
+    await s.redraw([slide("sl_cover", "cover", []), slide("sl_total", "summary", [s.total.id]), slide("sl_about", "about", [])]);
+    expect(await slidesTo(s, s.partial.email)).toEqual([]);
+    expect(await slidesTo(s, s.full.email)).toEqual(["sl_cover", "sl_total", "sl_about"]);
+  });
+
+  it("is told before a spoken yes, or refused then", async () => {
+    const s = await setup();
+    await must(db().from("workspaces").update({ assistants_act_after_yes: true }).eq("id", s.w.id));
+    const client = `zc_${randomUUID().replace(/-/g, "").slice(0, 22)}`;
+    await must(db().from("oauth_clients").insert({ id: client, name: "Assistant", redirect_uris: ["https://assistant.example.test/cb"] }));
+    cleanups.push(async () => { await db().from("access_keys").delete().eq("workspace_id", s.w.id); await db().from("oauth_clients").delete().eq("id", client); });
+    await must(db().from("access_keys").update({ kind: "assistant", oauth_client_id: client, scopes: ["decks:read", "decks:send", "addresses:new"] }).eq("created_by", s.me.id));
+    const row = (await must(db().from("access_keys").select(KEY_ROW).eq("created_by", s.me.id).single()))!;
+    const yes = (await actorOfKey(row as never)) as KeyActor;
+    const propose = async () => proposeDeckMail(yes, { deckMail: (await prepareDeckMail(yes, { deck: s.deck, format: "powerpoint", email: outsider() })).id });
+    await s.redraw([slide("sl_rev", "summary", [s.rev.id]), slide("sl_total", "summary", [s.total.id])]);
+    expect((await propose()).readBack).toContain("1 slide with a Total this address may not see will be left out.");
+    await s.redraw([slide("sl_total", "summary", [s.total.id])]);
+    await expect(propose()).rejects.toThrow(/no slide that address can be given/);
+  });
+
+  it("makes no print page for a mail of another deck", async () => {
+    const s = await setup(); const mail = outbox(); const pages: unknown[] = [];
+    let mailId = 0, other = 0;
+    await printService(async (pass) => {
+      await must(db().from("deck_mails").update({ deck_id: other }).eq("id", mailId));
+      pages.push(await takeDeckPrintPass(pass, s.deck));
+    });
+    const m = await prepareDeckMail(s.key, { deck: s.deck, format: "pdf", email: s.full.email });
+    other = (await must(db().from("decks").insert({ name: "Other", made: true, owner_id: s.me.id, workspace_id: s.w.id, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [] } }).select("id").single()))!.id as number;
+    mailId = m.id;
+    const file: DeckMailFile = async (_read, _today, pdf) => ({ filename: "Quarter.pdf", content: Buffer.from(await pdf!()) });
+    await sendDeckMail(s.owner, m.id, {}, file, mail.transport).catch(() => {});
+    expect(pages).toEqual([null]);
   });
 
   it("is judged the same way on a Snapshot Part, by what was counted then", async () => {

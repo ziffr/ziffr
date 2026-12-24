@@ -7,6 +7,9 @@ import type { SlideDescription } from "@ziffr/pack/deck-description";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import type { KeptSlideRead } from "./deck-kept-slides";
+import type { SlideSource } from "./deck-drawing/slide-type";
+import { mayPrint, shows, type Shows } from "./deck-mail-printed";
+import { mailboxKey } from "./mail";
 import { keptRests } from "./snapshots";
 import { readParts } from "./total-parts";
 import { restsFor, type Rests } from "./total-views";
@@ -14,22 +17,47 @@ import { restsOnTotal } from "./totals";
 import type { CanvasData, Metric } from "./types";
 import { getMetrics } from "./workspace-data";
 
-/** The Workspace member who has this address, or null: an outsider, one invited who has not joined included. */
-async function memberWith(ws: string, email: string): Promise<string | null> {
-  const known = await db().from("profiles").select("id").eq("email", email.toLowerCase());
-  if (known.error) throw new Error("Who the recipient is could not be read. Try again in a moment.");
-  if (!known.data.length) return null;
-  const member = await db().from("memberships").select("user_id").eq("workspace_id", ws).in("user_id", known.data.map((k) => k.id as string)).limit(1);
-  if (member.error) throw new Error("Who the recipient is could not be read. Try again in a moment.");
-  return (member.data[0]?.user_id as string | undefined) ?? null;
+/** The Workspace members this address belongs to, as written or as its mailbox (the key Deck Mails count by): none for
+ * an outsider, one invited who has not joined included. */
+async function membersWith(ws: string, email: string): Promise<string[]> {
+  const fail = () => new Error("Who the recipient is could not be read. Try again in a moment.");
+  const key = mailboxKey(email);
+  const joined = await db().from("memberships").select("user_id").eq("workspace_id", ws);
+  if (joined.error) throw fail();
+  const ids = joined.data.map((m) => m.user_id);
+  const found: string[] = [];
+  for (let at = 0; at < ids.length; at += 100) {
+    const known = await db().from("profiles").select("id, email").in("id", ids.slice(at, at + 100));
+    if (known.error) throw fail();
+    found.push(...known.data.filter((p) => p.email && (p.email.toLowerCase() === email.toLowerCase() || mailboxKey(p.email) === key)).map((p) => p.id));
+  }
+  return found;
 }
 
-/** Whether every Total these periods rest on is open, or counted only Metrics the recipient sees. */
-function readable(rests: Rests, metricId: number, open: ReadonlySet<number>, sees: (id: number) => boolean): boolean {
-  return Object.values(rests[metricId] ?? {}).every((on) => on.length > 0 && on.every((r) => open.has(r.total) || r.parts.every(sees)));
+/** Whether every Total that counts in these periods is open, or every Metric it counts is seen for that period. */
+function readable(rests: Rests, metricId: number, periods: readonly string[], open: ReadonlySet<number>, sees: Sees): boolean {
+  return periods.every((period) => {
+    const on = rests[metricId]?.[period];
+    return !on || (on.length > 0 && on.every((r) => open.has(r.total) || r.parts.every((id) => sees(id, period))));
+  });
 }
 
-/** The slides of `slides` (already cut to what the sender sees) that the address may be given. `full` is the sender's
+/** Whether the recipient sees a Metric's value of a period; without a period, whether they see it at all. */
+type Sees = (metricId: number, period?: string) => boolean;
+
+/** What these slides surely print, together. */
+function together(printed: Shows[]): Shows {
+  const out: Shows = new Map();
+  for (const one of printed) {
+    for (const [id, periods] of one) out.set(id, new Set([...(out.get(id) ?? []), ...periods]));
+  }
+  return out;
+}
+
+/** Slides that only frame a deck: a file of nothing but these, after others were left out, holds nothing to send. */
+const FRAME: ReadonlySet<string> = new Set(["cover", "about"]);
+
+/** The slides of `slides` (already cut to what the file holds) that the address may be given. `full` is the sender's
  * data of their Metrics, `parts` the Snapshot Parts. */
 export async function slidesForRecipient(ws: string, email: string, slides: SlideDescription[], full: CanvasData, parts: ReadonlyMap<string, KeptSlideRead>): Promise<SlideDescription[]> {
   const live = new Map(full.metrics.filter(restsOnTotal).map((m) => [m.id, m]));
@@ -41,44 +69,65 @@ export async function slidesForRecipient(ws: string, email: string, slides: Slid
   };
   if (!slides.some((s) => s.metrics.some((m) => live.has(m)) || keptOf(s))) return slides;
 
-  const [all, totals, member] = await Promise.all([getMetrics(ws), readParts(ws), memberWith(ws, email)]);
-  const theirs = member ? await visibleMetricIds(ws, member, all) : null;
+  const [all, totals, members] = await Promise.all([getMetrics(ws), readParts(ws), membersWith(ws, email)]);
+  // More than one member behind one mailbox: only what each of them sees.
+  const seen = await Promise.all(members.map((id) => visibleMetricIds(ws, id, all)));
+  const theirs = seen.length ? new Set([...seen[0]!].filter((id) => seen.every((one) => one.has(id)))) : null;
   const open = new Set(all.filter((m) => m.total?.open).map((m) => m.id));
 
   // What each live number rests on, in every period the file may show. A Total without any period yet is judged by the
   // Metrics it counts from now on.
   const targets = Object.fromEntries([...live.keys()].map((id) => [id, [...(full.targets[id] ?? []), ...(full.projections[id] ?? [])]]));
   const rests = restsFor({ metrics: [...live.values()], series: full.series, targets, pending: {} } as Parameters<typeof restsFor>[0], all, totals);
-  const liveMayRead = (m: Metric, sees: (id: number) => boolean): boolean => {
-    if (Object.keys(rests[m.id] ?? {}).length) return readable(rests, m.id, open, sees);
+  /** A live number on this slide. A member is judged in every period, anyone else in those the slide may print. */
+  const liveMayRead = (s: SlideDescription, m: Metric, sees: Sees): boolean => {
+    const periods = Object.keys(rests[m.id] ?? {});
+    if (periods.length) return readable(rests, m.id, theirs ? periods : mayPrint(s as SlideSource, m, full), open, sees);
     return !m.total || open.has(m.id) || (totals[m.id] ?? []).every((p) => p.last !== null || sees(p.part));
   };
 
-  // A kept number is judged by what its Snapshot counted then.
-  const keptMayRead = new Map<string, (sees: (id: number) => boolean) => boolean>();
+  // A kept number is judged by what its Snapshot counted then, and only kept numbers of the same Snapshot vouch for it.
+  const keptMayRead = new Map<string, (sees: Sees) => boolean>();
+  const printed = new Map<string, { from: number | null; shows: Shows }>();
   for (const s of slides) {
+    const part = parts.get(s.id);
+    if (!part) {
+      printed.set(s.id, { from: null, shows: shows(s as SlideSource, full) });
+      continue;
+    }
+    if (part.deleted) continue;
+    const form = { ...s, type: part.form.type, metrics: part.form.metrics, options: part.form.options } as SlideSource;
+    printed.set(s.id, { from: part.snapshot.id, shows: shows(form, part.snapshot.data) });
     const kept = keptOf(s);
     if (!kept) continue;
-    const { part, held } = kept;
     const on = await keptRests(ws, part.snapshot.id);
-    const periodsOf = (m: Metric) => [...(part.snapshot.data.series[m.slug] ?? []), ...(part.snapshot.data.targets[m.id] ?? [])].map((p) => p.period);
-    keptMayRead.set(s.id, (sees) => held.every((m) => (!theirs || theirs.has(m.id)) && periodsOf(m).every((period) => {
+    const periodsOf = (m: Metric) => {
+      const data = new Set([...(part.snapshot.data.series[m.slug] ?? []), ...(part.snapshot.data.targets[m.id] ?? [])].map((p) => p.period));
+      return theirs ? [...data] : mayPrint(form, m, part.snapshot.data).filter((p) => data.has(p));
+    };
+    keptMayRead.set(s.id, (sees) => kept.held.every((m) => (!theirs || theirs.has(m.id)) && periodsOf(m).every((period) => {
       const rows = on?.[m.id]?.[period];
       // A Total open when it was deleted is no longer in `open`, so it is judged as closed here.
-      return Boolean(rows?.length) && rows!.every((r) => open.has(r.total) || r.parts.every(sees));
+      return Boolean(rows?.length) && rows!.every((r) => open.has(r.total) || r.parts.every((id) => sees(id, period)));
     })));
   }
 
   // For an outsider, what a slide shows depends on which other slides stay: repeated until nothing more drops out.
   let given = slides;
   for (;;) {
-    const shown = new Set(given.flatMap((s) => s.metrics));
-    const sees = (id: number) => (theirs ? theirs.has(id) : shown.has(id));
+    const of = (from: number | null) => together(given.flatMap((s) => (printed.get(s.id)?.from === from ? [printed.get(s.id)!.shows] : [])));
+    const seeing = (from: number | null): Sees => {
+      if (theirs) return (id) => theirs.has(id);
+      const shown = of(from);
+      return (id, period) => (period === undefined ? shown.has(id) : (shown.get(id)?.has(period) ?? false));
+    };
+    const liveSees = seeing(null);
     const next = given.filter((s) => s.metrics.every((id) => {
       const m = live.get(id);
-      return !m || ((!theirs || theirs.has(id)) && liveMayRead(m, sees));
-    }) && (keptMayRead.get(s.id)?.(sees) ?? true));
-    if (next.length === given.length) return next;
+      return !m || ((!theirs || theirs.has(id)) && liveMayRead(s, m, liveSees));
+    }) && (keptMayRead.get(s.id)?.(seeing(printed.get(s.id)!.from)) ?? true));
+    if (next.length === given.length) break;
     given = next;
   }
+  return given.length < slides.length && given.every((s) => FRAME.has(s.type)) ? [] : given;
 }

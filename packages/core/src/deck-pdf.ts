@@ -134,7 +134,7 @@ export async function takeDeckPrintPass(pass: unknown, deckId: unknown): Promise
   if (typeof pass !== "string" || !PASS.test(pass) || !Number.isSafeInteger(deckId) || (deckId as number) <= 0) return null;
   // Asked before the pass is taken away: which Deck Mail it is for, so the page is cut for that mail's address.
   const forMail = await db().from("deck_print_passes").select("deck_mail_id").eq("token_hash", hashOf(pass)).maybeSingle();
-  if (forMail.error) return null;
+  if (forMail.error || !forMail.data) return null;
   const { data } = await db().rpc("take_deck_print_pass", { p_hash: hashOf(pass), p_deck: deckId });
   const row = (data as { workspace_id: string; person_id: string; via_key: boolean }[] | null)?.[0];
   if (!row || row.workspace_id === DEMO_WORKSPACE_ID) return null;
@@ -143,7 +143,7 @@ export async function takeDeckPrintPass(pass: unknown, deckId: unknown): Promise
   let mailTo: string | undefined;
   const mailId = forMail.data?.deck_mail_id as number | null | undefined;
   if (mailId) {
-    const mail = await db().from("deck_mails").select("recipient_email").eq("id", mailId).eq("workspace_id", row.workspace_id).maybeSingle();
+    const mail = await db().from("deck_mails").select("recipient_email").eq("id", mailId).eq("workspace_id", row.workspace_id).eq("deck_id", deckId as number).maybeSingle();
     if (mail.error || !mail.data) return null;
     mailTo = mail.data.recipient_email as string;
   }

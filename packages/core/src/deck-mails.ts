@@ -61,6 +61,7 @@ const NOT_FOUND = "That was not found.";
 const SES_CONFIGURATION_SET = /^[A-Za-z0-9_-]{1,64}$/;
 // A look-alike letter, a zero-width or a direction character would show the person another address than the one mailed.
 const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
+const NOTHING_FOR_THEM = "This deck has no slide that address can be given: each shows a Total it may not see. Nothing was sent.";
 const GONE = "This mail was already sent or declined, or it is more than a day old. Prepare it again if you still want it.";
 
 const stopSigner = unsubscribeSigner("ziffr/deck-mail-stop/v1", /^[^\s\u0000-\u001f\u007f-\u009f\u2028\u2029]{3,254}$/u, 254 * 4);
@@ -239,8 +240,9 @@ export async function sendDeckMailWithKey(actor: KeyActor, id: number, file: Dec
 }
 
 /** The Deck Mail an assistant may ask a yes for (spec 0134, section 6): this key's own waiting mail, to any address, with every
- * check of sending asked. Changes nothing. */
-export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ deck: { id: number; name: string }; format: DeckMailFormat; recipient: string }> {
+ * check of sending asked, the recipient's included: `leftOut` slides will not be in the file, and where none would be left
+ * it is refused. Changes nothing. */
+export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ deck: { id: number; name: string }; format: DeckMailFormat; recipient: string; leftOut: number }> {
   assertKeySendsDecks(actor);
   const person = creatorOf(actor);
   await assertMaySendDecks(person);
@@ -250,9 +252,10 @@ export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ dec
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr. Download the deck and send it yourself.");
   if (await mailStopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
   await deckSender();
-  const read = await readDeck(person, row.deck_id, { forFile: true });
+  const read = await readDeck(person, row.deck_id, { forFile: true, mailTo: row.recipient_email });
+  if (read.keptFromRecipient && !read.deck.description.slides.length) throw new Refused(NOTHING_FOR_THEM);
   await assertNoCells(person.workspaceId, read);
-  return { deck: { id: read.deck.id, name: read.deck.name }, format: row.format, recipient: row.recipient_email };
+  return { deck: { id: read.deck.id, name: read.deck.name }, format: row.format, recipient: row.recipient_email, leftOut: read.keptFromRecipient ?? 0 };
 }
 
 /** Sends this key's waiting Deck Mail after a confirmed Assistant Proposal, to an address that need not be approved. Only the
@@ -378,7 +381,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   // Read for this person, now: a deck they may no longer open, or a slide with a Metric they no longer see, stays behind.
   // So does a slide with a closed Total the address may not be given.
   const read = await readDeck(person, row.deck_id, { forFile: true, mailTo: row.recipient_email });
-  if (read.keptFromRecipient && !read.deck.description.slides.length) throw new Refused("This deck has no slide that address can be given: each shows a Total it may not see. Nothing was sent.");
+  if (read.keptFromRecipient && !read.deck.description.slides.length) throw new Refused(NOTHING_FOR_THEM);
   await assertNoCells(person.workspaceId, read);
   const today = await workspaceToday(person.workspaceId);
   const { data: claimed, error } = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: afterYes ? null : accessKeyId, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });

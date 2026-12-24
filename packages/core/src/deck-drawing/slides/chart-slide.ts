@@ -46,6 +46,11 @@ function refusal(slide: SlideSource, metrics: Metric[]): string | null {
   return null;
 }
 
+/** The roles of a chart slide's Metrics, and why they make no chart where they do not. */
+export function chartRoles(slide: SlideSource, metrics: Metric[]) {
+  return { ...rolesOf(slide, metrics), why: refusal(slide, metrics) };
+}
+
 /** The chart slide. */
 export const chartSlide: SlideType<ChartContent> = {
   id: "chart",
