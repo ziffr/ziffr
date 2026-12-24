@@ -28,12 +28,20 @@ const MAX_LOOKS = CAPS.steps;
 /** Whether the question's wall time is used up: no read is started then. */
 const spent = (budget: Budget) => budget.remainingMs() <= 1_000;
 
-/** The first day of the month a question names, in the year of the latest such month; nothing where it names none. */
-function monthAsked(question: string, now = new Date()): string | undefined {
-  const i = MONTHS.findIndex((m) => m.test(question));
-  if (i < 0) return undefined;
-  const year = i > now.getUTCMonth() ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
-  return `${year}-${String(i + 1).padStart(2, "0")}-01`;
+/** A year written in a question, not part of a longer or a decimal number. */
+const YEAR = /(?<![\d.,])20\d{2}(?![.,]?\d)/;
+/** The month (0 to 11) and the year a question names, each only where it is named. */
+function datesAsked(question: string): { month?: number; year?: number } {
+  const month = MONTHS.findIndex((m) => m.test(question));
+  const year = YEAR.exec(question)?.[0];
+  return { ...(month < 0 ? {} : { month }), ...(year ? { year: Number(year) } : {}) };
+}
+
+/** The first day of the month to read. A month without a year is the latest such month; a past year without a month is its last month; else nothing (the latest). */
+function periodAsked({ month, year }: { month?: number; year?: number }, now = new Date()): string | undefined {
+  if (month === undefined) return year && year < now.getUTCFullYear() ? `${year}-12-01` : undefined;
+  const y = year ?? (month > now.getUTCMonth() ? now.getUTCFullYear() - 1 : now.getUTCFullYear());
+  return `${y}-${String(month + 1).padStart(2, "0")}-01`;
 }
 
 /** Whether a text names this item as a whole word. */
@@ -46,67 +54,110 @@ function names(said: string, name: string): boolean {
   return false;
 }
 
+type Start = { item_id: string; name: string; hierarchy: string };
 /** The items where the asker's view starts, through the same read the model has; `facts` takes their names as listed. */
-async function starts(run: RunTool, budget: Budget, facts: Facts): Promise<{ item_id: string; name: string }[]> {
+async function starts(run: RunTool, budget: Budget, facts: Facts): Promise<Start[]> {
   if (spent(budget)) return [];
   const out = await run("list_hierarchies", {}, facts, budget);
   try {
-    const r = JSON.parse(out.split("\n")[0]!) as { hierarchies?: { items: { item_id: string; name: string }[] }[] };
-    return (r.hierarchies ?? []).flatMap((h) => h.items);
+    const r = JSON.parse(out.split("\n")[0]!) as { hierarchies?: { name: string; items: { item_id: string; name: string }[] }[] };
+    return (r.hierarchies ?? []).flatMap((h) => h.items.map((i) => ({ ...i, hierarchy: h.name })));
   } catch { return []; }
 }
 
-/** The items the asker may see, by id, looked up level by level from where their view starts; stops at the most looks or when time is up. */
-async function visibleItems(run: RunTool, budget: Budget): Promise<Map<string, string>> {
+/** An item the asker may see, with where it stands: its Hierarchy and, where walked to, the item above it. */
+type Seen = { name: string; hierarchy: string; above?: string };
+
+/** The items the asker may see, by id, looked up level by level from where their view starts; stops at the most looks or when time is up (`cut`). */
+async function visibleItems(run: RunTool, budget: Budget): Promise<{ items: Map<string, Seen>; cut: boolean }> {
   const top = await starts(run, budget, newFacts());
   const queue = top.map((i) => i.item_id);
-  const seen = new Map(top.map((i) => [i.item_id, i.name]));
+  const items = new Map<string, Seen>(top.map((i) => [i.item_id, { name: i.name, hierarchy: i.hierarchy }]));
   for (let looked = 0; queue.length && looked < MAX_LOOKS && !spent(budget); looked++) {
     const scratch = newFacts();
-    await run("get_hierarchy_item", { item_id: queue.shift()! }, scratch, budget);
+    const id = queue.shift()!;
+    const at = items.get(id)!;
+    await run("get_hierarchy_item", { item_id: id }, scratch, budget);
     for (const row of scratch.reads[0]?.rows.slice(1) ?? []) {
-      if (seen.has(row.itemId)) continue;
-      seen.set(row.itemId, row.name);
+      if (items.has(row.itemId)) continue;
+      items.set(row.itemId, { name: row.name, hierarchy: at.hierarchy, above: at.name });
       if (row.hasBelow) queue.push(row.itemId);
     }
   }
-  return seen;
+  return { items, cut: queue.length > 0 };
 }
 
-/** The visible item a text names; the longest name wins. */
-const itemNamed = (items: Map<string, string>, said: string): string | null =>
-  [...items].filter(([, n]) => names(said, n)).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
+const lower = (s: string): string => s.toLocaleLowerCase("de");
 
-/** Where the model read no item and no Metric: reads, into `facts`, the item the question names, or for "there" the one an earlier question named. True where Ziffr read it. */
-export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, question: string, earlier: readonly DialogTurn[]): Promise<boolean> {
+/** The visible items a text names: the longest name wins, and every item of that name is given; a Hierarchy named in the text narrows them. */
+function itemsNamed(items: Map<string, Seen>, said: string): [string, Seen][] {
+  const hits = [...items].filter(([, i]) => names(said, i.name)).sort((a, b) => b[1].name.length - a[1].name.length);
+  const best = hits.filter(([, i]) => lower(i.name) === lower(hits[0]![1].name));
+  const inNamed = best.filter(([, i]) => lower(i.hierarchy) !== lower(i.name) && names(said, i.hierarchy));
+  return inNamed.length ? inNamed : best;
+}
+
+/** Asks which of several items of one name is meant, naming only what the asker's own reads gave. */
+function whichOne(several: [string, Seen][], lang: Lang): string {
+  const de = lang === "de";
+  const each = several.slice(0, 5).map(([, i]) => `${i.name} in ${i.hierarchy}${i.above ? `${de ? " unter " : " below "}${i.above}` : ""}`).join("; ");
+  return de
+    ? `Es gibt mehr als einen Eintrag mit diesem Namen. Welchen meinen Sie: ${each}? Nennen Sie in Ihrer Frage die Hierarchie dazu.`
+    : `More than one item has that name. Which do you mean: ${each}? Name the Hierarchy in your question.`;
+}
+
+/** Where the model read no item and no Metric: reads, into `facts`, the item the question names, or for "there" the one an earlier question named. True where Ziffr read it; words to send where the name fits several items. */
+export async function readForAsker(run: RunTool, facts: Facts, budget: Budget, question: string, earlier: readonly DialogTurn[], lang: Lang = "en"): Promise<boolean | string> {
   if (facts.hierarchy || facts.takeaways.size || [...facts.metrics.values()].some((m) => m.fetched) || !ASKS.value.test(question)) return false;
-  const items = await visibleItems(run, budget);
-  let id = itemNamed(items, question);
-  let month = monthAsked(question);
-  if (!id && ASKS.followUp.test(question)) {
+  const { items, cut } = await visibleItems(run, budget);
+  let found = itemsNamed(items, question);
+  const asked = datesAsked(question);
+  if (!found.length && ASKS.followUp.test(question)) {
     for (const t of [...earlier].reverse()) {
-      id = itemNamed(items, t.question);
-      if (id) { month ??= monthAsked(t.question); break; }
+      found = itemsNamed(items, t.question);
+      if (!found.length) continue;
+      const then = datesAsked(t.question);
+      asked.month ??= then.month;
+      asked.year ??= then.year;
+      break;
     }
   }
-  if (!id || spent(budget)) return false;
-  await run("get_hierarchy_item", { item_id: id, ...(month ? { period: month } : {}) }, facts, budget);
+  if (!found.length || spent(budget)) return false;
+  // Not remembered: the words name items that were only listed, which could not be checked again once access changes.
+  if (found.length > 1) { facts.unknown = true; return whichOne(found, lang); }
+  const [id, item] = found[0]!;
+  const period = periodAsked(asked);
+  await run("get_hierarchy_item", { item_id: id, ...(period ? { period } : {}) }, facts, budget);
+  // Where not every item was looked at, another Hierarchy may hold the same name: say which one this is.
+  if (cut && new Set([...items.values()].map((i) => i.hierarchy)).size > 1) facts.from = item.hierarchy;
   return facts.reads.length > 0;
 }
 
-/** What the model pointed at: `lost` where it pointed at something that is not there, `unread` where that was a figure of an ordinary Metric (really missing). */
-type Picks = { refs: string[]; lines: string[]; lost: boolean; unread: boolean; change: boolean };
-const noPicks = (): Picks => ({ refs: [], lines: [], lost: false, unread: false, change: false });
+/** What the model pointed at: `unread` where a pick of a visible Metric cannot be shown or picks were cut, `unseen` where it named a Metric the asker was not given. */
+type Picks = { refs: string[]; lines: string[]; unread: boolean; unseen: boolean; change: boolean };
+const noPicks = (): Picks => ({ refs: [], lines: [], unread: false, unseen: false, change: false });
 type Said = { give?: unknown; text: string };
 type Pointed = { type?: unknown; ref?: unknown; metric?: unknown; period?: unknown };
-const MARKERS = /\{\{\s*(takeaway|figure|change|target)\s*:\s*([^}:]*?)\s*(?::\s*([^}]*?)\s*)?\}\}/g;
+// One class that cannot overlap the braces, and a bound: the text is the model's, so the match must not backtrack.
+const MARKER = /\{\{([^{}]{1,200})\}\}/g;
+/** The most of the model's text that is searched for markers, and the most picks of a `give_answer` that are taken. */
+const TEXT_MAX = 6_000;
+const PICKS_MAX = 30;
+const KINDS = new Set(["takeaway", "figure", "change", "target"]);
+
+/** The markers `{{kind:ref:period}}` written in a text. */
+const markers = (text: string): Pointed[] => [...text.slice(0, TEXT_MAX).matchAll(MARKER)].flatMap((m) => {
+  const [type = "", ref, ...period] = m[1]!.split(":").map((p) => p.trim());
+  return KINDS.has(type) && ref !== undefined ? [{ type, ref, metric: ref, ...(period.length ? { period: period.join(":") } : {}) }] : [];
+});
 
 async function picked(facts: Facts, w: Writer, lang: Lang, said: Said): Promise<Picks> {
   const out = noPicks();
   const given = (said.give as { items?: unknown } | undefined)?.items;
   const wanted: Pointed[] = said.give === undefined
-    ? [...said.text.matchAll(MARKERS)].map((m) => ({ type: m[1], ref: m[2], metric: m[2], period: m[3] }))
-    : Array.isArray(given) ? given.slice(0, 30).map((x) => (x && typeof x === "object" ? x : {}) as Pointed) : [{}];
+    ? markers(said.text)
+    : Array.isArray(given) ? given.slice(0, PICKS_MAX).map((x) => (x && typeof x === "object" ? x : {}) as Pointed) : [];
+  if (said.give === undefined ? said.text.length > TEXT_MAX && said.text.indexOf("{{", TEXT_MAX - 200) >= 0 : Array.isArray(given) && given.length > PICKS_MAX) out.unread = true;
   for (const it of wanted) {
     if (it.type === "change") { out.change = true; continue; }
     if (it.type === "takeaway" && typeof it.ref === "string" && facts.takeaways.get(it.ref)?.text) { out.refs.push(it.ref); continue; }
@@ -122,13 +173,16 @@ async function picked(facts: Facts, w: Writer, lang: Lang, said: Said): Promise<
       } else if (f?.fetched) {
         const line = await figureLine(w, facts, it.metric, day, lang);
         if (line) { out.lines.push(line); continue; }
-        out.unread = true;
       }
+      // A Metric the asker was given but that cannot be shown is missing from the answer; one they were not given is not told apart from a made-up one.
+      if (f) out.unread = true; else out.unseen = true;
     }
-    out.lost = true;
   }
   return out;
 }
+
+/** Said where something asked for is not among what the asker was given: the same whether it exists or not. */
+const unseenLine = (lang: Lang): string => (lang === "de" ? "Etwas davon ist nicht in den Zahlen, die Sie sehen dürfen." : "Something asked for is not in the numbers you may see.");
 
 /** The answer about the items read in this question, one line each; null where none was read. `said` is what the model sent, or null where it read nothing itself. */
 export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, question: string, said: Said | null): Promise<string | null> {
@@ -136,7 +190,7 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
   if (!facts.hierarchy || !reads.length) return null;
   const p = said ? await picked(facts, w, lang, said) : noPicks();
   const asks = { missing: ASKS.missing.test(question), change: ASKS.change.test(question) || p.change, highest: ASKS.highest.test(question) };
-  const chosen = new Set(p.lost ? [] : p.refs);
+  const chosen = new Set(p.refs);
   const items = new Set<string>();
   const notShown = new Set<string>();
   const extra = new Set<string>();
@@ -150,17 +204,22 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
   }
   for (const ref of chosen) if (!rowRefs.has(ref)) extra.add(ref);
 
-  const nothing = !items.size && !extra.size && !p.lines.length;
+  // Where no Hierarchy line was picked, other lines do not stand in for the items read.
+  const own = new Set(reads.flatMap((r) => [...r.changes, ...r.missing, r.highest, r.notShown]));
+  const ownPicked = () => [...extra].some((ref) => own.has(ref));
+  const nothing = !items.size && !ownPicked();
   if (nothing) {
     // Nothing usable was picked: what the question asks for, else every item read.
     if (asks.missing) for (const r of reads) for (const ref of r.missing) extra.add(ref);
     if (asks.change) for (const r of reads) for (const ref of r.changes.slice(0, 1)) extra.add(ref);
-    if (!extra.size) for (const r of reads) whole(r);
+    if (!ownPicked()) for (const r of reads) whole(r);
   }
   // What the question asks for and the pick left out, about the reads the answer is from.
   const used = reads.filter((r) => r.rows.some((x) => items.has(x.itemId) && (nothing || chosen.has(x.ref) || x !== r.rows[0])) || [...r.changes, ...r.missing].some((ref) => extra.has(ref)));
   for (const r of used) {
     if (asks.highest && r.highest) extra.add(r.highest);
+    // No highest to tell: say that not every item is shown.
+    else if (asks.highest && r.notShown) extra.add(r.notShown);
     if (asks.missing && !r.missing.some((ref) => extra.has(ref))) for (const ref of r.missing) extra.add(ref);
     if (asks.change && r.changes[0] && !r.changes.some((ref) => extra.has(ref))) extra.add(r.changes[0]);
   }
@@ -196,8 +255,11 @@ export async function hierarchyAnswer(facts: Facts, w: Writer, lang: Lang, quest
   for (const ref of extra) put(ref, 0);
   lines.push(...under.map((u) => u.line));
   lines.push(...p.lines.filter((l) => !shown.has(l)));
-  if (p.unread) lines.push(uncheckedLine(lang));
-  return lines.length ? lines.join("\n") : null;
+  if (!lines.length) return null;
+  if (p.unseen || facts.unseen) lines.push(unseenLine(lang));
+  if (p.unread || facts.failed) lines.push(uncheckedLine(lang));
+  if (facts.from) lines.unshift(`${lang === "de" ? "Hierarchie" : "Hierarchy"}: ${facts.from}`);
+  return lines.join("\n");
 }
 
 /** For a question about a number that the model answered without reading anything it could show: Ziffr's own words, naming only where the asker's view starts. Null where the asker has no Hierarchy, the question asks for no number, or the model's reply offers a Metric it was shown. */

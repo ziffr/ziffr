@@ -202,7 +202,8 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     // The model is done. About a Hierarchy, Ziffr writes the answer from the rows read, so it does not depend on how the model
     // wrote (spec 0131). Where the model read no item, Ziffr reads the one the question (or an earlier one) names, as the asker.
     if (!proposed && (give || !uses.length)) {
-      const own = await readForAsker(run, facts, budget, question, earlier);
+      const own = await readForAsker(run, facts, budget, question, earlier, lang);
+      if (typeof own === "string") { text = own; break; }
       const sent = { give: give?.input, text: turn.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n") };
       const written = await hierarchyAnswer(facts, writer, lang, question, own ? null : sent);
       if (written) { text = written; break; }

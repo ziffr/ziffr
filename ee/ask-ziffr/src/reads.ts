@@ -32,6 +32,8 @@ const MAX_MISSING = 15;
 /** Said with a "not found", to a person who has a Hierarchy: the question may be about one of its items. */
 const HIERARCHY_HINT = "If the question is about a region, team, country or another such item, use list_hierarchies, then get_hierarchy_item.";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** The actor the reads run as: the asker, holding the scope to read and no other, so a function that changes data refuses it. */
 const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
 
@@ -44,6 +46,9 @@ export function toolsAs(actor: Actor): RunTool {
       return giveResult(facts, name, await run(ka, name, input ?? {}, facts, budget));
     } catch (e) {
       if (e instanceof OutOfTime) throw e;
+      // Visibility: hidden and made-up ids are marked alike. Text that is no id at all can name no item, so it is only the model's slip.
+      if (name === "get_hierarchy_item" && e instanceof Forbidden) facts.unseen ||= UUID.test(String(input?.item_id ?? ""));
+      else if (!(e instanceof Refused || e instanceof Forbidden)) facts.failed = true;
       // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
       if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, name === "get_metric" ? { ...NOT_FOUND, ...(await hint(ka)) } : NOT_FOUND);
       if (e instanceof Refused || e instanceof Forbidden) return giveResult(facts, name, { refused: text(e.message, 300) });

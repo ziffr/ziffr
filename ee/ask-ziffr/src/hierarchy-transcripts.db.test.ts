@@ -187,6 +187,16 @@ describe("the lead's run, who may see Nordics only", () => {
   });
 });
 
+describe("an item the asker was not given", () => {
+  it("is marked the same whether it is hidden or made up, and a slip that is no id is not", async () => {
+    for (const [id, unseen] of [[items.get("Central Europe")!, true], ["00000000-0000-4000-8000-000000000000", true], ["northwind-group", false]] as const) {
+      const facts = newFacts();
+      await realDeps.tools(lead)("get_hierarchy_item", { item_id: id, period: NOV }, facts);
+      expect([!!facts.unseen, !!facts.failed]).toEqual([unseen, false]);
+    }
+  });
+});
+
 describe("the time of a question", () => {
   it("stops a Hierarchy read between its reads", async () => {
     let asked = 0;
