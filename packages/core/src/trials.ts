@@ -145,7 +145,7 @@ export type NewWorkspaceOffer = { refused: boolean; words: string | null };
 
 /** The offer for the signed-in person, by the rule the database applies when the Workspace is made, which checks again.
  * It reads that person's own place only, and answers words alone: nothing of any Workspace, and no count of others'. */
-export async function newWorkspaceOffer(personId: string): Promise<NewWorkspaceOffer> {
+export async function newWorkspaceOffer(personId: string, organisationId?: string): Promise<NewWorkspaceOffer> {
   const nothing: NewWorkspaceOffer = { refused: false, words: null };
   let settings: { days: number; max: number } | null;
   try {
@@ -156,7 +156,8 @@ export async function newWorkspaceOffer(personId: string): Promise<NewWorkspaceO
   }
   if (!settings) return nothing;
   // Where the new Workspace could go to a paid Organisation there is no trial to announce or refuse (#2133).
-  const candidates = [await organisationOfNewWorkspace(personId), ...(await organisationsAdministeredBy({ personId })).map((o) => o.id)];
+  // Where the Organisation is chosen already (the caller checked it is the person's), only that one counts.
+  const candidates = organisationId ? [organisationId] : [await organisationOfNewWorkspace(personId), ...(await organisationsAdministeredBy({ personId })).map((o) => o.id)];
   for (const id of new Set(candidates)) if (id && (await organisationHasPaidPlan(id))) return nothing;
   const full = await startFull(candidates[0]);
   if (full !== null) return { refused: true, words: startRefusal(full) };

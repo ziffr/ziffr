@@ -31,9 +31,9 @@ export async function disconnectAssistantEverywhere(connectionId: string) {
 }
 
 /** Changes what an assistant may do in one workspace of the person's own. */
-export async function setAssistantScopes(keyId: number, scopes: string[]) {
+export async function setAssistantScopes(keyId: number, scopes: string[], newScopes?: string[]) {
   return attempt(async () => {
-    await setConnectionWorkspaceScopes(await currentActor(), Number(keyId), names(scopes));
+    await setConnectionWorkspaceScopes(await currentActor(), Number(keyId), names(scopes), newScopes === undefined ? undefined : names(newScopes));
     refresh();
   });
 }
@@ -56,10 +56,10 @@ export async function makeAssistantDefault(connectionId: string, workspaceId: st
 
 /** Adds one of the person's workspaces to an assistant: `to` is its connection, or the key of one made before
  * connections had several workspaces, which the core wraps in one first. */
-export async function addAssistantWorkspace(to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: string[]) {
+export async function addAssistantWorkspace(to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: string[], newScopes?: string[]) {
   return attempt(async () => {
     const target = "connectionId" in to ? { connectionId: String(to.connectionId) } : { keyId: Number(to.keyId) };
-    await addWorkspaceToConnection(await currentActor(), target, String(workspaceId), names(scopes));
+    await addWorkspaceToConnection(await currentActor(), target, String(workspaceId), names(scopes), newScopes === undefined ? undefined : names(newScopes));
     refresh();
   });
 }
@@ -69,7 +69,7 @@ export async function undoAssistantChange(id: string) {
   return attempt(async () => {
     const done = await undoAssistantAction(await currentActor(), String(id));
     refresh();
-    return { outcome: done.outcome, words: done.words };
+    return { outcome: done.outcome, words: done.words, kept: done.kept };
   });
 }
 

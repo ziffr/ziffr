@@ -77,7 +77,7 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
 }
 
 /** What became of one action that was stopped or undone. "stays": someone came in through it and is still in (`who`). */
-export type Undone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string; who?: string };
+export type Undone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string; who?: string; kept?: boolean };
 
 const PENDING = "It is being done right now, so it is not undone yet. Ziffr takes it back as soon as it has run; check again in a moment.";
 
@@ -126,7 +126,7 @@ async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promi
   if (claimError) throw new Error("It could not be undone. Try again.");
   if (!claimed?.length) return nothing;
   try {
-    const back = await handler.undo({ personId: r.person_id, workspaceId: r.workspace_id }, await unseal(at(r), "args", r.args), (await envelope(r))?.a ?? r.made);
+    const back = await handler.undo({ personId: r.person_id, workspaceId: r.workspace_id, connectionId: r.connection_id }, await unseal(at(r), "args", r.args), (await envelope(r))?.a ?? r.made);
     if (back.stays) {
       // Not undone, so it does not read as undone.
       const { error: e } = await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
@@ -134,7 +134,7 @@ async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promi
       return { outcome: "stays", words: back.words, who: back.stays };
     }
     await log("assistant_proposal.undone");
-    return { outcome: "undone", words: back.words };
+    return { outcome: "undone", words: back.words, kept: back.kept };
   } catch (e) {
     await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
     throw e;
@@ -186,8 +186,10 @@ export async function undoAssistantAction(actor: Actor, rowId: unknown, handlers
   return undoRow(row, handlers, row.access_key_id);
 }
 
-/** What "This was not me" did: `stillIn` names who came in through it and stays, `failed` what could not be taken back. */
-export type NotMe = { stopped: number; undone: number; pending: number; stays: number; failed: number; stillIn: string[] };
+/** What "This was not me" did: `stillIn` names who came in through it and stays, `kept` says what else stays, `failed` what could not be taken back. */
+export type NotMe = { stopped: number; undone: number; pending: number; stays: number; failed: number; stillIn: string[]; kept: string[] };
+
+const WORKSPACE_BEING_MADE = "A Workspace being created right now stays. This assistant loses its access to it as soon as it is made. To delete it, switch to it, then open Settings, then Workspace.";
 
 /** "This was not me": stops everything held from that connection, undoes what can be undone of its last 24 hours, ends its open
  * proposal and takes the permissions for acting after a yes from it. */
@@ -213,12 +215,13 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   if (dropped.error) console.error("Assistant Proposals: what waited for a confirmation could not be declined.");
   const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "open");
   // Those being run right now, also before they were counted as confirmed.
-  const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id");
+  const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id, kind");
   const { data: rows, error: readError } = await db().from("assistant_proposals").select("*").eq("person_id", actor.personId).in("access_key_id", ids)
     .gt("confirmed_at", new Date(Date.now() - UNDO_FOR).toISOString()).in("state", ["held", "confirmed", "done", "failed"]);
   if (expired.error || running.error || readError) throw new Error("Not everything could be taken back. Try again.");
   const waiting = new Set((running.data ?? []).map((r) => r.id as string));
-  const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [] };
+  const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [], kept: [] };
+  if ((running.data ?? []).some((r) => r.kind === "workspace")) counts.kept.push(WORKSPACE_BEING_MADE);
   for (const r of (rows ?? []) as Row[]) {
     if (waiting.has(r.id)) continue;
     // One that cannot be taken back does not keep the others from being taken back.
@@ -226,6 +229,7 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
       const out = await undoRow(r, handlers, r.access_key_id);
       if (out.outcome !== "nothing") counts[out.outcome]++;
       if (out.who) counts.stillIn.push(out.who);
+      if (out.kept) counts.kept.push(out.words);
     } catch {
       counts.failed++;
       console.error("Assistant Proposals: one could not be taken back.");

@@ -3,20 +3,21 @@
 // the person ticked beforehand; limits are counted in the database, in the same transaction that makes the Workspace.
 import { assertMayActAfterYes } from "./after-a-yes";
 import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
-import { NEW_WORKSPACE_SCOPES, assertScope, ASSISTANT_SCOPES, Forbidden, Refused, SCOPE_LABEL, type Actor, type KeyActor, type Scope } from "./actor";
-import { checkKeyRequest } from "./access-keys";
+import { assertScope, ASSISTANT_SCOPES, creatorOf, Forbidden, Refused, SCOPE_LABEL, type Actor, type KeyActor, type Scope } from "./actor";
+import { checkKeyRequest, revokeAccessKey } from "./access-keys";
 import { keyParts } from "./assistant-connections";
 import { assistantLimits, proposeChange, refuse, type AssistantProposal, type AssistantProposalHandler } from "./assistant-proposals";
 import { quoted } from "./assistant-invitation";
 import { audit } from "./audit-log";
 import { db } from "./db";
-import { linkTo } from "./deliveries";
 import { setYearStart } from "./fiscal-year";
+import type { MailTransport } from "./mail";
+import { sendProgramWorkspaceNotice } from "./assistant-notices";
 import { unlinked } from "./mail-links";
 import { newWorkspacePlacement, NOT_YOUR_ORGANISATION } from "./new-workspace-placement";
 import { createWorkspace } from "./page-data";
 import { sendingLimit } from "./sending-limit";
-import { newWorkspaceOffer } from "./trials";
+import { newWorkspaceOffer, TrialRefused } from "./trials";
 import { workspaceAllowanceRefusal } from "./workspace-allowance";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { checkProfile } from "./workspace-profile";
@@ -60,9 +61,10 @@ async function keyOf(actor: KeyActor): Promise<Key> {
 async function scopesFor(personId: string, connectionId: string): Promise<Scope[]> {
   const { data, error } = await db().from("assistant_connections").select("new_workspace_scopes").eq("id", connectionId).eq("person_id", personId).is("revoked_at", null).maybeSingle();
   if (error || !data) throw new Forbidden("This connection no longer works.");
-  const ticked = ((data.new_workspace_scopes as string[] | null) ?? NEW_WORKSPACE_SCOPES) as Scope[];
-  const scopes = ticked.filter((s) => ASSISTANT_SCOPES.includes(s));
-  return checkKeyRequest({ personId, workspaceId: "", role: "owner" }, scopes.length ? scopes : NEW_WORKSPACE_SCOPES, new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), { assistant: true }).scopes;
+  // Never a default the person did not see: nothing stored, or nothing of it still offered, is refused.
+  const scopes = ((data.new_workspace_scopes as Scope[] | null) ?? []).filter((s) => ASSISTANT_SCOPES.includes(s) && s !== "workspaces:create");
+  if (!scopes.length) throw refuse("failed", "The person has not chosen what this assistant may do in Workspaces it creates. They choose it in Ziffr: Settings, Connected assistants, New workspaces.");
+  return checkKeyRequest({ personId, workspaceId: "", role: "owner" }, scopes, new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), { assistant: true }).scopes;
 }
 
 /** What is read back and compared again at the yes. */
@@ -91,7 +93,7 @@ async function checked(actor: KeyActor, input: unknown): Promise<{ key: Key; fac
   if (args.organisation && found.length !== 1) throw refuse("invalid", choices.length ? `${NOT_YOUR_ORGANISATION} The choices: ${choices.map((o) => `${quoted(o.name)} (${o.id})`).join(", ")}.` : NOT_YOUR_ORGANISATION);
   if (!args.organisation && placement.kind === "pick") throw refuse("invalid", `Ask the person which Organisation it joins: ${choices.map((o) => `${quoted(o.name)} (${o.id})`).join(", ")}.`);
   const organisation = found[0] ?? (placement.kind === "one" ? placement.organisation : null);
-  const offer = await newWorkspaceOffer(actor.personId);
+  const offer = await newWorkspaceOffer(actor.personId, organisation?.id);
   if (offer.refused) throw refuse("limit", offer.words ?? "You cannot create a Workspace now.");
   return {
     key,
@@ -123,6 +125,8 @@ async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorks
   const monthly = await sendingLimit("assistantWorkspacesPerMonth");
   const parts = key.connectionId ? keyParts() : null;
   let keyId: number | null = null;
+  // A trial refused by the database (someone was quicker) is a limit like the others, not a fault.
+  const trialAsLimit = (e: unknown): never => { throw e instanceof TrialRefused ? refuse("limit", e.message) : e; };
   const workspaceId = await createWorkspace(actor.personId, f.name, f.organisationId ?? undefined, async (w) => {
     const { data, error } = await db().rpc("assistant_workspace_make", {
       p_person: actor.personId, p_name: w.name, p_org: w.org, p_trial_days: w.trial?.days ?? null, p_trial_max: w.trial?.max ?? null, p_allowance: w.allowance,
@@ -134,8 +138,10 @@ async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorks
     if (r.answer === "monthly") throw refuse("limit", `That is as many Workspaces as 30 days allow (${monthly}). Create it in Ziffr.`);
     if (r.answer === "ten") throw refuse("limit", `This connection reaches ${PER_CONNECTION} Workspaces already, the most it can.`);
     keyId = r.key_id ?? null;
+    // Written down as soon as it exists, so it can be taken back even if what follows fails.
+    if (r.answer === "ok") await made?.({ workspaceId: r.workspace_id!, name: w.name, reached: keyId !== null, note: "" }).catch(() => console.error("Assistant Proposals: what was made could not be written down."));
     return { data: r.answer === "ok" ? `ok:${r.workspace_id}` : r.answer, error: null };
-  });
+  }).catch(trialAsLimit);
   await made?.({ workspaceId, name: f.name, reached: keyId !== null, note: "" });
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   let saved = true;
@@ -156,8 +162,19 @@ async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorks
   return { workspaceId, name: f.name, reached: Boolean(keyId), note: `${reach}${saved ? "" : " Some of its settings could not be saved: check them in the Workspace's settings."}` };
 }
 
-/** `propose_workspace` and its confirm. An assistant never deletes a Workspace, so there is nothing to undo: the notice says where
- * its Owner does. */
+const DELETE_IT = "To delete it, switch to it, then open Settings, then Workspace.";
+
+/** Takes this connection's key in the Workspace it made away again. Only narrows access: the Workspace stays. */
+async function takeKeyBack(by: { personId: string; connectionId?: string | null }, made: NewWorkspaceMade): Promise<number> {
+  if (!by.connectionId) return 0;
+  const { data, error } = await db().from("access_keys").select("id").eq("connection_id", by.connectionId).eq("workspace_id", made.workspaceId).eq("created_by", by.personId).is("revoked_at", null);
+  if (error) throw new Error("The connection could not be read. Try again.");
+  for (const k of data ?? []) await revokeAccessKey({ personId: by.personId, workspaceId: made.workspaceId, role: "owner" }, k.id as number);
+  return data?.length ?? 0;
+}
+
+/** `propose_workspace` and its confirm. An assistant never deletes a Workspace: undoing takes its own access to the new one away,
+ * and the words say where its Owner deletes it. */
 export const workspaceHandler: AssistantProposalHandler<NewWorkspaceArgs, NewWorkspaceMade> = {
   kind: "workspace",
   newWorkspace: true,
@@ -173,7 +190,13 @@ export const workspaceHandler: AssistantProposalHandler<NewWorkspaceArgs, NewWor
   /** One Workspace of the day's limit. */
   uses: () => ({ workspaces: 1 }),
   /** What the person is told by email. */
-  notice: (args) => ({ what: `created the Workspace ${quoted(args.name)}. If you did not want it, you delete it in that Workspace's settings: ${linkTo("/settings/workspace")}` }),
+  // No link: Settings opens whichever Workspace the browser last had, so the words say to switch first.
+  notice: (args) => ({ what: `created the Workspace ${quoted(args.name)}. If you did not want it, you delete it yourself: switch to the Workspace ${quoted(args.name)}, then open Settings, then Workspace.` }),
+  /** The Workspace stays; this assistant's key in it goes. */
+  async undo(by, args, made) {
+    const gone = await takeKeyBack(by, made);
+    return { kept: true, words: `${gone ? "This assistant no longer reaches the Workspace" : "Nothing of this assistant reaches the Workspace"} ${quoted(args.name)}. The Workspace stays. ${DELETE_IT}` };
+  },
   /** Makes the Workspace after the yes. */
   async run(actor, args, made) {
     const wire = { ...args, weekStart: args.weekStart === 0 ? "sunday" : "monday" };
@@ -192,11 +215,15 @@ export async function proposeWorkspace(actor: KeyActor, input: unknown): Promise
 
 /** A program makes a Workspace at once (POST /api/v1/workspaces): no spoken yes, so never for an assistant's connection, which
  * proposes and confirms instead. The same rules and limits apply; the key does not reach the new Workspace. */
-export async function createWorkspaceByProgram(actor: KeyActor, input: unknown): Promise<NewWorkspaceMade> {
+export async function createWorkspaceByProgram(actor: KeyActor, input: unknown, transport?: MailTransport): Promise<NewWorkspaceMade> {
   if (!AFTER_A_YES_OFFERED) throw new Forbidden("Creating a Workspace by key is not offered yet. Create it in Ziffr.");
   assertScope(actor, "workspaces:create");
   const key = await keyOf(actor);
   if (key.kind === "assistant") throw new Refused("An assistant asks first: use propose_workspace, then confirm_proposal.");
   const { facts } = await checked(actor, input);
-  return make(actor, key, facts);
+  const done = await make(actor, key, facts);
+  // In the key's own Workspace too, naming the key only: its Admins need not learn the new Workspace.
+  await audit(creatorOf(actor), { kind: "assistant.workspace_created", object: { type: "access_key", id: key.id, name: key.name }, accessKeyId: key.id });
+  await sendProgramWorkspaceNotice(actor.personId, actor.workspaceId, key.name, quoted(done.name), transport).catch(() => console.error("A notice about a new Workspace could not be sent."));
+  return done;
 }

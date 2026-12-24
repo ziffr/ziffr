@@ -207,6 +207,12 @@ function checkNewWorkspaceScopes(personId: string, scopes: unknown): Scope[] {
   return kept;
 }
 
+/** Stores the ticks shown with "Create Workspaces" (checked by the caller). */
+async function saveNewWorkspaceScopes(personId: string, connectionId: string, scopes: Scope[]): Promise<void> {
+  const { error } = await db().from("assistant_connections").update({ new_workspace_scopes: scopes }).eq("id", connectionId).eq("person_id", personId);
+  if (error) throw new Error("That could not be saved. Try again.");
+}
+
 /** The person approves the connection on the consent screen: an Assistant Connection with one Access Key of the kind
  * `assistant` per ticked Workspace, each with scopes and an end date no wider than a key they could make there, and a
  * code for the assistant. The request is checked again from its parameters, never taken from the page; each Workspace
@@ -442,7 +448,7 @@ export async function listMyConnections(actor: Actor): Promise<MyConnection[]> {
 export type AssistantRow = { keyId: number; workspaceId: string; workspaceName: string; scopes: string[]; lastUsedAt: string | null; isDefault: boolean; ended: string | null };
 /** An assistant as the person manages it: `connectionId` is null for one made before connections had several Workspaces
  * (a single key, which "Add a Workspace" wraps in a connection). Only the person's own keys, never another Workspace's. */
-export type AssistantCard = { connectionId: string | null; name: string; createdAt: string; lastUsedAt: string | null; expiresOn: string; rows: AssistantRow[]; newWorkspaceScopes: string[] | null };
+export type AssistantCard = { connectionId: string | null; name: string; createdAt: string; lastUsedAt: string | null; expiresOn: string; rows: AssistantRow[]; newWorkspaceScopes: string[] | null; /** The ticks for new Workspaces as stored, or the ones offered first: what a sheet shows before it saves them. */ newWorkspaceTicks: string[] };
 
 /** The person's assistants, one card each with one row per Workspace they still belong to (never the demo), live keys
  * only. A row that cannot work says why in words. Only their own: nothing here comes from another person's keys. */
@@ -464,7 +470,7 @@ export async function listMyAssistantCards(actor: Actor): Promise<AssistantCard[
     if (k.connection_id && !defaults.has(k.connection_id)) continue;
     const w = mine.get(k.workspace_id)!;
     const id = k.connection_id ?? `key:${k.id}`;
-    const card: AssistantCard = cards.get(id) ?? { connectionId: k.connection_id ?? null, name: k.name, createdAt: k.created_at, lastUsedAt: null, expiresOn: k.expires_on, rows: [], newWorkspaceScopes: null };
+    const card: AssistantCard = cards.get(id) ?? { connectionId: k.connection_id ?? null, name: k.name, createdAt: k.created_at, lastUsedAt: null, expiresOn: k.expires_on, rows: [], newWorkspaceScopes: null, newWorkspaceTicks: forNew.get(k.connection_id ?? "") ?? NEW_WORKSPACE_SCOPES };
     const ended = k.expires_on < today ? "Ended: its end date has passed." : w.closed_by_admin_at || w.importing_at ? "This workspace is closed for now." : null;
     if (k.connection_id && (k.scopes as string[]).includes("workspaces:create")) card.newWorkspaceScopes = forNew.get(k.connection_id) ?? NEW_WORKSPACE_SCOPES;
     card.rows.push({ keyId: k.id, workspaceId: k.workspace_id, workspaceName: w.name, scopes: k.scopes, lastUsedAt: k.last_used_at, isDefault: defaults.get(k.connection_id ?? "") === k.workspace_id, ended });
@@ -649,7 +655,7 @@ export async function upgradeLegacyConnection(actor: Actor, keyId: number): Prom
 /** Adds one of the person's Workspaces to their connection, with scopes of its own checked for their role there.
  * `to` is a connection, or a key made before connections (which is wrapped in one first). Writes `assistant.connected`
  * in the added Workspace's Audit Log only. Answers the new key's id. */
-export async function addWorkspaceToConnection(actor: Actor, to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: unknown): Promise<number> {
+export async function addWorkspaceToConnection(actor: Actor, to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: unknown, newWorkspaceScopes?: unknown): Promise<number> {
   if (actor.key) throw new Forbidden("A key cannot connect assistants.");
   await assertNotMadeUp(actor, "connect an assistant");
   const ws = String(workspaceId ?? "");
@@ -660,7 +666,10 @@ export async function addWorkspaceToConnection(actor: Actor, to: { connectionId:
   await assertKeysAllowed(ws);
   // The end date is the connection's; only the scopes are checked here (any valid date passes).
   const checked = checkKeyRequest(inThere, scopes, tomorrow(), { assistant: true });
+  const forNew = newWorkspaceScopes !== undefined && checked.scopes.includes("workspaces:create") ? checkNewWorkspaceScopes(actor.personId, newWorkspaceScopes) : null;
   const connectionId = "keyId" in to ? await upgradeLegacyConnection(actor, to.keyId) : (await ownConnection(actor, to.connectionId)).id;
+  // Before the key is there, so it never creates with ticks the person did not see.
+  if (forNew) await saveNewWorkspaceScopes(actor.personId, connectionId, forNew);
   const { data: c } = await db().from("assistant_connections").select("expires_on, oauth_client_id").eq("id", connectionId).maybeSingle();
   const { data: client } = await db().from("oauth_clients").select("name").eq("id", c?.oauth_client_id ?? "").maybeSingle();
   // The key carries the assistant's name as it called itself.
@@ -677,7 +686,7 @@ export async function addWorkspaceToConnection(actor: Actor, to: { connectionId:
 
 /** Changes what the connection may do in one Workspace: the person's own key there, scopes checked for their role
  * there as for any key. Only the person, signed in, may widen it. The Audit Log of that Workspace says so. */
-export async function setConnectionWorkspaceScopes(actor: Actor, keyId: number, scopes: unknown): Promise<void> {
+export async function setConnectionWorkspaceScopes(actor: Actor, keyId: number, scopes: unknown, newWorkspaceScopes?: unknown): Promise<void> {
   if (actor.key) throw new Forbidden();
   const { data: key } = await db().from("access_keys").select("id, name, workspace_id, scopes, connection_id").eq("id", Number(keyId)).eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).maybeSingle();
   if (!key) throw new Forbidden();
@@ -685,6 +694,11 @@ export async function setConnectionWorkspaceScopes(actor: Actor, keyId: number, 
   if (!m) throw new Forbidden();
   const inThere: Actor = { personId: actor.personId, workspaceId: key.workspace_id, role: m.role };
   const checked = checkKeyRequest(inThere, scopes, tomorrow(), { assistant: true });
+  if (newWorkspaceScopes !== undefined && checked.scopes.includes("workspaces:create")) {
+    const forNew = checkNewWorkspaceScopes(actor.personId, newWorkspaceScopes);
+    // A single key from before connections creates nothing until it is one.
+    await saveNewWorkspaceScopes(actor.personId, key.connection_id ?? (await upgradeLegacyConnection(actor, key.id)), forNew);
+  }
   const { data: done } = await db().from("access_keys").update({ scopes: checked.scopes }).eq("id", key.id).is("revoked_at", null).select("id");
   if (!done?.length) throw new Forbidden();
   await audit(inThere, { kind: "assistant.scopes_changed", object: { type: "access_key", id: key.id, name: key.name }, details: { scopes: checked.scopes, before: key.scopes } });
@@ -694,8 +708,7 @@ export async function setConnectionWorkspaceScopes(actor: Actor, keyId: number, 
  * Workspace's log, since none is changed. */
 export async function setNewWorkspaceScopes(actor: Actor, connectionId: string, scopes: unknown): Promise<void> {
   const c = await ownConnection(actor, connectionId);
-  const { error } = await db().from("assistant_connections").update({ new_workspace_scopes: checkNewWorkspaceScopes(actor.personId, scopes) }).eq("id", c.id).eq("person_id", actor.personId);
-  if (error) throw new Error("That could not be saved. Try again.");
+  await saveNewWorkspaceScopes(actor.personId, c.id, checkNewWorkspaceScopes(actor.personId, scopes));
 }
 
 /** Sets the Workspace a read uses when it names none: the person's own preference, one where the connection still has

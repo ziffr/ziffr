@@ -50,6 +50,8 @@ function RowSheet({ card, row, canCreate, canInvite, onClose }: { card: Assistan
   // The core refuses this too: with two or more other Workspaces the person picks the new default first.
   const mustChooseDefault = row.isDefault && card.rows.filter((r) => r.keyId !== row.keyId && !r.ended).length > 1;
   const [pending, start] = useTransition();
+  const [forNew, setForNew] = useState<Scope[]>(() => card.newWorkspaceTicks as Scope[]);
+  const creates = scopes.includes("workspaces:create");
   const run = (work: () => Promise<unknown>, done: string) => start(async () => {
     try { unwrap(await work()); toast.success(done); onClose(); } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
@@ -62,8 +64,9 @@ function RowSheet({ card, row, canCreate, canInvite, onClose }: { card: Assistan
         </SheetHeader>
         <div className="space-y-4 p-4 pt-0">
           <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={canCreate} canInvite={canInvite} />
+          {creates && <NewWorkspaceTicks scopes={forNew} onChange={setForNew} />}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={pending || !scopes.length} onClick={() => run(() => setAssistantScopes(row.keyId, scopes), "Saved")}>Save</Button>
+            <Button type="button" disabled={pending || !scopes.length || (creates && !forNew.length)} onClick={() => run(() => setAssistantScopes(row.keyId, scopes, creates ? forNew : undefined), "Saved")}>Save</Button>
             {card.rows.length > 1 && !mustChooseDefault && <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => disconnectAssistant(row.keyId), "Removed from this assistant")}>Remove from this assistant</Button>}
           </div>
           {mustChooseDefault && <p className="text-sm text-muted-foreground">Make another Workspace the default to remove this one.</p>}
@@ -77,11 +80,13 @@ function RowSheet({ card, row, canCreate, canInvite, onClose }: { card: Assistan
 function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: MyWorkspace[]; onClose: () => void }) {
   const [id, setId] = useState(choices[0]?.id ?? "");
   const [scopes, setScopes] = useState<Scope[]>(["metrics:read"]);
+  const [forNew, setForNew] = useState<Scope[]>(() => card.newWorkspaceTicks as Scope[]);
+  const creates = scopes.includes("workspaces:create");
   const [pending, start] = useTransition();
   const chosen = choices.find((w) => w.id === id);
   const add = () => start(async () => {
     try {
-      unwrap(await addAssistantWorkspace(card.connectionId ? { connectionId: card.connectionId } : { keyId: card.rows[0].keyId }, id, scopes));
+      unwrap(await addAssistantWorkspace(card.connectionId ? { connectionId: card.connectionId } : { keyId: card.rows[0].keyId }, id, scopes, creates ? forNew : undefined));
       toast.success(`${chosen?.name ?? "The workspace"} added`); onClose();
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
@@ -102,7 +107,8 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
             ))}
           </RadioGroup>
           <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={chosen?.canCreate ?? false} canInvite={chosen?.canInvite ?? false} />
-          <Button type="button" disabled={pending || !id || !scopes.length} onClick={add}>Add workspace</Button>
+          {creates && <NewWorkspaceTicks scopes={forNew} onChange={setForNew} />}
+          <Button type="button" disabled={pending || !id || !scopes.length || (creates && !forNew.length)} onClick={add}>Add workspace</Button>
         </div>
       </SheetContent>
     </Sheet>
@@ -111,7 +117,7 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
 
 /** Change what the assistant may do in Workspaces it creates from now on. */
 function NewSheet({ card, onClose }: { card: AssistantCard; onClose: () => void }) {
-  const [scopes, setScopes] = useState<Scope[]>(() => (card.newWorkspaceScopes ?? []) as Scope[]);
+  const [scopes, setScopes] = useState<Scope[]>(() => card.newWorkspaceTicks as Scope[]);
   const [pending, start] = useTransition();
   const save = () => start(async () => {
     try { unwrap(await setAssistantNewWorkspaceScopes(card.connectionId!, scopes)); toast.success("Saved"); onClose(); } catch (e) { toast.error("Not done", { description: shown(e) }); }

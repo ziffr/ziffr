@@ -56,11 +56,11 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** Drops what a proposal left waiting elsewhere, when it is stopped before anything was made. */
   drop?(by: { personId: string; workspaceId: string | null }, args: A): Promise<void>;
   /** Takes back what `run` made, only narrowing access. Answers what stays. */
-  undo?(by: { personId: string; workspaceId: string | null }, args: A, result: R): Promise<TakenBack>;
+  undo?(by: { personId: string; workspaceId: string | null; connectionId?: string | null }, args: A, result: R): Promise<TakenBack>;
 };
 
 /** What `undo` answers: the words for the person, and `stays` (who it is) when someone who came in through it is still in. */
-export type TakenBack = { words: string; stays?: string };
+export type TakenBack = { words: string; stays?: string; /** Something stays that only the person removes: the words are repeated by "This was not me". */ kept?: boolean };
 
 /** The most one person's confirms may do in 24 hours, over all connections (spec 0134, section 9). */
 export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outside_figures: 5, new_addresses: 5, workspaces: 1 } as const;
@@ -285,6 +285,8 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     const refusal = ran ? (words ? `${words} ${WORDS.unsure}` : WORDS.unsure) : (words ?? WORDS.failed);
     await finish("failed", { refusal, ran, w: note?.what } satisfies Kept);
     await record("assistant_proposal.failed", { outcome: ran ? "unknown" : "refused" });
+    // Stopped while it ran and failed part way: what it had made is taken back too.
+    if (ran && (await cancelRequested(row.id).catch(() => false))) await undoCancelled(row.id, handlers).catch(() => console.error("Assistant Proposals: one could not be taken back after its run."));
     if (!ran) throw e;
     const unsure = refuse("unsure", refusal);
     unsure.cause = e;

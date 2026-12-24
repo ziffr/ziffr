@@ -21,12 +21,15 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
   const [stillIn, setStillIn] = useState<string | null>(null);
   // The notice stands above the list; a press further down must still show it (no toast says it).
   const notice = useRef<HTMLDivElement>(null);
-  useEffect(() => { notice.current?.scrollIntoView({ block: "center" }); }, [stillIn]);
+  // What stays and only the person removes (a Workspace), said the same way.
+  const [kept, setKept] = useState<string[]>([]);
+  useEffect(() => { notice.current?.scrollIntoView({ block: "center" }); }, [stillIn, kept]);
   if (!actions.length) return null;
   const undo = (a: AssistantAction) => start(async () => {
     try {
       const done = unwrap(await undoAssistantChange(a.id));
       if (done.outcome === "stays") setStillIn(done.words);
+      else if (done.kept) setKept([done.words]);
       else toast.success(done.words);
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
@@ -38,6 +41,7 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
         const said = `${n.stopped} stopped, ${n.undone} undone${n.stays ? `, ${n.stays} not undone because someone has joined` : ""}${n.pending ? `, ${n.pending} being done right now and not undone yet` : ""}${n.failed ? `, ${n.failed} could not be taken back (try again)` : ""}. Disconnect the assistant if you did not connect it.`;
         if (n.stays || n.failed) toast.warning(said);
         else toast.success(said);
+        setKept(n.kept);
         if (n.stays) setStillIn(`${n.stillIn.join(", ")} already joined and ${n.stillIn.length === 1 ? "is" : "are"} still in, with what was shared. Remove them under Members and Groups.`);
       } catch (e) { toast.error("Not done", { description: shown(e) }); }
     });
@@ -46,10 +50,15 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
     <section className="mt-8 space-y-3">
       <h2 className="text-[length:var(--text-base)] font-medium">What your assistants did</h2>
       <p className="text-sm text-muted-foreground">Changes made after your spoken yes, in the last 30 days.</p>
-      {stillIn && (
-        <div ref={notice} role="status" className="rounded-[var(--radius-card)] border border-border p-3 text-sm">
-          <p className="break-words">{stillIn}</p>
-          <Link href="/team" className="inline-flex items-center underline max-md:min-h-11">Members and Groups</Link>
+      {(stillIn || kept.length > 0) && (
+        <div ref={notice} role="status" className="space-y-2 rounded-[var(--radius-card)] border border-border p-3 text-sm">
+          {kept.map((words, i) => <p key={i} className="break-words">{words}</p>)}
+          {stillIn && (
+            <div>
+              <p className="break-words">{stillIn}</p>
+              <Link href="/team" className="inline-flex items-center underline max-md:min-h-11">Members and Groups</Link>
+            </div>
+          )}
         </div>
       )}
       <ul className="space-y-3">
