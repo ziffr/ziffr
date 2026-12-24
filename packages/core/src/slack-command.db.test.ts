@@ -1,12 +1,17 @@
 // The /workspace slash command of Slack (spec 0112, ticket 4), against the database: what it tells, who it tells it to,
 // and that it never names a Workspace the person is not a member of.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { currentChatWorkspace } from "./chat-current-workspace";
 import { receiveSlackCommand, slackCommandReply } from "./slack-command";
 import { fakeSlack } from "./test/fake-slack";
-import { hostedInstallation } from "./test/db-fixtures";
+import { hostedInstallation, opened } from "./test/db-fixtures";
+import { DISCONNECT_PATH } from "./connection-notice-words";
+import { disconnectByLink } from "./connection-notices";
+import { slackBotOfTeam } from "./slack-connection";
+import { linkSlackByCode, slackUserFor, startSlackLink, unlinkSlack } from "./slack-people";
+import { keepSlackAccountLink } from "./slack-account-links";
 import { slackCommandFixture } from "./test/slack-command-fixture";
 
 let unhost: () => Promise<void>;
@@ -150,5 +155,110 @@ describe("/ziffr", () => {
     const a = await receiveSlackCommand(form(s, "tell me a joke"), { later: () => { throw new Error("must not run"); } });
     expect(a.outcome).toBe("refused");
     expect(a.text).toContain("/ziffr week");
+  });
+});
+
+// The ways the app really links (slack-people.ts), not the fixture's direct call.
+describe("/workspace after linking as the app links", () => {
+  async function unlinked(names = ["Club", "Shop"], of = [0, 1]) {
+    const s = await slackCommandFixture(names, of, cleanups, false);
+    // The fixture's stored token is made up; the fake answers only to one it handed out itself.
+    await fetch(`${process.env.ZIFFR_SLACK_API_URL}/oauth.v2.access`, { method: "POST" });
+    return { s, bot: { ...(await slackBotOfTeam(s.team))!, token: slack.install.access_token } };
+  }
+
+  it("knows a person who linked with a code", async () => {
+    const { s, bot } = await unlinked();
+    const { code } = await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" });
+    expect(await linkSlackByCode(bot, s.user, `link ${code}`)).toBe("Club");
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "listed" });
+  });
+
+  it("knows a person found by their email address", async () => {
+    const { s, bot } = await unlinked();
+    const email = `ann-${randomUUID()}@example.test`;
+    await db().from("profiles").update({ email }).eq("id", s.ann).throwOnError();
+    const user = slack.user(email, { team_id: s.team });
+    expect(await slackUserFor(bot, s.ann)).toEqual({ userId: user, by: "email" });
+    expect(await receiveSlackCommand(s.form("", { user_id: user }))).toMatchObject({ outcome: "listed" });
+  });
+
+  const owner = async (team: string, user: string) => (await db().from("slack_account_links").select("person_id").eq("team_id", team).eq("slack_user_id", user)).data?.map((r) => r.person_id);
+
+  it("gives the Slack user to whoever proves it by code, and to nobody after they disconnect", async () => {
+    const { s, bot } = await unlinked();
+    const actor = (personId: string) => ({ personId, workspaceId: s.ids[1], role: "member" as const });
+    const ben = await s.first.person("member");
+    await db().from("memberships").insert({ workspace_id: s.ids[1], user_id: ben, role: "member" }).throwOnError();
+    const code = async (personId: string, workspaceId: string) => (await startSlackLink({ personId, workspaceId, role: "member" })).code;
+    await linkSlackByCode(bot, s.user, await code(s.ann, s.ids[0]));
+    // Proven in another Workspace of the Organisation: the account link moves, one per Slack user.
+    await linkSlackByCode(bot, s.user, await code(ben, s.ids[1]));
+    expect(await owner(s.team, s.user)).toEqual([ben]);
+    await unlinkSlack(actor(ben));
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "not_linked" });
+  });
+
+  it("tells a person who lost their Slack user from a Workspace they are in, never naming one they are not in", async () => {
+    const { s, bot } = await unlinked(["Club", "Secret Vault"], [0]);
+    const code = async (personId: string, workspaceId: string) => (await startSlackLink({ personId, workspaceId, role: "member" })).code;
+    await linkSlackByCode(bot, s.user, await code(s.ann, s.ids[0]));
+    const ben = await s.first.person("member");
+    await db().from("memberships").delete().eq("user_id", ben);
+    await db().from("memberships").insert({ workspace_id: s.ids[1], user_id: ben, role: "member" }).throwOnError();
+    expect(await linkSlackByCode(bot, s.user, await code(ben, s.ids[1]))).toBe("Secret Vault");
+    const to = async (ws: string) => {
+      const { data } = await db().from("deliveries").select("*").eq("workspace_id", ws).eq("recipient_id", s.ann);
+      return opened("deliveries", ws, (data ?? []) as never[]) as unknown as Promise<{ subject: string; body: string }[]>;
+    };
+    expect(await to(s.ids[1])).toEqual([]);
+    const lost = (await to(s.ids[0])).filter((m) => m.subject.includes("disconnected"));
+    expect(lost).toHaveLength(1);
+    expect(lost[0].body).toContain("Club");
+    expect(lost[0].body).not.toContain("Secret Vault");
+  });
+
+  it("writes no account link once the link behind it has been disconnected", async () => {
+    const { s, bot } = await unlinked(["Club"], [0]);
+    await linkSlackByCode(bot, s.user, (await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" })).code);
+    await unlinkSlack({ personId: s.ann, workspaceId: s.ids[0], role: "member" });
+    expect(await keepSlackAccountLink(s.ids[0], { personId: s.ann, teamId: s.team, slackUserId: s.user, matchedBy: "code", email: null })).toBeNull();
+    expect((await db().from("slack_account_links").select("person_id").eq("person_id", s.ann)).data).toEqual([]);
+  });
+
+  it("forgets an address match Slack no longer knows, and keeps a code link over a match", async () => {
+    const { s, bot } = await unlinked();
+    const email = `ann-${randomUUID()}@example.test`;
+    await db().from("profiles").update({ email }).eq("id", s.ann).throwOnError();
+    const found = slack.user(email, { team_id: s.team });
+    await slackUserFor(bot, s.ann);
+    // The address changes to one nobody on Slack has: the match and its account link go.
+    await db().from("profiles").update({ email: `gone-${randomUUID()}@example.test` }).eq("id", s.ann).throwOnError();
+    await slackUserFor(bot, s.ann);
+    expect(await owner(s.team, found)).toEqual([]);
+    await linkSlackByCode(bot, s.user, (await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" })).code);
+    await db().from("profiles").update({ email }).eq("id", s.ann).throwOnError();
+    await slackUserFor({ ...bot, workspaceId: s.ids[1] }, s.ann);
+    expect(await owner(s.team, s.user)).toEqual([s.ann]);
+    expect(await owner(s.team, found)).toEqual([]);
+  });
+
+  it("answers not linked after the disconnect link in the connection email", async () => {
+    vi.stubEnv("ZIFFR_SMTP_URL", process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    cleanups.push(async () => { vi.unstubAllEnvs(); });
+    const { s, bot } = await unlinked();
+    await linkSlackByCode(bot, s.user, (await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" })).code);
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "listed" });
+    const token = async () => {
+      const { data } = await db().from("deliveries").select("*").eq("workspace_id", s.ids[0]).eq("recipient_id", s.ann);
+      const mails = await opened("deliveries", s.ids[0], (data ?? []) as never[]) as unknown as { body: string }[];
+      return new RegExp(`${DISCONNECT_PATH}(\\S+)$`, "m").exec(mails.map((m) => m.body).join("\n"))?.[1];
+    };
+    const link = await token();
+    expect(link).toBeDefined();
+    expect(await disconnectByLink(link!)).toMatchObject({ service: "slack" });
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "not_linked" });
+    expect(await owner(s.team, s.user)).toEqual([]);
   });
 });
