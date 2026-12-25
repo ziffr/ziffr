@@ -222,6 +222,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error("pdf: no Chromium found (ZIFFR_PDF_BROWSER).");
     process.exit(1);
   }
-  const options = { appUrl: env.ZIFFR_APP_URL || "http://app:3000", browser, sandbox: env.ZIFFR_PDF_SANDBOX === "1" };
+  const options = { appUrl: env.ZIFFR_APP_URL || "http://ziffr-app:3000", browser, sandbox: env.ZIFFR_PDF_SANDBOX === "1" };
   service({ secret, render: (wanted) => renderPdf(wanted, options) }).listen(Number(env.ZIFFR_PDF_PORT || 3100), "0.0.0.0", () => console.log("pdf: ready"));
 }

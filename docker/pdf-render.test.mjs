@@ -2,6 +2,7 @@
 // (ZIFFR_PDF_BROWSER), that a browser gets the pass with the page alone and reaches nothing but the app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { allowed, findBrowser, LIMITS, renderPdf, requestOf, service } from "./pdf-render.mjs";
 
@@ -14,6 +15,13 @@ test("takes a deck id and a pass, never an address", () => {
   for (const body of ["", "null", "[]", JSON.stringify({ deckId: "3", pass: PASS }), JSON.stringify({ deckId: -1, pass: PASS }), JSON.stringify({ deckId: 3, pass: "short" }), JSON.stringify({ deckId: 3, pass: PASS, url: "http://x" })]) {
     assert.equal(requestOf(body), null, body);
   }
+});
+
+test("the compose file gives the browser an address it opens: Chromium loads nothing over plain http from a .app host, a bare `app` included", () => {
+  const compose = readFileSync(new URL("./compose.yml", import.meta.url), "utf8");
+  const host = /ZIFFR_APP_URL: http:\/\/([a-z-]+):3000\n\s+HOME: \/tmp/.exec(compose)?.[1];
+  assert.ok(host && host !== "app", `the PDF service opens ${host}`);
+  assert.ok(compose.includes(`pdf: { aliases: [${host}] }`), "the app answers to that name on the PDF network");
 });
 
 test("lets the browser load only the app's own origin", () => {

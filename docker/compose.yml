@@ -131,7 +131,9 @@ services:
     networks:
       default: {}
       authhook: { aliases: [host.docker.internal] }
-      pdf: {}
+      # A name of its own for the PDF service: Chromium opens no plain http address whose host is `app`, because .app is
+      # on its built-in list of https-only domains (the page is then refused before the app is asked).
+      pdf: { aliases: [ziffr-app] }
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
@@ -152,7 +154,7 @@ services:
     command: [node, /pdf/pdf-render.mjs]
     environment:
       ZIFFR_PDF_SECRET_FILE: /pdf/secret
-      ZIFFR_APP_URL: http://app:3000
+      ZIFFR_APP_URL: http://ziffr-app:3000
       HOME: /tmp
     volumes: ["pdf:/pdf:ro"]
     networks: [pdf]
