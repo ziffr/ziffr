@@ -27,12 +27,30 @@ export const CONSULTANT_KEY_NAME = "Consultant kit";
 // What the consultant's kit needs, in this order (a scope that needs another follows it). One their role does not allow is left out.
 const KIT_SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "dashboards:write", "decks:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "feeds:write", "workflows:run", "people:write", "workspace:write", "view-links:write"];
 
-// A chat app connected to a whole Workspace: the Audit Log kind that says who did it, and where the connection is kept.
+// A chat app connected for a Workspace or its Organisation: where the connection is kept, who its row says made it, and the
+// Audit Log kind that names whoever else connected it.
 const CHAT_CONNECTIONS = [
-  { kind: "slack.connected", app: "Slack", table: "slack_installations" },
-  { kind: "teams.connected", app: "Teams", table: "teams_connections" },
-  { kind: "whatsapp.connected", app: "WhatsApp", table: "whatsapp_connections" },
+  { kind: "slack.connected", app: "Slack", table: "slack_installations", by: "installed_by" },
+  { kind: "teams.connected", app: "Teams", table: "teams_connections", by: "connected_by" },
+  { kind: "whatsapp.connected", app: "WhatsApp", table: "whatsapp_connections", by: "changed_by" },
 ];
+
+// The live connections of this Workspace, and of its Organisation where the connection belongs to one.
+async function chatConnections(workspaceId: string): Promise<{ app: string; kind: string; by: string | null }[]> {
+  const ws = await db().from("workspaces").select("organisation_id").eq("id", workspaceId).single();
+  if (ws.error) throw new Error("What they set up could not be read.");
+  const found = await Promise.all(
+    CHAT_CONNECTIONS.map(async (c) => {
+      let rows = db().from(c.table).select(c.by);
+      rows = c.table === "teams_connections" ? rows.eq("workspace_id", workspaceId) : rows.eq("organisation_id", ws.data.organisation_id);
+      if (c.table === "slack_installations") rows = rows.is("revoked_at", null);
+      const { data, error } = await rows;
+      if (error) throw new Error("What they set up could not be read.");
+      return (data as unknown as Record<string, string | null>[]).map((row) => ({ app: c.app, kind: c.kind, by: row[c.by] }));
+    }),
+  );
+  return found.flat();
+}
 
 /** Who to set up or lock out. `admin` is the customer's own account, which runs the changes. */
 export type ConsultantRequest = { admin: string; email: string; role?: "admin" | "member"; workspaceNames?: string[] };
@@ -114,14 +132,12 @@ async function keptBy(workspaceId: string, ids: string[], who: (id: unknown) => 
   if (lists.data.length) out.push(`${lists.data.length} Release List(s) of ${by(lists.data.map((l) => l.owner_id))} stay readable by their recipients.`);
   if (model.data.length) out.push(`the model key Ask Ziffr uses was set by ${by(model.data.map((m) => m.set_by))}. Replace or remove it.`);
   if (offers.data.length) out.push(`${offers.data.length} Offer(s) to other Workspaces made by ${by(offers.data.map((o) => o.created_by))} are still live.`);
+  const live = await chatConnections(workspaceId);
   for (const c of CHAT_CONNECTIONS) {
-    const event = chats.data.find((e) => e.kind === c.kind);
-    if (!event) continue;
-    // Disconnected since: nothing to say.
-    const rows = db().from(c.table).select("workspace_id").eq("workspace_id", workspaceId);
-    const still = await (c.table === "slack_installations" ? rows.is("revoked_at", null) : rows).limit(1);
-    if (still.error) throw new Error("What they set up could not be read.");
-    if (still.data.length) out.push(`${c.app} was connected by ${who(event.actor_id)}. Check that it is the customer's own, or disconnect it.`);
+    const mine = live.filter((r) => r.app === c.app);
+    if (!mine.length) continue; // Never connected, or disconnected since.
+    const connector = mine.find((r) => r.by && ids.includes(r.by))?.by ?? chats.data.find((e) => e.kind === c.kind)?.actor_id;
+    if (connector) out.push(`${c.app} was connected by ${who(connector)}. Check that it is the customer's own, or disconnect it.`);
   }
   return out;
 }
@@ -165,6 +181,23 @@ async function exportsOf(workspaceId: string, ids: string[]): Promise<{ id: stri
     const by = seen.get(x.id as string) ?? (ids.includes(x.created_by as string) ? (x.created_by as string) : undefined);
     return by && sending.has(x.id as string) ? [{ id: x.id as string, name: x.name as string, by }] : [];
   });
+}
+
+// What still sends or connects and cannot be traced to anyone, so a person has to look.
+async function untraced(workspaceId: string): Promise<string[]> {
+  const [destinations, set, live] = await Promise.all([
+    db().from("export_destinations").select("export_id, scheduled_exports(name)").eq("workspace_id", workspaceId),
+    db().from("audit_events").select("object_id").eq("workspace_id", workspaceId).in("kind", ["scheduled_export.destination_set", "scheduled_export.host_key_confirmed"]).not("actor_id", "is", null),
+    chatConnections(workspaceId),
+  ]);
+  if (destinations.error || set.error) throw new Error("What still sends could not be read.");
+  const known = new Set(set.data.map((e) => e.object_id as string));
+  return [
+    ...destinations.data
+      .filter((d) => !known.has(d.export_id as string))
+      .map((d) => `who set where the Scheduled Export "${(d.scheduled_exports as unknown as { name: string }).name}" sends is not known. Check the destination.`),
+    ...[...new Set(live.filter((r) => !r.by).map((r) => r.app))].map((app) => `who connected ${app} is not known. Check that it is the customer's own, or disconnect it.`),
+  ];
 }
 
 // Power over the Installation or an Organisation, which leaving a Workspace does not end.
@@ -256,8 +289,9 @@ export async function addConsultant(req: ConsultantRequest): Promise<ConsultantA
 }
 
 /** Makes a further Workspace with the customer's account as Owner and the consultant as Admin, with their key there. Only
- * someone who is still in one of the customer's Workspaces may have one made. Asked again with the same name, it gives a new
- * key for the Workspace made before; a Workspace of that name that they are not in is refused, so that this is no way in. */
+ * someone this command set up, and who is still an Admin or Member of one of the customer's Workspaces, may have one made.
+ * Asked again with the same name, it gives a new key for the Workspace made before, in the role they hold there; a role is
+ * never changed, and a Workspace of that name they are not an Admin or Member of is refused, so that this is no way in. */
 export async function addConsultantWorkspace(req: { admin: string; email: string; name: string }): Promise<ConsultantAdded> {
   const name = String(req.name ?? "").trim().slice(0, 80);
   if (!name) throw new Refused("Give the Workspace a name.");
@@ -265,17 +299,20 @@ export async function addConsultantWorkspace(req: { admin: string; email: string
   const email = req.email.trim().toLowerCase();
   const personId = await personByAddress(email, false);
   await assertMayBeConsultant(email, personId, ownerId);
-  const theirs = new Map<string, string>();
+  const theirs = new Map<string, "admin" | "member">();
   for (const ws of workspaces) {
     const role = await roleIn(ws.id, personId);
-    if (role) theirs.set(ws.id, role);
+    if (role === "admin" || role === "member") theirs.set(ws.id, role);
   }
-  if (!theirs.size) throw new Refused("That person is not a consultant here.");
+  // A membership alone says nothing (a colleague or a Guest has one too): the key this command makes does.
+  const proof = theirs.size ? await db().from("access_keys").select("id").in("workspace_id", [...theirs.keys()]).eq("created_by", personId).eq("name", CONSULTANT_KEY_NAME).is("revoked_at", null).limit(1) : null;
+  if (proof?.error) throw new Error("Their Access Keys could not be read.");
+  if (!proof?.data.length) throw new Refused("That person is not a consultant here.");
   const same = workspaces.filter((w) => w.name === name);
   let target = same.find((w) => theirs.has(w.id));
-  const role = target && theirs.get(target.id) === "member" ? "member" : "admin";
+  const role = (target && theirs.get(target.id)) || "admin";
   if (!target) {
-    if (same.length) throw new Refused("A Workspace with that name exists already and they are not in it. The customer has to add them to it.");
+    if (same.length) throw new Refused("A Workspace with that name exists already and they are not in it as an Admin or Member. The customer has to add them to it.");
     const id = await createWorkspace(ownerId, name);
     target = { id, name, role: "owner" };
   }
@@ -352,6 +389,7 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
     }
     out.left.push(...(await keptBy(ws.id, [personId], () => "them")).map((line) => `${ws.name}: ${line}`));
     out.left.push(...(await throughThem(ws.id, personId, ownerId)).map((line) => `${ws.name}: ${line}`));
+    out.left.push(...(await untraced(ws.id)).map((line) => `${ws.name}: ${line}`));
     if (role || done.feedKeys.length || done.viewLinks || done.invitations || done.webhooks.length || done.exports.length) out.workspaces.push(done);
   }
   out.left.push(...(await powersOf(email, personId)));

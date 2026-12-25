@@ -150,6 +150,66 @@ describe("consultant set-up", () => {
     await expect(addConsultantWorkspace({ admin, email, name: "Later" })).rejects.toThrow("not a consultant");
   });
 
+  it("makes a further Workspace only for those it set up, and never changes their role", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    const name = (await consultantWorkspaces(admin)).workspaces[0].name;
+    const role = async (personId: string) => (await db().from("memberships").select("role").eq("workspace_id", owner.workspaceId).eq("user_id", personId).single()).data!.role;
+
+    const added = await addConsultant({ admin, email, role: "member" });
+    const them = (await actorForKey(only(added).secret))!.personId;
+    expect((await addConsultantWorkspace({ admin, email, name })).role).toBe("member");
+    expect(await role(them)).toBe("member");
+
+    await db().from("memberships").update({ role: "guest" }).eq("workspace_id", owner.workspaceId).eq("user_id", them).throwOnError();
+    await expect(addConsultantWorkspace({ admin, email, name })).rejects.toThrow("not a consultant");
+    await expect(addConsultantWorkspace({ admin, email, name: "Another" })).rejects.toThrow("not a consultant");
+    expect(await role(them)).toBe("guest");
+
+    // Someone who is in the Workspace without ever having been set up.
+    const colleague = address("colleague");
+    const colleagueId = await personByAddress(colleague, true);
+    await db().from("memberships").insert({ workspace_id: owner.workspaceId, user_id: colleagueId, role: "member" }).throwOnError();
+    await expect(addConsultantWorkspace({ admin, email: colleague, name: "Mine" })).rejects.toThrow("not a consultant");
+    expect(await role(colleagueId)).toBe("member");
+  });
+
+  it("names a connection and a destination that nobody can be traced for", async () => {
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:1");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    vi.stubEnv("ZIFFR_SITE_URL", "https://ziffr.example.test");
+    const w = await workspace();
+    try {
+      const admin = address("owner");
+      const email = address("consultant");
+      const ownerId = await w.person("owner", { email: admin });
+      const metric = await w.metric(ownerId, { name: "Orders", unit: "EUR" });
+      const { data: everyone } = await db().from("groups").select("id").eq("workspace_id", w.id).eq("everyone", true).single();
+      await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: metric.id, group_id: everyone!.id, role: "viewer" }).throwOnError();
+      await addConsultant({ admin, email });
+      const them = await personByAddress(email, false);
+      const { id } = await createScheduledExport(w.actor(ownerId), { name: "Old", metricIds: [metric.id], schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "UTC", format: "csv" });
+      await db().from("export_destinations").insert({ export_id: id, workspace_id: w.id, endpoint: "https://localhost:9", region: "auto", bucket: "numbers", prefix: "", access_key_id: "x", secret_key: "x" }).throwOnError();
+      const teams = { workspace_id: w.id, tenant_id: randomUUID(), connected_by: null as string | null };
+      await db().from("teams_connections").insert(teams).throwOnError();
+
+      let left = (await removeConsultant({ admin, email })).left.join("\n");
+      expect(left).toContain('Scheduled Export "Old" sends is not known');
+      expect(left).toContain("who connected Teams is not known");
+
+      // Traced to them by the row alone, with nothing in the Audit Log.
+      await addConsultant({ admin, email });
+      await db().from("teams_connections").update({ connected_by: them }).eq("workspace_id", w.id).throwOnError();
+      left = (await removeConsultant({ admin, email })).left.join("\n");
+      expect(left).toContain("Teams was connected by them");
+    } finally {
+      vi.unstubAllEnvs();
+      await w.cleanup();
+    }
+  });
+
   it("stops where their Scheduled Exports send, and names what else they set up", async () => {
     vi.stubEnv("ZIFFR_EXPORT_PRIVATE_HOSTS", "localhost");
     vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:1");
