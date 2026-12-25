@@ -24,6 +24,16 @@ test("everything else stays with the app", () => {
   for (const path of ["/metrics/new", "/metrics/new/from-file/template", "/metrics/offered/3", "/api/health", "/api/v1/metrics", "/mcp", "/settings", "/print-pass/1", "/auth/callback", "/login", "/decks/1", "/dashboards/1/file", "/installation", "/metricsx"]) assert.ok(!shared(path), path);
 });
 
+test("where a Metric is used stays with the app, whose memory holds its pace", () => {
+  assert.ok(matcher.includes("not query tab=where-used"));
+});
+
+test("a process that only draws pages says so, and makes no setup code", () => {
+  const pages = compose.slice(compose.indexOf("\n  pages:\n"));
+  assert.ok(pages.slice(0, pages.indexOf("deploy:")).includes('ZIFFR_PAGES_ONLY: "1"'));
+  assert.ok(readFileSync(new URL("../apps/web/src/instrumentation-node.ts", import.meta.url), "utf8").includes("ZIFFR_PAGES_ONLY) return;\n  try {\n    await prepareSetupCode"));
+});
+
 test("no shared address is a route handler, which may do more than draw", () => {
   const app = new URL("../apps/web/src/app/", import.meta.url);
   for (const folder of ["", "metrics/", "metrics/[slug]/", "dashboards/", "dashboards/[id]/"]) {

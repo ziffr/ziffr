@@ -151,11 +151,12 @@ services:
   # More processes that draw the pages people look at most (docker/README.md, "Many people at the same time"): off unless
   # ZIFFR_PAGE_PROCESSES says how many. The proxy shares only the reading of those pages between them and `app` (see @drawn).
   # Everything else stays with `app` alone, because it keeps some things in its own memory: the pace limits, the guard against
-  # a form sent twice, the jobs and the files being made.
+  # a form sent twice, the jobs and the files being made. (How many Heads-ups are looked for at once counts per process.)
   pages:
     <<: *ziffr
     environment:
       ZIFFR_SETTINGS_FILE: /keys/app.env
+      ZIFFR_PAGES_ONLY: "1"
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
@@ -285,6 +286,7 @@ configs:
       		method GET
       		path_regexp ^/($$|metrics$$|metrics/[^/]+$$|dashboards$$|dashboards/[^/]+$$)
       		not path /metrics/new
+      		not query tab=where-used
       	}
       	handle @drawn {
       		# Two fixed names: finding them by a lookup of its own made the proxy miss them under load.
