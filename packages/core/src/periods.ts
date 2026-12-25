@@ -85,8 +85,28 @@ export function periodEnd(start: string, span: Span): string {
   return iso(addDays(parseISO(shiftPeriod(start, span, 1)), -1));
 }
 
+const PLAIN = /^(\d{4})-(\d{2})-(\d{2})$/;
+// A date written as year, month and day: how many months and days it is from the start of year 0 and of 1970. Null for any other text and for a day that does not exist.
+function plainDay(text: string): { month: number; day: number } | null {
+  const m = PLAIN.exec(text);
+  if (!m) return null;
+  const [year, month, date] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = Date.UTC(year, month - 1, date);
+  // Years before 100 are read as 19xx by Date.UTC, and 30 February as 2 March: both are left to the parser.
+  if (year < 100 || month < 1 || month > 12 || date < 1 || new Date(at).getUTCDate() !== date) return null;
+  return { month: year * 12 + month, day: at / 86_400_000 };
+}
+
 /** How many spans lie between two span starts: 0 for the same one, negative when `to` is earlier. */
 export function periodsBetween(from: string, to: string, span: Span): number {
+  // Period starts are plain dates, and this runs for every value of every series a Method looks at: read from the text, without a date object.
+  const [x, y] = [plainDay(from), plainDay(to)];
+  if (x && y) {
+    if (span === "day") return y.day - x.day;
+    // Day 0 (1 January 1970) was a Thursday: three days on, the weeks from Monday count from a multiple of 7.
+    if (span === "week") return Math.floor((y.day + 3) / 7) - Math.floor((x.day + 3) / 7);
+    return Math.trunc((y.month - x.month) / MONTHS[span]!);
+  }
   const a = parseISO(from);
   const b = parseISO(to);
   if (span === "day") return differenceInCalendarDays(b, a);

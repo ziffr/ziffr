@@ -39,7 +39,7 @@ import { headsUpJudgement } from "../takeaways/judging";
 import { answerTakeaway, sayIn, stamp, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { TargetEnds } from "./reach-chance";
 import type { Metric, Point } from "../types";
-import { checkedChangePoint, moving, type ChangePoint } from "./change-point";
+import { moving, readChangePoint, type ChangePoint } from "./change-point";
 import { carriesOver, carryOf } from "./carry-over";
 import { adjustedChances, benjaminiHochberg } from "./false-discovery";
 import { add, div, mul, sub, total, whole } from "./fractions";
@@ -285,7 +285,8 @@ function made(look: SingleLook, kind: Test["kind"], through: string, takeaway: T
 
 function directionTest(look: SingleLook, ctx: SingleContext): Test | null {
   const { metric } = look;
-  const { result, verdict, rows } = checkedChangePoint(metric.name, look.points, metric.period);
+  const read = readChangePoint(metric.name, look.points, metric.period);
+  const [rows, result] = [read.rows, read.result()];
   // A test of this kind is a Metric with at least 8 values that the change point can work on; what the checks say is a condition, not a part of what is tried.
   if (!result.ok) return null;
   const last = rows[rows.length - 1].period;
@@ -293,18 +294,20 @@ function directionTest(look: SingleLook, ctx: SingleContext): Test | null {
   const decimals = decimalsApart([result.before, result.after], unit.decimals, ctx.style);
   const gap = result.step + result.slopeChange * periodsBetween(result.period, last, metric.period);
   // Every condition about this Metric alone, so that a Metric that does not meet them counts among those looked at, with a chance of 1.
-  const misses = twoLinesMisses(rows, metric.period, result.index);
-  const gates = {
+  const cheap = {
     found: result.found,
-    steady: !carriesOver(misses),
-    clean: verdictOutcome(verdict) === "ok",
     current: isCurrent(last, ctx.today, metric.period, ctx.yearStart ?? 1),
     recent: recentDate(result.index, result.n),
     turned: turned(result.before, result.after),
     apart: farApart(gap, result.spread),
     written: decimals !== null,
   };
-  const chance = Math.max(changeChance(result, carryOf(misses)), Math.min(1, result.tries * shiftChance(rows, metric.period, result.index)));
+  // The misses, the chance and the checks (which run the change point again without the far-off values) are the costly part, and only asked of a change
+  // that every condition before lets through; a condition that is not asked holds, and the chance is then 1 whatever they would say.
+  const misses = holds(cheap) ? twoLinesMisses(rows, metric.period, result.index) : null;
+  const steady = { ...cheap, steady: misses === null || !carriesOver(misses) };
+  const gates = { ...steady, clean: !holds(steady) || verdictOutcome(read.verdict()) === "ok" };
+  const chance = misses === null ? 1 : Math.max(changeChance(result, carryOf(misses)), Math.min(1, result.tries * shiftChance(rows, metric.period, result.index)));
   return {
     kind: "direction-change", id: metric.id, gates, chance, p: holds(gates) ? chance : 1,
     build: (looked, adjusted) => {
