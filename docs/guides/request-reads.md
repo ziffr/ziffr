@@ -18,7 +18,7 @@ One page load must not read the same row again and again. A layout, the app fram
 
 `scripts/page-reads.mjs` counts how often Home, the Metric list, a Metric page, the dashboards list and a dashboard ask the database, and fails when one asks more often than its limit. CI runs it on the built app with the demo's data. To run it yourself, start the built app and the check with the same file; `--most` lists what each page asks for most:
 
-```sh
+```sh skip="needs the built app and a database, in two terminals"
 export ZIFFR_PAGE_READS_FILE=/tmp/page-reads.jsonl
 NODE_OPTIONS="--import $PWD/scripts/page-reads-counter.mjs" pnpm --filter @ziffr/web start   # in one terminal
 node scripts/page-reads.mjs --most                                                           # in another
