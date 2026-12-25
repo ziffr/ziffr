@@ -258,7 +258,7 @@ Point at a point or bar (tap on a phone), or at the trend line under a number, t
 
 ### History
 
-**History** opens beside the Widget: the number of periods on record, a small chart with marks for questions, **Notes** (newest [Value Notes](10-metrics.md#value-notes) of up to four periods), a table of Comparisons, **Questions and tasks**, **Superseded values** and every value with its period, how it came in and who sent it. A value entered for someone else says "entered by" (not shown to Guests).
+**History** opens in a panel on the right (on a phone it covers the screen) and scrolls inside; close it with the close button or **Escape**. It holds the number of periods on record, a small chart with marks for questions, **Notes** (newest [Value Notes](10-metrics.md#value-notes) of up to four periods), a table of Comparisons, **Questions and tasks**, **Superseded values** and every value with its period, how it came in and who sent it. A value entered for someone else says "entered by" (not shown to Guests).
 
 ### Asking a question or assigning a task
 
