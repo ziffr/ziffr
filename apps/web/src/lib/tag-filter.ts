@@ -108,7 +108,7 @@ export function metricMatchesSearch(search: string, m: { name: string; descripti
 }
 
 /** How many rows the Metrics list draws at once: a Workspace with a thousand Metrics would otherwise send megabytes for one look. */
-export const LIST_PAGE = 50;
+const LIST_PAGE = 50;
 
 /** The part of a list one page shows, from the `page` parameter of an address (untrusted: any other word is the first page, a
  * number past the end is the last). `from` and `to` are the row numbers to say, counted from 1. Pure. */

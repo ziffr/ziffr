@@ -57,6 +57,7 @@ const KEPT_BY: Record<string, How> = {
   // Callers of a locked call, kept out by it and by heldBack / mayAnswer, which are true / false on this Installation.
   "packages/core/src/organisation-billing-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/account-deletion-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
+  "packages/core/src/db.ts": via("restFetch calls only the Installation's own database service (SUPABASE_REST_URL, set by whoever runs the server): nothing leaves"),
   "packages/core/src/tips-send.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/template-steps-mail.ts": via("sendMail only, after mailOn: refused as 'Email is not set up' (the person copies the steps from the screen instead)"),
   "packages/core/src/onboarding-reminders.ts": via("sendMail only, and only when mailEnabled: refused as 'Email is not set up'"),

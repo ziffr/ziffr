@@ -500,7 +500,8 @@ jobs:
           pnpm --filter @ziffr/web build
           # Counts what each page asks the database, for the step "Reads per page"; the app itself is as built.
           export ZIFFR_PAGE_READS_FILE="$RUNNER_TEMP/page-reads.jsonl"
-          (cd apps/web && NODE_OPTIONS="--import $GITHUB_WORKSPACE/scripts/page-reads-counter.mjs" nohup node ./node_modules/next/dist/bin/next start -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &)
+          export NODE_COUNTER="--import $GITHUB_WORKSPACE/scripts/page-reads-counter.mjs"
+          (cd apps/web && NODE_OPTIONS="$NODE_COUNTER" nohup node ./node_modules/next/dist/bin/next start -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://localhost:3000/api/v1/openapi.json > /dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/app.log"; exit 1
       - name: The SDK against the running app
