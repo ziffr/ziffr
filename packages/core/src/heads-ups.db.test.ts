@@ -11,7 +11,7 @@ import { headsUpOnCanvas } from "./heads-up-canvas";
 import { worthALook } from "./home-worth-a-look";
 import { markNotUseful, muteMetric, setHeadsUpSettings } from "./heads-up-state";
 import { opened } from "./test/db-fixtures";
-import { headsUpJob, listHeadsUps, resetHeadsUpBudget, rowFromDb, scanWorkspace } from "./heads-ups";
+import { headsUpJob, listHeadsUps, resetHeadsUpBudget, rowFromDb, rowsFromLists, scanWorkspace } from "./heads-ups";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { getMetrics } from "./workspace-data";
@@ -451,7 +451,7 @@ describe("the pair table is the core's alone", () => {
       const light = (await db().rpc("visible_heads_up_pairs_light", { p_ws: w.id, p_ids: asked })).data as { capped: boolean; columns: string[]; rows: unknown[][] };
       expect(light.capped).toBe(full.capped);
       if (asked === all) expect(light.rows.length).toBeGreaterThan(0);
-      expect(light.rows.map((r) => rowFromDb(Object.fromEntries(light.columns.map((c, i) => [c, r[i]]))))).toEqual(full.rows.map(rowFromDb));
+      expect(rowsFromLists(light.columns, light.rows)).toEqual(full.rows.map(rowFromDb));
     }
   });
 
