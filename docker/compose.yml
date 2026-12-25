@@ -285,11 +285,13 @@ configs:
       	}
       	# Home, the Metric list, a Metric, the dashboards and a dashboard, read and nothing else: any process that draws
       	# pages may answer. A list of what may, on purpose: a page not named here goes to `app`, which can do everything.
+      	# So for what follows the question mark: nothing, or these names with plain values, read as it was sent. A Metric's
+      	# Where used is not among them, because its pace is in the memory of `app`.
       	@drawn {
       		method GET
       		path_regexp ^/($$|metrics$$|metrics/[^/]+$$|dashboards$$|dashboards/[^/]+$$)
       		not path /metrics/new
-      		not query tab=where-used
+      		vars_regexp {http.request.uri.query} ^(((_rsc|all|page|sort|order|show|hidden|kind|origin|updated|view|period|range|full|bp|vs)=[A-Za-z0-9_.-]*|tab=(overview|targets|history|settings))(&((_rsc|all|page|sort|order|show|hidden|kind|origin|updated|view|period|range|full|bp|vs)=[A-Za-z0-9_.-]*|tab=(overview|targets|history|settings)))*)?$$
       	}
       	handle @drawn {
       		# Two fixed names: finding them by a lookup of its own made the proxy miss them under load.

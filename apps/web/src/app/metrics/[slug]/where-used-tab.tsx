@@ -22,6 +22,9 @@ export function tabFor<T extends string, L extends { id: T }>(all: readonly L[],
 /** The tab, only while it is the open one: nothing is read otherwise. */
 export function WhereUsedTab({ open, ...props }: { open: string; actor: Actor; metricId: number; slug: string }) {
   if (open !== "where-used") return null;
+  // How often a person may ask is counted in the memory of `app` (metric-flow.ts), so a process that only draws pages
+  // (docker/compose.yml, `pages`) does not answer. The proxy sends the tab to `app`; this holds if one ever does not.
+  if (process.env.ZIFFR_PAGES_ONLY) return <PageCard title={TITLE}><p role="status" className="text-sm">This cannot be shown right now. Reload the page.</p></PageCard>;
   return (
     <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
       <Chart {...props} />

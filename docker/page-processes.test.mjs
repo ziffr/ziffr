@@ -24,8 +24,13 @@ test("everything else stays with the app", () => {
   for (const path of ["/metrics/new", "/metrics/new/from-file/template", "/metrics/offered/3", "/api/health", "/api/v1/metrics", "/mcp", "/settings", "/print-pass/1", "/auth/callback", "/login", "/decks/1", "/dashboards/1/file", "/installation", "/metricsx"]) assert.ok(!shared(path), path);
 });
 
-test("where a Metric is used stays with the app, whose memory holds its pace", () => {
-  assert.ok(matcher.includes("not query tab=where-used"));
+test("what follows the question mark is shared only when it is on the list", () => {
+  const query = new RegExp(/vars_regexp \{http\.request\.uri\.query\} (\S+)/.exec(matcher)[1].replaceAll("$$", "$"));
+  for (const q of ["", "page=2", "sort=name&order=desc", "tab=history", "tab=settings&range=all", "_rsc=1a2b3", "view=table&period=2026-11"]) assert.ok(query.test(q), q);
+  // Where used keeps its pace in the memory of `app`; a query that can be read in two ways goes there too.
+  for (const q of ["tab=where-used", "tab=where-used&x=;", "tab=where-used&x=%zz", "tab=where-used&page=;", "tab=where-used&page=%zz", "page=2&tab=where-used",
+    "tab=history&tab=where-used", "tab=where%2Dused", "%74ab=where-used", "t%61b=where-used", "tab[]=where-used", "Tab=where-used", "tab", "page=2;tab=where-used",
+    "page=2&", "&page=2", "q=revenue", "nxtPslug=x", "page=2\ntab=where-used"]) assert.ok(!query.test(q), q);
 });
 
 test("a process that only draws pages says so, and makes no setup code", () => {

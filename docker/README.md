@@ -140,7 +140,7 @@ To go back, remove `ZIFFR_DEMO_CHANGES`, start again and call the job once more.
 
 One process of Ziffr uses one processor core. Where many people work at the same moment and the server has cores to spare, let more processes draw pages: add `ZIFFR_PAGE_PROCESSES=1` to your settings file and run `docker compose up -d`.
 
-- The proxy then shares the reading of Home, the list of Metrics, a Metric, the list of dashboards and a dashboard between them and `app`. Everything else stays with `app`: saving, the API, scheduled jobs, files and settings.
+- The proxy then shares the reading of Home, the list of Metrics, a Metric, the list of dashboards and a dashboard between them and `app`. Everything else stays with `app`: saving, the API, scheduled jobs, files, settings, searches and a Metric's Where used.
 - One is right for a server with two cores and 4 GB of memory; with more cores, take at most the number of cores less two, as the database needs some too. Count about 600 MB of memory for each.
 - Do not scale `app` itself (`--scale app=2`): it keeps the pace limits, the guard against a form sent twice and the jobs that are running in its own memory, so two of them would not know of each other.
 
