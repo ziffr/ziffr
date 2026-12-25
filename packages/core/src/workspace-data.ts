@@ -154,8 +154,13 @@ async function valuesRead(ws: string, { data, error }: { data: unknown; error: {
     console.error("Values could not be read:", error.message);
     throw new Error("Values could not be read. Try again in a moment.");
   }
-  return openObservations(ws, (data ?? []) as Record<string, unknown>[]);
+  // Each value comes as a list in this order: no name on every value to send and read.
+  const rows = ((data ?? []) as unknown[][]).map((v) => Object.fromEntries(OBSERVATION_COLUMNS.map((c, i) => [c, v[i]])));
+  return openObservations(ws, rows);
 }
+
+// The order latest_observation_rows and recent_observation_rows answer in (migration observation_rows).
+const OBSERVATION_COLUMNS = ["id", "metric_id", "period_start", "value", "value_sealed", "submitter_id", "source", "original_value", "original_value_sealed", "access_key_id", "created_at"] as const;
 
 /** The latest value of each period (what a chart plots), optionally of some Metrics and periods only (period starts,
  * both included), ordered by Metric, then period. One answer from the database, so no row limit cuts it.
@@ -163,13 +168,13 @@ async function valuesRead(ws: string, { data, error }: { data: unknown; error: {
  * Derived Metric, Total, Method, Snapshot, export, API or MCP answer can carry a value nobody has vouched for. `withHeld`
  * is for the few readers that must see it (listed in held-readers.test.ts), each saying why at its call. */
 export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("latest_observations", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
+  return valuesRead(ws, await db().rpc("latest_observation_rows", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
 }
 
 /** The latest value of each of a Metric's last `points` periods, for lists with a trend line. A period waiting for
  * approval or rejected has no number here (see getLatestObservations); `withHeld` is for readers that show no number. */
 export async function getRecentObservations(ws: string, points: number, metricIds?: number[], opts: { withHeld?: boolean } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("recent_observations", { p_workspace: ws, p_points: Math.max(0, Math.trunc(points)), p_metric_ids: metricIds ?? null, p_with_held: opts.withHeld === true }));
+  return valuesRead(ws, await db().rpc("recent_observation_rows", { p_workspace: ws, p_points: Math.max(0, Math.trunc(points)), p_metric_ids: metricIds ?? null, p_with_held: opts.withHeld === true }));
 }
 
 /** One value of a workspace by id, or null. */
