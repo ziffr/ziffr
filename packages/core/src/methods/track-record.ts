@@ -16,7 +16,7 @@ import { fractionOf, lowestTerms, minus, nearest, over, plus, type Fraction } fr
 import { holtFit } from "../forecast";
 import { periodsBetween, type Span } from "../periods";
 import type { Point } from "../types";
-import { fitHoltWinters } from "./holt-winters";
+import { fitHoltWinters, type SeasonalRun } from "./holt-winters";
 import { Z80 } from "./normal-curve";
 
 /** The Methods a track record and the choice between them know: Holt's linear trend, and the seasonal Holt-Winters. */
@@ -36,7 +36,7 @@ const ZERO: Fraction = { num: BigInt(0), den: BigInt(1) };
 // Stryker disable next-line EqualityOperator: the size of 0 is 0 whichever side of the sign it is read from.
 const size = (a: Fraction): Fraction => (a.num < BigInt(0) ? { num: -a.num, den: a.den } : a);
 
-type Predictor = (rows: Point[], span: Span, season: number) => Map<number, Prediction>;
+type Predictor = (rows: Point[], span: Span, season: number, made?: SeasonalRun) => Map<number, Prediction>;
 
 // A value's prediction counts only where the period before it has a value. Every prediction is for the fifth value or later,
 // so the row before it exists.
@@ -54,9 +54,9 @@ const holtPredictions: Predictor = (rows, span) => {
 };
 
 // The seasonal method predicts from the third season on only: its first two seasons are what it starts from.
-const seasonalPredictions: Predictor = (rows, span, season) => {
+const seasonalPredictions: Predictor = (rows, span, season, made) => {
   const out = new Map<number, Prediction>();
-  const run = fitHoltWinters(rows, span, season);
+  const run = made ?? fitHoltWinters(rows, span, season);
   if (!run.ok) return out;
   const at = new Map(rows.map((r, i) => [r.period, i]));
   for (const s of run.fit.steps) {
@@ -68,11 +68,11 @@ const seasonalPredictions: Predictor = (rows, span, season) => {
 
 const PREDICTORS: Record<Candidate, Predictor> = { holt: holtPredictions, holtWinters: seasonalPredictions };
 
-// The outcomes of a method over a series, by row, for the rows from `from` on.
-function outcomes(rows: Point[], span: Span, season: number, method: Candidate, from: number): (Outcome & { row: number })[] {
+// The outcomes of a method over a series, by row, for the rows from `from` on. `made` is the seasonal fit of these rows, where it was already worked out.
+function outcomes(rows: Point[], span: Span, season: number, method: Candidate, from: number, made?: SeasonalRun): (Outcome & { row: number })[] {
   const out: (Outcome & { row: number })[] = [];
   // The predictions were made in order, and a Map keeps the order it was given.
-  for (const [row, p] of PREDICTORS[method](rows, span, season)) {
+  for (const [row, p] of PREDICTORS[method](rows, span, season, made)) {
     if (row < from) continue;
     const miss = lowestTerms(minus(fractionOf(rows[row].value), p.predicted));
     const sd = Math.sqrt(nearest(over(p.squares, { num: BigInt(p.errors), den: BigInt(1) })));
@@ -106,12 +106,13 @@ export type Choice = {
 };
 
 /** The rule written down (spec 0041, Decision 2): the Method with the smaller typical miss on the last third of the series,
- * Holt on a tie. Not a search: two Methods, one comparison, the same periods for both. */
-export function chooseMethod(points: Point[], span: Span, season: number): Choice {
+ * Holt on a tie. Not a search: two Methods, one comparison, the same periods for both. `made` is the seasonal fit of these very
+ * points: a caller that needs it afterwards makes it once and hands it over, because it is the costly part. */
+export function chooseMethod(points: Point[], span: Span, season: number, made: SeasonalRun = fitHoltWinters(points, span, season)): Choice {
   const rows = readSeries(points);
   const from = rows.length - Math.floor(rows.length / 3);
-  if (!fitHoltWinters(rows, span, season).ok) return { method: "holt", why: "holt-only", holt: null, seasonal: null };
-  const [holt, seasonal] = [outcomes(rows, span, season, "holt", from), outcomes(rows, span, season, "holtWinters", from)];
+  if (!made.ok) return { method: "holt", why: "holt-only", holt: null, seasonal: null };
+  const [holt, seasonal] = [outcomes(rows, span, season, "holt", from), outcomes(rows, span, season, "holtWinters", from, made)];
   // The periods both could be tested on.
   // Whatever the seasonal Method could test (its first two seasons are whole, so the row is at least the fifth) Holt could too.
   const heldBySeasonal = new Set(seasonal.map((o) => o.period));

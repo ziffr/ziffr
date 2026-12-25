@@ -70,8 +70,11 @@ export type SeasonalFit = {
 /** Why the method cannot run: the season is shorter than 2 periods (a yearly Metric has none), the series is shorter than two seasons, or a period in the first two seasons has no value. */
 export type SeasonalRefusal = "season" | "short" | "start-gap";
 
+/** What a run of the method gives: its fit, or why it cannot run. */
+export type SeasonalRun = { ok: true; fit: SeasonalFit } | { ok: false; why: SeasonalRefusal };
+
 /** The method's fit, or why it cannot run. The input is only read; periods are read as every Method reads them (readSeries). */
-export function fitHoltWinters(points: Point[], span: Span, season: number): { ok: true; fit: SeasonalFit } | { ok: false; why: SeasonalRefusal } {
+export function fitHoltWinters(points: Point[], span: Span, season: number): SeasonalRun {
   if (season < 2) return { ok: false, why: "season" };
   const rows = readSeries(points);
   if (rows.length < 2 * season) return { ok: false, why: "short" };
