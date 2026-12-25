@@ -53,16 +53,18 @@ async function chatConnections(workspaceId: string): Promise<{ app: string; kind
 }
 
 /** Who to set up or lock out. `admin` is the customer's own account, which runs the changes. */
-export type ConsultantRequest = { admin: string; email: string; role?: "admin" | "member"; workspaceNames?: string[] };
+export type ConsultantRequest = { admin: string; email: string; role?: "admin" | "member"; workspaceNames?: string[]; person?: string };
 
 /** One Workspace of a consultant with their key there. `key.secret` is shown this once. */
 export type ConsultantWorkspace = { id: string; name: string; key: { secret: string; expiresOn: string; scopes: Scope[] } };
 
 /** What setting up prints. */
-export type ConsultantAdded = { workspaces: ConsultantWorkspace[]; role: "admin" | "member"; account?: { created: true } };
+export type ConsultantAdded = { workspaces: ConsultantWorkspace[]; role: "admin" | "member"; account?: { created: true }; person?: string };
 
-/** What locking out prints, per Workspace. `left` names what was not ended and needs a person. */
-export type ConsultantRemoved = { workspaces: { id: string; name: string; feedKeys: string[]; viewLinks: number; invitations: number; webhooks: string[]; exports: string[]; metricsLeftOff: number }[]; left: string[] };
+/** What locking out prints, per Workspace. `left` names what was not ended and needs a person; `failed` is the part of it
+ * where access is still there (a membership, a key or a role that did not end), the rest is for a person to look at.
+ * `noPerson` says that nobody was found, so nothing could be checked. */
+export type ConsultantRemoved = { workspaces: { id: string; name: string; feedKeys: string[]; viewLinks: number; invitations: number; webhooks: string[]; exports: string[]; metricsLeftOff: number }[]; left: string[]; failed: string[]; noPerson?: true };
 
 // The customer's account and the Workspaces it manages, oldest first.
 async function customer(admin: string): Promise<{ personId: string; workspaces: { id: string; name: string; role: "owner" | "admin" }[] }> {
@@ -288,7 +290,7 @@ export async function addConsultant(req: ConsultantRequest): Promise<ConsultantA
   await ensureSignIn(personId, email, added);
   const out: ConsultantWorkspace[] = [];
   for (const ws of targets) out.push(await join(ws, ownerId, personId, email, role));
-  return { workspaces: out, role, ...added };
+  return { workspaces: out, role, ...added, person: personId };
 }
 
 /** Makes a further Workspace with the customer's account as Owner and the consultant as Admin, with their key there. Only
@@ -330,21 +332,43 @@ export async function addConsultantWorkspace(req: { admin: string; email: string
 export async function removeConsultant(req: ConsultantRequest): Promise<ConsultantRemoved> {
   const { personId: ownerId, workspaces } = await customer(req.admin);
   const email = req.email.trim().toLowerCase();
-  let personId: string;
+  // The id from setting up finds them also after they deleted their account or changed their address; whoever has the
+  // address now is ended too.
+  const given = req.person?.trim().toLowerCase();
+  if (given !== undefined && !PERSON_ID.test(given)) throw new Refused("That is not a person's id.");
+  let byAddress: string | undefined;
   try {
-    personId = await personByAddress(email, false);
+    byAddress = await personByAddress(email, false);
   } catch (e) {
     if (!(e instanceof Refused && /No person/.test(e.message))) throw e;
-    const named = serverAdminAddresses().includes(email);
-    return { workspaces: [], left: named ? ["Their address is named as a server admin (ZIFFR_INSTALLATION_ADMINS). Take it out of the server's settings."] : [] };
+  }
+  const people = [...new Set([given, byAddress].filter((id): id is string => !!id))];
+  const out: ConsultantRemoved = { workspaces: [], left: [], failed: [] };
+  if (!people.length) {
+    out.noPerson = true;
+    out.left.push("No person has that address here, so nothing could be checked. If they had an account, they may have deleted it or changed the address: look at the people, Feed Keys, View Links, Webhooks and Scheduled Exports of each Workspace.");
+    if (serverAdminAddresses().includes(email)) stillIn(out, "Their address is named as a server admin (ZIFFR_INSTALLATION_ADMINS). Take it out of the server's settings.");
+    return out;
   }
   // Whatever else they have become since they were added, their access here ends; only the customer's own account stays.
-  if (personId === ownerId) throw new Refused("That address is the customer's own account.");
-  const out: ConsultantRemoved = { workspaces: [], left: [] };
+  if (people.includes(ownerId)) throw new Refused("That address is the customer's own account.");
+  for (const personId of people) await removePerson(out, email, personId, ownerId, workspaces);
+  return out;
+}
+
+const PERSON_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+// Something that is still a way in: it is left and it failed.
+function stillIn(out: ConsultantRemoved, line: string) {
+  out.left.push(line);
+  out.failed.push(line);
+}
+
+async function removePerson(out: ConsultantRemoved, email: string, personId: string, ownerId: string, workspaces: Managed[]): Promise<void> {
   for (const ws of workspaces) {
     const role = await roleIn(ws.id, personId);
     if (role === "owner") {
-      out.left.push(`${ws.name}: they are its Owner, so nothing there was ended. Transfer the Workspace and run this again.`);
+      stillIn(out, `${ws.name}: they are its Owner, so nothing there was ended. Transfer the Workspace and run this again.`);
       continue;
     }
     const owner: Actor = { personId: ownerId, workspaceId: ws.id, role: ws.role };
@@ -355,7 +379,7 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
         await step();
         return true;
       } catch (e) {
-        out.left.push(`${ws.name}: ${what} (${(e as Error).message})`);
+        stillIn(out, `${ws.name}: ${what} (${(e as Error).message})`);
         return false;
       }
     };
@@ -395,7 +419,7 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
     out.left.push(...(await untraced(ws.id)).map((line) => `${ws.name}: ${line}`));
     if (role || done.feedKeys.length || done.viewLinks || done.invitations || done.webhooks.length || done.exports.length) out.workspaces.push(done);
   }
-  out.left.push(...(await powersOf(email, personId)));
+  for (const line of await powersOf(email, personId)) stillIn(out, line);
   // A Workspace they made themselves is theirs: nothing in it is ended, so it is named for the customer to see.
   const own = await db().from("memberships").select("workspaces(id, name)").eq("user_id", personId).eq("role", "owner");
   if (own.error) throw new Error("Their memberships could not be read.");
@@ -406,6 +430,5 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
   const rest = await db().from("memberships").select("workspace_id").eq("user_id", personId).neq("role", "owner");
   if (rest.error) throw new Error("Their memberships could not be read.");
   const count = rest.data.filter((m) => !workspaces.some((w) => w.id === m.workspace_id)).length;
-  if (count) out.left.push(`They are still a member of ${count} Workspace(s) the customer's account does not manage.`);
-  return out;
+  if (count) stillIn(out, `They are still a member of ${count} Workspace(s) the customer's account does not manage.`);
 }

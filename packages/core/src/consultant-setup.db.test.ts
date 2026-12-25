@@ -55,7 +55,7 @@ describe("consultant set-up", () => {
     expect(await actorForKey(own.secret)).toBeNull();
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("user_id", theirs.personId);
     expect(data).toEqual([]);
-    expect(await removeConsultant({ admin, email })).toEqual({ workspaces: [], left: [] });
+    expect(await removeConsultant({ admin, email })).toEqual({ workspaces: [], left: [], failed: [] });
   });
 
   it("ends their Webhooks, names who they let in, and leaves a Workspace they own", async () => {
@@ -294,5 +294,25 @@ describe("consultant set-up", () => {
     made.push(owner.workspaceId);
     await expect(addConsultant({ admin, email: admin })).rejects.toThrow("customer's own account");
     expect(() => parseArgs(["--admin", admin])).toThrow("add, workspace, remove");
+  });
+
+  it("checks a person by their id after the address is gone, and does not call an unknown address done", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    const added = await addConsultant({ admin, email });
+    // As after a deleted account: the row stays, without the address.
+    await db().from("profiles").update({ email: null }).eq("id", added.person!);
+
+    const blind = await removeConsultant({ admin, email });
+    expect(blind.noPerson).toBe(true);
+    expect(blind.left.join("\n")).toContain("No person has that address");
+    expect(await actorForKey(only(added).secret)).not.toBeNull();
+
+    const gone = await removeConsultant({ admin, email, person: added.person });
+    expect(gone.left).toEqual([]);
+    expect(await actorForKey(only(added).secret)).toBeNull();
+    await expect(removeConsultant({ admin, email, person: "x) or (1" })).rejects.toThrow("not a person's id");
   });
 });
