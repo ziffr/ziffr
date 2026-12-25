@@ -18,6 +18,7 @@ import { RecentCalls } from "@/components/recent-calls";
 import type { Scope, WorkspaceRoleName } from "@ziffr/core/actor";
 import { formatDate } from "@ziffr/core/format";
 import { offeredScopeGroups } from "./scope-groups";
+import { SelectAllScopes } from "@/components/select-all-scopes";
 
 /** What is ticked after a change. Fetching a Scheduled Export goes with nothing else (spec 0132). */
 const toggled = (now: Scope[], s: Scope, on: boolean): Scope[] =>
@@ -55,6 +56,10 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
   const [secret, setSecret] = useState<string | null>(null);
   const [exportId, setExportId] = useState("");
   const fetches = scopes.includes("exports:read");
+  const groups = offeredScopeGroups({ canCreate, canReadUsage, role }).map((g) => ({ ...g, scopes: exports.length ? g.scopes : g.scopes.filter((s) => s !== "exports:read") })).filter((g) => g.scopes.length > 0);
+  const offered = groups.flatMap((g) => g.scopes);
+  // Fetching a Scheduled Export goes with nothing else (spec 0132), so "Select all" never ticks it.
+  const together = (list: Scope[]) => list.filter((s) => s !== "exports:read");
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createKey({ name, scopes, expiresOn: expires, exportId: fetches ? exportId : undefined }))); setName(""); }, "Key created"); }}>
@@ -90,9 +95,13 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
         </Field>
         <FieldSet className="min-w-0 gap-3">
           <FieldLegend variant="label">What it may do</FieldLegend>
-          {offeredScopeGroups({ canCreate, canReadUsage, role }).map((g) => ({ ...g, scopes: exports.length ? g.scopes : g.scopes.filter((s) => s !== "exports:read") })).map((g) => (
+          <SelectAllScopes listed={offered} tickable={together(offered)} current={scopes} onChange={setScopes} className="font-medium" hint={offered.includes("exports:read") ? "Leaves out “Fetch a Scheduled Export”, which goes with nothing else." : undefined} />
+          {groups.map((g) => (
             <FieldSet key={g.title} className="min-w-0 gap-0">
-              <FieldLegend variant="label" className="mb-0 text-muted-foreground">{g.title}</FieldLegend>
+              {/* A group of one box needs no box of its own. */}
+              <FieldLegend variant="label" className="mb-0 text-muted-foreground">
+                {together(g.scopes).length > 1 ? <SelectAllScopes listed={g.scopes} tickable={together(g.scopes)} current={scopes} onChange={setScopes} label={g.title} name={`Select all: ${g.title}`} /> : g.title}
+              </FieldLegend>
               <div className="grid items-start gap-x-6 sm:grid-cols-2">
                 {g.scopes.map((s) => <ScopeBox key={s} scope={s} checked={scopes.includes(s)} onChange={(v) => setScopes(toggled(scopes, s, Boolean(v)))} />)}
               </div>

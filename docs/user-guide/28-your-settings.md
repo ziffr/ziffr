@@ -295,7 +295,7 @@ With several Workspaces ticked, **All chosen** beside a permission limits it to 
 
 The page [Connected assistants](app:/settings/assistants) then lists it with "Works until" and the last use. A card says **Reads Metrics and dashboards**, **Reads and sends values** or **Reads and makes changes**.
 
-- **Change** what it may do in one Workspace, then **Save**. You can also remove it from that Workspace there.
+- **Change** what it may do in one Workspace, then **Save**. **Select all** ticks or clears the list; it leaves out what can message others or change things for everyone. You can also remove it from that Workspace there.
 - **Add a workspace**, then **Add workspace**.
 - **Disconnect** ends it at once, everywhere.
 
@@ -388,7 +388,7 @@ It cannot approve values, manage Feeds, run Workflows now, name Approvers or who
 A key lets a program work as you in this Workspace.
 
 1. Open [Access Keys](app:/settings/keys). Type a **Name**, such as "Shop export".
-2. Under **What it may do**, tick only what the program needs (**Read metrics** is ticked at first), and set **Until**.
+2. Under **What it may do**, tick only what the program needs (**Read metrics** is ticked at first), and set **Until**. **Select all** ticks or clears every box, and the box beside a heading does the same for that group.
 3. Choose **Create key**. Copy the key then.
 
 The list shows each key, its end date and last use. Use the button beside it to revoke it; it stops at once. A Practice Workspace and the demo have no keys. See [Access Keys](27-connections-and-data.md#access-keys).

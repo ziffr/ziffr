@@ -18,7 +18,8 @@ import { SCOPE_HINT, SCOPE_LABEL, summary } from "@/lib/assistant-scopes";
 import type { AssistantCard, AssistantRow } from "@ziffr/core/assistant-connections";
 import { ASSISTANT_SCOPES, CREATING_SCOPES, type Scope } from "@ziffr/core/actor";
 import { formatDate } from "@ziffr/core/format";
-import { stillOffered } from "@/app/oauth/authorize/consent-choice";
+import { selectAllScopes, stillOffered } from "@/app/oauth/authorize/consent-choice";
+import { SelectAllScopes } from "@/components/select-all-scopes";
 
 /** A workspace the person belongs to; a guest there cannot let an assistant create anything. */
 export type MyWorkspace = { id: string; name: string; canCreate: boolean; canInvite?: boolean };
@@ -31,6 +32,8 @@ function ScopeBoxes({ scopes, onChange, canCreate, canInvite }: { scopes: Scope[
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-medium">{summary(scopes)}</p>
+      {/* As on the consent screen, "Select all" never ticks what reaches other people. */}
+      <SelectAllScopes listed={shownScopes} tickable={selectAllScopes(shownScopes, [])} current={scopes} onChange={onChange} className="gap-2 font-medium" hint={selectAllScopes(shownScopes, []).length < shownScopes.length ? "Leaves out what can message others or change things for everyone: tick those on their own." : undefined} />
       {shownScopes.map((s) => (
         <label key={s} className="flex items-start gap-2 py-1 text-sm max-md:min-h-11">
           <NativeCheckbox checked={scopes.includes(s)} onChange={(e) => onChange(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5" />
