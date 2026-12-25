@@ -390,10 +390,10 @@ async function pairHeadsUps(actor: Actor, mine: Metric[], names: Map<number, str
   // One statement answers both whether the table's rows were chosen by the cap and, only if not, the rows: they are read from one
   // snapshot, so a scan running meanwhile cannot make them disagree (and while it runs the flag only gets stricter).
   const { data: answer, error: readError } = await db().// p_ids holds the Offered Metrics served NOW: a stored pair of one that is not (ended, archived, not allowed to this audience) is not returned, whatever the table holds.
-  rpc("visible_heads_up_pairs", { p_ws: ws, p_ids: [...mine.map((m) => m.id), ...offered.served.map((o) => o.id)] });
+  rpc("visible_heads_up_pairs_light", { p_ws: ws, p_ids: [...mine.map((m) => m.id), ...offered.served.map((o) => o.id)] });
   // Fail closed: without the answer, nothing is told.
   if (readError || !answer) throw new Error("Heads-ups could not be read. Try again in a moment.");
-  const { capped, rows: stored } = answer as { capped: boolean; rows: Record<string, unknown>[] };
+  const { capped, columns, rows: stored } = answer as { capped: boolean; columns: string[]; rows: unknown[][] };
   // Pairs one of whose Metrics is worked out from the other, or both from the same, are left out: over the Metrics they see.
   const make = (rows: PairRow[], notScanned: readonly (readonly [number, number])[] = []) => {
     const related = relatedAmong(mine);
@@ -409,7 +409,7 @@ async function pairHeadsUps(actor: Actor, mine: Metric[], names: Map<number, str
         const alone = await scanSubset(ws, day, () => mine, () => () => false, offered.served);
         return make(alone.rows, alone.notScanned);
       })
-    : make(stored.map(rowFromDb));
+    : make(stored.map((values) => rowFromDb(Object.fromEntries(columns.map((c, i) => [c, values[i]])))));
 }
 
 /** How long the Heads-ups about one Metric each stand once worked out (the budget's KEEP_MS), unless something they rest on changed. */
