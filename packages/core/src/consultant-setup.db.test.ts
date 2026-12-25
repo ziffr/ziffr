@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { setUpAutomation } from "./automation-setup";
-import { addConsultant, removeConsultant } from "./consultant-setup";
+import { addConsultant, consultantWorkspaces, removeConsultant } from "./consultant-setup";
 import { parseArgs } from "./consultant-setup-cli";
 import { db } from "./db";
 import { inviteByEmail, acceptInvitation } from "./invitations";
@@ -68,10 +68,23 @@ describe("consultant set-up", () => {
     made.push(ownId);
     const own = await createAccessKey({ personId: them.personId, workspaceId: ownId, role: "owner" }, { name: "Own", scopes: ["metrics:read"], expiresOn: added.key.expiresOn });
 
+    // The friend lets in another, leaves an invitation open, and is gone again before the consultant is removed.
+    await db().from("memberships").update({ role: "admin" }).eq("workspace_id", owner.workspaceId).eq("user_id", friendId);
+    const asFriend = { personId: friendId, workspaceId: owner.workspaceId, role: "admin" as const };
+    const third = address("third");
+    const invite = await inviteByEmail(asFriend, { email: third, role: "member" }, undefined, false);
+    await acceptInvitation({ personId: await personByAddress(third, true), verifiedEmail: third }, invite.token);
+    const waiting = address("waiting");
+    await inviteByEmail(asFriend, { email: waiting, role: "member" }, undefined, false);
+    await createWebhook(asFriend, { name: "Friends", url: "https://example.com/friend" });
+    await db().from("memberships").delete().eq("workspace_id", owner.workspaceId).eq("user_id", friendId);
+
     const gone = await removeConsultant({ admin, email });
     expect(gone.workspaces.map((w) => w.webhooks)).toEqual([["Theirs"]]);
-    expect(gone.left).toHaveLength(1);
-    expect(gone.left[0]).toContain(friend);
+    expect(gone.left).toHaveLength(3);
+    expect(gone.left.join("\n")).toContain(third);
+    expect(gone.left.join("\n")).toContain(waiting);
+    expect(gone.left.join("\n")).toContain('Webhook "Friends"');
     const { data } = await db().from("webhooks").select("disabled_at").eq("id", hook.id).single();
     expect(data!.disabled_at).not.toBeNull();
     expect(await actorForKey(added.key.secret)).toBeNull();
@@ -83,6 +96,25 @@ describe("consultant set-up", () => {
     const again = await removeConsultant({ admin, email });
     expect(again.left.some((l) => l.includes("they are its Owner"))).toBe(true);
     expect(await actorForKey(own.secret)).not.toBeNull();
+  });
+
+  it("asks which Workspace when there are several, and names a role that leaving does not end", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    await addConsultant({ admin, email });
+    const { data: me } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("role", "owner").single();
+    made.push(await createWorkspace(me!.user_id as string, "Second"));
+    expect((await consultantWorkspaces(admin)).workspaces).toHaveLength(2);
+    await expect(addConsultant({ admin, email })).rejects.toThrow("Say which");
+
+    const them = await personByAddress(email, false);
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", owner.workspaceId).single();
+    await db().from("organisation_admins").insert({ organisation_id: ws!.organisation_id, person_id: them });
+    const gone = await removeConsultant({ admin, email });
+    expect(gone.left).toEqual([expect.stringContaining("Organisation Admin")]);
+    await db().from("organisation_admins").delete().eq("person_id", them);
   });
 
   it("never takes the customer's own account, and needs add or remove", async () => {

@@ -42,22 +42,77 @@ async function customer(admin: string): Promise<{ personId: string; workspaces: 
   return { personId, workspaces };
 }
 
-// The Workspace Webhooks they made or gave a new secret (so they saw it), and the people who joined by their invitations.
-async function throughThem(workspaceId: string, personId: string): Promise<{ webhooks: { id: string; name: string }[]; joined: string[] }> {
-  const [hooks, replaced, invited] = await Promise.all([
+// Everyone who joined by their invitations, or by those of such a person, whether still a member or not.
+async function invitedThrough(workspaceId: string, personId: string, ownerId: string): Promise<Map<string, string>> {
+  const found = new Map<string, string>(); // person → the address they were invited at
+  for (let next = [personId]; next.length; ) {
+    const { data, error } = await db().from("invitations").select("email, accepted_by").eq("workspace_id", workspaceId).in("created_by", next).not("accepted_by", "is", null);
+    if (error) throw new Error("Who joined through their invitations could not be read.");
+    next = [];
+    for (const i of data) {
+      const id = i.accepted_by as string;
+      if (id === personId || id === ownerId || found.has(id)) continue;
+      found.set(id, (i.email as string | null) ?? "someone who used their invitation link");
+      next.push(id);
+    }
+  }
+  return found;
+}
+
+// What is named for a person to look at: who joined through them and is still a member, and what any of those left open.
+async function throughThem(workspaceId: string, personId: string, ownerId: string): Promise<string[]> {
+  const invited = await invitedThrough(workspaceId, personId, ownerId);
+  if (!invited.size) return [];
+  const ids = [...invited.keys()];
+  const [members, hooks, keys, links, open] = await Promise.all([
+    db().from("memberships").select("user_id").eq("workspace_id", workspaceId).in("user_id", ids),
+    db().from("webhooks").select("name, created_by").eq("workspace_id", workspaceId).in("created_by", ids).is("owner_id", null).is("disabled_at", null),
+    db().from("access_keys").select("name, created_by").eq("workspace_id", workspaceId).in("created_by", ids).is("revoked_at", null).not("feed_id", "is", null),
+    db().from("view_links").select("id, created_by").eq("workspace_id", workspaceId).in("created_by", ids).is("revoked_at", null),
+    db().from("invitations").select("email, created_by").eq("workspace_id", workspaceId).in("created_by", ids).is("revoked_at", null).is("accepted_at", null),
+  ]);
+  if (members.error || hooks.error || keys.error || links.error || open.error) throw new Error("What came in through them could not be read.");
+  const who = (id: unknown) => invited.get(id as string);
+  return [
+    ...members.data.map((m) => `${who(m.user_id)} joined through an invitation from them or from someone they let in. Check this person and remove them if the customer does not know them.`),
+    ...hooks.data.map((h) => `the Webhook "${h.name}", made by ${who(h.created_by)}, is still on.`),
+    ...keys.data.map((k) => `the Feed Key "${k.name}", made by ${who(k.created_by)}, still works.`),
+    ...links.data.map((l) => `a View Link made by ${who(l.created_by)} still works.`),
+    ...open.data.map((i) => `an invitation from ${who(i.created_by)} to ${(i.email as string | null) ?? "anyone with the link"} is still open.`),
+  ];
+}
+
+// The Feed Keys, View Links and open invitations they made that still work.
+async function madeBy(workspaceId: string, personId: string) {
+  const [feedKeys, links, invites] = await Promise.all([
+    db().from("access_keys").select("id, name").eq("workspace_id", workspaceId).eq("created_by", personId).is("revoked_at", null).not("feed_id", "is", null),
+    db().from("view_links").select("id").eq("workspace_id", workspaceId).eq("created_by", personId).is("revoked_at", null),
+    db().from("invitations").select("id").eq("workspace_id", workspaceId).eq("created_by", personId).is("revoked_at", null).is("accepted_at", null),
+  ]);
+  if (feedKeys.error || links.error || invites.error) throw new Error("What they made could not be read.");
+  return { feedKeys: feedKeys.data, links: links.data, invites: invites.data };
+}
+
+// The Workspace Webhooks, still on, that they made or gave a new secret (so they saw it).
+async function webhooksOf(workspaceId: string, personId: string): Promise<{ id: string; name: string }[]> {
+  const [hooks, replaced] = await Promise.all([
     db().from("webhooks").select("id, name, created_by").eq("workspace_id", workspaceId).is("owner_id", null).is("disabled_at", null),
     db().from("audit_events").select("object_id").eq("workspace_id", workspaceId).eq("actor_id", personId).eq("kind", "webhook.secret_replaced"),
-    db().from("invitations").select("email, accepted_by").eq("workspace_id", workspaceId).eq("created_by", personId).not("accepted_by", "is", null).neq("accepted_by", personId),
   ]);
-  if (hooks.error || replaced.error || invited.error) throw new Error("What they made could not be read.");
+  if (hooks.error || replaced.error) throw new Error("What they made could not be read.");
   const seen = new Set(replaced.data.map((e) => e.object_id as string));
-  const members = invited.data.length ? await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).in("user_id", invited.data.map((i) => i.accepted_by as string)) : { data: [], error: null };
-  if (members.error) throw new Error("Who joined through their invitations could not be read.");
-  const still = new Set(members.data.map((m) => m.user_id as string));
-  return {
-    webhooks: hooks.data.filter((h) => h.created_by === personId || seen.has(h.id as string)).map((h) => ({ id: h.id as string, name: h.name as string })),
-    joined: invited.data.filter((i) => still.has(i.accepted_by as string)).map((i) => (i.email as string | null) ?? "someone who used their invitation link"),
-  };
+  return hooks.data.filter((h) => h.created_by === personId || seen.has(h.id as string)).map((h) => ({ id: h.id as string, name: h.name as string }));
+}
+
+// Power over the Installation or an Organisation, which leaving a Workspace does not end.
+async function powersOf(email: string, personId: string): Promise<string[]> {
+  const org = await db().from("organisation_admins").select("organisation_id").eq("person_id", personId);
+  if (org.error) throw new Error("Their roles could not be read.");
+  const out: string[] = [];
+  if (serverAdminAddresses().includes(email)) out.push("Their address is named as a server admin (ZIFFR_INSTALLATION_ADMINS). Take it out of the server's settings.");
+  else if (await isInstallationAdmin({ personId })) out.push("They are still an Installation Admin. Remove that in the Installation pages.");
+  if (org.data.length) out.push(`They are still an Organisation Admin of ${org.data.length} Organisation(s). Remove that in the Organisation.`);
+  return out;
 }
 
 // A consultant is never someone with power over the Installation or the Organisation, and never the customer themselves.
@@ -77,15 +132,21 @@ const roleIn = async (workspaceId: string, personId: string) => {
   return data?.role as string | undefined;
 };
 
-/** Makes the consultant's account, membership and Access Key in the Workspace named by id or name (else the customer's
- * oldest one; a name that does not match exactly one is refused).
+/** The Workspaces the customer's account manages, so that the one to set a consultant up in can be named beforehand. */
+export async function consultantWorkspaces(admin: string): Promise<{ workspaces: { id: string; name: string }[] }> {
+  return { workspaces: (await customer(admin)).workspaces.map(({ id, name }) => ({ id, name })) };
+}
+
+/** Makes the consultant's account, membership and Access Key in the Workspace named by id or name (without a name, the
+ * only one the customer manages; several, or a name that does not match exactly one, is refused).
  * Safe to run again: the key made before is revoked and a new one is made. */
 export async function addConsultant(req: ConsultantRequest): Promise<ConsultantAdded> {
   const role = req.role ?? "admin";
   if (role !== "admin" && role !== "member") throw new Refused("The role is admin or member.");
   const { personId: ownerId, workspaces } = await customer(req.admin);
   const wanted = req.workspaceName?.trim();
-  const matching = wanted ? workspaces.filter((w) => w.id === wanted || w.name === wanted) : workspaces.slice(0, 1);
+  const matching = wanted ? workspaces.filter((w) => w.id === wanted || w.name === wanted) : workspaces;
+  if (!wanted && matching.length > 1) throw new Refused(`The account manages several Workspaces. Say which: ${matching.map((w) => `"${w.name}" (${w.id})`).join(", ")}.`);
   if (matching.length !== 1) throw new Refused(matching.length ? "Several Workspaces have that name. Give the Workspace's id." : "The account manages no Workspace with that name or id.");
   const [ws] = matching;
   const email = req.email.trim().toLowerCase();
@@ -118,10 +179,10 @@ export async function addConsultant(req: ConsultantRequest): Promise<ConsultantA
   return { workspace: { id: ws.id, name: ws.name }, role, ...added, key: { secret, expiresOn, scopes } };
 }
 
-/** Ends the consultant's place in every Workspace the customer manages: their Access Keys and connected assistants, the
- * Feed Keys, View Links and open invitations they made, their Workspace Webhooks (switched off), then the membership, with
- * what they own going to the customer. A Workspace they are the Owner of, and people who joined by their invitations, are
- * left for a person and named. Safe to run again. */
+/** Ends the consultant's place in every Workspace the customer manages: the membership first (with what they own going to
+ * the customer; it ends their Access Keys, View Links and open invitations too), then their Workspace Webhooks (switched
+ * off) and whatever else they made that still works. A Workspace they are the Owner of, people who joined through them (and
+ * what those left open) and any Installation or Organisation role are left for a person and named. Safe to run again. */
 export async function removeConsultant(req: ConsultantRequest): Promise<ConsultantRemoved> {
   const { personId: ownerId, workspaces } = await customer(req.admin);
   const email = req.email.trim().toLowerCase();
@@ -129,8 +190,9 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
   try {
     personId = await personByAddress(email, false);
   } catch (e) {
-    if (e instanceof Refused && /No person/.test(e.message)) return { workspaces: [], left: [] };
-    throw e;
+    if (!(e instanceof Refused && /No person/.test(e.message))) throw e;
+    const named = serverAdminAddresses().includes(email);
+    return { workspaces: [], left: named ? ["Their address is named as a server admin (ZIFFR_INSTALLATION_ADMINS). Take it out of the server's settings."] : [] };
   }
   // Whatever else they have become since they were added, their access here ends; only the customer's own account stays.
   if (personId === ownerId) throw new Refused("That address is the customer's own account.");
@@ -142,15 +204,7 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
       continue;
     }
     const owner: Actor = { personId: ownerId, workspaceId: ws.id, role: ws.role };
-    const [feedKeys, links, invites] = await Promise.all([
-      db().from("access_keys").select("id, name").eq("workspace_id", ws.id).eq("created_by", personId).is("revoked_at", null).not("feed_id", "is", null),
-      db().from("view_links").select("id").eq("workspace_id", ws.id).eq("created_by", personId).is("revoked_at", null),
-      db().from("invitations").select("id").eq("workspace_id", ws.id).eq("created_by", personId).is("revoked_at", null).is("accepted_at", null),
-    ]);
-    if (feedKeys.error || links.error || invites.error) throw new Error("What they made could not be read.");
-    const through = await throughThem(ws.id, personId);
-    out.left.push(...through.joined.map((who) => `${ws.name}: ${who} joined through an invitation they sent. Check this person and remove them if the customer does not know them.`));
-    if (!role && !feedKeys.data.length && !links.data.length && !invites.data.length && !through.webhooks.length) continue;
+    const before = await madeBy(ws.id, personId);
     const done = { id: ws.id, name: ws.name, feedKeys: [] as string[], viewLinks: 0, invitations: 0, webhooks: [] as string[], metricsLeftOff: 0 };
     const tried = async (what: string, step: () => Promise<unknown>) => {
       try {
@@ -161,24 +215,31 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
         return false;
       }
     };
-    // While they are still a member, so their own View Links can be revoked as theirs.
-    const consultant: Actor = { personId, workspaceId: ws.id, role: role === "member" ? "member" : "admin" };
-    for (const l of links.data) {
-      if (await tried("a View Link they made", () => revokeViewLink(role ? consultant : owner, l.id as number))) done.viewLinks++;
+    // Connected assistants are only ended properly while their keys are still live, so they go just before the membership.
+    await tried("their Access Keys and connected assistants", () => revokeKeysForGuestChange(owner, personId));
+    // The membership next: from here on they can make nothing new, so what is read after this is all there is.
+    if (role) await tried("their membership", async () => { done.metricsLeftOff = (await removeMember(owner, personId, ownerId)).metricsLeftOff; });
+    const after = await madeBy(ws.id, personId);
+    const ended = <T extends { id: unknown }>(was: T[], now: T[]) => was.filter((x) => !now.some((y) => y.id === x.id));
+    done.feedKeys = ended(before.feedKeys, after.feedKeys).map((k) => k.name as string);
+    done.viewLinks = ended(before.links, after.links).length;
+    done.invitations = ended(before.invites, after.invites).length;
+    for (const l of after.links) {
+      if (await tried("a View Link they made", () => revokeViewLink(owner, l.id as number))) done.viewLinks++;
     }
-    for (const i of invites.data) {
+    for (const i of after.invites) {
       if (await tried("an invitation they sent", () => revokeInvitation(owner, i.id as number))) done.invitations++;
     }
-    for (const k of feedKeys.data) {
+    for (const k of after.feedKeys) {
       if (await tried(`the Feed Key "${k.name}"`, () => revokeFeedKey(owner, k.id as number))) done.feedKeys.push(k.name as string);
     }
-    for (const h of through.webhooks) {
+    for (const h of await webhooksOf(ws.id, personId)) {
       if (await tried(`the Webhook "${h.name}"`, () => setWebhookEnabled(owner, h.id, false))) done.webhooks.push(h.name);
     }
-    await tried("their Access Keys and connected assistants", () => revokeKeysForGuestChange(owner, personId));
-    if (role) await tried("their membership", async () => { done.metricsLeftOff = (await removeMember(owner, personId, ownerId)).metricsLeftOff; });
-    out.workspaces.push(done);
+    out.left.push(...(await throughThem(ws.id, personId, ownerId)).map((line) => `${ws.name}: ${line}`));
+    if (role || done.feedKeys.length || done.viewLinks || done.invitations || done.webhooks.length) out.workspaces.push(done);
   }
+  out.left.push(...(await powersOf(email, personId)));
   // A Workspace of their own that the customer does not manage is none of the customer's.
   const rest = await db().from("memberships").select("workspace_id").eq("user_id", personId).neq("role", "owner");
   if (rest.error) throw new Error("Their memberships could not be read.");
