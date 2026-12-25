@@ -342,11 +342,25 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
   } catch (e) {
     if (!(e instanceof Refused && /No person/.test(e.message))) throw e;
   }
-  const people = [...new Set([given, byAddress].filter((id): id is string => !!id))];
   const out: ConsultantRemoved = { workspaces: [], left: [], failed: [] };
+  // A given id that is nobody here checks nothing, which must not read as done.
+  let known = given;
+  if (given) {
+    const { data, error } = await db().from("profiles").select("id").eq("id", given).maybeSingle();
+    if (error) throw new Error("The person could not be looked up.");
+    if (!data) {
+      known = undefined;
+      stillIn(out, "No person has the id that was given, so nothing could be checked for it. Check the id, and look at the people, Feed Keys, View Links, Webhooks and Scheduled Exports of each Workspace.");
+    } else if (!(await traced(given, workspaces))) {
+      out.left.push("The person with the id that was given shows no sign of having been set up in these Workspaces. Check the id.");
+    }
+  }
+  const people = [...new Set([known, byAddress].filter((id): id is string => !!id))];
   if (!people.length) {
-    out.noPerson = true;
-    out.left.push("No person has that address here, so nothing could be checked. If they had an account, they may have deleted it or changed the address: look at the people, Feed Keys, View Links, Webhooks and Scheduled Exports of each Workspace.");
+    if (!given) {
+      out.noPerson = true;
+      out.left.push("No person has that address here, so nothing could be checked. If they had an account, they may have deleted it or changed the address: look at the people, Feed Keys, View Links, Webhooks and Scheduled Exports of each Workspace.");
+    }
     if (serverAdminAddresses().includes(email)) stillIn(out, "Their address is named as a server admin (ZIFFR_INSTALLATION_ADMINS). Take it out of the server's settings.");
     return out;
   }
@@ -357,6 +371,17 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
 }
 
 const PERSON_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+// Whether this command left a sign of the person: a membership, or a key of its name (ended or not) that they made.
+async function traced(personId: string, workspaces: Managed[]): Promise<boolean> {
+  const ids = workspaces.map((w) => w.id);
+  const [members, keys] = await Promise.all([
+    db().from("memberships").select("user_id").in("workspace_id", ids).eq("user_id", personId).limit(1),
+    db().from("access_keys").select("id").in("workspace_id", ids).eq("created_by", personId).eq("name", CONSULTANT_KEY_NAME).limit(1),
+  ]);
+  if (members.error || keys.error) throw new Error("What they have could not be read.");
+  return members.data.length > 0 || keys.data.length > 0;
+}
 
 // Something that is still a way in: it is left and it failed.
 function stillIn(out: ConsultantRemoved, line: string) {

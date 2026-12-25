@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
-import type { Actor } from "./actor";
+import { type Actor, Refused } from "./actor";
 import { setUpAutomation } from "./automation-setup";
 import { addConsultant, addConsultantWorkspace, consultantWorkspaces, removeConsultant } from "./consultant-setup";
 import { parseArgs } from "./consultant-setup-cli";
@@ -314,5 +314,30 @@ describe("consultant set-up", () => {
     expect(gone.left).toEqual([]);
     expect(await actorForKey(only(added).secret)).toBeNull();
     await expect(removeConsultant({ admin, email, person: "x) or (1" })).rejects.toThrow("not a person's id");
+    // Its ended key is still a sign of them, so a second run says nothing.
+    expect((await removeConsultant({ admin, email, person: added.person })).left).toEqual([]);
+
+    const nobody = await removeConsultant({ admin, email, person: randomUUID() });
+    expect(nobody.left.join("\n")).toContain("No person has the id");
+    expect(nobody.failed).toHaveLength(1);
+
+    const stranger = await personByAddress(address("stranger"), true);
+    const wrong = await removeConsultant({ admin, email, person: stranger });
+    expect(wrong.left).toEqual([expect.stringContaining("no sign of having been set up")]);
+    expect(wrong.failed).toEqual([]);
+  });
+
+  it("does not take a failed look-up for an unknown address", async () => {
+    const client = db();
+    const failing: Record<string, unknown> = { then: (done: (v: unknown) => unknown, fail: (e: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "down" } }).then(done, fail) };
+    for (const step of ["select", "eq", "is", "limit"]) failing[step] = () => failing;
+    const spy = vi.spyOn(client, "from").mockReturnValue(failing as never);
+    try {
+      const error = await personByAddress(address("someone"), true).catch((e) => e);
+      expect(error).not.toBeInstanceOf(Refused);
+      expect(error.message).toContain("could not be looked up");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
