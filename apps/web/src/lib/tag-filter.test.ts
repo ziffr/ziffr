@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindFromParam, metricMatchesSearch, searchFromParam, offeredChoices, originFromParam, recencyFromParam, recencyMatches, tagFilterHref, tagsFromParam } from "./tag-filter";
+import { kindFromParam, listPage, metricMatchesSearch, searchFromParam, offeredChoices, originFromParam, recencyFromParam, recencyMatches, tagFilterHref, tagsFromParam } from "./tag-filter";
 
 describe("the Tag filter's address", () => {
   it("reads one or several words, normalised and without repeats", () => {
@@ -79,5 +79,22 @@ describe("recency", () => {
     expect(recencyMatches("none", null, t)).toBe(true);
     expect(recencyMatches("none", "2026-12-01", t)).toBe(false);
     expect(recencyMatches("week", null, t)).toBe(false);
+  });
+});
+
+describe("the pages of the list", () => {
+  const rows = Array.from({ length: 250 }, (_, i) => i);
+  it("cuts the list and says which rows it shows", () => {
+    expect(listPage(rows, undefined)).toMatchObject({ page: 1, pages: 3, from: 1, to: 100 });
+    expect(listPage(rows, "3")).toMatchObject({ rows: rows.slice(200), page: 3, from: 201, to: 250 });
+    expect(listPage([], "2")).toEqual({ rows: [], page: 1, pages: 1, from: 0, to: 0 });
+  });
+  it("takes any other word as the first page and a number past the end as the last", () => {
+    for (const bad of ["", "0", "-1", "1.5", "two", "9999999999"]) expect(listPage(rows, bad).page).toBe(1);
+    expect(listPage(rows, ["99"]).page).toBe(3);
+  });
+  it("keeps the first page out of the address", () => {
+    expect(tagFilterHref(["a"], false, { page: 1 })).toBe("/metrics?tag=a");
+    expect(tagFilterHref(["a"], true, { page: 2 })).toBe("/metrics?tag=a&show=archived&page=2");
   });
 });
