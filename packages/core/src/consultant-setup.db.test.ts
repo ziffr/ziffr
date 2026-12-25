@@ -6,6 +6,10 @@ import { setUpAutomation } from "./automation-setup";
 import { addConsultant, removeConsultant } from "./consultant-setup";
 import { parseArgs } from "./consultant-setup-cli";
 import { db } from "./db";
+import { inviteByEmail, acceptInvitation } from "./invitations";
+import { createWebhook } from "./webhooks";
+import { personByAddress } from "./person-by-address";
+import { createWorkspace } from "./page-data";
 
 const made: string[] = [];
 afterEach(async () => {
@@ -42,6 +46,43 @@ describe("consultant set-up", () => {
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("user_id", theirs.personId);
     expect(data).toEqual([]);
     expect(await removeConsultant({ admin, email })).toEqual({ workspaces: [], left: [] });
+  });
+
+  it("ends their Webhooks, names who they let in, and leaves a Workspace they own", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    await expect(addConsultant({ admin, email, workspaceName: "No such Workspace" })).rejects.toThrow("no Workspace with that name");
+    const added = await addConsultant({ admin, email, workspaceName: owner.workspaceId });
+    const them = (await actorForKey(added.key.secret))!;
+    const actor = { personId: them.personId, workspaceId: them.workspaceId, role: them.role };
+    const hook = await createWebhook(actor, { name: "Theirs", url: "https://example.com/hook" });
+    const friend = address("friend");
+    const { token } = await inviteByEmail(actor, { email: friend, role: "member" }, undefined, false);
+    const friendId = await personByAddress(friend, true);
+    await acceptInvitation({ personId: friendId, verifiedEmail: friend }, token);
+
+    // A Workspace of their own, made later, is none of the customer's business.
+    const ownId = await createWorkspace(them.personId, "Their own");
+    made.push(ownId);
+    const own = await createAccessKey({ personId: them.personId, workspaceId: ownId, role: "owner" }, { name: "Own", scopes: ["metrics:read"], expiresOn: added.key.expiresOn });
+
+    const gone = await removeConsultant({ admin, email });
+    expect(gone.workspaces.map((w) => w.webhooks)).toEqual([["Theirs"]]);
+    expect(gone.left).toHaveLength(1);
+    expect(gone.left[0]).toContain(friend);
+    const { data } = await db().from("webhooks").select("disabled_at").eq("id", hook.id).single();
+    expect(data!.disabled_at).not.toBeNull();
+    expect(await actorForKey(added.key.secret)).toBeNull();
+    expect(await actorForKey(own.secret)).not.toBeNull();
+
+    // Once the customer manages that Workspace too, it is named and left as it is.
+    const { data: me } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("role", "owner").single();
+    await db().from("memberships").insert({ workspace_id: ownId, user_id: me!.user_id, role: "admin" });
+    const again = await removeConsultant({ admin, email });
+    expect(again.left.some((l) => l.includes("they are its Owner"))).toBe(true);
+    expect(await actorForKey(own.secret)).not.toBeNull();
   });
 
   it("never takes the customer's own account, and needs add or remove", async () => {

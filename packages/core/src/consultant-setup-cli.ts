@@ -4,7 +4,7 @@ import { addConsultant, removeConsultant } from "./consultant-setup";
 import { readArgs, runIfMain, Usage } from "./server-cli";
 
 /** How the command is called. */
-export const USAGE = `Usage: node docker/consultant-setup.mjs add --admin <email> --email <email> [--role admin|member] [--workspace-name <name>]
+export const USAGE = `Usage: node docker/consultant-setup.mjs add --admin <email> --email <email> [--role admin|member] [--workspace-name <name or id>]
        node docker/consultant-setup.mjs remove --admin <email> --email <email>`;
 
 /** Reads the arguments; throws `Usage` for a wrong call. */
