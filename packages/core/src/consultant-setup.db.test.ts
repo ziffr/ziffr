@@ -16,8 +16,17 @@ import { personByAddress } from "./person-by-address";
 import { createWorkspace } from "./page-data";
 
 const made: string[] = [];
+const addresses: string[] = [];
+const ids: string[] = [];
+// The command gives its people a sign-in. One left behind counts as a person using the Installation, so a later test file's
+// only Installation Admin could no longer delete their account.
 afterEach(async () => {
   for (const id of made.splice(0)) await db().from("workspaces").delete().eq("id", id);
+  const { data } = await db().from("profiles").select("id, auth_user_id").or(`email.in.(${addresses.splice(0).join(",") || "none"}),id.in.(${ids.splice(0).join(",") || "none"})`).throwOnError();
+  for (const p of data ?? []) {
+    await db().from("profiles").delete().eq("id", p.id).throwOnError();
+    if (p.auth_user_id) await db().auth.admin.deleteUser(p.auth_user_id as string);
+  }
 });
 
 // The key of the only Workspace set up.
@@ -26,7 +35,11 @@ const only = (added: { workspaces: { key: { secret: string; expiresOn: string; s
   return added.workspaces[0].key;
 };
 
-const address = (p: string) => `${p}-${randomUUID().slice(0, 8)}@example.com`;
+const address = (p: string) => {
+  const made = `${p}-${randomUUID().slice(0, 8)}@example.com`;
+  addresses.push(made);
+  return made;
+};
 
 describe("consultant set-up", () => {
   it("makes a person with a key of their own, replaces it on a second run and takes everything back", async () => {
@@ -304,6 +317,7 @@ describe("consultant set-up", () => {
     made.push(owner.workspaceId);
     const added = await addConsultant({ admin, email });
     // As after a deleted account: the row stays, without the address.
+    ids.push(added.person!);
     await db().from("profiles").update({ email: null }).eq("id", added.person!);
 
     const blind = await removeConsultant({ admin, email });
