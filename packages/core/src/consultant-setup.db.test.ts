@@ -341,4 +341,41 @@ describe("consultant set-up", () => {
       spy.mockRestore();
     }
   });
+
+  it("sets nothing up for someone blocked in the Organisation, and still locks them out", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    const added = await addConsultant({ admin, email });
+    const personId = added.person!;
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", owner.workspaceId).single().throwOnError();
+    const { data: me } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("role", "owner").single().throwOnError();
+    const block = async (id: string) => { await db().from("organisation_blocks").insert({ organisation_id: ws.organisation_id, person_id: id, blocked_by: me.user_id }).throwOnError(); };
+    const unblock = async () => { await db().from("organisation_blocks").delete().eq("organisation_id", ws.organisation_id).throwOnError(); };
+    try {
+      await block(personId);
+      await expect(addConsultant({ admin, email, role: "member" })).rejects.toThrow("that person is blocked there");
+      await expect(addConsultantWorkspace({ admin, email, name: "Second" })).rejects.toThrow("that person is blocked there");
+      // Nothing was changed: the key made before the block is still the only one and no Workspace was added.
+      const { data: keys } = await db().from("access_keys").select("id").eq("workspace_id", owner.workspaceId).eq("created_by", personId).is("revoked_at", null).throwOnError();
+      expect(keys).toHaveLength(1);
+      expect((await consultantWorkspaces(admin)).workspaces).toHaveLength(1);
+      await unblock();
+
+      await block(me.user_id as string);
+      // A Workspace the customer's account is blocked in is not one it manages.
+      await expect(addConsultant({ admin, email })).rejects.toThrow("not an Owner or Admin");
+      await unblock();
+
+      await block(personId);
+      const gone = await removeConsultant({ admin, email });
+      expect(gone.failed).toEqual([]);
+      expect(await actorForKey(only(added).secret)).toBeNull();
+      const { data: left } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("user_id", personId).throwOnError();
+      expect(left).toEqual([]);
+    } finally {
+      await unblock();
+    }
+  });
 });

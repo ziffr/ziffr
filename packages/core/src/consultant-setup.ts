@@ -18,6 +18,7 @@ import { acceptInvitation, inviteByEmail, revokeInvitation, setRole } from "./in
 import { createWorkspace } from "./page-data";
 import { personByAddress } from "./person-by-address";
 import { ensureSignIn } from "./usage-server-set-up";
+import { personBlockedIn } from "./user-block";
 import { revokeViewLink } from "./view-links";
 import { setWebhookEnabled } from "./webhooks";
 
@@ -240,6 +241,15 @@ export async function consultantWorkspaces(admin: string): Promise<{ workspaces:
 
 type Managed = Awaited<ReturnType<typeof customer>>["workspaces"][number];
 
+// Setting up acts as the customer's account and as the consultant, so neither may be blocked in the Workspace; a check that
+// cannot be made throws, so nothing goes ahead. Removing does not ask: a blocked person must still be locked out.
+async function assertNotBlocked(workspaces: Managed[], ownerId: string, personId: string): Promise<void> {
+  for (const ws of workspaces) {
+    if (await personBlockedIn(ownerId, ws.id)) throw new Refused(`${ws.name}: the customer's account is blocked there, so nothing was set up.`);
+    if (await personBlockedIn(personId, ws.id)) throw new Refused(`${ws.name}: that person is blocked there, so nothing was set up.`);
+  }
+}
+
 // Puts the person into one Workspace with the role and gives them a fresh key there; the one made before is revoked.
 async function join(ws: Managed, ownerId: string, personId: string, email: string, role: "admin" | "member"): Promise<ConsultantWorkspace> {
   const owner: Actor = { personId: ownerId, workspaceId: ws.id, role: ws.role };
@@ -286,6 +296,8 @@ export async function addConsultant(req: ConsultantRequest): Promise<ConsultantA
   const email = req.email.trim().toLowerCase();
   const personId = await personByAddress(email, true);
   await assertMayBeConsultant(email, personId, ownerId);
+  // All Workspaces are asked before anything is changed.
+  await assertNotBlocked(targets, ownerId, personId);
   const added: { account?: { created: true } } = {};
   await ensureSignIn(personId, email, added);
   const out: ConsultantWorkspace[] = [];
@@ -318,9 +330,12 @@ export async function addConsultantWorkspace(req: { admin: string; email: string
   const role = (target && theirs.get(target.id)) || "admin";
   if (!target) {
     if (same.length) throw new Refused("A Workspace with that name exists already and they are not in it as an Admin or Member. The customer has to add them to it.");
+    // Asked in every Workspace of the customer first: the new one is in an Organisation of theirs.
+    await assertNotBlocked(workspaces, ownerId, personId);
     const id = await createWorkspace(ownerId, name);
     target = { id, name, role: "owner" };
   }
+  await assertNotBlocked([target], ownerId, personId);
   return { workspaces: [await join(target, ownerId, personId, email, role)], role, person: personId };
 }
 

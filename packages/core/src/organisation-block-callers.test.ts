@@ -38,6 +38,8 @@ const IN_CORE = core([
   "hierarchy-submitters",
   // The server operator's command acts as the named person in the chosen Workspace: a person blocked there is refused.
   "automation-setup",
+  // Setting up a consultant acts as the customer's account and as that person: both are asked first. Removing them does not ask, so a blocked person is still locked out.
+  "consultant-setup",
   // Setting up a Workspace an assistant or program has just made acts as its person there: asked first, and nothing is set for a paused one.
   "assistant-workspace",
 ]);
