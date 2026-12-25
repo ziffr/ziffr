@@ -20,7 +20,7 @@ Not everyone sees the same Metrics. You see a Metric when you own it, when it is
 
 You see the matching Metrics, one row each. Each filter that is on shows as a chip under the search. Press its cross to take it off, or **Clear all** to take every filter and the search off.
 
-The list shows 100 Metrics at a time. **Next** and **Previous** below it turn the page; search, filters and the order cover all of them.
+The list shows 50 Metrics at a time. **Next** and **Previous** below it turn the page; search, filters and the order cover all of them.
 
 Example: Northwind's Sara types "revenue" and presses Enter. She sees **Revenue** and Revenue growth, with their latest values.
 
