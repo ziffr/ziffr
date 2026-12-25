@@ -17,7 +17,7 @@ const menu = vi.hoisted(() => (prefix: string) => {
 });
 vi.mock("@/components/ui/dropdown-menu", () => menu("DropdownMenu"));
 vi.mock("@/components/ui/context-menu", () => menu("ContextMenu"));
-import { WidgetFrame } from "./widget-frame";
+import { periodsOnRecord, WidgetFrame } from "./widget-frame";
 
 const data = sampleCanvasData("sara", "1,234.5");
 type Props = Parameters<typeof WidgetFrame>[0];
@@ -65,5 +65,14 @@ describe("Comparisons outside Edit mode", () => {
     expect(comparesWhileViewing(true, true, false)).toBe(false);
     expect(comparesWhileViewing(false, false, false)).toBe(false);
     expect(comparesWhileViewing(false, true, true)).toBe(false);
+  });
+});
+
+describe("periodsOnRecord", () => {
+  it("says one period in the singular", () => {
+    expect(periodsOnRecord(1, "day")).toBe("1 day on record");
+    expect(periodsOnRecord(1, "quarter")).toBe("1 quarter on record");
+    expect(periodsOnRecord(0, "week")).toBe("0 weeks on record");
+    expect(periodsOnRecord(12, "month")).toBe("12 months on record");
   });
 });

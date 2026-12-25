@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { widgetList } from "@ziffr/core/widget-list";
+import { SlideOverWindow } from "./slide-over-window";
 import { WidgetMetricsPanel } from "./widget-metrics-panel";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
@@ -158,6 +159,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const { confirm, dialog: confirmDialog } = useConfirm();
   const router = useRouter();
   const frame = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   // Its words, rows and axes grow with the card, from a usual Widget up to presenting size (#763).
   const scale = useMeasuredWidgetScale(frame);
   // A point's popup asks the core for its Source, submitter and open Threads (#789), as the signed-in person; a widget of
@@ -206,8 +208,12 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
     // Let the menu close first, so its outside-press doesn't dismiss the popover.
     // Choose the side now: a Widget that fills the screen (presenter view) has no room beside it.
     const r = frame.current?.getBoundingClientRect();
-    if (r) setPanelPlace(panelSide(r, window.innerWidth, p === "history" || p === "story" || p === "versions" ? 416 : 320));
-    setTimeout(() => setPanel(p), 0);
+    if (r) setPanelPlace(panelSide(r, window.innerWidth, p === "story" || p === "versions" ? 416 : 320));
+    setTimeout(() => {
+      // The Slide-over returns focus to what has it on opening, so focus the menu's button, not the entry that is gone.
+      if (p === "history") menuButton.current?.focus({ preventScroll: true });
+      setPanel(p);
+    }, 0);
   };
   const widgetTemplates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget");
   const applyTeamTemplate = async (t: WidgetTemplate) => {
@@ -437,7 +443,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
             {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
             <DropdownMenu>
-              <DropdownMenuTrigger aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
+              <DropdownMenuTrigger ref={menuButton} aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">{items(DM)}</DropdownMenuContent>
@@ -471,9 +477,10 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
-      <Popover open={panel !== null} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
-        <PopoverContent anchor={panelPlace === "bottom" ? insideAnchor : frame} side={panelPlace === "bottom" ? "bottom" : panelPlace} align={panelPlace === "bottom" ? "center" : "start"} sideOffset={8} collisionPadding={8} className={cn("max-h-[calc(100dvh-1rem)] overflow-y-auto p-0", panel === "history" || panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
-          {panel === "history" && m && <HistoryPanel metricId={m.id} data={data} />}
+      {/* The History is a Slide-over, so it never covers other Widgets or leaves the screen; the small forms stay beside the Widget. */}
+      {panel === "history" && m && <HistoryWindow metric={m} data={data} onClose={() => setPanel(null)} />}
+      <Popover open={panel !== null && panel !== "history"} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
+        <PopoverContent anchor={panelPlace === "bottom" ? insideAnchor : frame} side={panelPlace === "bottom" ? "bottom" : panelPlace} align={panelPlace === "bottom" ? "center" : "start"} sideOffset={8} collisionPadding={8} className={cn("max-h-[calc(100dvh-1rem)] overflow-y-auto p-0", panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
           {panel === "versions" && widget.id && <div className="p-3"><VersionsPanel type="widget" id={widget.id} people={data.people} onRestored={() => router.refresh()} /></div>}
           {panel === "story" && m && widget.id && (
             <StoryEditor
@@ -512,6 +519,19 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
 const CM = { Item: ContextMenuItem, Separator: ContextMenuSeparator, Sub: ContextMenuSub, SubTrigger: ContextMenuSubTrigger, SubContent: ContextMenuSubContent, RadioGroup: ContextMenuRadioGroup, RadioItem: ContextMenuRadioItem, CheckboxItem: ContextMenuCheckboxItem };
 const DM = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator, Sub: DropdownMenuSub, SubTrigger: DropdownMenuSubTrigger, SubContent: DropdownMenuSubContent, RadioGroup: DropdownMenuRadioGroup, RadioItem: DropdownMenuRadioItem, CheckboxItem: DropdownMenuCheckboxItem } as unknown as typeof CM;
 
+/** How many periods of a Metric have a value, in words: "1 day on record", "12 months on record". */
+export function periodsOnRecord(count: number, period: string) {
+  return `${count} ${period}${count === 1 ? "" : "s"} on record`;
+}
+
+function HistoryWindow({ metric, data, onClose }: { metric: CanvasData["metrics"][number]; data: CanvasData; onClose: () => void }) {
+  return (
+    <SlideOverWindow title={`History of ${metric.name}`} description={periodsOnRecord(data.series[metric.slug]?.length ?? 0, metric.period)} onClose={onClose}>
+      <HistoryPanel metricId={metric.id} data={data} />
+    </SlideOverWindow>
+  );
+}
+
 function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }) {
   const m = data.metrics.find((x) => x.id === metricId)!;
   const [h, setH] = useState<{ observations: Observation[]; actions: Action[]; superseded: { id: number; period_start: string; value: number; superseded_at: string; change: string; submitter_id: string | null; entered_by?: string | null }[]; notes: Record<string, ShownNote[]> } | null>(null);
@@ -520,11 +540,10 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
   }, [metricId]);
   const people = Object.fromEntries(data.people.map((p) => [p.id, p]));
   return (
-    <div className="max-h-[70vh] overflow-y-auto">
-      <div className="border-b p-3">
-        <div className="text-sm font-semibold">History of {m.name}</div>
-        <div className="text-xs text-muted-foreground"><span className="fig">{data.series[m.slug]?.length ?? 0}</span> {m.period}s on record</div>
-        <div className="mt-2"><LazyMetricChart metric={m} points={data.series[m.slug] ?? []} height={120} markers={h?.actions.map((a) => a.period_start)} yearStart={data.yearStart} numberStyle={data.numberStyle} /></div>
+    // Edge to edge in the panel, whose own box scrolls and pads.
+    <div className="-mx-4">
+      <div className="border-b px-3 pb-3">
+        <div><LazyMetricChart metric={m} points={data.series[m.slug] ?? []} height={120} markers={h?.actions.map((a) => a.period_start)} yearStart={data.yearStart} numberStyle={data.numberStyle} /></div>
       </div>
       {h && <HistoryNotes notes={h.notes} metric={m} yearStart={data.yearStart} numberStyle={data.numberStyle} />}
       <div className="border-b p-3"><CompareTable metric={m} resolve={resolverFrom(data.metrics, data.series, data)} targets={data.targets[m.id]} compact yearStart={data.yearStart} numberStyle={data.numberStyle} attainmentMethod={data.attainmentMethod} /></div>
