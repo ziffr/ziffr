@@ -1,9 +1,19 @@
 // Counts what each page asks the database, for scripts/page-reads.mjs. Loaded before the built app, never part of it:
-// NODE_OPTIONS="--import <this file>" with ZIFFR_PAGE_READS_FILE set. One line per page request: its path and how often it
-// asked for what (the table and the names of its filters; never a value, so the file holds nothing of anyone).
+// NODE_OPTIONS="--import <this file>" with ZIFFR_PAGE_READS_FILE set. One line per request of Home, a Metric page or a
+// dashboard, and of nothing else (the address of a View Link or a sign-in is a secret): its path and how often it asked for
+// what (the table and the names of its filters, never a value). Search words and the like are left out of the path.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { appendFileSync } from "node:fs";
 import http from "node:http";
+
+/** The address as it is written down: only the pages the check opens, with only the two parameters it uses; null for all others. */
+function counted(address) {
+  if (!URL.canParse(address, "http://app")) return null;
+  const url = new URL(address, "http://app");
+  if (!/^\/($|metrics(\/|$)|dashboards(\/|$))/.test(url.pathname)) return null;
+  const kept = ["tab", "all"].filter((k) => url.searchParams.has(k)).map((k) => `${k}=${encodeURIComponent(url.searchParams.get(k))}`);
+  return url.pathname + (kept.length ? `?${kept.join("&")}` : "");
+}
 
 const file = process.env.ZIFFR_PAGE_READS_FILE;
 if (file) {
@@ -20,11 +30,12 @@ if (file) {
   };
   const realEmit = http.Server.prototype.emit;
   http.Server.prototype.emit = function countedEmit(event, req, res) {
-    if (event !== "request" || /^\/(_next|api)\//.test(req.url)) return realEmit.apply(this, arguments);
+    const path = event === "request" ? counted(req.url) : null;
+    if (!path) return realEmit.apply(this, arguments);
     const reads = new Map();
     res.on("close", () => {
       const all = [...reads].sort((a, b) => b[1] - a[1]);
-      appendFileSync(file, JSON.stringify({ path: req.url, status: res.statusCode, reads: all.reduce((sum, [, n]) => sum + n, 0), most: all.slice(0, 15) }) + "\n");
+      appendFileSync(file, JSON.stringify({ path, status: res.statusCode, reads: all.reduce((sum, [, n]) => sum + n, 0), most: all.slice(0, 15) }) + "\n", { mode: 0o600 });
     });
     return request.run(reads, () => realEmit.apply(this, arguments));
   };
