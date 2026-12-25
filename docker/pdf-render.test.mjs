@@ -89,3 +89,17 @@ test("a browser gets the pass with the page alone and reaches nothing but the ap
   await assert.rejects(renderPdf({ deckId: 3, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, maxPages: 1 } }), /too_many_pages/);
   await assert.rejects(renderPdf({ deckId: 3, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, timeoutMs: 1 } }), /timed_out/);
 });
+
+test("a page the app streams is printed when its slides show, not at the load event; slides that stay hidden are none", { skip: !browser && "no Chromium: set ZIFFR_PDF_BROWSER" }, async (t) => {
+  const app = createServer((req, res) => {
+    const shows = req.url === "/print-pass/5" ? '<script>addEventListener("load", () => setTimeout(() => { document.querySelector("div").hidden = false; }, 400))</script>' : "";
+    res.writeHead(200, { "content-type": "text/html" }).end(`<div hidden><div data-deck-print><p data-print-page>${"One slide with words. ".repeat(60)}</p></div></div>${shows}`);
+  });
+  const url = await listen(app);
+  t.after(() => app.close());
+  const made = await renderPdf({ deckId: 5, pass: PASS }, { appUrl: url, browser });
+  assert.equal(made.pages, 1);
+  // Words bring a font into the file; an empty page has none.
+  assert.ok(made.pdf.includes("/Font"), "the page is not empty");
+  await assert.rejects(renderPdf({ deckId: 6, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, revealMs: 200 } }), /no_slides/);
+});
