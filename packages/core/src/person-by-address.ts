@@ -10,7 +10,8 @@ import { isAddress } from "./mail";
 export async function personByAddress(address: unknown, make: boolean): Promise<string> {
   const email = typeof address === "string" ? address.trim().toLowerCase() : "";
   if (!isAddress(email)) throw new Refused("That is not an email address.");
-  const { data } = await db().from("profiles").select("id").eq("email", email).is("made_up_in", null).is("contact_workspace", null).limit(1);
+  const { data, error: failed } = await db().from("profiles").select("id").eq("email", email).is("made_up_in", null).is("contact_workspace", null).limit(1);
+  if (failed) throw new Error("The person could not be looked up.");
   if (data?.[0]) return data[0].id as string;
   if (!make) throw new Refused("No person has that address here.");
   const id = randomUUID();
