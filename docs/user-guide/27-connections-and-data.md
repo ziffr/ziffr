@@ -280,7 +280,7 @@ In a Trial Workspace at most two keys work at a time, none past the trial's last
 ### Making a key
 
 1. Press into **Name** and write what the key is for, such as "Shop export".
-2. Under **What it may do**, tick only what the program needs.
+2. Under **What it may do**, tick only what the program needs. **Select all** ticks or clears every box, and the box beside a heading does the same for that group. It never ticks **Fetch a Scheduled Export**, which goes with nothing else.
 3. Set **Until**, the last day it works (90 days ahead at first, at most a year, through the end of that day in UTC).
 4. Press **Create key**.
 5. Copy the secret under **Copy it now; it is not shown again**. Keep it secret.
