@@ -148,6 +148,19 @@ services:
       timeout: 3s
       start_period: 20s
 
+  # More processes that draw the pages people look at most (docker/README.md, "Many people at the same time"): off unless
+  # ZIFFR_PAGE_PROCESSES says how many. The proxy shares only the reading of those pages between them and `app` (see @drawn).
+  # Everything else stays with `app` alone, because it keeps some things in its own memory: the pace limits, the guard against
+  # a form sent twice, the jobs and the files being made.
+  pages:
+    <<: *ziffr
+    environment:
+      ZIFFR_SETTINGS_FILE: /keys/app.env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      init: { condition: service_completed_successfully, restart: true }
+    deploy: { replicas: "${ZIFFR_PAGE_PROCESSES:-0}" }
+
   # Makes a deck's PDF (docker/pdf-render.mjs, ADR 0022). Off unless the settings file says COMPOSE_PROFILES=pdf. It has no
   # database access and knows one secret, the one it shares with the app; its network has no way out and holds only the
   # app. The image is Microsoft's public Playwright image, for its Node and Chromium: the script comes from init, through
@@ -265,6 +278,22 @@ configs:
       	# Opened by the PDF service on its own network, never from outside (ADR 0022).
       	handle /print-pass/* {
       		respond 404
+      	}
+      	# Home, the Metric list, a Metric, the dashboards and a dashboard, read and nothing else: any process that draws
+      	# pages may answer. A list of what may, on purpose: a page not named here goes to `app`, which can do everything.
+      	@drawn {
+      		method GET
+      		path_regexp ^/($$|metrics$$|metrics/[^/]+$$|dashboards$$|dashboards/[^/]+$$)
+      		not path /metrics/new
+      	}
+      	handle @drawn {
+      		# Two fixed names: finding them by a lookup of its own made the proxy miss them under load.
+      		reverse_proxy app:3000${ZIFFR_PAGE_PROCESSES:+ pages:3000} {
+      			lb_policy least_conn
+      			# One that is starting or gone is passed over; `app` alone is never set aside.
+      			${ZIFFR_PAGE_PROCESSES:+fail_duration 5s}
+      			${ZIFFR_PAGE_PROCESSES:+lb_try_duration 5s}
+      		}
       	}
       	handle {
       		reverse_proxy app:3000
