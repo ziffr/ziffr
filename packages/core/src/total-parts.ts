@@ -11,17 +11,23 @@ import { restsOnTotal, totalNote, totalUnapproved, type TotalPart, type TotalsRe
 import { seenList, type SeenList } from "./total-lists";
 import { NOT_FINAL_STATES } from "./value-state";
 import type { Metric, Point } from "./types";
+import { memoised } from "./workspace-row";
 
 /** The parts of every Total of a Workspace, by the Total's id. The read must be whole: with a part missing, a Total
  * would show a smaller sum, and to people who do not see that part. */
 export async function readParts(ws: string): Promise<Record<number, TotalPart[]>> {
+  // Lists of its own for each caller; the rows are read once per render (memoised), not once per question about a Total.
+  return Object.fromEntries(Object.entries(await partsOnce(ws)).map(([id, parts]) => [id, parts.map((p) => ({ ...p }))]));
+}
+
+const partsOnce = memoised("total-parts", async (ws: string): Promise<Record<number, TotalPart[]>> => {
   const rows = await allRows<{ total_id: number; part_id: number; first_period: string; last_period: string | null }>((from, to) =>
     mustRead(db().from("total_parts").select("total_id, part_id, first_period, last_period").eq("workspace_id", ws).order("total_id").order("part_id").range(from, to), "Totals could not be read. Try again in a moment."),
   );
   const out: Record<number, TotalPart[]> = {};
   for (const r of rows) (out[r.total_id] ??= []).push({ part: r.part_id, first: r.first_period, last: r.last_period });
   return out;
-}
+});
 
 type Row = { id: number; slug: string; formula: string | null; inputs_checked?: boolean; total_targets?: "own" | "parts" | null; total_opened_at?: string | null };
 

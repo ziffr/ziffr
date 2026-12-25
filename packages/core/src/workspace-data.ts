@@ -57,6 +57,12 @@ export async function getMetrics(ws: string): Promise<Metric[]> {
 const allMetricsOnce = memoised("metrics", async (ws: string): Promise<Metric[]> =>
   loadedMetrics(ws, await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).order("id").range(from, to), UNREAD))));
 
+// The same for the Metrics without Hierarchy cells, which most lists, chips and counts of a page start from: the rows as
+// stored, and the finished Metrics where a caller asks for nothing beyond them. What a person may see is not in here.
+const ordinaryRowsOnce = memoised("ordinary-metric-rows", (ws: string) =>
+  allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
+const ordinaryMetricsOnce = memoised("ordinary-metrics", async (ws: string) => loadedMetrics(ws, await ordinaryRowsOnce(ws)));
+
 /** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
  * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
 export type CellAsk = { ids?: readonly number[]; slugs?: readonly string[]; submits?: string; owns?: string };
@@ -76,7 +82,8 @@ const UNREAD = "The Metrics could not be read.";
 export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise<Metric[]> {
   const rows = new Map<number, MetricRow>();
   const keep = (found: MetricRow[] | null) => { for (const m of found ?? []) rows.set(m.id, m); };
-  keep(await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
+  keep(await ordinaryRowsOnce(ws));
+  const ordinary = rows.size;
   const add = async (column: "id" | "slug", wanted: readonly (number | string)[]) => {
     const have = new Set([...rows.values()].map((m) => m[column]));
     const missing = [...new Set(wanted)].filter((v) => !have.has(v));
@@ -101,6 +108,8 @@ export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise
     }
     await add("slug", loaded.flatMap((m) => (m.formula ? formulaInputs(m.formula) : [])).filter((s) => PLAIN_SLUG.test(s)));
   }
+  // Nothing came on top: the finished Metrics are the same for every such caller, each given rows of its own.
+  if (rows.size === ordinary) return (await ordinaryMetricsOnce(ws)).map((m) => ({ ...m }));
   return loadedMetrics(ws, [...rows.values()].sort((a, b) => a.id - b.id));
 }
 
