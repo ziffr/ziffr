@@ -71,6 +71,11 @@ services:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"
       GOTRUE_DB_DRIVER: postgres
+      # Keeps connections to the database open. Without these Auth opened a new one for nearly every query, and every page asks
+      # Auth who is signed in: most of that answer was signing in to the database.
+      GOTRUE_DB_MAX_POOL_SIZE: "10"
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: "4"
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: "300s"
       # Sign-in links make the account (ADR 0003); an address counts only once a link proved it. Whether accounts are
       # made at all (GOTRUE_DISABLE_SIGNUP) comes from docker/init.mjs: not in a demo-only Ziffr.
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
