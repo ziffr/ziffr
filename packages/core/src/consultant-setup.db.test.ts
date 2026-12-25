@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import type { Actor } from "./actor";
 import { setUpAutomation } from "./automation-setup";
-import { addConsultant, consultantWorkspaces, removeConsultant } from "./consultant-setup";
+import { addConsultant, addConsultantWorkspace, consultantWorkspaces, removeConsultant } from "./consultant-setup";
 import { parseArgs } from "./consultant-setup-cli";
 import { db } from "./db";
 import { setExportDestination } from "./export-destinations";
@@ -20,6 +20,12 @@ afterEach(async () => {
   for (const id of made.splice(0)) await db().from("workspaces").delete().eq("id", id);
 });
 
+// The key of the only Workspace set up.
+const only = (added: { workspaces: { key: { secret: string; expiresOn: string; scopes: string[] } }[] }) => {
+  expect(added.workspaces).toHaveLength(1);
+  return added.workspaces[0].key;
+};
+
 const address = (p: string) => `${p}-${randomUUID().slice(0, 8)}@example.com`;
 
 describe("consultant set-up", () => {
@@ -31,21 +37,21 @@ describe("consultant set-up", () => {
 
     const first = await addConsultant({ admin, email });
     expect(first.role).toBe("admin");
-    expect(await actorForKey(first.key.secret)).toMatchObject({ workspaceId: owner.workspaceId, role: "admin" });
-    expect(first.key.scopes).toContain("feeds:write");
+    expect(await actorForKey(only(first).secret)).toMatchObject({ workspaceId: owner.workspaceId, role: "admin" });
+    expect(only(first).scopes).toContain("feeds:write");
 
     const again = await addConsultant({ admin, email, role: "member" });
-    expect(await actorForKey(first.key.secret)).toBeNull();
-    const theirs = (await actorForKey(again.key.secret))!;
+    expect(await actorForKey(only(first).secret)).toBeNull();
+    const theirs = (await actorForKey(only(again).secret))!;
     expect(theirs.role).toBe("member");
-    expect(again.key.scopes).not.toContain("feeds:write");
+    expect(only(again).scopes).not.toContain("feeds:write");
 
     // A key they made themselves ends too.
-    const own = await createAccessKey({ personId: theirs.personId, workspaceId: theirs.workspaceId, role: theirs.role }, { name: "Mine", scopes: ["metrics:read"], expiresOn: again.key.expiresOn });
+    const own = await createAccessKey({ personId: theirs.personId, workspaceId: theirs.workspaceId, role: theirs.role }, { name: "Mine", scopes: ["metrics:read"], expiresOn: only(again).expiresOn });
 
     const gone = await removeConsultant({ admin, email });
     expect(gone.left).toEqual([]);
-    expect(await actorForKey(again.key.secret)).toBeNull();
+    expect(await actorForKey(only(again).secret)).toBeNull();
     expect(await actorForKey(own.secret)).toBeNull();
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("user_id", theirs.personId);
     expect(data).toEqual([]);
@@ -57,9 +63,9 @@ describe("consultant set-up", () => {
     const email = address("consultant");
     const owner = await setUpAutomation({ admin, name: "n8n" }, {});
     made.push(owner.workspaceId);
-    await expect(addConsultant({ admin, email, workspaceName: "No such Workspace" })).rejects.toThrow("no Workspace with that name");
-    const added = await addConsultant({ admin, email, workspaceName: owner.workspaceId });
-    const them = (await actorForKey(added.key.secret))!;
+    await expect(addConsultant({ admin, email, workspaceNames: ["No such Workspace"] })).rejects.toThrow("no Workspace with that name");
+    const added = await addConsultant({ admin, email, workspaceNames: [owner.workspaceId] });
+    const them = (await actorForKey(only(added).secret))!;
     const actor = { personId: them.personId, workspaceId: them.workspaceId, role: them.role };
     const hook = await createWebhook(actor, { name: "Theirs", url: "https://example.com/hook" });
     const friend = address("friend");
@@ -70,7 +76,7 @@ describe("consultant set-up", () => {
     // A Workspace of their own, made later, is none of the customer's business.
     const ownId = await createWorkspace(them.personId, "Their own");
     made.push(ownId);
-    const own = await createAccessKey({ personId: them.personId, workspaceId: ownId, role: "owner" }, { name: "Own", scopes: ["metrics:read"], expiresOn: added.key.expiresOn });
+    const own = await createAccessKey({ personId: them.personId, workspaceId: ownId, role: "owner" }, { name: "Own", scopes: ["metrics:read"], expiresOn: only(added).expiresOn });
 
     // The friend lets in another, leaves an invitation open, and is gone again before the consultant is removed.
     await db().from("memberships").update({ role: "admin" }).eq("workspace_id", owner.workspaceId).eq("user_id", friendId);
@@ -85,13 +91,14 @@ describe("consultant set-up", () => {
 
     const gone = await removeConsultant({ admin, email });
     expect(gone.workspaces.map((w) => w.webhooks)).toEqual([["Theirs"]]);
-    expect(gone.left).toHaveLength(3);
+    expect(gone.left).toHaveLength(4);
+    expect(gone.left.join("\n")).toContain("Their own: they are the Owner of this Workspace");
     expect(gone.left.join("\n")).toContain(third);
     expect(gone.left.join("\n")).toContain(waiting);
     expect(gone.left.join("\n")).toContain('Webhook "Friends"');
     const { data } = await db().from("webhooks").select("disabled_at").eq("id", hook.id).single();
     expect(data!.disabled_at).not.toBeNull();
-    expect(await actorForKey(added.key.secret)).toBeNull();
+    expect(await actorForKey(only(added).secret)).toBeNull();
     expect(await actorForKey(own.secret)).not.toBeNull();
 
     // Once the customer manages that Workspace too, it is named and left as it is.
@@ -102,23 +109,45 @@ describe("consultant set-up", () => {
     expect(await actorForKey(own.secret)).not.toBeNull();
   });
 
-  it("asks which Workspace when there are several, and names a role that leaving does not end", async () => {
+  it("sets up every Workspace the customer owns, makes further ones, and ends all of them", async () => {
     const admin = address("owner");
     const email = address("consultant");
     const owner = await setUpAutomation({ admin, name: "n8n" }, {});
     made.push(owner.workspaceId);
-    await addConsultant({ admin, email });
     const { data: me } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("role", "owner").single();
-    made.push(await createWorkspace(me!.user_id as string, "Second"));
+    const second = await createWorkspace(me!.user_id as string, "Second");
+    made.push(second);
     expect((await consultantWorkspaces(admin)).workspaces).toHaveLength(2);
-    await expect(addConsultant({ admin, email })).rejects.toThrow("Say which");
+    await expect(addConsultantWorkspace({ admin, email, name: "Early" })).rejects.toThrow("No person");
+
+    const one = await addConsultant({ admin, email, workspaceNames: ["Second"] });
+    expect(one.workspaces.map((w) => w.id)).toEqual([second]);
+    // A Workspace of the customer's that they were not put into cannot be had by asking for its name.
+    const firstName = (await consultantWorkspaces(admin)).workspaces.find((w) => w.id === owner.workspaceId)!.name;
+    await expect(addConsultantWorkspace({ admin, email, name: firstName })).rejects.toThrow("they are not in it");
+
+    const all = await addConsultant({ admin, email });
+    expect(all.workspaces.map((w) => w.id).sort()).toEqual([owner.workspaceId, second].sort());
+    for (const w of all.workspaces) expect(await actorForKey(w.key.secret)).toMatchObject({ workspaceId: w.id, role: "admin" });
+
+    const service = await addConsultantWorkspace({ admin, email, name: "Service" });
+    made.push(service.workspaces[0].id);
+    expect(await actorForKey(only(service).secret)).toMatchObject({ workspaceId: service.workspaces[0].id, role: "admin" });
+    const { data: members } = await db().from("memberships").select("user_id, role").eq("workspace_id", service.workspaces[0].id);
+    expect(members).toContainEqual({ user_id: me!.user_id, role: "owner" });
+    const again = await addConsultantWorkspace({ admin, email, name: "Service" });
+    expect(again.workspaces[0].id).toBe(service.workspaces[0].id);
+    expect(await actorForKey(only(service).secret)).toBeNull();
 
     const them = await personByAddress(email, false);
     const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", owner.workspaceId).single();
     await db().from("organisation_admins").insert({ organisation_id: ws!.organisation_id, person_id: them });
     const gone = await removeConsultant({ admin, email });
+    expect(gone.workspaces).toHaveLength(3);
     expect(gone.left).toEqual([expect.stringContaining("Organisation Admin")]);
     await db().from("organisation_admins").delete().eq("person_id", them);
+    for (const w of [...all.workspaces, ...again.workspaces]) expect(await actorForKey(w.key.secret)).toBeNull();
+    await expect(addConsultantWorkspace({ admin, email, name: "Later" })).rejects.toThrow("not a consultant");
   });
 
   it("stops where their Scheduled Exports send, and names what else they set up", async () => {
@@ -177,6 +206,6 @@ describe("consultant set-up", () => {
     const owner = await setUpAutomation({ admin, name: "n8n" }, {});
     made.push(owner.workspaceId);
     await expect(addConsultant({ admin, email: admin })).rejects.toThrow("customer's own account");
-    expect(() => parseArgs(["--admin", admin])).toThrow("add or remove");
+    expect(() => parseArgs(["--admin", admin])).toThrow("add, workspace, remove");
   });
 });

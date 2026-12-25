@@ -1,5 +1,6 @@
 // "Set up a consultant" for whoever holds the server (GLOSSARY: Installation, Workspace, Access Key, Feed Key, View Link): a
-// named person joins the customer's Workspace as Admin or Member with an Access Key of their own, and later loses all of it.
+// named person joins the customer's Workspaces as Admin or Member with an Access Key of their own in each, may have a further
+// Workspace made for the customer, and later loses all of it.
 // Run inside the app container (consultant-setup-cli.ts); there is no HTTP route. Every change goes through the core's own
 // operations as the customer's account or as the consultant, so their checks and the Audit Log apply. It never makes an
 // Owner, Installation Admin or Organisation Admin, and refuses an address that already is one.
@@ -14,6 +15,7 @@ import { revokeFeedKey } from "./feeds";
 import { removeMember } from "./handover";
 import { isInstallationAdmin, serverAdminAddresses } from "./installation-admins";
 import { acceptInvitation, inviteByEmail, revokeInvitation, setRole } from "./invitations";
+import { createWorkspace } from "./page-data";
 import { personByAddress } from "./person-by-address";
 import { ensureSignIn } from "./usage-server-set-up";
 import { revokeViewLink } from "./view-links";
@@ -33,10 +35,13 @@ const CHAT_CONNECTIONS = [
 ];
 
 /** Who to set up or lock out. `admin` is the customer's own account, which runs the changes. */
-export type ConsultantRequest = { admin: string; email: string; role?: "admin" | "member"; workspaceName?: string };
+export type ConsultantRequest = { admin: string; email: string; role?: "admin" | "member"; workspaceNames?: string[] };
 
-/** What setting up prints. `key.secret` is shown this once. */
-export type ConsultantAdded = { workspace: { id: string; name: string }; role: "admin" | "member"; account?: { created: true }; key: { secret: string; expiresOn: string; scopes: Scope[] } };
+/** One Workspace of a consultant with their key there. `key.secret` is shown this once. */
+export type ConsultantWorkspace = { id: string; name: string; key: { secret: string; expiresOn: string; scopes: Scope[] } };
+
+/** What setting up prints. */
+export type ConsultantAdded = { workspaces: ConsultantWorkspace[]; role: "admin" | "member"; account?: { created: true } };
 
 /** What locking out prints, per Workspace. `left` names what was not ended and needs a person. */
 export type ConsultantRemoved = { workspaces: { id: string; name: string; feedKeys: string[]; viewLinks: number; invitations: number; webhooks: string[]; exports: string[]; metricsLeftOff: number }[]; left: string[] };
@@ -195,24 +200,11 @@ export async function consultantWorkspaces(admin: string): Promise<{ workspaces:
   return { workspaces: (await customer(admin)).workspaces.map(({ id, name }) => ({ id, name })) };
 }
 
-/** Makes the consultant's account, membership and Access Key in the Workspace named by id or name (without a name, the
- * only one the customer manages; several, or a name that does not match exactly one, is refused).
- * Safe to run again: the key made before is revoked and a new one is made. */
-export async function addConsultant(req: ConsultantRequest): Promise<ConsultantAdded> {
-  const role = req.role ?? "admin";
-  if (role !== "admin" && role !== "member") throw new Refused("The role is admin or member.");
-  const { personId: ownerId, workspaces } = await customer(req.admin);
-  const wanted = req.workspaceName?.trim();
-  const matching = wanted ? workspaces.filter((w) => w.id === wanted || w.name === wanted) : workspaces;
-  if (!wanted && matching.length > 1) throw new Refused(`The account manages several Workspaces. Say which: ${matching.map((w) => `"${w.name}" (${w.id})`).join(", ")}.`);
-  if (matching.length !== 1) throw new Refused(matching.length ? "Several Workspaces have that name. Give the Workspace's id." : "The account manages no Workspace with that name or id.");
-  const [ws] = matching;
-  const email = req.email.trim().toLowerCase();
-  const personId = await personByAddress(email, true);
-  await assertMayBeConsultant(email, personId, ownerId);
+type Managed = Awaited<ReturnType<typeof customer>>["workspaces"][number];
+
+// Puts the person into one Workspace with the role and gives them a fresh key there; the one made before is revoked.
+async function join(ws: Managed, ownerId: string, personId: string, email: string, role: "admin" | "member"): Promise<ConsultantWorkspace> {
   const owner: Actor = { personId: ownerId, workspaceId: ws.id, role: ws.role };
-  const added: { account?: { created: true } } = {};
-  await ensureSignIn(personId, email, added);
   const current = await roleIn(ws.id, personId);
   if (!current) {
     const { token } = await inviteByEmail(owner, { email, role }, undefined, false);
@@ -234,7 +226,60 @@ export async function addConsultant(req: ConsultantRequest): Promise<ConsultantA
     }
   }
   const { secret } = await createAccessKey(consultant, { name: CONSULTANT_KEY_NAME, scopes, expiresOn });
-  return { workspace: { id: ws.id, name: ws.name }, role, ...added, key: { secret, expiresOn, scopes } };
+  return { id: ws.id, name: ws.name, key: { secret, expiresOn, scopes } };
+}
+
+/** Makes the consultant's account and, in every Workspace the customer's account owns, their membership and Access Key.
+ * Workspaces named by id or name limit it to those (which may be ones the account only administers); a name that does not
+ * match exactly one is refused. Safe to run again: the keys made before are revoked and new ones are made. */
+export async function addConsultant(req: ConsultantRequest): Promise<ConsultantAdded> {
+  const role = req.role ?? "admin";
+  if (role !== "admin" && role !== "member") throw new Refused("The role is admin or member.");
+  const { personId: ownerId, workspaces } = await customer(req.admin);
+  const wanted = (req.workspaceNames ?? []).map((n) => n.trim()).filter(Boolean);
+  // All names are checked before anything is changed.
+  const chosen = wanted.map((name) => {
+    const matching = workspaces.filter((w) => w.id === name || w.name === name);
+    if (matching.length !== 1) throw new Refused(matching.length ? `Several Workspaces are named "${name}". Give the Workspace's id.` : `The account manages no Workspace with that name or id: "${name}".`);
+    return matching[0];
+  });
+  const targets = wanted.length ? [...new Set(chosen)] : workspaces.filter((w) => w.role === "owner");
+  if (!targets.length) throw new Refused("The account owns no Workspace. Name the ones to use.");
+  const email = req.email.trim().toLowerCase();
+  const personId = await personByAddress(email, true);
+  await assertMayBeConsultant(email, personId, ownerId);
+  const added: { account?: { created: true } } = {};
+  await ensureSignIn(personId, email, added);
+  const out: ConsultantWorkspace[] = [];
+  for (const ws of targets) out.push(await join(ws, ownerId, personId, email, role));
+  return { workspaces: out, role, ...added };
+}
+
+/** Makes a further Workspace with the customer's account as Owner and the consultant as Admin, with their key there. Only
+ * someone who is still in one of the customer's Workspaces may have one made. Asked again with the same name, it gives a new
+ * key for the Workspace made before; a Workspace of that name that they are not in is refused, so that this is no way in. */
+export async function addConsultantWorkspace(req: { admin: string; email: string; name: string }): Promise<ConsultantAdded> {
+  const name = String(req.name ?? "").trim().slice(0, 80);
+  if (!name) throw new Refused("Give the Workspace a name.");
+  const { personId: ownerId, workspaces } = await customer(req.admin);
+  const email = req.email.trim().toLowerCase();
+  const personId = await personByAddress(email, false);
+  await assertMayBeConsultant(email, personId, ownerId);
+  const theirs = new Map<string, string>();
+  for (const ws of workspaces) {
+    const role = await roleIn(ws.id, personId);
+    if (role) theirs.set(ws.id, role);
+  }
+  if (!theirs.size) throw new Refused("That person is not a consultant here.");
+  const same = workspaces.filter((w) => w.name === name);
+  let target = same.find((w) => theirs.has(w.id));
+  const role = target && theirs.get(target.id) === "member" ? "member" : "admin";
+  if (!target) {
+    if (same.length) throw new Refused("A Workspace with that name exists already and they are not in it. The customer has to add them to it.");
+    const id = await createWorkspace(ownerId, name);
+    target = { id, name, role: "owner" };
+  }
+  return { workspaces: [await join(target, ownerId, personId, email, role)], role };
 }
 
 /** Ends the consultant's place in every Workspace the customer manages: the membership first (with what they own going to
@@ -310,7 +355,13 @@ export async function removeConsultant(req: ConsultantRequest): Promise<Consulta
     if (role || done.feedKeys.length || done.viewLinks || done.invitations || done.webhooks.length || done.exports.length) out.workspaces.push(done);
   }
   out.left.push(...(await powersOf(email, personId)));
-  // A Workspace of their own that the customer does not manage is none of the customer's.
+  // A Workspace they made themselves is theirs: nothing in it is ended, so it is named for the customer to see.
+  const own = await db().from("memberships").select("workspaces(id, name)").eq("user_id", personId).eq("role", "owner");
+  if (own.error) throw new Error("Their memberships could not be read.");
+  for (const row of own.data) {
+    const w = row.workspaces as unknown as { id: string; name: string };
+    if (!workspaces.some((x) => x.id === w.id)) out.left.push(`${w.name}: they are the Owner of this Workspace, so nothing there was ended. Check with them what is in it and delete it, or transfer it to the customer and run this again.`);
+  }
   const rest = await db().from("memberships").select("workspace_id").eq("user_id", personId).neq("role", "owner");
   if (rest.error) throw new Error("Their memberships could not be read.");
   const count = rest.data.filter((m) => !workspaces.some((w) => w.id === m.workspace_id)).length;
