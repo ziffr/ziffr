@@ -43,11 +43,12 @@ async function onlyProvenProviders(): Promise<boolean> {
   }
 }
 
+/** Makes a sign-in account for an address that has none, only where no other provider could claim it. */
 // An address the server's settings name counts as an Installation Admin only once it has a sign-in (isInstallationAdmin),
 // which a fresh server has none of. So the account is made here, for such an address only: no password, the address marked
 // as confirmed. A later sign-in with that address joins this account, so it is made only where Auth has no provider on
 // besides Google. An address the settings do not name gets nothing.
-async function ensureSignIn(personId: string, email: string, out: UsageSetUpResult): Promise<void> {
+export async function ensureSignIn(personId: string, email: string, out: { account?: { created: true } }): Promise<void> {
   const { data: person, error } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
   if (error || !person) throw new Error("The person could not be read.");
   if (person.auth_user_id) return;

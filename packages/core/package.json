@@ -18,6 +18,7 @@
     "test:db": "vitest run --config vitest.db.config.ts",
     "test:soak": "vitest run --config vitest.soak.config.ts",
     "bundle:usage-setup": "esbuild src/usage-server-set-up-cli.ts --bundle --platform=node --target=node22 --format=esm --external:*.node --external:cpu-features \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=../../dist/usage-setup.mjs",
+    "bundle:consultant-setup": "esbuild src/consultant-setup-cli.ts --bundle --platform=node --target=node22 --format=esm --external:*.node --external:cpu-features \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=../../dist/consultant-setup.mjs",
     "bundle:automation-setup": "esbuild src/automation-setup-cli.ts --bundle --platform=node --target=node22 --format=esm --external:*.node --external:cpu-features \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=../../dist/automation-setup.mjs"
   },
   "devDependencies": {
