@@ -35,7 +35,11 @@ export function writeNumber(value: unknown, decimals: number, style: string, opt
   const key = styles.includes(style) ? style : styles[0];
   const group = key.charAt(1) === " " ? " " : key.charAt(1);
   const places = Math.min(Math.max(Number.isInteger(decimals) ? decimals : 0, 0), 20);
-  const en = new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: options.group !== false }).format(Math.abs(value));
+  // Making a formatter costs far more than using it, and a list writes hundreds of numbers. The few there are (one per number of
+  // decimals and grouping) are kept on the function itself: its source is embedded alone, so it may use nothing outside itself.
+  const self = writeNumber as typeof writeNumber & { made?: Record<string, Intl.NumberFormat> };
+  const made = (self.made ??= {});
+  const en = (made[`${places}${options.group !== false}`] ??= new Intl.NumberFormat("en-US", { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: options.group !== false })).format(Math.abs(value));
   let body = en.replace(/[,.]/g, (c) => (c === "," ? group : key.charAt(5)));
   const some = /[1-9]/.test(body);
   if (options.suffix && some) body += options.suffix;
