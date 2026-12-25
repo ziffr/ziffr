@@ -18,7 +18,7 @@ import type { Action, CanvasData, Dashboard, Group, Metric, Point, Profile, Shar
 import { yearStartOf } from "./fiscal-year";
 import { condensedFor } from "./condensed-values";
 import { seenLists, unapprovedTotals, withTotalNotes } from "./total-parts";
-import { workspaceSettingsOf } from "./workspace-row";
+import { memoised, workspaceSettingsOf } from "./workspace-row";
 import { attainmentMethodOf, numberStyleOf } from "./workspace-settings";
 import { withoutUnseenInputs } from "./formula";
 import { fontSet } from "./font-sets";
@@ -27,17 +27,35 @@ import { hiddenFromOutsiders } from "./derived-offered";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { withoutLineage } from "./lineage-strip";
 
+// What decides who sees what is asked for many times in one render: for the person looking, and on a Metric page for
+// each person who could be asked. These rows are what the Workspace holds, the same whoever asks, so the web app reads
+// them once per render (memoised: never kept across requests, see workspace-row.ts). The answer for a person is still
+// worked out for that person every time. Strict reads, which decide a write, are never kept.
+const membersOnce = memoised("access-members", (ws: string) => memberRows(ws));
+const groupsOnce = memoised("access-groups", (ws: string) => readGroups(ws, false));
+const rawSharesOnce = memoised("access-shares", (ws: string) => readRawShares(ws, false));
+const tokensOnce = memoised("access-tokens", (ws: string) => readTokens(ws, false));
+const dashboardsOnce = memoised("access-dashboards", (ws: string) => readDashboards(ws, false));
+const decksOnce = memoised("access-decks", (ws: string) => readDecks(ws, false));
+const widgetsOnce = memoised("access-widgets", (ws: string, ids: string) => readWidgets(ws, ids));
+const deckDocumentsOnce = memoised("access-deck-documents", (ws: string, ids: string) => readDeckDocuments(ws, ids));
+
 /** One person's role in a Workspace (null when not a member), from `memberRows`. */
-const roleIn = async (ws: string, person: string, strict = false) => (await memberRows(ws, strict)).find((m) => m.user_id === person)?.role ?? null;
+const roleIn = async (ws: string, person: string, strict = false) => (await (strict ? memberRows(ws, true) : membersOnce(ws))).find((m) => m.user_id === person)?.role ?? null;
 
 /** The Groups of a workspace with their members, Everyone filled in. */
 export async function getGroups(ws: string, strict = false): Promise<(Group & { workspace_id: string })[]> {
+  // Each caller gets rows of its own, so one that changes what it was given changes no other's.
+  return strict ? readGroups(ws, true) : (await groupsOnce(ws)).map((g) => ({ ...g, members: [...g.members] }));
+}
+
+async function readGroups(ws: string, strict: boolean): Promise<(Group & { workspace_id: string })[]> {
   const [{ data: groups, error: groupsError }, members, memberships] = await Promise.all([
     // Everyone in the workspace first: it is the one most often shared with.
     db().from("groups").select("id, name, workspace_id, everyone").eq("workspace_id", ws).order("everyone", { ascending: false }).order("name"),
     // Read page by page: a dropped row would leave someone out of a Group, or of Everyone.
     allRows<{ group_id: number; user_id: string }>((from, to) => { const q = db().from("group_members").select("group_id, user_id").eq("workspace_id", ws).order("group_id").order("user_id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    memberRows(ws, strict),
+    strict ? memberRows(ws, true) : membersOnce(ws),
   ]);
   // `strict`: a failed read is an error, not "no Groups" (the Offers sweep must never take a miss for a loss of sight).
   if (strict && groupsError) throw new Error(STRICT_WORDS);
@@ -55,6 +73,10 @@ export async function getGroups(ws: string, strict = false): Promise<(Group & { 
 
 /** Shares as stored: to a person or to a Group. For the Share dialog. */
 export async function getRawShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
+  return strict ? readRawShares(ws, true) : (await rawSharesOnce(ws)).map((s) => ({ ...s }));
+}
+
+function readRawShares(ws: string, strict: boolean): Promise<(Share & { workspace_id: string })[]> {
   return allRows<Share & { workspace_id: string }>((from, to) => {
     const q = db().from("shares").select("*").eq("workspace_id", ws).order("id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
@@ -68,6 +90,16 @@ export async function getShares(ws: string, strict = false, person?: string): Pr
   const groups = getGroups(ws, strict);
   const [raw, byItem, members] = await Promise.all([getRawShares(ws, strict), getItemShares(ws, strict, person === undefined ? undefined : { person, groups }), groups]);
   return expandGroupShares(ws, [...raw, ...byItem], members);
+}
+
+/** The part of `getShares` that is about one person: their own Shares, those of their Groups and their Item Access. The
+ * same rule (expandGroupShares) over only the rows that can concern them, so it does not grow with the other members. */
+async function sharesOfPerson(ws: string, person: string, strict: boolean): Promise<(Share & { workspace_id: string })[]> {
+  const groups = strict ? readGroups(ws, true) : groupsOnce(ws);
+  const [raw, byItem, all] = await Promise.all([strict ? readRawShares(ws, true) : rawSharesOnce(ws), getItemShares(ws, strict, { person, groups }), groups]);
+  const theirs = all.filter((g) => g.members.includes(person)).map((g) => ({ ...g, members: [person] }));
+  const ids = new Set(theirs.map((g) => g.id));
+  return expandGroupShares(ws, [...raw.filter((s) => s.user_id === person || (s.group_id && ids.has(s.group_id))), ...byItem], theirs);
 }
 
 /** `getShares` for a question about dashboards and decks only: Item Access gives neither, so it is not worked out. */
@@ -152,14 +184,18 @@ export type ExpandedShares = readonly (Share & { workspace_id: string })[];
 /** Dashboards of the current workspace the viewer owns or that were shared with them. `shares` saves reading them
  * again when the caller already has them. */
 export async function visibleDashboards(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DashboardAccess[]> {
-  // Read page by page: above 1,000 dashboards a dropped row would hide one the viewer sees. `strict`: a failed page throws.
   const [dashboards, all] = await Promise.all([
-    allRows<Dashboard & { workspace_id: string }>((from, to) => { const q = db().from("dashboards").select("*").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    strict ? readDashboards(ws, true) : dashboardsOnce(ws),
     shares ?? getBoardShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
   return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...withoutLineage(d), role: roles.get(d.id)! }));
+}
+
+// Read page by page: above 1,000 dashboards a dropped row would hide one the viewer sees. `strict`: a failed page throws.
+function readDashboards(ws: string, strict: boolean) {
+  return allRows<Dashboard & { workspace_id: string }>((from, to) => { const q = db().from("dashboards").select("*").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; });
 }
 
 /** A deck with the viewer's role on it. */
@@ -168,10 +204,8 @@ export type DeckAccess = { id: number; name: string; owner_id: string; updated_a
 /** Decks of the current workspace the viewer owns or that were shared with them (directly or through a Group).
  * `shares` saves reading them again when the caller already has them. */
 export async function visibleDecks(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DeckAccess[]> {
-  // Read page by page in id order (unique and never changed by an edit, so no page repeats or skips a deck while it is read;
-  // updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
   const [decks, all] = await Promise.all([
-    allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    strict ? readDecks(ws, true) : decksOnce(ws),
     shares ?? getBoardShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "deck", decks, all);
@@ -179,8 +213,18 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
   return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
 }
 
+// Read page by page in id order (unique and never changed by an edit, so no page repeats or skips a deck while it is read;
+// updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
+function readDecks(ws: string, strict: boolean) {
+  return allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; });
+}
+
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */
-export function tokenFacts(ws: string, strict = false) {
+export async function tokenFacts(ws: string, strict = false) {
+  return strict ? readTokens(ws, true) : (await tokensOnce(ws)).map((t) => ({ ...t }));
+}
+
+function readTokens(ws: string, strict: boolean) {
   return allRows<{ id: number; metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; created_at: string; workspace_id: string }>((from, to) => {
     const q = db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, created_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
@@ -199,39 +243,49 @@ export async function visibleMetricIdsStrict(ws: string, viewer: string, metrics
 }
 
 async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[], strict: boolean): Promise<Set<number>> {
-  return (await sightRead(ws, viewer, metrics, strict)).seen;
+  return seenWith(ws, viewer, metrics, strict, await sharesOfPerson(ws, viewer, strict));
 }
 
 /** The Metrics, dashboards and decks the viewer sees, from one read of Shares, Groups, dashboards and decks (each of the
  * three used to read them again). The same three answers as visibleMetricIds, visibleDashboards and visibleDecks. */
 export async function visibleSight(ws: string, viewer: string, metrics: Metric[]): Promise<{ seen: Set<number>; dashboards: DashboardAccess[]; decks: DeckAccess[] }> {
-  return sightRead(ws, viewer, metrics, false);
+  const shares = await sharesOfPerson(ws, viewer, false);
+  const [seen, dashboards, decks] = await Promise.all([seenWith(ws, viewer, metrics, false, shares), visibleDashboards(ws, viewer, shares), visibleDecks(ws, viewer, shares)]);
+  return { seen, dashboards, decks };
 }
 
-async function sightRead(ws: string, viewer: string, metrics: Metric[], strict: boolean): Promise<{ seen: Set<number>; dashboards: DashboardAccess[]; decks: DeckAccess[] }> {
-  // Shares are read, and Groups expanded, once for the Metrics, dashboards and decks alike.
-  const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict, viewer)]);
-  const [dashboards, decks] = await Promise.all([visibleDashboards(ws, viewer, shares, strict), visibleDecks(ws, viewer, shares, strict)]);
+// What the boards show, by their ids joined with commas: people who see the same boards share one read in a render.
+async function readWidgets(ws: string, ids: string) {
+  return await db().from("widgets").select("metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", ids.split(",").map(Number));
+}
+async function readDeckDocuments(ws: string, ids: string) {
+  return await db().from("decks").select("document, made, workspace_id").eq("workspace_id", ws).in("id", ids.split(",").map(Number));
+}
+
+/** The Metrics one person sees, given their Shares (sharesOfPerson). */
+async function seenWith(ws: string, viewer: string, metrics: Metric[], strict: boolean, shares: ExpandedShares): Promise<Set<number>> {
+  const [tokens, dashboards, decks] = await Promise.all(strict ? [readTokens(ws, true), readDashboards(ws, true), readDecks(ws, true)] : [tokensOnce(ws), dashboardsOnce(ws), decksOnce(ws)]);
   // Owned and shared alike: an owner sees every Metric on their own dashboard or deck (#2949).
-  const sharedDash = dashboards.map((d) => d.id);
-  const sharedDecks = decks.map((d) => d.id);
+  const dashIds = [...objectRoles(ws, viewer, "dashboard", dashboards, shares).keys()].join(",");
+  const deckIds = [...objectRoles(ws, viewer, "deck", decks, shares).keys()].join(",");
+  const none = { data: [], error: null };
   const [{ data: widgets, error: widgetsError }, { data: docs, error: docsError }] = await Promise.all([
-    sharedDash.length ? db().from("widgets").select("metric_ids, settings, workspace_id").eq("workspace_id", ws).in("dashboard_id", sharedDash) : Promise.resolve({ data: [], error: null }),
-    sharedDecks.length ? db().from("decks").select("document, made, workspace_id").eq("workspace_id", ws).in("id", sharedDecks) : Promise.resolve({ data: [], error: null }),
+    dashIds ? (strict ? readWidgets(ws, dashIds) : widgetsOnce(ws, dashIds)) : none,
+    deckIds ? (strict ? readDeckDocuments(ws, deckIds) : deckDocumentsOnce(ws, deckIds)) : none,
   ]);
   if (strict && (widgetsError || docsError)) throw new Error(STRICT_WORDS);
   const seen = visibleMetricIdsFrom(ws, viewer, {
-    metrics: metrics.map((m) => ({ ...m, workspace_id: (m as Metric & { workspace_id?: string }).workspace_id ?? "" })),
+    metrics: metrics.map((m) => { const w = (m as Metric & { workspace_id?: string }).workspace_id; return w === undefined ? { ...m, workspace_id: "" } : (m as Metric & { workspace_id: string }); }),
     tokens,
     shares,
     dashboardWidgets: widgets ?? [],
     deckDocuments: docs ?? [],
   });
   // A Guest never sees a calculated Metric over offered numbers that lack Beyond members (spec 0104 ticket 5). Only narrows; fails closed.
-  if (!metrics.some((m) => m.uses_offered_inputs)) return { seen, dashboards, decks };
-  if ((await roleIn(ws, viewer, true)) !== "guest") return { seen, dashboards, decks };
+  if (!metrics.some((m) => m.uses_offered_inputs)) return seen;
+  if ((await roleIn(ws, viewer, true)) !== "guest") return seen;
   for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
-  return { seen, dashboards, decks };
+  return seen;
 }
 
 /** What is not made yet, as its rows would be, under ids no stored row has (below 0): for saying who will see what
