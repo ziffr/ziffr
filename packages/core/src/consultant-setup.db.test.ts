@@ -1,13 +1,17 @@
 // The consultant command against the real database (GLOSSARY: Installation, Access Key).
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
+import type { Actor } from "./actor";
 import { setUpAutomation } from "./automation-setup";
 import { addConsultant, consultantWorkspaces, removeConsultant } from "./consultant-setup";
 import { parseArgs } from "./consultant-setup-cli";
 import { db } from "./db";
+import { setExportDestination } from "./export-destinations";
 import { inviteByEmail, acceptInvitation } from "./invitations";
-import { createWebhook } from "./webhooks";
+import { createScheduledExport } from "./scheduled-exports";
+import { workspace } from "./test/db-fixtures";
+import { createWebhook, replaceWebhookSecret } from "./webhooks";
 import { personByAddress } from "./person-by-address";
 import { createWorkspace } from "./page-data";
 
@@ -115,6 +119,57 @@ describe("consultant set-up", () => {
     const gone = await removeConsultant({ admin, email });
     expect(gone.left).toEqual([expect.stringContaining("Organisation Admin")]);
     await db().from("organisation_admins").delete().eq("person_id", them);
+  });
+
+  it("stops where their Scheduled Exports send, and names what else they set up", async () => {
+    vi.stubEnv("ZIFFR_EXPORT_PRIVATE_HOSTS", "localhost");
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:1");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    vi.stubEnv("ZIFFR_SITE_URL", "https://ziffr.example.test");
+    const w = await workspace();
+    try {
+      const admin = address("owner");
+      const email = address("consultant");
+      const ownerId = await w.person("owner", { email: admin });
+      const metric = await w.metric(ownerId, { name: "Orders", unit: "EUR" });
+      const { data: everyone } = await db().from("groups").select("id").eq("workspace_id", w.id).eq("everyone", true).single();
+      await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: metric.id, group_id: everyone!.id, role: "viewer" });
+      await addConsultant({ admin, email });
+      const them = { personId: await personByAddress(email, false), workspaceId: w.id, role: "admin" as const };
+      const friend = address("friend");
+      const { token } = await inviteByEmail(them, { email: friend, role: "admin" }, undefined, false);
+      const friendId = await personByAddress(friend, true);
+      await acceptInvitation({ personId: friendId, verifiedEmail: friend }, token);
+      const asFriend = { personId: friendId, workspaceId: w.id, role: "admin" as const };
+
+      const to = { endpoint: "https://localhost:9", bucket: "numbers", prefix: "", accessKeyId: "AKIATESTNEVERSHOWN01", secretKey: "s3cr3t/Never+Shown0123456789" };
+      const make = async (name: string, by: Actor) => {
+        const { id } = await createScheduledExport(by, { name, metricIds: [metric.id], schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "UTC", format: "csv" });
+        await setExportDestination(by, id, to);
+        return id;
+      };
+      const own = await make("Theirs", them);
+      const redirected = await make("Customers", w.actor(ownerId));
+      await setExportDestination(them, redirected, to);
+      const kept = await make("Untouched", w.actor(ownerId));
+      await make("Friends", asFriend);
+      const hook = await createWebhook(w.actor(ownerId), { name: "Rekeyed", url: "https://example.com/hook" });
+      await replaceWebhookSecret(asFriend, hook.id);
+      await db().from("contacts").insert({ workspace_id: w.id, person_id: friendId, email: friend, created_by: them.personId }).throwOnError();
+
+      const gone = await removeConsultant({ admin, email });
+      expect(gone.workspaces[0].exports.sort()).toEqual(["Customers", "Theirs"]);
+      const { data } = await db().from("export_destinations").select("export_id").eq("workspace_id", w.id);
+      expect(data!.map((d) => d.export_id)).not.toContain(own);
+      expect(data!.map((d) => d.export_id)).toContain(kept);
+      const left = gone.left.join("\n");
+      expect(left).toContain('Scheduled Export "Friends"');
+      expect(left).toContain('Webhook "Rekeyed"');
+      expect(left).toContain("1 Contact(s) added by them");
+    } finally {
+      vi.unstubAllEnvs();
+      await w.cleanup();
+    }
   });
 
   it("never takes the customer's own account, and needs add or remove", async () => {
