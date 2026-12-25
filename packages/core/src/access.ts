@@ -34,6 +34,11 @@ import { withoutLineage } from "./lineage-strip";
 const membersOnce = memoised("access-members", (ws: string) => memberRows(ws));
 const groupsOnce = memoised("access-groups", (ws: string) => readGroups(ws, false));
 const rawSharesOnce = memoised("access-shares", (ws: string) => readRawShares(ws, false));
+// Handed out per person they are many (every Share with a Group once per member), so that is worked out once too: for everyone, and
+// apart from it for a question about one person, so an empty person id never reads as everyone.
+const sharesOnce = memoised("access-shares-everyone", (ws: string) => sharesPerPerson(ws, false));
+const sharesAboutOnce = memoised("access-shares-about", (ws: string, person: string) => sharesPerPerson(ws, false, person));
+const boardSharesOnce = memoised("access-board-shares", (ws: string) => boardSharesPerPerson(ws, false));
 const tokensOnce = memoised("access-tokens", (ws: string) => readTokens(ws, false));
 const dashboardsOnce = memoised("access-dashboards", (ws: string) => readDashboards(ws, false));
 const decksOnce = memoised("access-decks", (ws: string) => readDecks(ws, false));
@@ -87,6 +92,12 @@ function readRawShares(ws: string, strict: boolean): Promise<(Share & { workspac
  * Hierarchy cells counts here as viewer Shares (hierarchy-access.ts). A caller that asks about one `person` says so:
  * Item Access is then worked out for them alone, and the result holds no other person's Item Access. */
 export async function getShares(ws: string, strict = false, person?: string): Promise<(Share & { workspace_id: string })[]> {
+  // A list of its own for each caller; the rows are shared for the length of the render, and nobody changes a Share it was given.
+  if (strict) return sharesPerPerson(ws, true, person);
+  return [...(await (person === undefined ? sharesOnce(ws) : sharesAboutOnce(ws, person)))];
+}
+
+async function sharesPerPerson(ws: string, strict: boolean, person?: string): Promise<(Share & { workspace_id: string })[]> {
   const groups = getGroups(ws, strict);
   const [raw, byItem, members] = await Promise.all([getRawShares(ws, strict), getItemShares(ws, strict, person === undefined ? undefined : { person, groups }), groups]);
   return expandGroupShares(ws, [...raw, ...byItem], members);
@@ -104,6 +115,10 @@ async function sharesOfPerson(ws: string, person: string, strict: boolean): Prom
 
 /** `getShares` for a question about dashboards and decks only: Item Access gives neither, so it is not worked out. */
 export async function getBoardShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
+  return strict ? boardSharesPerPerson(ws, true) : [...(await boardSharesOnce(ws))];
+}
+
+async function boardSharesPerPerson(ws: string, strict: boolean): Promise<(Share & { workspace_id: string })[]> {
   const [raw, groups] = await Promise.all([getRawShares(ws, strict), getGroups(ws, strict)]);
   return expandGroupShares(ws, raw, groups);
 }
