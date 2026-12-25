@@ -58,11 +58,25 @@ function guarded<T extends object>(target: T): T {
   });
 }
 
+/** The fetch for a client's queries: straight to PostgREST where SUPABASE_REST_URL names it (the self-hosting stack), so a page's many
+ * reads do not each pass the gateway, whose only part in them is to take `/rest/v1` off the path; PostgREST checks the key itself
+ * either way. Everything else, and every query without the setting, goes where the client sends it. */
+export function restFetch(url: string): typeof fetch | undefined {
+  const direct = process.env.SUPABASE_REST_URL?.replace(/\/+$/, "");
+  if (!direct) return undefined;
+  const through = `${url.replace(/\/+$/, "")}/rest/v1/`;
+  return (input, init) => {
+    const asked = typeof input === "string" ? input : input instanceof URL ? input.href : null;
+    return asked?.startsWith(through) ? fetch(`${direct}/${asked.slice(through.length)}`, init) : fetch(input, init);
+  };
+}
+
 function make(headers?: Record<string, string>): SupabaseClient {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new ServerFault("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set for the core.");
-  const raw = createClient(url, key, { auth: { persistSession: false }, ...(headers ? { global: { headers } } : {}) });
+  const straight = restFetch(url);
+  const raw = createClient(url, key, { auth: { persistSession: false }, global: { ...(headers ? { headers } : {}), ...(straight ? { fetch: straight } : {}) } });
   return new Proxy(raw, {
     get(obj, prop) {
       const value: unknown = Reflect.get(obj, prop, obj);

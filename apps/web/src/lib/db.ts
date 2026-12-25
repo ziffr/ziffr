@@ -1,4 +1,5 @@
 import "server-only";
+import { restFetch } from "@ziffr/core/db";
 import { createClient } from "@supabase/supabase-js";
 
 // The web app's own database access, with the service role: only to find the signed-in person and their membership
@@ -7,5 +8,5 @@ import { createClient } from "@supabase/supabase-js";
 export const db = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } },
+  { auth: { persistSession: false }, global: { fetch: restFetch(process.env.SUPABASE_URL ?? "") } },
 );

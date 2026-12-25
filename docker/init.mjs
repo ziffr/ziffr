@@ -165,6 +165,8 @@ const files = {
     ...appOwn,
     ...(pdfOn ? { ZIFFR_PDF_RENDER_URL: "http://pdf:3100", ZIFFR_PDF_SECRET: pdfSecret } : {}),
     SUPABASE_URL: "http://proxy:8000",
+    // The app's reads and changes go straight to PostgREST: a page makes dozens, and the proxy only takes a path prefix off.
+    SUPABASE_REST_URL: "http://rest:3000",
     SUPABASE_PUBLIC_URL: siteUrl,
     SUPABASE_ANON_KEY: kept.anonKey,
     SUPABASE_SERVICE_ROLE_KEY: kept.serviceRoleKey,
