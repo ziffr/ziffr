@@ -321,7 +321,7 @@ export async function addConsultantWorkspace(req: { admin: string; email: string
     const id = await createWorkspace(ownerId, name);
     target = { id, name, role: "owner" };
   }
-  return { workspaces: [await join(target, ownerId, personId, email, role)], role };
+  return { workspaces: [await join(target, ownerId, personId, email, role)], role, person: personId };
 }
 
 /** Ends the consultant's place in every Workspace the customer manages: the membership first (with what they own going to

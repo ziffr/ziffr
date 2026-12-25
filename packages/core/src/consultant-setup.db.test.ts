@@ -132,6 +132,7 @@ describe("consultant set-up", () => {
 
     const service = await addConsultantWorkspace({ admin, email, name: "Service" });
     made.push(service.workspaces[0].id);
+    expect(service.person).toBe(all.person);
     expect(await actorForKey(only(service).secret)).toMatchObject({ workspaceId: service.workspaces[0].id, role: "admin" });
     const { data: members } = await db().from("memberships").select("user_id, role").eq("workspace_id", service.workspaces[0].id);
     expect(members).toContainEqual({ user_id: me!.user_id, role: "owner" });
