@@ -210,6 +210,33 @@ describe("consultant set-up", () => {
     }
   });
 
+  it("names a destination that was changed after the last time somebody set it", async () => {
+    vi.stubEnv("ZIFFR_EXPORT_PRIVATE_HOSTS", "localhost");
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:1");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    vi.stubEnv("ZIFFR_SITE_URL", "https://ziffr.example.test");
+    const w = await workspace();
+    try {
+      const admin = address("owner");
+      const email = address("consultant");
+      const ownerId = await w.person("owner", { email: admin });
+      const metric = await w.metric(ownerId, { name: "Orders", unit: "EUR" });
+      const { data: everyone } = await db().from("groups").select("id").eq("workspace_id", w.id).eq("everyone", true).single();
+      await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: metric.id, group_id: everyone!.id, role: "viewer" }).throwOnError();
+      await addConsultant({ admin, email });
+      const { id } = await createScheduledExport(w.actor(ownerId), { name: "Moved", metricIds: [metric.id], schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "UTC", format: "csv" });
+      await setExportDestination(w.actor(ownerId), id, { endpoint: "https://localhost:9", bucket: "numbers", prefix: "", accessKeyId: "AKIATESTNEVERSHOWN01", secretKey: "s3cr3t/Never+Shown0123456789" });
+      expect((await removeConsultant({ admin, email })).left.join("\n")).not.toContain('Scheduled Export "Moved"');
+
+      await addConsultant({ admin, email });
+      await db().from("export_destinations").update({ updated_at: new Date(Date.now() + 3_600_000).toISOString() }).eq("workspace_id", w.id).eq("export_id", id).throwOnError();
+      expect((await removeConsultant({ admin, email })).left.join("\n")).toContain('Scheduled Export "Moved" sends is not known');
+    } finally {
+      vi.unstubAllEnvs();
+      await w.cleanup();
+    }
+  });
+
   it("stops where their Scheduled Exports send, and names what else they set up", async () => {
     vi.stubEnv("ZIFFR_EXPORT_PRIVATE_HOSTS", "localhost");
     vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:1");

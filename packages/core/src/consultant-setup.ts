@@ -186,15 +186,18 @@ async function exportsOf(workspaceId: string, ids: string[]): Promise<{ id: stri
 // What still sends or connects and cannot be traced to anyone, so a person has to look.
 async function untraced(workspaceId: string): Promise<string[]> {
   const [destinations, set, live] = await Promise.all([
-    db().from("export_destinations").select("export_id, scheduled_exports(name)").eq("workspace_id", workspaceId),
-    db().from("audit_events").select("object_id").eq("workspace_id", workspaceId).in("kind", ["scheduled_export.destination_set", "scheduled_export.host_key_confirmed"]).not("actor_id", "is", null),
+    db().from("export_destinations").select("export_id, updated_at, scheduled_exports(name)").eq("workspace_id", workspaceId),
+    db().from("audit_events").select("object_id, at").eq("workspace_id", workspaceId).eq("kind", "scheduled_export.destination_set").not("actor_id", "is", null).order("id", { ascending: false }),
     chatConnections(workspaceId),
   ]);
   if (destinations.error || set.error) throw new Error("What still sends could not be read.");
-  const known = new Set(set.data.map((e) => e.object_id as string));
+  // Known only if somebody set the destination as it is now: a confirmed host key or an older event proves nothing. The
+  // row's time is the app's clock and the event's the database's, so a minute of difference is allowed.
+  const known = (exportId: string, updatedAt: string) =>
+    set.data.some((e) => e.object_id === exportId && Date.parse(e.at as string) >= Date.parse(updatedAt) - 60_000);
   return [
     ...destinations.data
-      .filter((d) => !known.has(d.export_id as string))
+      .filter((d) => !known(d.export_id as string, d.updated_at as string))
       .map((d) => `who set where the Scheduled Export "${(d.scheduled_exports as unknown as { name: string }).name}" sends is not known. Check the destination.`),
     ...[...new Set(live.filter((r) => !r.by).map((r) => r.app))].map((app) => `who connected ${app} is not known. Check that it is the customer's own, or disconnect it.`),
   ];
