@@ -157,6 +157,9 @@ services:
     environment:
       ZIFFR_SETTINGS_FILE: /keys/app.env
       ZIFFR_PAGES_ONLY: "1"
+      # Drawing a page makes many short-lived objects: with more room for them Node collects less often (some 5 % less work
+      # per page, for up to about 100 MB of memory).
+      NODE_OPTIONS: --max-semi-space-size=32
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
