@@ -157,6 +157,8 @@ jobs:
         working-directory: docker
         env:
           ZIFFR_IMAGE: ziffr:candidate
+          # The test only asks over http. 443 is sometimes taken on a build machine; the fresh-install test uses 8443 too.
+          ZIFFR_HTTPS_PORT: "8443"
         run: |
           docker compose up -d --wait || { docker compose logs; exit 1; }
           sh smoke-test.sh http://localhost || { docker compose logs; exit 1; }
