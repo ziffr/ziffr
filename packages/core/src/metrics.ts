@@ -28,7 +28,7 @@ import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInsi
 import { formulaInputs } from "./formula";
 import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
-import { allRows, getMetrics, mustRead } from "./workspace-data";
+import { allRows, getMetrics, metricRow, mustRead } from "./workspace-data";
 import { keepForSnapshots, readersNow } from "./deleted-metrics";
 import { getShares, visibilityOfMany, type ExpandedShares } from "./access";
 import { feedIdsAmong } from "./feed-people";
@@ -306,7 +306,7 @@ export type MetricDraft = Omit<MetricDescription, "submission_rule"> & { submiss
  * formula cannot be copied into a plain Metric, so it is refused. */
 async function duplicable(actor: Actor, metricId: number) {
   assertCan(actor, "create");
-  const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
+  const m = await openOne("metrics", actor.workspaceId, (await metricRow(actor.workspaceId, metricId)).data);
   if (!m) throw new Forbidden();
   await assertSeesMetrics(actor, [m.id]);
   if (m.formula) throw new Forbidden("A Derived Metric cannot be duplicated.");
@@ -509,7 +509,7 @@ export const notAnEditor = (what: string) => `Only the Metric's owner and its Ed
  * shared with as Editor, directly or through a Group. Never a Guest or a key. Deleting and sharing stay the owner's. */
 export async function editableMetric(actor: Actor, metricId: number, what = "it") {
   if (actor.key || !Number.isInteger(metricId)) throw new Forbidden();
-  const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
+  const m = await openOne("metrics", actor.workspaceId, (await metricRow(actor.workspaceId, metricId)).data);
   if (!m) throw new Forbidden();
   if (m.owner_id === actor.personId) return m;
   const shares = actor.role === "guest" ? [] : await getShares(actor.workspaceId, false, actor.personId);

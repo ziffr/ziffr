@@ -317,15 +317,26 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
 }
 
 /** A workspace's Actions, newest first; who may read them is decided in access.ts. */
-/** One Metric's stored row (sealed columns still sealed), Workspace checked. One query text for every reader, so a page render
- * reads it once. The row is not for a browser: a caller takes only what it may show. */
-export const metricRow = (ws: string, metricId: number) => db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+/** One Metric's stored row (sealed columns still sealed), Workspace checked. A page render reads it once (memoised: never kept
+ * across requests, nor in a server action). The row is not for a browser: a caller takes only what it may show. */
+export async function metricRow(ws: string, metricId: number) {
+  const { data } = await metricRowOnce(ws, String(metricId));
+  return { data: data ? { ...data } : null };
+}
+
+const metricRowOnce = memoised("metric-row", async (ws: string, metricId: string) =>
+  db().from("metrics").select("*").eq("id", Number(metricId)).eq("workspace_id", ws).maybeSingle());
 
 /** Every Action of a Workspace (see below); the newest closed ones only. */
 export async function getActions(ws: string, filter?: { metricId?: number }): Promise<Action[]> {
+  // The frame and the page both list them: read once per render, rows of its own for each caller.
+  return (await actionsOnce(ws, filter?.metricId ? String(filter.metricId) : "")).map((a) => ({ ...a }));
+}
+
+const actionsOnce = memoised("actions", async (ws: string, metricId: string): Promise<Action[]> => {
   const base = () => {
     const q = db().from("actions").select("*").eq("workspace_id", ws);
-    return filter?.metricId ? q.eq("metric_id", filter.metricId) : q;
+    return metricId ? q.eq("metric_id", Number(metricId)) : q;
   };
   // Open and answered ones are what people work on: all of them, page by page, so the row limit drops none. Closed
   // ones are history: the newest CLOSED_ACTIONS_SHOWN, so a long-lived workspace does not read years of them.
@@ -334,7 +345,7 @@ export async function getActions(ws: string, filter?: { metricId?: number }): Pr
     base().eq("status", "closed").order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(CLOSED_ACTIONS_SHOWN),
   ]);
   return (await openRows("actions", ws, [...live, ...((closed ?? []) as Action[])])).map(withoutRound).sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
-}
+});
 
 /** How many closed Actions a list reads at most: the newest ones. */
 export const CLOSED_ACTIONS_SHOWN = 500;
@@ -389,8 +400,16 @@ export const STRICT_WORDS = "What a person sees could not be read.";
 
 /** Every membership of a Workspace. One query text for every reader, so a page render reads it once (spec: speed); each
  * caller still picks out only what its own person may know, and nothing is kept between requests. */
-export function memberRows(ws: string, strict = false) {
-  return allRows<{ user_id: string; role: string; workspace_id: string }>((from, to) => {
+export async function memberRows(ws: string, strict = false): Promise<MemberRow[]> {
+  // Each caller gets rows of its own. A strict read, which decides a write, is never kept.
+  return strict ? readMemberRows(ws, true) : (await memberRowsOnce(ws)).map((m) => ({ ...m }));
+}
+
+type MemberRow = { user_id: string; role: string; workspace_id: string };
+const memberRowsOnce = memoised("member-rows", (ws: string) => readMemberRows(ws, false));
+
+function readMemberRows(ws: string, strict: boolean): Promise<MemberRow[]> {
+  return allRows<MemberRow>((from, to) => {
     const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });

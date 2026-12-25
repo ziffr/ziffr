@@ -31,7 +31,6 @@ import { withoutLineage } from "./lineage-strip";
 // each person who could be asked. These rows are what the Workspace holds, the same whoever asks, so the web app reads
 // them once per render (memoised: never kept across requests, see workspace-row.ts). The answer for a person is still
 // worked out for that person every time. Strict reads, which decide a write, are never kept.
-const membersOnce = memoised("access-members", (ws: string) => memberRows(ws));
 const groupsOnce = memoised("access-groups", (ws: string) => readGroups(ws, false));
 const rawSharesOnce = memoised("access-shares", (ws: string) => readRawShares(ws, false));
 // Handed out per person they are many (every Share with a Group once per member), so that is worked out once too: for everyone, and
@@ -46,7 +45,7 @@ const widgetsOnce = memoised("access-widgets", (ws: string, ids: string) => read
 const deckDocumentsOnce = memoised("access-deck-documents", (ws: string, ids: string) => readDeckDocuments(ws, ids));
 
 /** One person's role in a Workspace (null when not a member), from `memberRows`. */
-const roleIn = async (ws: string, person: string, strict = false) => (await (strict ? memberRows(ws, true) : membersOnce(ws))).find((m) => m.user_id === person)?.role ?? null;
+const roleIn = async (ws: string, person: string, strict = false) => (await memberRows(ws, strict)).find((m) => m.user_id === person)?.role ?? null;
 
 /** The Groups of a workspace with their members, Everyone filled in. */
 export async function getGroups(ws: string, strict = false): Promise<(Group & { workspace_id: string })[]> {
@@ -60,7 +59,7 @@ async function readGroups(ws: string, strict: boolean): Promise<(Group & { works
     db().from("groups").select("id, name, workspace_id, everyone").eq("workspace_id", ws).order("everyone", { ascending: false }).order("name"),
     // Read page by page: a dropped row would leave someone out of a Group, or of Everyone.
     allRows<{ group_id: number; user_id: string }>((from, to) => { const q = db().from("group_members").select("group_id, user_id").eq("workspace_id", ws).order("group_id").order("user_id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    strict ? memberRows(ws, true) : membersOnce(ws),
+    memberRows(ws, strict),
   ]);
   // `strict`: a failed read is an error, not "no Groups" (the Offers sweep must never take a miss for a loss of sight).
   if (strict && groupsError) throw new Error(STRICT_WORDS);

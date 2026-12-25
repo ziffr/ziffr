@@ -102,7 +102,7 @@ describe("who reads held values", () => {
     }
   });
   it("the latest and recent readers are only called through workspace-data", () => {
-    expect(hits(/rpc\("(latest|recent)_observations"/)).toEqual(["packages/core/src/workspace-data.ts"]);
+    expect(hits(/rpc\("(latest|recent)_observation(s|_rows)"/)).toEqual(["packages/core/src/workspace-data.ts"]);
     expect(hits(/rpc\("latest_breakdowns"/)).toEqual(["packages/core/src/workspace-data.ts"]);
   });
 });
