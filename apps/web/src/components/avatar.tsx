@@ -15,12 +15,13 @@ export function Avatar({ p, size = "md" }: { p?: Profile; size?: "sm" | "md" }) 
   );
 }
 
+/** A person by first name; a Feed (GLOSSARY: Feed) is a system, so its whole name. */
 export function Person({ p }: { p?: Profile }) {
   if (!p) return null;
   return (
     <span className="inline-flex items-center gap-1.5">
       <Avatar p={p} size="sm" />
-      {p.name.split(" ")[0]}
+      {p.role === "Feed" ? p.name : p.name.split(" ")[0]}
     </span>
   );
 }
