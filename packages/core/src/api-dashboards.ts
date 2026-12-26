@@ -5,7 +5,7 @@
 // to exact places, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
 import { lateForSections } from "./section-late";
-import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, type SectionLineKind } from "./section-rules";
+import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, type SectionLineKind, withoutCutSectionWords } from "./section-rules";
 import { resolveTagWidgets } from "./tag-widgets";
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
 import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
@@ -179,11 +179,15 @@ export async function getDashboardWithKey(actor: KeyActor, id: number): Promise<
 }
 
 /** How each Section of a dashboard reads for this person through a program. Visibility: the line is written from `byId` alone, the Metrics the creator sees through programs, so a hidden one is
- * neither counted nor named. One read for all of them, and none where no Section has a line to work out. */
+ * neither counted nor named, and words typed about a whole Section stay behind
+ * where the program may not read every Metric of its Widgets. One read for all of them, and none where no Section has a line to work out. */
 async function sectionsAsSeen(actor: Pick<Actor, "workspaceId" | "personId">, rows: Widget[], byId: Map<number, Metric>): Promise<(w: Widget) => ApiSection> {
-  const counted = rows.some((w) => isSection(w) && ["problems", "metrics"].includes(sectionLineOf(w.settings)));
   // A Tag widget is counted as this person gets it, as on their screen.
-  const widgets = (counted ? await resolveTagWidgets(actor as Actor, rows) : rows).map((w) => (isSection(w) ? widgetForReader(w, (id) => byId.has(id))! : w));
+  const resolved = rows.some(isSection) ? await resolveTagWidgets(actor as Actor, rows) : rows;
+  const seen = resolved.map((w) => widgetForReader(w, (id) => byId.has(id)));
+  const widgets = withoutCutSectionWords(resolved.map((w, i) => (isSection(w) ? seen[i]! : w)), seen.filter((w) => w !== null));
+  // After the cut: a Section that lost its words works its line out.
+  const counted = widgets.some((w) => isSection(w) && ["problems", "metrics"].includes(sectionLineOf(w.settings)));
   const drawn = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))].filter((id) => byId.has(id));
   let data: CanvasData | null = null;
   if (counted) {
@@ -225,16 +229,20 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
   ]);
   const rows = (await openRows("widgets", actor.workspaceId, data)) as Widget[];
   const section = await sectionsAsSeen(actor, rows, byId);
-  const widgets = rows.map((w): ApiWidget => ({
-    ...(isSection(w) ? { section: section(w) } : {}),
-    id: w.id, view: w.template, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
-    metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => byId.get(m)?.slug).filter((s): s is string => Boolean(s)),
-    ...(isFinding(w) ? { words: wordsOf(w.settings ?? {}) } : {}),
-    ...noteOf(w),
-    // The one setting that changes which numbers a widget shows, so a program can tell quarters from months.
-    ...(isDisplayPeriod(w.settings?.display) ? { display: w.settings.display } : {}),
-    ...(w.settings?.numberLook === "calm" ? { numberLook: "calm" as const } : {}),
-  }));
+  const widgets = rows.map((w): ApiWidget => {
+    // A widget over a Metric the program may not read keeps its place; the words typed about that Metric stay behind.
+    const closed = !widgetForReader(w, (m) => byId.has(m));
+    return {
+      ...(isSection(w) ? { section: section(w) } : {}),
+      id: w.id, view: w.template, title: closed ? null : w.title, x: w.x, y: w.y, w: w.w, h: w.h,
+      metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => byId.get(m)?.slug).filter((s): s is string => Boolean(s)),
+      ...(isFinding(w) && !closed ? { words: wordsOf(w.settings ?? {}) } : {}),
+      ...(closed ? {} : noteOf(w)),
+      // The one setting that changes which numbers a widget shows, so a program can tell quarters from months.
+      ...(isDisplayPeriod(w.settings?.display) ? { display: w.settings.display } : {}),
+      ...(w.settings?.numberLook === "calm" ? { numberLook: "calm" as const } : {}),
+    };
+  });
   return { ...summary(d), intro: d.intro ?? "", widgets };
 }
 
