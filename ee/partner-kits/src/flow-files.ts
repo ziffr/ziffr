@@ -36,11 +36,16 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
     const p = checked.problems[0];
     throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
   }
-  return Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
+  const stored = await Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
     // Kept as what would be installed, never as sent: fields that are left out of an install are left out of the download too.
     const kept = flowPayload(JSON.parse(sent), file);
-    return { file, text: JSON.stringify(kept, null, 2), hash: await flowHash(kept, file) };
+    return { file, text: JSON.stringify(kept), hash: await flowHash(kept, file) };
   }));
+  // What is kept is held to the limits too, before the database: what an install adds can make it longer than what was sent.
+  const sizes = stored.map((f) => new TextEncoder().encode(f.text).length);
+  if (sizes.some((n) => n > KIT_LIMITS.flowBytes)) throw new Error(`A flow may have ${KIT_LIMITS.flowBytes / 1024} KB.`);
+  if (sizes.reduce((a, b) => a + b, 0) > MAX_FLOW_BYTES) throw new Error(`The flows of a kit may have ${MAX_FLOW_BYTES / 1024 / 1024} MB together.`);
+  return stored;
 }
 
 /** The texts by file name, to send a kept version's flows on. */

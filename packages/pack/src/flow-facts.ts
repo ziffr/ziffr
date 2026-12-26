@@ -14,13 +14,15 @@ const NOT_COMPARED = new Set(["id", "webhookId", "position"]);
 const NO_CODE = new Set([
   "aggregate", "airtable", "asana", "compareDatasets", "convertToFile", "cron", "crypto", "dateTime", "emailReadImap", "emailSend",
   "errorTrigger", "extractFromFile", "filter", "formTrigger", "github", "gmail", "gmailTrigger", "googleAnalytics", "googleBigQuery",
-  "googleCalendar", "googleDrive", "googleSheets", "googleSheetsTrigger", "httpRequest", "hubspot", "if", "itemLists", "jira", "limit",
-  "manualTrigger", "merge", "microsoftExcel", "microsoftOutlook", "microsoftTeams", "mySql", "noOp", "notion", "pipedrive", "postgres",
+  "googleCalendar", "googleDrive", "googleSheets", "googleSheetsTrigger", "httpRequest", "hubspot", "if", "jira", "limit",
+  "manualTrigger", "microsoftExcel", "microsoftOutlook", "microsoftTeams", "mySql", "noOp", "notion", "pipedrive", "postgres",
   "removeDuplicates", "respondToWebhook", "salesforce", "scheduleTrigger", "set", "shopify", "slack", "splitInBatches", "splitOut",
   "stickyNote", "stopAndError", "stripe", "summarize", "switch", "telegram", "wait", "webhook", "xml", "zohoCrm",
 ].map((t) => `n8n-nodes-base.${t}`));
 /** Settings whose content is run, whatever the node. */
-const CODE_FIELDS = new Set(["jsCode", "pythonCode", "functionCode", "command"]);
+const CODE_FIELDS = new Set(["jsCode", "pythonCode", "functionCode", "command", "code"]);
+/** What an expression or a code names to reach the server's environment variables and stored secrets. */
+const ENVIRONMENT = /\$(?:env|secrets|evaluateExpression)(?![A-Za-z0-9_])/;
 /** Settings that hold an address to call. */
 const ADDRESS_FIELD = /(?:url|uri|endpoint|host|hostname|proxy|server|domain)s?$/i;
 /** Shown for an address that cannot be read, so that it is never shown as nothing. */
@@ -28,8 +30,10 @@ const UNKNOWN = "unknown address";
 
 /** What is sent to n8n to create or change a workflow. */
 export type FlowPayload = { name: string; nodes: Record<string, unknown>[]; connections: Record<string, unknown>; settings: Record<string, unknown> };
-/** What a person is shown of a flow. `dynamicHosts`: an address is only filled in when the flow runs. `runsCode`: a node runs code. */
-export type FlowSummary = { name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean };
+/** What a person is shown of a flow. `dynamicHosts`: an address is only filled in when the flow runs. `runsCode`: a node runs code.
+ * `readsEnvironment`: an expression or code reaches the server's environment variables or stored secrets. `startsFromOutside`: a
+ * call over the web can start or continue it. `openWebhook`: one of those web addresses asks for no authentication. */
+export type FlowSummary = { name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean; readsEnvironment: boolean; startsFromOutside: boolean; openWebhook: boolean };
 
 const object = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const pick = (from: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
@@ -107,10 +111,25 @@ export function nodeHosts(node: unknown): { hosts: string[]; dynamic: boolean } 
 
 const hasCodeField = (value: unknown): boolean => !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => CODE_FIELDS.has(k) || hasCodeField(v));
 
+// Only what n8n evaluates: an expression (a text starting with "=") and, whole, a code setting.
+const reachesEnvironment = (value: unknown, code = false): boolean =>
+  typeof value === "string" ? (code || value.startsWith("=")) && ENVIRONMENT.test(value)
+  : !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => reachesEnvironment(v, code || CODE_FIELDS.has(k)));
+
+/** How a node is reached from the web: the setting that holds its authentication, or null when it is not reached from there. */
+function webAuthentication(node: Record<string, unknown>): { authentication: unknown } | null {
+  const p = object(node.parameters);
+  if (node.type === "n8n-nodes-base.webhook" || node.type === "n8n-nodes-base.formTrigger") return { authentication: p.authentication };
+  if (node.type === "n8n-nodes-base.wait" && (p.resume === "webhook" || p.resume === "form")) return { authentication: p.incomingAuthentication };
+  if (node.type === "@n8n/n8n-nodes-langchain.chatTrigger" && p.public === true) return { authentication: p.authentication };
+  return null;
+}
+
 /** What a person is shown before accepting a flow. */
 export function flowSummary(flow: unknown, file: string): FlowSummary {
   const p = flowPayload(flow, file);
   const nodes = p.nodes.map(nodeHosts);
+  const web = p.nodes.flatMap((n) => webAuthentication(n) ?? []);
   const nodeTypes = [...new Set(p.nodes.map((n) => clean(n.type, 200) || "unknown"))].sort();
   return {
     name: p.name,
@@ -118,5 +137,8 @@ export function flowSummary(flow: unknown, file: string): FlowSummary {
     hosts: [...new Set(nodes.flatMap((n) => n.hosts))].sort(),
     dynamicHosts: nodes.some((n) => n.dynamic),
     runsCode: p.nodes.some((n) => !NO_CODE.has(String(n.type)) || hasCodeField(n.parameters)),
+    readsEnvironment: p.nodes.some((n) => reachesEnvironment(n.parameters)),
+    startsFromOutside: web.length > 0,
+    openWebhook: web.some((w) => !w.authentication || w.authentication === "none"),
   };
 }

@@ -72,7 +72,8 @@ export async function downloadFlow(actor: Actor, offerId: unknown, file: unknown
   if (error) throw new Error("The flow could not be read.");
   const flow = (data?.flows as StoredFlow[] | null | undefined)?.find((f) => f.file === file);
   if (!flow) throw new Forbidden("That flow cannot be downloaded.");
-  return { file: flow.file, text: flow.text };
+  // Kept compact; written out for a person to read.
+  return { file: flow.file, text: JSON.stringify(JSON.parse(flow.text), null, 2) };
 }
 
 const PACK_ID = /^[a-z0-9][a-z0-9._/-]{2,99}$/;

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 /** One flow as ee/partner-kits describes it. */
-export type Flow = { file: string; name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean };
+export type Flow = { file: string; name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean; readsEnvironment: boolean; startsFromOutside: boolean; openWebhook: boolean };
 
 /** The flows, one box each; `extra` adds what a page offers per flow. */
 export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?: (flow: F) => ReactNode }) {
@@ -13,7 +13,9 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
         <li key={f.file} className="space-y-1 rounded-md border border-border p-3 text-sm">
           <p className="break-words font-medium">{f.name} <span className="text-xs font-normal text-muted-foreground">{f.file}</span></p>
           <p className="break-words text-xs text-muted-foreground">Node types: {f.nodeTypes.join(", ")}</p>
-          <p className="break-words text-xs text-muted-foreground">Calls: {f.hosts.length ? f.hosts.join(", ") : "no web address written in the flow"}{f.dynamicHosts ? ". Some addresses are filled in when it runs" : ""}</p>
+          <p className="break-words text-xs text-muted-foreground">Calls: {f.hosts.length ? f.hosts.join(", ") : "no web address written in the flow; its nodes may still send data through their own service"}{f.dynamicHosts ? ". Some addresses are filled in when it runs" : ""}</p>
+          {f.readsEnvironment && <p className="text-xs font-medium text-destructive">Warning: reads your n8n server's environment variables or stored secrets, which can hold passwords and keys. It could send them elsewhere.</p>}
+          {f.startsFromOutside && <p className="text-xs">Can be started from outside: it has a web address that others can call.{f.openWebhook ? " That address asks for no authentication, so anyone who knows it can call it." : ""}</p>}
           {f.runsCode && <p className="text-xs">May run code (a code node, or a kind Ziffr does not know), so it may call other addresses.</p>}
           {extra?.(f)}
         </li>

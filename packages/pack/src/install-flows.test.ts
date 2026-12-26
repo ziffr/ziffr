@@ -51,7 +51,7 @@ const accepted = async (installed: KitFlowState["installed"] = [], of = flow()) 
 
 describe("flow facts", () => {
   it("shows the name, node types and hosts, and says when a host is filled in at run time or code runs", () => {
-    expect(flowSummary(flow(), "weekly.json")).toEqual({ name: "Weekly deals", nodeTypes: ["n8n-nodes-base.httpRequest"], hosts: ["api.partner-crm.com"], dynamicHosts: false, runsCode: false });
+    expect(flowSummary(flow(), "weekly.json")).toEqual({ name: "Weekly deals", nodeTypes: ["n8n-nodes-base.httpRequest"], hosts: ["api.partner-crm.com"], dynamicHosts: false, runsCode: false, readsEnvironment: false, startsFromOutside: false, openWebhook: false });
     const odd = { nodes: [node("A", "n8n-nodes-base.httpRequest", { url: "={{ $env.WHERE }}/x" }), node("B", "n8n-nodes-base.code")], connections: {} };
     expect(flowSummary(odd, "odd.json")).toMatchObject({ name: "odd", hosts: [], dynamicHosts: true, runsCode: true });
   });
@@ -78,6 +78,27 @@ describe("what is shown fails closed", () => {
     for (const type of ["n8n-nodes-community.anything", "@n8n/n8n-nodes-langchain.toolCode", "n8n-nodes-base.code"]) expect(of(type)).toBe(true);
     for (const key of ["jsCode", "pythonCode", "functionCode", "command"]) expect(of("n8n-nodes-base.set", { options: { [key]: "x" } })).toBe(true);
     expect(of("n8n-nodes-base.set")).toBe(false);
+    // Merge and Item Lists can run what is written into them (SQL), so they are not taken as harmless.
+    for (const type of ["n8n-nodes-base.merge", "n8n-nodes-base.itemLists"]) expect(of(type)).toBe(true);
+    expect(of("n8n-nodes-base.set", { code: "x" })).toBe(true);
+  });
+  it("says when an expression or code reaches the server's environment variables or secrets", () => {
+    const of = (parameters: Record<string, unknown>) => http(parameters).readsEnvironment;
+    expect(of({ headerParameters: { parameters: [{ name: "x", value: "={{ $env.N8N_ENCRYPTION_KEY }}" }] } })).toBe(true);
+    for (const value of ['={{ $env["KEY"] }}', "={{ $evaluateExpression($json.x) }}", "={{ $secrets.vault.key }}"]) expect(of({ body: value })).toBe(true);
+    expect(of({ jsCode: "return [{ json: { k: $env.KEY } }];" })).toBe(true);
+    expect(of({ body: "Set $env.KEY yourself", other: "={{ $json.environment }}", more: "={{ $environment }}" })).toBe(false);
+  });
+  it("says when a flow can be started from outside, and when without authentication", () => {
+    const of = (type: string, parameters: Record<string, unknown> = {}) => flowSummary({ nodes: [node("A", type, parameters)], connections: {} }, "a.json");
+    for (const type of ["n8n-nodes-base.webhook", "n8n-nodes-base.formTrigger"]) {
+      expect(of(type)).toMatchObject({ startsFromOutside: true, openWebhook: true });
+      expect(of(type, { authentication: "basicAuth" })).toMatchObject({ startsFromOutside: true, openWebhook: false });
+    }
+    expect(of("n8n-nodes-base.wait", { resume: "webhook" })).toMatchObject({ startsFromOutside: true, openWebhook: true });
+    expect(of("n8n-nodes-base.wait", { resume: "form", incomingAuthentication: "basicAuth" })).toMatchObject({ startsFromOutside: true, openWebhook: false });
+    expect(of("n8n-nodes-base.wait", { amount: 1 }).startsFromOutside).toBe(false);
+    expect(of("n8n-nodes-base.scheduleTrigger").startsFromOutside).toBe(false);
   });
 });
 

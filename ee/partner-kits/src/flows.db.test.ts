@@ -62,6 +62,18 @@ describe("flows beside a kit", () => {
     await expect(offerKitWithKey(key, offer("1.0.0", { "weekly.json": "not json" }))).rejects.toThrow();
   });
 
+  it("keeps a flow compact, hands it out indented, and holds the limits on what would be kept", async () => {
+    const { owner, key } = await setUp();
+    const sent = await offerKitWithKey(key, offer());
+    await acceptKitOffer(owner, sent.id, yes);
+    const { data } = await db().from("kit_offers").select("flows").eq("id", sent.id).single();
+    expect((data!.flows as { text: string }[])[0].text).not.toContain("\n");
+    expect((await downloadFlow(owner, sent.id, "weekly.json")).text).toContain('\n  "name"');
+    // Numbers that are short as sent and long as kept: within the limit on the way in, over it as stored.
+    const long = `{"name":"Long","nodes":[{"name":"A","type":"n8n-nodes-base.set","typeVersion":3,"parameters":{"values":[${Array(30_000).fill("1e20").join(",")}]}}],"connections":{}}`;
+    await expect(offerKitWithKey(key, offer("2.0.0", { "long.json": long }))).rejects.toThrow(/KB|MB/);
+  });
+
   it("lets the Owner download accepted flows, and only in their own Workspace", async () => {
     const { w, owner, key } = await setUp();
     const sent = await offerKitWithKey(key, offer());
