@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
 import { format } from "date-fns";
-import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListChecks, ListTodo, MessageCircleQuestion, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
+import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListChecks, ListTodo, MessageCircleQuestion, Maximize2, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, ContextMenuCheckboxItem, ContextMenuRadioGroup, ContextMenuRadioItem } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -50,7 +50,7 @@ import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
 import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
-import { FullScreenButton } from "./full-screen";
+import { FullScreenDialog } from "./full-screen";
 import { panelSide, type PanelSide } from "./panel-side";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
 import { NoteEditButton, NoteEditor, NoteStart } from "./note-editor";
@@ -89,7 +89,7 @@ type Props = {
   mayCompare?: boolean;
   /** View Links: the card and its numbers only, no menus and nothing that calls the server. */
   readOnly?: boolean;
-  /** No Maximise button: the card is already presented full size (Present mode). */
+  /** No Maximise in the menu: the card is already presented full size (Present mode). */
   noMaximise?: boolean;
 };
 
@@ -154,6 +154,7 @@ function VarianceMenu({ K, widget, change }: { K: typeof CM | typeof DM; widget:
 function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy, noMaximise = false }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
+  const [maximised, setMaximised] = useState(false);
   const [metricsOpen, setMetricsOpen] = useState(false);
   const slotFill = useSlotFill(data);
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -256,6 +257,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   // One item list, rendered both as right-click menu and ⋯ menu.
   const items = (K: typeof CM | typeof DM) => (
     <>
+      {!noMaximise && <K.Item onClick={() => setTimeout(() => setMaximised(true), 0)}><Maximize2 /> Maximise</K.Item>}
       {m && <K.Item onClick={() => openPanel("history")}><History /> History</K.Item>}
       {m && <K.Item onClick={() => openPanel("ask", "question")}><MessageCircleQuestion /> Ask a question…</K.Item>}
       {m && <K.Item onClick={() => openPanel("ask", "task")}><ListTodo /> Assign a task…</K.Item>}
@@ -439,7 +441,6 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {ms.length === 1 && <QuickLookButton slug={ms[0].slug} name={ms[0].name} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground max-md:size-11 max-md:-my-2.5 max-[420px]:order-3 opacity-0 outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/widget:opacity-100 max-md:opacity-100" />}
             {/* It keeps drawing an Archived Metric's history, and says that no new values come (GLOSSARY: Archived Metric). */}
             {ms.some(isArchived) && <span title={ms.length > 1 ? "Some of its Metrics are archived: they take no new values." : "Its Metric is archived: it takes no new values."} className="widget-text-xs flex shrink-0 items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-[1.15em]" /> Archived</span>}
-            {!noMaximise && <FullScreenButton label="Maximise" name={called}><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenButton>}
             {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
             {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
             <DropdownMenu>
@@ -472,8 +473,8 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         <ContextMenuContent className="w-56">{items(CM)}</ContextMenuContent>
       </ContextMenu>
 
-      {slotFill.dialog}
-      {confirmDialog}
+      <FullScreenDialog open={maximised} onOpenChange={setMaximised} name={called} returnFocus={menuButton}><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenDialog>
+      {slotFill.dialog}{confirmDialog}
       {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}

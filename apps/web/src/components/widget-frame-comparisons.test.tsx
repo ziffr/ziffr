@@ -68,6 +68,18 @@ describe("Comparisons outside Edit mode", () => {
   });
 });
 
+describe("Maximise", () => {
+  it("is an entry of both menus, with no button of its own on the card", () => {
+    const html = draw();
+    expect(html.split("Maximise")).toHaveLength(3);
+    expect(html).not.toContain("Maximise:");
+  });
+
+  it("is not offered in Present", () => {
+    expect(draw({ noMaximise: true })).not.toContain("Maximise");
+  });
+});
+
 describe("periodsOnRecord", () => {
   it("says one period in the singular", () => {
     expect(periodsOnRecord(1, "day")).toBe("1 day on record");
