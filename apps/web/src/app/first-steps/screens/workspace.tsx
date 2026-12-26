@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
+import { partnerWords } from "@/lib/partner-words";
 import { makeWorkspace, saveAnswers } from "../actions";
 import { countryName, currencyName, timeZones } from "../browser";
 import { ScreenHeading } from "../parts";
@@ -53,7 +54,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
         const r = await saveAnswers(made.id, answers);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
       } else {
-        const r = await makeWorkspace(answers, organisation);
+        const r = await makeWorkspace(answers, organisation, context.partnerCode ?? undefined);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
         saved = r.saved;
       }
@@ -109,6 +110,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
           />
         </div>
       )}
+      {!made && context.partnerCode && <p className="mt-4 break-words text-sm">{partnerWords(context.partnerCode)}</p>}
       {!made && context.offer?.words && <p className="mt-4 text-sm">{context.offer.words}</p>}
       <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>
       <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy || !answers.name.trim()}>

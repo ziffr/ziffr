@@ -178,6 +178,13 @@ async function handleAdmin(req: NextRequest, next: (req: NextRequest) => Promise
   return stamp(await next(new NextRequest(req, { headers })));
 }
 
+/** What the sign-in page is given: the page to go back to, or for the front page only a sign-up link's Partner Code (the page checks its shape). */
+function signInQuery(path: string, url: NextRequest["nextUrl"]): string {
+  if (path !== "/") return `?next=${encodeURIComponent(path + url.search)}`;
+  const partner = url.searchParams.get("partner");
+  return partner ? `?partner=${encodeURIComponent(partner.slice(0, 41))}` : "";
+}
+
 async function handle(req: NextRequest) {
   const headers = new Headers(req.headers);
   for (const name of OWN_HEADERS) headers.delete(name);
@@ -310,7 +317,7 @@ async function handle(req: NextRequest) {
   if (!claims && !OPEN.some((r) => r.test(path))) {
     const to = req.nextUrl.clone();
     to.pathname = "/login";
-    to.search = path === "/" ? "" : `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+    to.search = signInQuery(path, req.nextUrl);
     return NextResponse.redirect(to);
   }
   return res;

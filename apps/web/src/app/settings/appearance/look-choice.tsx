@@ -1,6 +1,6 @@
 "use client";
 // Which colours your screens wear in this Workspace (GLOSSARY: App Look): the applied look, Ziffr's own or any saved
-// look, apart from Light, Dark and High contrast above it. Owners and Admins manage the saved looks on the App tab.
+// look, apart from Light, Dark and High contrast (the account menu). Owners and Admins manage the saved looks on the App tab.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
@@ -9,6 +9,7 @@ import type { AppLook } from "@ziffr/core/app-look";
 import type { AppLookChoice, SavedAppLook } from "@ziffr/core/app-look-choice";
 import { AppLookPreview } from "@/components/app-look-preview";
 import { SettingsSection } from "@/components/page-templates";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldSet, FieldLegend } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
@@ -36,8 +37,8 @@ export function AppLookChoiceSection({ workspace, looks, choice, demo }: { works
     <SettingsSection
       id="app-look"
       className="scroll-mt-4"
-      title="Colours"
-      description={`For this Workspace: its look, Ziffr's or a saved one. High contrast ignores all of them.${demo ? " In the demo this is not saved." : ""}`}
+      title={<>Colours <Badge variant="outline" className="ml-1 align-middle">Only for you</Badge></>}
+      description={`What your own screens wear in this Workspace: its look, Ziffr's or a saved one. High contrast ignores all of them.${demo ? " In the demo this is not saved." : ""}`}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">App Look</FieldLegend>

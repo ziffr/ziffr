@@ -431,6 +431,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `firstStepsSender` (first-steps-providers.ts): First Steps' question of who provides the numbers, for the app
 - `chooseProviders` (first-steps-providers.ts): First Steps' answer to it, in the app; a program changes Submitters with set_submitters
 - `firstStepsDone` (first-steps-providers.ts): First Steps' closing screen, for the app
+- `notePartnerCode` (partner-code.ts): the Partner Code of a sign-up link, noted while a person sets up their first Workspace in the app; a program does not sign up, and Ziffr Cloud reads the code through its signed API
 - `firstMetricStep` (setup-first-metric.ts): the Setup Guide's First Metric step for the viewer, in words; for the app's page only (spec 0052)
 - `setupFirstValue` (setup-first-metric.ts): the viewer's own progress of the First Metric loop, polled by the app's step; no program sets up a Workspace
 - `askForFirstMetric` (setup-first-metric.ts): Ask me now from the Setup Guide, by the viewer's own ways; a program cannot message a person (spec 0052)

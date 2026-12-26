@@ -40,7 +40,7 @@ Your Ziffr shows only the ways in that are set up for it:
 | [Channels](app:/settings/deliveries) | How and when Ziffr reaches you, Away |
 | [Emails](app:/settings/emails) | Every kind of email, and which you can stop |
 | [Alerts](app:/settings/alerts) | Your Alerts |
-| [Appearance](app:/settings/appearance) | Light, dark, colours |
+| [Appearance](app:/settings/appearance) | Your own colours, the Workspace's look and App Content |
 | [Connected assistants](app:/settings/assistants) | Assistants such as Claude that work for you |
 | [Access Keys](app:/settings/keys) | Keys for your programs (not for Guests) |
 | [Webhooks](app:/settings/your-webhooks) | Messages to your own tools (not for Guests) |
@@ -197,11 +197,14 @@ A held Alert says why: "you cannot see this Metric now", "the Metric is archived
 
 ## Appearance
 
-1. Open [Appearance](app:/settings/appearance), tab **User**.
-2. Under **Look**, choose **System** (as your device), **Light**, **Dark** or **High contrast**.
-3. Under **Colours**, choose **Your Workspace's look**, **Ziffr's look** or one of the Workspace's saved looks.
+**Light or dark** is in your account menu: choose your name at the bottom of the sidebar, then **System** (as your device), **Light**, **Dark** or **High contrast** under **Appearance**. On a phone, open **More** and tap **Appearance**. The search (Ctrl+K or ⌘K) has the same four as commands. It is saved to you, so every device and Workspace looks the same; in the demo it stays in your browser.
 
-**Look** is saved to you, so every device and Workspace looks the same. **Colours** is saved for each Workspace on its own. If a saved look you chose is deleted, you see the Workspace's look again. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
+**Your own colours:**
+
+1. Open [Appearance](app:/settings/appearance), tab **App**.
+2. Under **Colours** (marked **Only for you**), choose **Your Workspace's look**, **Ziffr's look** or one of the Workspace's saved looks.
+
+**Colours** is saved for each Workspace on its own. If a saved look you chose is deleted, you see the Workspace's look again. Guests have no tabs: their Appearance page has the four light and dark choices. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The rest of the **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
 
 ## Your profile
 

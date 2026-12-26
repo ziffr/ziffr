@@ -140,6 +140,10 @@ See [Snapshots](18-findings-and-sharing.md#snapshots) for the buttons and [Send 
 
 Ziffr counts every value against a daily limit, however it arrives: web form, form link, reply to a question, API key or assistant. There is a limit for the sender, for the form link and for the whole Workspace. Normal use never gets near them. Past one, nothing of that send is recorded. The message says how long to wait or to ask an Owner to raise the limit, and never what anyone else has sent. An Installation's operator can change the numbers (see [Installation settings](29-installation-settings.md)).
 
+## A partner's code
+
+If you signed up through a partner's link on hosted Ziffr, your Organisation keeps the partner's code and the day it was noted. Ziffr Cloud, which handles Plans, reads the code to credit the partner. It holds nothing about you or your numbers, the partner sees neither, and it goes when the Organisation goes.
+
 ## Related
 
 - [Workflows and approvals](13-workflows.md)
