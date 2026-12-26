@@ -1,0 +1,83 @@
+// Kit Offers sent with a kits:offer Access Key (GLOSSARY: Kit Offer, Access Key; spec 0005), against the database: who may
+// make such a key, what it may offer, and what it can never reach.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAccessKey, revokeAccessKey } from "@ziffr/core/access-keys";
+import type { Actor, KeyActor } from "@ziffr/core/actor";
+import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
+import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
+import { db } from "@ziffr/core/db";
+import { listKeyKitOffers, offerKitWithKey } from "./key-offers";
+import { acceptKitOffer, listKitOffers } from "./offers";
+
+const cleanups: (() => Promise<void>)[] = [];
+beforeEach(async () => { process.env.ZIFFR_CLOUD_KEY = "k".repeat(40); cleanups.push(await hostedInstallation()); });
+afterEach(async () => { delete process.env.ZIFFR_CLOUD_KEY; for (const c of cleanups.splice(0).reverse()) await c(); });
+
+const kit = (version = "1.0.0", id = "acme/sales") => ({
+  format: "ziffr.pack/1", id, name: "Sales", version, author: { name: "Acme" }, license: "MIT", summary: "Sales numbers.",
+  contents: { metrics: [{ key: "won", metric: { format: "ziffr.metric/1", name: "Won deals", description: "Deals won.", period: "month", aggregation: "sum", polarity: "higher" } }] },
+});
+
+/** A Workspace with Kit Tools, its Owner, and a way to make the key an actor. */
+async function setUp(tools = true) {
+  const w = await workspace();
+  cleanups.push(w.cleanup);
+  const person = await w.person("owner");
+  const owner = w.actor(person, "owner");
+  if (tools) await setCloudFeatureOrganisation({ cloud: true } as never, await organisationIdOf(owner.workspaceId), { size: null, overrides: [{ key: "kit_tools", value: true, reason: "test", endsAt: null }] });
+  const makeKey = async (by: Actor = owner) => {
+    const { id } = await createAccessKey(by, { name: "Repository", scopes: ["kits:offer"], expiresOn: new Date(Date.now() + 86_400_000 * 30).toISOString().slice(0, 10) });
+    return { ...by, key: { id: String(id), scopes: ["kits:offer"] } } satisfies KeyActor;
+  };
+  return { w, owner, makeKey };
+}
+
+describe("kit offers with a key", () => {
+  it("only Owners and Admins of a Workspace with Kit Tools make the key, alone", async () => {
+    const { w, owner, makeKey } = await setUp();
+    await expect(makeKey()).resolves.toBeTruthy();
+    await expect(makeKey(w.actor(await w.person("admin"), "admin"))).resolves.toBeTruthy();
+    await expect(makeKey(w.actor(await w.person("member"), "member"))).rejects.toThrow();
+    await expect(createAccessKey(owner, { name: "Two", scopes: ["kits:offer", "metrics:read"], expiresOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) })).rejects.toThrow();
+    const without = await setUp(false);
+    await expect(without.makeKey()).rejects.toThrow();
+  });
+
+  it("offers a kit that waits, shows it to the Owner under the key's name, and tells the key only its own", async () => {
+    const { owner, makeKey } = await setUp();
+    const key = await makeKey();
+    const first = await offerKitWithKey(key, { pack: kit() });
+    const second = await offerKitWithKey(key, { pack: JSON.stringify(kit("1.1.0")) });
+    expect(second.state).toBe("open");
+    const mine = await listKeyKitOffers(key);
+    expect(mine.map((o) => [o.id, o.state])).toEqual([[second.id, "open"], [first.id, "withdrawn"]]);
+    expect(await listKeyKitOffers(await makeKey())).toEqual([]);
+    expect((await listKitOffers(owner)).find((o) => o.id === second.id)).toMatchObject({ partner: "Repository", viaKey: true });
+    const installs = await db().from("pack_installs").select("id").eq("workspace_id", owner.workspaceId);
+    expect(installs.data).toEqual([]);
+    await acceptKitOffer(owner, second.id, { unsigned: true, assistantTexts: true });
+    expect((await listKeyKitOffers(key)).find((o) => o.id === second.id)?.state).toBe("accepted");
+  });
+
+  it("refuses what is not a kit, extra fields, the ziffr/ namespace and other scopes", async () => {
+    const { makeKey } = await setUp();
+    const key = await makeKey();
+    await expect(offerKitWithKey(key, { pack: { nonsense: true } })).rejects.toThrow();
+    await expect(offerKitWithKey(key, { pack: kit(), demo: {} })).rejects.toThrow();
+    await expect(offerKitWithKey(key, { pack: kit("1.0.0", "ziffr/sales") })).rejects.toThrow();
+    await expect(offerKitWithKey({ ...key, key: { id: key.key.id, scopes: ["metrics:read"] } }, { pack: kit() })).rejects.toThrow();
+    await expect(offerKitWithKey({ ...key, role: "member" }, { pack: kit() })).rejects.toThrow();
+  });
+
+  it("drops the offers of a revoked key and keeps them inside their Workspace", async () => {
+    const { owner, makeKey } = await setUp();
+    const key = await makeKey();
+    const offer = await offerKitWithKey(key, { pack: kit() });
+    const other = await setUp();
+    expect((await listKitOffers(other.owner)).map((o) => o.id)).not.toContain(offer.id);
+    await expect(acceptKitOffer(other.owner, offer.id, { unsigned: true, assistantTexts: true })).rejects.toThrow();
+    await revokeAccessKey(owner, Number(key.key.id));
+    expect((await listKitOffers(owner)).map((o) => o.id)).not.toContain(offer.id);
+    await expect(acceptKitOffer(owner, offer.id, { unsigned: true, assistantTexts: true })).rejects.toThrow();
+  });
+});

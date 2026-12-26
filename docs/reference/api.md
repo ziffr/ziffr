@@ -1704,6 +1704,68 @@ Deletes a Feed, as in Settings: its keys stop at once, it is no longer a Submitt
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Offer a Starter Kit
+
+`POST /kit-offers` · scope `kits:offer`
+
+For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, and at most 20 may wait. The file is at most 1 MiB and passes the same checks as `ziffr-pack check-kit` (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `pack` | object or string | yes | The kit's pack.json, as an object or as its text; at most 1 MiB. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `packId` | string | yes |  |
+| `name` | string | yes |  |
+| `version` | string | yes |  |
+| `state` | `"open"`, `"accepted"`, `"declined"`, `"withdrawn"` | yes |  |
+| `offeredAt` | string | yes |  |
+| `decidedAt` | string or null | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The Workspace has no Kit Tools, the key's creator is no longer an Owner or Admin, the id starts with ziffr/, or too many offers wait.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: The pack.json did not pass the checks.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the offers of this key
+
+`GET /kit-offers` · scope `kits:offer`
+
+The offers this key sent, newest first, at most 100: each with the kit's id, name, version and state (open, accepted, declined, withdrawn). Never the file, nor anything the Workspace holds.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | string | yes |  |
+| `items[].packId` | string | yes |  |
+| `items[].name` | string | yes |  |
+| `items[].version` | string | yes |  |
+| `items[].state` | `"open"`, `"accepted"`, `"declined"`, `"withdrawn"` | yes |  |
+| `items[].offeredAt` | string | yes |  |
+| `items[].decidedAt` | string or null | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The Workspace has no Kit Tools, or the key's creator is no longer an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Describe a Metric's Unusual Value check
 
 `GET /metrics/{slug}/unusual-value-check` · scope `metrics:read`

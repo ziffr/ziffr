@@ -505,6 +505,15 @@ Every field says how long it may be, and fields start empty. Only times at least
 
 A Starter Kit may also list one to five steps to finish outside Ziffr, in `setUp.next`; see [Writing a Starter Kit](../guides/packs.md#steps-to-finish-outside-ziffr-ziffrpack5).
 
+## Offers from a kit's own repository
+
+This needs Kit Tools. If your Starter Kit lives in a repository of your own (on GitHub, say), that repository can send each new version to your Workspace as a **Kit Offer**:
+
+1. As an Owner or Admin, open [Access Keys](app:/settings/keys), tick **Offer Starter Kits to this Workspace** and create the key. It goes with no other permission. The box shows only when the Workspace has Kit Tools.
+2. Store the key as a secret of the repository; the [API guide](../guides/api.md#offering-a-starter-kit-from-a-repository) has the call.
+
+The repository can only offer kits and ask what became of its offers: it reads nothing else. Nothing is installed or updated until an Owner or Admin accepts the offer. Revoke the key to stop it.
+
 ## Related
 
 - [Marketplace guide](../guides/marketplace-guide.md)

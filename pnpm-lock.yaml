@@ -398,6 +398,9 @@ importers:
       '@ziffr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ziffr/pack':
+        specifier: workspace:*
+        version: link:../../packages/pack
     devDependencies:
       '@types/node':
         specifier: ^20
