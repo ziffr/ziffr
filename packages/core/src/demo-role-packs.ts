@@ -240,7 +240,7 @@ async function seed(today: string): Promise<void> {
       if (total) {
         // The seed writes the list itself: createTotal refuses the demo to everyone, and that stays so.
         const first = firstValueMark(period, JANUARY);
-        await db().from("total_parts").insert((ids.get(total.of) ?? []).map((part) => ({ total_id: id, part_id: part, workspace_id: demo, first_period: first }))).throwOnError();
+        await db().from("total_parts").insert((ids.get(total.of!) ?? []).map((part) => ({ total_id: id, part_id: part, workspace_id: demo, first_period: first }))).throwOnError();
       } else if (!formula && VALUES[entry.key]) {
         const rows = (own ?? support[entry.key as keyof typeof support] ?? history(slug, entry.key, period, entry.decimals, today)).map((v) => {
           const sent = new Date(`${v.start}T09:00:00Z`);
