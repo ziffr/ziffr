@@ -32,6 +32,11 @@ const AT: Record<string, string> = {
   "/hierarchies/values": "Send values from a file",
   "/connectors/going-out/exports": "Scheduled Exports",
   "/connectors/going-out/exports/new": "New Scheduled Export",
+  "/server/connect": "Connect",
+  "/server/logs": "Logs",
+  "/server/backups": "Backups",
+  "/server/settings": "Updates and export",
+  "/server/access": "Access",
 };
 
 const split = (r: string) => r.split("/").slice(1);
@@ -100,7 +105,7 @@ export function trailFor(pathname: string, names: Record<string, string> = {}, n
     const address = `/${upTo.join("/")}`;
     const last = i === segments.length - 1;
     // A page with a fixed address has a fixed name: a layout above it (Connections) tells its own title for every address below, which must not rename the page. Only a name taken from the address (a deck, a Metric) is told by the page.
-    const label = isNamed(upTo) ? (names[address] ?? (last ? "…" : "Details")) : (AT[address] ?? WORDS[segment] ?? humanise(segment));
+    const label = AT[address] ?? (isNamed(upTo) ? (names[address] ?? (last ? "…" : "Details")) : (WORDS[segment] ?? humanise(segment)));
     steps.push({ label, href: last || !isPage(upTo) ? null : address });
   });
   // The page that is open is the end of the trail and never a link, even where the sidebar row is the page itself.
