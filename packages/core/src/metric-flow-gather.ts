@@ -42,6 +42,10 @@ export type GatheredNode = {
   widgets?: number[];
   /** The way values arrive, for a Connection box. */
   way?: SourceId;
+  /** An Access Key box that is a connected assistant's. */
+  assistant?: true;
+  /** "People are asked": no value has come through a way people are asked yet. */
+  unanswered?: true;
 };
 
 /** The whole graph, before anyone's cut. */
@@ -77,7 +81,8 @@ type Read = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 /** The kinds of saved widget that are a saved analysis (what "Keep as widget" and a pinned result save, and the statistical views). */
 const ANALYSIS_TEMPLATES = ["analysis", "forecast", "correlation", "drivers", "matrix"];
 const FAILED = "Where this Metric is used could not be read. Try again in a moment.";
-const ASKING: readonly SourceId[] = ["slack", "mail", "telegram", "teams", "whatsapp"];
+/** The ways a person's answer arrives: the channels they are asked through, and the web form. */
+const ASKING: readonly SourceId[] = ["web_form", "mail", "slack", "telegram", "teams", "whatsapp"];
 
 /** A read that fails is an error, never an empty answer. */
 async function read<T = Row[]>(q: Read): Promise<T> {
@@ -243,16 +248,25 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
   const tokens = await read(db().from("tokens").select("submitter_id").eq("metric_id", m.id).is("stands_in_for", null));
   const submitters = [...new Set(tokens.map((t) => t.submitter_id as string))];
   const feeds = submitters.length ? await read(db().from("feeds").select("person_id").eq("workspace_id", ws).is("deleted_at", null).in("person_id", submitters)) : [];
-  for (const f of feeds) box({ key: `feed:${f.person_id}`, kind: "feed", ref: f.person_id as string });
-  if (submitters.length > feeds.length) box({ key: "asked", kind: "asked" });
+  // One box for each way a value really came through. An imported value is the Import's, not also its Source's.
   const observed = () => db().from("observations").select("id, access_key_id").eq("workspace_id", ws).eq("metric_id", m.id);
-  for (const way of ASKING) if ((await read(observed().eq("source", way).limit(1))).length) box({ key: `connection:${way}`, kind: "connection", way });
+  const typed = () => observed().eq("imported", false);
+  const used = async (way: SourceId) => (await read((way === "api" ? typed().is("access_key_id", null) : typed()).eq("source", way).limit(1))).length > 0;
+  const ways = await Promise.all(ASKING.map(used));
+  const keyed = await paged((from, upto) => typed().not("access_key_id", "is", null).order("id").range(from, upto));
+  const ids = [...new Set(keyed.map((o) => o.access_key_id as number))];
+  const keys = ids.length ? await read(db().from("access_keys").select("id, kind, feed_id").eq("workspace_id", ws).in("id", ids)) : [];
+  // A Feed's own key is the Feed's box, not a second one, also where the Feed is no longer a Submitter.
+  const gone = keys.flatMap((k) => (k.feed_id && !feeds.some((f) => f.person_id === k.feed_id) ? [k.feed_id as string] : []));
+  const sent = gone.length ? await read(db().from("feeds").select("person_id").eq("workspace_id", ws).is("deleted_at", null).in("person_id", gone)) : [];
+  const fed = [...feeds, ...sent];
+  for (const f of fed) box({ key: `feed:${f.person_id}`, kind: "feed", ref: f.person_id as string });
+  if (submitters.length > feeds.length && !ways.includes(true)) box({ key: "asked", kind: "asked", unanswered: true });
+  ASKING.forEach((way, i) => { if (ways[i]) box({ key: `connection:${way}`, kind: "connection", way }); });
+  // The API with no key left to name; a Feed's values without one are already its box.
+  if (!fed.length && (await used("api"))) box({ key: "connection:api", kind: "connection", way: "api" });
   if ((await read(observed().eq("imported", true).limit(1))).length) box({ key: "import", kind: "import" });
-  const keyed = await paged((from, upto) => observed().not("access_key_id", "is", null).order("id").range(from, upto));
-  const keys = [...new Set(keyed.map((o) => o.access_key_id as number))];
-  // A Feed's own key is the Feed's box, not a second one.
-  const own = keys.length ? await read(db().from("access_keys").select("id").eq("workspace_id", ws).in("id", keys).is("feed_id", null)) : [];
-  for (const k of own) box({ key: `access-key:${k.id}`, kind: "access-key", ref: k.id as number });
+  for (const k of keys) if (!k.feed_id) box({ key: `access-key:${k.id}`, kind: "access-key", ref: k.id as number, ...(k.kind === "assistant" ? { assistant: true as const } : {}) });
 }
 
 /** Where the Metric, and the Metrics calculated from it, are shown. */
