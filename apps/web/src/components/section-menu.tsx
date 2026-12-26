@@ -82,7 +82,7 @@ function SectionForm({ section, widgets, data, pending, onSave, onClose }: Pick<
   const save = () => onSave({ title: heading.trim() || null, settings: { sectionLine: line, sectionWords: words, sectionMetrics: picks, sectionFolded: folded } });
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <DialogHeader>
             <DialogTitle>Edit section</DialogTitle>

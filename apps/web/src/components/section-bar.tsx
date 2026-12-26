@@ -4,12 +4,13 @@ import type { CSSProperties, ReactNode } from "react";
 import { ChevronDown, CircleCheck, TriangleAlert } from "lucide-react";
 import { sectionLine, sectionLineOf, sectionText, type SectionPart } from "@ziffr/core/section-rules";
 import type { CanvasData, Widget } from "@ziffr/core/types";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type BarWidget = Pick<Widget, "id" | "template" | "x" | "y" | "w" | "h" | "title" | "metric_ids" | "settings">;
 
 /** The id of a Section's heading, which names its cards for a screen reader. */
-export const sectionHeadingId = (id: number | string) => `section-${id}`;
+const sectionHeadingId = (id: number | string) => `section-${id}`;
 
 /** What a Section is called where it has no heading yet. */
 export const sectionName = (w: Pick<Widget, "title">) => w.title?.trim() || "Section without a heading";
@@ -46,10 +47,10 @@ export function SectionBar({ section, widgets, data, folded = false, onFold, dra
     <div data-section-bar style={style} className={cn("flex h-full min-w-0 items-center gap-2 border-b border-[var(--border)] max-sm:items-start", className)}>
       {onFold && (
         // The arrow looks small and is 44 px to touch, also where the bar is lower than that.
-        <button type="button" onClick={onFold} onMouseDown={(e) => e.stopPropagation()} aria-expanded={!folded} aria-label={`${folded ? "Show" : "Hide"} the cards of ${name}`}
-          className="relative -ml-1.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-muted-foreground outline-none after:absolute after:-inset-1.5 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 print:hidden">
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onFold} onMouseDown={(e) => e.stopPropagation()} aria-expanded={!folded} aria-label={`${folded ? "Show" : "Hide"} the cards of ${name}`}
+          className="relative -ml-1.5 shrink-0 text-muted-foreground after:absolute after:-inset-1.5 hover:text-foreground print:hidden">
           <ChevronDown aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", folded && "-rotate-90")} />
-        </button>
+        </Button>
       )}
       <div className={cn("flex min-w-0 flex-1 items-baseline gap-x-3 max-sm:flex-col max-sm:gap-y-0.5", drag && "widget-drag cursor-grab active:cursor-grabbing")}>
         <h2 id={sectionHeadingId(section.id)} title={name} className={cn("min-w-0 max-w-full truncate font-[family-name:var(--font-heading)] text-base leading-8 font-semibold tracking-[-0.01em] sm:max-w-[60%] sm:shrink-0", !section.title && "text-muted-foreground")}>{name}</h2>

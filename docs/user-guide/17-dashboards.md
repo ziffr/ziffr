@@ -439,14 +439,14 @@ The arrow before the heading hides the Section's widgets and moves what is below
 
 **Beside the heading** stands one line that follows the values:
 
-| Choice | Example |
+| Setting | Example |
 |---|---|
 | **Problems** (default) | "2 of 4 below target · 1 value late", or "All on target". Nothing where there is nothing to judge. |
 | **One or two numbers** | "Net result €84k, up €12k on last month". Choose from the Metrics on the Section's widgets. Two long ones leave the change out. |
 | **My own words** | A fixed text. |
 | **Nothing** | Only the heading. |
 
-Green and red appear only where a Target or the Polarity says what is good, always with a sign. The line counts only Metrics the reader may see, so two people can read different lines. A widget that shows "everything you may see" or a Tag instead of chosen Metrics is not counted, and neither is a running total that is not final.
+Green and red appear only where a Target or the Polarity says what is good, always with a sign. The line counts only the Metrics you may see, so two people can have different lines. A widget that shows "everything you may see" or a Tag instead of chosen Metrics is not counted, and neither is a running total that is not final.
 
 **Example.** Put a Section "Sales" above three sales widgets and "Costs" above the rest. In the morning, fold what says "All on target".
 

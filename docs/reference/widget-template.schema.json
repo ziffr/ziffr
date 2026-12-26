@@ -87,6 +87,7 @@
             "pictogram",
             "story",
             "design",
+            "section",
             "story-line"
           ],
           "description": "The View it is drawn with; “design” for a View Design. Free Layouts stay out of templates."
@@ -196,6 +197,25 @@
         "compareTarget": {
           "type": "boolean",
           "description": "Whether its Comparisons start with the Attainment of the target; left out, they do."
+        },
+        "sectionLine": {
+          "enum": [
+            "problems",
+            "metrics",
+            "words",
+            "none"
+          ],
+          "description": "A Section only: what the line beside its heading says; left out, how its cards stand (“2 of 4 below target”)."
+        },
+        "sectionWords": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(?![\\s\\S]*(?:://|[Ww][Ww][Ww]\\.|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:|[Dd][Aa][Tt][Aa]:|[Uu][Rr][Ll]\\(|[\\p{L}\\p{N}](?:\\.(?:[Cc][Oo][Mm]|[Nn][Ee][Tt]|[Oo][Rr][Gg]|[Ii][Oo]|[Cc][Oo]|[Ii][Nn][Ff][Oo]|[Bb][Ii][Zz]|[Aa][Pp][Pp]|[Dd][Ee][Vv]|[Xx][Yy][Zz]|[Mm][Ee]|[Aa][Ii]|[Ll][Yy]|[Gg][Ll]|[Gg][Gg]|[Tt][Oo]|[Cc][Cc]|[Tt][Vv]|[Ww][Ss]|[Ll][Ii][Nn][Kk]|[Cc][Ll][Ii][Cc][Kk]|[Ss][Ii][Tt][Ee]|[Oo][Nn][Ll][Ii][Nn][Ee]|[Tt][Oo][Pp]|[Tt][Kk]|[Rr][Uu]|[Cc][Nn]|[Dd][Ee]|[Uu][Kk]|[Ff][Rr]|[Ee][Uu]|[Uu][Ss]|[Nn][Ll]|[Cc][Hh]|[Aa][Tt]|[Ii][Tt]|[Ee][Ss])(?![\\p{L}\\p{N}])|\\.[Xx][Nn]--|\\.\\p{L}{2,}/)|\\b(?:[Hh][Tt][Tt][Pp][Ss]?|[Ff][Tt][Pp]|[Mm][Aa][Ii][Ll][Tt][Oo]|[Tt][Ee][Ll]|[Ss][Mm][Ss]|[Ff][Ii][Ll][Ee]|[Vv][Bb][Ss][Cc][Rr][Ii][Pp][Tt]):(?!\\s)))(?:[\\p{L}\\p{M}\\p{N} .,;:!?'\"’‘“”«»()%€$£¥+\\-–—/&#*=_·…°]|\\{(?:metrics|metric|period|latest|change yoy|change prev|top row|target|calculation note)(?: [1-9])?\\})*$",
+          "description": "A Section only: its own words, for the line “words”."
+        },
+        "sectionFolded": {
+          "type": "boolean",
+          "description": "A Section only: whether it starts folded."
         },
         "kicker": {
           "type": "string",

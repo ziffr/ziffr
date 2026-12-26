@@ -487,8 +487,8 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
   if (cur.template === "canvas" || patch.template === "canvas") refuseFreeLayout();
-  if (cur.template === "note" || patch.template === "note") return updateNote(actor, cur, patch);
-  if (cur.template === "section" || patch.template === "section") return updateSection(actor, cur, patch);
+  const own = ownUpdate(cur.template, patch.template);
+  if (own) return own(actor, cur, patch);
   let metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
   const newSettings = patch.settings !== undefined ? visitorSettings(actor, fromBrowser(patch.settings, cur.settings?.canvasSeed)) : undefined;
   // A View Design of the Workspace, or the one the widget has; any other view keeps none (spec 0024).
@@ -544,6 +544,9 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   }
   await writeWidget(actor, cur, update);
 }
+
+/** How a widget that draws no Metric is changed, or one asked to become such a widget; undefined for a view. */
+const ownUpdate = (now: TemplateId, next: TemplateId | undefined) => (now === "note" || next === "note" ? updateNote : now === "section" || next === "section" ? updateSection : undefined);
 
 /** Changes a Note Widget's heading, text or look. A note stays a note and a view stays a view: nothing a widget drew
  * is turned into words, or the other way round. */
