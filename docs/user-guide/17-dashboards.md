@@ -432,7 +432,7 @@ A **Section** is a thin bar with a heading across the dashboard. Every widget be
 | Menu entry | What it does |
 |---|---|
 | **Edit section…** | The heading, what stands beside it, and **Starts folded**. |
-| **Move up**, **Move down** | Moves the Section with its widgets past the next one. Works on a phone and with the keyboard. |
+| **Move up**, **Move down** | Moves the Section with its widgets past the next one. The first Section can also move up past the widgets that have no heading; they then stand under it. Works on a phone and with the keyboard. |
 | **Remove the bar, keep its cards** | Removes only the bar. |
 
 The arrow before the heading hides the Section's widgets and moves what is below up. Anyone can use it; it changes nothing for others and is forgotten when the page is left. Present, print, decks and slides always show everything.

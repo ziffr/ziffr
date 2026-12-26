@@ -15,7 +15,10 @@ describe("the cards of a Section", () => {
     expect(cardsOfSection(page, "B").map((c) => c.id)).toEqual(["b1"]);
   });
   it("go along when it moves, and only past another Section", () => {
-    expect(canMoveSection(page, "A", -1)).toBe(false);
+    // Up past the cards that have no heading: they then stand below its own, and are its cards too.
+    expect(canMoveSection(page, "A", -1)).toBe(true);
+    expect(ys(moveSection(page, "A", -1))).toEqual({ A: 0, a1: 1, a2: 1, top: 8, B: 13, b1: 14 });
+    expect(canMoveSection([bar("A", 0), card("a1", 0, 1)], "A", -1)).toBe(false);
     expect(canMoveSection(page, "A", 1)).toBe(true);
     expect(canMoveSection(page, "B", 1)).toBe(false);
     expect(ys(moveSection(page, "B", -1))).toEqual({ top: 0, B: 5, b1: 6, A: 11, a1: 12, a2: 12 });

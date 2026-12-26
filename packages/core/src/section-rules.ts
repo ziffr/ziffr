@@ -67,11 +67,12 @@ function stackGroups<T extends Placed>(groups: readonly SectionGroup<T>[]): T[] 
   });
 }
 
-/** Whether a Section can move one place up or down: not above the cards that stand before the first Section. */
+/** Whether a Section can move one place up or down. The cards before the first Section are a place too: without that, a new Section (added at the bottom) could not be put above them on a phone,
+ * where nothing is dragged. */
 export function canMoveSection(widgets: readonly Placed[], id: string | number, by: -1 | 1): boolean {
   const groups = sectionGroups(widgets);
   const at = groups.findIndex((g) => g.bar && String(g.bar.id) === String(id));
-  return at >= 0 && !!groups[at + by]?.bar;
+  return at >= 0 && !!groups[at + by];
 }
 
 /** The widgets with one Section and its cards moved one Section up or down; unchanged where there is none to pass. */
