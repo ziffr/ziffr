@@ -90,6 +90,7 @@ export function mayPrint(slide: SlideSource, m: Metric, data: CanvasData): strin
   switch (slide.type) {
     case "cover":
     case "about":
+    case "section-summary":
     case "definitions":
     case "questions":
       return worded(slide, at) ? some(said) : [];

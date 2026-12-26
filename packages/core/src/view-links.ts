@@ -57,6 +57,7 @@ import { frozenOffered, offeredDeckForLink, offeredForLink, offeredPlacedCount }
 import { keptBeyond } from "./offered-copies";
 import { forOutsiders, insideOnly } from "./outsider-cut";
 import { widgetForReader } from "./section-rules";
+import { slidesFor, widgetsOfSlides } from "./deck-sections";
 import { lateForSections } from "./section-late";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
@@ -255,8 +256,11 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // Offered Metrics a slide lists: only while the Offer's beyond-members switch is on (spec 0088 D1), as `beyond`, and only those the link was made with.
   const off = await offeredDeckForLink(ws, obj.owner_id, new Set(asked.flatMap((s) => s.metrics).filter((m) => !allowed || allowed.includes(m))));
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
-  const slides = asked.filter((s) => s.metrics.every((m) => seen.has(m) || offeredNow.has(m)));
+  // A Section goes out cut to the cards whose every Metric may go; a link shows no Snapshot, so its Summary counts none.
+  const slides = slidesFor(asked, (m) => seen.has(m) || offeredNow.has(m));
   if (!slides.length) return null;
+  const late = await lateForSections(ws, widgetsOfSlides(slides), full.metrics.filter((m) => seen.has(m.id)));
+  if (late) full.late = late;
   // Only the Metrics of the slides that go out, not every one the link was made with.
   const ids = new Set(slides.flatMap((s) => s.metrics));
   const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));

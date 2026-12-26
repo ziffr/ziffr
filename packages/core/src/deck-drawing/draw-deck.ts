@@ -15,6 +15,8 @@ import { createMeasure } from "./measure";
 import { createPen, SLIDE, type Box, type Obj, type Pen } from "./objects";
 import type { AgendaEntry, Aside, BigFigure, DeckFacts, SlideFill, SlideSource, SlideType } from "./slide-type";
 import { SLIDE_TYPES } from "./slides";
+import { partName } from "./slides/section";
+import { SECTION_SUMMARY_SLIDE } from "../deck-sections";
 import { deckSlots, roleColours, type Emphasis, type Role, type Slots } from "./theme";
 
 /** What a deck is drawn from. */
@@ -126,11 +128,14 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
   // Only a checked picture carried as data is drawn: never an address that would be fetched.
   const src = cleanLogo(theme.logo);
   const logo: Logo = src ? { src, ratio: theme.logo_ratio } : null;
-  const shown = input.slides.filter((s) => !s.hidden).map((stored) => {
+  const all = input.slides.filter((s) => !s.hidden).map((stored) => {
     const kept = stored.type === "snapshot" ? input.kept?.[stored.id] : undefined;
     const source: SlideSource = kept ? { ...stored, type: kept.type, metrics: kept.metrics, options: kept.options } : stored;
     return { source, kept, type: Object.hasOwn(types, source.type) ? types[source.type]! : unknown(source.type) };
   });
+  const isPart = (s: (typeof all)[number]) => s.type.id === "section";
+  // A Summary of one Section would only say it twice.
+  const shown = all.filter((s) => s.type.id !== SECTION_SUMMARY_SLIDE || all.filter(isPart).length > 1);
   const held = new Set(input.data.metrics.map((m) => m.id));
   const offeredIds = new Set(input.offeredIds ?? []);
   const offeredNoteOf = (slideId: string): string | undefined => {
@@ -153,7 +158,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     subtitle: input.subtitle,
   };
   // The content slides say what they say first: the cover's agenda is made from their headlines.
-  const filling = shown.filter((s) => !s.type.cover).map((s) => {
+  const fillOf = (s: (typeof shown)[number], facts: DeckFacts) => {
     const { kept } = s;
     const asked = kept ? s.type.fill(s.source, kept.data, { ...facts, period: kept.period, today: kept.data.today ?? facts.today }) : s.type.fill(s.source, input.data, facts);
     // Under a Snapshot Part stands what its numbers are as of, in place of the live source line.
@@ -163,7 +168,12 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     const listed = s.source.says && !("cannot" in filled) ? listedData(s.source, input.data) : null;
     const said = listed ? worded(s.source.says!, listed.metrics, listed.data) : null;
     return { ...s, filled, headline: s.source.headline || kept?.title || said || filled.headline };
-  });
+  };
+  // The Summary says what the Section slides say, a headline of the person's own included, so they are filled first.
+  const inside = shown.filter((s) => !s.type.cover);
+  const parts = new Map(inside.filter(isPart).map((s) => [s, fillOf(s, facts)]));
+  const says = [...parts.values()].flatMap(({ source, filled }) => (filled.name === undefined ? [] : [{ name: filled.name, line: source.headline ? [{ text: source.headline, tone: "neutral" as const }] : (filled.line ?? []) }]));
+  const filling = inside.map((s) => parts.get(s) ?? fillOf(s, { ...facts, parts: says }));
   // A slide that has other headlines does not repeat what a summary or a chart says, wherever they stand. A person's own
   // stays.
   const taken = new Set(filling.filter((s) => !s.filled.others).map((s) => s.headline));
@@ -207,19 +217,24 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     // a so-what stands in it; one with a band at the foot gives that band's room to the content where there is none.
     const column = design.full.aside === "bar" || design.full.aside === "foot" ? Boolean(soWhat(aside)) : design.full.aside === "figure" ? Boolean(big || soWhat(aside)) : null;
     const form = column === null ? (type.wide || (design.full.aside === "lead" && !aside) ? "wide" : "full") : column ? "full" : "wide";
-    const framing = (on: Pen, page: number) =>
+    // A Section slide says which of its slides it is; the period is in the Summary and on the cover.
+    const kicker = filled.name === undefined ? `${source.kicker ?? type.section} · ${kept?.period ?? facts.period}` : filled.name;
+    // Only Ziffr's own line has a colour, never words a person typed.
+    const tone = source.headline || headline !== filled.headline ? undefined : filled.tone;
+    const framing = (on: Pen, page: number, part = 1, of = 1) =>
       frame({
         design,
         form,
         pen: on,
         measure,
         headline,
+        tone,
         sections,
         section: type.section,
         // A kicker design shows its own line; the offered note must stay in it, first so that a long line never cuts it.
         source: design.id === "kicker" && filled.source && !kept ? [offeredNoteOf(source.id), `Ziffr · ${facts.period}`].filter(Boolean).join(" · ") : filled.source,
         topic: input.topic,
-        kicker: `${source.kicker ?? type.section} · ${kept?.period ?? facts.period}`,
+        kicker: partName(kicker, part, of),
         note: "cannot" in filled ? undefined : filled.note,
         footer: facts.footer,
         page: theme.show_slide_number ? page : null,
@@ -233,7 +248,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     const pieces = "cannot" in filled ? [null] : (type.pages?.(filled.content, { ...framing(spare, number + 1).body, design, pen: spare, measure }) ?? [filled.content]);
     return pieces.map((piece, part): SlideDrawing => {
       const on = part ? createPen() : pen;
-      const framed = framing(on, ++number);
+      const framed = framing(on, ++number, part + 1, pieces.length);
       const own = "cannot" in filled ? cannotObjects(on, measure, framed.body, filled.cannot) : type.draw(piece, { ...framed.body, design, pen: on, measure });
       return {
         ...base,

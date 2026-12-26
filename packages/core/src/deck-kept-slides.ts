@@ -10,11 +10,13 @@ import { widgetSlide } from "./deck-edits";
 import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
 import { shownForReader, type ShownSnapshot } from "./snapshots";
 import type { CanvasData, Widget } from "./types";
+import { metricsOfCards, sectionSlideOptions } from "./deck-sections";
+import { isSection, sectionGroups } from "./section-rules";
 import { holdsRating } from "./rating-widget-guard";
 import { widgetMetricIds } from "./widget-metrics";
 
-/** How a Snapshot Part is drawn: as a chart or a table of the Metrics its Widget keeps. */
-export type KeptForm = { type: "chart" | "table"; metrics: number[]; options: SlideOptions["chart"] | SlideOptions["table"]; title: string | null };
+/** How a Snapshot Part is drawn: as a chart or a table of the Metrics its Widget keeps, or as a Section with its cards. */
+export type KeptForm = { type: "chart" | "table" | "section"; metrics: number[]; options: SlideOptions["chart"] | SlideOptions["table"] | SlideOptions["section"]; title: string | null };
 
 /** Whether a Widget of a Snapshot shows a Rating (a Goal tile, or any Metric of kind rating): a chart or table would draw its Steps as raw numbers. */
 export function showsRating(s: ShownSnapshot, widget: Widget): boolean {
@@ -25,6 +27,7 @@ export function showsRating(s: ShownSnapshot, widget: Widget): boolean {
 /** The form of one Widget of a Snapshot, or null where it makes no slide for this person: it draws no Metric, more than
  * a slide lists, one they do not get of the Snapshot, or a Rating (a Goal tile has no slide form: its Steps are no numbers). */
 export function keptForm(s: ShownSnapshot, widget: Widget): KeptForm | null {
+  if (isSection(widget)) return keptSection(s, widget);
   const ids = widgetMetricIds(widget.metric_ids ?? [], widget.settings);
   const held = new Set(s.data.metrics.map((m) => m.id));
   if (showsRating(s, widget)) return null;
@@ -35,6 +38,22 @@ export function keptForm(s: ShownSnapshot, widget: Widget): KeptForm | null {
     type: slide.type as KeptForm["type"], metrics: slide.metrics, options: slide.options as KeptForm["options"],
     title: title && title.length <= DECK_DESCRIPTION_LIMITS.headline && isTypedLine(title) ? title : null,
   };
+}
+
+/** A Snapshot's Widgets with the Metrics of each that a slide may draw for this person: none of a Rating, and none of a Widget of which they see only a part. */
+export function drawnOfSnapshot(s: ShownSnapshot) {
+  const held = new Set(s.data.metrics.map((m) => m.id));
+  return s.widgets.map((w) => {
+    const ids = isSection(w) || showsRating(s, w) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings);
+    return { ...w, metrics: ids.every((id) => held.has(id)) ? ids : [] };
+  });
+}
+
+/** One Section of a Snapshot, from what this person sees of its cards. */
+function keptSection(s: ShownSnapshot, bar: Widget): KeptForm | null {
+  const group = sectionGroups(drawnOfSnapshot(s)).find((g) => g.bar?.id === bar.id);
+  const options = group ? sectionSlideOptions(group) : null;
+  return options && { type: "section", metrics: metricsOfCards(options.cards), options, title: null };
 }
 
 /** What a person gets for one `snapshot` slide: its form and the Snapshot it comes from, or that it was deleted. */
@@ -57,3 +76,6 @@ export async function readKeptSlides(actor: Actor, slides: readonly SlideDescrip
 
 /** What a drawing needs of one Snapshot Part: its form, the kept numbers of its Metrics only, and what they are as of. */
 export type KeptDrawn = KeptForm & { data: CanvasData; name: string; label: string; takenAt: string };
+
+/** Whether a `snapshot` slide draws a Section of its Snapshot. */
+export const partIsSection = (part: KeptSlideRead | undefined): boolean => part !== undefined && !part.deleted && part.form.type === "section";

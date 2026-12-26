@@ -61,7 +61,7 @@ function together(printed: Shows[]): Shows {
 }
 
 /** Slides that only frame a deck: a file of nothing but these, after others were left out, holds nothing to send. */
-const FRAME: ReadonlySet<string> = new Set(["cover", "about"]);
+const FRAME: ReadonlySet<string> = new Set(["cover", "about", "section-summary"]);
 
 /** The slides of `slides` (already cut to what the file holds) that the address may be given. `full` is the sender's
  * data of their Metrics, `parts` the Snapshot Parts. */

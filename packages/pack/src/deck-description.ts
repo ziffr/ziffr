@@ -47,6 +47,7 @@ export const DECK_DESCRIPTION_LIMITS = {
   bytes: 524_288, depth: 8, slides: 40, metrics: 12, headline: 140, answers: 3, question: 140, answer: 400, answerLines: 4,
   minPeriods: 2, maxPeriods: 53, minTreeLevels: 2, maxTreeLevels: 3,
   kicker: 40, topic: 24, subtitle: 80, label: 40, cards: 4, side: 2, reads: 2, reviewAnswers: 7,
+  sectionMetrics: 200, sectionCards: 100, sectionName: 140, sectionWords: 200, sectionPicks: 2, gridColumns: 12, gridRows: 10_000,
 } as const;
 
 const L = DECK_DESCRIPTION_LIMITS;
@@ -70,6 +71,13 @@ export type GapTableSlideOptions = { total?: boolean };
 /** `driver-tree`: how many levels of the formula are drawn, the first Metric's counted as one. */
 export type DriverTreeSlideOptions = { levels?: number };
 
+/** One card of a `section` slide: how it is drawn, its Metrics and its place on the Dashboard's grid of 12 columns. */
+export type SectionSlideCard = { form: "number" | "chart" | "table"; line?: boolean; metrics: number[]; x: number; y: number; w: number; h: number; title?: string };
+/** What the line of a `section` slide says: it is worded for each viewer when the slide is drawn, never stored. */
+export type SectionSlideLine = { show: "problems" | "metrics" | "words" | "none"; words?: string; metrics?: number[] };
+/** `section`: one Section of a Dashboard. With `appendix` it started folded there and stands at the end. */
+export type SectionSlideOptions = { name?: string; cards?: SectionSlideCard[]; line?: SectionSlideLine; appendix?: boolean };
+
 /** What `options` holds for each Slide Type. */
 export type SlideOptions = {
   cover: NoSlideOptions;
@@ -82,6 +90,8 @@ export type SlideOptions = {
   "driver-tree": DriverTreeSlideOptions;
   questions: NoSlideOptions;
   review: ReviewSlideOptions;
+  "section-summary": NoSlideOptions;
+  section: SectionSlideOptions;
   definitions: NoSlideOptions;
   snapshot: NoSlideOptions;
   about: NoSlideOptions;
@@ -100,12 +110,48 @@ export type SlideTypeRule = {
   options?: Record<string, Schema>;
 };
 
+// A typed string holds nothing XML forbids (control characters, lone surrogates, U+FFFE and U+FFFF), so the PowerPoint
+// writer and the database take every checked word, and none of the invisible or direction-reversing characters that
+// are refused in anything else a person types into Ziffr.
+const CHARACTER = `[^${APP_REFUSED}\\uFFFE\\uFFFF]`;
+const oneLine = (max: number, description: string): Schema => ({ type: "string", minLength: 1, maxLength: max, pattern: `^${CHARACTER}*$`, description });
+const headlineWords = "one line of text without control characters or characters that reverse its direction";
+const TYPED_LINE = new RegExp(`^${CHARACTER}*$`, "u");
+/** Whether a text is one line a deck description takes as a headline or a question. */
+export const isTypedLine = (text: string): boolean => TYPED_LINE.test(text);
+
+const object = (description: string, properties: Record<string, Schema>, optional: Record<string, Schema> = {}): Schema => ({ type: "object", description, properties: { ...properties, ...optional }, required: Object.keys(properties), additionalProperties: false });
+const orNull = (s: Schema, description: string): Schema => ({ description, oneOf: [{ type: "null" }, s] });
+
+const positive: Schema = { type: "integer", minimum: 1, maximum: 2_147_483_647 };
+
 const flag = (description: string): Schema => ({ type: "boolean", description });
 const periods: Schema = { type: "integer", minimum: L.minPeriods, maximum: L.maxPeriods, description: "How many periods are shown." };
 // A line of the CHARACTER rule below, for options that are words.
 const label = (description: string): Schema => ({ type: "string", minLength: 1, maxLength: L.label, description });
 const count = (max: number, description: string): Schema => ({ type: "integer", minimum: 1, maximum: max, description });
 const chartOptions: Record<string, Schema> = { periods, target: flag("Draws the target."), form: { enum: [...SLIDE_CHART_FORMS], description: "Columns or a line over the periods, or the newest Breakdown as ranked bars or as the part of the whole each row is." } };
+
+const metricId: Schema = { type: "integer", minimum: 1, maximum: 2_147_483_647 };
+const cell = (minimum: number, maximum: number, description: string): Schema => ({ type: "integer", minimum, maximum, description });
+const sectionOptions: Record<string, Schema> = {
+  name: oneLine(L.sectionName, "the Section's heading, one line of text"),
+  cards: {
+    type: "array", minItems: 1, maxItems: L.sectionCards, description: "The Section's cards, placed as on the Dashboard.",
+    items: object("A card.", {
+      form: { enum: ["number", "chart", "table"], description: "One figure, a chart of 1 or 2 Metrics, or a row per Metric." },
+      metrics: { type: "array", minItems: 1, maxItems: L.metrics, uniqueItems: true, items: metricId, description: "The card's Metrics, each listed by the slide too." },
+      x: cell(0, L.gridColumns - 1, "Its first column."), y: cell(0, L.gridRows, "Its first row."), w: cell(1, L.gridColumns, "How many columns wide."), h: cell(1, 100, "How many rows tall."),
+    }, { line: flag("The chart is a line; left out, columns."), title: oneLine(L.sectionName, "the card's own title, one line of text") }),
+  },
+  line: object("What the summary line says.", {
+    show: { enum: ["problems", "metrics", "words", "none"], description: "What needs attention, one or two figures, own words, or nothing." },
+  }, {
+    words: oneLine(L.sectionWords, "own words, one line of text"),
+    metrics: { type: "array", maxItems: L.sectionPicks, uniqueItems: true, items: metricId, description: "The Metrics whose figures the line says." },
+  }),
+  appendix: flag("Started folded on the Dashboard: it stands in the appendix."),
+};
 
 // The order is the one the Slide Types are listed in. A slide reads only the Metrics it lists, so a type whose Metric
 // is built from others (a Total, a Derived Metric) lists those too.
@@ -142,6 +188,8 @@ const TYPES: Record<SlideType, SlideTypeRule> = {
     description: "Typed answers in two columns, with the last one in a band under them.", metrics: [0, L.metrics], answers: L.reviewAnswers,
     options: { left: label("The left column's heading."), right: label("The right column's heading."), next: label("The band's heading."), figures: flag("One column of questions beside figure cards of up to 2 listed Metrics.") },
   },
+  "section-summary": { description: "The headings of the deck's Section slides, each with its line, worded for the viewer.", metrics: [0, 0] },
+  section: { description: "One Section of a Dashboard: its line as the headline and its cards, on as many slides as they need.", metrics: [1, L.sectionMetrics], options: sectionOptions },
   definitions: { description: "Each Metric and how it is calculated.", metrics: [1, L.metrics] },
   snapshot: { description: "A Snapshot Part: drawn from the numbers a Snapshot keeps, for whoever may open them. It lists no Metric.", metrics: [0, 0] },
   about: { description: "About these slides, written by Ziffr: always the last slide, never changed or hidden.", metrics: [0, 0] },
@@ -197,21 +245,6 @@ export type DeckDescription = {
   subtitle?: string;
   slides: SlideDescription[];
 };
-
-// A typed string holds nothing XML forbids (control characters, lone surrogates, U+FFFE and U+FFFF), so the PowerPoint
-// writer and the database take every checked word, and none of the invisible or direction-reversing characters that
-// are refused in anything else a person types into Ziffr.
-const CHARACTER = `[^${APP_REFUSED}\\uFFFE\\uFFFF]`;
-const oneLine = (max: number, description: string): Schema => ({ type: "string", minLength: 1, maxLength: max, pattern: `^${CHARACTER}*$`, description });
-const headlineWords = "one line of text without control characters or characters that reverse its direction";
-const TYPED_LINE = new RegExp(`^${CHARACTER}*$`, "u");
-/** Whether a text is one line a deck description takes as a headline or a question. */
-export const isTypedLine = (text: string): boolean => TYPED_LINE.test(text);
-
-const object = (description: string, properties: Record<string, Schema>, optional: Record<string, Schema> = {}): Schema => ({ type: "object", description, properties: { ...properties, ...optional }, required: Object.keys(properties), additionalProperties: false });
-const orNull = (s: Schema, description: string): Schema => ({ description, oneOf: [{ type: "null" }, s] });
-
-const positive: Schema = { type: "integer", minimum: 1, maximum: 2_147_483_647 };
 
 function slideSchema(type: SlideType): Schema {
   const rule = TYPES[type];
@@ -280,12 +313,29 @@ function meaning(d: DeckDescription, at: (path: string, message: string) => void
       if (a.writtenOn !== null && !isDay(a.writtenOn)) at(`${here}.answers[${k}].writtenOn`, `“${a.writtenOn}” is not a day of the calendar.`);
     });
     if (s.type === "chart") chartMeaning(s, here, at);
+    if (s.type === "section") sectionMeaning(s, here, at);
     const rows = s.type === "table" ? tableCardsProblem(s.options, s.metrics.length) : null;
     if (rows) at(`${here}.options.cards`, rows);
     const said = s.says === undefined ? null : saysProblem(s.says, s.metrics.length);
     if (said) at(`${here}.says`, said);
     if (s.type === "gap-table" && !s.options.total && s.metrics.length !== 2) at(`${here}.metrics`, "must list 2 Metrics, unless the option “total” is on.");
   });
+}
+
+/** A Section slide reads the Metrics it lists and no other, so that whoever may not see one is found by the list alone. */
+function sectionMeaning(s: { metrics: number[]; options: SectionSlideOptions }, here: string, at: (path: string, message: string) => void) {
+  const listed = new Set(s.metrics);
+  const { cards, line, name } = s.options;
+  if (!name) at(`${here}.options.name`, "is missing: a Section slide has a heading.");
+  if (!cards) at(`${here}.options.cards`, "is missing: a Section slide has at least one card.");
+  (cards ?? []).forEach((c, i) => {
+    const card = `${here}.options.cards[${i}]`;
+    if (c.metrics.some((m) => !listed.has(m))) at(`${card}.metrics`, "must be listed by the slide too.");
+    if (c.form === "number" && c.metrics.length !== 1) at(`${card}.metrics`, "must be one Metric, for a figure.");
+    if (c.form === "chart" && c.metrics.length > 2) at(`${card}.metrics`, "must be 1 or 2 Metrics, for a chart.");
+    if (c.x + c.w > L.gridColumns) at(`${card}.w`, `must end within the ${L.gridColumns} columns.`);
+  });
+  if ((line?.metrics ?? []).some((m) => !listed.has(m))) at(`${here}.options.line.metrics`, "must be listed by the slide too.");
 }
 
 /** What is wrong with the figure cards of a table of `count` Metrics. */

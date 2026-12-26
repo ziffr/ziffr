@@ -302,6 +302,8 @@ export type FrameInput = {
   pen: Pen;
   measure: Measure;
   headline: string;
+  /** What colours the headline: a Section's line that is good or bad. A panel keeps its own colour. */
+  tone?: "good" | "bad";
   /** A kicker design's line over the headline: what the deck is about and what this slide is. */
   topic?: string;
   kicker?: string;
@@ -343,7 +345,7 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
     const size = [32, 26].find(fits) ?? 22;
     const setting = { size, face: "head" as const, bold: true };
     const words = measure.fit(measure.balance(o.headline, g.title.w, setting), g.title.w, setting, 2);
-    objects.push(pen.text(g.title, [words], { size, face: "head", bold: true, line: 1.25, valign: "bottom", placeholder: "title", role: "title" }));
+    objects.push(pen.text(g.title, [words], { size, face: "head", bold: true, color: o.tone, line: 1.25, valign: "bottom", placeholder: "title", role: "title" }));
     objects.push(...footerObjects(pen, measure, g, o));
     return { objects, body: g.body, regions: [g.body] };
   }
@@ -366,7 +368,7 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
     };
     objects.push(pen.text({ x: g.tracker.x, y: g.tracker.y, w: g.tracker.w, h: 18 }, [tracker], { size: SMALL, color: onBand ? "paneltext" : "muted", caps: true, track: 0.08, role: "tracker", wrap: false }));
   }
-  objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : "ink", editorial, dense));
+  objects.push(headlineObject(pen, measure, g.title, o.headline, onBand ? "paneltext" : (o.tone ?? "ink"), editorial, dense));
 
   const body = { ...g.body };
   const regions: Box[] = [];

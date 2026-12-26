@@ -1,0 +1,146 @@
+// The slides of a Dashboard's Sections (GLOSSARY: Section, Slide Type): one Section, its line as the headline and its cards as they stand on the Dashboard, on as many slides as they
+// need; and the Summary, a row per Section with its line. Visibility: the line is worded here from the viewer's own data, which holds only Metrics they see, and the Summary says only what
+// the shown Section slides say. Pure.
+import type { SectionSlideCard } from "@ziffr/pack";
+import { sectionOptions, sectionWidgets } from "../../deck-sections";
+import { sectionLine, sectionText, type SectionPart } from "../../section-rules";
+import type { Obj, Para } from "../objects";
+import { CARD_GAP, FIGURE_H, sectionPages, type SectionRow } from "../section-pages";
+import type { Region, SlideType } from "../slide-type";
+import type { Role } from "../theme";
+import { plain } from "../../formula-tree";
+import { card, standingOf, type Standing } from "./board";
+import { drawTrends, periodCount, trendOf, type Trend } from "./figures";
+import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
+import { pagesOf } from "./rows";
+import { table, type TableContent } from "./table";
+
+type Drawn = { kind: "figure"; name: string; standing: Standing | null } | { kind: "charts"; trends: Trend[] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
+type DrawnRow = Omit<SectionRow, "cells"> & { cells: { x: number; y: number; w: number; h: number; drawn: Drawn }[] };
+/** What a Section slide shows: its rows of cards on this slide, and which of its slides it is. */
+export type SectionContent = { name: string; line: SectionPart[]; pages: DrawnRow[][]; part: number; of: number };
+
+/** The most characters of a line that a headline holds in every Deck Design; a longer one stands whole under the Section's name. */
+const HEADLINE_LINE = 100;
+
+/** The colour of a Section's line: bad where any part is, good where a part is and none is bad. */
+export const lineTone = (line: readonly SectionPart[]): "good" | "bad" | undefined => (line.some((p) => p.tone === "bad") ? "bad" : line.some((p) => p.tone === "good") ? "good" : undefined);
+/** A Section's name on one of its slides: "Revenue (1 of 2)". */
+export const partName = (name: string, part: number, of: number) => (of > 1 ? `${name} (${part} of ${of})` : name);
+
+const lineRuns = (line: readonly SectionPart[]): Para => ({ runs: line.flatMap((p, i) => [...(i ? [{ t: " · ", color: "muted" as Role }] : []), { t: p.text, color: (p.tone === "neutral" ? "ink" : p.tone) as Role }]) });
+
+/** One Section of a Dashboard. */
+export const section: SlideType<SectionContent> = {
+  id: "section",
+  section: "Sections",
+  agenda: false,
+  wide: true,
+  fill(slide, data, deck) {
+    const listed = listedData(slide, data);
+    if (!listed) return NOT_THERE;
+    const options = sectionOptions(slide);
+    const name = plain(options.name ?? "");
+    const byId = new Map(listed.metrics.map((m) => [m.id, m]));
+    const count = periodCount({ ...slide, options: {} });
+    const drawn = (c: SectionSlideCard, ids: number[], from: number): Drawn => {
+      const metrics = ids.map((id) => byId.get(id)!);
+      const title = c.title ? plain(c.title) : "";
+      if (c.form === "number") return { kind: "figure", name: title || nameOf(metrics[0]!), standing: standingOf(metrics[0]!, listed.data) };
+      if (c.form === "chart") {
+        const trends = metrics.map((m) => trendOf(m, listed.data, { count, form: c.line ? "line" : undefined, target: true }));
+        return { kind: "charts", trends: title && trends.length === 1 ? [{ ...trends[0]!, title }] : trends };
+      }
+      const filled = table.fill({ ...slide, type: "table", metrics: ids, options: {}, headline: null, answers: [] }, listed.data, { ...deck, dense: false });
+      return "cannot" in filled ? { kind: "words", title, words: filled.cannot } : { kind: "table", title, content: { ...filled.content, from: from + 1, of: c.metrics.length } };
+    };
+    const pages = sectionPages(options.cards ?? []).map((rows) => rows.map(({ cells, ...row }) => ({ ...row, cells: cells.map(({ card: c, metrics, from, ...at }) => ({ ...at, drawn: drawn(c, metrics, from) })) })));
+    const { bar, widgets } = sectionWidgets(options);
+    const line = sectionLine(bar, widgets, listed.data).map((p) => ({ ...p, text: plain(p.text) }));
+    const said = sectionText(line);
+    const long = said.length > HEADLINE_LINE;
+    return { name: options.appendix ? `Appendix · ${name}` : name, line, tone: lineTone(line), headline: long || !said ? name : said, source: sourceOf(listed.metrics), content: { name, line: long ? line : [], pages, part: 1, of: pages.length } };
+  },
+  /** One slide per page; each names the Section and says its line again. */
+  pages: (content) => content.pages.map((page, i) => ({ ...content, pages: [page], part: i + 1 })),
+  draw(content, region) {
+    const { pen, measure, design } = region;
+    const objects: Obj[] = [];
+    let top = region.y;
+    // A kicker design has the name over the headline.
+    if (design.id !== "kicker") {
+      objects.push(pen.text({ x: region.x, y: top, w: region.w, h: 20 }, [measure.fit(partName(content.name, content.part, content.of), region.w, { size: 14, bold: true }, 1)], { size: 14, bold: true, color: "accent", wrap: false }));
+      top += 28;
+    }
+    if (content.line.length) {
+      const lines = measure.wrap(sectionText(content.line), region.w, { size: 16 }).length;
+      objects.push(pen.text({ x: region.x, y: top, w: region.w, h: lines * 23 }, [lineRuns(content.line)], { size: 16, line: 1.35 }));
+      top += lines * 23 + 12;
+    }
+    return [...objects, ...drawRows(content.pages[0] ?? [], { ...region, y: top, h: region.y + region.h - top })];
+  },
+};
+
+/** Rows from top to bottom: single figures as low as they read well, the others sharing the rest. */
+function drawRows(rows: DrawnRow[], region: Region): Obj[] {
+  const only = rows.every((r) => r.figures);
+  const figureH = only ? Math.min(168, (region.h - CARD_GAP * (rows.length - 1)) / rows.length) : FIGURE_H;
+  const shares = rows.reduce((n, r) => n + (r.figures ? 0 : r.units), 0);
+  const free = region.h - CARD_GAP * (rows.length - 1) - rows.filter((r) => r.figures).length * figureH;
+  let y = region.y;
+  return rows.flatMap((row) => {
+    const h = row.figures ? figureH : (free * row.units) / shares;
+    const at = y;
+    y += h + CARD_GAP;
+    return row.cells.flatMap((c) => drawCell(c.drawn, { ...region, x: region.x + c.x * (region.w + CARD_GAP), y: at + c.y * (h + CARD_GAP), w: c.w * (region.w + CARD_GAP) - CARD_GAP, h: c.h * (h + CARD_GAP) - CARD_GAP }));
+  });
+}
+
+function drawCell(drawn: Drawn, region: Region): Obj[] {
+  const { pen, measure, x, y, w, h } = region;
+  if (drawn.kind === "figure") return card(region, { x, y, w, h }, drawn.standing, drawn.name);
+  if (drawn.kind === "charts") {
+    const each = (w - CARD_GAP * (drawn.trends.length - 1)) / drawn.trends.length;
+    return drawTrends(drawn.trends, drawn.trends.map((_, i) => ({ x: x + i * (each + CARD_GAP), y, w: each, h })), region);
+  }
+  const title = drawn.title ? [pen.text({ x, y, w, h: 20 }, [measure.fit(drawn.title, w, { size: 14, bold: true }, 1)], { size: 14, bold: true, wrap: false })] : [];
+  const under = { ...region, y: y + (title.length ? 26 : 0), h: h - (title.length ? 26 : 0) };
+  if (drawn.kind === "words") return [...title, pen.text({ x, y: under.y, w, h: 24 }, [drawn.words], { size: 14, color: "muted" })];
+  return [...title, ...table.draw(drawn.content, under)];
+}
+
+type SummaryRow = { name: string; line: SectionPart[] };
+
+/** The Sections of the deck, a row for each with its line. */
+export const sectionSummary: SlideType<SummaryRow[]> = {
+  id: "section-summary",
+  section: "Summary",
+  agenda: false,
+  wide: true,
+  fill: (_slide, _data, deck) => ({ name: deck.name, headline: "Summary", source: "", content: (deck.parts ?? []).map(({ name, line }) => ({ name, line })) }),
+  pages: (rows, region) => pagesOf(rows, (r) => summaryHeight(r, region), () => region.h),
+  draw(rows, region) {
+    const { pen, x, w } = region;
+    const { nameW, lineX, lineW } = summaryColumns(region);
+    const heights = rows.map((r) => summaryHeight(r, region));
+    const spare = Math.min(16, Math.max(0, (region.h - heights.reduce((a, b) => a + b, 0)) / Math.max(1, rows.length)));
+    let y = region.y;
+    return rows.flatMap((row, i) => {
+      const h = heights[i]! + spare, at = y;
+      y += h;
+      return [
+        ...(i ? [pen.rect({ x, y: at, w, h: 1 }, "rule")] : []),
+        pen.text({ x, y: at + 6, w: nameW, h: h - 12 }, [row.name], { size: 16, bold: true, valign: "middle", line: 1.35 }),
+        ...(row.line.length ? [pen.text({ x: x + lineX, y: at + 6, w: lineW, h: h - 12 }, [lineRuns(row.line)], { size: 16, valign: "middle", line: 1.35 })] : []),
+      ];
+    });
+  },
+};
+
+const summaryColumns = ({ w }: Region) => ({ nameW: w * 0.4 - 24, lineX: w * 0.4, lineW: w * 0.6 });
+/** As tall as its words: a long heading or line is never cut. */
+function summaryHeight(row: SummaryRow, region: Region): number {
+  const { nameW, lineW } = summaryColumns(region);
+  const lines = Math.max(region.measure.wrap(row.name, nameW, { size: 16, bold: true }).length, region.measure.wrap(sectionText(row.line), lineW, { size: 16 }).length, 1);
+  return lines * 23 + 26;
+}

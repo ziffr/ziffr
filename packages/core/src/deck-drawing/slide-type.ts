@@ -3,6 +3,7 @@
 // Visibility: `fill` may read only the Metrics the slide lists, from data already cut to what the viewer sees (the
 // core's readDeck); drawing adds nothing of its own. Pure.
 import type { CoverArt } from "./slides/art";
+import type { SectionPart } from "../section-rules";
 import type { CanvasData } from "../types";
 import type { Design } from "./designs";
 import type { Measure } from "./measure";
@@ -52,6 +53,8 @@ export type DeckFacts = {
   /** The Theme's or the deck's footer words. */
   footer: string;
   agenda: AgendaEntry[];
+  /** What the shown Section slides say, in their order: for the Summary of Sections only. */
+  parts?: { name: string; line: SectionPart[] }[];
   /** A kicker design's cover art and line under the title. */
   art?: CoverArt;
   subtitle?: string;
@@ -67,6 +70,11 @@ type Filled = {
   source: string;
   /** Headlines it takes instead, best first, where a summary slide of the deck already says `headline`. */
   others?: string[];
+  /** A Section's name: a kicker design writes it over the headline. */
+  name?: string;
+  /** What a Section's line says, for the Summary, and whether it is good or bad. */
+  line?: SectionPart[];
+  tone?: "good" | "bad";
 };
 
 /** The one figure a Deck Design with a place for it writes large: what it is, the figure, a word set small after it
