@@ -80,7 +80,7 @@ describe("making a Practice Workspace where plans apply", () => {
       expect(await ratings(made)).toBe(await ratings(DEMO_WORKSPACE_ID));
       expect(await tiles(made)).toBe(await tiles(DEMO_WORKSPACE_ID));
       // Every part that is added after the import logs its failure and is left out: none may.
-      expect(errors.mock.calls.map((c) => c.join(" ")).filter((l) => /Practice Workspace|could not be|not part of your plan/.test(l))).toEqual([]);
+      expect(errors.mock.calls.map((c) => c.join(" ")).filter((l) => /Nordwind Workspace|could not be|not part of your plan/.test(l))).toEqual([]);
       await expect(assertFeature({ personId: id, workspaceId: made, role: "owner" }, "goals_ratings")).resolves.toBeTruthy();
     };
     const made = await makePracticeWorkspace(actor);

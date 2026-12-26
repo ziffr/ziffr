@@ -57,7 +57,7 @@ export async function startChannelTest(actor: Actor, channel: unknown): Promise<
   refuseInDemo(actor);
   // Loaded here, not at the top: the inbound code of every channel imports this file, and the send path imports those in turn.
   // A Practice Workspace is closed: nothing in it reaches a real channel, so there is nothing to test.
-  if (await isPracticeWorkspace(actor.workspaceId)) throw new Forbidden("A Practice Workspace sends nothing, so there is no channel to test.");
+  if (await isPracticeWorkspace(actor.workspaceId)) throw new Forbidden("A Nordwind Workspace sends nothing, so there is no channel to test.");
   const { claimSelfSend, maySendToSelf, selfSendOutcome } = await import("./internal/self-send");
   if (!isChannelTestChannel(channel)) throw new Forbidden("Choose email, Slack, Telegram, Teams or WhatsApp.");
   // The membership is read again: a Guest, or someone who left, sends nothing (the role on the Actor may be old).

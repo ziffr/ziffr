@@ -148,7 +148,7 @@ function choicePath(message: string): string {
   if (/provides these numbers/i.test(message)) return "choices.providers";
   if (/ lines?\b|Repeats|Add at least one|room for \d+ of/i.test(message)) return "choices.lines";
   if (/cannot be |Say who it is|Pick someone/i.test(message)) return "choices.who";
-  if (/email|Practice Workspace/i.test(message)) return "people";
+  if (/email|Nordwind Workspace/i.test(message)) return "people";
   return "kit";
 }
 
@@ -412,7 +412,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
       if (p.as !== "contact" && here.get(id) === "contact") { invitations++; if (p.as === "member") members++; out.will_make.push({ path, kind: "invitation", name: p.name }); }
       return;
     }
-    if (practice) return out.problem(path, "A Practice Workspace takes no new people.");
+    if (practice) return out.problem(path, "A Nordwind Workspace takes no new people.");
     if (p.as === "contact") { contacts++; out.will_make.push({ path, kind: "contact", name: p.name }); }
     else { invitations++; if (p.as === "member") members++; out.will_make.push({ path, kind: "invitation", name: p.name }); }
   });

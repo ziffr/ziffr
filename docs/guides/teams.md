@@ -2,7 +2,7 @@
 
 Ziffr can send Prompts, reminders, questions, tasks and replies as private messages from a Ziffr bot in Microsoft Teams, and take the answers there. Use it when your organisation works in Teams.
 
-Only Microsoft's public cloud works, and only private chats, not channels or group chats. The demo and a Practice Workspace do not offer Teams.
+Only Microsoft's public cloud works, and only private chats, not channels or group chats. The demo and a Nordwind Workspace do not offer Teams.
 
 > **Status.** A test bot of this kind worked across two Teams organisations in November 2026. The steps have not been walked through as written. See [Not yet confirmed](#not-yet-confirmed).
 

@@ -132,7 +132,7 @@ function personOf(p: Planning, choice: StartPerson | undefined): PlanPerson | nu
   if (typed) return typed;
   if (!name) return problem(`Give ${email} a name.`);
   if ([...name].length > NAME_MAX) return problem(`Keep a name to ${NAME_MAX} characters.`);
-  if (p.room.practice) return problem("A Practice Workspace takes no new people: pick someone who is in it.");
+  if (p.room.practice) return problem("A Nordwind Workspace takes no new people: pick someone who is in it.");
   return keep({ ref: `new:${email}`, id: null, name, kind: "new", email });
 }
 

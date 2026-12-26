@@ -47,7 +47,7 @@ export async function promotionEnds(actor: Actor, targetWorkspaceId: unknown, op
   if ([source, target].some((w) => w.closed_by_admin_at || w.importing_at || w.deleting_at)) throw new Refused("A Workspace that is closed, being imported or being deleted takes no part in a Promotion.");
   if ((await Promise.all(ids.map((id) => personBlockedIn(actor.personId, id)))).some(Boolean)) throw new Forbidden("Your access is paused.");
   if (!source.organisation_id || source.organisation_id !== target.organisation_id) throw new Refused("Both Workspaces must belong to the same Organisation.");
-  if (source.practice_for || target.practice_for) throw new Refused("A Practice Workspace takes no part in a Promotion.");
+  if (source.practice_for || target.practice_for) throw new Refused("A Nordwind Workspace takes no part in a Promotion.");
   const at = (workspaceId: string): Actor => ({ workspaceId, personId: actor.personId, role: "owner", ...(actor.viaKey ? { viaKey: true as const } : {}) });
   const ends = { source: at(actor.workspaceId), target: at(targetWorkspaceId), organisationId: source.organisation_id as string, names: { source: source.name as string, target: target.name as string } };
   await assertFeature(ends.target, "promotion");

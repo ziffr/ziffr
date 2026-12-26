@@ -87,7 +87,7 @@ The **Submitters** of a Metric are the people and Feeds that send its values. On
 
 A message says what was sent, or why the request waits in the **Outbox**. The person now sees the Metric and can send its values, without a separate share. A Contact does not sign in: their personal form link shows the name, the description and the current value. Ziffr sends at most one such first request per person and Metric each day. If you untick it, they are asked when the Workflow next asks. A Metric without a Workflow asks nobody by itself.
 
-Example: open **Revenue**, choose **Settings**, add Ben Okafor, and choose **Add as Submitter**. Ben appears under **People**. In the Practice Workspace nothing is sent to him.
+Example: open **Revenue**, choose **Settings**, add Ben Okafor, and choose **Add as Submitter**. Ben appears under **People**. In the Nordwind Workspace nothing is sent to him.
 
 | You are | You can add |
 | --- | --- |
@@ -105,7 +105,7 @@ The same holds through the API and assistants. An Editor who removes someone who
 
 Open questions, tasks and approval steps naming them stay until someone changes them. Each change is in the [Audit Log](26-members-and-access.md#audit-log). A calculated Metric and a Total have no Submitters.
 
-If nobody is left to add, Owners and Admins see **Invite someone…**, which opens Members and Groups. Add them here after they join. In a Practice Workspace, a Showcase Workspace or the demo, nobody can be invited and no Feed can be made.
+If nobody is left to add, Owners and Admins see **Invite someone…**, which opens Members and Groups. Add them here after they join. In a Nordwind Workspace, a Showcase Workspace or the demo, nobody can be invited and no Feed can be made.
 
 ### Add a Feed
 

@@ -539,7 +539,7 @@ Analyze is on the screen. **Ask Ziffr** answers short questions in your own word
 
 These need no AI model. For open questions, an Owner or Admin first adds a [Model Key](25-workspace-settings.md#ask-ziffr) (on hosted Ziffr: Team, Business or a trial). Without one, Ziffr says "I cannot answer that here".
 
-To try it without a chat app, open your [Practice Workspace](02-getting-started.md#your-practice-workspace). Go to [Inbox](app:/inbox), choose **Chat**, type in the field and choose **Send**. The numbers there are made up.
+To try it without a chat app, open your [Nordwind Workspace](02-getting-started.md#your-nordwind-workspace). Go to [Inbox](app:/inbox), choose **Chat**, type in the field and choose **Send**. The numbers there are made up.
 
 [Ask Ziffr in chat](06-connecting.md#ask-ziffr-in-chat) lists everything you can write.
 

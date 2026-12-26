@@ -59,7 +59,7 @@ The examples come from Northwind, a made-up company.
 
 | Thing | What it is | Who makes it |
 | --- | --- | --- |
-| **Workspace** | One team's own space. On hosted Ziffr a new one is a Trial Workspace, and each person gets a private **Practice Workspace**, "Nordwind Demo", with made-up numbers and people to try things in | Anyone who signs up |
+| **Workspace** | One team's own space. On hosted Ziffr a new one is a Trial Workspace, and each person gets a private **Nordwind Workspace**, "Nordwind Demo", with made-up numbers and people to try things in | Anyone who signs up |
 | **Owner, Admin, Member, Guest** | The Workspace Roles: what a person may do in the Workspace | Owners and Admins assign them |
 | **Contact** | A person without a sign-in who sends values, such as an outside bookkeeper | Owners and Admins |
 | **Invitation** | An offer to join the Workspace, by email or as a link | Owners and Admins |

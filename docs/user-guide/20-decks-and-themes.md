@@ -260,7 +260,7 @@ Ziffr once had a slide editor in which people drew decks themselves. Such a deck
 
 ## Getting a deck through an assistant or a program
 
-You can ask a connected assistant "give me the quarterly deck with the latest numbers". It needs the permission **Read decks**, which is off unless you tick it when you [connect the assistant](28-your-settings.md#connecting-an-assistant) or create an Access Key. It can list your decks, read the slides with their current numbers and fetch one as PowerPoint or PDF (PDF only where your Ziffr has the PDF service; otherwise you download the PDF yourself). It cannot make or change a deck. A Practice Workspace has no Access Keys or connected assistants.
+You can ask a connected assistant "give me the quarterly deck with the latest numbers". It needs the permission **Read decks**, which is off unless you tick it when you [connect the assistant](28-your-settings.md#connecting-an-assistant) or create an Access Key. It can list your decks, read the slides with their current numbers and fetch one as PowerPoint or PDF (PDF only where your Ziffr has the PDF service; otherwise you download the PDF yourself). It cannot make or change a deck. A Nordwind Workspace has no Access Keys or connected assistants.
 
 | Rule | Detail |
 |---|---|

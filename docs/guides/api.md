@@ -14,7 +14,7 @@ The API is a set of web addresses under `/api/v1` (REST). A call carries an **Ac
 
 ## Making a first call
 
-1. Open **Your settings → Access Keys** ([app.ziffr.net/settings/keys](https://app.ziffr.net/settings/keys) on the hosted Ziffr). Do this in your own Workspace: a Practice Workspace has no Access Keys.
+1. Open **Your settings → Access Keys** ([app.ziffr.net/settings/keys](https://app.ziffr.net/settings/keys) on the hosted Ziffr). Do this in your own Workspace: a Nordwind Workspace has no Access Keys.
 2. Enter a **Name** for the key, such as "Northwind reporting script".
 3. Under **What it may do**, tick **Read metrics**. Tick more only when a task below asks for it.
 4. Set **Until**, the date the key stops working, and press **Create key**.

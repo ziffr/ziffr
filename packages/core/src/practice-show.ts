@@ -167,8 +167,8 @@ export async function showPracticeMe(actor: Actor, kind: unknown): Promise<ShowR
  * are a member; it takes no person from the caller. Refused for a key, a Guest and the demo. */
 export async function showPracticeMeInOwn(actor: Actor, workspaceId: string, kind: unknown): Promise<ShowResult> {
   refuseInDemo(actor);
-  if (actor.viaKey || actor.role === "guest" || typeof workspaceId !== "string" || (await practiceFor(workspaceId)) !== actor.personId) throw new PracticeRefused("This is only for your own Practice Workspace.");
+  if (actor.viaKey || actor.role === "guest" || typeof workspaceId !== "string" || (await practiceFor(workspaceId)) !== actor.personId) throw new PracticeRefused("This is only for your own Nordwind Workspace.");
   const own = await actorIn(workspaceId, actor.personId);
-  if (!own || own.role === "guest") throw new PracticeRefused("This is only for your own Practice Workspace.");
+  if (!own || own.role === "guest") throw new PracticeRefused("This is only for your own Nordwind Workspace.");
   return showPracticeMe(own, kind);
 }

@@ -71,7 +71,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
  * out of it (the database refuses them too), and for a Practice Workspace, which has no API, MCP or Feed use (spec 0129). */
 export async function assertKeysAllowed(workspaceId: string): Promise<void> {
   if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
-  if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Practice Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
+  if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Nordwind Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
 }
 
 /** The one Scheduled Export a key with exports:read names, looked up in this Workspace only. */

@@ -168,7 +168,7 @@ export async function fillCopiedNumbers(workspaceId: string): Promise<void> {
  */
 export async function fillSetUpNumbers(actor: Actor, installId: number, after = 0): Promise<PracticeFillStep> {
   refuseInDemo(actor);
-  if (actor.key || (await practiceFor(actor.workspaceId)) !== actor.personId) throw new Forbidden("Made-up numbers are only for your own Practice Workspace.");
+  if (actor.key || (await practiceFor(actor.workspaceId)) !== actor.personId) throw new Forbidden("Made-up numbers are only for your own Nordwind Workspace.");
   const ws = actor.workspaceId;
   const family = await familyOf(ws, Number(installId));
   const metrics = family.metrics.map((x) => x.metric).sort((a, b) => a.id - b.id);

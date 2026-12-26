@@ -8,7 +8,7 @@ Here you find where each task is explained. Use it when you know what you want t
 
 | I want to | Read |
 | --- | --- |
-| Try Ziffr without touching real numbers | [Your Practice Workspace](02-getting-started.md#your-practice-workspace), [Look around the demo first](02-getting-started.md#look-around-the-demo-first) |
+| Try Ziffr without touching real numbers | [Your Nordwind Workspace](02-getting-started.md#your-nordwind-workspace), [Look around the demo first](02-getting-started.md#look-around-the-demo-first) |
 | Set up my Workspace and record a first number | [First Steps](02-getting-started.md#first-steps) |
 | See what is waiting for me | [Home](02-getting-started.md#home) |
 | Finish setting up, or bring the Setup Guide back | [The Setup Guide](02-getting-started.md#the-setup-guide) |

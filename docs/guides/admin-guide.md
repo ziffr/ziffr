@@ -2,7 +2,7 @@
 
 Here you set up a Workspace, bring in your people, decide who sees what, and keep or delete the records. Read it when you set Ziffr up for your team, and come back when people, rules or plans change.
 
-If you also run the server, read [Self-hosting](self-hosting.md) and [Installation settings](../user-guide/29-installation-settings.md). The examples use Northwind, the demo company in your own Practice Workspace (**Nordwind Demo** on screen). Its people are made up, so you can look around there but cannot invite anyone.
+If you also run the server, read [Self-hosting](self-hosting.md) and [Installation settings](../user-guide/29-installation-settings.md). The examples use Northwind, the demo company in your own Nordwind Workspace (**Nordwind Demo** on screen). Its people are made up, so you can look around there but cannot invite anyone.
 
 ## Who can do what
 
@@ -202,7 +202,7 @@ Only an Owner can do this. Take a Workspace Export first if you want one.
 
 After **Delete on**, a line says **Will be deleted on** that day, and any Owner can choose **Cancel deletion**. Until then everything works as before. **Delete now** cannot be undone; you then land in another Workspace or on the welcome page. People keep their own accounts.
 
-A Practice Workspace, the demo, or a Workspace with a running paid plan cannot be deleted: cancel the plan first. See [Deleting a Workspace](../user-guide/25-workspace-settings.md#deleting-a-workspace).
+A Nordwind Workspace, the demo, or a Workspace with a running paid plan cannot be deleted: cancel the plan first. See [Deleting a Workspace](../user-guide/25-workspace-settings.md#deleting-a-workspace).
 
 ### Personal data and tidying up
 

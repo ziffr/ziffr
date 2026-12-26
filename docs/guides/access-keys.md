@@ -34,7 +34,7 @@ Press **Revoke** beside it under **Your keys**. Owners and Admins see every key 
 - About 60 calls a minute for each key.
 - A key stops when it ends, when you revoke it or when you leave the Workspace.
 - **Recent calls** on a key shows its Access Log: what it asked for and the result, never what it sent.
-- A Guest cannot make keys. The demo and a Practice Workspace have none.
+- A Guest cannot make keys. The demo and a Nordwind Workspace have none.
 - In a Trial Workspace at most two keys work at a time.
 - Make one key for each program. Options that change who sees what, such as **Manage View Links**, are never ticked for you.
 - For a system that sends numbers on a schedule, use a [Feed](feeds.md) with its own Feed Key. It keeps working when you leave.

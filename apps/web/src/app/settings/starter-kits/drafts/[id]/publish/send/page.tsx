@@ -16,7 +16,7 @@ export default async function PackDraftSendPage({ params }: { params: Promise<{ 
   const publishing = await packPublishing(actor);
   return (
     <DraftFrame id={draft.id} name="Publish to the Marketplace" step={5} says={SAYS} stay>
-      {publishing === "on" ? <SendPack id={draft.id} /> : <p className="text-sm">{publishing === "practice" ? "This is a Practice Workspace, which sends nothing out." : PACK_PUBLISH_OFF}</p>}
+      {publishing === "on" ? <SendPack id={draft.id} /> : <p className="text-sm">{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out." : PACK_PUBLISH_OFF}</p>}
     </DraftFrame>
   );
 }

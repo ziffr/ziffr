@@ -158,7 +158,7 @@ async function queueCalculationsOfTargets(workspaceId: string): Promise<void> {
 export async function setHoldWhatGoesOut(actor: Actor, on: unknown, opts: { confirmed?: boolean } = {}): Promise<boolean> {
   await assertHoldOwner(actor);
   if (typeof on !== "boolean") throw new Error("Choose whether to hold what goes out.");
-  if (await isPracticeWorkspace(actor.workspaceId)) throw new Error("A Practice Workspace already keeps what goes out.");
+  if (await isPracticeWorkspace(actor.workspaceId)) throw new Error("A Nordwind Workspace already keeps what goes out.");
   const before = (await holdOf(actor.workspaceId)).on;
   if (before === on) return on;
   if (on) await assertFeature(actor, "promotion");

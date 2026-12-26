@@ -253,7 +253,7 @@ Organisation Admins (on a self-hosted Ziffr also the Installation Admin) see an 
 
 On hosted Ziffr, where the Plan includes the Organisation Admin screens, the card also has these links.
 
-**See the people in your Organisation** opens **People**: everyone in the Organisation's Workspaces, with their Workspaces, roles and how many Metrics they own (numbers only, never names or values). Search by name or email. Below are waiting invitations and the People, Guests and Workspaces used ("3 of 10"). Demo, Practice and Trial Workspaces are left out.
+**See the people in your Organisation** opens **People**: everyone in the Organisation's Workspaces, with their Workspaces, roles and how many Metrics they own (numbers only, never names or values). Search by name or email. Below are waiting invitations and the People, Guests and Workspaces used ("3 of 10"). Demo, Nordwind and Trial Workspaces are left out.
 
 On a person's row:
 
@@ -285,9 +285,9 @@ After your first sign-in, if you belong to no Workspace, [First Steps](02-gettin
 
 If a colleague already uses Ziffr, ask them to invite you instead of starting a second Workspace.
 
-**Another Workspace.** Click the Workspace switcher at the top of the sidebar, then **New workspace**. Nothing is shared between Workspaces. On hosted Ziffr the page first says which Organisation it joins, asks **Which Organisation?** if you administer several with room (only those with room are listed, the oldest chosen for you), and links to your Plan if it holds no more. A Workspace never moves to another Organisation. With more than one Organisation, the switcher shows each name above its Workspaces; your Practice Workspace (**Nordwind Demo**) is listed last. While it is being made it shows "Being set up, a few moments". If a Workspace cannot be made, a message says why.
+**Another Workspace.** Click the Workspace switcher at the top of the sidebar, then **New workspace**. Nothing is shared between Workspaces. On hosted Ziffr the page first says which Organisation it joins, asks **Which Organisation?** if you administer several with room (only those with room are listed, the oldest chosen for you), and links to your Plan if it holds no more. A Workspace never moves to another Organisation. With more than one Organisation, the switcher shows each name above its Workspaces; your Nordwind Workspace (**Nordwind Demo**) is listed last. While it is being made it shows "Being set up, a few moments". If a Workspace cannot be made, a message says why.
 
-**Practice Workspace.** It is your own copy of made-up data to try things in. Its Inbox ends with a **Show me** row: **Give me a Task**, **Ask me a Question**, **Send me a value to approve**, **Tell me someone submitted** and **Fire an Alert**. A made-up person does it. The same buttons are in **Your settings**.
+**Nordwind Workspace.** It is your own copy of made-up data to try things in. Its Inbox ends with a **Show me** row: **Give me a Task**, **Ask me a Question**, **Send me a value to approve**, **Tell me someone submitted** and **Fire an Alert**. A made-up person does it. The same buttons are in **Your settings**.
 
 ### From a Workspace Export
 
@@ -490,7 +490,7 @@ An Owner can delete the Workspace. Take the [Workspace Export](#workspace-export
 
 **Delete on** waits seven days. Every Owner is emailed the day, how to export and how to cancel, and again the day before. Owners and Admins see **Will be deleted on** above every page; Owners have **Cancel deletion**. **Delete now** (also while waiting) cannot be undone; other Owners are emailed. You then land in another Workspace or on the welcome page. People keep their own accounts.
 
-Only an Owner can do this. A Practice Workspace, the demo, a Workspace with a paid Plan through Ziffr Cloud, or the last Workspace of an Organisation with a running paid Plan is not deleted: cancel the Plan first (once booked, **Ends on** shows, and you can delete, losing the rest of the paid time; taking the Plan up again ends a waiting request). A request made before the Plan was bought deletes nothing of that last Workspace. An Installation Admin can ask for the same deletion, typing the name, and never gets an export.
+Only an Owner can do this. A Nordwind Workspace, the demo, a Workspace with a paid Plan through Ziffr Cloud, or the last Workspace of an Organisation with a running paid Plan is not deleted: cancel the Plan first (once booked, **Ends on** shows, and you can delete, losing the rest of the paid time; taking the Plan up again ends a waiting request). A request made before the Plan was bought deletes nothing of that last Workspace. An Installation Admin can ask for the same deletion, typing the name, and never gets an export.
 
 ## In the demo
 

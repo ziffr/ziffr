@@ -17,7 +17,7 @@ No Stage is needed, and any two such Workspaces will do.
 
 ## Who can promote
 
-You need to be an Owner of both Workspaces, and both must belong to the same Organisation. A Practice Workspace takes no part, and neither does a Workspace that is closed, being imported or being deleted. An Access Key or a Feed Key cannot promote, and nothing is applied until a person chooses it on screen.
+You need to be an Owner of both Workspaces, and both must belong to the same Organisation. A Nordwind Workspace takes no part, and neither does a Workspace that is closed, being imported or being deleted. An Access Key or a Feed Key cannot promote, and nothing is applied until a person chooses it on screen.
 
 The plan that counts is that of the Workspace you promote **into**. When that plan ends, stages, held sending and everything already promoted stay. You cannot apply a new Promotion, but you can still undo, turn **Hold what goes out** off and remove made-up numbers.
 

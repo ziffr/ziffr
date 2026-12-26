@@ -505,15 +505,15 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
 - `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
-- `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Practice Workspace; a key never writes them
-- `listInbox` (practice-inbox.ts): what the Inbox of a Practice Workspace shows its person; a key never reads it
+- `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Nordwind Workspace; a key never writes them
+- `listInbox` (practice-inbox.ts): what the Inbox of a Nordwind Workspace shows its person; a key never reads it
 - `markInboxRead` (practice-inbox.ts): marking a message of the Inbox read at the screen
 - `replyInInbox` (practice-inbox.ts): an answer to an email of the Inbox, written at the screen; a key never does it
 - `sendInboxChat` (practice-inbox.ts): a message to Ziffr in the Inbox chat, written at the screen; a key never does it
-- `involvePerson` (practice-involve.ts): part of copying the demo into a person's own Practice Workspace; not an operation of its own
-- `showPracticeMeInOwn` (practice-show.ts): the same buttons on Your settings, acting in the person's own Practice Workspace; a key never does it
-- `showPracticeMe` (practice-show.ts): a button at the screen that makes a made-up person of a Practice Workspace give the person a Task, Question, value to approve, notice or Alert on their own chat app; a key never does it
-- `sendPracticeSample` (practice-samples.ts): a button at the screen that messages the person of a Practice Workspace on their own chat app; a key never sends it
+- `involvePerson` (practice-involve.ts): part of copying the demo into a person's own Nordwind Workspace; not an operation of its own
+- `showPracticeMeInOwn` (practice-show.ts): the same buttons on Your settings, acting in the person's own Nordwind Workspace; a key never does it
+- `showPracticeMe` (practice-show.ts): a button at the screen that makes a made-up person of a Nordwind Workspace give the person a Task, Question, value to approve, notice or Alert on their own chat app; a key never does it
+- `sendPracticeSample` (practice-samples.ts): a button at the screen that messages the person of a Nordwind Workspace on their own chat app; a key never sends it
 - `createInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `updateInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `setInstallationAnnouncementActive` (installation-announcements.ts): Installation administration
@@ -824,7 +824,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
 - `auditSubmitters` (metrics.ts): writes the Audit Log lines of Submitters added or removed; only the core calls it
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
-- `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
+- `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Nordwind Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
 - `captureAddressState` (capture-address.ts): whether the signed-in person has a Quick add address, for Your channels
 - `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the Send a value page; a program has none, and an Access Key is refused

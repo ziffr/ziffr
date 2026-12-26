@@ -212,7 +212,7 @@ On [Profile](app:/settings/profile):
 
 In the demo, names are fixed and the last button is **Leave the demo**.
 
-The **Practice Workspace** card has **Open it**, **Start over** and **Delete**. It is a private copy of the demo company with made-up data; nobody else joins it, and its messages come to your Inbox there. It can take a short while to be made (up to 15 minutes), and the switcher says **Being set up, a few moments**. See [Getting started](02-getting-started.md). It has no Access Keys.
+The **Nordwind Workspace** card has **Open it**, **Start over** and **Delete**. It is a private copy of the demo company with made-up data; nobody else joins it, and its messages come to your Inbox there. It can take a short while to be made (up to 15 minutes), and the switcher says **Being set up, a few moments**. See [Getting started](02-getting-started.md). It has no Access Keys.
 
 ### In this Workspace
 
@@ -391,7 +391,7 @@ A key lets a program work as you in this Workspace.
 2. Under **What it may do**, tick only what the program needs (**Read metrics** is ticked at first), and set **Until**. **Select all** ticks or clears every box, and the box beside a heading does the same for that group.
 3. Choose **Create key**. Copy the key then.
 
-The list shows each key, its end date and last use. Use the button beside it to revoke it; it stops at once. A Practice Workspace and the demo have no keys. See [Access Keys](27-connections-and-data.md#access-keys).
+The list shows each key, its end date and last use. Use the button beside it to revoke it; it stops at once. A Nordwind Workspace and the demo have no keys. See [Access Keys](27-connections-and-data.md#access-keys).
 
 ## Your Webhooks
 
@@ -439,7 +439,7 @@ A **Guided tour** card on Home shows the next step, with **Open**, **Done, next 
 
 ## The sidebar
 
-From the top: the wordmark (home), the Workspace switcher (your **Nordwind Demo** Practice Workspace last, **New workspace**; a Workspace with a [Stage](25-workspace-settings.md#stage) has it as a small mark beside its name, here and at the top of each page), **Search**, **Home**, **Dashboards** (opens your main one, pins below), **Metrics**, **Schedule** (with the number waiting for you), **Decks**, **Analyze**, and one **Workspace** row with **Members and Groups**, **Workflows**, **Connections**, **Starter Kits** and **Settings**. At the foot are **Help** and your own menu: **Your settings**, **Plan and billing** (Owners and Admins), **Send feedback** (ziffr.net), **Installation settings** (Installation Admins) and **Sign out**. Guests have only **Dashboards** and **Decks**, plus **Schedule** while something waits for them; links they were sent still open.
+From the top: the wordmark (home), the Workspace switcher (your **Nordwind Demo** Nordwind Workspace last, **New workspace**; a Workspace with a [Stage](25-workspace-settings.md#stage) has it as a small mark beside its name, here and at the top of each page), **Search**, **Home**, **Dashboards** (opens your main one, pins below), **Metrics**, **Schedule** (with the number waiting for you), **Decks**, **Analyze**, and one **Workspace** row with **Members and Groups**, **Workflows**, **Connections**, **Starter Kits** and **Settings**. At the foot are **Help** and your own menu: **Your settings**, **Plan and billing** (Owners and Admins), **Send feedback** (ziffr.net), **Installation settings** (Installation Admins) and **Sign out**. Guests have only **Dashboards** and **Decks**, plus **Schedule** while something waits for them; links they were sent still open.
 
 Ctrl+B or **Collapse the sidebar** shrinks it to icons. On a phone a bar at the bottom has **Home**, **Dashboards**, **Metrics**, **Schedule** and **More**; Search is the magnifier at the top. **More** holds your pins, **Work**, **This Workspace** (switch Workspace, **Workspace settings**, **Help**) and **You**. Where the Ziffr shows phones only the pages that work there, the others are left out. See [Put Ziffr on your phone](02-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 

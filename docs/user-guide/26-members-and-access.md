@@ -101,7 +101,7 @@ That person becomes an **Owner** and you become an **Admin**.
 - What each of you owns (Metrics, dashboards, decks) does not move.
 - Both of you are emailed, if email is set up, and the [Audit log](#audit-log) records it.
 
-Only an Owner can do this, for their own role: not an Admin, and no key, so no program or assistant. A Guest or a Contact cannot be picked. The demo and a Practice Workspace do not offer it.
+Only an Owner can do this, for their own role: not an Admin, and no key, so no program or assistant. A Guest or a Contact cannot be picked. The demo and a Nordwind Workspace do not offer it.
 
 ### Removing someone and handing over
 

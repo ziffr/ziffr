@@ -49,7 +49,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Security | **Administrators** | Add or remove Installation Admins |
 | Security | [**Second factor**](#second-factor) | Authenticator app and sessions |
 | Security | **Encryption and keys** | [Encryption](#encryption) |
-| Security | [**Practice Workspace**](#practice-workspace) | Your own Practice Workspace |
+| Security | [**Nordwind Workspace**](#nordwind-workspace) | Your own Nordwind Workspace |
 | | [**Audit**](#changes) | Who changed what |
 | | [**Health**](#health) | Whether Ziffr does its own work |
 
@@ -226,13 +226,13 @@ For the only Owner of a Workspace, the row menu offers **Delete account and its 
 2. Hand ownership over first where you can. **Delete account only** stays refused while they own a Workspace.
 3. To go on, type their address, give a reason (kept in the audit, never mailed), tick that you checked the list and choose **Delete account and its Workspaces**.
 
-It needs a second-factor code verified in this session and waits 7 days. It also needs working [mail](#mail): without it, the page says the person cannot be told and nothing is requested. A Workspace with another Owner is never deleted; the person only leaves it. It is refused for a Workspace with a paid plan, the demo, a Practice or a Showcase Workspace; billing is never touched. Everyone else in those Workspaces is told at once, by email and in the app, the Workspace takes no new content until the day, and each can download what they own (Metrics with history and notes, dashboards and decks; a Guest only their own values). Cancelling tells them nothing was deleted.
+It needs a second-factor code verified in this session and waits 7 days. It also needs working [mail](#mail): without it, the page says the person cannot be told and nothing is requested. A Workspace with another Owner is never deleted; the person only leaves it. It is refused for a Workspace with a paid plan, the demo, a Nordwind or a Showcase Workspace; billing is never touched. Everyone else in those Workspaces is told at once, by email and in the app, the Workspace takes no new content until the day, and each can download what they own (Metrics with history and notes, dashboards and decks; a Guest only their own values). Cancelling tells them nothing was deleted.
 
 **Delete now**, below those buttons, is for when it cannot wait: type the address, give a reason, tick the box and choose it. The person is signed out and erased at once, with the Workspaces only they own. Nobody is told beforehand, nobody can keep it, and it cannot be undone. It works for a blocked person and without email. The same refusals and the limit of 10 an hour apply, and Changes shows it as its own line.
 
 ## Workspaces
 
-**Workspaces** lists every Workspace except demo and Practice Workspaces, 50 a page: Owners, kind (**Workspace**, a **Plan**, **Trial**, **Trial ended** or **Closed**), trial days left, people by Role, [Workspace Limit](#workspace-limits), made and last used. Search by name, or an Owner's name or email; narrow with **Trial** and **Trial ending** (ends within 7 days). Open one to see facts, actions and audit lines. **Request deletion** and **Erase now** are shown but off, and you cannot delete a Workspace from this page.
+**Workspaces** lists every Workspace except demo and Nordwind Workspaces, 50 a page: Owners, kind (**Workspace**, a **Plan**, **Trial**, **Trial ended** or **Closed**), trial days left, people by Role, [Workspace Limit](#workspace-limits), made and last used. Search by name, or an Owner's name or email; narrow with **Trial** and **Trial ending** (ends within 7 days). Open one to see facts, actions and audit lines. **Request deletion** and **Erase now** are shown but off, and you cannot delete a Workspace from this page.
 
 | Action | What happens |
 | --- | --- |
@@ -347,7 +347,7 @@ The demo never has a limit, and a Trial Workspace keeps its own rule of 25 Metri
 
 Trials exist only on a Ziffr Cloud deployment. Elsewhere there is no trial section and every Workspace is an ordinary one. If the server's settings file, or a section saved by an older version, still sets trial days, no Workspace can be made until that is removed.
 
-The section holds what happens when a trial ends and whether trials may have Webhooks. **New trials, daily summary** (`ZIFFR_TRIAL_SUMMARY`, off unless **Sent**) emails Installation Admins who have signed in once a day from 06:00 UTC when a trial started since the last summary: counts of running trials and paying customers, then new ones newest first (Workspace, Owners, start, end; at most 20). Its button opens [Workspaces](#workspaces). The first covers trials after you switch it on; demo and Practice Workspaces are left out. It needs Mail and the `POST /api/jobs/deliveries` [job](../guides/jobs.md).
+The section holds what happens when a trial ends and whether trials may have Webhooks. **New trials, daily summary** (`ZIFFR_TRIAL_SUMMARY`, off unless **Sent**) emails Installation Admins who have signed in once a day from 06:00 UTC when a trial started since the last summary: counts of running trials and paying customers, then new ones newest first (Workspace, Owners, start, end; at most 20). Its button opens [Workspaces](#workspaces). The first covers trials after you switch it on; demo and Nordwind Workspaces are left out. It needs Mail and the `POST /api/jobs/deliveries` [job](../guides/jobs.md).
 
 ## Trial Limits
 
@@ -508,21 +508,21 @@ At an Admin Address, signing in makes an **admin session**: at most 8 hours, end
 
 Whoever runs the server can give these pages an **Admin Address**, such as `https://admin.example.com`, and restrict who reaches it. The pages then answer only there. It serves only sign-in and these pages; **Open Ziffr** leads back, and **Installation settings** in your menu takes you there. Set-up is in the [self-hosting guide](../guides/self-hosting.md#an-address-of-its-own-for-the-installation-settings). A change is accepted only from its own pages, which browsers are told not to keep, index or show inside another site. A wrong name typed to confirm is refused after ten tries an hour.
 
-## Practice Workspace
+## Nordwind Workspace
 
-A **Practice Workspace** is a private copy of the demo company, **Nordwind Demo**, to try everything without touching real numbers or reaching real people. Everyone gets one at first sign-in; a Guest does not. A demo-only Installation offers none.
+A **Nordwind Workspace** is a private copy of the demo company, **Nordwind Demo**, to try everything without touching real numbers or reaching real people. Everyone gets one at first sign-in; a Guest does not. A demo-only Installation offers none.
 
-1. Open **Your settings**, **Profile**, find **Practice Workspace** and choose **Open** (or **Make a Practice Workspace**). Installation Admins find the same section here under **Practice Workspace**.
+1. Open **Your settings**, **Profile**, find **Nordwind Workspace** and choose **Open** (or **Make a Nordwind Workspace**). Installation Admins find the same section here under **Nordwind Workspace**.
 2. It takes up to a minute and opens by itself. Meanwhile it shows "Being set up, a few moments"; then **Open it**, **Start over** and **Delete** appear. After 15 minutes you can start it over.
 
 It is listed last in the Workspace switcher and may be renamed. One made or started over at the Admin Address opens on the app's address: choose it in the switcher.
 
 You take the Owner's place. The others are made-up people who cannot sign in (addresses end in `.invalid`); you can give them things to send and approve, fill Starter Kit Positions and share with them. They answer your questions, and **Show me** on the Inbox page makes one give you a Task, ask a Question, send a value to approve, tell you someone submitted or fire an Alert.
 
-- **Nothing leaves it.** No email, chat message, Access Key, Token or Webhook reaches outside, and no chat app connects. Messages arrive in your **Inbox** ([The Inbox of a Practice Workspace](27-connections-and-data.md#the-inbox-of-a-practice-workspace)), where you can answer an email.
+- **Nothing leaves it.** No email, chat message, Access Key, Token or Webhook reaches outside, and no chat app connects. Messages arrive in your **Inbox** ([The Inbox of a Nordwind Workspace](27-connections-and-data.md#the-inbox-of-a-nordwind-workspace)), where you can answer an email.
 - Values still come in by hand, Feeds and form links.
 - Only you see it. It counts towards no limit, is never deleted as unused and has no Retention. You can take its Workspace Export, which holds only made-up people and you.
-- Where the demo lacks numbers back to the previous Fiscal Year or a Target, the copy gets made-up ones. After a Starter Kit Set up you can [fill its Metrics with made-up numbers](23-starter-kits.md#made-up-numbers-in-a-practice-workspace).
+- Where the demo lacks numbers back to the previous Fiscal Year or a Target, the copy gets made-up ones. After a Starter Kit Set up you can [fill its Metrics with made-up numbers](23-starter-kits.md#made-up-numbers-in-a-nordwind-workspace).
 - Not copied: images in Themes and decks, Questions, Tasks, Findings, pinned dashboards. Where the demo is off here, numbers are not refreshed and the page says when they end.
 
 **Start over** deletes it with its key and makes a fresh copy. **Delete** removes it until you make one again. Both ask you to confirm.
@@ -535,7 +535,7 @@ The Workflow **Monthly finance close** tells you when the month's last number is
 2. A number off its Target or far from last month is checked first: open **Connections**, then **Inbox**, and reply `confirm` to each "Check your value" message ([Checking your own value](13-workflows.md#checking-your-own-value)).
 3. About a minute after the third, **All values are in for <month>** is in the **Inbox** and the [Outbox](app:/connectors/outbox).
 
-A Practice Workspace made before this example has none of it: **Start over** gets it.
+A Nordwind Workspace made before this example has none of it: **Start over** gets it.
 
 ## Organisations, Analyze and Ask Ziffr
 

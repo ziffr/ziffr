@@ -38,6 +38,7 @@ const SHOWN_REASONS = new Set<string>([
   ...Object.values(TRIAL_HOLDS_BACK), ARCHIVED_BEFORE_SENT, REMOVED_BEFORE_SENT, PRACTICE_HELD, NUMBER_ALREADY_IN,
   "Email is not set up.", "No usable email address for this person here.", ...Object.values(STOPPED_REASON),
   // As Deliveries made earlier say it.
+  "Practice Workspace: nothing is sent.",
   "They stopped reminders by email.",
   "Slack is not set up.", "Slack is not connected.", "Slack is not connected any more.", "Slack asked to wait.",
   ...Object.values(NO_WAY_HERE),

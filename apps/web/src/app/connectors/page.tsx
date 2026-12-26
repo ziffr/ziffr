@@ -16,7 +16,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   // Emails about a chat account link here with the service: go on to its page, only if this person has that row.
   if (account && apps.includes(account as ChannelId)) redirect(`/connectors/apps/${account}`);
   // A Practice Workspace keeps its messages in the Inbox; nothing is connected there.
-  if (!demo && (await hasInbox(actor))) return <div className="layout-reading space-y-3"><p className="text-sm text-muted-foreground">Messages in a Practice Workspace stay here, in your <Link href="/inbox" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Inbox</Link>.</p></div>;
+  if (!demo && (await hasInbox(actor))) return <div className="layout-reading space-y-3"><p className="text-sm text-muted-foreground">Messages in a Nordwind Workspace stay here, in your <Link href="/inbox" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Inbox</Link>.</p></div>;
   // A Guest has no email row, where this note would otherwise be.
   const optedOut = guest && (await emailOptedOut(actor));
   // The demo has no Access Keys and a Guest creates nothing, so neither is offered an assistant.

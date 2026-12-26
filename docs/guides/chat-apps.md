@@ -25,9 +25,9 @@ An Owner or Admin works on the **Connections** page of the Workspace. The last c
 
 In your direct message with Ziffr you can [ask about your numbers](../user-guide/06-connecting.md#ask-ziffr-in-chat). To see that a channel works, choose [Send a test message](../user-guide/06-connecting.md#check-that-a-channel-works) under **Connections** or **Your channels**.
 
-## Chat apps and your Practice Workspace
+## Chat apps and your Nordwind Workspace
 
-A [Practice Workspace](../user-guide/29-installation-settings.md#practice-workspace) connects no chat app and sends nothing to anyone: everything it would have sent you arrives in its **Inbox**, and the **Show me** buttons there put a message from a made-up person into it. To see a chat app work, use a real Workspace with its own connection.
+A [Nordwind Workspace](../user-guide/29-installation-settings.md#nordwind-workspace) connects no chat app and sends nothing to anyone: everything it would have sent you arrives in its **Inbox**, and the **Show me** buttons there put a message from a made-up person into it. To see a chat app work, use a real Workspace with its own connection.
 
 ## Related
 

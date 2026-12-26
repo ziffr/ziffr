@@ -178,7 +178,7 @@ A request for a number is not an Action. It can arrive several ways at once; the
 
 ### Replying from outside Ziffr
 
-If an email reply comes from another address than the one Ziffr wrote to, it is not recorded. While the Question or Task is still open, the person asked and the person who asked see that on the Action and the Metric's **History** tab. Ziffr also emails the address it wrote to ("Your reply was not recorded"), with a link to answer, at most once a day per message. Nothing of this happens once it is answered or done, or in the Practice Workspace, and no mail goes to someone who stopped Ziffr emails.
+If an email reply comes from another address than the one Ziffr wrote to, it is not recorded. While the Question or Task is still open, the person asked and the person who asked see that on the Action and the Metric's **History** tab. Ziffr also emails the address it wrote to ("Your reply was not recorded"), with a link to answer, at most once a day per message. Nothing of this happens once it is answered or done, or in the Nordwind Workspace, and no mail goes to someone who stopped Ziffr emails.
 
 When the Installation has no email provider that vouches for senders, an email reply is **held**: Ziffr emails you a link, the page shows your reply and what it would do, and **Confirm** records it. For a value without a note there is an optional note field. Where your note offers a change of the value, a second button saves the note and makes the change. The link works once, for 48 hours. A held reply can be up to 5,000 characters. If you did not send the reply, ignore the mail.
 
