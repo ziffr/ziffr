@@ -62,6 +62,10 @@ const allMetricsOnce = memoised("metrics", async (ws: string): Promise<Metric[]>
 const ordinaryRowsOnce = memoised("ordinary-metric-rows", (ws: string) =>
   allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
 const ordinaryMetricsOnce = memoised("ordinary-metrics", async (ws: string) => loadedMetrics(ws, await ordinaryRowsOnce(ws)));
+// What a formula or a Total names beyond those (a cell, or a slug no Metric has any more) is asked for by every caller of a
+// page alike: the same question is asked once. `wanted` is the sorted list as JSON, so it can be part of the key.
+const namedRowsOnce = memoised("metric-rows-named", async (ws: string, column: string, wanted: string) =>
+  (await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, JSON.parse(wanted)), UNREAD)).data as MetricRow[] | null);
 
 /** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
  * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
@@ -87,7 +91,8 @@ export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise
   const add = async (column: "id" | "slug", wanted: readonly (number | string)[]) => {
     const have = new Set([...rows.values()].map((m) => m[column]));
     const missing = [...new Set(wanted)].filter((v) => !have.has(v));
-    for (let i = 0; i < missing.length; i += CHUNK) keep((await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, missing.slice(i, i + CHUNK)), UNREAD)).data as MetricRow[] | null);
+    missing.sort();
+    for (let i = 0; i < missing.length; i += CHUNK) keep(await namedRowsOnce(ws, column, JSON.stringify(missing.slice(i, i + CHUNK))));
   };
   // The person's own links on cells, and those of others that name them as Stand-in: two reads, so no filter is built from a string.
   const linked = async (column: "submitter_id" | "stand_in_id") => ask.submits === undefined ? [] : allRows<{ metric_id: number }>((from, to) =>
