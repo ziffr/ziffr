@@ -30,7 +30,7 @@ import { StoryEditor } from "@/components/story-editor";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import { CompareTable } from "@/components/compare-table";
 import { ComparisonsMenu } from "@/components/comparisons-menu";
-import { openQuickLook, QuickLookButton } from "@/components/metric-quick-look";
+import { openQuickLook } from "@/components/metric-quick-look";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
 import { resolverFrom } from "@ziffr/core/compare";
@@ -53,7 +53,7 @@ import { WidgetTitleEditor } from "./widget-title-editor";
 import { FullScreenDialog } from "./full-screen";
 import { panelSide, type PanelSide } from "./panel-side";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
-import { NoteEditButton, NoteEditor, NoteStart } from "./note-editor";
+import { NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
 import { WidgetScaleProvider, widgetScaleStyle, useMeasuredWidgetScale } from "@/views/widget-scale";
 import { HEADER_FITS, HeaderStatusProvider, type HeaderStatus } from "@/views/header-status";
@@ -199,7 +199,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   // What the card is called where it has no title of its own: in the names of its menu and buttons.
   const called = title || templateOf(widget).label;
   const open = ms.reduce((n, x) => n + (data.openActions[x.id] ?? 0), 0);
-  const openText = `${open} open ${open === 1 ? "question or task" : "questions or tasks"} for ${called}`;
+  const notes = ms.reduce((n, x) => n + (data.openNotes?.[x.id] ?? 0), 0);
   const source: DropSource = widget.id ? { type: "widget", id: widget.id } : { type: "spec", template: widget.template, metricIds: widget.metric_ids, settings: widget.settings, title: widget.title ?? undefined };
 
   // When the frame fills the screen the panel hangs from a point inside it (top centre, below the header) so it stays on screen.
@@ -436,15 +436,13 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {dragHandle && <GripVertical aria-hidden className="-ml-2 size-3.5 max-[420px]:hidden text-muted-foreground opacity-0 group-hover/widget:opacity-100" />}
             {/* On a small phone the title takes the first line (two lines at most) with the menu beside it, and the status chip and
                 buttons wrap under it, so no title is cut to "R..." (#1123). */}
-            <span className={cn("widget-text-sm truncate font-semibold max-[420px]:order-1 max-[420px]:line-clamp-2 max-[420px]:min-w-0 max-[420px]:flex-[1_1_calc(100%-3.5rem)] max-[420px]:whitespace-normal max-[420px]:break-words", isNote && NOTE_HEADING, isNote && "min-w-0", editable && mayWriteNote && "max-[420px]:flex-[1_1_calc(100%-6.5rem)]")}>{title}</span>
+            <span className={cn("widget-text-sm truncate font-semibold max-[420px]:order-1 max-[420px]:line-clamp-2 max-[420px]:min-w-0 max-[420px]:flex-[1_1_calc(100%-3.5rem)] max-[420px]:whitespace-normal max-[420px]:break-words", isNote && NOTE_HEADING, isNote && "min-w-0")}>{title}</span>
             {status && <span className={cn("shrink-0 max-[420px]:order-3", HEADER_FITS.showHeader)}><TargetChip {...status} /></span>}
-            {ms.length === 1 && <QuickLookButton slug={ms[0].slug} name={ms[0].name} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground max-md:size-11 max-md:-my-2.5 max-[420px]:order-3 opacity-0 outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/widget:opacity-100 max-md:opacity-100" />}
             {/* It keeps drawing an Archived Metric's history, and says that no new values come (GLOSSARY: Archived Metric). */}
             {ms.some(isArchived) && <span title={ms.length > 1 ? "Some of its Metrics are archived: they take no new values." : "Its Metric is archived: it takes no new values."} className="widget-text-xs flex shrink-0 items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-[1.15em]" /> Archived</span>}
-            {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
-            {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
+            <OpenActionsButton slugs={ms.map((x) => x.slug)} actions={open} notes={notes} about={called} />
             <DropdownMenu>
-              <DropdownMenuTrigger ref={menuButton} aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
+              <DropdownMenuTrigger ref={menuButton} aria-label={`Options for ${called}`} className="ml-auto -mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100" onMouseDown={(e) => e.stopPropagation()}>
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">{items(DM)}</DropdownMenuContent>

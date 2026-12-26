@@ -268,6 +268,17 @@ export async function currentValueNotesOfMany(actor: Actor, asks: readonly { met
   return Object.fromEntries(found.map(({ metricId, standing }) => [metricId, Object.fromEntries(standing.map((x) => [x.period, x.threads.map((t) => shownNote(x.s, t, read))]))] as const));
 }
 
+/** The current notes of all periods of some Metrics, by Metric id and period, as this person reads them: what the chat mark in a
+ * Widget's header counts and its panel lists. Same rule as `currentValueNotes` (AGENTS.md rule 3), only the periods are found
+ * here, by ids alone, before anything is decided or opened. A program's key is answered nothing. */
+export async function notesOfMetrics(actor: Actor, metricIds: readonly number[]): Promise<Record<number, Record<string, ShownNote[]>>> {
+  if (actor.key || !metricIds.length) return {};
+  const rows = await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("value_notes").select("metric_id, period_start").eq("workspace_id", actor.workspaceId).in("metric_id", [...metricIds]).is("note_id", null).is("proposal", null).is("erased_at", null).order("id").range(from, to), "The notes could not be read."));
+  const periods = new Map<number, Set<string>>();
+  for (const r of rows) (periods.get(Number(r.metric_id)) ?? periods.set(Number(r.metric_id), new Set()).get(Number(r.metric_id))!).add(String(r.period_start));
+  return currentValueNotesOfMany(actor, [...periods].map(([metricId, of]) => ({ metricId, periods: [...of].sort().reverse() })));
+}
+
 /** Every note of one Metric that stands for this person, as threads, each by the same sight rule as the screen (`sightsOf`
  * and `stands`): none for a period whose value they may not see, none for a calculated Metric whose inputs are withheld,
  * none that is removed, replaced, erased or about a value no longer there. Read in pages of periods, for a file (a Workspace Export). */

@@ -516,7 +516,11 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const wanted = opts.seriesOf === undefined ? [...ids] : typeof opts.seriesOf === "function" ? opts.seriesOf(visible) : opts.seriesOf;
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
   // The Goal tiles' note lines: the first sentence of the latest standing note of each Rating the viewer sees (spec 0122), read through the sight-checked Value Notes.
-  const goals = await goalNotes({ workspaceId: ws, personId: viewer, role: guest ? "guest" : ((myRole as Actor["role"] | null) ?? "member") } as Actor, visible, series);
+  const reader = { workspaceId: ws, personId: viewer, role: guest ? "guest" : ((myRole as Actor["role"] | null) ?? "member") } as Actor;
+  const goals = await goalNotes(reader, visible, series);
+  // How many notes the chat mark in a Widget's header counts: only of the Metrics drawn, and only those this viewer reads.
+  const { notesOfMetrics } = await import("./value-notes");
+  const openNotes = Object.fromEntries(Object.entries(await notesOfMetrics(reader, wanted.filter((id) => ids.has(id)))).map(([id, by]) => [id, Object.values(by).flat().length]));
   // A Total's period is not approved yet while one of its parts' is not (spec 0058).
   const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
@@ -537,6 +541,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     series,
     people: named,
     openActions,
+    openNotes,
     breakdowns,
     targets,
     projections,

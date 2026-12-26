@@ -2,9 +2,11 @@
 // read, only for Metrics they see, none closed, nothing of another Workspace.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { openActionsAboutMetrics } from "./metric-actions";
+import { getCanvasData } from "./access";
+import { notesAboutMetrics, openActionsAboutMetrics } from "./metric-actions";
 import { JANUARY, periodStart } from "./periods";
 import { workspace } from "./test/db-fixtures";
+import { writeValueNote } from "./value-notes";
 
 let w: Awaited<ReturnType<typeof workspace>>;
 let other: Awaited<ReturnType<typeof workspace>>;
@@ -52,5 +54,23 @@ describe("the Actions about a Widget's Metrics", () => {
     const rows = await openActionsAboutMetrics(w.actor(gus, "guest"), [payroll.slug, visits.slug]);
     expect(rows.map((r) => r.id)).toEqual([openId]);
     expect(rows[0].assigneeName).toBeNull();
+  });
+});
+
+describe("the notes about a Widget's Metrics", () => {
+  beforeAll(async () => { await w.value(payroll.id, thisMonth, 5); await writeValueNote(w.actor(sara), { metricId: payroll.id, period: thisMonth, words: "Two new hires." }); });
+
+  it("are listed and counted for someone who sees the Metric, a Guest reading no other person's name", async () => {
+    expect(await notesAboutMetrics(w.actor(carla, "member"), [payroll.slug, visits.slug])).toMatchObject([{ words: "Two new hires.", metric: { slug: payroll.slug, name: "Payroll" } }]);
+    const [seen] = await notesAboutMetrics(w.actor(sara), [payroll.slug]);
+    const [guest] = await notesAboutMetrics(w.actor(gus, "guest"), [payroll.slug]);
+    expect(guest.author).not.toBe(seen.author);
+    expect((await getCanvasData(w.id, carla, { seriesOf: [payroll.id] })).openNotes).toEqual({ [payroll.id]: 1 });
+  });
+
+  it("are neither listed nor counted for someone who does not see the Metric", async () => {
+    expect(await notesAboutMetrics(w.actor(ben, "member"), [payroll.slug])).toEqual([]);
+    expect(await notesAboutMetrics(w.actor(sara), [theirs.slug])).toEqual([]);
+    expect((await getCanvasData(w.id, ben, { seriesOf: [payroll.id] })).openNotes).toEqual({});
   });
 });

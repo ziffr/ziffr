@@ -3,10 +3,12 @@
 // read its Thread (readableActions), for a Metric the person sees; a slug that is not there or not shared is dropped
 // without a word, so the list never confirms that a Metric exists. Names follow peopleFor (a Guest sees only their own),
 // Guest-hidden system text follows systemTextFor. Only what the panel draws leaves here: no Thread, no ids of people.
+// The panel lists the Value Notes too, by the notes' own rule (value-notes.ts).
 import type { Actor } from "./actor";
 import { peopleFor, readableActions, systemTextFor, visibleMetricIds } from "./access";
 import { yearStartOf } from "./fiscal-year";
 import { periodLabel } from "./periods";
+import { notesOfMetrics } from "./value-notes";
 import { getMetrics } from "./workspace-data";
 import type { Action } from "./types";
 
@@ -28,6 +30,26 @@ export type MetricActionRow = {
 /** At most this many Metrics in one call (a Widget draws a handful) and this many Actions in the answer. */
 const MOST_PANEL_METRICS = 12;
 const MOST_PANEL_ACTIONS = 100;
+const MOST_PANEL_NOTES = 100;
+
+/** One Value Note as the Widget's panel lists it. */
+export type MetricNoteRow = { id: number; words: string; author: string; at: string; metric: { slug: string; name: string }; periodLabel: string };
+
+/** The standing notes about the Metrics with these slugs that the person may read, newest first. */
+export async function notesAboutMetrics(actor: Actor, slugs: readonly string[]): Promise<MetricNoteRow[]> {
+  const ws = actor.workspaceId;
+  const wanted = new Set(slugs.slice(0, MOST_PANEL_METRICS).map(String));
+  const [metrics, yearStart] = await Promise.all([getMetrics(ws), yearStartOf(ws)]);
+  // Sight is decided by notesOfMetrics, per Metric and period: a slug that is not there or not shared has no notes.
+  const byId = new Map(metrics.filter((m) => wanted.has(m.slug)).map((m) => [m.id, m]));
+  return Object.entries(await notesOfMetrics(actor, [...byId.keys()]))
+    .flatMap(([id, periods]) => {
+      const m = byId.get(Number(id))!;
+      return Object.entries(periods).flatMap(([period, notes]) => notes.map((n) => ({ id: n.id, words: n.words, author: n.author, at: n.at, metric: { slug: m.slug, name: m.name }, periodLabel: periodLabel(period, m.period, yearStart, true) })));
+    })
+    .sort((x, y) => y.at.localeCompare(x.at) || y.id - x.id)
+    .slice(0, MOST_PANEL_NOTES);
+}
 
 /** The Questions and Tasks not yet closed about the Metrics with these slugs that the person may read, newest first. */
 export async function openActionsAboutMetrics(actor: Actor, slugs: readonly string[]): Promise<MetricActionRow[]> {

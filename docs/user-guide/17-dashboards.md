@@ -238,7 +238,7 @@ Every Widget has a **⋯** button (right-click opens the same menu). **Maximise*
 
 If a Widget draws a Metric you may not see, it says "No access to this metric. Ask its owner to share it."
 
-A speech bubble on the title bar shows how many questions and tasks are open. Click it (or press Enter) to read and answer those you may see. A number or gauge Widget with a Target Range shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
+A Widget's title bar holds its title and the **⋯** menu; everything you can do with the Widget is in that menu, which a right click opens too. A speech bubble joins them only when there are open questions or tasks, or notes on its values, that you may see; its number counts both. Click it (or press Enter) to read them and to open one. A number or gauge Widget with a Target Range shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
 
 Add to a dashboard also works from a Metric's page: **⋯** > **Add to dashboard**, ending with **New dashboard with this Metric** (not Guests).
 
@@ -412,7 +412,7 @@ The template appears under **The team's templates**, under **Templates** in a de
 A **Note widget** holds your own words beside the numbers, such as why a month dipped. It is not a note on a value.
 
 1. In edit mode, open **Add widget** and add **Note widget** under **Your words**.
-2. Press **Write something**. To change it later, press the pencil or choose **Edit words…**.
+2. Press **Write something**. To change it later, choose **Edit words…** in its **⋯** menu.
 3. Write a **Heading** (optional, up to 120 characters) and **Your words** (up to 2,000 characters and 100 lines). Lines starting `-` make a list, `1.` a numbered list, a blank line a new paragraph.
 4. Tick **Highlight** to draw it as a callout.
 5. Press **Save** or **Cancel** (Ctrl or ⌘ with Enter saves, Escape cancels).

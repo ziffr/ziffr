@@ -25,7 +25,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); window.history.repla
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text);
 const panels = [
   ["Quick look", lookPanel("revenue"), <QuickLookHost key="l" />, looks.metricQuickLook, "The quick look did not load."],
-  ["open questions and tasks", actionsPanel(["revenue"]), <MetricActionsHost key="a" />, looks.metricActions, "The list did not load."],
+  ["questions, tasks and notes", actionsPanel(["revenue"]), <MetricActionsHost key="a" />, looks.metricActions, "The list did not load."],
 ] as const;
 
 describe.each(panels)("%s", (_, panel, element, read, words) => {

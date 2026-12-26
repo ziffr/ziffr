@@ -95,7 +95,8 @@ function only(data: CanvasData, ids: ReadonlySet<number>): CanvasData {
     breakdowns: pick(data.breakdowns), targets: pick(data.targets), projections: pick(data.projections), condensed: pick(data.condensed),
     ...(data.pending ? { pending: pick(data.pending) } : {}), ...(data.soFar ? { soFar: pick(data.soFar) } : {}), ...(data.locked ? { locked: pick(data.locked) } : {}),
     ...(data.goals ? { goals: pick(data.goals) } : {}),
-    openActions: {}, submitters: {}, templates: [], designs: [], themes: [], groups: [],
+    // The chat mark's counts, for the chosen Metrics alone.
+    openActions: pick(data.openActions), openNotes: pick(data.openNotes), submitters: {}, templates: [], designs: [], themes: [], groups: [],
   };
 }
 
