@@ -234,7 +234,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         // A kicker design shows its own line; the offered note must stay in it, first so that a long line never cuts it.
         source: design.id === "kicker" && filled.source && !kept ? [offeredNoteOf(source.id), `Ziffr · ${facts.period}`].filter(Boolean).join(" · ") : filled.source,
         topic: input.topic,
-        kicker: partName(kicker, part, of),
+        // A Section whose headline is its own name says it once: the line over it says which slide, or the period.
+        kicker: filled.name !== undefined && headline === filled.name ? (of > 1 ? `${part} of ${of}` : (kept?.period ?? facts.period)) : partName(kicker, part, of),
         note: "cannot" in filled ? undefined : filled.note,
         footer: facts.footer,
         page: theme.show_slide_number ? page : null,

@@ -32,6 +32,11 @@ describe("a deck of a Dashboard with Sections", () => {
     expect(types([first, widget("big-number", [1], 0, 1)])).not.toContain("section-summary");
   });
 
+  it("draws a Number card as a number, not as a chart", () => {
+    const cards = sectionsForDeck([bar(0, "This month"), widget("number", [1], 0, 1)]).sections[0]!.options.cards;
+    expect(cards.map((c) => c.form)).toEqual(["number"]);
+  });
+
   it("gives an empty Section no slide, and a Dashboard without Sections none of this", () => {
     expect(sectionsForDeck([bar(0, "Notes only"), widget("note", [], 0, 1)]).sections).toEqual([]);
     expect(types([widget("line", [2], 0, 0)]).filter((t) => t.startsWith("section"))).toEqual([]);

@@ -18,7 +18,7 @@ import { table, type TableContent } from "./table";
 type Drawn = { kind: "figure"; name: string; standing: Standing | null } | { kind: "charts"; trends: Trend[] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
 type DrawnRow = Omit<SectionRow, "cells"> & { cells: { x: number; y: number; w: number; h: number; drawn: Drawn }[] };
 /** What a Section slide shows: its rows of cards on this slide, and which of its slides it is. */
-export type SectionContent = { name: string; line: SectionPart[]; pages: DrawnRow[][]; part: number; of: number };
+export type SectionContent = { name: string; line: SectionPart[]; pages: DrawnRow[][]; part: number; of: number; titled?: boolean };
 
 /** The most characters of a line that a headline holds in every Deck Design; a longer one stands whole under the Section's name. */
 const HEADLINE_LINE = 100;
@@ -60,7 +60,11 @@ export const section: SlideType<SectionContent> = {
     const line = sectionLine(bar, widgets, listed.data).map((p) => ({ ...p, text: plain(p.text) }));
     const said = sectionText(line);
     const long = said.length > HEADLINE_LINE;
-    return { name: options.appendix ? `Appendix · ${name}` : name, line, tone: lineTone(line), headline: long || !said ? name : said, source: sourceOf(listed.metrics), content: { name, line: long ? line : [], pages, part: 1, of: pages.length } };
+    const full = options.appendix ? `Appendix · ${name}` : name;
+    // Where the headline is the Section's name (no line, or one too long), the name stands there only.
+    const headline = long || !said ? full : said;
+    const titled = slide.headline ? plain(slide.headline) === full : headline === full;
+    return { name: full, line, tone: lineTone(line), headline, source: sourceOf(listed.metrics), content: { name, line: long ? line : [], pages, part: 1, of: pages.length, titled } };
   },
   /** One slide per page; each names the Section and says its line again. */
   pages: (content) => content.pages.map((page, i) => ({ ...content, pages: [page], part: i + 1 })),
@@ -70,8 +74,10 @@ export const section: SlideType<SectionContent> = {
     const objects: Obj[] = [];
     let top = region.y;
     // A kicker design has the name over the headline.
-    if (design.id !== "kicker") {
-      objects.push(pen.text({ x: region.x, y: top, w: region.w, h: 20 }, [measure.fit(partName(content.name, content.part, content.of), region.w, { size: 14, bold: true }, 1)], { size: 14, bold: true, color: "accent", wrap: false }));
+    // Under a headline that already is the name, only which of its slides this is.
+    const over = !content.titled ? partName(content.name, content.part, content.of) : content.of > 1 ? `${content.part} of ${content.of}` : "";
+    if (design.id !== "kicker" && over) {
+      objects.push(pen.text({ x: region.x, y: top, w: region.w, h: 20 }, [measure.fit(over, region.w, { size: 14, bold: true }, 1)], { size: 14, bold: true, color: "accent", wrap: false }));
       top += 28;
     }
     if (content.line.length) {

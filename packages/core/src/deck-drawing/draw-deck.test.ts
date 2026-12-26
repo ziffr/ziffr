@@ -297,3 +297,20 @@ describe("the drawing's objects", () => {
     expect(createPen().text({ x: 0, y: 0, w: 1, h: 1 }, ["**<b>typed</b>**"]).body.paras[0]!.runs).toEqual([{ t: "**<b>typed</b>**" }]);
   });
 });
+
+describe("a Section slide", () => {
+  const data = { metrics: [{ id: 1, name: "Revenue", slug: "revenue", unit: "€", format: "number", decimals: 0, period: "month", polarity: "higher", kind: "number" }], series: { 1: [] } } as unknown as CanvasData;
+  const part = (headline: string | null = null) => slide("section", { metrics: [1], headline, options: { name: "This month", line: { show: "none" }, cards: [{ form: "number", metrics: [1], x: 0, y: 0, w: 3, h: 4 }] } });
+
+  it("says its name once, also in a design that has a line over the headline", () => {
+    for (const design of ["band", "kicker"] as const) {
+      const all = words(drawDeck(input({ design, slides: [part()], data })).slides[0]!.objects).join("\n").toLowerCase();
+      expect(all.split("this month")).toHaveLength(2);
+    }
+  });
+
+  it("keeps the name over a headline of the person's own", () => {
+    const all = words(drawDeck(input({ slides: [part("A good month")], data })).slides[0]!.objects);
+    expect(all.filter((t) => t === "This month")).toHaveLength(1);
+  });
+});

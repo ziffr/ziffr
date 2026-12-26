@@ -94,7 +94,7 @@ export const sectionSlide = (id: string, options: SectionSlideOptions & { cards:
 export const AS_TABLE: ReadonlySet<string> = new Set(["table", "scoreboard"]);
 /** Widgets that draw a line over time. */
 export const AS_LINE: ReadonlySet<string> = new Set(["line", "story-line", "forecast"]);
-const AS_NUMBER: ReadonlySet<string> = new Set(["big-number", "gauge", "progress", "bullet", "streak"]);
+const AS_NUMBER: ReadonlySet<string> = new Set(["number", "big-number", "gauge", "progress", "bullet", "streak"]);
 
 /** A Widget and the Metrics of it a slide may list, decided by the caller for the person who makes the deck. */
 type Drawn = Pick<Widget, "id" | "template" | "title" | "settings" | "x" | "y" | "w" | "h"> & { metrics: readonly number[] };
