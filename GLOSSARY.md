@@ -432,6 +432,10 @@ _Avoid_: Expand, zoom, enlarge
 A widget that holds a person's own words instead of drawing a Metric, to explain the numbers beside it: an optional heading and plain text with line breaks and simple lists, plain or highlighted as a callout. A dashboard's owner and Editors write it on the dashboard; whoever sees the dashboard reads it, also in a Snapshot (as it was kept) and through a View Link. It reads no Metric, takes no number by itself, and is never markup or a link. Templates and Starter Kits keep none. It belongs to its place on a canvas; a Value Note belongs to one period's value of a Metric and is another thing, so "note" never stands alone where either could be meant.
 _Avoid_: Text widget, text box (a box of words on a slide), comment, annotation, sticky note, Value Note (for this)
 
+**Section**:
+A Widget that is a thin bar across the whole Dashboard with a heading; the widgets below it, down to the next Section, are its cards. They belong to it by their place alone: nothing is assigned, and widgets above the first Section have no heading. Moving a Section moves its cards, removing it leaves them. Anyone can fold it to hide its cards, which is never stored and never holds in print, Present or a deck; its settings say whether it starts folded. Beside the heading stands one line, worked out from the cards' values without AI: its problems (how many are off target, how many values are late), one or two picked Metrics, the maker's own words, or nothing. It counts and names only what the reader may see, and a pick lets nobody see a Metric. In running text about a guide or a deck, "section" in small letters means a part of that text.
+_Avoid_: Group (that is a set of people), folder, divider, row, header, tab
+
 **Free Layout**:
 A widget made with the old slide editor, which held widgets, text, arrows, shapes and drawings on an artboard of its own. Ziffr no longer draws it: those already made are kept as stored, say so, and can be moved or removed, never added, copied or changed.
 _Avoid_: Canvas, drawing, board, freeform widget

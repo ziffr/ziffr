@@ -43,7 +43,7 @@ describe("a made deck in the demo", () => {
     const dashboard = Number((await db().from("widgets").select("dashboard_id, dashboards!inner(owner_id)").eq("workspace_id", DEMO_WORKSPACE_ID).eq("dashboards.owner_id", sara.personId).order("dashboard_id").limit(1).single()).data?.dashboard_id);
     await asVisit(async () => {
       const deck = await makeDeckFromDashboard(sara, dashboard);
-      const slide = (await readDeck(sara, deck)).deck.description.slides.find((s) => s.type === "chart")!.id;
+      const slide = (await readDeck(sara, deck)).deck.description.slides.find((s) => s.type === "chart" || s.type === "section")!.id;
       await saveMadeDeck(sara, deck, { slides: [{ id: slide, headline: "A steady month" }] });
       await clearDeckAnswers(sara, deck);
       await expect(saveMadeDeck(sara, deck, { slides: [{ id: slide, headline: "See https://example.com/offer" }] })).rejects.toThrow(DemoTextRefused);

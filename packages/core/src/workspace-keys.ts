@@ -346,7 +346,9 @@ async function rewrap(workspaceId: string, row: KeyRow, wrapper: KeyWrapper, key
 }
 
 async function keyRows(workspaceId: string): Promise<KeyRow[]> {
-  const { data, error } = await db().from("workspace_keys").select("version, wrapped, wrapper, retired_at, pending_until").eq("workspace_id", workspaceId).order("version");
+  // Next answers the same GET twice in one render from memory: a page that makes a Workspace's first key would read
+  // the empty answer again, hold no key and show its new values as empty. A read with a signal of its own is always sent.
+  const { data, error } = await db().from("workspace_keys").select("version, wrapped, wrapper, retired_at, pending_until").eq("workspace_id", workspaceId).order("version").abortSignal(new AbortController().signal);
   if (error) throw new ServerFault("The Workspace Key could not be read.");
   return (data ?? []) as KeyRow[];
 }

@@ -1,0 +1,4 @@
+-- Section (GLOSSARY: Section): a thin full-width bar with a heading on a Dashboard. One more kind of Widget, so only the list of kinds grows:
+-- its heading is the Widget's title, the cards picked for its line are ids in settings.sectionMetrics, never metric_ids, which grant sight, and the rest is in its settings.
+alter table widgets drop constraint widgets_template_check;
+alter table widgets add constraint widgets_template_check check (template in ('number','big-number','line','bars','gauge','table','forecast','correlation','matrix','drivers','scoreboard','progress','bullet','stacked','pareto','slope','running-total','bump','heatmap','histogram','control','funnel','cohort','ranked','share','pictogram','story-line','story','canvas','note','design','analysis','goal','goals-overview','goals-below-target','goals-changes','goals-check-ins','goals-then-now','goals-heatmap','what-changed','streak','variance-table','overdue-board','section'));

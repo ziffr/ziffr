@@ -41,6 +41,7 @@ import { formatValue, health, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
+import { isSection } from "@ziffr/core/section-rules";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { widgetList } from "@ziffr/core/widget-list";
 import { SlideOverWindow } from "./slide-over-window";
@@ -53,7 +54,7 @@ import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
 import { FullScreenDialog } from "./full-screen";
 import { panelSide, type PanelSide } from "./panel-side";
-import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
+import { ReadOnlyFrame, SectionAlone, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
 import { NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
 import { WidgetScaleProvider, widgetScaleStyle, useMeasuredWidgetScale } from "@/views/widget-scale";
@@ -101,6 +102,8 @@ const SLOPE_WAYS: [SlopeChoice, string][] = [["auto", "What I placed"], ["previo
 
 export function WidgetFrame(props: Props) {
   if (props.readOnly) return <ReadOnlyFrame widget={props.widget} data={props.data} className={props.className} maximise={!props.noMaximise} />;
+  // A page draws a Section with the cards around it (section-bar.tsx); on its own it has no card to act on.
+  if (isSection(props.widget)) return <SectionAlone widget={props.widget} data={props.data} className={props.className} />;
   return <InteractiveFrame {...props} />;
 }
 
