@@ -43,7 +43,8 @@ export type TextLimits = { maxBytes: number; maxDepth: number; /** False: no lin
 /** The longest field name a file may use: no format needs more, and long names would make every path long. */
 export const MAX_KEY = 200;
 
-const key = (parent: string, k: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? (parent ? `${parent}.${k}` : k) : `${parent}[${JSON.stringify(k)}]`);
+/** The path of a field below `parent`; a name that is no identifier stands quoted in brackets. */
+export const key = (parent: string, k: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? (parent ? `${parent}.${k}` : k) : `${parent}[${JSON.stringify(k)}]`);
 
 /** Reads a JSON text, refusing it when it is larger or nested deeper than `limits`, and notes every value's line. */
 export function parseJson(text: string, limits: TextLimits): Parsed {

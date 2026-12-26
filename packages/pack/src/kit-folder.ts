@@ -3,6 +3,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { KIT_LIMITS, kitFileLimit, type KitProblem } from "./kit-check.js";
+import { printedFile } from "./kit-secrets.js";
 
 // What a file system or an editor leaves behind, which no release step sends.
 const IGNORED = new Set([".DS_Store", "Thumbs.db"]);
@@ -12,7 +13,7 @@ export function readKitFolder(folder: string): { files: Record<string, string>; 
   const files: Record<string, string> = {};
   const refused: KitProblem[] = [];
   let seen = 0;
-  const refuse = (file: string, message: string) => void refused.push({ file, path: "", line: null, message });
+  const refuse = (file: string, message: string) => void refused.push({ file: printedFile(file), path: "", line: null, message });
   const list = (dir: string) => {
     for (const entry of readdirSync(join(folder, dir)).sort()) {
       if (IGNORED.has(entry)) continue;

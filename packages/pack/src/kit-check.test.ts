@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkKit, type KitCheck } from "./kit-check.js";
+import { checkKit, KIT_LIMITS, type KitCheck } from "./kit-check.js";
 import { run } from "./run.js";
 
 const pack = JSON.stringify({
@@ -55,6 +55,53 @@ describe("the kit check", () => {
   it("does not repeat what it found", () => {
     const secret = `ghp_${"z9".repeat(18)}`;
     expect(said(checkKit({ ...good, "guide.md": secret }))).not.toContain(secret);
+  });
+
+  const refused = (parameters: object) => said(checkKit({ ...good, "flows/a.json": flow({ parameters }) }));
+
+  it.each(['={{ "hunter2hunter" }}', "={{ $env.A }}hunter2{{ $env.B }}", "={{ $env.A + 'hunter2' }}", "={{ $env.A || 'hunter2' }}", "<hunter2>", "${'hunter2'}"])("takes no literal in a credential field: %s", (token) => {
+    expect(refused({ token })).toContain("credential written into it");
+  });
+
+  it.each(["={{ $env.TOKEN }}", "=Bearer {{ $json.access_token }}", "={{ $('Sign in').first().json[\"token\"] }}", "<your token>", "${TOKEN}"])("takes a pure reference: %s", (token) => {
+    expect(refused({ token })).toBe("");
+  });
+
+  it("checks every value below a secret-named field", () => {
+    expect(refused({ password: 12345678 })).toContain("credential written into it");
+    expect(refused({ secret: { deeper: ["hunter2"] } })).toContain("credential written into it");
+    expect(refused({ fields: [{ name: "api_key", value: [42] }] })).toContain("credential written into it");
+  });
+
+  it("prints no refused name, unsafe file name or control character", () => {
+    const secret = `ghp_${"z9".repeat(18)}`;
+    const res = checkKit({
+      ...good,
+      "flows/a.json": flow({ parameters: { [secret]: "x", "bob@acme-consulting.de": "y", "a\u001b[2J": secret } }),
+      [`${secret}.txt`]: "x",
+      "x\u001b\u202e.txt": "x",
+      "demo.json": JSON.stringify({ format: "ziffr.demo/1", metrics: [], [secret]: 1 }),
+    });
+    const text = said(res);
+    expect(text).toContain("(hidden)");
+    for (const bad of [secret, "bob@", "\u001b", "\u202e"]) expect(text).not.toContain(bad);
+  });
+
+  it.each(["https://ptb.discord.com/api/webhooks/1/abc", "https://HOOKS.slack.com.:443/services/x", "https://n8n.acme.de:5678/n8n/webhook/abc", "https://acme.de/a/b/webhook-test/abc"])("knows a webhook address: %s", (url) => {
+    expect(refused({ url })).toContain("webhook address");
+  });
+
+  it("finds an IP address at the end of a sentence", () => {
+    expect(said(checkKit({ ...good, "guide.md": "Our server is 10.1.2.3." }))).toContain("IP address");
+  });
+
+  it("stays quick on the largest hostile files", { timeout: 30_000 }, () => {
+    const start = Date.now();
+    for (const part of ["eyJ-", "eyJ", "Aa", "A-", "1 Aaaa ", "a.", "a@"]) {
+      const fill = (bytes: number) => part.repeat(Math.floor(bytes / part.length));
+      checkKit({ ...good, "guide.md": fill(KIT_LIMITS.textBytes), "flows/a.json": flow({ notes: fill(KIT_LIMITS.flowBytes - 200) }) });
+    }
+    expect(Date.now() - start).toBeLessThan(10_000);
   });
 
   it("holds the Starter Kit and demo.json to their checks", () => {

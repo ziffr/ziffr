@@ -4,8 +4,8 @@
 // Security: every file is untrusted. Size, depth and counts are limited before anything is walked, nothing is run, and
 // no message repeats what was found.
 import { checkDemoFile, DEMO_FILE_LIMITS, type DemoFile } from "./demo-file.js";
-import { parseJson, type Problem } from "./json-check.js";
-import { refusedIn, type TextPlace } from "./kit-secrets.js";
+import { key, parseJson, type Problem } from "./json-check.js";
+import { printedFile, printedMessage, printedPath, refusedIn, type TextPlace } from "./kit-secrets.js";
 import { checkPack, PACK_LIMITS, type Pack } from "./pack.js";
 
 /** The limits a kit folder is held to. */
@@ -34,29 +34,38 @@ type Add = (file: string, message: string, path?: string, line?: number | null) 
 
 // Settings of a node whose value is a credential when written out: n8n keeps those in its own store, never in a flow.
 const SECRET_FIELD = /(?:password|passwd|passphrase|secret|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
+// A reference to a value held elsewhere ($env.TOKEN, $('Sign in').item.json.token), with no literal of its own.
+const REF = String.raw`\$(?:env|vars|secrets|json|binary|input|node|credentials|workflow|execution|\(\s*(?:'[^'{}]{1,80}'|"[^"{}]{1,80}")\s*\))(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\]){1,12}`;
 // A value filled in when the flow runs, with nothing of its own written beside it, or an empty or plainly unfilled one
 // ("Bearer zk_your_feed_key").
-const FILLED_IN = /^(?:=?\s*(?:(?:Bearer|Basic|Token)\s+)?\{\{[\s\S]*\}\}|<[^<>]*>|\$\{[^}]*\}|(?:(?:Bearer|Basic|Token)\s+)?(?:[a-z]{1,6}_)?(?:your[_-][a-z_-]+|x{3,}|\.{3})|)$/i;
+const FILLED_IN = new RegExp(
+  String.raw`^(?:=?\s*(?:(?:Bearer|Basic|Token)\s+)?\{\{\s*${REF}\s*\}\}|<[A-Za-z _-]{0,60}>|\$\{[A-Za-z_][\w.]{0,60}\}|(?:(?:Bearer|Basic|Token)\s+)?(?:[a-z]{1,6}_)?(?:your[_-][a-z_-]+|x{3,}|\.{3})|)$`,
+  "i",
+);
 
-/** Reads every text and field name of a JSON value, each with its path. */
-function walk(value: unknown, path: string, visit: (path: string, text: string, field: string) => void, field = "") {
-  if (typeof value === "string") visit(path, value, field);
-  else if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${path}[${i}]`, visit, field));
+type Visit = (path: string, text: string, secret: boolean, isNumber: boolean) => void;
+
+/** Reads every text, number and field name of a JSON value, each with its path; `secret` holds for all below a
+ * secret-named field. */
+function walk(value: unknown, path: string, visit: Visit, field = "", secret = false) {
+  const below = secret || SECRET_FIELD.test(field);
+  if (typeof value === "string" || typeof value === "number") visit(path, String(value), below, typeof value === "number");
+  else if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${path}[${i}]`, visit, field, below));
   else if (value && typeof value === "object") {
     const o = value as Record<string, unknown>;
     for (const [k, v] of Object.entries(o)) {
-      const p = path ? `${path}.${k}` : k;
-      visit(p, k, "");
+      const p = key(path, k);
+      visit(p, k, false, false);
       // n8n writes headers and parameters as pairs: { name: "Authorization", value: "…" }.
-      walk(v, p, visit, k === "value" && typeof o.name === "string" ? o.name : k);
+      walk(v, p, visit, k === "value" && typeof o.name === "string" ? o.name : k, below);
     }
   }
 }
 
 /** Scans the texts of a JSON file; `place` says what each path may hold. */
 function scan(file: string, value: unknown, lines: Map<string, number>, place: (path: string) => TextPlace, add: Add) {
-  walk(value, "", (path, text) => {
-    for (const why of refusedIn(text, place(path))) add(file, `${why}.`, path, lines.get(path) ?? null);
+  walk(value, "", (path, text, _secret, isNumber) => {
+    if (!isNumber) for (const why of refusedIn(text, place(path))) add(file, `${why}.`, path, lines.get(path) ?? null);
   });
 }
 
@@ -74,8 +83,8 @@ function checkFlow(file: string, text: string, add: Add) {
   });
   if (flow.pinData && Object.keys(flow.pinData).length) add(file, "holds pinned data, which is data of a real run: remove it.", "pinData", line("pinData"));
   if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));
-  walk(flow, "", (path, value, field) => {
-    if (SECRET_FIELD.test(field) && !FILLED_IN.test(value)) add(file, "has a credential written into it.", path, line(path));
+  walk(flow, "", (path, value, secret) => {
+    if (secret && !FILLED_IN.test(value)) add(file, "has a credential written into it.", path, line(path));
   });
   scan(file, flow, parsed.lines, () => "flow", add);
 }
@@ -83,7 +92,9 @@ function checkFlow(file: string, text: string, add: Add) {
 /** Checks a kit folder, given as each file's path in the folder and its text. `ziffr` also checks the Ziffr needed. */
 export function checkKit(files: Record<string, string>, ziffr?: string): KitCheck {
   const problems: KitProblem[] = [];
-  const add: Add = (file, message, path = "", line = null) => void (problems.length < KIT_LIMITS.problems && problems.push({ file, path, line, message }));
+  // Every problem passes here, so that no name or value from a file is printed as it stands.
+  const add: Add = (file, message, path = "", line = null) =>
+    void (problems.length < KIT_LIMITS.problems && problems.push({ file: printedFile(file), path: printedPath(path), line, message: printedMessage(message) }));
   const names = Object.keys(files).sort();
   if (names.length > KIT_LIMITS.files) return { ok: false, problems: [{ file: "", path: "", line: null, message: `The kit holds ${names.length} files; at most ${KIT_LIMITS.files} are allowed.` }] };
   const flows = names.filter((n) => FLOW.test(n));

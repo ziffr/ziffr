@@ -14,7 +14,7 @@ const SECRETS: [RegExp, string][] = [
   [/\b(?:AIza[\w-]{30,}|ya29\.[\w-]{20,})/, "a Google key"],
   [/\b(?:zfr|ziffr)_[a-z]*_?[A-Za-z0-9_-]{20,}/, "a Ziffr key"],
   [/\bpat[A-Za-z0-9]{14}\.[a-f0-9]{64}\b|\bSG\.[\w-]{16,}\.[\w-]{16,}|\b\d{8,10}:[A-Za-z0-9_-]{35}\b/, "an access token"],
-  [/\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}/, "a signed token (JWT)"],
+  [/(?<![\w-])eyJ[\w-]{8,8192}\.eyJ[\w-]{8,}\.[\w-]{8}/, "a signed token (JWT)"],
   [/\b(?:Bearer|Basic|Token|Apikey)\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{16,}/i, "an authorization header"],
   [/(?:password|passwd|secret|token|api[_-]?key|client[_-]?secret)["'`]?\s*[:=]\s*["'`](?=[^"'`{}$<>\s]*\d)[^"'`{}$<>\s]{8,}["'`]/i, "a password or key written into the text"],
 ];
@@ -23,14 +23,14 @@ const SECRETS: [RegExp, string][] = [
 const RESERVED = /(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test)$/i;
 const URL_IN_TEXT = /\b([a-z][a-z0-9+.-]{1,20}):\/\/([^\s"'`<>\\)\]}|]*)|\b(www\.[^\s"'`<>\\)\]}|]+)/gi;
 const EMAIL = /[\p{L}\p{N}._%+-]{1,64}(?:@|\s?\(at\)\s?|\s?\[at\]\s?)([\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)/giu;
-const IPV4 = /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])/g;
+const IPV4 = /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d)/g;
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 // Addresses that name no real machine: this one, "any", and the ranges kept for documentation.
 const NOBODY = /^(?:127\.|0\.0\.0\.0$|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/;
 // A street and a house number, in the two ways they are usually written.
-const STREET = /\b\d{1,5}[a-z]?,? (?:[A-Z][\p{L}'-]+ ){1,3}(?:Street|St\.|Road|Avenue|Ave\.|Lane|Boulevard|Blvd\.|Drive|Square)(?![\p{L}])|\p{Lu}[\p{L}-]*(?:straße|strasse|str\.| Straße|weg|gasse|platz| Platz|allee| Allee) \d{1,5}[a-z]?(?![\p{L}\p{N}])/u;
-// Addresses that are themselves the key: whoever has one can post to it.
-const HOOK = /^(?:hooks\.slack\.com\/|discord(?:app)?\.com\/api\/webhooks\/|[\w-]+\.webhook\.office\.com\/|hooks\.zapier\.com\/|[^/]+\/webhook(?:-test)?\/)/i;
+const STREET = /\b\d{1,5}[a-z]?,? (?:[A-Z][\p{L}'-]{1,40} ){1,3}(?:Street|St\.|Road|Avenue|Ave\.|Lane|Boulevard|Blvd\.|Drive|Square)(?![\p{L}])|\p{Lu}[\p{L}-]{0,60}(?:straße|strasse|str\.| Straße|weg|gasse|platz| Platz|allee| Allee) \d{1,5}[a-z]?(?![\p{L}\p{N}])/u;
+// Addresses that are themselves the key: whoever has one can post to it. Matched against the host and the path.
+const HOOK = /^(?:hooks\.slack\.com\/|(?:[\w-]+\.)*discord(?:app)?\.com\/api\/(?:v\d{1,3}\/)?webhooks\/|(?:[\w-]+\.)+webhook\.office\.com\/|hooks\.zapier\.com\/|[^?#]*\/webhook(?:-test)?\/)/i;
 const KEY_IN_QUERY = /[?&](?:access_token|token|api_?key|key|secret|password|sig|signature|auth)=(?!\{|\$|<|%7B)[^&#]{6,}/i;
 
 /** Where a text stands: whether it may name public web services (a flow must call them), and whether it is a listing
@@ -46,11 +46,11 @@ export function refusedIn(text: string, place: TextPlace): string[] {
     const rest = m[2] ?? m[3];
     const authority = rest.split(/[/?#]/)[0];
     if (authority.includes("@")) found.add("holds a web address with a user name or password in it");
-    const host = authority.slice(authority.lastIndexOf("@") + 1).replace(/:\d*$/, "").replace(/\.$/, "");
+    const host = authority.slice(authority.lastIndexOf("@") + 1).replace(/\.$/, "").replace(/:\d*$/, "").replace(/\.$/, "");
     if (KEY_IN_QUERY.test(rest)) found.add("holds a web address with a key in it");
     // A host that is filled in when the flow runs ({{ … }}, ${…}) names nobody.
     if (!host || /[{}$<]/.test(host) || RESERVED.test(host)) continue;
-    if (HOOK.test(rest)) found.add("holds a webhook address, which works as a password");
+    if (HOOK.test(host.toLowerCase() + rest.slice(authority.length))) found.add("holds a webhook address, which works as a password");
     else if (place === "words") found.add("holds a real web address");
     else if (place === "flow" && (!/^(?:https?|wss)$/.test(scheme) || !/\.[a-z]{2,}$/i.test(host) || /\.(?:local|internal|lan|corp|home)$/i.test(host)))
       found.add("holds the address of a private machine or service; a flow may name only public web services");
@@ -65,4 +65,27 @@ export function refusedIn(text: string, place: TextPlace): string[] {
   if (data) found.add(`holds ${data}`);
   if (STREET.test(rest)) found.add("holds what looks like a street address");
   return [...found];
+}
+
+// Control and formatting characters, which could rewrite what a terminal or a build log shows.
+const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+const HIDDEN = "(hidden)";
+/** A name from a file as it may be printed: hidden when it is long, holds odd signs or reads like something refused. */
+const printedName = (name: string) => (/^[\p{L}\p{N}_$ .()-]{1,80}$/u.test(name) && name !== ".." && !refusedIn(name, "words").length ? name : HIDDEN);
+
+/** A file's name as it may be printed, each part of its path judged on its own. */
+export const printedFile = (file: string) => file.split("/").map((part) => (part ? printedName(part) : part)).join("/");
+
+/** A path within a file (as `key` of json-check writes it) as it may be printed. */
+export const printedPath = (path: string) =>
+  path.replace(/\["(?:\\.|[^"\\])*"\]|\[\d+\]|[^.[\]]+/g, (part) => {
+    if (/^\[\d+\]$/.test(part)) return part;
+    if (part[0] !== "[") return printedName(part);
+    return `["${printedName(JSON.parse(part.slice(1, -1)) as string)}"]`;
+  });
+
+/** A problem's message as it may be printed: what it quotes from the file is judged like a name. */
+export function printedMessage(message: string): string {
+  const out = message.replace(/“([^“”]*)”/g, (_, quoted: string) => `“${printedName(quoted)}”`).replace(CONTROL, "");
+  return out.length > 600 || refusedIn(out, "listing").length ? "is not allowed here." : out;
 }
