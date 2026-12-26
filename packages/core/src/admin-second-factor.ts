@@ -27,7 +27,7 @@ async function mayUsePage(actor: InstallationActor): Promise<boolean> {
 }
 
 /** Until when the person's Installation pages are locked, or null. Does not itself check who asks: use it on one's own id. */
-async function lockedUntil(personId: string): Promise<string | null> {
+export async function secondFactorLockedUntil(personId: string): Promise<string | null> {
   const { data, error } = await db().rpc("second_factor_locked_until", {
     p_person: String(personId).slice(0, 64), p_per_person: SECOND_FACTOR_TRIES, p_window_min: SECOND_FACTOR_WINDOW_MINUTES, p_lock_min: SECOND_FACTOR_LOCK_MINUTES,
   });
@@ -39,7 +39,7 @@ async function lockedUntil(personId: string): Promise<string | null> {
 export async function secondFactorStatus(actor: InstallationActor): Promise<SecondFactorStatus> {
   if (!(await mayUsePage(actor))) throw new Forbidden("Not found.");
   const setting = adminMfaSetting();
-  return { setting, state: secondFactorState(actor.assurance, setting), lockedUntil: await lockedUntil(actor.personId), lastVerifiedAt: actor.assurance?.lastVerifiedAt ?? null, needsSignIn: enrolmentNeedsSignIn(actor.assurance) };
+  return { setting, state: secondFactorState(actor.assurance, setting), lockedUntil: await secondFactorLockedUntil(actor.personId), lastVerifiedAt: actor.assurance?.lastVerifiedAt ?? null, needsSignIn: enrolmentNeedsSignIn(actor.assurance) };
 }
 
 /** Allows the set-up of the account's first second factor, after the sign-in's age is checked: the authentication service's

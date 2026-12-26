@@ -30,7 +30,8 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
         {!factorId && setting === "off" && !needsSignIn && (
           <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) { setError(r.error); router.refresh(); } else setEnrolment(r); })}>Set up an authenticator app</Button>
         )}
-        {factorId && setting === "required" && <NewCode factorId={factorId} />}
+        {/* Also where no code is required here: signing in to the server page asks for a recent one. */}
+        {factorId && <NewCode factorId={factorId} />}
         {error && <p role="alert" className="text-destructive">{error}</p>}
       </section>
     );
