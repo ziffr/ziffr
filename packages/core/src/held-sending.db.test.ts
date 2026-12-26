@@ -225,8 +225,11 @@ describe("a Workspace that holds what goes out", () => {
   it("does not count its Metrics toward the Organisation's pool, up to the size of the pool", async () => {
     const w = await workspace();
     await createMetric(w.owner.actor, { name: "Counted" }, quiet);
-    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", w.id).single().throwOnError();
+    const { data: ws } = await db().from("workspaces").select("organisation_id, organisations(implicit)").eq("id", w.id).single().throwOnError();
     const org = ws!.organisation_id as string;
+    // The implicit Organisation is shared: left as "own", it blocks every later test that removes ZIFFR_HOSTED.
+    const { implicit } = (ws as unknown as { organisations: { implicit: boolean } }).organisations;
+    cleanups.push(() => db().from("organisations").update({ implicit }).eq("id", org).throwOnError().then());
     await db().from("organisations").update({ implicit: false }).eq("id", org).throwOnError();
     const pool = await db().from("organisation_pools").upsert({ organisation_id: org, metrics: 7 } as never);
     expect(pool.error).toBeNull();
