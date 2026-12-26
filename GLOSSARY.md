@@ -1049,8 +1049,12 @@ _Avoid_: Push, deployment, proposal
 The Starter Kit files a partner Workspace keeps to offer to its clients, each with its versions. A version may keep the kit's flows, which a client downloads and imports by hand. Adding a version writes nothing into the Workspace; offering one makes a Kit Offer. Its Owners and Admins hold it, with the partner features. Not the Library of View Designs, and not the Marketplace.
 _Avoid_: catalogue, repository, kit store
 
+**Remote Client**:
+A partner's client whose Workspace is on another Installation: the partner Workspace keeps its name, its address and an Access Key of the scope `kits:offer` that the client gave. With it the partner sends Kit Offers and learns what became of them, nothing else. The client ends it by revoking the key. It is no Kit Connection, and it lets nobody into the client's Workspace.
+_Avoid_: External client, remote connection, linked server
+
 **Developer area**:
-The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners and download accepted flows, and a partner keeps its Partner Library and reads its Partner Code and Partner Leads.
+The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners and download accepted flows, and a partner keeps its Partner Library, lists its clients and Remote Clients and reads its Partner Code and Partner Leads.
 _Avoid_: Developer portal, console, partner portal
 
 **Set-up File**:

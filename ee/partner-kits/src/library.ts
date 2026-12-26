@@ -83,9 +83,9 @@ export async function listKitLibrary(actor: Actor, { kept = false }: { kept?: bo
 export async function keptLibrary(actor: Actor): Promise<{ any: boolean; code: boolean }> {
   assertManages(actor);
   const count = (table: string, column: string) => db().from(table).select("*", { count: "exact", head: true }).eq(column, actor.workspaceId);
-  const [kits, clients, codes] = await Promise.all([count("partner_kits", "workspace_id"), count("kit_connections", "partner_workspace_id"), count("kit_codes", "workspace_id")]);
-  if (kits.error || clients.error || codes.error) throw new Error("The library could not be read.");
-  return { any: Boolean(kits.count || clients.count || codes.count), code: Boolean(codes.count) };
+  const [kits, clients, codes, remote] = await Promise.all([count("partner_kits", "workspace_id"), count("kit_connections", "partner_workspace_id"), count("kit_codes", "workspace_id"), count("partner_remote_clients", "workspace_id")]);
+  if (kits.error || clients.error || codes.error || remote.error) throw new Error("The library could not be read.");
+  return { any: Boolean(kits.count || clients.count || codes.count || remote.count), code: Boolean(codes.count) };
 }
 
 /** Removes one version; the kit goes with its last one. Offers sent already stand. Needs no partner features: it is the partner's own. */

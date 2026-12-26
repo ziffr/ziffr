@@ -3467,6 +3467,7 @@ The partner's library with each version, and its clients with what each was offe
 | `clients` | array of object | yes |  |
 | `clients[].id` | string | yes | Give it as `client_id`. |
 | `clients[].name` | string | yes |  |
+| `clients[].address` | string | no | Only for a client on another Installation: the address of its Ziffr. |
 | `clients[].offers` | array of object | yes |  |
 | `clients[].offers[].id` | string | yes |  |
 | `clients[].offers[].kit` | string | yes | The Starter Kit's own id. |

@@ -30,6 +30,7 @@ export default async function DeveloperPage() {
           <p className="text-sm text-muted-foreground">{partner ? "Keep your own Starter Kits and offer them to your clients." : "The partner features are off. Take down what is still out."}</p>
           {partner && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Link href="/developer/clients" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Your clients</Link>
               <Link href="/developer/versions" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Who has which version</Link>
               <Link href="/developer/leads" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Partner Code and leads</Link>
               <GuideLink href={`${guideHref()}/partner-kits#for-partners`} className="inline-flex min-h-11 items-center px-1 text-sm underline">The guide for partners</GuideLink>
