@@ -22,7 +22,7 @@ const MOST_SLUGS = 12;
 /** Whether the address is a View Link page (/v/<token>), where nobody is signed in. */
 export const isViewLinkPath = (path: string | null) => path === "/v" || (path ?? "").startsWith("/v/");
 
-type Load = { state: "loading" } | { state: "refused"; words: string } | { state: "failed"; error: unknown } | { state: "ready"; rows: MetricActionRow[]; notes: MetricNoteRow[] };
+type Load = { state: "loading" } | { state: "refused"; words: string } | { state: "failed"; error: unknown } | { state: "ready"; rows: MetricActionRow[]; notes: MetricNoteRow[]; moreNotes: boolean };
 
 function Panel({ slugs }: { slugs: string[] }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -31,7 +31,7 @@ function Panel({ slugs }: { slugs: string[] }) {
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    metricActions(key.split(",")).then((r) => live && setLoad(isActionError(r) ? { state: "refused", words: r.error } : { state: "ready", rows: r.actions, notes: r.notes })).catch((error: unknown) => live && setLoad({ state: "failed", error }));
+    metricActions(key.split(",")).then((r) => live && setLoad(isActionError(r) ? { state: "refused", words: r.error } : { state: "ready", rows: r.actions, notes: r.notes, moreNotes: r.moreNotes })).catch((error: unknown) => live && setLoad({ state: "failed", error }));
     return () => { live = false; };
   }, [key, tries]);
   const retry = () => { setLoad({ state: "loading" }); setTries((n) => n + 1); };
@@ -75,6 +75,7 @@ function Panel({ slugs }: { slugs: string[] }) {
                 </li>
               ))}
             </ul>
+            {load.moreNotes && <p className="py-2 text-xs text-muted-foreground">Only the newest {load.notes.length} notes are shown. Open a metric to read more.</p>}
           </section>
         )}
       </div>

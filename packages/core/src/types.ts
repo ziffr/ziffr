@@ -399,7 +399,8 @@ export type CanvasData = {
   series: Record<string, Point[]>;
   people: Profile[];
   openActions: Record<number, number>;
-  /** How many standing Value Notes this viewer reads, by Metric id. Only for a signed-in page: a Snapshot, Deck copy or View Link leaves it out. */
+  /** How many standing Value Notes this viewer reads, by Metric id (of each Metric's newest periods). Only on a Dashboard,
+   * presenting and Home; missing elsewhere and when it could not be counted. */
   openNotes?: Record<number, number>;
   /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
   teamsOffered?: boolean;

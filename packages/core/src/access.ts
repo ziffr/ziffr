@@ -484,10 +484,22 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
   return out;
 }
 
+// The chat mark is an extra: a count that fails is logged and left out, the page is drawn without it.
+async function noteCounts(reader: Actor, metricIds: number[], series: Record<string, Point[]>): Promise<Record<number, number> | undefined> {
+  try {
+    const { countNotesOfMetrics } = await import("./value-notes");
+    return await countNotesOfMetrics(reader, metricIds, series);
+  } catch (error) {
+    console.error("The notes could not be counted:", error instanceof Error ? error.message : "unknown");
+    return undefined;
+  }
+}
+
 /** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from.
  * `keepNoteId` keeps each Goal note's id for the code that makes a stored copy; every other reader leaves it out. Without
- * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
-export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean; cells?: readonly number[] } = {}): Promise<CanvasData> {
+ * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries.
+ * `noteCounts` adds `openNotes`, for the pages whose Widgets draw the chat mark (Dashboard, presenting, Home) and no copy. */
+export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean; cells?: readonly number[]; noteCounts?: boolean } = {}): Promise<CanvasData> {
   const [metrics, people, actions, tokens, { data: templates }, { data: themes }, myRole, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, look] = await Promise.all([
     getOrdinaryMetrics(ws, { ids: [...(opts.cells ?? []), ...(Array.isArray(opts.seriesOf) ? opts.seriesOf : [])] }), peopleIn(ws),
     // The canvas only counts the Actions still open; who may read which is decided below. A Checklist Task has no Metric and counts nowhere.
@@ -517,12 +529,13 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
   // The Goal tiles' note lines: the first sentence of the latest standing note of each Rating the viewer sees (spec 0122), read through the sight-checked Value Notes.
   const reader = { workspaceId: ws, personId: viewer, role: guest ? "guest" : ((myRole as Actor["role"] | null) ?? "member") } as Actor;
-  const goals = await goalNotes(reader, visible, series);
-  // How many notes the chat mark in a Widget's header counts: only of the Metrics drawn, and only those this viewer reads.
-  const { notesOfMetrics } = await import("./value-notes");
-  const openNotes = Object.fromEntries(Object.entries(await notesOfMetrics(reader, wanted.filter((id) => ids.has(id)))).map(([id, by]) => [id, Object.values(by).flat().length]));
-  // A Total's period is not approved yet while one of its parts' is not (spec 0058).
-  const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
+  const [goals, openNotes, unapproved] = await Promise.all([
+    goalNotes(reader, visible, series),
+    // Only of the Metrics drawn, and only those this viewer reads.
+    opts.noteCounts ? noteCounts(reader, wanted.filter((id) => ids.has(id)), series) : undefined,
+    // A Total's period is not approved yet while one of its parts' is not (spec 0058).
+    unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
+  ]);
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
   const soFar = byMetric((states ?? []).filter((r) => r.so_far), "submitted", ids);
   const waiting = byMetric(states, "approval", ids);
@@ -541,7 +554,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     series,
     people: named,
     openActions,
-    openNotes,
+    ...(openNotes ? { openNotes } : {}),
     breakdowns,
     targets,
     projections,

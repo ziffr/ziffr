@@ -5,9 +5,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/metric-actions-actions", () => ({ metricActions: async () => ({ actions: [], notes: [] }) }));
+const answer = vi.hoisted(() => ({ actions: [] as unknown[], notes: [] as unknown[], moreNotes: false }));
+vi.mock("@/app/metric-actions-actions", () => ({ metricActions: async () => answer }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search), usePathname: () => window.location.pathname }));
-import { isViewLinkPath, OpenActionsButton } from "./metric-actions-panel";
+import { isViewLinkPath, MetricActionsHost, OpenActionsButton } from "./metric-actions-panel";
 import { actionsPanel } from "@/lib/panel-param";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,6 +34,17 @@ describe("OpenActionsButton without anything to show", () => {
     host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
     await act(async () => { root.render(<OpenActionsButton slugs={["revenue"]} actions={0} about="Revenue" />); });
     expect(host.innerHTML).toBe("");
+  });
+});
+
+describe("the panel with more notes than it lists", () => {
+  it("says that there are more", async () => {
+    answer.notes = [{ id: 1, words: "Two new hires.", author: "Sara", at: "2026-01-01", metric: { slug: "payroll", name: "Payroll" }, periodLabel: "Jan 2026" }];
+    answer.moreNotes = true;
+    window.history.replaceState(null, "", `?panel=${actionsPanel(["payroll"])}`);
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => { root.render(<MetricActionsHost />); });
+    expect(document.body.textContent).toContain("Only the newest 1 notes are shown");
   });
 });
 

@@ -11,6 +11,6 @@ export async function metricActions(slugs: string[]) {
     const actor = await currentActor();
     const about = Array.isArray(slugs) ? slugs.filter((s): s is string => typeof s === "string" && s.length <= 200) : [];
     const [actions, notes] = await Promise.all([openActionsAboutMetrics(actor, about), notesAboutMetrics(actor, about)]);
-    return { actions, notes };
+    return { actions, notes: notes.notes, moreNotes: notes.more };
   });
 }
