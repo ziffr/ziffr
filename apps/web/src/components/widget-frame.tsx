@@ -474,8 +474,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       </ContextMenu>
 
       <FullScreenDialog open={maximised} onOpenChange={setMaximised} name={called} returnFocus={menuButton}><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenDialog>
-      {slotFill.dialog}
-      {confirmDialog}
+      {slotFill.dialog}{confirmDialog}
       {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
