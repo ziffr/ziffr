@@ -171,6 +171,18 @@ describe("a Section that a reader gets only in part", () => {
     }
   });
 
+  it("gives a program no typed words when it may not read every card of the Section", async () => {
+    const { as, dash, section, tagged, revenue } = await setup();
+    await removeWidget(as.sara, tagged);
+    await updateWidget(as.sara, section, { settings: { sectionLine: "words", sectionWords: "All closed" } });
+    const { secret } = await createAccessKey(as.sara, { name: "Assistant", scopes: ["dashboards:read"] as Scope[], expiresOn: inAMonth() });
+    const read = async () => (await getDashboardWithKey((await actorForKey(secret)) as KeyActor, dash)).widgets.find((x) => x.view === "section")!;
+    expect((await read()).section).toMatchObject({ line: "words", words: "All closed", says: "All closed" });
+    await db().from("metrics").update({ uses_offered_inputs: true, offered_inputs: [{ metric: "1", offer: "00000000-0000-4000-8000-000000000000" }] }).throwOnError().eq("id", revenue.id);
+    expect((await read()).section).toMatchObject({ line: "problems" });
+    expect(JSON.stringify(await read())).not.toContain("All closed");
+  });
+
   it("cuts the typed words on a View Link whose Section holds a card that names people", async () => {
     const { as, dash, section, tagged } = await setup();
     await removeWidget(as.sara, tagged);

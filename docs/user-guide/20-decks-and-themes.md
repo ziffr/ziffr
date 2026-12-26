@@ -51,6 +51,7 @@ The deck follows the [Sections](17-dashboards.md#sections), with live numbers an
 - Widgets above the first Section become slides as on a dashboard without Sections.
 - With live numbers the lines are worked out anew for each reader. From a Snapshot they stay as they were.
 - A reader who may not see every card gets the others. The line then counts only those, and a headline or words you typed about the whole Section are left out for them.
+- A downloaded file, a printout and a mail of the deck never say that values are late. That stays in Ziffr.
 - A Section with only notes or Ratings gets no slide.
 - If the deck would have more than 40 slides, Ziffr says so before it makes it. Untick Sections to leave them out.
 

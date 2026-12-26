@@ -401,6 +401,9 @@ importers:
       '@ziffr/pack':
         specifier: workspace:*
         version: link:../../packages/pack
+      '@ziffr/showcase':
+        specifier: workspace:*
+        version: link:../../packages/showcase
     devDependencies:
       '@types/node':
         specifier: ^20

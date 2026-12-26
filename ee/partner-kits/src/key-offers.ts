@@ -54,7 +54,7 @@ export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<
   if (made.error?.code === "ZF4K3") throw new Forbidden(`At most ${MAX_PER_DAY} offers from Access Keys are taken in 24 hours.`);
   if (made.error) throw new Error("The Starter Kit could not be offered.");
   const offer = facts(made.data as Record<string, unknown>);
-  await audit(creatorOf(actor), { kind: "kit_offer.sent", object: { type: "pack", id: offer.id, name }, details: { pack: packId, version }, accessKeyId: Number(actor.key.id) });
+  await audit(creatorOf(actor), { kind: "kit_offer.sent_by_key", object: { type: "pack", id: offer.id, name }, details: { pack: packId, version }, accessKeyId: Number(actor.key.id) });
   return offer;
 }
 

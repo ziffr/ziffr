@@ -450,7 +450,7 @@ _Avoid_: Thumbnail, mock-up
 
 **Sample Data**:
 Made-up metrics and values that a template's Preview draws, because a template has no metrics of its own; in a Starter Kit's Preview, its Dashboard Templates are drawn under the Starter Kit's own Metric names. The same for everyone and never a workspace's data.
-_Avoid_: Dummy data, fake data, demo data
+_Avoid_: Dummy data, fake data
 
 **Dashboard**:
 A canvas of widgets that a user arranges and can share, to watch numbers as they come in. It has a name and may have an introduction, and reads two ways: *Grid*, as arranged, and *Read*, the introduction and then its widgets one below the other in reading order, for a phone or to explain what happened. Dashboards opens on a person's Main dashboard, which they choose.
@@ -1041,6 +1041,14 @@ _Avoid_: Invite code, library code
 One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the sender sees only what became of it.
 _Avoid_: Push, deployment, proposal
 
+**Partner Library**:
+The Starter Kit files a partner Workspace keeps to offer to its clients, each with its versions. Adding a version writes nothing into the Workspace; offering one makes a Kit Offer. Its Owners and Admins hold it, with the partner features. Not the Library of View Designs, and not the Marketplace.
+_Avoid_: catalogue, repository, kit store
+
+**Developer area**:
+The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners, and a partner keeps its Partner Library.
+_Avoid_: Developer portal, console, partner portal
+
 **Set-up File**:
 One file that says everything about setting up a Workspace (format `ziffr.setup/1`, JSON, at most 1 MiB, an unknown field refused): Workspace settings, one Starter Kit, unchanged, and what a Starter Kit cannot hold, since it names people: who is invited or added as a Contact, who holds each Position and submits what, Groups, Shares, past values and targets. An Owner or Admin, or their assistant, can check it; checking changes nothing. It cannot be run yet. Not a Starter Kit, which names no person, and not a Workspace Export.
 _Avoid_: plan (what a Workspace pays for), setup script, blueprint, manifest
@@ -1494,8 +1502,12 @@ A Workspace setting, on screen **Hold what goes out**, that an Owner turns on wh
 _Avoid_: Sandbox mode, test mode, mute
 **Tester**:
 A Member an Owner picks to keep receiving messages while the Workspace holds what goes out.
+**Demo Data**:
+The made-up numbers, targets and comments a Partner Kit ships in `demo.json`, filled into a Workspace with no real value (or a Nordwind or Showcase Workspace) to show how it works. Every one is marked as made up, the Workspace says so on every page, and an Owner removes them at any time; what a person changed or replied to stays. While it is there nothing made up leaves the Workspace: it holds what goes out, serves no Offered Metric, leaves made-up values out of files, and its View Links say that numbers are made up. Part of the Partner Edition. Not Sample Data (a file offered for trying the import) and not the public demo.
+_Avoid_: Test data, dummy data
+
 **Made-up Value**:
-A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
+A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried, or that comes from Demo Data. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
 _Avoid_: Fake data, dummy value
 
 **Outbox**:

@@ -33,7 +33,7 @@ Click **Workspace** in the sidebar to open its pages.
 
 **Settings** has its own side list, showing only what your role may use:
 
-- **Workspace:** **General**; for the Owner also **Workspace Export** and **Import a Workspace**.
+- **Workspace:** **General**; for Owners and Admins **Developer** ([partners and their Starter Kits](33-partner-kits.md)); for the Owner also **Workspace Export** and **Import a Workspace**.
 - **Design and content:** **Appearance**, **Library**, **Tags**, and **Starter Kits** for those without that row in the sidebar.
 - **Records:** **Changes**; for Owners and Admins also **Usage** and **Audit log**.
 
@@ -272,6 +272,16 @@ On a person's row:
 ### Encryption
 
 Owners see at the end of the page: "Encrypted with a key of its own. Deleting this Workspace destroys it." The Workspace's words and numbers (Thread replies, questions and tasks, Contacts, Metric names, values, notes, the Outbox, the Audit log, the Slack token) are encrypted with that key as they are written; older data is encrypted as Ziffr gets to it. So a copy of the database alone does not show encrypted data. Ziffr itself still reads it: this is not end-to-end encryption. On deletion the key goes first, and backups become unreadable once their retention ends.
+
+## Demo data
+
+With the Partner Edition, an Owner can fill a Workspace with the demo data of a partner kit, to show how it works: open **Settings > Workspace**, under **Demo data** choose the kit's `demo.json` and press **Fill with demo data**. Set up the kit's Metrics first; numbers go to the Metric set up under the same key, or else the one whose name reads as that key ("Open leads" for `open-leads`), and the page names the entries that fit none.
+
+- It only works where no real number is: an empty Workspace, or your Nordwind or a Showcase Workspace.
+- Ended periods that have no value get one. What is there already is never replaced, and nothing is sent.
+- Every made-up number, target and comment is marked. The Metric page says so, and every page shows "This Workspace holds demo data" until it is removed.
+- Until then nothing made up leaves the Workspace: no message, Heads-up, delivery or scheduled push goes out, spreadsheet and calendar links show nothing, and no Offered Metric is served to another Workspace. A View Link still opens and says that the numbers are made up. Downloads and export files leave made-up numbers out, and whole calculated Metrics that use one. Retention condenses nothing meanwhile. A Snapshot or frozen View Link made then keeps saying its numbers are made up, also after removal.
+- **Remove demo data** takes all of it out, on any plan. A number or target you changed, and a comment you replied to, are yours from then on and stay.
 
 ## Starting a Workspace
 

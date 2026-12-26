@@ -155,9 +155,12 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const asPart = (s: DeckDescription["slides"][number]) => isSectionSlide(s) || (s.type === "snapshot" && partIsSection(parts.get(s.id)));
   const readable = slidesFor(sent.filter((s) => s.type !== "snapshot" || parts.has(s.id)).map((s) => (partIsCut(parts.get(s.id)) ? cutSlide(s) : s)), (m) => seen.has(m) || offeredNow.has(m), asPart);
   const slides = opts.mailTo === undefined ? readable : withoutLoneSummary(await slidesForRecipient(actor.workspaceId, opts.mailTo, readable, full, parts), asPart);
-  // What a Section's line counts as late, for the person reading: among the Metrics they see and the slides show.
-  const late = await lateForSections(actor.workspaceId, widgetsOfSlides(slides), full.metrics);
+  // What a Section's line counts as late, for the person reading: among the Metrics they see and the slides show. Who has not answered is the team's: a file or a mail
+  // leaves Ziffr, so it gets none, neither of today nor from a Snapshot.
+  const outsiders = opts.forFile === true || opts.mailTo !== undefined;
+  const late = outsiders ? undefined : await lateForSections(actor.workspaceId, widgetsOfSlides(slides), full.metrics);
   if (late) full.late = late;
+  else if (outsiders) delete full.late;
   // The Summary holds nothing of its own, so it is never counted as left out.
   const given = new Set(slides.map((s) => s.id));
   const missing = sent.filter((s) => !given.has(s.id) && s.type !== SECTION_SUMMARY_SLIDE);
@@ -167,7 +170,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
-    ...p.form, data: cutTo(p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
+    ...p.form, data: cutTo(outsiders ? { ...p.snapshot.data, late: undefined } : p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),

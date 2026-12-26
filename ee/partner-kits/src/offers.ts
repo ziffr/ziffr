@@ -59,10 +59,10 @@ export async function withdrawKitOffer(actor: Actor, offerId: unknown): Promise<
   await audit(actor, { kind: "kit_offer.withdrawn", object: { type: "pack", id: found.data.id as string, name: found.data.name as string }, details: { pack: found.data.pack_id as string, version: found.data.version as string } });
 }
 
-/** A partner's clients and what each was offered. */
-export async function listKitClients(actor: Actor): Promise<KitClient[]> {
+/** A partner's clients and what each was offered. `kept` skips the partner features check, so offers can still be withdrawn and connections ended. */
+export async function listKitClients(actor: Actor, { kept = false }: { kept?: boolean } = {}): Promise<KitClient[]> {
   assertManages(actor);
-  await assertPartnerFeatures(actor);
+  if (!kept) await assertPartnerFeatures(actor);
   const { data, error } = await db().from("kit_connections").select(`id, added_at, client:workspaces!kit_connections_workspace_id_fkey(name), kit_offers(${COLUMNS})`).eq("partner_workspace_id", actor.workspaceId).order("added_at");
   if (error) throw new Error("The clients could not be read.");
   return (data ?? []).map((r) => ({

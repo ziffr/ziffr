@@ -13,6 +13,7 @@ import { share } from "./sharing";
 import { showSnapshot, takeSnapshot } from "./snapshots";
 import { STARTER_THEME } from "./standard-themes";
 import { workspace } from "./test/db-fixtures";
+import { saveWorkflow } from "./workflows";
 import { listVersions, restoreVersion } from "./version-history";
 import { createViewLink, openViewLink } from "./view-links";
 
@@ -95,6 +96,33 @@ describe("a deck of a Dashboard with Sections", () => {
     await expect(makeMadeDeckFromSnapshot(t.owner, snap)).rejects.toBeInstanceOf(DeckTooLong);
     expect(await decks()).toBe(1);
   }, 120_000);
+});
+
+describe("a deck with a late value, for people outside", () => {
+  /** Revenue is asked from Ben and long overdue. */
+  async function overdue() {
+    const t = await setUp();
+    const flow = await saveWorkflow(t.owner, null, "Close", { dueWorkingDays: 2, steps: [] });
+    await db().from("metrics").update({ workflow_id: flow, created_at: "2020-01-06T10:00:00Z" }).throwOnError().eq("id", t.revenue.id);
+    await t.w.token(t.revenue.id, t.ben, { created_at: "2020-01-06T10:00:00Z" });
+    return t;
+  }
+
+  it.each([false, true])("names nothing late in a mail or a file (from a Snapshot: %s)", async (frozen) => {
+    const t = await overdue();
+    let deck: number;
+    if (frozen) {
+      const snap = await takeSnapshot(t.owner, t.dash, october); await showSnapshot(t.owner, snap);
+      deck = await makeMadeDeckFromSnapshot(t.owner, snap);
+    } else deck = await makeDeckFromDashboard(t.owner, t.dash);
+    expect(drawnWords(await readDeck(t.owner, deck))).toContain("late");
+    for (const opts of [{ forFile: true }, { forFile: true, mailTo: "x@example.com" }]) {
+      const read = await readDeck(t.owner, deck, opts);
+      expect(read.data.late).toBeUndefined();
+      for (const k of Object.values(read.kept ?? {})) expect(k.data.late).toBeUndefined();
+      expect(drawnWords(read)).not.toMatch(/\blate\b/);
+    }
+  });
 });
 
 describe("a deck of a Snapshot with Sections", () => {

@@ -57,7 +57,7 @@ describe("kit offers with a key", () => {
     expect((await listKitOffers(owner)).find((o) => o.id === second.id)).toMatchObject({ partner: "Repository", viaKey: true });
     const installs = await db().from("pack_installs").select("id").eq("workspace_id", owner.workspaceId);
     expect(installs.data).toEqual([]);
-    const events = await db().from("audit_events").select("access_key_id").eq("workspace_id", owner.workspaceId).eq("kind", "kit_offer.sent");
+    const events = await db().from("audit_events").select("access_key_id").eq("workspace_id", owner.workspaceId).eq("kind", "kit_offer.sent_by_key");
     expect(events.data?.map((e) => Number(e.access_key_id))).toEqual([Number(key.key.id), Number(key.key.id)]);
     await acceptKitOffer(owner, second.id, { unsigned: true, assistantTexts: true });
     expect((await listKeyKitOffers(key)).find((o) => o.id === second.id)?.state).toBe("accepted");

@@ -1,0 +1,38 @@
+// The Developer area (spec 0005; GLOSSARY: Developer area, Kit Connection, Kit Offer): for Owners and Admins, the Kit Offers
+// waiting in this Workspace and the partners it has added; with the partner features (or with something of
+// theirs still out), the way to the Partner Library.
+// Everything shown comes from ee/partner-kits for this Workspace: names of partners and kits, nothing of another Workspace.
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { hasPartnerFeatures, keptLibrary, listKitConnections, listKitOffers } from "@ziffr/ee-partner-kits";
+import { numberStyleOf } from "@ziffr/core/workspace-settings";
+import { FormPage, PageCard } from "@/components/page-templates";
+import { buttonVariants } from "@/components/ui/button";
+import { isDemo } from "@/lib/auth";
+import { currentActor } from "@/lib/viewer";
+import { day } from "./dates";
+import { Offers, Partners } from "./partners";
+
+export const metadata = { title: "Developer" };
+
+export default async function DeveloperPage() {
+  const actor = await currentActor();
+  if (await isDemo() || (actor.role !== "owner" && actor.role !== "admin")) redirect("/settings");
+  const [offers, partners, partner, numberStyle] = await Promise.all([listKitOffers(actor), listKitConnections(actor), hasPartnerFeatures(actor), numberStyleOf(actor.workspaceId)]);
+  const library = partner || (await keptLibrary(actor)).any;
+  return (
+    <FormPage title="Developer" sub="Partners, and what they offer you.">
+      {library && (
+        <PageCard title="Partner Library" action={<Link href="/developer/library" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Open the library</Link>}>
+          <p className="text-sm text-muted-foreground">{partner ? "Keep your own Starter Kits and offer them to your clients." : "The partner features are off. Take down what is still out."}</p>
+        </PageCard>
+      )}
+      <PageCard title="Offered to you">
+        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, from: o.viaKey ? `your Access Key “${o.partner}”` : o.partner, offered: day(o.offeredAt) }))} viewer={actor.personId} numberStyle={numberStyle} />
+      </PageCard>
+      <PageCard title="Your partners">
+        <Partners partners={partners.map((p) => ({ id: p.id, name: p.partner, added: day(p.addedAt) }))} />
+      </PageCard>
+    </FormPage>
+  );
+}

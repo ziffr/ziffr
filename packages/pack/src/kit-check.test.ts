@@ -52,6 +52,44 @@ describe("the kit check", () => {
     expect(said(res)).toContain(why);
   });
 
+  // Data in the path, query or fragment of an address counts too, also percent-encoded and on reserved or templated hosts.
+  it.each([
+    ["https://api.hubapi.com/u/bob@acme-consulting.de", "real email address"],
+    ["https://api.hubapi.com/x?mail=bob%40acme-consulting.de", "real email address"],
+    ["https://api.example.com/x#bob@acme-consulting.de", "real email address"],
+    ["https://{{ $env.HOST }}/x?to=bob@acme-consulting.de", "real email address"],
+    ["https://example.com/call?tel=%2B49%2089%201234567", "phone number"],
+    ["https://api.hubapi.com/x?account=DE89370400440532013000", "bank account"],
+    ["https://api.hubapi.com/find?street=Leopoldstra%C3%9Fe%2012", "street address"],
+    ["https://api.hubapi.com/find?q=Leopoldstra%C3%9Fe+12", "street address"],
+  ])("finds what a web address carries: %s", (url, why) => {
+    expect(refused({ url })).toContain(why);
+  });
+
+  it.each(["https://api.hubapi.com/crm/v3/objects/deals?limit=100&after=12345678", "https://api.example.com/2026-10-01/users/anna@example.com", "https://bob.example.com/x?bad=%E0%A4%"])("takes a clean address: %s", (url) => {
+    expect(refused({ url })).toBe("");
+  });
+
+  const enc = encodeURIComponent;
+  const hook = "https://hooks.slack.com/services/T00000000/B00000000/abcdefgh";
+  it.each([
+    ["a key in a fragment", "https://api.example.com/cb#access_" + "token=" + "abcdefgh".repeat(2), "a key in it"],
+    ["a standalone encoded webhook", enc(hook), "webhook address"],
+    ["an encoded webhook in a form body", `payload=1&url=${enc(hook)}`, "webhook address"],
+    ["an encoded webhook after a filled-in host", `https://{{ $json.host }}/x ${enc(hook)}`, "webhook address"],
+    ["an encoded address with a password", enc("https://anna:pw@api.example.com/x"), "user name or password"],
+    ["an encoded email of its own", enc("anna@firm.de"), "email address"],
+    ["an encoded webhook", `https://api.example.com/x?next=${enc(hook)}`, "webhook address"],
+    ["a doubly encoded webhook", `https://api.example.com/x?next=${enc(enc(hook))}`, "webhook address"],
+    ["a webhook nested unencoded", `https://api.example.com/x?next=${hook}`, "webhook address"],
+    ["a webhook nested twice", `https://api.example.com/x?a=${enc(`https://b.example.com/y?c=${enc(hook)}`)}`, "webhook address"],
+    ["a nested address with a password", `https://api.example.com/x?next=${enc("https://ann:pw@bob.example.com/")}`, "user name or password"],
+    ["an encoded authorization header", `https://api.example.com/x?h=${enc("Bearer abcdefgh12345678abcd")}`, "authorization header"],
+    ["a doubly encoded email", `https://api.example.com/x?to=${enc(enc("anna@firm.de"))}`, "email address"],
+  ])("finds %s in an address", (_, url, what) => {
+    expect(said(checkKit({ ...good, "flows/a.json": flow({ parameters: { url } }) }))).toContain(what);
+  });
+
   it("does not repeat what it found", () => {
     const secret = `ghp_${"z9".repeat(18)}`;
     expect(said(checkKit({ ...good, "guide.md": secret }))).not.toContain(secret);
@@ -97,7 +135,7 @@ describe("the kit check", () => {
 
   it("stays quick on the largest hostile files", { timeout: 30_000 }, () => {
     const start = Date.now();
-    for (const part of ["eyJ-", "eyJ", "Aa", "A-", "1 Aaaa ", "a.", "a@"]) {
+    for (const part of ["http://a/%C3%9F+", "eyJ-", "eyJ", "Aa", "A-", "1 Aaaa ", "a.", "a@"]) {
       const fill = (bytes: number) => part.repeat(Math.floor(bytes / part.length));
       checkKit({ ...good, "guide.md": fill(KIT_LIMITS.textBytes), "flows/a.json": flow({ notes: fill(KIT_LIMITS.flowBytes - 200) }) });
     }
