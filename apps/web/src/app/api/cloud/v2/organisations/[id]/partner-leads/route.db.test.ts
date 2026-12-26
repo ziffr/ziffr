@@ -1,9 +1,8 @@
 // The partner-leads route over HTTP: signed calls only, a date and a yes or no per lead (a name is refused), a list above 4 KB,
-// replaced as a whole.
+// an empty list. What is stored is checked in ee/partner-kits.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { signCloudCall } from "@ziffr/core/cloud-api";
-import { db } from "@ziffr/core/db";
 import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { PUT } from "./route";
 
@@ -20,7 +19,6 @@ const put = (org: string, body: string, key = KEY) => {
   const path = `/api/cloud/v2/organisations/${org}/partner-leads`;
   return PUT(new Request(`http://ziffr.test${path}`, { method: "PUT", headers: { "ziffr-cloud-signature": signCloudCall({ method: "PUT", path, body }, { ZIFFR_CLOUD_KEY: key }) }, body }), { params: Promise.resolve({ id: org }) });
 };
-const held = async (org: string) => (await db().from("organisation_partner_leads").select("leads").eq("organisation_id", org).maybeSingle().throwOnError()).data?.leads;
 
 describe("PUT /api/cloud/v2/organisations/{id}/partner-leads", () => {
   it("stores a long list, replaces it and takes it away", async () => {
@@ -28,10 +26,8 @@ describe("PUT /api/cloud/v2/organisations/{id}/partner-leads", () => {
     const org = await organisationIdOf(w.id);
     const leads = Array.from({ length: 300 }, () => ({ signedUpOn: "2027-01-02", paying: false }));
     expect(await (await put(org, JSON.stringify({ leads }))).json()).toEqual({ organisation: org, count: 300 });
-    await put(org, JSON.stringify({ leads: [{ signedUpOn: "2027-01-03", paying: true }] }));
-    expect(await held(org)).toEqual([{ signedUpOn: "2027-01-03", paying: true }]);
-    await put(org, '{"leads":[]}');
-    expect(await held(org)).toBeUndefined();
+    expect(await (await put(org, JSON.stringify({ leads: [{ signedUpOn: "2027-01-03", paying: true }] }))).json()).toEqual({ organisation: org, count: 1 });
+    expect(await (await put(org, '{"leads":[]}')).json()).toEqual({ organisation: org, count: 0 });
   });
 
   it("refuses a wrong key, a name, a bad date, too many and an unknown Organisation", async () => {
@@ -44,6 +40,5 @@ describe("PUT /api/cloud/v2/organisations/{id}/partner-leads", () => {
     expect((await put(org, " ".repeat(70_000))).status).toBe(413);
     const none = randomUUID();
     expect((await put(none, '{"leads":[]}')).status).toBe(404);
-    expect(await held(org)).toBeUndefined();
   });
 });
