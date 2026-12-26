@@ -6,7 +6,6 @@ import { scheduleMadeUpAnswer } from "./practice-responsive";
 import { isMadeUp } from "./made-up-person";
 import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { remindDueTasks } from "./scheduled-runs";
-import { format } from "date-fns";
 import { db } from "./db";
 import { reserveIds, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
@@ -29,6 +28,7 @@ import { workspaceToday } from "./workspace-clock";
 import { peopleFor, visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY, REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
+import { isoDay } from "./iso-day";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: PreferenceKind[] = ["question", "task", "reminder", "update"];
@@ -261,7 +261,7 @@ export async function askForMissingValues(actor: Actor): Promise<{ asked: number
     // `sent_at` is an instant, not a day of a period: "asked today" stays counted from the server's midnight.
     const [have, { count: asked }] = await Promise.all([
       hasValue(m.id, period),
-      db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).gte("sent_at", format(new Date(), "yyyy-MM-dd")),
+      db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).gte("sent_at", isoDay(new Date())),
     ]);
     if (have || asked) continue; // already there, or already asked today
     // Queued: the deliveries job sends them, so asking many people never waits on the mail server.

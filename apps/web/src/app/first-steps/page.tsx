@@ -6,7 +6,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
-import { newWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
+import { cleanPartnerCode } from "@ziffr/core/partner-code-shape";
+import { newWorkspacePlacement, type NewWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
+import { partnerCodeStillOpen } from "@ziffr/core/partner-code";
 import { noteTipsDefault } from "@ziffr/core/tips-default-since";
 import { newWorkspaceOffer, trialEnded, trialEndsAt } from "@ziffr/core/trials";
 import { trialWelcome } from "@ziffr/core/trial-welcome";
@@ -22,7 +24,15 @@ export const metadata: Metadata = { title: "First steps" };
 
 const AFTER_NUMBERS = ["value", "sender", "done"];
 
-export default async function FirstStepsPage({ searchParams }: { searchParams: Promise<{ another?: string; unsaved?: string; step?: string }> }) {
+/** The sign-up link's Partner Code, shown only where the new Workspace's Organisation can still carry it. */
+async function shownPartnerCode(personId: string, placement: NewWorkspacePlacement | null, raw: unknown): Promise<string | null> {
+  const code = cleanPartnerCode(raw);
+  if (!code || !placement) return null;
+  if (placement.kind === "new") return code;
+  return placement.kind === "one" && (await partnerCodeStillOpen({ personId }, placement.organisation.id)) ? code : null;
+}
+
+export default async function FirstStepsPage({ searchParams }: { searchParams: Promise<{ another?: string; unsaved?: string; step?: string; partner?: string }> }) {
   if (demoOnly() || showcaseOnly()) redirect("/login");
   if (await isDemo()) redirect("/");
   const user = await sessionUser();
@@ -47,16 +57,19 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   const who = workspace ? null : await signedIn();
   // Words only, about this person's own place (spec 0072); making the Workspace checks the rule again.
   const offer = workspace ? null : await newWorkspaceOffer(personId);
+  // Which Organisation the new Workspace joins (names and counts of the person's own Organisations only); makes no Workspace, the server checks a choice again.
+  const placement = workspace ? null : await newWorkspacePlacement(personId);
   const context: FirstStepsContext = {
     personId,
+    // The sign-up link's Partner Code, shown only where a new Organisation will carry it.
+    partnerCode: await shownPartnerCode(personId, placement, query.partner),
     workspace,
     clean,
     joinable: who ? await joinableWorkspaces(who) : [],
     offer,
     // The trial's facts under the list: the Installation's numbers, only where this or the new Workspace is a trial.
     trial: (workspace ? await trialEndsAt(workspace.id) : offer && !offer.refused && offer.words) ? await trialWelcome() : null,
-    // Which Organisation the new Workspace joins (names and counts of the person's own Organisations only); makes no Workspace, the server checks a choice again.
-    placement: workspace ? null : await newWorkspacePlacement(personId),
+    placement,
     hasWorkspace: workspace !== null || (await myRealWorkspaces(personId)).length > 0,
     importOffered: !workspace && importOffered(),
     // Their own Practice Workspace, to try Ziffr in first; its id is theirs and nothing of another person's is read.

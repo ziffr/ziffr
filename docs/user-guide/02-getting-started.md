@@ -24,6 +24,10 @@ Good to know:
 - On hosted Ziffr, the form says which [Organisation](25-workspace-settings.md#organisation) the Workspace joins. It asks **Which Organisation?** only if you can choose between two or more. If colleagues at your company's domain already have a Workspace you may join, you also see **Ask to join** (see [Asking to join](25-workspace-settings.md#asking-to-join)).
 - On hosted Ziffr you get one email, **Welcome to Ziffr**, shortly after you join: your next step, where to find help, links to your channels and email preferences and, for the Owner of a trial, its length, limits and end. A colleague who joins by invitation gets a shorter one. Guests get none.
 
+### A partner's sign-up link
+
+On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Set up your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is only added to a new Organisation, and it gives the partner no access to your Workspace or your numbers. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Set up your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
+
 ## First Steps
 
 First Steps is the guided start of a new Workspace: four steps on one screen, about two minutes, also on a phone. A finished step stays in the list, and one step is open at a time.

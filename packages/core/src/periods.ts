@@ -4,6 +4,7 @@
 import { addDays, addMonths, differenceInCalendarDays, differenceInCalendarISOWeeks, differenceInCalendarMonths, format, isValid, parseISO, startOfISOWeek } from "date-fns";
 import { writePeriod } from "@ziffr/figures";
 import type { Period, YearStart } from "./types";
+import { isoDay } from "./iso-day";
 
 export type { YearStart };
 
@@ -48,19 +49,18 @@ export function isLonger(a: Span, b: Span): boolean {
 // Months per span from a quarter up; a day, week or month is not counted in months.
 const MONTHS: Partial<Record<Span, number>> = { month: 1, quarter: 3, half: 6, year: 12 };
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 // A yyyy-mm-dd is read as a local calendar day, as date-fns does everywhere else in Ziffr.
 const toDate = (d: Date | string) => (typeof d === "string" ? parseISO(d) : d);
 
 /** The first day (yyyy-mm-dd) of the span a day falls in. */
 export function periodStart(date: Date | string, span: Span, yearStart: YearStart): string {
   const d = toDate(date);
-  if (span === "day") return iso(d);
-  if (span === "week") return iso(startOfISOWeek(d));
+  if (span === "day") return isoDay(d);
+  if (span === "week") return isoDay(startOfISOWeek(d));
   const len = MONTHS[span]!;
   // Months since the year started, so a quarter or half begins on a multiple of its length from the year start.
   const intoYear = (d.getMonth() - (yearStart - 1) + 12) % 12;
-  return iso(new Date(d.getFullYear(), d.getMonth() - (intoYear % len), 1));
+  return isoDay(new Date(d.getFullYear(), d.getMonth() - (intoYear % len), 1));
 }
 
 /** Whether a day (yyyy-mm-dd) is the first day of a span; false for anything that is not a day. */
@@ -75,14 +75,14 @@ export function isPeriodStart(start: unknown, span: Span, yearStart: YearStart):
  * `start` already says where its span begins. */
 export function shiftPeriod(start: string, span: Span, n: number): string {
   const d = parseISO(start);
-  if (span === "day") return iso(addDays(d, n));
-  if (span === "week") return iso(addDays(d, 7 * n));
-  return iso(addMonths(d, MONTHS[span]! * n));
+  if (span === "day") return isoDay(addDays(d, n));
+  if (span === "week") return isoDay(addDays(d, 7 * n));
+  return isoDay(addMonths(d, MONTHS[span]! * n));
 }
 
 /** The last day of the span starting on `start`. */
 export function periodEnd(start: string, span: Span): string {
-  return iso(addDays(parseISO(shiftPeriod(start, span, 1)), -1));
+  return isoDay(addDays(parseISO(shiftPeriod(start, span, 1)), -1));
 }
 
 const PLAIN = /^(\d{4})-(\d{2})-(\d{2})$/;

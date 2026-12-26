@@ -10,6 +10,7 @@ import { approvalQuestionForWeb } from "./approval-question";
 import { actionsAskedByMe, actionsTimeline, type AskedRow, type TimelineItem } from "./actions-overview";
 import { entryTitle, MAX_SCHEDULE_AHEAD, MAX_SCHEDULE_DAYS, OVERDUE_DAYS_BACK, schedule, type ScheduleEntry, type Schedule } from "./schedule";
 import { localTime, workspaceClock } from "./workspace-clock";
+import { isoDay } from "./iso-day";
 
 /** The three kinds of line the timeline can show, as the "Show" choice names them. */
 export type TimelineGroup = "needs" | "asked" | "activity";
@@ -79,7 +80,7 @@ export function quarterBounds(q: string): { from: string; to: string } {
   const month = (Number(n) - 1) * 3 + 1;
   const pad = (v: number) => String(v).padStart(2, "0");
   const from = `${y}-${pad(month)}-01`;
-  return { from, to: format(addDays(parseISO(`${month + 3 > 12 ? Number(y) + 1 : y}-${pad(month + 3 > 12 ? 1 : month + 3)}-01`), -1), "yyyy-MM-dd") };
+  return { from, to: isoDay(addDays(parseISO(`${month + 3 > 12 ? Number(y) + 1 : y}-${pad(month + 3 > 12 ? 1 : month + 3)}-01`), -1)) };
 }
 
 /** The quarter `by` quarters from `q` (negative for earlier ones). Pure. */
@@ -160,9 +161,9 @@ export function mergeRows(input: { needs: TimelineRow[]; asked: TimelineRow[]; a
 export function scheduleSpans(from: string, to: string): { from: string; to: string }[] {
   const out: { from: string; to: string }[] = [];
   for (let start = from; start <= to; ) {
-    const end = format(addDays(parseISO(start), MAX_SCHEDULE_DAYS), "yyyy-MM-dd");
+    const end = isoDay(addDays(parseISO(start), MAX_SCHEDULE_DAYS));
     out.push({ from: start, to: end < to ? end : to });
-    start = format(addDays(parseISO(end), 1), "yyyy-MM-dd");
+    start = isoDay(addDays(parseISO(end), 1));
   }
   return out;
 }
@@ -179,8 +180,8 @@ export async function scheduleTimeline(actor: Actor, opts: TimelineOptions = {},
   const from = current && !opts.earlier ? today : bounds.from;
   const show = new Set<TimelineGroup>(opts.show?.length ? opts.show : ["needs", "asked", "activity"]);
   // The core's Schedule reaches 90 days back and 366 ahead, at most 90 days apart per ask: a quarter is asked in pieces.
-  const lo = [from, format(addDays(parseISO(today), -OVERDUE_DAYS_BACK), "yyyy-MM-dd")].sort().at(-1)!;
-  const hi = [bounds.to, format(addDays(parseISO(today), MAX_SCHEDULE_AHEAD), "yyyy-MM-dd")].sort()[0];
+  const lo = [from, isoDay(addDays(parseISO(today), -OVERDUE_DAYS_BACK))].sort().at(-1)!;
+  const hi = [bounds.to, isoDay(addDays(parseISO(today), MAX_SCHEDULE_AHEAD))].sort()[0];
   const spans = lo <= hi ? scheduleSpans(lo, hi) : [];
   // Three independent reads, started together.
   const [[first, ...more], asked, timeline] = await Promise.all([

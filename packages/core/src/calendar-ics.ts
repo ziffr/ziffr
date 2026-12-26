@@ -1,9 +1,10 @@
 // A Calendar Link's file (spec 0027, ticket #243; GLOSSARY: Calendar Link, Schedule): a person's Schedule as an
 // iCalendar file (RFC 5545) of all-day events, each linking into Ziffr. Pure: the core gives it the entries, this only
 // writes them, with lines folded at 75 octets, text escaped and CRLF line ends, as every calendar app expects.
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { entryTitle, type ScheduleEntry, type ScheduleKind } from "./schedule";
 import { knownTimeZone } from "./workspace-clock";
+import { isoDay } from "./iso-day";
 
 /** What the file is made of: whose and which Workspace's Schedule, the entries that have a date, and how to link. */
 export type CalendarInput = {
@@ -55,7 +56,7 @@ const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}
 /** One all-day event. */
 function event(uid: string, date: string, summary: string, description: string, url: string, now: Date): string[] {
   return [
-    "BEGIN:VEVENT", `UID:${uid}`, `DTSTAMP:${stamp(now)}`, `DTSTART;VALUE=DATE:${day(date)}`, `DTEND;VALUE=DATE:${day(format(addDays(parseISO(date), 1), "yyyy-MM-dd"))}`,
+    "BEGIN:VEVENT", `UID:${uid}`, `DTSTAMP:${stamp(now)}`, `DTSTART;VALUE=DATE:${day(date)}`, `DTEND;VALUE=DATE:${day(isoDay(addDays(parseISO(date), 1)))}`,
     `SUMMARY:${escapeText(summary)}`, `DESCRIPTION:${escapeText(description)}`, `URL:${url}`, "TRANSP:TRANSPARENT", "END:VEVENT",
   ];
 }
