@@ -15,7 +15,7 @@ import { unwrap } from "@/lib/action-error";
 import { acceptOffer, addPartner, declineOffer, endConnection, previewOffer } from "./actions";
 import { useRun } from "./use-run";
 
-type Offer = { id: string; name: string; version: string; partner: string; offered: string };
+type Offer = { id: string; name: string; version: string; from: string; offered: string };
 
 /** The waiting Kit Offers. */
 export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewer: string; numberStyle: NumberStyle }) {
@@ -42,7 +42,7 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
           <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0 break-words text-sm">
               <p className="font-medium">{o.name} <span className="fig font-normal text-muted-foreground">{o.version}</span></p>
-              <p className="text-xs text-muted-foreground">From {o.partner}, {o.offered}</p>
+              <p className="text-xs text-muted-foreground">From {o.from}, {o.offered}</p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={() => run(() => declineOffer(o.id), "Declined")} aria-label={`Decline ${o.name}`}>Decline</Button>
@@ -52,7 +52,7 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
         ))}
       </ul>
       {update && (
-        <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.partner}.`} unsigned pending={pending} onClose={() => setUpdate(null)}
+        <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned pending={pending} onClose={() => setUpdate(null)}
           onUpdate={(confirmed) => run(() => acceptOffer(update.offer.id, confirmed), `${update.offer.name} updated`, () => { setUpdate(null); router.refresh(); })} />
       )}
     </>

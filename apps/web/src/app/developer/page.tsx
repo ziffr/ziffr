@@ -29,7 +29,7 @@ export default async function DeveloperPage() {
         </PageCard>
       )}
       <PageCard title="Offered to you">
-        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, partner: o.partner, offered: day(o.offeredAt) }))} viewer={actor.personId} numberStyle={numberStyle} />
+        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, from: o.viaKey ? `your Access Key “${o.partner}”` : o.partner, offered: day(o.offeredAt) }))} viewer={actor.personId} numberStyle={numberStyle} />
       </PageCard>
       <PageCard title="Your partners">
         <Partners partners={partners.map((p) => ({ id: p.id, name: p.partner, added: day(p.addedAt) }))} />

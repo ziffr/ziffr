@@ -264,6 +264,17 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 404, description: "No such Feed." }],
   },
   {
+    method: "post", path: "/kit-offers", scope: "kits:offer", body: S.OfferKit, ok: { status: 201, name: "KitOffer", schema: S.KitOffer },
+    summary: "Offer a Starter Kit",
+    description: "For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, at most 20 may wait, and at most 100 are taken in 24 hours per Workspace. The file is at most 1 MiB and passes the same checks as the kit check command of the `@ziffr/pack` package (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.",
+    errors: [{ status: 403, description: "The Workspace has no Kit Tools, the key's creator is no longer an Owner or Admin, the id starts with ziffr/, too many offers wait, or too many arrived in 24 hours." }, { status: 422, description: "The pack.json did not pass the checks." }],
+  },
+  {
+    method: "get", path: "/kit-offers", scope: "kits:offer", ok: { status: 200, name: "KitOfferList", schema: S.KitOfferList },
+    summary: "List the offers of this key", description: "The offers this key sent, newest first, at most 100: each with the kit's id, name, version and state (open, accepted, declined, withdrawn). Never the file, nor anything the Workspace holds.",
+    errors: [{ status: 403, description: "The Workspace has no Kit Tools, or the key's creator is no longer an Owner or Admin." }],
+  },
+  {
     method: "get", path: "/metrics/{slug}/unusual-value-check", scope: "metrics:read", ok: { status: 200, name: "UnusualValueCheck", schema: S.UnusualValueCheck },
     summary: "Describe a Metric's Unusual Value check",
     description: "What makes a value unusual in the Metric's Workflow: a change beyond a per cent on the period before, and whether a value outside the Target Range is too. With the Workflow's name, whether the key's creator owns it, and how many Metrics they see share it.",
