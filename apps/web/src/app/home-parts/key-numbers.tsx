@@ -1,5 +1,5 @@
 // Home's "Key numbers" (GLOSSARY: Home, Pinned Metric, Widget): up to six cards, each the same Widget a Dashboard draws, only
-// smaller, with nothing to edit; a pinned card has a ⋯ menu (Show as, Open, Unpin). The core's `keyNumbers` chose the View of each Metric and returned only what these
+// smaller, with nothing to edit; a pinned card has a ⋯ menu (Show as, Quick look, Open, Unpin). The core's `keyNumbers` chose the View of each Metric and returned only what these
 // cards draw; nothing here decides who may see what, and nothing here asks the server again. One card across on a phone, where
 // two would be too narrow to read a chart, two on a tablet, three on a wide screen. Each card is marked `data-compact`: the
 // Widgets then say less (one short line, no footnotes) and bars and the usual range show the latest value large.

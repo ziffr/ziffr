@@ -13,6 +13,7 @@ import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { isActionError } from "@/lib/action-error";
 import { actionsPanel, useOpenPanel, writePanel } from "@/lib/panel-param";
 import { Button } from "@/components/ui/button";
+import { LoadFailure } from "@/components/load-failure";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 const PREFIX = actionsPanel([]);
@@ -21,16 +22,19 @@ const MOST_SLUGS = 12;
 /** Whether the address is a View Link page (/v/<token>), where nobody is signed in. */
 export const isViewLinkPath = (path: string | null) => path === "/v" || (path ?? "").startsWith("/v/");
 
-type Load = { state: "loading" } | { state: "refused"; words: string } | { state: "failed" } | { state: "ready"; rows: MetricActionRow[] };
+type Load = { state: "loading" } | { state: "refused"; words: string } | { state: "failed"; error: unknown } | { state: "ready"; rows: MetricActionRow[] };
 
 function Panel({ slugs }: { slugs: string[] }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const key = slugs.join(",");
+  // Counts the presses of "Try again", each of which reads once more.
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    metricActions(key.split(",")).then((r) => live && setLoad(isActionError(r) ? { state: "refused", words: r.error } : { state: "ready", rows: r })).catch(() => live && setLoad({ state: "failed" }));
+    metricActions(key.split(",")).then((r) => live && setLoad(isActionError(r) ? { state: "refused", words: r.error } : { state: "ready", rows: r })).catch((error: unknown) => live && setLoad({ state: "failed", error }));
     return () => { live = false; };
-  }, [key]);
+  }, [key, tries]);
+  const retry = () => { setLoad({ state: "loading" }); setTries((n) => n + 1); };
   const several = slugs.length > 1;
   const named = load.state === "ready" ? [...new Set(load.rows.map((a) => a.metric.name))].join(", ") : "";
   return (
@@ -42,7 +46,7 @@ function Panel({ slugs }: { slugs: string[] }) {
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
         {load.state === "loading" && <p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>}
         {load.state === "refused" && <p className="text-sm">{load.words}</p>}
-        {load.state === "failed" && <p className="text-sm">The list did not load. Close it and try again.</p>}
+        {load.state === "failed" && <LoadFailure error={load.error} words="The list did not load." onRetry={retry} />}
         {load.state === "ready" && load.rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing is open for you to see.</p>}
         {load.state === "ready" && load.rows.length > 0 && (
           <ul className="divide-y divide-border">
