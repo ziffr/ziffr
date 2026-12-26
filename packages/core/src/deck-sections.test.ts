@@ -85,7 +85,7 @@ describe("a Section slide for somebody who sees less", () => {
   });
 
   it("keeps none of the words typed about the whole Section, nor its answers", () => {
-    const typed = { ...sectionSlide("sl_1", { name: "Money", line: { show: "words", words: "Payroll is a worry" }, cards: [number(1, 0), number(2, 3)] }), answers: [{ question: "Why?", text: "Payroll grew", writtenOn: null }] };
+    const typed = { ...sectionSlide("sl_1", { name: "Money", line: { show: "words", words: "Payroll is a worry" }, cards: [number(1, 0), number(2, 3)] }), kicker: "Payroll", says: "Payroll eats the margin", answers: [{ question: "Why?", text: "Payroll grew", writtenOn: null }] };
     const cut = sectionFor(typed, (m) => m === 1)!;
     expect(cut.options).toMatchObject({ line: { show: "problems" } });
     expect(JSON.stringify(cut)).not.toMatch(/Payroll|words/);

@@ -53,7 +53,6 @@ export function sectionFor<T extends AnySlide>(slide: T, sees: (id: number) => b
   const own = line && withoutTypedWords({ ...line, ...(line.metrics ? { metrics: line.metrics.filter((id) => metrics.includes(id)) } : {}) });
   const options: SectionSlideOptions = { ...rest, cards: left, ...(own ? { line: own } : {}) };
   const cut: T & { says?: string } = { ...slide, metrics, options };
-  delete cut.says;
   return cutSlide(cut as unknown as T);
 }
 
@@ -65,8 +64,13 @@ export function withoutTypedWords(line: SectionSlideLine): SectionSlideLine {
   return rest;
 }
 
-/** A slide of a Section somebody gets only in part, without what was typed about all of it: its headline and answers. */
-export const cutSlide = <T extends AnySlide>(slide: T): T => ({ ...slide, headline: null, answers: [] });
+/** A slide of a Section somebody gets only in part, without what was typed about all of it: its headline, the small line above it, what it says and its answers. */
+export const cutSlide = <T extends AnySlide>(slide: T): T => {
+  const cut: Record<string, unknown> = { ...(slide as object), headline: null, answers: [] };
+  delete cut.kicker;
+  delete cut.says;
+  return cut as unknown as T;
+};
 
 /** The slides somebody may have: each one whole, a Section cut to the cards they see, or not at all. The Summary of Sections names what is left, so it goes with fewer than two
  * (`drawn` as for withoutLoneSummary). */
