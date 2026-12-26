@@ -16,7 +16,7 @@ import { feedIdsAmong } from "./feed-people";
 import { yearStartOf } from "./fiscal-year";
 import { isPeriodStart, periodEnd, periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { addWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
-import { allRows, getOrdinaryMetrics, mustRead } from "./workspace-data";
+import { allRows, getOrdinaryMetrics, memberRows, mustRead } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { tokenValid, usableToken } from "./tokens";
 import { fillInOffer } from "./fill-in-offer";
@@ -190,16 +190,20 @@ export type AskedValue = { t: TokenFact; m: Metric; cfg: WorkflowConfig | undefi
 /** Of the Tokens given, the values still due in the window, for those `wanted` says is asked on the Due Date (the
  * Submitter, or their Stand-in while they are Away). Shared by one person's Schedule and the Metrics list's chip for
  * others; it checks no Actor, so each caller fixes whose Tokens it passes in. */
-async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Metric>, ctx: Ctx, wanted: (askedPerson: string, t: TokenFact, metricId: number, start: string) => boolean): Promise<AskedValue[]> {
-  // A Feed is a program: its Metrics' values are never anyone's duty (spec 0012).
-  const feeds = await feedIdsAmong(all.map((t) => t.submitter_id));
+async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Metric>, ctx: Ctx, wanted: (askedPerson: string, t: TokenFact, metricId: number, start: string) => boolean, members?: (t: TokenFact) => boolean): Promise<AskedValue[]> {
+  // A Feed is a program: its Metrics' values are never anyone's duty (spec 0012). `members` comes from a caller whose
+  // Submitters are all members of the Workspace, which a Feed never is: nothing to look up then.
+  const feeds = members ? new Set<string>() : await feedIdsAmong(all.map((t) => t.submitter_id));
   const tokens = all.filter((t) => !feeds.has(t.submitter_id) && metrics.has(t.metric_id) && !metrics.get(t.metric_id)!.formula);
   if (!tokens.length) return [];
   const ids = [...new Set(tokens.map((t) => t.metric_id))];
   // Which periods are due is known without reading any value; the values are asked for only afterwards, and only for those
   // periods (not for everything back to a year before the window).
+  const standingIn = [...new Set(tokens.filter((t) => t.stand_in_id && (!members || members(t))).map((t) => t.submitter_id))];
   const [{ data: awayRows }, requested] = await Promise.all([
-    db().from("away").select("user_id, starts, ends").in("user_id", [...new Set(tokens.map((t) => t.submitter_id))]),
+    // Days away matter only where they can change the answer: a Token with a Stand-in and, for a caller that tells by
+  // person alone (`members` says where), one whose Stand-in counts differently from the Submitter.
+    standingIn.length ? db().from("away").select("user_id, starts, ends").in("user_id", standingIn) : { data: [] },
     openRequests(ws, ids, plusDays(ctx.lo, -420), ctx.today),
   ]);
   const away = new Map((awayRows ?? []).map((a) => [a.user_id as string, { starts: String(a.starts), ends: String(a.ends) }]));
@@ -349,13 +353,13 @@ export async function askedOnMetrics(ws: string, metrics: Map<number, Metric>, d
   const base = loaded ?? (await loadContext(ws, now));
   if (!metrics.size) return { asked: [], today: base.today };
   const ctx: Ctx = { ...base, lo: plusDays(base.today, -OVERDUE_DAYS_BACK), hi: plusDays(base.today, daysAhead - 1) };
-  const ids = [...metrics.keys()];
-  const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
-  const tokens = (await Promise.all(idChunks.map((chunk) => allRows<TokenFact>((from, to) => db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, created_at").eq("workspace_id", ws).in("metric_id", chunk).is("stands_in_for", null).order("id").range(from, to))))).flat();
-  // Paged: past about 1000 members an unpaged read would drop people, and their values would be missing from the chip.
-  const members = await allRows<{ user_id: string }>((from, to) => db().from("memberships").select("user_id").eq("workspace_id", ws).order("user_id").range(from, to));
+  // The Workspace's Tokens, kept for the render like its members.
+  const tokens = (await tokenFacts(ws)).filter((t) => !t.stands_in_for && metrics.has(t.metric_id));
+  // Every member, read in pages and kept for the render: a page that draws Sections has asked for them already.
+  const members = await memberRows(ws);
   const current = new Set(members.map((r) => r.user_id));
-  const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, (who) => wanted(who) && current.has(who));
+  const counts = (who: string) => wanted(who) && current.has(who);
+  const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, counts, (t) => counts(t.submitter_id) !== counts(t.stand_in_id!));
   return { asked, today: ctx.today };
 }
 
