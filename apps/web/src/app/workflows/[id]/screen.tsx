@@ -54,7 +54,7 @@ const STATE_LABEL: Record<PeriodState["state"], string> = { asked: "Asked, waiti
 type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null };
 
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
-type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean };
+type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean; runsHidden?: true };
 
 export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
@@ -525,7 +525,7 @@ function AskingPanel({ schedule, run, saved, canRun, pending, onRun }: { schedul
         <p className={run.state === "failed" ? "text-destructive" : "text-muted-foreground"}>
           Last run {run.day === schedule.today ? "today" : `on ${formatDate(run.day)}`}{run.trigger === "manual" ? ", started by hand" : ""}: {run.state === "failed" ? "it failed" : run.state === "running" ? "still running" : `${run.counts.prompts} asked, ${run.counts.reminders} reminded, ${run.counts.escalations} escalated`}.
         </p>
-      ) : (
+      ) : schedule.runsHidden ? null : (
         <p className="text-muted-foreground">No run yet. A schedule you save after its hour has passed starts on its next day.</p>
       )}
       {canRun && <Button variant="outline" className="w-full" disabled={pending} onClick={onRun}><Play aria-hidden /> Run this workflow now</Button>}
@@ -544,10 +544,10 @@ function RunPanel({ schedule, canRun, pending, onRun }: { schedule: Schedule; ca
         <p className={last.state === "failed" ? "text-destructive" : "text-muted-foreground"}>
           Last run {last.day === schedule.today ? "today" : `on ${formatDate(last.day)}`}{last.trigger === "manual" ? ", started by hand" : ""}: {last.state === "failed" ? "it failed" : last.state === "running" ? "still running" : `${last.counts.prompts} asked, ${last.counts.reminders} reminded, ${last.counts.escalations} escalated`}.
         </p>
-      ) : (
+      ) : schedule.runsHidden ? null : (
         <p className="text-muted-foreground">No run yet.</p>
       )}
-      {!schedule.scheduled && <p className="text-muted-foreground">Nothing has run by the clock here yet. Whoever runs Ziffr for this workspace still has to turn on the hourly schedule; until then, run today’s steps by hand.</p>}
+      {!schedule.scheduled && !schedule.runsHidden && <p className="text-muted-foreground">Nothing has run by the clock here yet. Whoever runs Ziffr for this workspace still has to turn on the hourly schedule; until then, run today’s steps by hand.</p>}
       {canRun && (
         <Button variant="outline" className="w-full" disabled={pending || schedule.todayRan} onClick={onRun}><Play aria-hidden /> {schedule.todayRan ? "Today's steps ran" : "Run today's steps now"}</Button>
       )}
