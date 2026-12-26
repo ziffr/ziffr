@@ -64,8 +64,8 @@ describe("the Hierarchy lookups of Ask Ziffr", () => {
     expect(list.out).not.toContain("Nordics");
     expect((await call(lead, "get_hierarchy_item", { item_id: items.get("Group"), period: MARCH })).out).toContain("not found");
     const own = await call(lead, "get_hierarchy_item", { item_id: items.get("DACH"), period: MARCH });
-    // The random ids in the answer can hold "222" by chance, so they are taken out before looking for figures.
-    const said = own.out.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "");
+    // The random ids and slug endings in the answer can hold "222" by chance, so they are taken out before looking for figures.
+    const said = own.out.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|-[0-9a-f]{8}\b/g, "");
     expect(said).toContain("111");
     expect(said).not.toContain("222");
     expect(said).not.toContain("333");
