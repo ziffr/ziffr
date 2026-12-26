@@ -856,6 +856,10 @@ _Avoid_: Instance, deployment, server, tenant
 A person who runs an Installation as a whole: they open its Installation Settings and add or remove other Installation Admins, never the last one. It is not a Workspace Role: an Owner of every Workspace is not one, and being one shows nothing a Workspace holds (no Metric name, value, note, comment, dashboard or Contact) and gives no way to sign in as someone else. They do see its Users and, of each Workspace, its name, Owners, kind, limit and counts. The first one claims the Installation with a one-time setup code that Ziffr writes to its server log while it has none; the server's settings can also name them by address.
 _Avoid_: Superadmin, root, system administrator
 
+**Console Sign-in**:
+Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: an Owner or Admin of a Workspace whose session passed a Second Factor gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
+_Avoid_: single sign-on, SSO, impersonation
+
 **Installation Settings**:
 What an Installation talks to, such as its mail server, set by an Installation Admin on a page of its own instead of in the server's environment. A value set in the environment wins and is shown as set on the server; secret values are sealed and never shown again. The same menu item opens the Installation's panel, whose other pages are Users, Workspaces and Health. Settings of a Workspace are not Installation Settings.
 _Avoid_: Admin settings, system settings, global config

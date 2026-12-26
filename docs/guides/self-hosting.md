@@ -130,6 +130,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_AUTH_PROVIDERS` | Sign-in providers besides the email link, if any |
 | `ZIFFR_INSTALLATION_ADMINS` | Email addresses of the people who run this Installation, separated by commas, optional: they are Installation Admins without the setup code ([Installation settings](#installation-settings)) |
 | `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional ([how](#an-address-of-its-own-for-the-installation-settings)) |
+| `ZIFFR_CONSOLE_URL`, `ZIFFR_CONSOLE_SECRET` | Only with a management console of your own on the same server: the address it takes a sign-in back at (`https://`) and a secret it shares with Ziffr (32 characters or more). With both set, an Owner or Admin of a Workspace with a second factor can sign in to the console with their Ziffr account ([how](#signing-in-to-a-console-on-the-same-server)); unset, this is off |
 | `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. Docker turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project, switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under **Authentication > Hooks**, or both rules hold only on Ziffr's own pages |
 | `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, so set it so that a client that guesses codes is also stopped by its address. Lets the Webhook inbound gate count failed requests per address and remember real senders: without it, a flood of failed requests past 600 a minute locks out the real sender until it stops. A public demo that visitors may change needs it |
 | `ZIFFR_ALLOW_PRIVATE_MAIL_HOST` | `1` lets the Installation settings page save a mail server inside this server's network (`localhost`, `10.x`, a Docker service such as `mail`); off by default, so the page cannot reach into your network |
@@ -167,6 +168,10 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_TIPS` | `true` offers Tips by email to people who say yes |
 | `ZIFFR_WELCOME_MAIL` | `true` sends one welcome email to each new person, and reminder emails to finish setting up after 2 and 7 days; it links Ziffr's own guide and YouTube channel |
 | `ZIFFR_TRIAL_SUMMARY` | Hosted only: `true` emails the Installation Admins a daily summary of new trials |
+
+#### Signing in to a console on the same server
+
+The console sends the browser to `/console-signin?state=...&code_challenge=...` (PKCE S256). Ziffr sends it back to `ZIFFR_CONSOLE_URL` with `code` and the same `state`. The console then posts `code` and `code_verifier` as a form to `/console-signin/token`, with `Authorization: Bearer <ZIFFR_CONSOLE_SECRET>`, and gets the person's address. A code works once, for one minute. Ziffr never takes the address to return to from the browser. Keep a sign-in of the console's own for when Ziffr is down.
 
 ### 4. Build and run
 
