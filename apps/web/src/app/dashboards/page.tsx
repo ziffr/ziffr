@@ -16,6 +16,7 @@ import type { DashboardAccess } from "@/lib/access";
 import { dashboardTemplateChoices } from "@ziffr/core/dashboard-templates";
 import { NewDashboardButton } from "@/components/new-dashboard-dialog";
 import { DashboardThumbnail } from "@/components/dashboard-thumbnail";
+import { KindIcon } from "@/app/content/kind";
 import { dashboardLayouts } from "@ziffr/core/dashboard-layouts";
 
 export default async function DashboardsPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
@@ -41,7 +42,10 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
         <Link href={`/dashboards/${d.id}`} className="stock group flex h-full flex-col gap-3 rounded-[var(--radius-card)] p-3 no-underline transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
           <DashboardThumbnail blocks={layout?.blocks ?? []} />
           <div className="min-w-0 flex-1 px-1 pr-11 pb-1">
-            <div className="flex flex-wrap items-center gap-x-2 font-medium">{d.name}{d.id === home?.id && <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground"><Home aria-hidden className="size-3.5" /> Main dashboard</span>}</div>
+            <div className="flex items-start gap-2 font-medium">
+              <KindIcon kind="dashboard" coloured />
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">{d.name}{d.id === home?.id && <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground"><Home aria-hidden className="size-3.5" /> Main dashboard</span>}</div>
+            </div>
             {d.intro.trim() && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{d.intro.trim()}</p>}
             <div className="mt-1 text-xs text-muted-foreground">{who} · {count === 1 ? "1 widget" : `${count} widgets`}</div>
           </div>

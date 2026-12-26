@@ -1,5 +1,5 @@
 // Content (GLOSSARY: Content, Dashboard, Deck, Deck Template, Finding, Snapshot, View Link). One row of the Content page:
-// the thing with its sketch, and under it its parts, the first ones shown and the rest folded away. Draws only what
+// the thing with the icon and label of its kind, and under it its parts, the first ones shown and the rest folded away. Draws only what
 // `listContent` sent, which holds nothing the viewer may not see.
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import type { ContentItem, ContentKind, ContentRow } from "@ziffr/core/content-list";
 import { LinkPressed } from "@/components/link-pressed";
 import { ContentTick } from "./bulk-bar";
-import { ContentThumb } from "./thumb";
+import { KindIcon, KindLabel } from "./kind";
 import { KIND_LABELS, KIND_ONE } from "./params";
 
 /** How many parts show before the rest are folded. */
@@ -40,15 +40,17 @@ const ticks = (i: ContentItem): i is ContentItem & { kind: "view_link" | "dashbo
   i.kind === "dashboard" || i.kind === "deck" || i.kind === "deck_template" || (i.kind === "view_link" && !i.link?.revoked);
 
 /** The line's words, as a link where there is a page to open. */
-function Line({ item, owner, part, children }: { item: ContentItem; owner: string; part?: boolean; children?: React.ReactNode }) {
+function Line({ item, owner, part }: { item: ContentItem; owner: string; part?: boolean }) {
   const path = pathOf(item);
-  const meta = [KIND_ONE[item.kind], owner, ...aboutOf(item)].filter(Boolean).join(" · ");
+  const meta = [owner, ...aboutOf(item)].filter(Boolean).join(" · ");
   const inside = (
     <>
-      {children}
+      <KindIcon kind={item.kind} />
       <span className="min-w-0 flex-1">
         <span className={part ? "block text-sm [overflow-wrap:anywhere]" : "block font-medium [overflow-wrap:anywhere]"}>{item.name || "Untitled"}</span>
-        <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{meta}</span>
+        <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <KindLabel kind={item.kind} />{meta && ` · ${meta}`}
+        </span>
       </span>
     </>
   );
@@ -84,15 +86,13 @@ export function ContentRowView({ row, wide, searching, ownerName }: { row: Conte
       <Line item={p} owner={wide && p.ownerId !== row.ownerId ? ownerName(p.ownerId) : ""} part />
     </li>
   );
-  // The parts start under the row's words: past the checkbox (when there is one) and part of the sketch.
+  // The parts start past the checkbox (when there is one) and the row's icon.
   const indent = "ml-4 border-l border-[var(--border)] pl-2 sm:ml-10";
   return (
     <li className="border-b border-[var(--border)] py-1">
       <div className="flex items-center">
         {tick(row, row.matched)}
-        <Line item={row} owner={wide ? ownerName(row.ownerId) : ""}>
-          <span className="w-16 shrink-0 sm:w-24"><ContentThumb row={row} /></span>
-        </Line>
+        <Line item={row} owner={wide ? ownerName(row.ownerId) : ""} />
       </div>
       {open.length > 0 && <ul aria-label={`Parts of ${row.name || KIND_ONE[row.kind]}`} className={indent}>{open.map(part)}</ul>}
       {folded.length > 0 && (

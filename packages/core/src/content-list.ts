@@ -6,14 +6,16 @@
 // only among the items the actor may already see, so it says nothing of a parent or part they may not see.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
-import { getBoardShares } from "./access";
+import { getBoardShares, visibleMetricIds } from "./access";
 import { objectRoles } from "./visibility";
 import { openRows } from "./sealed-columns";
+import { writtenName } from "./placeholders";
+import { widgetMetricIds } from "./widget-metrics";
+import { getMetrics } from "./workspace-data";
+import type { WidgetSettings } from "./types";
 import { TEMPLATES } from "./widget-templates";
 import { ServerFault } from "./server-fault";
 import { MADE_DECKS_ON } from "./made-decks-on";
-import { allRows } from "./workspace-data";
-import { thumbnailBlocks, type ThumbBlock, type ThumbWidget } from "./dashboard-thumbnail-geometry";
 
 /** The kinds of thing the list holds, in the order of the spec. Anything else from a browser is refused. */
 export const CONTENT_KINDS = ["dashboard", "deck", "view_link", "snapshot", "deck_template", "finding"] as const;
@@ -39,7 +41,7 @@ export type ContentFilters = { ownerId?: string; shared?: "private" | "shared"; 
 /** The request: kinds (all when empty), search in names, filters and the page (from 1). */
 export type ContentRequest = { kinds?: readonly string[]; query?: string; filters?: ContentFilters; page?: number; pageSize?: number };
 
-/** One item the actor may see. `name` is the dashboard, deck, template or Finding's name, or a View Link's label, or a Snapshot's label. */
+/** One item the actor may see. `name` is the dashboard, deck or template's name, a Finding's title or first written words, or a View Link's label, or a Snapshot's label. */
 export type ContentItem = {
   kind: ContentKind; id: number; name: string; ownerId: string; changedAt: string;
   /** Other people who see it, by Shares and Groups: 0 means only the owner. A View Link or Snapshot says nothing of its own. */
@@ -60,8 +62,6 @@ export type ContentRow = ContentItem & {
   partsTotal: number;
   /** False when the row is there only for a part: it did not match the search, filters or kinds itself. */
   matched: boolean;
-  /** A dashboard's wireframe: places and kinds of widgets only, never a title, a value or a Metric. */
-  blocks?: ThumbBlock[];
 };
 /** Items of one owner that the actor may not see: a number only, never a name, id or title. */
 export type PrivateCount = { ownerId: string; count: number };
@@ -174,17 +174,29 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     }
   }
 
-  // Findings: the widgets of dashboards drawn as editorial graphics; their titles are sealed, opened only for the ones seen.
+  // Findings: the widgets of dashboards drawn as editorial graphics; their words are sealed, opened only for the ones seen.
+  // A Finding is named by its title, else by its first written words as the dashboard shows them (never filled in: see `writtenName`).
+  // Its card hides those words from who does not see every Metric it draws (widget-body.tsx), so they get the title only, also in
+  // the search. An Offered Metric is not among the Workspace's visible ones here, so such a Finding keeps to its title too.
   if (STORY_VIEWS.length) {
-    const findRes = await db().from("widgets").select("id, dashboard_id, title, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
-    const rows = rowsOf<{ id: number; dashboard_id: number; title: string | null; created_at: string; workspace_id: string }>(findRes as never);
+    const findRes = await db().from("widgets").select("id, dashboard_id, template, title, settings, metric_ids, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
+    const rows = rowsOf<{ id: number; dashboard_id: number; template: string; title: string | null; settings: WidgetSettings | null; metric_ids: number[]; created_at: string; workspace_id: string }>(findRes as never);
     const shown = await openRows("widgets", ws, rows.filter((w) => dashSeen(w.dashboard_id)));
-    const titles = new Map((shown as unknown as { id: number; title: string | null }[]).map((w) => [w.id, w.title ?? ""]));
+    const drawn = new Map(shown.map((w) => [w.id, widgetMetricIds(w.metric_ids, w.settings ?? undefined)]));
+    // Read only when some Finding draws a Metric.
+    const sees = [...drawn.values()].some((ids) => ids.length) ? await visibleMetricIds(ws, me, await getMetrics(ws)) : new Set<number>();
+    const names = new Map(shown.map((w) => {
+      if (!drawn.get(w.id)!.every((id) => sees.has(id))) return [w.id, w.title ?? ""];
+      const s = w.settings ?? {};
+      // Only a composed Finding draws a kicker and a footnote.
+      const words = w.template === "story" ? [s.headline, s.kicker, s.subline, s.footnote, s.source] : [s.headline, s.subline, s.source];
+      return [w.id, writtenName([w.title, ...words])];
+    }));
     for (const w of rows) {
       const dash = dashById.get(w.dashboard_id);
       if (!dash) continue;
       const seen = dashSeen(w.dashboard_id);
-      raw.push({ kind: "finding", id: w.id, name: seen ? titles.get(w.id) ?? "" : "", ownerId: dash.owner_id, changedAt: w.created_at, parent: { type: "dashboard", id: w.dashboard_id }, seen });
+      raw.push({ kind: "finding", id: w.id, name: seen ? names.get(w.id) ?? "" : "", ownerId: dash.owner_id, changedAt: w.created_at, parent: { type: "dashboard", id: w.dashboard_id }, seen });
     }
   }
 
@@ -259,12 +271,6 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
   const from = (req.page - 1) * req.pageSize;
   const items = rows.slice(from, from + req.pageSize);
 
-  // The wireframes of this page's dashboards, all of them ones the actor sees: places and templates only, in one read.
-  const drawn = items.filter((i) => i.kind === "dashboard").map((i) => i.id);
-  if (drawn.length) {
-    const widgets = await allRows<ThumbWidget & { dashboard_id: number }>((a, b) => db().from("widgets").select("dashboard_id, template, x, y, w, h").eq("workspace_id", ws).in("dashboard_id", drawn).order("id").range(a, b));
-    for (const i of items) if (i.kind === "dashboard") i.blocks = thumbnailBlocks(widgets.filter((w) => w.dashboard_id === i.id));
-  }
   // The counts of hidden things follow the kinds asked for but not the search or filters, so a row never says less than the whole of what is hidden.
   const privateCounts = [...privateByOwner.entries()].map(([ownerId, count]) => ({ ownerId, count })).sort((a, b) => b.count - a.count || a.ownerId.localeCompare(b.ownerId));
   return { items, counts, privateCounts, total: rows.length, page: req.page, pageSize: req.pageSize, truncated };

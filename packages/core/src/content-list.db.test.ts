@@ -1,4 +1,5 @@
 // The Content list (spec 0084 C1) against the real database: each kind, who sees what, count rows, paging, bad input.
+import { randomUUID } from "node:crypto";
 import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -198,6 +199,36 @@ describe("listContent: what a non-owner never learns", () => {
     expect(JSON.stringify(page)).not.toMatch(/Draft on|Shown on hidden|Secret Finding/);
   });
 
+  it("names an untitled Finding by its first written words, never filled in, and only for who sees its dashboard", async () => {
+    const t = await team();
+    const finding = (owner: string, dashboard_id: number, template: string, settings: object) => db().from("widgets").insert({ workspace_id: t.w.id, owner_id: owner, dashboard_id, template, metric_ids: [], settings });
+    await finding(t.sara, t.dSara, "story", { kicker: "Revenue bridge" });
+    await finding(t.sara, t.dSara, "story", { headline: "{metric} {change yoy} on last year", subline: "Change against the year before" });
+    await finding(t.sara, t.dSara, "story", {});
+    await finding(t.ben, t.dBen, "story", { headline: "Secret words of Ben" });
+    const page = await listContent(t.a(t.sara, "owner"), { kinds: ["finding"] });
+    expect(flat(page).map((i) => i.name).sort()).toEqual(["", "Change against the year before", "Revenue bridge"]);
+    expect(JSON.stringify(page)).not.toContain("Secret words");
+    expect(names(await listContent(t.a(t.sara, "owner"), { kinds: ["finding"], query: "bridge" }))).toEqual(["Revenue bridge"]);
+    expect((await listContent(t.a(t.sara, "owner"), { kinds: ["finding"], query: "secret words" })).items).toEqual([]);
+  });
+
+  it("keeps a Finding's words from a viewer of its dashboard who does not see its Hierarchy cell", async () => {
+    const t = await team(); const ben = t.a(t.ben, "member");
+    const cell = await t.w.metric(t.ben, { name: "Turnover cell north" });
+    const [hierarchy, item, number] = [randomUUID(), randomUUID(), randomUUID()];
+    await db().from("hierarchies").insert({ id: hierarchy, workspace_id: t.w.id, name: "Sales" }).throwOnError();
+    await db().from("hierarchy_items").insert({ id: item, workspace_id: t.w.id, hierarchy_id: hierarchy, name: "North" }).throwOnError();
+    await db().from("hierarchy_numbers").insert({ id: number, workspace_id: t.w.id, hierarchy_id: hierarchy, name: "Turnover", rule: "own", period: "month", aggregation: "sum", format: "number", polarity: "higher" }).throwOnError();
+    await db().from("metrics").update({ hierarchy_cell: true, hierarchy_item_id: item, hierarchy_number_id: number }).eq("id", cell.id).throwOnError();
+    await share(ben, "dashboard", t.dBen, t.sara, "viewer");
+    await db().from("widgets").insert({ workspace_id: t.w.id, owner_id: t.ben, dashboard_id: t.dBen, template: "story", metric_ids: [cell.id], settings: { headline: "North is behind" } });
+    const page = await listContent(t.a(t.sara, "owner"), { kinds: ["finding"] });
+    expect(flat(page).map((i) => i.name)).toEqual([""]);
+    expect((await listContent(t.a(t.sara, "owner"), { kinds: ["finding"], query: "behind" })).items).toEqual([]);
+    expect(names(await listContent(ben, { kinds: ["finding"] }))).toEqual(["North is behind"]);
+  });
+
   it("the owner filter and the search change neither the counts nor the total of hidden things", async () => {
     const t = await team();
     const all = await listContent(t.a(t.sara, "owner"), { kinds: ["dashboard", "deck"] });
@@ -220,7 +251,6 @@ describe("listContent: rows and their parts", () => {
     const page = await listContent(o, {});
     expect(page.items.map((i) => i.name)).toEqual(["Sara board"]);
     expect(page.items[0].parts.map((p) => p.kind).sort()).toEqual(["snapshot", "view_link"]);
-    expect(page.items[0].blocks).toEqual([]);
     expect(page.counts).toEqual({ all: 1, dashboard: 1, deck: 0, deck_template: 0 });
     const found = await listContent(o, { kinds: ["dashboard"], query: "january" });
     expect(found.items[0]).toMatchObject({ name: "Sara board", matched: false, partsTotal: 1 });
