@@ -26,6 +26,7 @@ describe("a Widget Template file", () => {
   it.each([
     ["a Slot it lacks", { ...widget, widget: { ...widget.widget, slots: [1] } }],
     ["no Slot at all", { ...widget, widget: { ...widget.widget, slots: [] } }],
+    ["a Section", { ...widget, widget: { ...widget.widget, view: "section" } }],
     ["a Free Layout", { ...widget, widget: { ...widget.widget, view: "canvas" } }],
     ["a place on a grid", { ...widget, widget: { ...widget.widget, x: 0, y: 0 } }],
     ["a design view without a design", { ...widget, widget: { ...widget.widget, view: "design" } }],

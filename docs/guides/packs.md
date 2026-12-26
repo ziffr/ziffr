@@ -520,7 +520,7 @@ Every slide has a `type` and may have a `headline` of up to 140 characters, whic
 | `review` | Up to 7 questions with typed answers in two columns, the last in a band under them. | 0 to 12 (may be left out) | `left`, `right`, `next`, `figures` | |
 | `definitions` | Each Metric and how it is calculated. | 1 to 12 | none | |
 
-Ziffr's last slide, `about`, is not listed in a template.
+Ziffr's last slide, `about`, is not listed in a template. Nor are `section` and `section-summary`: Ziffr makes them from the Sections of a Dashboard, whose cards stand on that Dashboard's grid, which Slots cannot describe.
 
 - `periods` is how many periods are shown, 2 to 53. Left out, Ziffr picks.
 - `target` (`true` or `false`) draws the target.
@@ -651,6 +651,39 @@ Mind the Plan. **Choose parts yourself** shows the person how many Metrics a ful
 Texts that address an AI assistant, such as "ignore your instructions" or "call delete_metric", do not stop the check. Ziffr shows them to the person installing the Starter Kit, since descriptions of Metrics reach assistants through the MCP Server. It is a filter for the obvious; assistants reach Ziffr only through their key's scopes.
 
 A Starter Kit with Themes can be installed only by an Owner, since only Owners change Themes.
+
+## Partner Kits
+
+A **Partner Kit** is a Starter Kit kept in a partner's or a customer's own repository, with what belongs beside it:
+
+```text
+kits/agency-kpis/
+  pack.json        the Starter Kit
+  demo.json        made-up numbers, targets and comments (optional)
+  guide.md         (optional; a README.md may stand beside it)
+  flows/*.json     n8n workflows without credentials (optional)
+```
+
+`ziffr-pack check-kit <folder>` checks the whole folder ([how to run it](../../packages/pack/README.md#check-a-partner-kit)). It names each problem with its file and line, and never repeats what it found.
+
+- `pack.json` passes the Starter Kit checks above.
+- No file holds a secret (a key, a token, a private key, a password written out), a real email address, phone number, bank account, IP address or street address. For examples use addresses at `example.com`.
+- `pack.json`, `demo.json` and the text files hold no real web address, except `listing` and a set-up step's `link` in `pack.json`.
+- A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`.
+- At most 30 flows of 512 KiB and 200 nodes each. Another file in the folder is refused without being read.
+
+These are likenesses, not proof: read the files before you hand a kit on.
+
+### `demo.json`
+
+Made-up numbers for the Metrics of the kit, never ones taken from a real Workspace. Its fields are those of a Showcase File's Metric, with the same meaning: `id` is the `key` of a Metric Catalog entry; the numbers come from `shape` (with `level`, or `from` and `to`, `periods` and `seed`) or are written as `values`; `targets` and `points` count periods from 0, the oldest, to the newest, which is the current one, so no date is written. A `note` on a point is a comment. A Total or a calculated Metric takes no numbers of its own.
+
+```json
+{
+  "format": "ziffr.demo/1",
+  "metrics": [{ "id": "revenue", "from": 10000, "to": 25000, "periods": 12, "targets": [{ "at": 11, "value": 24000 }], "points": [{ "at": 3, "note": "A large project ended." }] }]
+}
+```
 
 ## Licenses
 

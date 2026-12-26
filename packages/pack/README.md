@@ -34,6 +34,16 @@ saas.pack.json:64: contents.dashboards[0].template.slots[1].suggests names “cu
 - A Starter Kit in the format `ziffr.pack/4` holds everything `/3` holds and may list single widgets in `contents.widgets`, each a Widget Template (`ziffr.widget-template/1`: Slots, words and one widget with its size). It states a `ziffr` minimum of 0.22 or later; see [Widgets](../../docs/guides/packs.md#widgets-ziffrpack4). An older `@ziffr/pack` refuses a `/4` file, saying which formats it reads.
 - Texts that read like instructions to an AI assistant are listed, without failing the check: Ziffr shows them to whoever installs the Starter Kit.
 
+## Check a Partner Kit
+
+A Partner Kit is a folder: `pack.json`, and beside it, if wanted, `demo.json`, `guide.md`, `README.md` and `flows/*.json` (n8n workflows). `check-kit` runs the Starter Kit's checks, holds `demo.json` to its schema, and refuses in every file secrets, real email addresses, phone numbers, bank accounts, IP and street addresses and web addresses; in flows also credentials, pinned data and remembered state. What it takes and refuses: [Partner Kits](../../docs/guides/packs.md#partner-kits).
+
+```sh skip="needs a copy of Ziffr's code and a kit folder of your own"
+node packages/pack/dist/cli.js check-kit kits/agency-kpis --ziffr 0.52.0
+```
+
+It ends with 1 when something is refused, so a repository's check can run it. A program calls `checkKit` with each file's path and text, or `readKitFolder` from `@ziffr/pack/kit-folder` first; `checkDemoFile` and `DEMO_FILE_SCHEMA` are exported too.
+
 ## Check a Marketplace's answers
 
 A Marketplace holds what it sends to the [Marketplace contract](../../docs/reference/marketplace.md) with the same checks Ziffr relies on, from `@ziffr/pack/marketplace` (Node only): `checkMarketplaceAnswer`, `verifyPackStatement`, `checkWithdrawal`, `checkRevocation`, `checkHandOverStatus` and the schemas. What a page needs to hand a Starter Kit over for publishing, and a service to read it, is in `@ziffr/pack/marketplace-publish`, which also runs in a browser. On the command line, `check-answer` takes the kind (`packs`, `version`, `updates`, `updates-request`, `status`, `status-request`), the answer's file and, to verify signatures, `--key` and `--reserve-key`.

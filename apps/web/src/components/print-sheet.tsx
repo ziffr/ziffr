@@ -6,6 +6,8 @@
 import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { ReadOnlyFrame } from "@/components/read-only-frame";
+import { SectionBar } from "@/components/section-bar";
+import { isSection } from "@ziffr/core/section-rules";
 import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { ThemeScope } from "@/components/theme-scope";
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
@@ -94,7 +96,8 @@ export function PrintSheet({ name, workspace, date, intro, widgets, data, theme 
                     <div key={widget.id} className={grows ? "print-card print-grows" : "print-card"} style={{ "--span": span, height } as CSSProperties}>
                       {/* A widget that still loads its code waits in its own card, and takes nothing else off the paper. */}
                       <Suspense>
-                        <ReadOnlyFrame widget={widget} data={data} className="h-full" />
+                        {/* A Section's line is about the cards under it, so it is drawn with all of them. */}
+                        {isSection(widget) ? <SectionBar section={widget} widgets={widgets} data={data} /> : <ReadOnlyFrame widget={widget} data={data} className="h-full" />}
                       </Suspense>
                     </div>
                   ))}
