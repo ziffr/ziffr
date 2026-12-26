@@ -6,7 +6,7 @@
 .print-card { grid-column: span var(--span); min-width: 0; }
 
 @media print {
-  html[data-printing], html[data-printing] body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: white !important; }
+  html[data-printing], html[data-printing] body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: var(--card) !important; }
   html[data-printing] body { display: block !important; margin: 0; padding: 0; }
   html[data-printing=""] body > :not(.print-sheet) { display: none !important; }
   html[data-printing] .print-sheet { position: static; margin-inline: auto; zoom: 0.92; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
