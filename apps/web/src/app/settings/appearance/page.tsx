@@ -1,6 +1,7 @@
-// One page for everything about appearance (GLOSSARY: Appearance, App Look, App Content), in three tabs: User (your own
-// light or dark and which colours your screens wear), App (the Workspace's App Look and logo) and Content (dashboards, decks,
-// Snapshots, emails, View Links). App and Content are the Workspace's, so a Guest sees only User; the core checks who may save.
+// One page for everything about appearance (GLOSSARY: Appearance, App Look, App Content), in two tabs: App (the Workspace's
+// App Look and logo, topped by the person's own choice of look) and Content (dashboards, decks, Snapshots, emails, View
+// Links). Light and dark is chosen in the account menu. A Guest has no tabs: the Workspace's parts are not theirs, and
+// their page keeps light and dark. The core checks who may save.
 import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { appearanceFor } from "@/lib/appearance";
@@ -32,31 +33,26 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
     ? { id: 0, owner_id: "", name: std.name, tokens: std.tokens, slides: std.slides, is_default: false, updated_at: "" }
     : data.themes.find((t) => t.id === Number(sp.id)) ?? data.themes.find((t) => t.is_default) ?? data.themes[0]);
   const name = data ? await workspaceName(actor) : "";
-  const asked = sp.tab === "user" || sp.tab === "app" || sp.tab === "content" ? sp.tab : sp["edit-look"] ? "app" : sp.id || sp.standard ? "content" : "user";
+  // Older links carry `tab=user`: they land on the App tab, where the person's own choice now is.
+  const asked = sp.tab === "app" || sp.tab === "content" ? sp.tab : sp.tab === "user" || sp["edit-look"] ? "app" : sp.id || sp.standard ? "content" : "app";
   return (
     <FormPage wide title="Appearance">
-      <AppearanceTabs
+      {!data ? <AppearanceForm current={current} demo={demo} /> : <AppearanceTabs
         initial={asked}
         panels={{
-          user: {
-            changes: "how Ziffr's screens look to you, for you alone.",
-            body: <>
-              <AppearanceForm current={current} demo={demo} />
-              {offers && <AppLookChoiceSection workspace={offers.workspace} looks={offers.looks} choice={offers.choice} demo={demo} />}
-            </>,
-          },
-          app: offers && data ? {
+          app: offers ? {
+            own: <AppLookChoiceSection workspace={offers.workspace} looks={offers.looks} choice={offers.choice} demo={demo} />,
             changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}.`,
             body: <AppEditor looks={offers.looks} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
           } : undefined,
-          content: data ? {
+          content: {
             changes: "dashboards, decks, Snapshots, mails and View Links, for everyone who sees them.",
             body: shown
               ? <div id="app-content"><ThemesScreen key={std?.key ?? shown.id} data={data} current={shown} standardKey={std?.key ?? null} workspaceName={name} /></div>
               : <p className="text-sm text-muted-foreground">No App Content yet.</p>,
-          } : undefined,
+          },
         }}
-      />
+      />}
     </FormPage>
   );
 }

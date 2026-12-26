@@ -448,7 +448,7 @@ In the demo, where visitors may change things, you can copy, add and shape Theme
 
 ## The App tab
 
-The **App** tab holds the Workspace's **saved looks** for Ziffr's own screens. One of them can be applied: everyone in the Workspace wears it who has not chosen another on the **User** tab. Owners and Admins manage the looks, Members see them, Guests do not have the tab.
+The **App** tab holds the Workspace's **saved looks** for Ziffr's own screens. One of them can be applied: everyone in the Workspace wears it who has not chosen another under **Colours** at the top of this tab (marked **Only for you**). Owners and Admins manage the looks, Members see them, Guests do not have the tab.
 
 A Workspace keeps at most 20 saved looks. They are listed in a table like [App Content](#the-app-content-page)'s: colours, name, **Team’s**, and the marks **Shown** and **Applied**. The heading folds it. Each row has these actions:
 

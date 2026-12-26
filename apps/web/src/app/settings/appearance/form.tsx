@@ -1,9 +1,6 @@
 "use client";
-// Your Appearance (#505): four choices drawn as small previews. The choice applies at once and is saved when picked.
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
-import { shown, unwrap } from "@/lib/action-error";
-import { setAppearance } from "@/app/settings-actions";
+// Your Appearance (#505) on a Guest's page: four choices drawn as small previews. Everyone also has it in the account menu.
+import { pickAppearance, useAppearance } from "@/components/appearance-menu";
 import { APPEARANCES, APPEARANCE_WORDS, type Appearance } from "@ziffr/core/appearance";
 import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
@@ -43,27 +40,14 @@ function Preview({ choice }: { choice: Appearance }) {
 
 /** The four choices as a radio group; in the demo the choice stays in this browser. */
 export function AppearanceForm({ current, demo }: { current: Appearance; demo: boolean }) {
-  const [chosen, setChosen] = useState(current);
-  const [pending, start] = useTransition();
-  const pick = (next: Appearance) => {
-    const before = chosen;
-    setChosen(next);
-    // The page changes at once; the server draws the same on the next load.
-    document.documentElement.dataset.appearance = next;
-    start(async () => {
-      try { unwrap(await setAppearance(next)); } catch (err) {
-        setChosen(before);
-        document.documentElement.dataset.appearance = before;
-        toast.error("Not saved", { description: shown(err) });
-      }
-    });
-  };
+  // Before the browser has read the page, the server's value stands.
+  const chosen = useAppearance(current);
   return (
     <SettingsSection
       title="Look"
-      description={<>{demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} Dashboards and Decks keep their own look, set on the Content tab.</>}
+      description={<>{demo ? "In the demo this stays in this browser." : "It is saved to you, so every device and Workspace you use looks the same."} It is also in your account menu. Dashboards and Decks keep their own look.</>}
     >
-      <FieldSet disabled={pending}>
+      <FieldSet>
         <FieldLegend variant="label" className="sr-only">Look</FieldLegend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" role="radiogroup" aria-label="Look">
           {APPEARANCES.map((a) => (
@@ -73,7 +57,7 @@ export function AppearanceForm({ current, demo }: { current: Appearance; demo: b
               variant="outline"
               role="radio"
               aria-checked={chosen === a}
-              onClick={() => pick(a)}
+              onClick={() => void pickAppearance(a)}
               className={cn("h-auto min-h-11 flex-col items-stretch gap-0 whitespace-normal p-2 text-left", chosen === a && "border-foreground ring-2 ring-foreground")}
             >
               <Preview choice={a} />
