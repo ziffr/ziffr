@@ -2,6 +2,7 @@
 // gaps, not sent and why; and who is told which of it, may remind and may send now.
 import { addDays, format, startOfMonth, subMonths } from "date-fns";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as database from "./db";
 import { db } from "./db";
 import { createDashboard, placeWidget } from "./dashboards";
 import { remindMissing, sendSnapshotNow, snapshotStepStatus } from "./snapshot-status";
@@ -70,6 +71,31 @@ describe("the status of a Send Snapshot step", () => {
     const { data } = await db().from("dashboard_snapshots").select("interim, shown_at").eq("dashboard_id", dash).is("deleted_at", null);
     expect(data).toMatchObject([{ interim: false, shown_at: expect.any(String) }]);
     expect(costs.id).toBeTruthy();
+  });
+
+  it("takes and sends nothing when the period's Snapshots cannot be read, and leaves the period open", async () => {
+    const { owner, flow, dash, sent, cleo } = await setup();
+    const real = db();
+    // Only the lookup of the Snapshot to send fails, as an answer that did not come.
+    const failed: Record<string, unknown> = { maybeSingle: async () => ({ data: null, error: { message: "unreachable" } }) };
+    failed.eq = failed.is = () => failed;
+    const broken = new Proxy(real, {
+      get(client, prop) {
+        if (prop !== "from") return Reflect.get(client, prop);
+        return (table: string) => {
+          const query = client.from(table);
+          if (table !== "dashboard_snapshots") return query;
+          return new Proxy(query, { get: (q, p) => (p === "select" ? (cols: string) => (cols === "id, automatic, shown_at, words_changed_at" ? failed : q.select(cols)) : Reflect.get(q, p)) });
+        };
+      },
+    });
+    const spy = vi.spyOn(database, "db").mockReturnValue(broken);
+    await expect(sendSnapshotNow(owner, flow, LAST, { today: day(3) })).rejects.toThrow(/could not be read/);
+    spy.mockRestore();
+    expect((await db().from("dashboard_snapshots").select("id").eq("dashboard_id", dash)).data).toEqual([]);
+    expect(await sent(cleo)).toHaveLength(0);
+    await sendSnapshotNow(owner, flow, LAST, { today: day(3) });
+    expect(await sent(cleo)).toHaveLength(1);
   });
 
   it("goes out by itself with its gaps on the set working day, not before, and never for a step that keeps waiting", async () => {
