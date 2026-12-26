@@ -12,7 +12,7 @@
 // Link (that shows the whole Snapshot to whoever holds it). The owner must still be able to take a Snapshot of the
 // dashboard now (`mayTakeSnapshot`); if not, nothing is taken and the owner is told, in words that name no dashboard.
 import { NEEDS_COMPUTER, withComputerNote } from "./computer-note";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import type { Actor } from "./actor";
 import { getBoardShares, visibleDashboards } from "./access";
 import { recordAudit } from "./audit-log";
@@ -36,6 +36,7 @@ import { openWorkflowRow } from "./workflow-rows";
 import { TELL_PEOPLE_PER_STEP } from "./alert-limits";
 import { workspaceToday } from "./workspace-clock";
 import type { Metric, Workflow, WorkflowConfig, WorkflowStep } from "./types";
+import { isoDay } from "./iso-day";
 
 type Step = Extract<WorkflowStep, { type: "send_snapshot" }>;
 
@@ -102,7 +103,7 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
   if (!when.ok || when.span === "day") return false;
   const p = snapshotPeriod(when.span as SnapshotPeriodKind, period, yearStart);
   // Only a period that is over, and not one that finished long after (the step waits MAX_WAIT_DAYS at most, as an automatic Snapshot does).
-  if (!p || p.end >= today || today > format(addDays(parseISO(p.end), MAX_WAIT_DAYS), "yyyy-MM-dd")) return false;
+  if (!p || p.end >= today || today > isoDay(addDays(parseISO(p.end), MAX_WAIT_DAYS))) return false;
   // A period that ended before the step was added is not sent: the owner asked for what comes after.
   if (step.addedOn && p.end < step.addedOn) return false;
   if (!(await periodFinishedAt(ws, wf.id, period))) return false;
@@ -228,7 +229,7 @@ export async function runSendSnapshot(ws: string, wf: Workflow, metrics: Metric[
   const log: string[] = [];
   let period = when.period;
   for (let n = 0; n < MAX_PERIODS_BACK; n++, period = shiftPeriod(period, when.span, -1)) {
-    if (format(addDays(parseISO(periodEnd(period, when.span)), MAX_WAIT_DAYS), "yyyy-MM-dd") < asOf) break;
+    if (isoDay(addDays(parseISO(periodEnd(period, when.span)), MAX_WAIT_DAYS)) < asOf) break;
     if (done.has(period)) continue;
     if (await sendFinishedSnapshot(ws, wf, period, asOf)) log.push(`${wf.name}, ${period}: Snapshot sent`);
   }

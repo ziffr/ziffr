@@ -1,14 +1,14 @@
 // Workflow rules (GLOSSARY: Workflow, Due Date, Unusual Value). Pure: the editor, the metric page and the
 // engine compute due dates and checks the same way.
-import { addDays, format, isWeekend, parseISO } from "date-fns";
+import { addDays, isWeekend, parseISO } from "date-fns";
 import { periodEnd, periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import type { AskingSchedule, Metric, Period, Profile, WorkflowConfig, WorkflowStep } from "./types";
 import { formatChange } from "./format";
 import { changeBeyond, changePct } from "./exact";
 import { addDaysTo, nextAskingDay } from "./asking-schedule";
 import type { NumberStyle } from "./number-style";
+import { isoDay } from "./iso-day";
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 
 /** A date n working days later, skipping Saturdays and Sundays. */
 export function addWorkingDays(date: string, n: number) {
@@ -18,7 +18,7 @@ export function addWorkingDays(date: string, n: number) {
     d = addDays(d, 1);
     if (!isWeekend(d)) left--;
   }
-  return iso(d);
+  return isoDay(d);
 }
 
 /** The Due Date offset of a new Workflow when none is given: the fewest working days after a period ends that puts the

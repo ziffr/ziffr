@@ -14,7 +14,7 @@
 // - The target is the running total of the Target Series; without one, of the Metric's target when it has a single
 //   bound, each period; with a range or nothing there is no target, and the chart says "No target set".
 // - A period that is still running is drawn but not compared: the comparison is made at the last whole period.
-import { parseISO, addYears, format } from "date-fns";
+import { parseISO, addYears } from "date-fns";
 import { gapText, limitText, targetFor } from "./compare";
 import { latestOfEach } from "./display-periods";
 import { formatPercent, formatValue } from "./format";
@@ -23,6 +23,7 @@ import { periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from
 import { Z80 } from "./methods/normal-curve";
 import { cleanForecast } from "./takeaways/forecast";
 import type { Metric, Point } from "./types";
+import { isoDay } from "./iso-day";
 
 /** One point of a line: `at` is the place of its period in the year (0 the first), `total` the sum so far. */
 export type RunningPoint = { at: number; total: number };
@@ -48,7 +49,6 @@ export const TOO_COARSE = "A running total needs a Metric by day, week, month or
 /** Said where there is no target to draw. */
 export const NO_PLAN = "No target set.";
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 
 /** The starts of the periods that begin in the year starting on `ys`, oldest first (a year has 12 months, 52 or 53 weeks, 365 or 366 days). */
 function startsOf(ys: string, span: Span, yearStart: YearStart): string[] {
@@ -246,7 +246,7 @@ export function runningTotal(input: { metric: Metric; points: readonly Point[]; 
   const lastStarts = startsOf(before, span, yearStart);
   const slotOf = new Map(starts.map((s, i) => [s, i]));
   // A day lines up by its date, so after 29 February the days are still the same days; the others by their place in the year.
-  const slotLast = (s: string, i: number): number | undefined => (span === "day" ? slotOf.get(iso(addYears(parseISO(s), 1))) : i);
+  const slotLast = (s: string, i: number): number | undefined => (span === "day" ? slotOf.get(isoDay(addYears(parseISO(s), 1))) : i);
   const slots = span === "day" ? starts.length : Math.max(starts.length, lastStarts.length);
   const label = (s: string) => periodLabel(s, span, yearStart, true);
   const valueMap = (ss: string[]) => new Map(own.filter((p) => ss.includes(p.period)).map((p) => [p.period, Number(p.value)]));

@@ -2,7 +2,7 @@
 // every hour runs each workspace's Workflows once a day, at its run hour in its own time zone, and reminds people of
 // tasks due within two days. Each day is claimed in workflow_runs before anything is sent, so it runs once.
 import { openWorkflowRows } from "./workflow-rows";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { db } from "./db";
 import { deliver } from "./deliveries";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -12,6 +12,7 @@ import { takeDueSnapshots } from "./auto-snapshots";
 import { askingHour, isAskingDay, isAskingDue } from "./asking-schedule";
 import type { AskingSchedule, WorkflowConfig } from "./types";
 import { startAsking, type AskingRun } from "./asking-run";
+import { isoDay } from "./iso-day";
 
 /** How a day's run went, counted per Metric: asked for its value, reminded, escalated. */
 export type RunCounts = { prompts: number; reminders: number; escalations: number };
@@ -22,7 +23,7 @@ export type RunOutcome = "ran" | "already_ran" | "not_yet" | "failed";
 /** Reminds assignees of open tasks due within two days of `day` (GLOSSARY: Due Date); the emails are queued for the
  * deliveries job. Returns how many. */
 export async function remindDueTasks(workspaceId: string, day: string): Promise<number> {
-  const soon = format(addDays(parseISO(day), 2), "yyyy-MM-dd");
+  const soon = isoDay(addDays(parseISO(day), 2));
   const { data: rows } = await db().from("actions").select("id, asker_id, assignee_id, purpose, metrics(archived_at)").eq("workspace_id", workspaceId).eq("kind", "task").eq("status", "open").not("due_date", "is", null).lte("due_date", soon);
   // A task about an Archived Metric is not reminded of: it asks for nothing until it is brought back.
   // A Checklist Task is reminded by the Workflow's Remind steps (checklist-tasks.ts), so nobody is reminded twice.
