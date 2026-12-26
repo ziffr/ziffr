@@ -21,7 +21,7 @@ import { flowTexts, type StoredFlow } from "./flow-files";
 import type { KitOfferFacts, KitOfferState } from "./offers";
 
 /** The most Remote Clients one partner Workspace keeps. */
-export const MAX_REMOTE_CLIENTS = 100;
+const MAX_REMOTE_CLIENTS = 100;
 /** The most calls one partner Workspace sends to other Installations in a day (UTC). */
 export const MAX_REMOTE_CALLS_PER_DAY = 500;
 /** The most bytes of an answer that are read. */
@@ -95,7 +95,7 @@ const log = (actor: Actor, kind: "kit_client.added" | "kit_client.add_failed" | 
   audit(actor, { kind, object: { type: "workspace", id: client.id, name: client.name }, details: { host: new URL(client.address).host, ...details } });
 
 /** The origin of an address a person typed, or an Error that says what is wrong with it. */
-export function clientAddress(value: unknown): string {
+function clientAddress(value: unknown): string {
   const raw = typeof value === "string" && value.length <= 300 ? value.trim() : "";
   const problem = outboundUrlProblem(raw);
   if (problem) throw new Error(problem);
