@@ -1,6 +1,7 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
+import type { SlideDescription } from "@ziffr/pack/deck-description";
 import { assertGoalShapes, assertNoRatingOnWidget, becomesAllInSet, becomesAllRatings, holdsRating, withoutGoalShapes } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
@@ -16,7 +17,7 @@ import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { deckMetricIds, deckMetricIdsAdded } from "./visibility";
 import { snapshotPartProblem } from "./snapshot-parts";
 import { describedDeck, isDescribed, madeRestoreProblem, partKey } from "./deck-form";
-import { readKeptSlides } from "./deck-kept-slides";
+import { partIsCut, readKeptSlides } from "./deck-kept-slides";
 import { widgetMetricIds } from "./widget-metrics";
 import { withoutUnaskedMetrics } from "./slide-text";
 import { isDashboardView, isView } from "./widget-templates";
@@ -177,6 +178,12 @@ function storeKeptChoice(patch: Record<string, unknown>): void {
   if ("submission_rule" in patch) Object.assign(patch, storedChoice(patch.submission_rule as PeriodChoice));
 }
 
+/** The keys of the Snapshot Parts on these slides that the actor is sent, and sent whole: a Section they see only a part of is not among them. */
+async function partsSentWhole(actor: Actor, slides: readonly SlideDescription[]): Promise<Set<string>> {
+  const sent = await readKeptSlides(actor, slides);
+  return new Set(slides.flatMap((s) => (s.type === "snapshot" && sent.has(s.id) && !partIsCut(sent.get(s.id)) ? [partKey(s.snapshot)] : [])));
+}
+
 /** Writes an old state back and records it as a new version: history only ever grows. A restore places widgets
  * like a drop does (only known templates, only Metrics the restorer sees, including those named in settings), so an
  * old version cannot bring back a Metric that was taken off a shared dashboard. */
@@ -221,12 +228,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     await assertRevealConfirmed(actor, { type: "deck", id }, deckMetricIdsAdded(cur?.document, s.document, deckMade), opts.confirmReveal);
     // A made deck, or a form no reader knows, is held to more (spec 0069).
     // Its Snapshot Parts too: a restore puts their headlines back, so the restorer is one who is sent each of them.
-    const parts = new Set<string>();
-    for (const document of [cur?.document, s.document]) {
-      const slides = describedDeck(document, deckMade)?.slides ?? [];
-      const sent = await readKeptSlides(actor, slides);
-      for (const slide of slides) if (slide.type === "snapshot" && sent.has(slide.id)) parts.add(partKey(slide.snapshot));
-    }
+    const parts = await partsSentWhole(actor, [cur?.document, s.document].flatMap((d) => describedDeck(d, deckMade)?.slides ?? []));
     const refused = isDescribed(cur?.document) || isDescribed(s.document) ? madeRestoreProblem(cur?.document, s.document, deckMade, seen, parts) : null;
     if (refused === "hidden") throw new Error(HIDDEN);
     if (refused) throw new Refused("Ziffr cannot read the slides of this Version, so it is not restored.");

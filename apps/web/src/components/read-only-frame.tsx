@@ -12,7 +12,9 @@ import { dataAsOf } from "@ziffr/core/snapshot-periods";
 import { MAX_OFFERED_PER_WIDGET } from "@ziffr/core/offered-limits";
 import { offeredTitle, servedOf } from "@ziffr/core/offered-labels";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
+import { isSection } from "@ziffr/core/section-rules";
 import { cn } from "@/lib/utils";
+import { SectionBar } from "@/components/section-bar";
 import { FullScreenButton } from "@/components/full-screen";
 import { TakeawayHostProvider, HIDDEN_TAKEAWAYS } from "@/views/takeaway-host";
 import { WidgetCard } from "@/components/widget-card";
@@ -32,7 +34,7 @@ const ANALYSIS_TITLE: Record<string, (ms: Metric[]) => string> = {
  * from the data this viewer has for the widget (as of its Snapshot's day), so a hidden Metric's are empty. */
 export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData): string {
   // A note's heading is the person's own words, shown as written: it has no Metric to fill anything in from.
-  if (widget.template === "note") return widget.title ?? "";
+  if (widget.template === "note" || isSection(widget)) return widget.title ?? "";
   if (widget.title) return fillWidgetText(widget.title, widget, widget.settings.asOf ? dataAsOf(data, widget.settings.asOf) : data) ?? "";
   const kind = templateOf(widget).kind;
   if (kind === "story" || kind === "layout") return "";
@@ -49,9 +51,17 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
 /** A note's heading wraps: it is a sentence the person wrote, not a name to cut short. */
 export const NOTE_HEADING = "block whitespace-normal [overflow-wrap:anywhere] line-clamp-3 max-sm:line-clamp-3";
 
+/** A Section drawn by itself: its bar, with no card to say anything about. */
+export function SectionAlone({ widget, data, className }: { widget: FrameWidget; data: CanvasData; className?: string }) {
+  const section = { x: 0, y: 0, h: 1, ...widget, id: widget.id ?? 0, w: 12 };
+  return <SectionBar section={section} widgets={[section]} data={data} className={className} />;
+}
+
 /** A widget's card without menus, as View Links and Previews show it. */
 export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, maximise = false, titleInDialog = false, action }: { /** One button at the end of the title line, where the caller has one of its own (Home's card menu). */ action?: ReactNode; /** The big view already says the title above the card: the card leaves its own title line out (a note keeps its heading, it is its content). */ titleInDialog?: boolean; /** A Maximise button on the card (View Links): off in Previews and deck slides. The big view draws this same card, so it shows what the card shows. */ maximise?: boolean; widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
   const ms = widgetMetrics(widget, data);
+  // A Section on its own (a page draws it with the cards around it, which its line is about).
+  if (isSection(widget)) return <SectionAlone widget={widget} data={data} className={className} />;
   const m = ms[0];
   const kind = templateOf(widget).kind;
   const title = frameTitle(widget, ms, data);

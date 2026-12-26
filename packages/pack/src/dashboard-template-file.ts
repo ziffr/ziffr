@@ -26,6 +26,8 @@ export type PanelFile = {
 /** What a widget of a template is set to: the settings a template keeps. */
 export type WidgetSettingsFile = {
   window?: number; display?: DisplayPeriod; showTarget?: boolean; showForecast?: boolean; rows?: number; fullPeriods?: boolean; compare?: CompareKey[]; compareTarget?: boolean;
+  /** A Section: what the line beside its heading says, its own words for it, and whether it starts folded. The Metrics picked for the line are its Slots. */
+  sectionLine?: "problems" | "metrics" | "words" | "none"; sectionWords?: string; sectionFolded?: boolean;
   kicker?: string; headline?: string; subline?: string; footnote?: string; source?: string; callouts?: RuleNote[]; panels?: PanelFile[];
   /** A View Design, written out, or in a Pack the key of one of the Pack's View Designs. */
   design?: ViewDesign | string;
@@ -78,6 +80,9 @@ export const WIDGET_DEFS: Record<string, Schema> = {
       fullPeriods: { type: "boolean", description: "Leave out a period that is not over yet." },
       compare: list({ enum: ["prev", "dod", "wow", "mom", "qoq", "hoh", "yoy"] }, 7, "The Comparisons it shows."),
       compareTarget: { type: "boolean", description: "Whether its Comparisons start with the Attainment of the target; left out, they do." },
+      sectionLine: { enum: ["problems", "metrics", "words", "none"], description: "A Section only: what the line beside its heading says; left out, how its cards stand (“2 of 4 below target”)." },
+      sectionWords: { ...words(L.words), description: "A Section only: its own words, for the line “words”." },
+      sectionFolded: { type: "boolean", description: "A Section only: whether it starts folded." },
       kicker: words(L.words), headline: words(L.words), subline: words(L.words), footnote: words(L.words), source: words(L.words),
       callouts: list(note({}), L.notes, "A story's callouts, each at the period a rule picks."),
       panels: list({ $ref: "#/$defs/panel" }, L.panels, "A story's Panels."),
@@ -120,7 +125,7 @@ export const DASHBOARD_TEMPLATE_SCHEMA: Schema = {
         x: { type: "integer", minimum: 0, maximum: 11 },
         y: { type: "integer", minimum: 0, maximum: 400 },
         w: { type: "integer", minimum: 1, maximum: 12 },
-        h: { type: "integer", minimum: 2, maximum: 24 },
+        h: { type: "integer", minimum: 1, maximum: 24, description: "Rows: at least 2, and exactly 1 for a Section." },
       }, ["view", "slots", "x", "y", "w", "h"]),
     },
   },
@@ -138,6 +143,14 @@ export function checkTemplateWidget(w: Pick<TemplateWidgetFile, "view" | "slots"
   const bad = (n: number) => n >= slots;
   w.slots.forEach((n, k) => bad(n) && at(`${here}.slots[${k}]`, `is Slot ${n}, but the template has Slots 0 to ${slots - 1}.`));
   w.settings?.panels?.forEach((p, k) => p.slot !== undefined && bad(p.slot) && at(`${here}.settings.panels[${k}].slot`, `is Slot ${p.slot}, but the template has Slots 0 to ${slots - 1}.`));
+  if (w.view === "section") {
+    if (w.slots.length > 2) at(`${here}.slots`, "names more than two Slots: the line of a Section shows one or two Metrics.");
+    const other = Object.keys(w.settings ?? {}).find((k) => !k.startsWith("section"));
+    if (other) at(`${here}.settings.${other}`, "is not a setting of a Section.");
+    return;
+  }
+  const own = Object.keys(w.settings ?? {}).find((k) => k.startsWith("section"));
+  if (own) at(`${here}.settings.${own}`, "is only for the view “section”.");
   if (!w.slots.length && !w.settings?.panels?.some((p) => p.slot !== undefined)) at(`${here}.slots`, "fills the widget with no Slot: name at least one.");
   const design = w.settings?.design;
   if ((w.view === "design") !== (design !== undefined)) at(w.view === "design" ? `${here}.settings` : `${here}.settings.design`, w.view === "design" ? "needs “design”: the View Design the widget is drawn with." : "is only for the view “design”.");
@@ -154,6 +167,7 @@ function meaning(t: DashboardTemplateFile, at: At, designSchema: Schema = VIEW_D
   t.widgets.forEach((w, i) => {
     const here = `widgets[${i}]`;
     checkTemplateWidget(w, t.slots.length, here, at, designSchema);
+    if (w.view === "section" ? w.h !== 1 || w.x !== 0 || w.w !== 12 : w.h < 2) at(here, w.view === "section" ? "is a Section: it starts at x 0, spans w 12 and is h 1." : "is lower than 2 rows.");
     if (w.x + w.w > 12) at(here, `reaches column ${w.x + w.w}; the grid has 12.`);
     for (let j = 0; j < i; j++) {
       const o = t.widgets[j];

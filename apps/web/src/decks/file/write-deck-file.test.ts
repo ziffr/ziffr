@@ -96,6 +96,24 @@ describe("a deck's PowerPoint file", () => {
     expect(files["ppt/presentation.xml"]).not.toContain("firstSlideNum");
   });
 
+  it("writes the slides of a Dashboard's Sections, the Summary first", async () => {
+    const card = (x: number, y: number, w: number, metrics: number[], form: string) => ({ x, y, w, h: form === "table" ? 6 : 4, metrics, form });
+    const section = (name: string, metrics: number[], cards: object[]) => ({ ...SAMPLE_SLIDES[0]!, type: "section", metrics, options: { name, line: { show: "problems" }, cards } });
+    const slides = [
+      { ...SAMPLE_SLIDES[0]!, type: "section-summary", metrics: [], options: {} },
+      section("Money", [1, 3, 4], [card(0, 0, 4, [1], "number"), card(4, 0, 8, [3], "chart"), card(0, 4, 12, [1, 3, 4], "table")]),
+      section("Customers", [5], [card(0, 0, 6, [5], "number")]),
+    ];
+    const drawing = sampleDrawing("band", "powerpoint", "ziffr-light", { slides });
+    const files = open(await writeDeckFile(drawing, { kind: "powerpoint", title: "Review", png }));
+    for (const [name, xml] of xmlParts(files)) expect(fault(xml), name).toBeNull();
+    const words = drawing.slides.map((_, i) => files[`ppt/slides/slide${i + 1}.xml`]!);
+    expect(words[0]).toContain("Money");
+    expect(words[0]).toContain("Customers");
+    expect(words.join("")).toContain("Cost of sales");
+    expect(words.join("")).toContain("<a:tbl>");
+  });
+
   it("links only to this Ziffr's own pages", async () => {
     const drawing = sampleDrawing("band", "powerpoint");
     const hrefs = ["https://evil.example.net/x", "javascript:alert(1)", "https://ziffr.example.com.evil.example.net/x", "https://ziffr.example.com@evil.example.net/x", "file:///etc/passwd", `${DECK.address}/metrics/m1`];

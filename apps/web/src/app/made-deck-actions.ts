@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
+import { DeckTooLong } from "@ziffr/core/deck-sections";
 import { clearDeckAnswers, makeDeckAgain, makeDeckFromDashboard, saveMadeDeck } from "@ziffr/core/deck-write";
 import { Refused } from "@ziffr/core/actor";
 import { RevealNeedsConfirm } from "@ziffr/core/reveal-consent";
@@ -63,7 +64,15 @@ export async function themeOfMadeDeck(id: number, themeId: number | null) {
 
 /** Makes a new deck from a dashboard's Metrics and opens it; a refusal is answered as words. */
 export async function makeDeckFromDashboardForm(_previous: unknown, form: FormData) {
-  const made = await attempt(async () => makeDeckFromDashboard(await currentActor(), Number(form.get("dashboard")), { name: String(form.get("name") ?? "").trim() || undefined }));
+  const made = await attempt(async () => {
+    try {
+      return await makeDeckFromDashboard(await currentActor(), Number(form.get("dashboard")), { name: String(form.get("name") ?? "").trim() || undefined });
+    } catch (e) {
+      // This form lists no Sections; the dashboard's own window does.
+      if (e instanceof DeckTooLong && e.sections.length) throw new Refused(`This deck would have ${e.slides} slides, which is too many. Open the dashboard and choose "Make a deck" there: you can leave Sections out.`);
+      throw e;
+    }
+  });
   if (typeof made !== "number") return made;
   revalidatePath("/decks");
   redirect(`/decks/${made}/slides`);

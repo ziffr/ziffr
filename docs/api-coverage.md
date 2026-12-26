@@ -845,7 +845,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
 - `changeMetricTagsReporting` (tags.ts): changeMetricTags with what the call really added and removed, for the Undo of a bulk change
-- `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
@@ -919,7 +918,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused
-- `featureAccess` (feature-access.ts): what a plan includes, asked inside other operations (the Rating check of a value, rating-values.ts, loads it where it is used); it is no operation a key calls on its own
 - `askPersonInChat` (chat-ask-person.ts): asking a person by typing in a chat app (spec 0123); chat apps only, no REST route, because a Connector proves who wrote and the REST route for asking is `ask` with a key; sends only after "yes send <number>", through the core `ask`
 - `askInChatRefusal` (chat-ask-person.ts): plain words for why a person may not ask in chat now; chat apps only, no REST route
 - `answerUnasked` (chat-route.ts): what a chat app says to a message of a linked person that Quick add does not take, after the router decided (spec 0119); a Connector proves who wrote, and nothing is recorded without a press of Yes

@@ -38,7 +38,8 @@ export function toDescribedTemplate(description: DeckDescription, opts: { names?
   };
 
   // A Snapshot Part never goes into a Deck Template: its numbers are only for who may open the Snapshot (spec 0061).
-  const shown = description.slides.filter((s): s is SlideDescription & { snapshot?: never } => !s.hidden && s.type !== "about" && s.type !== "snapshot");
+  // Nor does a Section's slide: its cards name Metrics by id. Its Dashboard is what can become a template.
+  const shown = description.slides.filter((s): s is Exclude<SlideDescription, { type: "snapshot" | "section" | "section-summary" }> => !s.hidden && s.type !== "about" && s.type !== "snapshot" && s.type !== "section" && s.type !== "section-summary");
   const slides: DescribedTemplateSlide[] = [];
   let unasked = 0;
   for (const s of shown) {
@@ -87,7 +88,9 @@ export function toDescribedTemplate(description: DeckDescription, opts: { names?
 
   const parts = description.slides.filter((s) => s.type === "snapshot").length;
   if (parts) notices.push(parts === 1 ? "The slide of a Snapshot is left out: a Deck Template keeps no Snapshot." : `The ${parts} slides of Snapshots are left out: a Deck Template keeps no Snapshot.`);
-  const hidden = description.slides.filter((s) => s.hidden && s.type !== "about" && s.type !== "snapshot").length;
+  const sections = description.slides.filter((s) => s.type === "section").length;
+  if (sections) notices.push(sections === 1 ? "The slide of a Section is left out: save its dashboard as a template to keep its layout." : `The ${sections} slides of Sections are left out: save their dashboard as a template to keep its layout.`);
+  const hidden = description.slides.filter((s) => s.hidden && s.type !== "about" && s.type !== "snapshot" && s.type !== "section" && s.type !== "section-summary").length;
   if (hidden) notices.push(hidden === 1 ? "The hidden slide is left out." : `The ${hidden} hidden slides are left out.`);
   if (description.slides.some((s) => s.answers.some((a) => a.text))) notices.push("Answers are never kept in a Deck Template. Its questions are.");
   if (unasked) notices.push("A slide of questions without a question is left out.");

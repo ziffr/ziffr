@@ -1862,7 +1862,13 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
   const id = wholeId;
   const slugs = z.array(slug).min(1).max(50);
   const fills = z.array(slugs).max(50).describe("Metric slugs for each Slot, in the template's order (from list_templates).");
-  const view = z.enum(["number", "big-number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "bullet", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story-line"]);
+  const view = z.enum(["number", "big-number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "bullet", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story-line", "section"]);
+  const section = z.object({
+    line: z.enum(["problems", "metrics", "words", "none"]).optional().describe("What the line beside the heading says: problems (its cards that miss their target or are late; the default), metrics (one or two of them), words, or none."),
+    words: z.string().max(200).optional().describe("With line words: one line."),
+    metrics: z.array(slug).max(2).optional().describe("With line metrics: one or two Metrics drawn on this dashboard."),
+    folded: z.boolean().optional().describe("Whether it starts folded, its widgets hidden until opened."),
+  }).strict();
   const settings = z.object({
     window: z.number().int().min(1).max(120).optional().describe("Periods shown."),
     showTarget: z.boolean().optional(),
@@ -1926,7 +1932,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
 
   server.registerTool("add_widget", {
     title: "Add a widget",
-    description: "Adds a widget to a dashboard, in the first free place: a built-in view with Metrics, or a team Widget Template (template, with fills). Only when the user asks, and only on the dashboard they name. For a Finding (a headline and its chart), use add_finding.",
+    description: "Adds a widget to a dashboard, in the first free place: a built-in view with Metrics, a team Widget Template (template, with fills), or a Section (view section: a full-width bar whose heading is title; the widgets below it, down to the next Section, belong to it). Only when the user asks, and only on the dashboard they name. For a Finding (a headline and its chart), use add_finding.",
     inputSchema: {
       dashboard_id: id,
       view: view.optional().describe("A built-in view; default number."),
@@ -1935,18 +1941,19 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
       fills: fills.optional(),
       title: z.string().max(200).optional(),
       settings: settings.optional(),
+      section: section.optional().describe("With view section, instead of metrics and settings."),
       confirm_reveal: z.boolean().optional().describe("Only after the user has said yes to this: everyone who sees the dashboard, its owner included, will see these Metrics. Without it the request is refused, with how many people would newly see them."),
     },
     annotations: writes,
-  }, ({ dashboard_id, view, metrics, template, fills, title, settings, confirm_reveal }) => guarded(async () => answer({
-    widget: await ziffr.dashboards.addWidget(dashboard_id, template !== undefined ? { template, fills: fills ?? [], title, confirmReveal: confirm_reveal } : { view, metrics: metrics ?? [], title, settings, confirmReveal: confirm_reveal }),
+  }, ({ dashboard_id, view, metrics, template, fills, title, settings, section, confirm_reveal }) => guarded(async () => answer({
+    widget: await ziffr.dashboards.addWidget(dashboard_id, template !== undefined ? { template, fills: fills ?? [], title, confirmReveal: confirm_reveal } : view === "section" ? { view, title, section } : { view, metrics: metrics ?? [], title, settings, confirmReveal: confirm_reveal }),
   })));
 
   server.registerTool("update_widget", {
     title: "Change a widget",
-    description: "Changes a widget's view, Metrics, title or settings on a dashboard. Only what the user asked to change. Only when the user asks, and only on the dashboard they name.",
+    description: "Changes a widget's view, Metrics, title or settings on a dashboard, or a Section's heading (title), line and whether it starts folded. Only what the user asked to change. Only when the user asks, and only on the dashboard they name.",
     inputSchema: {
-      dashboard_id: id, widget_id: id, view: view.optional(), metrics: slugs.optional(), title: z.string().max(200).nullable().optional(), settings: settings.optional(),
+      dashboard_id: id, widget_id: id, view: view.optional(), metrics: slugs.optional(), title: z.string().max(200).nullable().optional(), settings: settings.optional(), section: section.optional().describe("A Section only."),
       confirm_reveal: z.boolean().optional().describe("Only after the user has said yes to this: everyone who sees the dashboard, its owner included, will see the Metrics you add. Without it the request is refused, with how many people would newly see them."),
     },
     annotations: writes,

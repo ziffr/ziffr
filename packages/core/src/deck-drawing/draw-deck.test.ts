@@ -297,3 +297,43 @@ describe("the drawing's objects", () => {
     expect(createPen().text({ x: 0, y: 0, w: 1, h: 1 }, ["**<b>typed</b>**"]).body.paras[0]!.runs).toEqual([{ t: "**<b>typed</b>**" }]);
   });
 });
+
+describe("a Section slide", () => {
+  const data = { metrics: [{ id: 1, name: "Revenue", slug: "revenue", unit: "€", format: "number", decimals: 0, period: "month", polarity: "higher", kind: "number" }], series: { 1: [] } } as unknown as CanvasData;
+  const part = (headline: string | null = null) => slide("section", { metrics: [1], headline, options: { name: "This month", line: { show: "none" }, cards: [{ form: "number", metrics: [1], x: 0, y: 0, w: 3, h: 4 }] } });
+
+  it("says its name once, also in a design that has a line over the headline", () => {
+    for (const design of ["band", "kicker"] as const) {
+      const all = words(drawDeck(input({ design, slides: [part()], data })).slides[0]!.objects).join("\n").toLowerCase();
+      expect(all.split("this month")).toHaveLength(2);
+    }
+  });
+
+  it("keeps the name over a headline of the person's own", () => {
+    const all = words(drawDeck(input({ slides: [part("A good month")], data })).slides[0]!.objects);
+    expect(all.filter((t) => t === "This month")).toHaveLength(1);
+  });
+
+  it("frames every widget and draws a number card with its value, period and change, and no line", () => {
+    const series = { revenue: [{ period: "2026-08-01", value: 100 }, { period: "2026-09-01", value: 120 }] };
+    const known = { ...data, series, targets: { 1: [{ period: "2026-09-01", value: 110 }] }, yearStart: 1, attainmentMethod: "ratio" } as unknown as CanvasData;
+    const cards = [0, 3].map((x) => ({ form: "number" as const, metrics: [1], x, y: 0, w: 3, h: 4 }));
+    const objects = flatten(drawDeck(input({ slides: [slide("section", { metrics: [1], options: { name: "This month", line: { show: "none" }, cards } })], data: known })).slides[0]!.objects);
+    expect(objects.filter((o) => o.type === "shape" && o.stroke?.color === "rule")).toHaveLength(2);
+    expect(objects.filter((o) => o.type === "line")).toHaveLength(0);
+    const all = words(objects).join("\n");
+    for (const said of ["Revenue", "120", "September 2026", "On target", "on the month before"]) expect(all).toContain(said);
+  });
+
+  it("judges a number card as its Dashboard chip does, and writes a short unit with the values, not in the title", () => {
+    const series = { revenue: [{ period: "2026-08-01", value: 100 }, { period: "2026-09-01", value: 120 }] };
+    const metrics = [{ ...data.metrics[0]!, target_min: 115, target_max: null }];
+    const known = { ...data, metrics, series, targets: { 1: [{ period: "2026-09-01", value: 130 }] }, yearStart: 1, attainmentMethod: "ratio" } as unknown as CanvasData;
+    const cards = [{ form: "number" as const, metrics: [1], x: 0, y: 0, w: 3, h: 4 }, { form: "chart" as const, metrics: [1], x: 3, y: 0, w: 9, h: 4 }];
+    const all = words(flatten(drawDeck(input({ slides: [slide("section", { metrics: [1], options: { name: "This month", cards } })], data: known })).slides[0]!.objects));
+    expect(all).toContain("On target");
+    expect(all.join("\n")).not.toContain("below target");
+    expect(all.join("\n")).not.toContain("Revenue, €");
+    expect(all.filter((t) => /^120\s€$/.test(t))).not.toHaveLength(0);
+  });
+});

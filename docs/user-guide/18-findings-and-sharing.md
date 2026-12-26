@@ -176,6 +176,8 @@ The band also tells you:
 - Metrics [deleted](12-managing-metrics.md#deleting-a-metric) since, such as "Deleted since: Gift vouchers sold. This Snapshot keeps its numbers." People who could see them then keep the numbers, marked **(deleted)**; others do not, and a View Link shows nothing of them (the **View links** panel says what is **Left out of the link**);
 - when words were changed after it was shown.
 
+A [Section](17-dashboards.md#sections)'s line is worked out from the kept numbers. In the Snapshot's words you can change its heading and, where it says your own words, those too.
+
 ### The Snapshots menu
 
 **⋯** > **Snapshots** lists them, newest period first ("2026" above "H2 2026", "Q4 2026" and "December 2026" when they end the same day), with "(draft)" on drafts. Owner and Editors also see **Take a Snapshot…**; the owner sees **Take one by itself…** (or **Takes one every month…** once set).
@@ -219,6 +221,8 @@ The Audit Log records "via workflow".
 1. Press **Present**.
 2. Choose **Overview** (the whole dashboard) or **One at a time**.
 3. Press **Full screen** if you want. Press **Close** to return.
+
+[Sections](17-dashboards.md#sections) keep their heading and line, and none is folded: every Widget is shown. In **One at a time** the bar has no step of its own.
 
 **Example.** For Monday's meeting, present Monthly overview and step through the four Widgets with the arrow keys.
 

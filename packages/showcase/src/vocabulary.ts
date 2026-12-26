@@ -61,7 +61,7 @@ export const NUMBER_STYLES = ["1,234.5", "1.234,5", "1 234,5", "1'234.5"] as con
 /** The currencies a Workspace may use (ISO 4217). */
 export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "CAD", "AUD", "NZD", "JPY", "SGD", "HKD", "AED", "ZAR", "BRL", "MXN", "INR"] as const;
 /** The Views a declared widget may use. */
-export const WIDGET_VIEWS = TEMPLATE_VIEWS.filter((v) => v !== "design");
+export const WIDGET_VIEWS = TEMPLATE_VIEWS.filter((v) => v !== "design" && v !== "section");
 /** The Views that can draw an Offered Metric (spec 0100 decision 4): they need only name, unit, format, period, polarity, Target, final
  * series and Breakdown. The one list the checker uses and the app can share; "comparison" and a Story's panels are not Views of a
  * declared widget here, so they are not named. */

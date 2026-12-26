@@ -739,9 +739,18 @@ export type FindingWords = { kicker?: string; headline?: string; subline?: strin
 /** What a Note Widget says: plain text, the workspace's own words; its heading is the widget's title. A key reads it only. */
 export type Note = { text: string; highlighted: boolean };
 
+/** What a Section's line says: its cards that miss their target or are late, one or two of its Metrics, your own words, or nothing. */
+export type SectionLine = "problems" | "metrics" | "words" | "none";
+
+/** A Section: a full-width bar whose heading is the widget's title; every widget after it, up to the next one, belongs to it. `says` is the line as it reads now. */
+export type Section = { line: SectionLine; words?: string; metrics: string[]; folded: boolean; says: string };
+
+/** What to set of a Section; `metrics` are one or two slugs of Metrics drawn on the same dashboard. */
+export type SectionSettings = { line?: SectionLine; words?: string; metrics?: string[]; folded?: boolean };
+
 /** One widget: its view, the slugs of the Metrics it draws and where it sits; a Finding has its words too, a Note Widget
  * its note. */
-export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; display?: DisplayPeriod };
+export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod };
 
 /** A dashboard with its introduction and its widgets in reading order. */
 export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
@@ -765,7 +774,7 @@ export type Snapshot = SnapshotSummary & {
 };
 
 /** A widget of a Snapshot: a Finding carries its words, a Note Widget its note. */
-export type SnapshotWidget = { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: Note };
+export type SnapshotWidget = { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: Note; section?: Section };
 
 /** A Metric of a Snapshot with the values it kept. */
 export type SnapshotMetric = { slug: string; name: string; unit: string; values: { period: string; value: number }[] };
@@ -777,7 +786,7 @@ export type ViewLink = { id: number; dashboard: number; label: string; expires: 
 export type MadeViewLink = ViewLink & { token: string; url: string };
 
 /** The built-in views a key may place. */
-export type View = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line";
+export type View = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "section";
 
 /** The few widget settings a key may set. */
 export type WidgetSettings = {
@@ -793,6 +802,7 @@ export type DisplayPeriod = "week" | "month" | "quarter" | "half" | "year";
  * people the dashboard is shown to, its owner too, may see these Metrics; without it the request is refused when some would newly see one. */
 export type NewWidget =
   | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings; confirmReveal?: boolean }
+  | { view: "section"; title?: string; section?: SectionSettings }
   | { template: number; fills: string[][]; title?: string; confirmReveal?: boolean };
 
 /** A template to build with: a built-in view, a team Widget Template or a Dashboard Template, with its Slots. */
@@ -1370,7 +1380,7 @@ export class Ziffr {
     /** Adds a widget in the first free place. */
     addWidget: async (dashboardId: number, widget: NewWidget): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/widgets`, undefined, widget)).body,
     /** Changes a widget's view, Metrics, title or settings. */
-    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; confirmReveal?: boolean }): Promise<Widget> =>
+    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; section?: SectionSettings; confirmReveal?: boolean }): Promise<Widget> =>
       (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/widgets/${widgetId}`, undefined, patch)).body,
     /** Removes a widget or a Finding. */
     removeWidget: async (dashboardId: number, widgetId: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/dashboards/${dashboardId}/widgets/${widgetId}`)).body,

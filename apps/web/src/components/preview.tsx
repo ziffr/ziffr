@@ -12,6 +12,8 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { CanvasData, DashboardTemplate, TemplateId, WidgetTemplate } from "@ziffr/core/types";
 import { TEMPLATES } from "@/views/templates";
 import { cn } from "@/lib/utils";
+import { isSection } from "@ziffr/core/section-rules";
+import { SectionBar } from "@/components/section-bar";
 import { ReadOnlyFrame, type FrameWidget } from "./read-only-frame";
 
 // One dashboard grid cell at a usual desktop width (12 columns, rows of 36 px, 16 px between), so a Preview keeps
@@ -103,11 +105,14 @@ export function DashboardTemplatePreview({ template, viewer, numberStyle, width 
   const widgets = useMemo(() => sampleDashboard(template, "month", pack?.fills(template.slots)), [template, pack]);
   const natural = { width: cellsToPixels({ w: columns, h: 1 }).width, height: Math.max(1, ...widgets.map((w) => w.y + w.h)) * (ROW + GAP) - GAP };
   const scale = Math.min(1, width / natural.width);
+  // Drawn small, a Section is its bar above its cards; one below the other, only the cards are shown.
+  const placed = widgets.map((w, i) => ({ ...w, id: i }));
   if (stacked) {
-    const more = widgets.length - stacked;
+    const cards = widgets.filter((w) => !isSection(w));
+    const more = cards.length - stacked;
     return (
       <div data-preview="dashboard" className={cn("flex flex-col items-center gap-2", className)}>
-        {[...widgets].sort((a, b) => a.y - b.y || a.x - b.x).slice(0, stacked).map((w, i) => <Preview key={i} widget={w} data={data} size={w} width={width} reflow sample={i === 0 && !unmarked} />)}
+        {cards.sort((a, b) => a.y - b.y || a.x - b.x).slice(0, stacked).map((w, i) => <Preview key={i} widget={w} data={data} size={w} width={width} reflow sample={i === 0 && !unmarked} />)}
         {more > 0 && <p className="text-xs text-muted-foreground">And {more} more widget{more === 1 ? "" : "s"} on this dashboard.</p>}
       </div>
     );
@@ -125,7 +130,7 @@ export function DashboardTemplatePreview({ template, viewer, numberStyle, width 
           const size = cellsToPixels(w);
           return (
             <div key={i} className="absolute" style={{ left: w.x * (COL + GAP), top: w.y * (ROW + GAP), width: size.width, height: size.height }}>
-              {TEMPLATES[w.template]?.kind === "layout" ? <LayoutSketch /> : <ReadOnlyFrame widget={w} data={data} />}
+              {TEMPLATES[w.template]?.kind === "layout" ? <LayoutSketch /> : isSection(w) ? <SectionBar section={placed[i]} widgets={placed} data={data} /> : <ReadOnlyFrame widget={w} data={data} />}
             </div>
           );
         })}

@@ -10,17 +10,30 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckFromDashboard, makeDeckFromWidget, makeMadeDeckFromSnapshot } from "@ziffr/core/deck-write";
 import { RevealNeedsConfirm, revealAsk } from "@ziffr/core/reveal-consent";
+import { DeckTooLong, type SectionChoice } from "@ziffr/core/deck-sections";
 import { deckTargets } from "@ziffr/core/deck-additions";
 
 /** Makes a new deck from a dashboard's Metrics as they are now and opens it; the core checks the person opens the
- * dashboard, may create and sees every Metric it shows. */
-export async function makeDeck(sourceId: number) {
-  return attemptAsVisitor("convert-actions:makeDeck", async () => openSlides(await makeDeckFromDashboard(await currentActor(), Number(sourceId))));
+ * dashboard, may create and sees every Metric it shows. Where the deck would be too long nothing is made, and the answer lists its Sections to leave out (`leaveOut`, checked by the core). */
+export async function makeDeck(sourceId: number, leaveOut: number[] = []) {
+  return attemptAsVisitor("convert-actions:makeDeck", async () => openOrAsk(async () => makeDeckFromDashboard(await currentActor(), Number(sourceId), { leaveOut })));
 }
 
-/** Makes a deck of a shown Snapshot's kept numbers and opens it. */
-export async function makeDeckFromSnapshot(snapshotId: number) {
-  return attemptAsVisitor("convert-actions:makeDeckFromSnapshot", async () => openSlides(await makeMadeDeckFromSnapshot(await currentActor(), Number(snapshotId))));
+/** Makes a deck of a shown Snapshot's kept numbers and opens it, or answers what to leave out as `makeDeck` does. */
+export async function makeDeckFromSnapshot(snapshotId: number, leaveOut: number[] = []) {
+  return attemptAsVisitor("convert-actions:makeDeckFromSnapshot", async () => openOrAsk(async () => makeMadeDeckFromSnapshot(await currentActor(), Number(snapshotId), { leaveOut })));
+}
+
+/** Opens the deck once it is made; one that would have too many slides comes back as its Sections to choose from. */
+async function openOrAsk(make: () => Promise<number>): Promise<{ tooLong: { slides: number; sections: SectionChoice[] } }> {
+  let made: number;
+  try {
+    made = await make();
+  } catch (e) {
+    if (e instanceof DeckTooLong && e.sections.length) return { tooLong: { slides: e.slides, sections: e.sections } };
+    throw e;
+  }
+  return openSlides(made);
 }
 
 /** The decks the viewer may add a widget or a Snapshot to, for "Add to deck…". */

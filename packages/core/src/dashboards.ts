@@ -38,7 +38,8 @@ import { assertNoOutsideContent } from "./deck-content";
 import { holdsSnapshotPart } from "./snapshot-parts";
 import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
-import { checkTagSource } from "./tag-widgets";
+import { checkTagSource, resolveTagWidgets } from "./tag-widgets";
+import { SECTION_LINES, SECTION_PICK_MAX, SECTION_SIZE, sectionLineOf, sectionPicks } from "./section-rules";
 import { cleanRatingSource } from "./goals-overview";
 import { isVarianceBack, isVarianceColumns } from "./variance-table";
 import { CHANGE_WINDOWS, cleanWhatChanged, isSinceDay } from "./what-changed-rank";
@@ -159,6 +160,41 @@ function noteSettings(actor: Actor, sent: unknown): WidgetSettings {
 /** A Note Widget's heading, kept as its title: one line within its limit, or none. */
 const noteHeading = (actor: Actor, sent: unknown) => String(visitorOptionalText(actor, kept(cleanNoteHeading(sent)), "name")) || null;
 
+/** The first free place for a new widget: on a dashboard with Sections, in the last one, so it never lands under a heading further up that says something else. */
+function freePlaceIn(existing: { x: number; y: number; w: number; h: number; template?: unknown }[], w: number, h: number) {
+  const from = Math.max(0, ...existing.filter((o) => o.template === "section").map((o) => o.y));
+  const at = firstFreePlace(existing.filter((o) => o.y + o.h > from).map((o) => ({ ...o, y: o.y - from })), w, h);
+  return { x: at.x, y: at.y + from };
+}
+
+/** A Section's settings as they are kept (GLOSSARY: Section): what its line says, the maker's words for it, the Metrics picked for it and whether it starts folded; nothing else a browser
+ * sent. A Metric is picked from the cards of this Dashboard and only by who sees it, so the line can tell nobody of a Metric no card shows them. */
+async function sectionSettings(actor: Actor, dashboardId: number | null, sent: unknown, stored: readonly number[] = []): Promise<WidgetSettings> {
+  const s = (sent && typeof sent === "object" ? sent : {}) as WidgetSettings;
+  if (s.sectionLine !== undefined && !SECTION_LINES.includes(s.sectionLine)) throw new Refused("Choose what the line beside the heading says: problems, metrics, words or none.");
+  const words = String(visitorOptionalText(actor, kept(cleanNoteHeading(s.sectionWords)), "description"));
+  let picks = s.sectionMetrics === undefined || s.sectionMetrics === null ? [] : ids(s.sectionMetrics);
+  if (picks.length > SECTION_PICK_MAX) throw new Refused("A Section's line shows one or two Metrics.");
+  if (picks.length) {
+    const drawn = new Set(dashboardId === null ? [] : await metricsDrawnOn(actor, dashboardId));
+    // A pick kept from before that no card draws any more, or that this person does not see, is dropped; only newly sent ones are refused.
+    const stale = new Set<number>();
+    for (const m of picks.filter((x) => stored.includes(x))) if (!drawn.has(m) || !(await assertSeesMetricsOrOffered(actor, [m]).then(() => true, () => false))) stale.add(m);
+    picks = picks.filter((m) => !stale.has(m));
+    if (!picks.every((m) => drawn.has(m))) throw new Refused("Pick a Metric that a card on this dashboard shows.");
+    if (picks.length) await assertSeesMetricsOrOffered(actor, picks);
+  }
+  return { sectionLine: sectionLineOf(s), ...(words ? { sectionWords: words } : {}), ...(picks.length ? { sectionMetrics: picks } : {}), ...(s.sectionFolded === true ? { sectionFolded: true } : {}) };
+}
+
+/** The Metrics the cards of a dashboard draw, as this actor gets them: those of a Tag are the ones they see. */
+async function metricsDrawnOn(actor: Actor, dashboardId: number): Promise<number[]> {
+  const { data, error } = await db().from("widgets").select("*").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The dashboard could not be read.");
+  const widgets = await resolveTagWidgets(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]);
+  return widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings));
+}
+
 /** In a demo visit, checks that a widget's settings are small, that the dashboard's widgets stay under their total and that the visit
  * has room in its window, before the write that holds them (no half-done change). Nothing elsewhere. */
 async function assertVisitorRoom(actor: Actor, dashboardId: number | null, newSettings: unknown, exceptWidget?: number) {
@@ -214,6 +250,7 @@ async function fromTeamTemplate(actor: Actor, id: number, fills: number[][] | un
   const t = data as TeamTemplate | null;
   if (!t || t.kind !== "widget" || !fills || !fillsComplete(t.slots, fills)) throw new Forbidden();
   const w = fromTemplate(t as WidgetTemplate, fills);
+  if (w.template === "section") throw new Refused("A Section cannot be made from a Widget Template.");
   // A team template keeps the checked copy of its widget's View Design, also after the design left the Workspace.
   w.settings = visitorSettings(actor, settings(w.settings));
   // A Metric offered to this Workspace may fill a Slot too; placeWidget runs assertOfferedFit on the result (spec 0100 ticket 3).
@@ -223,8 +260,8 @@ async function fromTeamTemplate(actor: Actor, id: number, fills: number[][] | un
 
 /** What a dropped thing becomes as a widget: checked that the actor may open it and sees every Metric it draws. A
  * Free Layout, also a copy of one, is made only where it can be drawn. */
-export async function specFrom(actor: Actor, source: DropSource) {
-  const spec = await droppedSpec(actor, source);
+export async function specFrom(actor: Actor, source: DropSource, dashboardId: number | null = null) {
+  const spec = await droppedSpec(actor, source, dashboardId);
   if (spec.template === "canvas") refuseFreeLayout();
   // Every way a widget is made or saved to the Pool (a Metric, a copy, a template, a spec, the API, MCP) ends here, after the sight checks.
   await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings), [], spec.template, readsAllRatings(spec.template, spec.settings));
@@ -247,7 +284,7 @@ async function hasTrend(actor: Actor, metricId: number): Promise<boolean> {
   }
 }
 
-async function droppedSpec(actor: Actor, source: DropSource) {
+async function droppedSpec(actor: Actor, source: DropSource, dashboardId: number | null) {
   if (source?.type === "metric") {
     // An Offered Metric may be dropped too (spec 0088 ticket 5): the twin checks an Offer for an id that is not the Workspace's own.
     await assertSeesMetricsOrOffered(actor, [Number(source.id)]);
@@ -263,6 +300,14 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     if (w.dashboard_id === null ? w.owner_id !== actor.personId : !(await dashboardRole(actor, w.dashboard_id))) throw new Forbidden();
     // A copy may only draw Metrics the actor sees, even from a dashboard shared with them.
     const s = settings(w.settings);
+    // A Section's copy keeps the picks that its new dashboard shows the copier too; any other is dropped, never named.
+    if (w.template === "section") {
+      const picks = sectionPicks(s);
+      const drawn = new Set(dashboardId !== null && picks.length ? await metricsDrawnOn(actor, dashboardId) : []);
+      const seen: number[] = [];
+      for (const m of picks.filter((x) => drawn.has(x))) if (await assertSeesMetricsOrOffered(actor, [m]).then(() => true, () => false)) seen.push(m);
+      return { template: w.template, metric_ids: [], settings: await sectionSettings(actor, dashboardId, { ...s, sectionMetrics: seen }), title: w.title, ...TEMPLATES.section.size };
+    }
     await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids ?? [], s));
     // A copy of a pinned analysis is a new save: the plan and sight are checked like a pin, and it keeps a result of the copier's own run, never the saver's.
     if (w.template === "analysis") {
@@ -280,6 +325,10 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   if (source.template === "note") {
     // Whatever Metrics were sent with it are dropped: a note draws none.
     return { template: source.template, metric_ids: [] as number[], settings: noteSettings(actor, source.settings), title: noteHeading(actor, source.title), ...TEMPLATES.note.size };
+  }
+  if (source.template === "section") {
+    // A Section draws no Metric, so any sent as its own are dropped; those picked for its line are in its settings.
+    return { template: source.template, metric_ids: [] as number[], settings: await sectionSettings(actor, dashboardId, source.settings), title: noteHeading(actor, source.title), ...TEMPLATES.section.size };
   }
   let metricIds = ids(source.metricIds);
   let s = visitorSettings(actor, fromBrowser(source.settings ?? TEMPLATES[source.template].settings));
@@ -364,7 +413,7 @@ export async function saveDashboardText(actor: Actor, dashboardId: number, text:
 export async function placeWidget(actor: Actor, dashboardId: number, source: DropSource, pos?: { x: number; y: number }, opts: { confirmReveal?: boolean; expectedCount?: number } = {}): Promise<number> {
   // Who may put a Metric here is unchanged: the owner and Editors of the dashboard, for Metrics they see themselves (specFrom).
   await assertCanEditDashboard(actor, dashboardId);
-  const spec = await specFrom(actor, source);
+  const spec = await specFrom(actor, source, dashboardId);
   if (spec.template === "funnel") { const problem = funnelListProblem(spec.metric_ids); if (problem) throw new Refused(problem); }
   // Whoever the dashboard is shown to (its owner too) sees the Metric from now on: the person who adds it must say they know (#2949).
   await assertRevealConfirmed(actor, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings), opts.confirmReveal, opts.expectedCount);
@@ -380,9 +429,12 @@ export async function placeWidget(actor: Actor, dashboardId: number, source: Dro
   if (pos) {
     x = Math.max(0, Math.min(11, Math.round(Number(pos.x) || 0)));
     y = Math.max(0, Math.min(10_000, Math.round(Number(pos.y) || 0)));
+    // A Section always starts at the left edge: it spans the page.
+    if (spec.template === "section") x = 0;
   } else {
-    const { data: existing } = await db().from("widgets").select("x,y,w,h").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
-    ({ x, y } = firstFreePlace(existing ?? [], spec.w, spec.h));
+    const { data: existing } = await db().from("widgets").select("x,y,w,h,template").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
+    // A new Section goes below everything: in a gap further up it would take the cards under it into itself.
+    ({ x, y } = spec.template === "section" ? { x: 0, y: Math.max(0, ...(existing ?? []).map((w) => w.y + w.h)) } : freePlaceIn(existing ?? [], spec.w, spec.h));
   }
   const placed = await insertSealed("widgets", actor.workspaceId, [{ ...spec, owner_id: actor.personId, dashboard_id: dashboardId, saved: false, x, y }]);
   await recordVersion("dashboard", dashboardId, actor.personId);
@@ -395,8 +447,12 @@ export async function saveLayout(actor: Actor, dashboardId: number, items: { i: 
   await assertCanEditDashboard(actor, dashboardId);
   await ensureBaseline("dashboard", dashboardId, actor.personId);
   const n = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  // A Section spans the page and is one row high, whatever a browser sent.
+  const { data: bars, error } = await db().from("widgets").select("id").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId).eq("template", "section");
+  if (error) throw new Error("The dashboard could not be read.");
+  const sections = new Set((bars ?? []).map((b) => Number(b.id)));
   await Promise.all((Array.isArray(items) ? items.slice(0, 200) : []).map((it) =>
-    db().from("widgets").update({ x: n(it.x, 0, 11), y: n(it.y, 0, 10_000), w: n(it.w, 1, 12), h: n(it.h, 1, 100) })
+    db().from("widgets").update({ y: n(it.y, 0, 10_000), ...(sections.has(Number(it.i)) ? { x: 0, ...SECTION_SIZE } : { x: n(it.x, 0, 11), w: n(it.w, 1, 12), h: n(it.h, 1, 100) }) })
       .eq("id", Number(it.i)).eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId)));
   await recordVersion("dashboard", dashboardId, actor.personId);
 }
@@ -430,13 +486,15 @@ async function settleRatingSettings(actor: Actor, template: string, settings: Wi
 }
 
 /** Changes a widget's template, settings, title or Metrics (including Free Layouts and composed stories). */
-export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }, opts: { confirmReveal?: boolean; expectedCount?: number;
+export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[];
+  /** A Section's picks were sent anew: each is checked, none is dropped as a stored one. */ strictPicks?: boolean }, opts: { confirmReveal?: boolean; expectedCount?: number;
   /** Set only by the core (`setWidgetMetrics`), never from a browser: Metrics already on the widget need no sight of the actor's to stay. */ keepUnseen?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
   if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
   if (cur.template === "canvas" || patch.template === "canvas") refuseFreeLayout();
-  if (cur.template === "note" || patch.template === "note") return updateNote(actor, cur, patch);
+  const own = ownUpdate(cur.template, patch.template);
+  if (own) return own(actor, cur, patch);
   let metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
   const newSettings = patch.settings !== undefined ? visitorSettings(actor, fromBrowser(patch.settings, cur.settings?.canvasSeed)) : undefined;
   // A View Design of the Workspace, or the one the widget has; any other view keeps none (spec 0024).
@@ -493,6 +551,9 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   await writeWidget(actor, cur, update);
 }
 
+/** How a widget that draws no Metric is changed, or one asked to become such a widget; undefined for a view. */
+const ownUpdate = (now: TemplateId, next: TemplateId | undefined) => (now === "note" || next === "note" ? updateNote : now === "section" || next === "section" ? updateSection : undefined);
+
 /** Changes a Note Widget's heading, text or look. A note stays a note and a view stays a view: nothing a widget drew
  * is turned into words, or the other way round. */
 async function updateNote(actor: Actor, cur: Widget, patch: Parameters<typeof updateWidget>[2]) {
@@ -501,6 +562,19 @@ async function updateNote(actor: Actor, cur: Widget, patch: Parameters<typeof up
   const update: Record<string, unknown> = {};
   if (patch.settings !== undefined) {
     update.settings = noteSettings(actor, patch.settings);
+    await assertVisitorRoom(actor, cur.dashboard_id, update.settings, cur.id);
+  }
+  if (patch.title !== undefined) update.title = noteHeading(actor, patch.title);
+  if (Object.keys(update).length) await writeWidget(actor, cur, update);
+}
+
+/** Changes a Section's heading, its line or whether it starts folded. A Section stays one and no card becomes one. */
+async function updateSection(actor: Actor, cur: Widget, patch: Parameters<typeof updateWidget>[2]) {
+  if (cur.template !== "section" || (patch.template && patch.template !== "section")) throw new Refused("A Section stays a Section. Add another widget instead.");
+  if (patch.metricIds?.length) throw new Refused("A Section draws no Metric itself. Pick the Metrics for its line in its settings.");
+  const update: Record<string, unknown> = {};
+  if (patch.settings !== undefined) {
+    update.settings = await sectionSettings(actor, cur.dashboard_id, patch.settings, patch.strictPicks ? [] : sectionPicks(cur.settings));
     await assertVisitorRoom(actor, cur.dashboard_id, update.settings, cur.id);
   }
   if (patch.title !== undefined) update.title = noteHeading(actor, patch.title);
@@ -522,6 +596,7 @@ export async function applyTemplate(actor: Actor, id: number, templateId: number
   const cur = await editableWidget(actor, id);
   if (cur.template === "canvas") refuseFreeLayout();
   if (cur.template === "note") throw new Refused("A note widget stays a note widget. Add another widget instead.");
+  if (cur.template === "section") throw new Refused("A Section stays a Section. Add another widget instead.");
   const w = await fromTeamTemplate(actor, templateId, fills);
   // The new kind counts: a Rating fills no number template, a Goal tile template takes exactly one Rating, and a Goal tile that stops being one keeps none.
   await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: w.metric_ids ?? [], settings: w.settings, template: w.template });
@@ -560,7 +635,7 @@ export async function saveToPool(actor: Actor, source: DropSource, name: string)
   await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), null);
   const named = await analysisTitle(actor, spec.template, spec.metric_ids ?? [], spec.settings, title(visitorOptionalText(actor, name, "name")));
   // A note's name is also its heading, so it keeps to a heading's length.
-  await insertSealed("widgets", actor.workspaceId, [{ ...spec, title: spec.template === "note" ? named?.slice(0, NOTE_HEADING_MAX) ?? null : named, owner_id: actor.personId, dashboard_id: null, saved: true }]);
+  await insertSealed("widgets", actor.workspaceId, [{ ...spec, title: spec.template === "note" || spec.template === "section" ? named?.slice(0, NOTE_HEADING_MAX) ?? null : named, owner_id: actor.personId, dashboard_id: null, saved: true }]);
 }
 
 /** Deletes one of the actor's saved widgets. */

@@ -6,6 +6,7 @@ import { chartNotes } from "@ziffr/core/chart-notes";
 import { getCanvasData, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
 import { homeDashboard } from "@ziffr/core/home";
+import { withSections } from "@ziffr/core/section-late";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { offeredTiles } from "@ziffr/core/offered-dashboards";
 import { DashboardScreen } from "@/app/dashboards/screen";
@@ -76,7 +77,8 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
     const m = loaded.metrics.find((x) => x.id === metricId);
     return m ? [{ metricId, periods: (loaded.series[m.slug] ?? []).map((p) => p.period) }] : [];
   }));
-  const data = { ...withOffered, chartNotes: notes };
+  // What a Section's line needs, cut to this person as the rest is (GLOSSARY: Section). The Front page draws no Section, but its widgets go to the browser too.
+  const { widgets: placed, data } = await withSections(actor.workspaceId, ws, { ...withOffered, chartNotes: notes });
   // Where a Widget has nothing to draw yet, someone who submits its Metric may record the first value there. Not in the
   // Read view, which only reads, nor on the Front page, which offers its own; the core answers only for the viewer's own
   // submitting.
@@ -106,6 +108,6 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
-    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
+    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards} current={current} widgets={placed} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
   </>;
 }

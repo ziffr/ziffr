@@ -798,10 +798,27 @@ export const FeedBatchAnswer = z.object({ results: z.array(FeedItemResult).descr
 // number; nothing a program sends is used before it matches these.
 
 /** The views a key may place (GLOSSARY: View, Widget Template): no Free Layout and no composed Finding. */
-const KeyView = z.enum(["number", "big-number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "bullet", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story-line"]).describe("A built-in view; GET /templates?kind=view lists them with what each is for.");
+const KeyView = z.enum(["number", "big-number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "bullet", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story-line", "section"]).describe("A built-in view; GET /templates?kind=view lists them with what each is for. \"section\" is a full-width bar with a heading (`title`): every widget below it, down to the next one, belongs to it.");
 
 /** A Display Period (GLOSSARY): what a widget can show a Metric by. */
 const DisplayPeriodSchema = z.enum(["week", "month", "quarter", "half", "year"]);
+
+/** What the line beside a Section's heading says (GLOSSARY: Section). */
+const SectionLine = z.enum(["problems", "metrics", "words", "none"]).describe("What the line beside the heading says: problems (how many of its cards miss their target, and late values), metrics (one or two of its Metrics with their change), words (your own), or none.");
+
+/** What a key sets of a Section. */
+const KeySection = z.object({
+  line: SectionLine.optional(),
+  words: z.string().max(200).optional().describe("With line words: the text, one line."),
+  metrics: z.array(z.string().min(1).max(100)).max(2).optional().describe("With line metrics: one or two slugs of Metrics drawn on this dashboard."),
+  folded: z.boolean().optional().describe("Whether it starts folded: its widgets are hidden until someone opens it."),
+}).strict();
+
+/** A Section as a program reads it. */
+const ApiSection = z.object({
+  line: SectionLine, words: z.string().optional(), metrics: z.array(z.string()).describe("Slugs picked for its line, of Metrics you see."), folded: z.boolean(),
+  says: z.string().describe("The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say."),
+});
 
 /** The few settings a key may set on a widget. */
 const KeySettings = z.object({
@@ -846,6 +863,7 @@ export const ApiWidget = z.object({
   x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int(),
   words: FindingWords.optional().describe("A Finding only: its words."),
   note: ApiNote.optional().describe("A Note Widget (view \"note\") only: what it says; its heading is `title`. A key reads notes and neither adds nor changes them."),
+  section: ApiSection.optional().describe("A Section (view \"section\") only: every widget after it, up to the next Section, belongs to it; its heading is `title`."),
   display: DisplayPeriodSchema.optional().describe("The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period)."),
 });
 
@@ -923,8 +941,9 @@ export const AddWidget = z.object({
   fills: z.array(slugList.min(1)).max(50).optional().describe("With `template`: Metric slugs for each Slot, in order."),
   title: z.string().max(200).optional(),
   settings: KeySettings.optional(),
+  section: KeySection.optional().describe("With view section, instead of `metrics` and `settings`."),
   confirmReveal: z.boolean().optional().describe("Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics. Without it the request is refused, naming how many people would newly see them, when there are any."),
-}).strict().refine((b) => (b.template === undefined) !== (b.metrics === undefined), { message: "Send `view` and `metrics`, or `template` and `fills`." });
+}).strict().refine((b) => (b.view === "section" ? b.template === undefined : (b.template === undefined) !== (b.metrics === undefined)), { message: "Send `view` and `metrics`, or `template` and `fills`; a Section needs neither." });
 
 /** PATCH /dashboards/{id}/widgets/{widgetId} takes this. */
 export const UpdateWidget = z.object({
@@ -932,6 +951,7 @@ export const UpdateWidget = z.object({
   metrics: slugList.optional(),
   title: z.string().max(200).nullable().optional().describe("null shows the Metric's name."),
   settings: KeySettings.optional(),
+  section: KeySection.optional().describe("A Section only: what to change of it."),
   confirmReveal: z.boolean().optional().describe("Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics you add. Without it a change that adds Metrics is refused, naming how many people would newly see them, when there are any."),
 }).strict();
 
@@ -1511,6 +1531,7 @@ export const ApiSnapshot = ApiSnapshotSummary.extend({
     metrics: z.array(z.string()).describe("Slugs of the Metrics it draws."),
     words: z.record(z.string(), z.string()).optional().describe("A Finding only: its words (kicker, headline, subline, footnote, source)."),
     note: ApiNote.optional().describe("A Note Widget only: what it said when the Snapshot was taken, or as edited since."),
+    section: ApiSection.optional().describe("A Section only: its settings and what its line said."),
   })),
   metrics: z.array(z.object({
     slug: z.string(), name: z.string(), unit: z.string(),

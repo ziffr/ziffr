@@ -18,7 +18,7 @@ export type Lookup = {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-const METRIC_LISTS = new Set(["metricIds", "metric_ids", "metrics"]);
+const METRIC_LISTS = new Set(["metricIds", "metric_ids", "metrics", "sectionMetrics"]);
 /** Never part of a definition: values and results kept with a widget. */
 const DROPPED = new Set(["kept", "latest"]);
 

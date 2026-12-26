@@ -11,7 +11,7 @@ import { mapConfigNumbers } from "./sealed-workflow";
 /** The words a widget keeps in its settings: a Finding's kicker, headline, subline, footnote and source, and a Note
  * Widget's text. A widget's title is a column of its own (`widgets.title`). Callouts and annotations are not in this
  * list yet. */
-export const SETTING_WORDS = ["kicker", "headline", "subline", "footnote", "source", "note"] as const;
+export const SETTING_WORDS = ["kicker", "headline", "subline", "footnote", "source", "note", "sectionWords"] as const;
 
 /** The words a Snapshot keeps editable: a widget's title, a Finding's words and a Note Widget's text. */
 export const WORD_KEYS = ["title", ...SETTING_WORDS] as const;
@@ -29,7 +29,8 @@ export function mapSettingsWords(settings: unknown, change: Change, base = "sett
   const out: Obj = { ...settings };
   for (const key of SETTING_WORDS) {
     if (typeof out[key] !== "string") continue;
-    const next = change(`${base}${key}`, out[key] as string);
+    // A sealed place is written in small letters (workspace-keys.ts), as `canvas_seed` below.
+    const next = change(`${base}${key === "sectionWords" ? "section_words" : key}`, out[key] as string);
     if (next === undefined) delete out[key];
     else out[key] = next;
   }

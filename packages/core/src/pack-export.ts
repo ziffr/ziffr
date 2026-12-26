@@ -479,6 +479,9 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
     ...(p.bridge ? { bridge: { mode: p.bridge.mode } } : {}), ...(fit.words(p.title, 200) ? { title: fit.words(p.title, 200) } : {}),
     ...(p.annotations?.length ? { annotations: p.annotations.flatMap((a) => (a.anchor.type === "rule" ? [{ kind: a.kind, rule: a.anchor.rule, ...(fit.words(a.text, 200) ? { text: fit.words(a.text, 200) } : {}), ...(a.arrow !== undefined ? { arrow: a.arrow } : {}) }] : [])) } : {}),
   }));
+  if (s.sectionLine) out.sectionLine = s.sectionLine;
+  const said = fit.plain(s.sectionWords, 200); if (said) out.sectionWords = said;
+  if (s.sectionFolded) out.sectionFolded = true;
   if (s.design?.body) out.design = designKey.get(canonical(s.design.body)) ?? s.design.body;
   return Object.keys(out).length ? { settings: out } : {};
 }

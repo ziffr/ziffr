@@ -8,7 +8,9 @@ import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { slidesForRecipient } from "./deck-mail-recipient";
-import { readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
+import { cutSlide, isSectionSlide, lateAmong, SECTION_SUMMARY_SLIDE, slidesFor, widgetsOfSlides, withoutLoneSummary } from "./deck-sections";
+import { lateForSections } from "./section-late";
+import { partIsCut, partIsSection, readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
 import { fontSet, inFontSet, withFontSet } from "./font-sets";
 import { themeFor } from "./themes";
 import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
@@ -74,6 +76,8 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     // A Snapshot's data is dated the day after its period ended.
     ...(full.today ? { today: full.today } : {}),
     locked: pick(full.locked, ids),
+    // Which of the shown Metrics have a value late, for the line of a Section.
+    ...lateAmong(full, (id) => ids.has(id)),
     ...(lists.length ? { totalLists: Object.fromEntries(lists) } : {}),
     themes: full.themes.filter((t) => t.id === themeId || t.is_default).map((t) => ({ ...t, owner_id: "" })),
     people: [],
@@ -139,8 +143,17 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
   // A Snapshot Part is asked for by the rules of opening its Snapshot: the deck's role opens nothing of it (spec 0061).
   const parts = await readKeptSlides(actor, sent);
-  const readable = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
-  const slides = opts.mailTo === undefined ? readable : await slidesForRecipient(actor.workspaceId, opts.mailTo, readable, full, parts);
+  // A Section goes out cut to the cards whose every Metric they see: nothing says that there were others.
+  const asPart = (s: DeckDescription["slides"][number]) => isSectionSlide(s) || (s.type === "snapshot" && partIsSection(parts.get(s.id)));
+  const readable = slidesFor(sent.filter((s) => s.type !== "snapshot" || parts.has(s.id)).map((s) => (partIsCut(parts.get(s.id)) ? cutSlide(s) : s)), (m) => seen.has(m) || offeredNow.has(m), asPart);
+  const slides = opts.mailTo === undefined ? readable : withoutLoneSummary(await slidesForRecipient(actor.workspaceId, opts.mailTo, readable, full, parts), asPart);
+  // What a Section's line counts as late, for the person reading: among the Metrics they see and the slides show.
+  const late = await lateForSections(actor.workspaceId, widgetsOfSlides(slides), full.metrics);
+  if (late) full.late = late;
+  // The Summary holds nothing of its own, so it is never counted as left out.
+  const given = new Set(slides.map((s) => s.id));
+  const missing = sent.filter((s) => !given.has(s.id) && s.type !== SECTION_SUMMARY_SLIDE);
+  const withheld = readable.filter((s) => !given.has(s.id) && s.type !== SECTION_SUMMARY_SLIDE).length;
   const kept = { ...description, slides };
   const offered = offeredBlock(off, new Set(describedMetricIds(kept)), outward);
   const themeId = (row.theme_id as number | null) ?? null;
@@ -154,11 +167,11 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
     data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
     ...(offered ? { offered } : {}),
-    leftOut: sent.length - slides.length,
-    ...(slides.length < readable.length ? { keptFromRecipient: readable.length - slides.length } : {}),
-    offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
+    leftOut: missing.length,
+    ...(withheld ? { keptFromRecipient: withheld } : {}),
+    offeredGone: missing.filter((s) => s.metrics.some((m) => off?.gone.has(m))).length,
     // Over the cap of 20 distinct Offered Metrics every slide that lists one is left out whole (all go dark, with this count), as one gone is.
-    tooMany: sent.filter((s) => !slides.includes(s) && !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
+    tooMany: missing.filter((s) => !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
     // A file never names the Workspace an offered number comes from (owner decision 2026-12-10): empty for a file read, whoever draws it.
     offeredBy: opts.forFile === true ? {} : Object.fromEntries(slides.flatMap((s) => {
       const names = [...new Set(s.metrics.flatMap((m) => { const t = off?.tiles[m]; return t?.state === "available" ? [t.metric.source_workspace_name] : []; }))];

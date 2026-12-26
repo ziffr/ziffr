@@ -130,7 +130,7 @@ A **Widget** is one tile: a number, a chart, a table or your own words.
 | Section | What is in it |
 | --- | --- |
 | **My widgets** | Widgets you [saved](#saving-a-widget), with your own values. The bin deletes one from the list without asking; placed copies stay. |
-| **Your words** | The [Note widget](#note-widget). |
+| **Your words** | The [Note widget](#note-widget) and the [Section](#sections). |
 | **Views** | Ways to draw one Metric. |
 | **Analyses** | Forecast, correlation, comparisons of several Metrics. |
 | **Findings** | [Ready-made stories](18-findings-and-sharing.md#findings) about one Metric. |
@@ -420,6 +420,37 @@ A **Note widget** holds your own words beside the numbers, such as why a month d
 **Example.** Add a Note widget to Monthly overview headed "November": "A shipping invoice raised Cost. Check again in December."
 
 Only the owner and Editors write it; everyone who sees the dashboard reads it, also when presenting, in Snapshots, View Links and on slides. Text is plain: no links, formatting or Placeholders. Long words scroll in the Grid. It moves, copies, saves and restores like any Widget. Snapshot words can be corrected under **Write**. Dashboard Templates, slide layouts, Starter Kits and Workspace Exports leave notes out, and say so. Programs and assistants can read but not change them.
+
+## Sections
+
+A **Section** is a thin bar with a heading across the dashboard. Every widget below it, down to the next Section, belongs to it. Widgets above the first Section have no heading.
+
+1. In edit mode, open **Add widget** and add **Section** under **Your words**.
+2. Drag the bar by its heading to its place. Its widgets go along when you let go.
+3. Open its **⋯** menu.
+
+| Menu entry | What it does |
+|---|---|
+| **Edit section…** | The heading, what stands beside it, and **Starts folded**. |
+| **Move up**, **Move down** | Moves the Section with its widgets past the next one. The first Section can also move up past the widgets that have no heading; they then stand under it. Works on a phone and with the keyboard. |
+| **Remove the bar, keep its cards** | Removes only the bar. |
+
+The arrow before the heading hides the Section's widgets and moves what is below up. Anyone can use it; it changes nothing for others and is forgotten when the page is left. Present, print, decks and slides always show everything.
+
+**Beside the heading** stands one line that follows the values:
+
+| Setting | Example |
+|---|---|
+| **Problems** (default) | "2 of 4 below target · 1 value late", or "All on target". Nothing where there is nothing to judge. |
+| **One or two numbers** | "Net result €84k, up €12k on last month". Choose from the Metrics on the Section's widgets. Two long ones leave the change out. |
+| **My own words** | A fixed text. |
+| **Nothing** | Only the heading. |
+
+Green and red appear only where a Target or the Polarity says what is good, always with a sign. The line counts only the Metrics you may see, so two people can have different lines. Where a View Link, a Snapshot or a program leaves out a widget of the Section for a reader, **My own words** are not shown to them, because they were written about all of it; they see the problems instead. A widget that shows "everything you may see" or a Tag instead of chosen Metrics is not counted, and neither is a running total that is not final.
+
+**Example.** Put a Section "Sales" above three sales widgets and "Costs" above the rest. In the morning, fold what says "All on target".
+
+View Links and Snapshots show Sections too, and there they can also be folded. A View Link never says that values are late. A dashboard template keeps them; a number picked for the line stays only if a widget of the template shows it.
 
 ## Gallery
 

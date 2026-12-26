@@ -1,6 +1,7 @@
 // The pure rules of deleting Metrics (spec 0065; GLOSSARY: Metric, Derived Metric, Total, Widget, Deck, Slot): the
 // words a person types to confirm, the order Metrics that read each other are deleted in, and how a widget or a slide
 // lets go of one. No database and nothing about who asks, so the browser may read the confirm words.
+import { slidesFor } from "./deck-sections";
 import { BUILT_IN_DESIGNS } from "./built-in-designs";
 import { describedDeck } from "./deck-form";
 import { keptShapes } from "./snapshot-parts";
@@ -88,9 +89,12 @@ export function deckWithout(document: unknown, gone: ReadonlySet<number>, made: 
   const description = describedDeck(document, made);
   if (description !== undefined) {
     // A made deck loses each slide that lists one of them; its cover and its last slide list none, so it stays valid.
-    const slides = description?.slides.filter((s) => !s.metrics.some((id) => gone.has(id))) ?? [];
-    if (!description || slides.length === description.slides.length) return out;
-    return { ...out, document: { ...description, slides }, slides: description.slides.length - slides.length };
+    // A Section keeps its other cards.
+    const slides = slidesFor(description?.slides ?? [], (id) => !gone.has(id), (s) => s.type === "section" || s.type === "snapshot");
+    if (!description || slides.length === description.slides.length && slides.every((s, i) => s === description.slides[i])) return out;
+    // Counted without the Summary, which holds nothing of its own; a Section that lost cards is trimmed.
+    const count = (list: typeof slides) => list.filter((s) => s.type !== "section-summary").length;
+    return { ...out, document: { ...description, slides }, slides: count(description.slides) - count(slides), trimmed: slides.filter((s) => !description.slides.includes(s)).length };
   }
   if (!doc?.store) return out;
   const dropped = new Set<string>();

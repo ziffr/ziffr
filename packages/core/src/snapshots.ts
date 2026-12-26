@@ -54,8 +54,10 @@ import { DemoSizeRefused } from "./demo-visitor-limits";
 import { demoCount, demoData } from "./demo-query";
 import type { DemoTextKind } from "./demo-text";
 import { demoKindOfWord, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
-import { cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
+import { cleanNoteHeading, cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
 import { withoutLineage } from "./lineage-strip";
+import { cutSectionIds, widgetForReader, withoutCutSectionWords } from "./section-rules";
+import { lateForSections } from "./section-late";
 
 /** The words of a widget a Snapshot keeps editable: its title and a Finding's kicker, headline, subline, footnote
  * and source. Everything else about it is frozen. */
@@ -236,6 +238,8 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
   // A Goal tile's note extract is kept with the Snapshot as it was (and its id, so erasing the note for good can empty it: `scrubGoalWords`).
   const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
+  // What a Section's line said was late, among the periods this Snapshot holds.
+  cut.late = await lateForSections(ws, widgets, full.metrics.filter((m) => metricIds.includes(m.id)), { until: p.end });
   const rests = await restsNow(ws, cut);
   const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
   // Each widget keeps what drawing needs, nothing else.
@@ -429,7 +433,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A View Link also keeps to the Metrics agreed when it was made.
   // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
   const visible = new Set([...(allowed ? [...seen].filter((m) => allowed.includes(m)) : seen), ...Object.keys(offered ?? {}).map(Number)]);
-  const shown = widgets.filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((m) => visible.has(m))).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
+  const shown = withoutCutSectionWords(widgets, widgets.flatMap((w) => widgetForReader(w, (m) => visible.has(m)) ?? [])).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
   const ids = new Set(data.metrics.map((m) => m.id).filter((m) => visible.has(m)));
   // Quarters are drawn from the workspace's year start now: a Snapshot taken under another keeps its values, and
   // Comparisons are computed, so they follow (spec 0017). Its numbers are written in the Number Style of now, and a
@@ -478,6 +482,8 @@ export type ShownSnapshot = SnapshotSummary & {
   widgets: Widget[];
   /** How many widgets the Snapshot keeps, the ones this reader does not get included. */
   kept: number;
+  /** The Sections (ids of their bars) with a card this reader does not get: words written about the whole Section are not for them. For the core only. */
+  cutSections: number[];
   data: CanvasData;
 };
 
@@ -497,7 +503,8 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...(opts.noGoals ? withoutGoals(seen.data) : seen.data), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
-  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };
+  const cutSections = [...cutSectionIds(frozen.widgets, seen.widgets)].map(Number);
+  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, cutSections, data };
 }
 
 /** Widgets top to bottom, then left to right: the order a Snapshot is read in. */
@@ -542,7 +549,8 @@ function cleanWords(actor: Actor, input: unknown, widgetIds: Set<string>, curren
       for (const [k, v] of Object.entries(w as Record<string, unknown>)) {
         if (!(WORD_KEYS as readonly string[]).includes(k)) throw new Error("Only the words of a Snapshot can be changed.");
         // A note's text is longer than a Finding's words and keeps its lines, within the note's own limits.
-        const note = k === "note" ? cleanNoteText(v ?? "") : null;
+        // A Section's own words are one short line, as its heading is.
+        const note = k === "note" ? cleanNoteText(v ?? "") : k === "sectionWords" ? cleanNoteHeading(v ?? "") : null;
         if (note && !note.ok) throw new Refused(note.problem);
         const text = asked(note ? note.text : String(v ?? ""), current.widgets?.[id]?.[k as WordKey], demoKindOfWord(k)).slice(0, note ? NOTE_TEXT_MAX : MAX_WORD);
         if (text) next[k as WordKey] = text;
@@ -551,6 +559,17 @@ function cleanWords(actor: Actor, input: unknown, widgetIds: Set<string>, curren
     }
   }
   return out;
+}
+
+/** A writer who lacks a card of a Section is not given its words, so what they write leaves those as they are now. */
+function keepCutSectionWords(next: SnapshotWords, current: SnapshotWords, all: Widget[], seen: Widget[]): void {
+  for (const id of cutSectionIds(all, seen)) {
+    const kept = current.widgets?.[id]?.sectionWords;
+    const words: WidgetWords = { ...next.widgets?.[id] };
+    delete words.sectionWords;
+    if (kept !== undefined) words.sectionWords = kept;
+    if (next.widgets?.[id] || kept !== undefined) (next.widgets ??= {})[id] = words;
+  }
 }
 
 /** Changes what is written about a Snapshot (its introduction, its widgets' words): the dashboard's owner and
@@ -565,6 +584,7 @@ export async function editSnapshotWords(actor: Actor, snapshotId: number, words:
   const seen = await forReader(actor, frozen.widgets, frozen.data, frozen.themeId);
   const current = await readWords(actor.workspaceId, row);
   const next = cleanWords(actor, words, new Set(seen.widgets.map((w) => String(w.id))), current);
+  keepCutSectionWords(next, current, frozen.widgets, seen.widgets);
   if (JSON.stringify(next) === JSON.stringify(current)) return;
   await ensureBaseline("snapshot", snapshotId, actor.personId);
   const { error } = await db().from("dashboard_snapshots").update({ words: await sealedWords(actor.workspaceId, snapshotId, next) }).eq("id", snapshotId).eq("workspace_id", actor.workspaceId);
@@ -582,7 +602,8 @@ export async function restorableWords(actor: Actor, snapshotId: number, old: unk
   const kept = row?.frozen ? await openedFrozen(actor.workspaceId, snapshotId, row.frozen) : null;
   if (!row || !kept) throw new Forbidden();
   row.frozen = kept;
-  const seen = new Set((await forReader(actor, kept.widgets, kept.data, kept.themeId)).widgets.map((w) => String(w.id)));
+  const given = (await forReader(actor, kept.widgets, kept.data, kept.themeId)).widgets;
+  const seen = new Set(given.map((w) => String(w.id)));
   const before = (old && typeof old === "object" && !Array.isArray(old) ? old : {}) as SnapshotWords;
   const now = await readWords(actor.workspaceId, row);
   const widgets: Record<string, WidgetWords> = {};
@@ -591,7 +612,9 @@ export async function restorableWords(actor: Actor, snapshotId: number, old: unk
     const pick = seen.has(id) ? before.widgets?.[id] : now.widgets?.[id];
     if (pick && typeof pick === "object") widgets[id] = pick;
   }
-  return { intro: typeof before.intro === "string" ? before.intro : String(now.intro ?? ""), widgets };
+  const next = { intro: typeof before.intro === "string" ? before.intro : String(now.intro ?? ""), widgets };
+  keepCutSectionWords(next, now, kept.widgets, given);
+  return next;
 }
 
 /** Ends a Snapshot's draft: everyone who may open the dashboard sees it from now on. Its owner and Editors; `workflowId` when a Workflow's Send Snapshot step does it. */

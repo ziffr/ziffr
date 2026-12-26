@@ -15,6 +15,14 @@ const answer = { question: "What puts the commit at risk?", text: "", writtenOn:
 
 const EXAMPLES: Record<SlideType, SlideDescription> = {
   cover: slide("cover", "sl_cover"),
+  "section-summary": slide("section-summary", "sl_sections"),
+  section: slide("section", "sl_section", {
+    metrics: [1, 2, 3],
+    options: {
+      name: "Will we make the quarter?", line: { show: "metrics", metrics: [1] }, appendix: true,
+      cards: [{ form: "number", metrics: [1], x: 0, y: 0, w: 3, h: 2, title: "Net result" }, { form: "chart", metrics: [2, 3], x: 3, y: 0, w: 9, h: 4, line: true }],
+    },
+  }),
   summary: slide("summary", "sl_summary", { metrics: [1, 2, 3, 4], options: { periods: 6, target: true, form: "line" } }),
   chart: slide("chart", "sl_chart", { metrics: [12, 13, 14], options: { periods: 12, target: true, form: "columns", part: true, reference: true } }),
   table: slide("table", "sl_table", { metrics: [1, 2, 3], options: { periods: 8 } }),
@@ -45,6 +53,20 @@ describe("a deck description", () => {
     expect(Object.keys(EXAMPLES).sort()).toEqual([...SLIDE_TYPES].sort());
     const all = deck(...SLIDE_TYPES.filter((t) => t !== "about").map((t) => EXAMPLES[t]));
     expect(checkDeckDescription(all)).toEqual({ ok: true, value: all });
+  });
+
+  it("refuses a Section slide whose cards or line say something else than the slide", () => {
+    const { options } = EXAMPLES.section as { options: { cards: Record<string, unknown>[] } };
+    const [number, chart] = options.cards;
+    const cards = (...list: unknown[]) => changed("section", { options: { ...options, cards: list } });
+    expect(cards(number, chart)).toBe("");
+    expect(cards({ ...number, metrics: [9] }, chart)).not.toBe("");
+    expect(cards({ ...number, metrics: [1, 2] }, chart)).not.toBe("");
+    expect(cards(number, { ...chart, metrics: [1, 2, 3] })).not.toBe("");
+    expect(cards(number, { ...chart, x: 8 })).not.toBe("");
+    expect(changed("section", { options: { ...options, line: { show: "metrics", metrics: [9] } } })).not.toBe("");
+    expect(changed("section", { options: { ...options, line: { show: "words", words: "two\nlines" } } })).not.toBe("");
+    expect(changed("section", { options: {} })).not.toBe("");
   });
 
   it("takes the spec's example, every design and both emphases", () => {

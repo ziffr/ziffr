@@ -4,9 +4,12 @@
 // while the creator's role may create. A key never shares, deletes, publishes a View Link, picks a theme, moves widgets
 // to exact places, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
+import { lateForSections } from "./section-late";
+import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, type SectionLineKind } from "./section-rules";
+import { resolveTagWidgets } from "./tag-widgets";
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
 import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
-import { visibleDashboards, visibleToPrograms } from "./access";
+import { getCanvasData, visibleDashboards, visibleToPrograms } from "./access";
 import { audit } from "./audit-log";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
 import { createDashboard, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, updateWidget } from "./dashboards";
@@ -16,7 +19,7 @@ import { withVersionNote } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { TEMPLATES } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
-import type { Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
+import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
 
 /** Dashboards one key may create in any 24 hours. */
 export const DASHBOARDS_PER_DAY = 50;
@@ -47,10 +50,17 @@ export type ApiDashboardSummary = { id: number; name: string; role: "owner" | "e
 
 /** One widget as a program sees it: what it shows, never its settings (which can hold a Free Layout's drawing and
  * are not needed to decide what to change) and never values (read those per Metric). */
-export type ApiWidget = { id: number; view: TemplateId; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: ApiNote; display?: DisplayPeriod };
+export type ApiWidget = { id: number; view: TemplateId; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: ApiNote; section?: ApiSection; display?: DisplayPeriod };
 
 /** What a Note Widget says, for a program: its plain text and whether it is highlighted. Its heading is the title. */
 export type ApiNote = { text: string; highlighted: boolean };
+
+/** A Section (GLOSSARY: Section), for a program: what the line beside its heading is set to say, the words or the Metrics (slugs) it is set to, whether it starts folded, and the line itself as this
+ * key's creator reads it now ("" when there is nothing to say). Its heading is the title; every widget after it, up to the next Section, belongs to it. */
+export type ApiSection = { line: SectionLineKind; words?: string; metrics: string[]; folded: boolean; says: string };
+
+/** What a key sets of a Section; the Metrics are slugs of Metrics that a widget on the dashboard draws. */
+export type KeySection = { line?: SectionLineKind; words?: string; metrics?: string[]; folded?: boolean };
 
 /** The note of a widget as a program sees it, or nothing for any other widget. */
 export const noteOf = (w: Pick<Widget, "template" | "settings">): { note?: ApiNote } =>
@@ -165,6 +175,43 @@ export async function getDashboardWithKey(actor: KeyActor, id: number): Promise<
   return asSeen(actor, Number(id));
 }
 
+/** How each Section of a dashboard reads for this person through a program. Visibility: the line is written from `byId` alone, the Metrics the creator sees through programs, so a hidden one is
+ * neither counted nor named. One read for all of them, and none where no Section has a line to work out. */
+async function sectionsAsSeen(actor: Pick<Actor, "workspaceId" | "personId">, rows: Widget[], byId: Map<number, Metric>): Promise<(w: Widget) => ApiSection> {
+  const counted = rows.some((w) => isSection(w) && ["problems", "metrics"].includes(sectionLineOf(w.settings)));
+  // A Tag widget is counted as this person gets it, as on their screen.
+  const widgets = (counted ? await resolveTagWidgets(actor as Actor, rows) : rows).map((w) => (isSection(w) ? widgetForReader(w, (id) => byId.has(id))! : w));
+  const drawn = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))].filter((id) => byId.has(id));
+  let data: CanvasData | null = null;
+  if (counted) {
+    const all = await getCanvasData(actor.workspaceId, actor.personId, { cells: drawn, seriesOf: (visible) => visible.filter((m) => drawn.includes(m.id)).map((m) => m.id) });
+    const metrics = all.metrics.filter((m) => byId.has(m.id));
+    data = { ...all, metrics, late: await lateForSections(actor.workspaceId, widgets, metrics) };
+  }
+  return (w) => {
+    const own = widgets.find((x) => x.id === w.id)!;
+    const s = own.settings ?? {};
+    const line = sectionLineOf(s);
+    return {
+      line, ...(s.sectionWords ? { words: s.sectionWords } : {}), folded: s.sectionFolded === true,
+      metrics: sectionPicks(s).flatMap((id) => byId.get(id)?.slug ?? []),
+      says: line === "words" ? s.sectionWords ?? "" : data ? sectionText(sectionLine(own, widgets, data)) : "",
+    };
+  };
+}
+
+/** A Section's settings from what a key sent, over those it has: Metrics by slug, only ones the creator sees. The core checks the rest (dashboards.ts). */
+function keySection(cur: WidgetSettings, sent: KeySection | undefined, bySlug: Map<string, Metric>): WidgetSettings {
+  const { line, words, metrics, folded } = sent ?? {};
+  return {
+    ...cur,
+    ...(line !== undefined ? { sectionLine: line } : {}),
+    ...(words !== undefined ? { sectionWords: String(words) } : {}),
+    ...(metrics !== undefined ? { sectionMetrics: idsFor(bySlug, metrics) } : {}),
+    ...(folded !== undefined ? { sectionFolded: folded === true } : {}),
+  };
+}
+
 /** A dashboard as getDashboardWithKey shows it, without the scope check: what a key just changed is answered back
  * even when it may not read dashboards otherwise. */
 async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number): Promise<ApiDashboard> {
@@ -173,7 +220,10 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
     db().from("widgets").select("*").eq("dashboard_id", d.id).eq("workspace_id", actor.workspaceId).order("y").order("x").order("id"),
     seenMetrics(actor),
   ]);
-  const widgets = ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map((w): ApiWidget => ({
+  const rows = (await openRows("widgets", actor.workspaceId, data)) as Widget[];
+  const section = await sectionsAsSeen(actor, rows, byId);
+  const widgets = rows.map((w): ApiWidget => ({
+    ...(isSection(w) ? { section: section(w) } : {}),
     id: w.id, view: w.template, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
     metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => byId.get(m)?.slug).filter((s): s is string => Boolean(s)),
     ...(isFinding(w) ? { words: wordsOf(w.settings ?? {}) } : {}),
@@ -216,7 +266,7 @@ export async function createDashboardFromTemplateWithKey(actor: KeyActor, input:
 }
 
 /** What a key adds to a dashboard: a built-in view with Metrics, or a team Widget Template with its Slots filled. */
-export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: string[]; fills?: string[][]; title?: string | null; settings?: KeySettings; confirmReveal?: boolean };
+export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: string[]; fills?: string[][]; title?: string | null; settings?: KeySettings; section?: KeySection; confirmReveal?: boolean };
 
 /** Adds a widget to a dashboard the creator may change, in the first free place (scope dashboards:write). Answers
  * the widget as programs see it. */
@@ -234,6 +284,11 @@ export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, inp
     }
     const view = input.view ?? "number";
     if (!KEY_VIEWS.includes(view)) throw new Unusable(`A key may place these views: ${KEY_VIEWS.join(", ")}.`);
+    if (view === "section") {
+      if (input.metrics?.length || input.settings) throw new Unusable("A Section draws no Metric itself: set its line in “section”.");
+      return placeWidget(creator, d.id, { type: "spec", template: view, metricIds: [], settings: keySection({}, input.section, bySlug), title: input.title ?? undefined });
+    }
+    if (input.section) throw new Unusable("“section” is only for the view “section”.");
     const metricIds = idsFor(bySlug, input.metrics);
     if (!metricIds.length) throw new Unusable("Name at least one Metric.");
     return placeWidget(creator, d.id, { type: "spec", template: view, metricIds, settings: { ...TEMPLATES[view].settings, ...keySettings(input.settings) }, ...(input.title ? { title: input.title } : {}) }, undefined, { confirmReveal: input.confirmReveal === true });
@@ -250,6 +305,13 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
     if (!KEY_VIEWS.includes(cur.template)) throw new Unusable(isFinding(cur) ? "Change a Finding's words with PATCH /dashboards/{id}/findings/{findingId}." : "This widget can only be changed in Ziffr.");
     if (input.view !== undefined && !KEY_VIEWS.includes(input.view)) throw new Unusable(`A key may use these views: ${KEY_VIEWS.join(", ")}.`);
     const { bySlug } = await seenMetrics(creator);
+    if (cur.template === "section" || input.view === "section") {
+      if (cur.template !== "section" || (input.view && input.view !== "section")) throw new Unusable("A Section stays a Section. Add another widget instead.");
+      if (input.metrics?.length || input.settings) throw new Unusable("A Section draws no Metric itself: set its line in “section”.");
+      await updateWidget(creator, cur.id, { ...(input.section ? { settings: keySection(cur.settings ?? {}, input.section, bySlug), strictPicks: input.section.metrics !== undefined } : {}), ...(input.title !== undefined ? { title: input.title } : {}) });
+      return;
+    }
+    if (input.section) throw new Unusable("“section” is only for the view “section”.");
     const metricIds = input.metrics !== undefined ? idsFor(bySlug, input.metrics) : undefined;
     if (metricIds && !metricIds.length) throw new Unusable("Name at least one Metric.");
     const settings = input.settings ? { ...(input.view ? TEMPLATES[input.view].settings : cur.settings), ...keySettings(input.settings) } : undefined;
