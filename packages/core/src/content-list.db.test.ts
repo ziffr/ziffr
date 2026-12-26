@@ -198,6 +198,20 @@ describe("listContent: what a non-owner never learns", () => {
     expect(JSON.stringify(page)).not.toMatch(/Draft on|Shown on hidden|Secret Finding/);
   });
 
+  it("names an untitled Finding by its first written words, never filled in, and only for who sees its dashboard", async () => {
+    const t = await team();
+    const finding = (owner: string, dashboard_id: number, template: string, settings: object) => db().from("widgets").insert({ workspace_id: t.w.id, owner_id: owner, dashboard_id, template, metric_ids: [], settings });
+    await finding(t.sara, t.dSara, "story", { kicker: "Revenue bridge" });
+    await finding(t.sara, t.dSara, "story", { headline: "{metric} {change yoy} on last year", subline: "Change against the year before" });
+    await finding(t.sara, t.dSara, "story", {});
+    await finding(t.ben, t.dBen, "story", { headline: "Secret words of Ben" });
+    const page = await listContent(t.a(t.sara, "owner"), { kinds: ["finding"] });
+    expect(flat(page).map((i) => i.name).sort()).toEqual(["", "Change against the year before", "Revenue bridge"]);
+    expect(JSON.stringify(page)).not.toContain("Secret words");
+    expect(names(await listContent(t.a(t.sara, "owner"), { kinds: ["finding"], query: "bridge" }))).toEqual(["Revenue bridge"]);
+    expect((await listContent(t.a(t.sara, "owner"), { kinds: ["finding"], query: "secret words" })).items).toEqual([]);
+  });
+
   it("the owner filter and the search change neither the counts nor the total of hidden things", async () => {
     const t = await team();
     const all = await listContent(t.a(t.sara, "owner"), { kinds: ["dashboard", "deck"] });

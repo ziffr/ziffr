@@ -9,6 +9,8 @@ import { Forbidden, type Actor } from "./actor";
 import { getBoardShares } from "./access";
 import { objectRoles } from "./visibility";
 import { openRows } from "./sealed-columns";
+import { writtenName } from "./placeholders";
+import type { WidgetSettings } from "./types";
 import { TEMPLATES } from "./widget-templates";
 import { ServerFault } from "./server-fault";
 import { MADE_DECKS_ON } from "./made-decks-on";
@@ -39,7 +41,7 @@ export type ContentFilters = { ownerId?: string; shared?: "private" | "shared"; 
 /** The request: kinds (all when empty), search in names, filters and the page (from 1). */
 export type ContentRequest = { kinds?: readonly string[]; query?: string; filters?: ContentFilters; page?: number; pageSize?: number };
 
-/** One item the actor may see. `name` is the dashboard, deck, template or Finding's name, or a View Link's label, or a Snapshot's label. */
+/** One item the actor may see. `name` is the dashboard, deck or template's name, a Finding's title or first written words, or a View Link's label, or a Snapshot's label. */
 export type ContentItem = {
   kind: ContentKind; id: number; name: string; ownerId: string; changedAt: string;
   /** Other people who see it, by Shares and Groups: 0 means only the owner. A View Link or Snapshot says nothing of its own. */
@@ -174,17 +176,23 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     }
   }
 
-  // Findings: the widgets of dashboards drawn as editorial graphics; their titles are sealed, opened only for the ones seen.
+  // Findings: the widgets of dashboards drawn as editorial graphics; their words are sealed, opened only for the ones seen.
+  // A Finding is named by its title, else by its first written words as the dashboard shows them (never filled in: see `writtenName`).
   if (STORY_VIEWS.length) {
-    const findRes = await db().from("widgets").select("id, dashboard_id, title, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
-    const rows = rowsOf<{ id: number; dashboard_id: number; title: string | null; created_at: string; workspace_id: string }>(findRes as never);
+    const findRes = await db().from("widgets").select("id, dashboard_id, template, title, settings, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
+    const rows = rowsOf<{ id: number; dashboard_id: number; template: string; title: string | null; settings: WidgetSettings | null; created_at: string; workspace_id: string }>(findRes as never);
     const shown = await openRows("widgets", ws, rows.filter((w) => dashSeen(w.dashboard_id)));
-    const titles = new Map((shown as unknown as { id: number; title: string | null }[]).map((w) => [w.id, w.title ?? ""]));
+    const names = new Map(shown.map((w) => {
+      const s = w.settings ?? {};
+      // Only a composed Finding draws a kicker and a footnote.
+      const words = w.template === "story" ? [s.headline, s.kicker, s.subline, s.footnote, s.source] : [s.headline, s.subline, s.source];
+      return [w.id, writtenName([w.title, ...words])];
+    }));
     for (const w of rows) {
       const dash = dashById.get(w.dashboard_id);
       if (!dash) continue;
       const seen = dashSeen(w.dashboard_id);
-      raw.push({ kind: "finding", id: w.id, name: seen ? titles.get(w.id) ?? "" : "", ownerId: dash.owner_id, changedAt: w.created_at, parent: { type: "dashboard", id: w.dashboard_id }, seen });
+      raw.push({ kind: "finding", id: w.id, name: seen ? names.get(w.id) ?? "" : "", ownerId: dash.owner_id, changedAt: w.created_at, parent: { type: "dashboard", id: w.dashboard_id }, seen });
     }
   }
 
