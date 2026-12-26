@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
 import { format } from "date-fns";
-import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListChecks, ListTodo, MessageCircleQuestion, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
+import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListChecks, ListTodo, MessageCircleQuestion, Maximize2, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, ContextMenuCheckboxItem, ContextMenuRadioGroup, ContextMenuRadioItem } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -27,10 +27,11 @@ import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { LazyMetricChart } from "./lazy-metric-chart";
 import { templatesFor, TEMPLATES, templateOf } from "@/views/templates";
 import { StoryEditor } from "@/components/story-editor";
+import { isCalmNumber } from "@/views/calm-number";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import { CompareTable } from "@/components/compare-table";
 import { ComparisonsMenu } from "@/components/comparisons-menu";
-import { openQuickLook, QuickLookButton } from "@/components/metric-quick-look";
+import { openQuickLook } from "@/components/metric-quick-look";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
 import { judgedAgainst, resolverFrom } from "@ziffr/core/compare";
@@ -50,10 +51,10 @@ import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
 import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
-import { FullScreenButton } from "./full-screen";
+import { FullScreenDialog } from "./full-screen";
 import { panelSide, type PanelSide } from "./panel-side";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
-import { NoteEditButton, NoteEditor, NoteStart } from "./note-editor";
+import { NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
 import { WidgetScaleProvider, widgetScaleStyle, useMeasuredWidgetScale } from "@/views/widget-scale";
 import { HEADER_FITS, HeaderStatusProvider, type HeaderStatus } from "@/views/header-status";
@@ -89,7 +90,7 @@ type Props = {
   mayCompare?: boolean;
   /** View Links: the card and its numbers only, no menus and nothing that calls the server. */
   readOnly?: boolean;
-  /** No Maximise button: the card is already presented full size (Present mode). */
+  /** No Maximise in the menu: the card is already presented full size (Present mode). */
   noMaximise?: boolean;
 };
 
@@ -116,6 +117,22 @@ function ChangeWindowMenu({ K, widget, change }: { K: typeof CM | typeof DM; wid
         ))}
       </K.SubContent>
     </K.Sub>
+  );
+}
+
+/** The look of a Number widget. "With trend" is the default and is stored as no setting at all. */
+function NumberLookMenu({ K, widget, change, setLook }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void; setLook: (v: null) => void }) {
+  const { numberLook, ...rest } = widget.settings;
+  return (
+    <>
+      <K.Separator />
+      {/* Plain items, as for Show notes: a radio group does not fire inside this nested submenu. */}
+      {([["With trend", undefined], ["Calm", "calm"]] as const).map(([text, look]) => (
+        <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => change({ settings: look ? { ...rest, numberLook: look } : rest })} aria-current={numberLook === look ? "true" : undefined}>
+          <Check aria-hidden className={numberLook === look ? "" : "invisible"} /> Look: {text}
+        </K.Item>
+      ))}
+    </>
   );
 }
 
@@ -154,6 +171,7 @@ function VarianceMenu({ K, widget, change }: { K: typeof CM | typeof DM; widget:
 function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy, noMaximise = false }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
+  const [maximised, setMaximised] = useState(false);
   const [metricsOpen, setMetricsOpen] = useState(false);
   const slotFill = useSlotFill(data);
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -198,7 +216,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   // What the card is called where it has no title of its own: in the names of its menu and buttons.
   const called = title || templateOf(widget).label;
   const open = ms.reduce((n, x) => n + (data.openActions[x.id] ?? 0), 0);
-  const openText = `${open} open ${open === 1 ? "question or task" : "questions or tasks"} for ${called}`;
+  const notes = ms.reduce((n, x) => n + (data.openNotes?.[x.id] ?? 0), 0);
   const source: DropSource = widget.id ? { type: "widget", id: widget.id } : { type: "spec", template: widget.template, metricIds: widget.metric_ids, settings: widget.settings, title: widget.title ?? undefined };
 
   // When the frame fills the screen the panel hangs from a point inside it (top centre, below the header) so it stays on screen.
@@ -256,6 +274,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   // One item list, rendered both as right-click menu and ⋯ menu.
   const items = (K: typeof CM | typeof DM) => (
     <>
+      {!noMaximise && <K.Item onClick={() => setTimeout(() => setMaximised(true), 0)}><Maximize2 /> Maximise</K.Item>}
       {m && <K.Item onClick={() => openPanel("history")}><History /> History</K.Item>}
       {m && <K.Item onClick={() => openPanel("ask", "question")}><MessageCircleQuestion /> Ask a question…</K.Item>}
       {m && <K.Item onClick={() => openPanel("ask", "task")}><ListTodo /> Assign a task…</K.Item>}
@@ -281,6 +300,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                   ))}
                 </>
               )}
+              {widget.template === "number" && widget.id && <NumberLookMenu K={K} widget={widget} change={change} setLook={setLook} />}
               {(widget.template === "line" || widget.template === "bars") && (
                 <>
                   <K.Separator />
@@ -434,16 +454,13 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {dragHandle && <GripVertical aria-hidden className="-ml-2 size-3.5 max-[420px]:hidden text-muted-foreground opacity-0 group-hover/widget:opacity-100" />}
             {/* On a small phone the title takes the first line (two lines at most) with the menu beside it, and the status chip and
                 buttons wrap under it, so no title is cut to "R..." (#1123). */}
-            <span className={cn("widget-text-sm truncate font-semibold max-[420px]:order-1 max-[420px]:line-clamp-2 max-[420px]:min-w-0 max-[420px]:flex-[1_1_calc(100%-3.5rem)] max-[420px]:whitespace-normal max-[420px]:break-words", isNote && NOTE_HEADING, isNote && "min-w-0", editable && mayWriteNote && "max-[420px]:flex-[1_1_calc(100%-6.5rem)]")}>{title}</span>
+            <span className={cn("widget-text-sm truncate font-semibold max-[420px]:order-1 max-[420px]:line-clamp-2 max-[420px]:min-w-0 max-[420px]:flex-[1_1_calc(100%-3.5rem)] max-[420px]:whitespace-normal max-[420px]:break-words", isNote && NOTE_HEADING, isNote && "min-w-0")}>{title}</span>
             {status && <span className={cn("shrink-0 max-[420px]:order-3", HEADER_FITS.showHeader)}><TargetChip {...status} /></span>}
-            {ms.length === 1 && <QuickLookButton slug={ms[0].slug} name={ms[0].name} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground max-md:size-11 max-md:-my-2.5 max-[420px]:order-3 opacity-0 outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/widget:opacity-100 max-md:opacity-100" />}
             {/* It keeps drawing an Archived Metric's history, and says that no new values come (GLOSSARY: Archived Metric). */}
             {ms.some(isArchived) && <span title={ms.length > 1 ? "Some of its Metrics are archived: they take no new values." : "Its Metric is archived: it takes no new values."} className="widget-text-xs flex shrink-0 items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-[1.15em]" /> Archived</span>}
-            {!noMaximise && <FullScreenButton label="Maximise" name={called}><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenButton>}
-            {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
-            {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
+            <OpenActionsButton slugs={ms.map((x) => x.slug)} actions={open} notes={notes} about={called} />
             <DropdownMenu>
-              <DropdownMenuTrigger ref={menuButton} aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
+              <DropdownMenuTrigger ref={menuButton} aria-label={`Options for ${called}`} className="ml-auto -mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100" onMouseDown={(e) => e.stopPropagation()}>
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">{items(DM)}</DropdownMenuContent>
@@ -461,7 +478,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                 {widget.settings.tagView.more > 0 && <Link href={`/metrics?tag=${encodeURIComponent(widget.settings.tagView.name)}`} className="underline underline-offset-2">and {widget.settings.tagView.more} more</Link>}
               </p>
             )}
-            {m && templateOf(widget).kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
+            {m && templateOf(widget).kind === "metric" && !isCalmNumber(widget) && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
           </div>
           </>)}
           </ObservationDetailsProvider>
@@ -472,8 +489,8 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         <ContextMenuContent className="w-56">{items(CM)}</ContextMenuContent>
       </ContextMenu>
 
-      {slotFill.dialog}
-      {confirmDialog}
+      <FullScreenDialog open={maximised} onOpenChange={setMaximised} name={called} returnFocus={menuButton}><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenDialog>
+      {slotFill.dialog}{confirmDialog}
       {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}

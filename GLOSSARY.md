@@ -366,7 +366,7 @@ A panel that opens on the right over the current page (on a phone it covers the 
 _Avoid_: Drawer, side panel, modal, dialog (a dialog is a small window for a decision, such as a confirmation)
 
 **Quick look**:
-A Slide-over with a Metric's latest value, target, trend and owner, opened from the Metric's name in a list or on a Widget without leaving the page. Below them its **Timeline** holds what is about the Metric: the Questions and Tasks still open first, then its periods, newest first, each with its value, its Questions and Tasks and its notes. _Avoid_: Peek, Details; feed, activity (for the Timeline)
+A Slide-over with a Metric's latest value, target, trend and owner, opened without leaving the page: beside the Metric's name in the Metrics list, or with **Quick look** in the ⋯ menu of a Widget or of a pinned card on Home. Below them its **Timeline** holds what is about the Metric: the Questions and Tasks still open first, then its periods, newest first, each with its value, its Questions and Tasks and its notes. _Avoid_: Peek, Details; feed, activity (for the Timeline)
 
 **View Design**:
 A View written as a file: its Slots, its marks and what each shows, and its Theme colours. Ziffr checks it and draws it with its own renderer; it holds no code. Every built-in View that draws Metrics or an Analysis is one; Findings are drawn by code of their own.
@@ -421,11 +421,11 @@ A word in braces in a text that is filled in from the data, such as the metric's
 _Avoid_: Token, variable, merge field
 
 **Widget**:
-One metric drawn with a view and its settings, such as time window, target band or visible history. A saved widget can be reused; placing it on a dashboard places an independent copy.
+One metric drawn with a view and its settings, such as time window, target band, visible history or, for a number with sparkline, the Calm look (the value and one line). A saved widget can be reused; placing it on a dashboard places an independent copy.
 _Avoid_: Tile, card, panel, chart
 
 **Maximise**:
-The button on every Widget (four arrows) that opens the same Widget over the whole screen, drawn at that size, with the same numbers and nothing more; it is on Widgets seen through a View Link too, and left out of print and Present mode. An Analysis chart has a **Full screen** button that does the same for one answer on Analyze. Not Present mode, which steps through a Dashboard.
+The entry in every Widget's ⋯ menu that opens the same Widget over the whole screen, drawn at that size, with the same numbers and nothing more; Widgets seen through a View Link have it too, in a ⋯ menu that holds only this, and left out of print and Present mode. An Analysis chart has a **Full screen** button that does the same for one answer on Analyze. Not Present mode, which steps through a Dashboard.
 _Avoid_: Expand, zoom, enlarge
 
 **Note Widget**:

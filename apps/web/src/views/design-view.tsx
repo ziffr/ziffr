@@ -29,6 +29,7 @@ import { useRecipeBudget } from "./recipe-budget";
 import type { RecipeResults } from "@ziffr/core/recipe-run";
 import { drawnOutputs } from "@ziffr/core/analysis-recipe";
 import { StatusChip } from "./header-status";
+import { CalmLine, isCalmNumber } from "./calm-number";
 import { hasNoValues, NoValuesNote } from "./no-values-note";
 import { cn } from "@/lib/utils";
 import { ApprovalMark } from "./approval-mark";
@@ -209,6 +210,20 @@ export function DesignView({ design, widget, metrics, data, onPointContext }: Pr
     );
   // A point of a combined series is a span, not one of the Metric's periods: there is no single value to ask about.
   const ctx = onPointContext && !v.combined ? (p: string) => onPointContext(m.id, p) : undefined;
+  // The Calm look of a Number widget: the value and one line, keeping what says the value is not final (approval, a span not yet whole).
+  if (isCalmNumber(widget)) {
+    const { last } = v;
+    return (
+      <div className={cn("flex h-full flex-col", v.roomy && "items-center justify-center text-center")}>
+        <TextView style="headline" pieces={[{ show: "latest.value" }]} v={v} />
+        <div className={STYLE.caption} title={v.note ?? undefined}>
+          <CalmLine metric={m} data={data} by={v.by} last={last} goal={v.goal(last)} />
+          {last && (last.toDate || isPartial(last)) && <span>{heldText(last, m.period)}</span>}
+          {textValue("latest.approval", v)}
+        </div>
+      </div>
+    );
+  }
   return (
     // With room to spare, what does not grow is centred rather than pinned to the top (#778).
     // A design with nothing that grows (a number without its sparkline) is centred both ways (#789).

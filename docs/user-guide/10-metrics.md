@@ -30,6 +30,8 @@ Example: Northwind's Sara types "revenue" and presses Enter. She sees **Revenue*
 2. Read the panel on the right: latest value, change, trend line, **Target**, **Owner** and the **Timeline**.
 3. Press **Open the Metric** for the full page, or **Close** (or Esc) to go back to the list.
 
+If the panel does not load, press **Try again**. After an update of Ziffr it says **Ziffr was updated. Reload the page.**: press **Reload**, and the panel opens again.
+
 The **Timeline** shows what was asked, done and noted about the Metric:
 
 - **Open** comes first: every question and task that still waits, however old.
@@ -320,6 +322,7 @@ A pinned card on Home has its own **⋯** menu:
 
 - **Show as** changes how that card draws the number. **Automatic**, the usual choice, lets Home pick. The other choices are the views that fit the Metric: a number, a line, bars, a gauge (where the Metric has a target) and **Is it unusual?** (once there is enough history). If your choice stops fitting, for example because the target was removed, the card draws as Automatic. The choice is yours alone, is the same on your phone and computer, and goes when you unpin. A Goal has only its Goal tile, so there is nothing to choose.
 - **Open Metric** opens its page, as a click on the card does.
+- **Quick look** opens the Metric's [quick look](#take-a-quick-look-without-leaving-the-list) beside Home.
 - **Unpin** takes the card off your Home. On the card two Goals share, the menu names each one.
 
 Example: pin **Revenue** and it shows on your Home with its trend.

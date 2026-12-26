@@ -19,6 +19,7 @@ import { dataAsOf } from "@ziffr/core/snapshot-periods";
 import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
+import { isCalmNumber } from "./calm-number";
 import { DesignBoundary } from "./design-boundary";
 import { GoalsHeatmap } from "./goals-heatmap";
 import { GoalsOverview } from "./goals-overview";
@@ -160,7 +161,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // Every tile that draws an offered number names its source; a count (never a name) says how many were not served.
   // A Widget of one Offered Metric gets the compare strip an own card has, worked out from the series already served (no read);
   // several series show their newest values in the list instead, since a strip under many names would belong to none of them.
-  const stripOf = over && over.shown.length === 1 && templateOf(widget).kind === "metric" && (d.series[over.shown[0].slug]?.length ?? 0) > 1 ? over.shown[0] : null;
+  const stripOf = over && !isCalmNumber(widget) && over.shown.length === 1 && templateOf(widget).kind === "metric" && (d.series[over.shown[0].slug]?.length ?? 0) > 1 ? over.shown[0] : null;
   const framed = (node: React.ReactNode) => over ? (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="min-h-0 flex-1">{node}</div>

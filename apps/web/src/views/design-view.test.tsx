@@ -108,3 +108,50 @@ describe("a month with a planned figure", () => {
     expect(draw(BUILT_IN_DESIGNS.number, { window: 12 }, d)).toContain("Too low");
   });
 });
+
+describe("DesignView, the Calm look of a Number widget", () => {
+  const m = data.metrics[0];
+  const own = shownSeries(m, data, undefined, {}).points;
+  const last = own.at(-1)!;
+  const withMetric = (patch: Partial<typeof m>, points?: { period: string; value: number }[]): CanvasData => ({
+    ...data,
+    targets: {},
+    metrics: data.metrics.map((x) => (x.id === m.id ? { ...x, ...patch } : x)),
+    series: points ? { ...data.series, [m.slug]: points as CanvasData["series"][string] } : data.series,
+  });
+  const calm = (d: CanvasData) => renderToStaticMarkup(<DesignView design={BUILT_IN_DESIGNS.number} widget={{ template: "number", metric_ids: [m.id], settings: { numberLook: "calm" } }} metrics={d.metrics.filter((x) => x.id === m.id)} data={d} />);
+  const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const two = [{ period: "2026-04-01", value: 100 }, { period: "2026-05-01", value: 40 }];
+
+  it("says the Target with a word as well as a colour, and draws no trend line", () => {
+    const on = calm(withMetric({ polarity: "higher", target_min: 0, target_max: null }));
+    expect(text(on)).toContain(`Target ${formatValue(m, 0, data.numberStyle)}`);
+    expect(on).toContain("text-[var(--good)]");
+    expect(on).toContain('class="sr-only"');
+    expect(on).not.toContain("<svg viewBox");
+    const off = calm(withMetric({ polarity: "higher", target_min: last.value + 1, target_max: null }));
+    expect(off).toContain("text-destructive");
+  });
+
+  it("judges a month by its own planned figure, not by the Target Range", () => {
+    const d = withMetric({ polarity: "higher", target_min: 0, target_max: null, period: "month" });
+    const html = calm({ ...d, targets: { [m.id]: [{ period: last.period, value: last.value * 2 }] } });
+    expect(text(html)).toContain(`Target ${formatValue(m, last.value * 2, data.numberStyle)}`);
+    expect(html).toContain("text-destructive");
+  });
+
+  it("without a Target shows the change since the period before, coloured only where Polarity says what is good", () => {
+    const none = { target_min: null, target_max: null, period: "month" as const };
+    const down = calm(withMetric({ ...none, polarity: "higher" }, two));
+    expect(text(down)).toContain(`▼ Down ${formatValue(m, 60, data.numberStyle)}`);
+    expect(down).toContain("text-destructive");
+    const neutral = calm(withMetric({ ...none, polarity: "target" }, two));
+    expect(neutral).not.toContain("text-destructive");
+    expect(neutral).not.toContain("text-[var(--good)]");
+  });
+
+  it("shows no line at all without an earlier value", () => {
+    const html = calm(withMetric({ target_min: null, target_max: null, period: "month" }, [two[1]]));
+    expect(text(html)).not.toMatch(/[▲▼●]|Target/);
+  });
+});

@@ -1,10 +1,23 @@
 // The Actions about a Widget's Metrics against the real database (GLOSSARY: Action, Widget): only Actions the person may
 // read, only for Metrics they see, none closed, nothing of another Workspace.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
-import { openActionsAboutMetrics } from "./metric-actions";
+import { getCanvasData } from "./access";
+import { notesAboutMetrics, openActionsAboutMetrics } from "./metric-actions";
 import { JANUARY, periodStart } from "./periods";
 import { workspace } from "./test/db-fixtures";
+import { countNotesOfMetrics, currentValueNotes, writeValueNote } from "./value-notes";
+
+// Which tables' sealed columns were opened, and a switch that makes the read of the notes' states fail.
+const { opened, broken } = vi.hoisted(() => ({ opened: [] as string[], broken: { on: false } }));
+vi.mock("./sealed-columns", async (original) => {
+  const real = await original<typeof import("./sealed-columns")>();
+  return { ...real, openRows: (...args: Parameters<typeof real.openRows>) => { opened.push(args[0]); return real.openRows(...args); } };
+});
+vi.mock("./value-note-store", async (original) => {
+  const real = await original<typeof import("./value-note-store")>();
+  return { ...real, noteStates: async (...args: Parameters<typeof real.noteStates>) => { if (broken.on) throw new Error("The notes could not be read."); return real.noteStates(...args); } };
+});
 
 let w: Awaited<ReturnType<typeof workspace>>;
 let other: Awaited<ReturnType<typeof workspace>>;
@@ -52,5 +65,70 @@ describe("the Actions about a Widget's Metrics", () => {
     const rows = await openActionsAboutMetrics(w.actor(gus, "guest"), [payroll.slug, visits.slug]);
     expect(rows.map((r) => r.id)).toEqual([openId]);
     expect(rows[0].assigneeName).toBeNull();
+  });
+});
+
+describe("the notes about a Widget's Metrics", () => {
+  beforeAll(async () => { await w.value(payroll.id, thisMonth, 5); await writeValueNote(w.actor(sara), { metricId: payroll.id, period: thisMonth, words: "Two new hires." }); });
+
+  it("are listed and counted for someone who sees the Metric, a Guest reading no other person's name", async () => {
+    expect((await notesAboutMetrics(w.actor(carla, "member"), [payroll.slug, visits.slug])).notes).toMatchObject([{ words: "Two new hires.", metric: { slug: payroll.slug, name: "Payroll" } }]);
+    const [seen] = (await notesAboutMetrics(w.actor(sara), [payroll.slug])).notes;
+    const [guest] = (await notesAboutMetrics(w.actor(gus, "guest"), [payroll.slug])).notes;
+    expect(guest.author).not.toBe(seen.author);
+    expect((await getCanvasData(w.id, carla, { seriesOf: [payroll.id], noteCounts: true })).openNotes).toEqual({ [payroll.id]: 1 });
+  });
+
+  it("are neither listed nor counted for someone who does not see the Metric", async () => {
+    expect(await notesAboutMetrics(w.actor(ben, "member"), [payroll.slug])).toEqual({ notes: [], more: false });
+    expect(await notesAboutMetrics(w.actor(sara), [theirs.slug])).toEqual({ notes: [], more: false });
+    expect((await getCanvasData(w.id, ben, { seriesOf: [payroll.id], noteCounts: true })).openNotes).toEqual({});
+  });
+});
+
+describe("what counting and listing notes costs, and what happens when it fails", () => {
+  const months = Array.from({ length: 101 }, (_, n) => new Date(Date.UTC(2015, n, 1)).toISOString().slice(0, 10));
+  let long: typeof payroll;
+
+  beforeAll(async () => {
+    long = await w.metric(sara, { name: "Long" });
+    await w.share(long.id, carla);
+    for (const month of months) {
+      await w.value(long.id, month, 1);
+      await writeValueNote(w.actor(sara), { metricId: long.id, period: month, words: `Note ${month}` });
+    }
+  }, 120_000);
+
+  it("is counted only when a page asks for it", async () => {
+    expect(await getCanvasData(w.id, carla, { seriesOf: [long.id] })).not.toHaveProperty("openNotes");
+  });
+
+  it("counts the newest 100 periods, opening no note words and no values", async () => {
+    opened.length = 0;
+    expect(await countNotesOfMetrics(w.actor(carla, "member"), [long.id], {})).toEqual({ [long.id]: 100 });
+    expect(opened).not.toContain("value_notes");
+    expect(opened).not.toContain("observations");
+  });
+
+  it("lists the newest periods first, says when there are more, and reads more periods than one request names", async () => {
+    const some = await notesAboutMetrics(w.actor(carla, "member"), [long.slug], 2);
+    expect(some.notes.map((n) => n.words)).toEqual([`Note ${months[100]}`, `Note ${months[99]}`]);
+    expect(some.more).toBe(true);
+    expect((await notesAboutMetrics(w.actor(carla, "member"), [long.slug])).notes).toHaveLength(100);
+    expect(await currentValueNotes(w.actor(carla, "member"), long.id, months)).toHaveProperty(months[0]);
+  });
+
+  it("leaves the count out when it fails, and the panel's own read throws", async () => {
+    broken.on = true;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const data = await getCanvasData(w.id, carla, { seriesOf: [long.id], noteCounts: true });
+      expect(data).not.toHaveProperty("openNotes");
+      expect(data.series[long.slug]).toHaveLength(101);
+      await expect(notesAboutMetrics(w.actor(carla, "member"), [long.slug])).rejects.toThrow("The notes could not be read.");
+    } finally {
+      broken.on = false;
+      log.mockRestore();
+    }
   });
 });
