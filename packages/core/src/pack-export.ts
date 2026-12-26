@@ -3,6 +3,7 @@
 // Security: a Pack is shown to whoever gets the file, so it holds only Metric Descriptions of Metrics the person sees
 // (never a value, an owner, a Submitter or a Token), templates, View Designs and Themes of the Workspace, and every
 // text is held to the Pack's plain-text rules: what does not fit is left out, and said so, never sent as it is.
+import type { PackTotal } from "@ziffr/pack";
 import { choiceOf } from "./metric-choices";
 import { db } from "./db";
 import { can, Forbidden, type Actor } from "./actor";
@@ -11,7 +12,8 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { readParts } from "./total-parts";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_7, TOTAL_LISTS_SINCE, PACK_FORMAT_6, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
 import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
 import { guideFromText, type PackGuideText } from "./pack-guide-text";
 import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
@@ -86,6 +88,47 @@ function assertMayExport(actor: Actor) {
   if ((actor as { key?: unknown }).key || !can(actor, "create")) throw new Forbidden();
 }
 
+// Said for a Total and never more: which Metrics are missing may be ones the person does not see.
+const NOT_WHOLE = "It adds up Metrics that are not all in the Starter Kit: add them too.";
+
+/** The target limits an entry carries: none for a Total whose targets are its parts' added up. */
+function ownTargets(m: Row, total: PackTotal | undefined): { targetMin?: number; targetMax?: number } {
+  if (total?.targets === "parts") return {};
+  return {
+    ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}),
+    ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
+  };
+}
+
+/** Where an entry's values come from: its formula, its Sources, or for a Total neither. */
+function filledBy(m: Row, formula: string | undefined, total: PackTotal | undefined): Pick<MetricFile, "formula" | "sources"> {
+  if (formula) return { formula };
+  return total ? {} : { sources: m.sources as MetricFile["sources"] };
+}
+
+/** Takes out each Total one of whose parts was dropped on the way (its name or a field did not fit), and returns the
+ * keys of the entries that stay. */
+function dropPartTotals(metrics: Pack["contents"]["metrics"] & object, held: readonly (readonly [number, string])[], picked: Set<string> | Map<string, unknown>, leftOut: { name: string; why: string }[]): Set<string> {
+  const present = () => new Set([...metrics.map((x) => x.key), ...[...held].map(([, key]) => key)]);
+  const kept = present();
+  for (let i = metrics.length - 1; i >= 0; i--) {
+    if (!metrics[i]!.total?.parts?.some((k) => !kept.has(k))) continue;
+    leftOut.push({ name: metrics[i]!.metric.name, why: NOT_WHOLE });
+    picked.delete(metrics[i]!.key);
+    metrics.splice(i, 1);
+  }
+  return present();
+}
+
+/** A Total as a kit writes it, or why it is left out. It goes in as the list of the Metrics it counts now, and only
+ * whole, so a kit never holds a smaller sum; which ones are missing is never said: the person may not see them. */
+function totalEntry(m: Row, src: "metric" | "catalog", lists: Record<number, { part: number; last: string | null }[]>, slugOf: Map<number, string>, keyOfInput: Map<string, string>): PackTotal | string {
+  const stored = m.total as { parts?: string[]; targets?: unknown };
+  const own = src === "metric" ? (lists[Number(m.id)] ?? []).filter((p) => p.last === null).map((p) => slugOf.get(p.part) ?? "") : stored.parts;
+  if (!own) return "Its Total adds up a Repeat, which a Starter Kit made here does not carry.";
+  if (!own.length || own.some((i) => !keyOfInput.has(i))) return NOT_WHOLE;
+  return { parts: own.map((i) => keyOfInput.get(i)!), targets: stored.targets === "parts" ? "parts" : "own" };
+}
 /** The Metrics this person sees, by id. */
 export async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
   const all = await getMetrics(actor.workspaceId);
@@ -252,14 +295,18 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const heldMetrics = held("metric").filter(([id]) => usable.has(id));
   for (const [id, key] of heldMetrics) keyOfInput.set(usable.get(id)!.slug, key);
   const metrics: Pack["contents"]["metrics"] = [];
+  const lists = metricRows.some((m) => m.total) ? await readParts(ws) : {};
+  const slugOf = new Map([...seen.values()].map((m) => [m.id, m.slug]));
   const picked = new Map<string, string>();
   for (const e of entries) {
     const m = e.m;
     const name = plain(m.name, 120);
     if (!name) { leftOut.push({ name: String(m.name), why: "Its name holds something a Starter Kit may not, such as a web address." }); continue; }
-    if (m.total) { leftOut.push({ name, why: "A Total is not in a Starter Kit yet." }); continue; }
+    const kept = m.total ? totalEntry(m, e.src, lists, slugOf, keyOfInput) : null;
+    if (typeof kept === "string") { leftOut.push({ name, why: kept }); continue; }
+    const total: PackTotal | undefined = kept ?? undefined;
     let formula: string | undefined;
-    if (m.formula) {
+    if (m.formula && !total) {
       const inputs = [...String(m.formula).matchAll(/\{([a-z0-9-]+)\}/g)].map((x) => x[1]);
       const missing = inputs.filter((i) => !keyOfInput.has(i));
       if (missing.length) { leftOut.push({ name, why: "It is computed from Metrics that are not in the Starter Kit: add them too." }); continue; }
@@ -282,18 +329,17 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       period: m.period as MetricFile["period"], aggregation: m.aggregation as MetricFile["aggregation"], polarity: m.polarity as MetricFile["polarity"],
       ...(unit ? { unit } : {}),
       unitPosition: m.unit_position as MetricFile["unitPosition"], valueFormat: m.format as MetricFile["valueFormat"], decimals: Number(m.decimals), submissionRule: choiceOf(m as { submission_rule: PeriodChoice; in_period_aggregation?: string | null }) as MetricFile["submissionRule"],
-      ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}),
-      ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
+      ...ownTargets(m, total),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method as MetricFile["attainmentMethod"] } : {}),
-      ...(formula ? { formula } : { sources: m.sources as MetricFile["sources"] }),
+      ...filledBy(m, formula, total),
     };
     if (!keep(file, checkMetricFileValue(file), name, leftOut)) continue;
     const ref = `${e.src}:${Number(m.id)}`;
     picked.set(e.key, ref);
     // A computed number's origin is its formula; every other one says where it comes from, when the file says it at all.
-    metrics.push({ key: e.key, metric: file, ...(chosen?.comesFrom !== undefined && !formula ? { comesFrom: comesFromOf(chosen.comesFrom, ref, name) } : {}) });
+    metrics.push({ key: e.key, metric: file, ...(total ? { total } : {}), ...(chosen?.comesFrom !== undefined && !formula && !total ? { comesFrom: comesFromOf(chosen.comesFrom, ref, name) } : {}) });
   }
-  const entryKeys = new Set([...metrics.map((x) => x.key), ...heldMetrics.map(([, key]) => key)]);
+  const entryKeys = dropPartTotals(metrics, heldMetrics, picked, leftOut);
   const suggestFor = (s: Slot) => {
     if (s.suggests && entryKeys.has(s.suggests)) return s.suggests;
     const id = (s.exampleIds ?? []).find((x) => seen.has(x));
@@ -393,12 +439,21 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
 /** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
  * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
  * Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; contents: { looks?: unknown[]; widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; contents: { metrics?: { total?: PackTotal }[]; looks?: unknown[]; widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (pack.contents.decks?.some((d) => (d.template as { format?: string } | null)?.format === DECK_TEMPLATE_FORMAT_4)) atLeast(DESCRIBED_DECKS_SINCE);
+  // A Total with a list needs the newest format, which holds everything the others do.
+  if (pack.contents.metrics?.some((m) => m.total?.parts)) {
+    pack.format = PACK_FORMAT_7;
+    atLeast(TOTAL_LISTS_SINCE);
+    if (pack.contents.looks?.length) atLeast(LOOKS_SINCE);
+    if (pack.setUp?.next !== undefined) atLeast(NEXT_SINCE);
+    if (pack.contents.widgets?.length) atLeast(WIDGETS_SINCE);
+    return;
+  }
   if (pack.contents.looks?.length) {
     // App Looks need the newest format, which holds everything the others do.
     pack.format = PACK_FORMAT_6;

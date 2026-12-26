@@ -220,7 +220,6 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   }
   // What a Pack cannot hold goes first, and with it whatever is computed from it: a template then suggests neither.
   const out = (id: number, why: string) => { leftOut.push({ name: seen.get(id)!.name, why }); metricIds.delete(id); };
-  for (const id of metricIds) if (seen.get(id)!.total) out(id, "A Total is not in a Starter Kit yet.");
   for (let again = true; again;) {
     again = false;
     for (const id of metricIds) {

@@ -6,6 +6,7 @@
 // Security: `system` and `note` are text from a stranger, plain as every name in a Pack is, bounded, read by the
 // assistant-words check with the rest of the contents, and drawn as text. An overview read back from where it was kept is
 // held to its own schema again. Keys are matched through Maps, so "constructor" is only a key.
+import { totalParts } from "./pack-totals.js";
 import { checkSchema, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
 import { formulaKeys } from "./formula-check.js";
@@ -110,12 +111,12 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
   const numbers = entries.map((m): PackNumber => {
     const head = { key: m.key, name: m.metric.name };
     const formula = m.metric.formula;
-    if (m.total) return { ...head, by: "calculated", of: named([m.total.of]) };
+    if (m.total) return { ...head, by: "calculated", of: named(totalParts(m.total)) };
     if (typeof formula === "string") {
       const only = ONLY_TARGET.exec(formula);
       if (!only) return { ...head, by: "calculated", of: named(formulaKeys(formula)) };
       const part = parts.get(only[1]!);
-      return { ...head, by: "target", of: named([part ?? only[1]!]), ...(part ? { added: true } : {}) };
+      return { ...head, by: "target", of: named(part ?? [only[1]!]), ...(part ? { added: true } : {}) };
     }
     // In the order of Ziffr's own list, whatever order the Pack names them in.
     const fills = new Set<string>((pack.feeds ?? []).filter((f) => f.fills.includes(m.key)).map((f) => f.template));
@@ -154,7 +155,7 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
 }
 
 /** Of the Totals whose target is their parts' targets added up, the entry each adds up, by the Total's key. */
-const partsOfTargets = (entries: NonNullable<Pack["contents"]["metrics"]>) => new Map(entries.flatMap((m): [string, string][] => (m.total?.targets === "parts" ? [[m.key, m.total.of]] : [])));
+const partsOfTargets = (entries: NonNullable<Pack["contents"]["metrics"]>) => new Map(entries.flatMap((m): [string, string[]][] => (m.total?.targets === "parts" ? [[m.key, totalParts(m.total)]] : [])));
 
 /** The entries whose targets someone has to set because a formula reads them, by key: for a Total that adds its parts'
  * targets up, the entry it adds up, since the targets are set there. */
@@ -162,7 +163,7 @@ export function targetKeys(pack: Pick<Pack, "contents">): string[] {
   const entries = pack.contents.metrics ?? [];
   const parts = partsOfTargets(entries);
   const keys = entries.flatMap((m) => (typeof m.metric.formula === "string" ? [...m.metric.formula.matchAll(TARGETS)].map((x) => x[1]!) : []));
-  return [...new Set(keys.map((k) => parts.get(k) ?? k))];
+  return [...new Set(keys.flatMap((k) => parts.get(k) ?? [k]))];
 }
 
 /** The targets a Pack's formulas read, as the names of the entries they are set on; “each …” for an entry made once for

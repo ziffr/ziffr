@@ -2,6 +2,7 @@
 // Designs only it needed, and the rest of the Pack stays as it is. What would go is shown first and only that is saved;
 // a result that does not pass the checks of a Pack saves nothing. Every function takes the Actor first. A draft is read
 // and changed by its creator alone (pack-drafts.ts); nothing of the Workspace is read or changed here.
+import { totalParts, type PackTotal } from "@ziffr/pack";
 import { createHash } from "node:crypto";
 import { dashboardTemplateReferences, type DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import { deckTemplateReferences, type DeckTemplateFile } from "@ziffr/pack/deck-template-file";
@@ -27,8 +28,8 @@ const called = ({ list, entry }: Listed) => `${list === "widgets" ? "the widget 
 /** What one entry names of the same Pack, each as “list/key”. */
 function needs({ list, entry }: Listed): string[] {
   if (list === "metrics") {
-    const { metric, total } = entry as unknown as { metric: { formula?: string }; total?: { of: string } };
-    return [...(metric.formula ? formulaKeys(metric.formula) : []), ...(total ? [total.of] : [])].map((k) => `metrics/${k}`);
+    const { metric, total } = entry as unknown as { metric: { formula?: string }; total?: PackTotal };
+    return [...(metric.formula ? formulaKeys(metric.formula) : []), ...(total ? totalParts(total) : [])].map((k) => `metrics/${k}`);
   }
   const refs = list === "dashboards" ? dashboardTemplateReferences(entry.template as DashboardTemplateFile)
     : list === "decks" ? deckTemplateReferences(entry.template as DeckTemplateFile)

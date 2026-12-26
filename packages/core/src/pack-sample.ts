@@ -2,6 +2,7 @@
 // numbers under the Pack's own Metric names, units and targets, a Repeat's Metrics for a few made-up lines, Totals and
 // formulas worked out from them, and the numbers belonging together as in a filled Practice Workspace
 // (practice-relations.ts). Pure, from the Pack's entries alone and a fixed date: nothing of a Workspace is in it.
+import { totalParts, type PackTotal } from "@ziffr/pack";
 import { evaluate, formulaInputs, targetReader } from "./formula";
 import { JANUARY } from "./periods";
 import { madeUpLevel, madeUpOf, madeUpTargetsOf, type MadeUpMember, type MadeUpSet } from "./practice-relations";
@@ -11,7 +12,7 @@ import type { Metric, Period, Point, Slot } from "./types";
 /** What a Preview's Sample Data reads of one Metric Catalog entry of a Pack. `repeat` is the name of the Repeat it is
  * made for each line of, or null. */
 export type PackSampleEntry = Pick<Metric, "name" | "period" | "aggregation" | "unit" | "unit_position" | "format" | "decimals" | "polarity" | "target_min" | "target_max"> & {
-  key: string; formula: string | null; total: { of: string; targets: "own" | "parts" } | null; repeat: string | null;
+  key: string; formula: string | null; total: PackTotal | null; repeat: string | null;
 };
 
 /** The lines a Repeat is drawn with. */
@@ -52,7 +53,7 @@ function takeValues(set: MadeUpSet, all: Made[]) {
 
 /** A Total's values and, where it adds its parts' targets up, its targets: only for periods every part has one. */
 function addUp(m: Made, all: Made[]) {
-  const parts = all.filter((x) => x.entry.key === m.entry.total!.of);
+  const parts = all.filter((x) => totalParts(m.entry.total!).includes(x.entry.key));
   const sum = (of: (x: Made) => ReadonlyMap<string, number>) => new Map(samplePeriods(m.entry.period).flatMap((p): [string, number][] => (parts.length && parts.every((x) => of(x).has(p)) ? [[p, parts.reduce((n, x) => n + of(x).get(p)!, 0)]] : [])));
   m.member = { ...m.member, values: sum((x) => x.member.values), targets: m.entry.total!.targets === "parts" ? sum((x) => x.member.targets) : new Map() };
 }
@@ -80,7 +81,7 @@ function calculate(all: Made[]) {
     again = false;
     for (const m of all) {
       if (done.has(m.entry.key)) continue;
-      const reads = m.entry.total ? [m.entry.total.of] : formulaInputs(m.entry.formula!);
+      const reads = m.entry.total ? totalParts(m.entry.total) : formulaInputs(m.entry.formula!);
       if (reads.some((k) => entries.has(k) && !done.has(k))) continue;
       for (const x of all.filter((y) => y.entry.key === m.entry.key)) (x.entry.total ? addUp : workOut)(x, all);
       done.add(m.entry.key);

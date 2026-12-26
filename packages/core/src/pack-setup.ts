@@ -11,6 +11,7 @@
 // only with members). A Share is made only when ticked, and nobody, the actor included, is sent a Prompt unless
 // sending the first requests was chosen. A Derived Metric's formula is checked like any other. A Total is made and
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
+import { totalParts } from "@ziffr/pack";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { packWord, track } from "./analytics";
@@ -152,8 +153,8 @@ export type Progress = {
  * are the parts, since the targets are set there. */
 export function targetsToSet(entries: Iterable<EntryRow>, made: PackSetupResult["metrics"]): PackSetupResult["targetsToSet"] {
   const all = [...entries];
-  const parts = new Map(all.flatMap((e): [string, string][] => { const total = entryTotal(e); return total?.targets === "parts" ? [[e.pack_key, total.of]] : []; }));
-  const keys = new Set(all.flatMap((e) => (e.formula ? targetInputs(e.formula).map((k) => parts.get(k) ?? k) : [])));
+  const parts = new Map(all.flatMap((e): [string, string[]][] => { const total = entryTotal(e); return total?.targets === "parts" ? [[e.pack_key, totalParts(total)]] : []; }));
+  const keys = new Set(all.flatMap((e) => (e.formula ? targetInputs(e.formula).flatMap((k) => parts.get(k) ?? [k]) : [])));
   return made.filter((m) => keys.has(m.key)).map(({ slug, name }) => ({ slug, name }));
 }
 

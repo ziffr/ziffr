@@ -116,7 +116,7 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 
 | What | Format | Schema |
 | --- | --- | --- |
-| The Starter Kit and its manifest | `ziffr.pack/1` to `/6` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) [`pack-5.schema.json`](../reference/pack-5.schema.json) and [`pack-6.schema.json`](../reference/pack-6.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) and [App Looks](#app-looks-ziffrpack6) |
+| The Starter Kit and its manifest | `ziffr.pack/1` to `/7` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) [`pack-5.schema.json`](../reference/pack-5.schema.json) [`pack-6.schema.json`](../reference/pack-6.schema.json) and [`pack-7.schema.json`](../reference/pack-7.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) and [App Looks](#app-looks-ziffrpack6) |
 | A Metric Catalog entry | `ziffr.metric/1`, `ziffr.metric/2` or `ziffr.metric/3` | [`metric.schema.json`](../reference/metric.schema.json), [`metric-2.schema.json`](../reference/metric-2.schema.json) and [`metric-3.schema.json`](../reference/metric-3.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated). A Rating cannot be in a Starter Kit |
 | A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
 | A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
@@ -380,6 +380,15 @@ A Metric Catalog entry outside every Repeat may be a **Total**, which adds up th
 - **A Starter Kit cannot open a Total.** Who sees a Total's numbers without seeing every part is its owner's decision in the app, and there is no field for it. A proposed Share of a Total therefore shows its sums only to someone who also sees every Metric it adds up.
 - **Set up** makes the Total after the Metrics it adds up, and the Derived Metrics that read it after the Total. The Metric Catalog's own list leaves a Total out: it is made only by Set up.
 - A [gap table of a Total](#a-gap-table-of-a-total) on a slide shows a row for each Metric it adds up.
+
+A Total may also add up entries made once, outside every Repeat. It then lists them in `parts` in place of `of`, in a `ziffr.pack/7` file that states `"ziffr": ">=0.52"`:
+
+```json skip="one entry of a Pack, not a whole file"
+{ "key": "sales", "total": { "parts": ["sales-north", "sales-south"], "targets": "parts" }, "metric": { "format": "ziffr.metric/1", "name": "Sales", "period": "month", "aggregation": "sum", "polarity": "higher" } }
+```
+
+- `parts` holds 1 to 50 keys of entries of this Starter Kit that are in no Repeat, each once, with the same rules and shared fields as the entry `of` names.
+- A Starter Kit made from a Workspace writes a Total this way, with the Metrics it counts now. Where one of them is not in the Starter Kit, the Total is left out and listed. A Total over a Repeat (`of`) is not carried by a Starter Kit made from a Workspace.
 
 ### Where each number comes from
 

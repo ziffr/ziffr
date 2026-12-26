@@ -366,6 +366,7 @@ The draft is version 1.0.0, with an id beginning `unpublished/` and license CC-B
 
 - The Metrics a picked dashboard, deck or widget shows come along, with those their formulas read; the window names them.
 - Offered: dashboards you may change and see every Metric on (not stories), your own decks (made or from the old editor; typed words are left out of [a made deck](20-decks-and-themes.md#saving-a-made-deck-as-a-deck-template)), Metrics you see, and Workflows and Themes.
+- A [Total](12-managing-metrics.md#adding-up-metrics-a-total) goes in with the Metrics it counts today, so tick them too: where one is missing, the whole Total is left out and listed. Set up makes it again over the new Metrics. A Total that came from another Starter Kit and adds up one Metric per line of a repeat (one per salesperson, say) is left out. A new version of a Starter Kit does not change the Total you already have. Hierarchies are not part of a Starter Kit.
 - A deck goes in only if a slide shows a Metric. No values and no people go in, and notes tied to one period or row stay out. Widgets that look alike are listed by their numbers. Whoever installs finds a widget under the Starter Kit's name. What stays out is listed with the reason.
 - **Widgets** lists your team's Widget Templates and widgets on dashboards you may change. Not listed: other Starter Kits' templates, widgets without a Metric, notes, free layouts and Tag widgets. Ziffr writes **widget** and the View beside an untitled one, such as **(widget, Line)**. A Starter Kit with a widget needs Ziffr 0.22.
 

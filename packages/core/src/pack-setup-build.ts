@@ -439,7 +439,7 @@ function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkf
   if (metrics.length > SETUP_METRICS_MAX) f.problems.push(`One Set up makes at most ${SETUP_METRICS_MAX} Metrics; this makes ${metrics.length}. List fewer lines.`);
   for (const m of metrics) {
     const total = entryTotal(m.entry);
-    if (total && (m.line !== null || perOf(total.of) === undefined)) f.problems.push(`${m.name} cannot be made: a Total adds up what is made once for each line of a Repeat.`);
+    if (total?.of !== undefined && (m.line !== null || perOf(total.of) === undefined)) f.problems.push(`${m.name} cannot be made: a Total adds up what is made once for each line of a Repeat.`);
   }
   return { metrics: orderTotals(metrics, formulaInputs), made: (key, line) => byPlace.get(at(key, perOf(key) === undefined ? null : line)) };
 }

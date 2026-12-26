@@ -28,7 +28,7 @@ import { checkComesFrom, COMES_FROM_FIELD, type PackComesFrom } from "./comes-fr
 import { checkPackTags, PACK_TAGS_SCHEMA, TAGS_SINCE } from "./pack-tag.js";
 import { checkMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, type PackSize } from "./made-for.js";
 import { checkPositions, POSITION_FIELDS, WRAPPER_FIELDS, type PackPosition, type PackRepeat } from "./pack-positions.js";
-import { checkTotals, TOTAL_FIELD, type PackTotal } from "./pack-totals.js";
+import { checkTotals, TOTAL_FIELD, TOTAL_FIELD_7, type PackTotal } from "./pack-totals.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
 import { checkNext, nextField, NEXT_SINCE } from "./pack-next.js";
 import type { PackAsk, PackSetUpWords } from "./set-up.js";
@@ -48,7 +48,12 @@ export const PACK_FORMAT_5 = "ziffr.pack/5";
 /** The format with App Looks (spec 0121). */
 export const PACK_FORMAT_6 = "ziffr.pack/6";
 /** Every Pack format Ziffr ever published, oldest first. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6] as const;
+/** The format whose Totals may list the entries they add up (spec 0058). */
+export const PACK_FORMAT_7 = "ziffr.pack/7";
+/** The first Ziffr that reads ziffr.pack/7. */
+export const TOTAL_LISTS_SINCE = "0.52";
+/** Every Pack format this Ziffr reads. */
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7] as const;
 /** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
 export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
@@ -320,6 +325,26 @@ function packSchema6(base: Schema): Schema {
 /** The JSON Schema of ziffr.pack/6. */
 export const PACK_6_SCHEMA: Schema = packSchema6(PACK_5_SCHEMA);
 
+function packSchema7(base: Schema): Schema {
+  const contents = base.properties!.contents!;
+  const metrics = contents.properties!.metrics!;
+  const entry = metrics.items!;
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.pack-7.json",
+    title: "Ziffr Pack (ziffr.pack/7)",
+    description: `A Pack as ziffr.pack/6, whose Totals may list the entries they add up. It states “ziffr”, at least “>=${TOTAL_LISTS_SINCE}”.`,
+    properties: {
+      ...base.properties,
+      format: { const: PACK_FORMAT_7, description: "The format and its version." },
+      contents: { ...contents, properties: { ...contents.properties, metrics: { ...metrics, items: { ...entry, properties: { ...entry.properties, total: TOTAL_FIELD_7 } } } } },
+    },
+  };
+}
+
+/** The JSON Schema of ziffr.pack/7. */
+export const PACK_7_SCHEMA: Schema = packSchema7(PACK_6_SCHEMA);
+
 /** The result of checking a Pack: the Pack with what a person must see before installing it, or every problem found. */
 export type PackCheck =
   | { ok: true; pack: Pack; items: number; needsOwner: boolean; assistantTexts: { path: string; line: number | null; text: string }[] }
@@ -346,7 +371,7 @@ export function checkPack(textIn: string, ziffr?: string): PackCheck {
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr?: string): PackCheck {
   const format = (value as { format?: unknown } | null)?.format;
   // A format this Ziffr does not read is refused by name before any schema is looked at.
-  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA };
+  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA };
   const schema = typeof format === "string" && Object.hasOwn(schemas, format) ? schemas[format] : PACK_SCHEMA;
   const res = checkFormat({ family: "ziffr.pack", reads: PACK_FORMATS, schema, meaning: (p: Pack, at) => meaning(p, lines, ziffr, at) }, value, lines);
   if (!res.ok) return res;
@@ -383,6 +408,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.format === PACK_FORMAT_4 && (p.ziffr === undefined || versionBelow(p.ziffr, WIDGETS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_4} needs the field “ziffr”, at least “>=${WIDGETS_SINCE}”: an older Ziffr does not read it.`);
   if (p.format === PACK_FORMAT_5 && (p.ziffr === undefined || versionBelow(p.ziffr, NEXT_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_5} needs the field “ziffr”, at least “>=${NEXT_SINCE}”: an older Ziffr does not read it.`);
   if (p.format === PACK_FORMAT_6 && (p.ziffr === undefined || versionBelow(p.ziffr, LOOKS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_6} needs the field “ziffr”, at least “>=${LOOKS_SINCE}”: an older Ziffr does not read it.`);
+  if (p.format === PACK_FORMAT_7 && (p.ziffr === undefined || versionBelow(p.ziffr, TOTAL_LISTS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_7} needs the field “ziffr”, at least “>=${TOTAL_LISTS_SINCE}”: an older Ziffr does not read it.`);
   checkLookNames(p.contents.looks, at);
   if (holdsTheme3(p.contents.themes) && (p.ziffr === undefined || versionBelow(p.ziffr, THEME_3_SINCE))) at(p.ziffr === undefined ? "contents.themes" : "ziffr", `A ${THEME_FILE_FORMAT_3} Theme needs the field “ziffr”, at least “>=${THEME_3_SINCE}”: an older Ziffr does not read it.`);
   if (p.logo !== undefined) {

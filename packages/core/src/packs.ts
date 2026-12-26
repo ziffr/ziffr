@@ -154,7 +154,7 @@ export function storedItems(pack: Pack) {
       // Only an entry that brings Tags has the field, so the hash of every entry installed before Tags existed stays what it was.
       ...(m.tags?.length ? { tags: tagNamesOf(m.tags, TAGS_PER_ENTRY) } : {}),
       // Likewise only a Total has this one. It takes no values, so it has no Sources either.
-      ...(total ? { total: { of: total.of, targets: total.targets }, sources: [] } : {}),
+      ...(total ? { total: total.parts ? { parts: total.parts, targets: total.targets } : { of: total.of, targets: total.targets }, sources: [] } : {}),
       // The same for a Calculation Note (spec 0060): only an entry that brings one has the field.
       ...(m.calculationNote ? { calculation_note: m.calculationNote } : {}),
       // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
