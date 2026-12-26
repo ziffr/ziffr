@@ -14,13 +14,14 @@ const MAX = 500;
 
 const card = (widget: Widget): PrintCard => {
   const template = widget.template as string;
-  const grows = GROWS.has(template) || template.startsWith("goals-");
+  const grows = GROWS.has(template) || template.startsWith("goal");
   // Thirds stay thirds; quarters go two by two, as a quarter of a page is too narrow for a number with its comparisons.
-  const span = template === "section" || widget.w > 6 ? 12 : widget.w === 4 ? 4 : 6;
+  // A Goals heatmap has eight periods beside the names: half a page would push the newest ones out of the card.
+  const span = template === "section" || template === "goals-heatmap" || widget.w > 6 ? 12 : widget.w === 4 ? 4 : 6;
   return { widget, span, grows, height: grows ? undefined : Math.min(MAX, Math.max(MIN, widget.h * 44)) };
 };
 
-/** The blocks of rows. A block is never split across pages (unless it holds a list longer than a page). */
+/** The blocks of rows. A block is kept on one page; only one taller than a page is split (print.css). */
 export function printRows(widgets: Widget[]): PrintCard[][][] {
   const rows: PrintCard[][] = [];
   let room = 0;

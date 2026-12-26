@@ -87,11 +87,11 @@ export function PrintSheet({ name, workspace, date, intro, widgets, data, theme 
       <ThemeScope theme={theme && !isDark(theme.tokens) ? theme : undefined} scheme="designed">
         <RecipeBudgetProvider data={data}>
           {printRows(widgets).map((block) => (
-            <div key={block[0][0].widget.id} className={block.some((row) => row.some((c) => c.grows)) ? "print-block print-grows" : "print-block"}>
+            <div key={block[0][0].widget.id} className="print-block">
               {block.map((row) => (
                 <div key={row[0].widget.id} className="print-row">
-                  {row.map(({ widget, span, height }) => (
-                    <div key={widget.id} className="print-card" style={{ "--span": span, height } as CSSProperties}>
+                  {row.map(({ widget, span, height, grows }) => (
+                    <div key={widget.id} className={grows ? "print-card print-grows" : "print-card"} style={{ "--span": span, height } as CSSProperties}>
                       {/* A widget that still loads its code waits in its own card, and takes nothing else off the paper. */}
                       <Suspense>
                         <ReadOnlyFrame widget={widget} data={data} className="h-full" />

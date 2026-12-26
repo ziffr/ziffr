@@ -16,4 +16,7 @@ describe("printRows", () => {
     const [[[table]], [[chart]]] = printRows([w(1, 0, 0, 12, "variance-table", 30), w(2, 0, 30, 12, "line", 30)]);
     expect([table.height, chart.height]).toEqual([undefined, 500]);
   });
+  it("gives a Goals heatmap the whole width, so no period is cut", () => {
+    expect(printRows([w(1, 0, 0, 6, "goals-heatmap")])[0][0][0].span).toBe(12);
+  });
 });
