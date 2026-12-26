@@ -446,6 +446,8 @@ From the top: the wordmark (home), the Workspace switcher (your **Nordwind Demo*
 
 Ctrl+B or **Collapse the sidebar** shrinks it to icons. On a phone a bar at the bottom has **Home**, **Dashboards**, **Metrics**, **Schedule** and **More**; Search is the magnifier at the top. **More** holds your pins, **Work**, **This Workspace** (switch Workspace, **Workspace settings**, **Help**) and **You**. Where the Ziffr shows phones only the pages that work there, the others are left out. See [Put Ziffr on your phone](02-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 
+On a managed server, the menu of an Owner or Admin also has **Server** (on a phone, under **More**): see [The Server section](29-installation-settings.md#the-server-section).
+
 ## Announcements
 
 Whoever runs your Ziffr, or an Owner or Admin of the Workspace, can put a short line above every page, for example about maintenance on Friday evening. A warning starts with "Warning:"; a link opens in a new tab. The cross dismisses it until you sign in again or the words change; a line for running maintenance has no cross. More than three show as "+2 more announcements"; on a phone a line is cut to one. The operator's lines come first, and Guests do not see the Workspace's lines. A line marked public is also on the sign-in page. See [Announcements](25-workspace-settings.md#announcements).
