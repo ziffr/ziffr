@@ -187,7 +187,7 @@ On a phone the dashboard is one column (top to bottom, left to right) and Widget
 | Menu entry | Who sees it | What it does |
 | --- | --- | --- |
 | **Grid** and **Read** | Everyone | [Two ways to read](#grid-and-read). |
-| **Snapshots** | Everyone once there is one; owner and Editors always | [The dashboard as it stood for a past period](18-findings-and-sharing.md#snapshots). |
+| **Snapshots** | Everyone once there is one; owner and Editors always | [The dashboard as it stood for a past period](18-findings-and-sharing.md#snapshots). See also [how a period is closed](31-how-your-numbers-are-kept.md#how-a-period-is-closed). |
 | **Make a deck…** | Everyone who may create | As above. |
 | **Metric set** | Owner and Editors | [The Metrics the dashboard is about](#the-metric-set). |
 | **Set as main dashboard** | Everyone | See [Your Main dashboard](#your-main-dashboard). |

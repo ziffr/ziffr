@@ -50,6 +50,26 @@ describe("which Snapshot is taken", () => {
 });
 
 describe("replacing an interim Snapshot", () => {
+  it("through an Access Key takes the place only of the person's own untouched draft, the owner's key too", async () => {
+    const { w, sara, dash, owner, ben, live } = await setup();
+    const { data: key } = await db().from("api_keys").insert({ workspace_id: w.id, user_id: sara, name: "k", key_hash: `h-${dash}-${Date.now()}`, prefix: "zfr_t" }).select("id").single();
+    const viaKey = { ...early, accessKeyId: key!.id as number };
+    const one = await takeSnapshot(owner, dash, october, viaKey);
+    const two = await takeSnapshot(owner, dash, october, viaKey);
+    expect(two).not.toBe(one);
+    expect(await live()).toEqual([[two, true]]);
+    // Written in, then shown: the key leaves it, the owner in person replaces it.
+    await editSnapshotWords(owner, two, { intro: "Mine" });
+    await expect(takeSnapshot(owner, dash, october, viaKey)).rejects.toThrow(/in Ziffr only/);
+    await showSnapshot(owner, two);
+    await expect(takeSnapshot(owner, dash, october, viaKey)).rejects.toThrow(/in Ziffr only/);
+    expect(await live()).toEqual([[two, true]]);
+    const three = await takeSnapshot(owner, dash, october, early);
+    expect(await live()).toEqual([[three, true]]);
+    // Nor one somebody else took.
+    await db().from("dashboard_snapshots").update({ taken_by: ben.personId }).eq("id", three);
+    await expect(takeSnapshot(owner, dash, october, viaKey)).rejects.toThrow(/in Ziffr only/);
+  });
   it("keeps to the rules of deleting one, and writes each down", async () => {
     const { dash, owner, ben, live, deleted } = await setup();
     // An Editor replaces their own untouched draft.

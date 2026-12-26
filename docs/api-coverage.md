@@ -257,6 +257,12 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
+- `closePeriodNow` (snapshots.ts): closing a period with gaps cannot be undone, so a person does it in the app
+- `sendSnapshotNow` (snapshot-status.ts): sends to people and closes a period with gaps, so the Workflow's owner does it in the app
+- `remindMissing` (snapshot-status.ts): asks people, so the Workflow's owner does it in the app
+- `snapshotStepStatus` (snapshot-status.ts): how each period of a Send Snapshot step stands, shown on the Workflow's page
+- `readMissing` (missing.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
+- `missingOfSnapshot` (snapshots.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)

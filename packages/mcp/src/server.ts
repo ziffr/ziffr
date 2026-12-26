@@ -1384,7 +1384,8 @@ function registerSnapshotTools(server: McpServer, ziffr: Ziffr): void {
     title: "Take a Snapshot",
     description: "Takes a Snapshot of a dashboard the user owns or edits, for a week, month, quarter, half-year or year that is over (`start` is its first day, yyyy-mm-dd). It keeps the numbers as they are now and stays a draft until the user shows it in Ziffr. Before the period is closed it is an interim one, which taking it again replaces; after that it is the one Closing Snapshot of the period (`interim` in the answer says which). Only when the user asks for it and named the dashboard and period. There is no tool to make View Links: they publish data outside the workspace and stay with the user or a program of theirs.",
     inputSchema: { dashboard_id: id, kind: z.enum(["week", "month", "quarter", "half", "year"]), start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) },
-    annotations: writes,
+    // It takes the place of an interim draft of the same period, which goes for good.
+    annotations: { ...writes, destructiveHint: true },
   }, ({ dashboard_id, kind, start }) => guarded(async () => answer({ snapshot: await ziffr.snapshots.take(dashboard_id, { kind, start }) })));
 }
 

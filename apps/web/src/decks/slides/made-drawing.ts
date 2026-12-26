@@ -2,6 +2,7 @@
 // core's readDeck answered, which holds only the slides and numbers this person may see (or from what a View Link of the
 // deck may show), to the drawing the viewer shows. Visibility: reads nothing but its argument. Pure, so a page and its
 // tests can call it anywhere.
+import { snapshotTitle } from "@ziffr/core/snapshot-periods";
 import type { DeckCover, ReadDeck } from "@ziffr/core/deck-read";
 import { formatDate } from "@ziffr/core/format";
 import { drawDeck, type DeckDrawing, type DeckDrawingInput } from "@ziffr/core/deck-drawing/draw-deck";
@@ -52,7 +53,7 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
     data,
     ...(read.offeredBy ? { offeredBy: read.offeredBy } : {}),
     ...(o ? { offeredIds: o.metrics.map((m) => m.id) } : {}),
-    ...(read.kept ? { kept: Object.fromEntries(Object.entries(read.kept).map(([slideId, k]) => [slideId, { type: k.type, metrics: k.metrics, options: k.options, data: k.data, title: k.title, line: `Numbers as of ${formatDate(k.takenAt)} · ${k.name}, ${k.label}`, period: k.label }])) } : {}),
+    ...(read.kept ? { kept: Object.fromEntries(Object.entries(read.kept).map(([slideId, k]) => [slideId, { type: k.type, metrics: k.metrics, options: k.options, data: k.data, title: k.title, line: `Numbers as of ${formatDate(k.takenAt)} · ${k.name}, ${snapshotTitle(k, formatDate)}${missingWords(k)}`, period: k.label }])) } : {}),
     theme: plain ? plainTheme(look) : look,
     footer: read.deck.footer,
     period: periodOf(read, data),
@@ -60,6 +61,13 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
     today,
     ...file,
   });
+}
+
+/** What a kept slide's Snapshot was taken without, short enough for the line below it: of the Metrics on this slide, as the
+ * core gave them to this reader, and never who was asked, as a file goes to outsiders. */
+function missingWords(k: NonNullable<Drawable["kept"]>[string]): string {
+  const names = (k.missing?.lines ?? []).flatMap((l) => (l.kind === "value" && k.metrics.includes(l.metricId) ? [l.name] : []));
+  return names.length ? ` · Missing then: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}` : "";
 }
 
 /** What a definitions slide says in place of words a View Link never carries. */

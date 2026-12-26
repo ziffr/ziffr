@@ -44,6 +44,8 @@ export type SnapshotStepPeriod = {
   sentAt: string | null; people: number | null;
   /** The Snapshot that was sent, when this reader may open it. */
   snapshotId: number | null;
+  /** The dashboard an openable Snapshot is listed under; null when there is none this viewer may open. */
+  dashboardId: number | null;
   why: NotSentWhy | null;
   /** The dashboard's name with `why`, for someone who may open it. */
   dashboard: string | null;
@@ -115,11 +117,11 @@ export async function snapshotStepStatus(actor: Actor, workflowId: number, opts:
     if (!p || p.end >= today) continue;
     const sent = (runs ?? []).find((r) => r.kind === "send_snapshot" && r.period_start === period);
     if (!sent && p.end < began) continue;
-    const base: SnapshotStepPeriod = { period, label: p.label, state: "waiting", lines: [], latest: null, sentAt: null, people: null, snapshotId: null, why: null, dashboard: null, canAct: mine };
+    const base: SnapshotStepPeriod = { period, label: p.label, state: "waiting", lines: [], latest: null, sentAt: null, people: null, snapshotId: null, why: null, dashboard: null, dashboardId: null, canAct: mine };
     if (sent) {
       // What was missing is read from the Snapshot by the rules of whoever opens it; who may not open it sees "sent" only.
       const was = sent.snapshot_id ? await missingOfSnapshot(actor, sent.snapshot_id as number) : null;
-      out.push({ ...base, state: was?.lines.some((l) => l.kind !== "question") ? "gaps" : "sent", lines: was?.lines ?? [], sentAt: String(sent.ran_at), people: mine ? Number(sent.sent ?? 0) : null, snapshotId: was ? (sent.snapshot_id as number) : null, canAct: false });
+      out.push({ ...base, state: was?.lines.some((l) => l.kind !== "question") ? "gaps" : "sent", lines: was?.lines ?? [], sentAt: String(sent.ran_at), people: mine ? Number(sent.sent ?? 0) : null, snapshotId: was ? (sent.snapshot_id as number) : null, dashboardId: was ? step.dashboardId : null, canAct: false });
       continue;
     }
     const told = new Set((runs ?? []).filter((r) => r.kind === "snapshot_note" && r.period_start === period).map((r) => String(r.step_id)));

@@ -38,7 +38,7 @@ A **Workspace** is the home of everything you track together: Metrics and values
 | Every day | Condenses or deletes old values of Metrics with a Retention and, where the Installation allows it, closes and deletes ended trials and unused Workspaces |
 | Every month | Sends Owners the Usage email, when something in the Workspace is unused |
 | Every few hours | Looks for things worth noticing, such as two Metrics that started or stopped moving together, to offer as Heads-ups |
-| When a period is complete | Takes a Snapshot of dashboards set up for it |
+| When a period is complete | Takes the Closing Snapshot of dashboards set up for it |
 | At its set times | Writes a Scheduled Export to files for other tools ([Scheduled Exports](27-connections-and-data.md#scheduled-exports)) |
 
 Each message is a **Delivery**. All Deliveries are listed in the **Outbox** on the Connections page, so you can check what was sent to whom. For example, when Northwind's "Weekly numbers" Workflow asks Anna Weber for her figures, the Prompt appears there.

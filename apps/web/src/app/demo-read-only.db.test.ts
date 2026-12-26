@@ -635,6 +635,7 @@ const CASES: Record<string, Case> = {
   "snapshot-actions:snapshotChoices": { reads: (i) => [i.dashboard] },
   "snapshot-actions:takeSnapshot": { open: (i) => [i.dashboard, "month", i.lastMonth] },
   "snapshot-actions:setAutoSnapshots": { blocked: (i) => [i.dashboard, "month", 2] },
+  "snapshot-actions:closePeriodNow": { blocked: (i) => [i.dashboard, "month", i.lastMonth] },
   "snapshot-actions:editSnapshotWords": { nothing: "words for none of its widgets change nothing", open: (i) => [i.snapshot, { summary: "Changed" }] },
   "snapshot-actions:showSnapshot": { nothing: "the demo's Snapshots are shown already", open: (i) => [i.snapshot] },
   "snapshot-actions:deleteSnapshot": { open: (i) => [i.snapshot, i.snapshotDashboard] },
@@ -731,6 +732,8 @@ const CASES: Record<string, Case> = {
   "workflow-actions:correctOwnValue": { nothing: "no Self-check in the demo waits for Sara", open: (i) => [i.approval, 1] },
   "workflow-actions:lockPeriod": { open: (i) => [i.ownMetric, i.twoMonthsAgo, false, "Reopening"] },
   "workflow-actions:closeWorkflowPeriod": { open: (i) => [i.workflow, day()] },
+  "workflow-actions:sendSnapshotNow": { blocked: (i) => [i.workflow, i.lastMonth] },
+  "workflow-actions:remindMissing": { blocked: (i) => [i.workflow, i.lastMonth] },
   "workflow-actions:setStandIn": { nothing: "Ben submits none of Sara's first Metric", open: (i) => [i.ownMetric, "ben", "anna"] },
   "workflow-actions:setAway": { open: () => ["sara", day(1), day(5)] },
 };

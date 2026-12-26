@@ -27,6 +27,15 @@ export async function takeSnapshot(dashboardId: number, kind: string, start: str
   });
 }
 
+/** Closes a period of a dashboard now: takes its Closing Snapshot, whatever is missing, and opens it. Not in the demo. */
+export async function closePeriodNow(dashboardId: number, kind: string, start: string) {
+  return attempt(async () => {
+    const id = await snapshots.closePeriodNow(await currentActor(), Number(dashboardId), { kind: String(kind), start: String(start) });
+    done();
+    redirect(`/dashboards/${Number(dashboardId)}/snapshots/${id}`);
+  });
+}
+
 /** Which finished periods of a dashboard can be taken as a Snapshot. Only which have values and which are taken (with
  * the id to open it) reaches the browser, and only for who may take the Snapshot. */
 export async function snapshotChoices(dashboardId: number) {
