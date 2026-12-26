@@ -141,7 +141,7 @@ The Snapshot opens as a draft. Only you and the dashboard's Editors see it until
 | Rule | Detail |
 | --- | --- |
 | Which periods | Only finished ones, by today in the Workspace's time zone. A period with no values is marked **(no values)** (values from earlier periods count, and the Snapshot keeps them); one already taken is marked **(taken)**. The latest free period with values is preselected. |
-| One per period | One Closing Snapshot, which is never overwritten: delete it to take it again. Before the period is closed you can take an [interim one](#interim-and-closing-snapshots). **Open the Snapshot of …** opens the latest. |
+| One per period | One Closing Snapshot, which is never overwritten: delete it to take it again. Before the period is closed you can take an [interim one](#interim-and-closing-snapshots). **Open the Closing Snapshot of …** opens the latest one. |
 | Nothing to take | **Take Snapshot** is off. The window says when the first can be taken, or that all are taken, and suggests another period. A dashboard without Metrics can be taken for any finished period. |
 | Contents | The layout and every Metric period complete by the period's last day. |
 | Fiscal year | Quarters, half-years and years follow it, such as "Q1 FY 2026/27". |

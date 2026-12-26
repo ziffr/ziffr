@@ -3,7 +3,7 @@
 // people, or send it now. Security: who looks sees what they may see anyway. A missing value is named only to someone who
 // sees the Metric, a Task only to who may read it, how many people it went to only to the Workflow's owner, a dashboard and
 // a Snapshot only to who may open them. A Guest gets nothing. Reminding and sending are the owner's alone, as the step is.
-import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
+import { visibleDashboards, visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
 import { MAX_WAIT_DAYS } from "./auto-snapshots";
 import { workflowPeriod } from "./checklist-rules";

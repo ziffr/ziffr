@@ -15,7 +15,7 @@ import { formatDate } from "@ziffr/core/format";
 import type { NotSentWhy, SnapshotStepPeriod } from "@ziffr/core/snapshot-status";
 
 /** The state in a word or three. */
-export const SEND_STATE: Record<SnapshotStepPeriod["state"], string> = { waiting: "Waiting", sent: "Sent, complete", gaps: "Sent with gaps", not_sent: "Not sent" };
+const SEND_STATE: Record<SnapshotStepPeriod["state"], string> = { waiting: "Waiting", sent: "Sent, complete", gaps: "Sent with gaps", not_sent: "Not sent" };
 
 const things = (n: number) => `${n} thing${n === 1 ? "" : "s"} missing`;
 

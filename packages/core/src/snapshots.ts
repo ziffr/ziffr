@@ -36,7 +36,7 @@ import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copi
 import type { OfferedTile } from "./offered-dashboards";
 import { gatherMissing, readMissing } from "./missing";
 import { isComplete, keptMissing, type KeptMissing, type MissingShown } from "./missing-rules";
-import { allLocked, closesOn } from "./closing";
+import { closesOn } from "./closing";
 import { dataAsOf, firstValueEnd, withoutGoals, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriod, type SnapshotPeriodKind, withoutNoteId } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
