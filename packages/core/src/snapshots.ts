@@ -561,6 +561,17 @@ function cleanWords(actor: Actor, input: unknown, widgetIds: Set<string>, curren
   return out;
 }
 
+/** A writer who lacks a card of a Section is not given its words, so what they write leaves those as they are now. */
+function keepCutSectionWords(next: SnapshotWords, current: SnapshotWords, all: Widget[], seen: Widget[]): void {
+  for (const id of cutSectionIds(all, seen)) {
+    const kept = current.widgets?.[id]?.sectionWords;
+    const words: WidgetWords = { ...next.widgets?.[id] };
+    delete words.sectionWords;
+    if (kept !== undefined) words.sectionWords = kept;
+    if (next.widgets?.[id] || kept !== undefined) (next.widgets ??= {})[id] = words;
+  }
+}
+
 /** Changes what is written about a Snapshot (its introduction, its widgets' words): the dashboard's owner and
  * Editors. Every change is a Version; once it is shown, the Snapshot then says its words changed since. */
 export async function editSnapshotWords(actor: Actor, snapshotId: number, words: unknown): Promise<void> {
@@ -573,11 +584,7 @@ export async function editSnapshotWords(actor: Actor, snapshotId: number, words:
   const seen = await forReader(actor, frozen.widgets, frozen.data, frozen.themeId);
   const current = await readWords(actor.workspaceId, row);
   const next = cleanWords(actor, words, new Set(seen.widgets.map((w) => String(w.id))), current);
-  // A writer who lacks a card of a Section is not given its words, so their save keeps them.
-  for (const id of cutSectionIds(frozen.widgets, seen.widgets)) {
-    const kept = current.widgets?.[id]?.sectionWords;
-    if (kept !== undefined && next.widgets?.[id]) next.widgets[id] = { ...next.widgets[id], sectionWords: kept };
-  }
+  keepCutSectionWords(next, current, frozen.widgets, seen.widgets);
   if (JSON.stringify(next) === JSON.stringify(current)) return;
   await ensureBaseline("snapshot", snapshotId, actor.personId);
   const { error } = await db().from("dashboard_snapshots").update({ words: await sealedWords(actor.workspaceId, snapshotId, next) }).eq("id", snapshotId).eq("workspace_id", actor.workspaceId);
@@ -595,7 +602,8 @@ export async function restorableWords(actor: Actor, snapshotId: number, old: unk
   const kept = row?.frozen ? await openedFrozen(actor.workspaceId, snapshotId, row.frozen) : null;
   if (!row || !kept) throw new Forbidden();
   row.frozen = kept;
-  const seen = new Set((await forReader(actor, kept.widgets, kept.data, kept.themeId)).widgets.map((w) => String(w.id)));
+  const given = (await forReader(actor, kept.widgets, kept.data, kept.themeId)).widgets;
+  const seen = new Set(given.map((w) => String(w.id)));
   const before = (old && typeof old === "object" && !Array.isArray(old) ? old : {}) as SnapshotWords;
   const now = await readWords(actor.workspaceId, row);
   const widgets: Record<string, WidgetWords> = {};
@@ -604,7 +612,9 @@ export async function restorableWords(actor: Actor, snapshotId: number, old: unk
     const pick = seen.has(id) ? before.widgets?.[id] : now.widgets?.[id];
     if (pick && typeof pick === "object") widgets[id] = pick;
   }
-  return { intro: typeof before.intro === "string" ? before.intro : String(now.intro ?? ""), widgets };
+  const next = { intro: typeof before.intro === "string" ? before.intro : String(now.intro ?? ""), widgets };
+  keepCutSectionWords(next, now, kept.widgets, given);
+  return next;
 }
 
 /** Ends a Snapshot's draft: everyone who may open the dashboard sees it from now on. Its owner and Editors; `workflowId` when a Workflow's Send Snapshot step does it. */

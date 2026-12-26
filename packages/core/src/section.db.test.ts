@@ -12,7 +12,7 @@ import { withSections } from "./section-late";
 import { sectionLine, sectionText } from "./section-rules";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { assertSeesMetrics, share } from "./sharing";
-import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
+import { editSnapshotWords, openSnapshot, restorableWords, showSnapshot, takeSnapshot } from "./snapshots";
 import { workspace } from "./test/db-fixtures";
 import type { CanvasData, Widget } from "./types";
 import { createViewLink, openViewLink } from "./view-links";
@@ -169,6 +169,42 @@ describe("a Section that a reader gets only in part", () => {
       const view = await openViewLink(await createViewLink(as.sara, "dashboard", dash, { label: `Link ${frozen}`, expires: inAMonth(), frozen }));
       expect(view!.data!.late, `frozen ${frozen}`).toBeUndefined();
     }
+  });
+
+  it("cuts the typed words on a View Link whose Section holds a card that names people", async () => {
+    const { as, dash, section, tagged } = await setup();
+    await removeWidget(as.sara, tagged);
+    await placeWidget(as.sara, dash, { type: "spec", template: "overdue-board", metricIds: [] });
+    await updateWidget(as.sara, section, { settings: { sectionLine: "words", sectionWords: "All closed" } });
+    for (const frozen of [false, true]) {
+      const view = await openViewLink(await createViewLink(as.sara, "dashboard", dash, { label: `Link ${frozen}`, expires: inAMonth(), frozen }));
+      expect(at(view!.widgets!, section).settings.sectionLine, `frozen ${frozen}`).toBe("problems");
+      expect(JSON.stringify(view), `frozen ${frozen}`).not.toContain("All closed");
+    }
+  });
+
+  it("cuts the typed words on a frozen View Link when a card of the Section has turned dark", async () => {
+    const { as, dash, section, tagged, revenue } = await setup();
+    await removeWidget(as.sara, tagged);
+    await updateWidget(as.sara, section, { settings: { sectionLine: "words", sectionWords: "All closed" } });
+    const token = await createViewLink(as.sara, "dashboard", dash, { label: "Frozen", expires: inAMonth(), frozen: true });
+    expect(JSON.stringify(await openViewLink(token))).toContain("All closed");
+    await db().from("metrics").update({ uses_offered_inputs: true, offered_inputs: [{ metric: "1", offer: "00000000-0000-4000-8000-000000000000" }] }).throwOnError().eq("id", revenue.id);
+    expect(JSON.stringify(await openViewLink(token))).not.toContain("All closed");
+  });
+
+  it("keeps the words of a cut Section when an Editor restores an older Version", async () => {
+    const { as, dash, section, tagged, payroll } = await setup();
+    await removeWidget(as.sara, tagged);
+    const paid = await placeWidget(as.sara, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
+    await updateWidget(as.sara, section, { settings: { sectionLine: "words", sectionWords: "All closed" } });
+    const snapshot = await takeSnapshot(as.sara, dash, october);
+    await removeWidget(as.sara, paid);
+    const id = String(section);
+    await editSnapshotWords(as.sara, snapshot, { widgets: { [id]: { sectionWords: "Now open" } } });
+    const restored = await restorableWords(as.ed, snapshot, { widgets: { [id]: { sectionWords: "Older" } } });
+    expect(restored.widgets?.[id]?.sectionWords).toBe("Now open");
+    expect((await restorableWords(as.sara, snapshot, { widgets: { [id]: { sectionWords: "Older" } } })).widgets?.[id]?.sectionWords).toBe("Older");
   });
 
   it("drops a stored pick no card draws any more when something else is saved, and still refuses one newly sent", async () => {

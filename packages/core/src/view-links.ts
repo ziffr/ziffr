@@ -177,13 +177,16 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // out with none of them.
   let slides = type === "deck" ? withoutAllRatingShapes(withoutNamerShapes(withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document)) : undefined;
   let widgets: Widget[] | undefined;
+  // Everything placed, before any cut: what a Section is judged against.
+  let placed: Widget[] = [];
   let metricIds: number[];
   if (type === "dashboard") {
     const { data } = await db().from("widgets").select("*").eq("dashboard_id", id).eq("workspace_id", ws).order("y").order("x");
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
     // The Check-in status names people (who is late): never in a link, also with a chosen list (spec 0124). It is cut
     // out before any Metric is collected, so nothing only it showed (series, goals, Offers) goes out either.
-    widgets = ((await openRows("widgets", ws, data)) as Widget[]).filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside({ ...w, settings: settingsWithoutNamers(w.settings) }));
+    placed = (await openRows("widgets", ws, data)) as Widget[];
+    widgets = placed.filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside({ ...w, settings: settingsWithoutNamers(w.settings) }));
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
@@ -206,7 +209,6 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // panels, free layouts) can name a Metric, so a widget that draws any left-out Metric stays out whole. Each widget
   // goes out with the fields drawing needs, nothing else.
   if (widgets) {
-    const all = widgets;
     widgets = widgets
       .filter((w) => !allowedWidgets || allowedWidgets.includes(w.id))
       // A widget of "all Metrics tagged X" is never shown to someone outside: a link shows a list its maker chose (spec 0038).
@@ -215,7 +217,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
       .filter((w) => !readsAllRatings(w.template, w.settings) && !readsAllSeen(w.template, w.settings))
       .flatMap((w) => widgetForReader(w, (m) => ids.has(m) || offered?.[m] !== undefined) ?? [])
       .map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
-    widgets = withoutCutSectionWords(all, widgets);
+    widgets = withoutCutSectionWords(placed, widgets);
   }
   // The deck as this link shows it: only the records it had when the link was made, nothing from other sites.
   const document = type === "deck" ? deckForLink(withoutNestedTagSources(stripOutsideContent(slides)), ids, allowedShapes ?? null) : undefined;
@@ -464,7 +466,10 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     delete copy.late;
     // A Section names no picked Metric the link no longer shows.
     const named = new Set([...keepIds, ...Object.entries(offered ?? {}).filter(([, t]) => t.state === "available").map(([id]) => Number(id))]);
-    const sectionsCut = frozen.widgets?.map((w) => (isSection(w) && w.settings.sectionMetrics ? { ...w, settings: { ...w.settings, sectionMetrics: sectionPicks(w.settings).filter((id) => named.has(id)) } } : w));
+    // A Section with a card that turned dark loses the words typed about the whole of it.
+    const lit = (frozen.widgets ?? []).filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((id) => named.has(id)));
+    const unworded = new Map(withoutCutSectionWords(frozen.widgets ?? [], lit).map((w) => [w.id, w]));
+    const sectionsCut = frozen.widgets?.map((w) => unworded.get(w.id) ?? w).map((w) => (isSection(w) && w.settings.sectionMetrics ? { ...w, settings: { ...w.settings, sectionMetrics: sectionPicks(w.settings).filter((id) => named.has(id)) } } : w));
     if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
     // Its numbers are written in the workspace's Number Style now, and a Metric kept before units had a side shows
