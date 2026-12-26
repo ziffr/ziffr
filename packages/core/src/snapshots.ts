@@ -250,7 +250,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
   const interim = !opts.automatic && !opts.close && !(await closesOn(ws, dashboardId, metricIds, [p], today)).has(`${p.kind}:${p.start}`);
   // The interim ones it takes the place of, by the rules of deleting one; one that stays counts as any other Snapshot does.
-  const replaced = await replaceable(actor, dash.role, ofPeriod.filter((r) => r.interim && (interim || !r.shown_at)), opts.accessKeyId);
+  const replaced = await replaceable(actor, dash.role, ofPeriod.filter((r) => r.interim && (interim || !r.shown_at)), opts.accessKeyId, opts.automatic);
   // One interim Snapshot per period: where the actor may not replace the one there is, they take none beside it.
   if (interim && replaced.length < ofPeriod.length) throw new Refused(`There is an interim Snapshot of ${p.label} already, and ${opts.accessKeyId === undefined ? "only the dashboard's owner can replace it" : "it was shown, written in or taken by someone else, so it is replaced in Ziffr only"}.`);
   const most = await sendingLimit("snapshotsPerDashboard");
@@ -292,7 +292,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   }).select("id").single();
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
-  await dropInterim(actor, { id: dashboardId, name: dash.name, role: dash.role }, p, replaced, snapshotId, interim, opts.accessKeyId);
+  await dropInterim(actor, { id: dashboardId, name: dash.name, role: dash.role }, p, replaced, snapshotId, interim, opts.accessKeyId, opts.automatic);
   await scrubErasedGoalWords(ws, cut.goals, { table: "dashboard_snapshots", id: made.id as number }); // a note erased for good while this was being taken
   await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(interim ? { interim: true } : {}), ...(missing.values.length ? { values_missing: missing.values.length } : {}), ...(missing.tasks.length ? { tasks_missing: missing.tasks.length } : {}), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
@@ -308,13 +308,15 @@ export async function closePeriodNow(actor: Actor, dashboardId: number, period: 
 /** Which interim Snapshots the actor may have replaced, by the rules of `deleteSnapshot`: the dashboard's owner any; an Editor
  * only a draft they took themselves that nobody was shown or has written in, so taking one never removes what others
  * were given or wrote. An Access Key is held to the Editor's rule whatever the person's role: a program may not remove what
- * was shown or written, as it cannot delete a Snapshot either. Never one of the demo's seed. */
-async function replaceable(actor: Actor, role: string, rows: { id: number; shown_at: string | null; taken_by: string | null; words_changed_at: string | null }[], accessKeyId?: number): Promise<number[]> {
+ * was shown or written, as it cannot delete a Snapshot either. What Ziffr takes by itself or for a Workflow (`automatic`)
+ * is held to it too for a written draft: nobody's words go without someone choosing to. Never one of the demo's seed. */
+async function replaceable(actor: Actor, role: string, rows: { id: number; shown_at: string | null; taken_by: string | null; words_changed_at: string | null }[], accessKeyId?: number, automatic?: boolean): Promise<number[]> {
   const own = role !== "owner" || accessKeyId !== undefined;
   const out: number[] = [];
   for (const r of rows) {
-    if (own) {
-      if (r.taken_by !== actor.personId || r.shown_at || r.words_changed_at) continue;
+    if (own && (r.taken_by !== actor.personId || r.shown_at)) continue;
+    if (own || (automatic && !r.shown_at)) {
+      if (r.words_changed_at) continue;
       // A draft that was written in has a Version.
       const { count, error } = await db().from("versions").select("id", { count: "exact", head: true }).eq("object_type", "snapshot").eq("object_id", r.id);
       if (error || count) continue;
@@ -327,14 +329,15 @@ async function replaceable(actor: Actor, role: string, rows: { id: number; shown
 /** Removes the interim Snapshots a new one takes the place of, as `deleteSnapshot` does: numbers, words and Versions go, and
  * each is written down. What may go is asked again now, since taking one takes a while: one shown or written in meanwhile
  * stays. The new Snapshot is there by now, so a failure here leaves an extra one, never none. */
-async function dropInterim(actor: Actor, dash: { id: number; name: string; role: string }, p: SnapshotPeriod, ids: number[], by: number, interim: boolean, accessKeyId?: number): Promise<void> {
+async function dropInterim(actor: Actor, dash: { id: number; name: string; role: string }, p: SnapshotPeriod, ids: number[], by: number, interim: boolean, accessKeyId?: number, automatic?: boolean): Promise<void> {
   if (!ids.length) return;
   const ws = actor.workspaceId;
   const { data: rows } = await db().from("dashboard_snapshots").select("id, shown_at, taken_by, words_changed_at").eq("workspace_id", ws).eq("interim", true).in("id", ids).is("deleted_at", null);
-  for (const id of await replaceable(actor, dash.role, (rows ?? []).filter((r) => interim || !r.shown_at), accessKeyId)) {
+  for (const id of await replaceable(actor, dash.role, (rows ?? []).filter((r) => interim || !r.shown_at), accessKeyId, automatic)) {
     let q = db().from("dashboard_snapshots").update({ deleted_at: new Date().toISOString(), deleted_by: actor.personId, frozen: null, words: {} }).eq("id", id).eq("workspace_id", ws).eq("interim", true).is("deleted_at", null);
     // Only the owner in person, taking a new interim one, replaces one that was shown.
     if (!interim || dash.role !== "owner" || accessKeyId !== undefined) q = q.is("shown_at", null);
+    if (automatic) q = q.is("words_changed_at", null);
     const { data: gone, error } = await q.select("id");
     if (error) console.error("An interim Snapshot that was replaced could not be removed");
     if (error || !gone?.length) continue;

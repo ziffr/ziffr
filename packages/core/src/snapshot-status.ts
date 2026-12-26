@@ -1,7 +1,8 @@
 // How a Send Snapshot step stands, period by period (GLOSSARY: Send Snapshot, Closing Snapshot; spec 0139): waiting and for
 // what, sent, sent with things missing, or not sent and why; and what its owner can do about a period that waits: remind
 // people, or send it now. Security: who looks sees what they may see anyway. A missing value is named only to someone who
-// sees the Metric, a Task only to who may read it, how many people it went to only to the Workflow's owner, a dashboard and
+// sees the Metric, a Task only to who may read it, how many people it went to only to the Workflow's owner (as is that a draft
+// was written in or that the owner lost the dashboard), a dashboard and
 // a Snapshot only to who may open them. A Guest gets nothing. Reminding and sending are the owner's alone, as the step is.
 import { visibleDashboards, visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
@@ -46,6 +47,7 @@ export type SnapshotStepPeriod = {
   snapshotId: number | null;
   /** The dashboard an openable Snapshot is listed under; null when there is none this viewer may open. */
   dashboardId: number | null;
+  /** Null on a period that was not sent: the reason is the owner's alone ("draft" and "lost"). */
   why: NotSentWhy | null;
   /** The dashboard's name with `why`, for someone who may open it. */
   dashboard: string | null;
@@ -130,7 +132,7 @@ export async function snapshotStepStatus(actor: Actor, workflowId: number, opts:
     const late = shiftPeriod(p.end, "day", MAX_WAIT_DAYS) < today;
     const draft = able && told.has("snapshot-wait") && (await writtenDraft(ws, step.dashboardId, p));
     const why: NotSentWhy | null = !setUp ? "setup" : !able ? "lost" : late ? "late" : draft ? "draft" : told.has("snapshot-failed") ? "failed" : null;
-    out.push({ ...base, state: why ? "not_sent" : "waiting", why, lines, latest: why ? null : latestSend(p.end, anywayFor(step, p.end)), dashboard: board ? String(board.name) : null, canAct: mine && setUp && able && !draft });
+    out.push({ ...base, state: why ? "not_sent" : "waiting", why: !mine && (why === "draft" || why === "lost") ? null : why, lines, latest: why ? null : latestSend(p.end, anywayFor(step, p.end)), dashboard: board ? String(board.name) : null, canAct: mine && setUp && able && !draft });
   }
   return out;
 }

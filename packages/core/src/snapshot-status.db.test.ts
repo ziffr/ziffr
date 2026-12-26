@@ -121,6 +121,7 @@ describe("the status of a Send Snapshot step", () => {
     await expect(remindMissing(owner, flow, LAST, { today: day(3) })).resolves.toBeGreaterThanOrEqual(0);
     await db().from("dashboards").update({ owner_id: ann.personId }).eq("id", dash);
     expect(await last(owner, day(3))).toMatchObject({ state: "not_sent", why: "lost", canAct: false });
+    expect(await last(ann, day(3))).toMatchObject({ state: "not_sent", why: null });
     await expect(sendSnapshotNow(owner, flow, LAST, { today: day(3) })).rejects.toThrow(/no longer/);
     expect(w.id).toBeTruthy();
   });

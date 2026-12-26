@@ -158,7 +158,7 @@ A period is closed for a dashboard once every Metric on it is locked for the per
 | How many | One. Taking it again replaces it, if you may. | Exactly one per period. |
 | Sent by a Workflow | Never | Yes, with a [Send Snapshot step](13-workflows.md#send-a-snapshot) |
 
-An interim one never stands in the way of the Closing one. When the Closing one appears, an interim one that was shown to others stays listed below it; otherwise it goes. An Editor can replace only an interim draft they took themselves and nobody wrote in; the owner can replace any. Snapshots from before this distinction count as Closing.
+An interim one never stands in the way of the Closing one. When the Closing one appears, an interim one that was shown to others stays listed below it; otherwise it goes. If Ziffr or a Workflow takes the Closing one by itself, a draft that someone wrote words in stays too. An Editor can replace only an interim draft they took themselves and nobody wrote in; the owner can replace any. Snapshots from before this distinction count as Closing.
 
 **What was missing.** A Closing Snapshot taken with gaps says so in a box, and on its last slide: values that were not in and who was asked, checklist tasks not done, and open Questions. The list is fixed on the day it was taken. Values that come in later appear below it as "Arrived since", and the Snapshot stays unchanged. You see only the entries about things you may see; Guests and people with a View Link see less or nothing.
 

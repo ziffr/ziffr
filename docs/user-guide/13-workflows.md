@@ -137,7 +137,7 @@ Ziffr takes the period's [Closing Snapshot](18-findings-and-sharing.md#interim-a
 | **The link opens** | **The Snapshot**, or **Slides**: the same kept numbers, one part per slide. |
 
 - It needs a Publish step that locks, a dashboard you own or edit whose Metrics you all see, and a period of a week or longer.
-- A Closing Snapshot already shown is used. An untouched automatic one is shown first. One someone wrote in is waited for, and you are told to show it. An interim one is never sent.
+- A Closing Snapshot already shown is used. An untouched automatic one is shown first. One someone wrote in is waited for, and you are told to show it. An interim one is never sent. Why a period was not sent because of a written draft or a lost dashboard is told to the Workflow's owner only.
 - The message holds only the Workflow's name, the period, the dashboard's name and the link. Whoever opens it sees only the Metrics they may see.
 - Someone who may not open the dashboard is skipped, and only you are told who. The step never shares the dashboard and never makes a View Link.
 - It waits out Quiet Hours; recipients can choose **Stop telling me**. A period unlocked and locked again, or a value corrected later, sends nothing more, and a period that ended before you added the step is not sent. Decks are not sent. Programs and assistants cannot change the dashboard or people. The demo sends nothing.

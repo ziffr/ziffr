@@ -56,7 +56,7 @@ export function SendStatus({ workflowId, periods }: { workflowId: number; period
               {p.sentAt && <span className="text-muted-foreground">{formatDate(p.sentAt)}{p.people !== null && ` · ${p.people} ${p.people === 1 ? "person" : "people"}`}</span>}
             </p>
             {p.state === "waiting" && <p className="text-muted-foreground">{p.lines.length ? `${things(p.lines.length)}. ` : "Not everything is in yet. "}{p.latest ? `Goes out on ${formatDate(p.latest)} at the latest.` : "It keeps waiting until everything is in."}</p>}
-            {p.why && <p className="text-muted-foreground">{whyWords(p.why, p.dashboard)}</p>}
+            {p.state === "not_sent" && <p className="text-muted-foreground">{p.why ? whyWords(p.why, p.dashboard) : "The Workflow's owner can see why."}</p>}
             {p.lines.length > 0 && <MissingLines lines={p.lines} now={p.state === "waiting" || p.state === "not_sent"} />}
             {(p.canAct || p.snapshotId !== null) && (
               <div className="flex flex-wrap gap-2">

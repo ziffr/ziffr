@@ -111,6 +111,18 @@ describe("replacing an interim Snapshot", () => {
   });
 });
 
+describe("a Closing Snapshot Ziffr takes by itself", () => {
+  it("keeps an unshown interim draft someone wrote in, listed under it", async () => {
+    const { dash, owner, live, deleted } = await setup();
+    const draft = await takeSnapshot(owner, dash, october, early);
+    await editSnapshotWords(owner, draft, { intro: "Written." });
+    const closing = await takeSnapshot(owner, dash, october, { ...early, automatic: true });
+    expect(await live()).toEqual([[draft, true], [closing, false]]);
+    expect((await listSnapshots(owner, dash)).map((s) => s.id)).toEqual([closing, draft]);
+    expect(await deleted()).toEqual([]);
+  });
+});
+
 describe("What was missing", () => {
   it("is fixed when it is taken, tells what arrived since, and names a Metric only to who sees it", async () => {
     const { dash, owner, ann, costs, w } = await setup();
