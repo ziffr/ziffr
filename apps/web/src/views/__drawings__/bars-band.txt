@@ -5,19 +5,19 @@
 <line stroke-width=3 stroke=var(--chart-1) x1=0 x2=0 y1=0 y2=6>
 <path d=M 56,42.625 h 420 v 38.625 h -420 Z fill-opacity=0.6 fill=var(--target-band) height=38.625 radius=0 stroke-width=1 stroke=none width=420 x=56 y1=100000 y2=130000 y=42.625>
 <path d=M59.5,68.8515A 3,3,0,0,1,62.5,65.8515L 84.5,65.8515A 3,3,0,0,1,
-        87.5,68.8515L 87.5,210L 59.5,210Z fill-opacity=0.85 fill=var(--good) height=144.1485 name=undefined width=28 x=59.5 y=65.8515>
+        87.5,68.8515L 87.5,210L 59.5,210Z fill-opacity=0.85 fill=var(--bad) height=144.1485 name=undefined width=28 x=59.5 y=65.8515>
 <path d=M94.5,65.6379A 3,3,0,0,1,97.5,62.6379L 119.5,62.6379A 3,3,0,0,1,
-        122.5,65.6379L 122.5,210L 94.5,210Z fill-opacity=0.85 fill=var(--good) height=147.3621 name=undefined width=28 x=94.5 y=62.6379>
+        122.5,65.6379L 122.5,210L 94.5,210Z fill-opacity=0.85 fill=var(--bad) height=147.3621 name=undefined width=28 x=94.5 y=62.6379>
 <path d=M129.5,67.0954A 3,3,0,0,1,132.5,64.0954L 154.5,64.0954A 3,3,0,0,1,
-        157.5,67.0954L 157.5,210L 129.5,210Z fill-opacity=0.85 fill=var(--good) height=145.9047 name=undefined width=28 x=129.5 y=64.0954>
+        157.5,67.0954L 157.5,210L 129.5,210Z fill-opacity=0.85 fill=var(--bad) height=145.9047 name=undefined width=28 x=129.5 y=64.0954>
 <path d=M164.5,63.2985A 3,3,0,0,1,167.5,60.2985L 189.5,60.2985A 3,3,0,0,1,
-        192.5,63.2985L 192.5,210L 164.5,210Z fill-opacity=0.85 fill=var(--good) height=149.7015 name=undefined width=28 x=164.5 y=60.2985>
+        192.5,63.2985L 192.5,210L 164.5,210Z fill-opacity=0.85 fill=var(--bad) height=149.7015 name=undefined width=28 x=164.5 y=60.2985>
 <path d=M199.5,60.6064A 3,3,0,0,1,202.5,57.6064L 224.5,57.6064A 3,3,0,0,1,
-        227.5,60.6064L 227.5,210L 199.5,210Z fill-opacity=0.85 fill=var(--good) height=152.3936 name=undefined width=28 x=199.5 y=57.6064>
+        227.5,60.6064L 227.5,210L 199.5,210Z fill-opacity=0.85 fill=var(--bad) height=152.3936 name=undefined width=28 x=199.5 y=57.6064>
 <path d=M234.5,52.3612A 3,3,0,0,1,237.5,49.3612L 259.5,49.3612A 3,3,0,0,1,
-        262.5,52.3612L 262.5,210L 234.5,210Z fill-opacity=0.85 fill=var(--good) height=160.6388 name=undefined width=28 x=234.5 y=49.3612>
+        262.5,52.3612L 262.5,210L 234.5,210Z fill-opacity=0.85 fill=var(--bad) height=160.6388 name=undefined width=28 x=234.5 y=49.3612>
 <path d=M269.5,53.0114A 3,3,0,0,1,272.5,50.0114L 294.5,50.0114A 3,3,0,0,1,
-        297.5,53.0114L 297.5,210L 269.5,210Z fill-opacity=0.85 fill=var(--good) height=159.9886 name=undefined width=28 x=269.5 y=50.0114>
+        297.5,53.0114L 297.5,210L 269.5,210Z fill-opacity=0.85 fill=var(--bad) height=159.9886 name=undefined width=28 x=269.5 y=50.0114>
 <path d=M304.5,40.1171A 3,3,0,0,1,307.5,37.1171L 329.5,37.1171A 3,3,0,0,1,
         332.5,40.1171L 332.5,210L 304.5,210Z fill-opacity=0.85 fill=var(--bad) height=172.8829 name=undefined width=28 x=304.5 y=37.1171>
 <path d=M339.5,41.7084A 3,3,0,0,1,342.5,38.7084L 364.5,38.7084A 3,3,0,0,1,

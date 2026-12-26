@@ -109,7 +109,7 @@ The period a widget shows a Metric by: its own, or a longer one, with the Metric
 _Avoid_: Granularity, grain, bucket, roll-up
 
 **Target Series**:
-Target values for individual periods, such as a monthly budget, uploaded like observations. Where a period has none, the metric's target range applies. On the Targets tab it is the section "Targets for single periods".
+Target values for individual periods, such as a monthly budget, uploaded like observations. Where a period has none, the metric's target range applies. Everything that judges a value of that period (its status label and colour, Attainment, mails, chat, an analysis about reaching the Target) uses the period's own target. On the Targets tab it is the section "Targets for single periods".
 _Avoid_: Budget, plan
 
 **Running total**:

@@ -249,7 +249,11 @@ export function withInputs(metrics: readonly Metric[], ids: Iterable<number>): n
 export async function formulaTargets(ws: string, metrics: Metric[], ids: number[]): Promise<Record<number, Point[]>> {
   // Those a formula reads the target of, and the parts of a Total whose target is theirs added up.
   const read = new Set(metrics.flatMap((m) => (m.total?.targets === "parts" ? formulaInputs(m.formula!) : m.formula ? targetInputs(m.formula) : [])));
-  const wanted = metrics.filter((m) => read.has(m.slug) && ids.includes(m.id)).map((m) => m.id);
+  return targetSeriesOf(ws, metrics.filter((m) => read.has(m.slug) && ids.includes(m.id)).map((m) => m.id));
+}
+
+/** The Target Series of these Metrics, by Metric id. The caller has already checked that they may be read. */
+export async function targetSeriesOf(ws: string, wanted: number[]): Promise<Record<number, Point[]>> {
   const out: Record<number, Point[]> = {};
   if (!wanted.length) return out;
   const rows = await allRows<Record<string, unknown>>((from, to) =>

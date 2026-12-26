@@ -33,10 +33,10 @@ import { ComparisonsMenu } from "@/components/comparisons-menu";
 import { openQuickLook, QuickLookButton } from "@/components/metric-quick-look";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
-import { resolverFrom } from "@ziffr/core/compare";
+import { judgedAgainst, resolverFrom } from "@ziffr/core/compare";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { applyTemplate, assignInPlace, getHistory, peopleWhoSee, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
-import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
+import { formatValue, health, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
@@ -617,7 +617,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
     // About one row of a breakdown: "What happened with France in October 2026?"
     if (row) return kind === "task" ? `Look into ${row} for ${metric.name.toLowerCase()} in ${label}` : `What happened with ${row} in ${metric.name.toLowerCase()}, ${label}?`;
     const v = pts.find((x) => x.period === p)?.value;
-    const off = v !== undefined && ((metric.target_max !== null && v > metric.target_max) || (metric.target_min !== null && v < metric.target_min));
+    const off = health(judgedAgainst(metric, p, data.targets[metric.id]), v) === "bad";
     const word = metric.polarity === "lower" ? "high" : "low";
     if (kind === "task") return off ? `Find out why ${metric.name.toLowerCase()} is so ${word} in ${label} and fix it` : `Look into ${metric.name.toLowerCase()} for ${label}`;
     return off ? `Why is ${metric.name.toLowerCase()} so ${word} in ${label}?` : `What happened with ${metric.name.toLowerCase()} in ${label}?`;

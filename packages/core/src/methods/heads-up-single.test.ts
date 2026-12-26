@@ -517,6 +517,16 @@ describe("every condition on its own", () => {
   });
 });
 
+describe("a target for the period the forecast is read at", () => {
+  const reach = (targets?: Point[]) => ups([{ metric: revenue({ target_min: null }), points: series(falling), targets }]).filter((u) => u.kind === "target-out-of-reach");
+
+  it("is judged where the Metric has no Target Range, and only for that period's figure", () => {
+    expect(reach()).toEqual([]);
+    expect(reach(series(Array.from({ length: 48 }, () => 600)))).toHaveLength(1);
+    expect(reach(series(Array.from({ length: 36 }, () => 600)))).toEqual([]);
+  });
+});
+
 describe("every gate of every test, one at a time (the others holding)", () => {
   const at = (k: number) => ({ ...ctx, today: month(k) });
   const test = (kind: string, look: SingleLook, over: SingleContext = ctx) => testsOf(look, over).find((t) => t.kind === kind)!;

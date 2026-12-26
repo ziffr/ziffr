@@ -13,9 +13,10 @@ import { basisLabel, commonPeriod, comparedBy, correlate, periodCountLabel, peri
 import { correlationTakeaway, driversTakeaway, sayIn } from "@ziffr/core/takeaways/takeaway";
 import { TakeawayView } from "@/components/takeaway-view";
 import { JudgementLine } from "@/components/judgement-line";
-import { resolverFrom } from "@ziffr/core/compare";
+import { judgedAgainst, resolverFrom } from "@ziffr/core/compare";
 import { dayAfter, heldText, isPartial, pointName, shownSeries, type DisplayPoint } from "@ziffr/core/display-periods";
-import { periodLabel } from "@ziffr/core/periods";
+import { periodLabel, shiftPeriod } from "@ziffr/core/periods";
+import { HORIZON } from "@ziffr/core/forecast";
 import { fillWidgetText } from "@ziffr/core/placeholders";
 import type { Flag, Part, Piece, TextShow, TextStyle, ViewDesign } from "@ziffr/core/view-design";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
@@ -103,8 +104,13 @@ function designValues(design: ViewDesign, widget: Pick<Widget, "settings">, metr
   const last: DisplayPoint | undefined = all[all.length - 1];
   const targets = shown.targets;
   const option = (k: "showTarget" | "showForecast") => s[k] ?? design.options?.[k]?.default ?? k === "showTarget";
-  // The target a value is judged against: the span's own when combined, else the Metric's range as always.
-  const goal = (p: DisplayPoint | undefined) => (combined ? { target_min: targets?.at[p?.period ?? ""]?.min ?? null, target_max: targets?.at[p?.period ?? ""]?.max ?? null } : { target_min: m.target_min, target_max: m.target_max });
+  // The target a value is judged against: a span's own when combined or condensed (the planned figures of its periods
+  // together), else the period's Target Series value, else the Target Range.
+  const goal = (p: DisplayPoint | undefined): Pick<Metric, "target_min" | "target_max" | "total"> => {
+    if (combined || p?.condensed) return { target_min: targets?.at[p?.period ?? ""]?.min ?? null, target_max: targets?.at[p?.period ?? ""]?.max ?? null, total: undefined };
+    const { target_min, target_max, total } = judgedAgainst(m, p?.period ?? "", data.targets[m.id]);
+    return { target_min, target_max, total };
+  };
   const name = (p: DisplayPoint, short = false) => pointName(p, by, m.period, data.yearStart, short);
   // The words under the widget: why a setting was not followed, else the target's and the Condensed Values' (spec 0033).
   // A span still running would read as a drop: the forecast starts from the last complete one.
@@ -125,7 +131,9 @@ function designValues(design: ViewDesign, widget: Pick<Widget, "settings">, metr
   const driversTake = drivers ? driversTakeaway(m, drivers.ranked, tctx, drivers.leftOut.some((l) => l.why === "too-much")) : null;
   // A forecast says which Method it used and how that did on the past; with a Target, how likely it is to be reached. It is
   // worked out in the Metric's own period, so a widget shown by a longer period (Show by) leaves it out rather than say it in other periods.
-  const ends = endsOf(m);
+  // The Target of the period the forecast is read at: its planned figure where it has one.
+  const reachBy = ahead.length ? shiftPeriod(ahead[ahead.length - 1].period, m.period, HORIZON[m.period]) : "";
+  const ends = endsOf(judgedAgainst(m, reachBy, data.targets[m.id]));
   const forecastTake = projection && !combined ? forecastTakeaway(m, ahead, tctx, flags.showTarget && (ends.min !== null || ends.max !== null) ? { ends } : {}) : null;
   // The target band shows when there is a range, and, for a combined series, when its spans have one.
   const band = (!combined || !!targets?.range) && (m.target_min !== null || m.target_max !== null);
@@ -456,7 +464,8 @@ function Empty({ children }: { children: ReactNode }) {
 function GaugeMark({ v }: { v: DesignValues }) {
   const { m, last } = v;
   const value = last?.value;
-  const all = [...v.pts.map((p) => p.value), m.target_min, m.target_max].filter((x): x is number => x !== null && x !== undefined);
+  const goal = v.goal(last);
+  const all = [...v.pts.map((p) => p.value), goal.target_min, goal.target_max].filter((x): x is number => x !== null && x !== undefined);
   const lo = Math.min(...all) * 0.9;
   const hi = Math.max(...all) * 1.1;
   const t = (x: number) => Math.min(1, Math.max(0, (x - lo) / (hi - lo || 1)));
@@ -466,9 +475,9 @@ function GaugeMark({ v }: { v: DesignValues }) {
     const [x2, y2] = pt(b, r);
     return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`;
   };
-  const tMin = m.target_min !== null ? t(m.target_min) : 0;
-  const tMax = m.target_max !== null ? t(m.target_max) : 1;
-  const ok = value !== undefined && (m.target_min === null || value >= m.target_min) && (m.target_max === null || value <= m.target_max);
+  const tMin = goal.target_min !== null ? t(goal.target_min) : 0;
+  const tMax = goal.target_max !== null ? t(goal.target_max) : 1;
+  const ok = value !== undefined && health(goal, value) !== "bad";
   const [nx, ny] = pt(value === undefined ? 0 : t(value), 40);
   return (
     <div className="relative min-h-16 w-full flex-1">

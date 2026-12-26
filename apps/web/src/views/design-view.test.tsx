@@ -98,3 +98,13 @@ describe("DesignView Takeaway words", () => {
     expect(drawIn(HIDDEN_TAKEAWAYS)).not.toContain("Show the numbers");
   });
 });
+
+describe("a month with a planned figure", () => {
+  it("is labelled by that figure, not by the Target Range", () => {
+    const m = data.metrics[0];
+    const last = shownSeries(m, data, undefined, {}).points.at(-1)!;
+    // The Target Range says the value is fine; the month's own target says it is not.
+    const d: CanvasData = { ...data, metrics: [{ ...m, polarity: "higher", target_min: 0, target_max: null }], targets: { [m.id]: [{ period: last.period, value: last.value * 2 }] } };
+    expect(draw(BUILT_IN_DESIGNS.number, { window: 12 }, d)).toContain("Too low");
+  });
+});
