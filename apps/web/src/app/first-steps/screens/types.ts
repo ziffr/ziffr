@@ -26,6 +26,8 @@ export type FirstStepsContext = {
   trial?: TrialWelcome | null;
   /** Which Organisation the new Workspace joins, hosted only; null once the Workspace exists. */
   placement: NewWorkspacePlacement | null;
+  /** The sign-up link's Partner Code, only where a new Organisation will carry it. */
+  partnerCode?: string | null;
   /** Whether the person belongs to a Workspace, so there is a Home to go back to. */
   hasWorkspace: boolean;
   importOffered: boolean;

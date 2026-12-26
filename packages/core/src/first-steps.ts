@@ -4,6 +4,7 @@
 // come from a browser and are untrusted: every one is checked against its fixed list or size before anything is written.
 // What is read back is the Workspace's own answers and the actor's own Business Function, nothing of another person. It no
 // longer asks who will use Ziffr (spec 0093): `workspaces.used_by` is neither written nor read here.
+import { notePartnerCode } from "./partner-code";
 import { Forbidden, type Actor, Refused } from "./actor";
 import { isBusinessFunction, myBusinessFunction, setMyBusinessFunction } from "./business-function";
 import { db } from "./db";
@@ -100,8 +101,8 @@ async function leftUnmarked(personId: string, name: string, organisationId?: str
  * `createWorkspace`. Where an earlier attempt made the Workspace and could not start First Steps for it, pressing again
  * takes that one up. `saved` is false when the Workspace was made but an answer could not be written: it is not made
  * again, and Change saves the answers. `organisationId` is the Organisation chosen where the person administers several;
- * the server checks it is one they administer (#2105). */
-export async function createFirstStepsWorkspace(personId: string, input: unknown, organisationId?: string): Promise<{ workspaceId: string; saved: boolean }> {
+ * the server checks it is one they administer (#2105). `partnerCode` is the untrusted code of the link they signed up through. */
+export async function createFirstStepsWorkspace(personId: string, input: unknown, organisationId?: string, partnerCode?: unknown): Promise<{ workspaceId: string; saved: boolean }> {
   const answers = checkFirstStepsAnswers(input);
   // One of the demo's made-up people makes nothing.
   const { data: demo, error: unread } = await db().from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("user_id", personId).maybeSingle();
@@ -109,6 +110,8 @@ export async function createFirstStepsWorkspace(personId: string, input: unknown
   if (demo) throw new Forbidden("The demo's people make no Workspace.");
   const workspaceId = (await leftUnmarked(personId, answers.name, organisationId)) ?? (await createWorkspace(personId, answers.name, organisationId));
   const actor: Actor = { personId, workspaceId, role: "owner" };
+  // The Partner Code of the sign-up link, on a new Organisation only. It never keeps the Workspace from being made.
+  if (partnerCode !== undefined) await notePartnerCode(actor, partnerCode).catch((e) => console.error("Noting the Partner Code failed:", e));
   // The mark that this flow made it comes first: with it the Owner can come back here whatever happens next.
   const { error } = await db().from("setup_guides").upsert({ workspace_id: workspaceId, first_steps_at: new Date().toISOString() }, { onConflict: "workspace_id" });
   if (error) throw new Refused("Your Workspace was made, but First Steps could not be started for it. Press the button again.");
