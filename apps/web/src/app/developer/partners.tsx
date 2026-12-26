@@ -30,6 +30,7 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
     if (found.kind === "update") return setUpdate({ offer, plan: found.plan });
     openPreview({
       preview: found.preview, viewer, numberStyle,
+      offer: { from: offer.from, with: <OfferFlows flows={offer.flows} /> },
       install: async (confirmed) => {
         const { installId } = unwrap(await acceptOffer(offer.id, { ...confirmed, flows: offer.flows.length > 0 }));
         added({ id: installId, looksLeftOut: [] }, found.preview);
@@ -50,19 +51,27 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
               <Button className="max-sm:h-11" disabled={pending} onClick={() => look(o)} aria-label={`Look at ${o.name}`}>Look at it</Button>
             </div>
             {o.flows.length > 0 && (
-              <div className="w-full space-y-1.5 text-sm">
-                <p className="text-muted-foreground">Comes with {o.flows.length === 1 ? "one flow" : `${o.flows.length} flows`} for n8n. Accepting the offer accepts {o.flows.length === 1 ? "it" : "them"}. A flow is installed switched off.</p>
-                <FlowList flows={o.flows} />
-              </div>
+              <div className="w-full"><OfferFlows flows={o.flows} /></div>
             )}
           </li>
         ))}
       </ul>
       {update && (
-        <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned pending={pending} onClose={() => setUpdate(null)}
+        <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned above={<OfferFlows flows={update.offer.flows} />} pending={pending} onClose={() => setUpdate(null)}
           onUpdate={(confirmed) => run(() => acceptOffer(update.offer.id, { ...confirmed, flows: update.offer.flows.length > 0 }), `${update.offer.name} updated`, () => { setUpdate(null); router.refresh(); })} />
       )}
     </>
+  );
+}
+
+// What accepting also accepts: shown in the list and again beside the button that accepts.
+function OfferFlows({ flows }: { flows: Flow[] }) {
+  if (!flows.length) return null;
+  return (
+    <div className="space-y-1.5 break-words text-sm">
+      <p className="text-muted-foreground">Comes with {flows.length === 1 ? "one flow" : `${flows.length} flows`} for n8n. Accepting the offer accepts {flows.length === 1 ? "it" : "them"}. A flow is installed switched off.</p>
+      <FlowList flows={flows} />
+    </div>
   );
 }
 

@@ -63,6 +63,9 @@ type ViewProps = { preview: PackPreview; viewer: string; numberStyle: NumberStyl
 type InstallProps = ViewProps & {
   /** Installs the Pack and says so; throws when it is not installed, and the view then stays open. */
   install: (confirmed: PackConfirmed) => Promise<void>;
+  /** Set for a Kit Offer (GLOSSARY: Kit Offer): who sent it, and what comes with it, shown above the button. There is
+   * no list behind such a view, so its second button says Cancel. */
+  offer?: { from: string; with?: React.ReactNode };
 };
 
 // Each opening is a view of its own: a tick given for one Preview never carries over to the next.
@@ -78,7 +81,7 @@ export function useOpenPackPreview(): (view: InstallProps & { title?: string; de
 /** A Pack before it is installed, as the side panel shows it. A file from the Marketplace whose signature held needs no
  * warning about where it came from. `draft` is a publisher looking at their own Pack Draft: no one vouches for it yet,
  * and what it brings and its words for assistants are shown open. */
-export function PackPreviewView({ preview, viewer, numberStyle, install, use, draft = false }: ViewProps & { draft?: boolean } & ({ install: InstallProps["install"]; use?: never } | { use: PackUse; install?: never })) {
+export function PackPreviewView({ preview, viewer, numberStyle, install, offer, use, draft = false }: ViewProps & { draft?: boolean } & ({ install: InstallProps["install"]; offer?: InstallProps["offer"]; use?: never } | { use: PackUse; install?: never; offer?: never })) {
   const panel = useSlideOver();
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
@@ -114,7 +117,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
         {use && draft && <p className="mb-2">{manifest.summary}</p>}
         {draft
           ? <div className="flex flex-wrap items-center gap-3"><PackLogo src={preview.logo} author={manifest.author.name} /><p>by {manifest.author.name}</p></div>
-          : <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />}
+          : <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} sentBy={offer?.from} />}
       </div>
       {theirs ? use!.drawing : dashboard && (
         <figure className="space-y-1.5">
@@ -125,7 +128,8 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
       {use?.actions}
       <div className="space-y-3 break-words">
         {/* A signed file needs no word about its checks: only what needs attention is said. */}
-        {!draft && preview.unsigned && <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>}
+        {/* A Kit Offer says it beside the sender's name already. */}
+        {!draft && !offer && preview.unsigned && <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>}
         {(!use || draft) && preview.assistantTexts.length > 0 && (
           <div className="rounded-[var(--radius-control)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>
@@ -135,6 +139,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
         )}
         {!use && (
           <>
+            {offer?.with}
             {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : (
               <div className="space-y-2">
                 {preview.unsigned && <label className="flex items-start gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I add a file the Marketplace did not check.</label>}
@@ -142,7 +147,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
               </div>
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="outline" className="max-sm:h-11" onClick={panel.back}><ArrowLeft aria-hidden /> Back to the list</Button>
+              <Button variant="outline" className="max-sm:h-11" onClick={panel.back}>{offer ? "Cancel" : <><ArrowLeft aria-hidden /> Back to the list</>}</Button>
               <Button className="max-sm:h-11" disabled={!ready || pending} onClick={press}>{setsUp(preview.items.map((i) => i.kind)) ? "Use this Starter Kit" : "Add to my Workspace"}</Button>
             </div>
           </>
