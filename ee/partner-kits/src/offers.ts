@@ -7,7 +7,8 @@ import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { audit } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
 import { assertFeature, assertPartnerFeatures } from "@ziffr/core/feature-access";
-import { assertManages, installPackReport, previewPack, readPackFile, type PackPreview } from "@ziffr/core/packs";
+import { checkPack } from "@ziffr/core/pack";
+import { assertManages, installPackReport, previewPack, readPackFile, storedItems, type PackPreview } from "@ziffr/core/packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "@ziffr/core/pack-updates";
 import { assertStillPartner, uuid } from "./connections";
 import { checkedFlows } from "./flow-files";
@@ -45,10 +46,19 @@ export async function offerKit(actor: Actor, connectionId: unknown, text: unknow
   const open = await db().from("kit_offers").select("id", { count: "exact", head: true }).eq("connection_id", conn.data.id).eq("state", "open");
   if (replaced.error || open.error) throw new Error("The Starter Kit could not be offered.");
   if ((open.count ?? 0) >= MAX_OPEN) throw new Forbidden(`At most ${MAX_OPEN} offers may wait for one client.`);
-  const made = await db().from("kit_offers").insert({ connection_id: conn.data.id, workspace_id: conn.data.workspace_id, pack_id: packId, name, version, file, flows }).select(COLUMNS).single();
+  const made = await db().from("kit_offers").insert({ connection_id: conn.data.id, workspace_id: conn.data.workspace_id, pack_id: packId, name, version, file, flows, item_names: itemNames(file) }).select(COLUMNS).single();
   if (made.error) throw new Error("The Starter Kit could not be offered.");
   await audit(actor, { kind: "kit_offer.sent", object: { type: "pack", id: made.data.id as string, name }, details: { pack: packId, version } });
   return facts(made.data);
+}
+
+/** What each item of a checked kit file is and is called there, by its key (the partner's words). */
+function itemNames(file: string): Record<string, { kind: string; name: string }> {
+  const read = checkPack(file);
+  if (!read.ok) return {};
+  const s = storedItems(read.pack);
+  const of = (kind: string, rows: { key: string; name: string; kind?: unknown }[]) => rows.map((r) => [r.key, { kind: typeof r.kind === "string" ? r.kind : kind, name: r.name }] as const);
+  return Object.fromEntries([...of("metric", s.catalog), ...of("template", s.templates), ...of("view", s.views), ...of("theme", s.themes), ...of("look", s.looks)]);
 }
 
 /** A partner takes back an offer that is still waiting; needs no partner features, as ending does not. */

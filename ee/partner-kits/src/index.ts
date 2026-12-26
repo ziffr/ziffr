@@ -10,3 +10,4 @@ export { listKeyKitOffers, offerKitWithKey } from "./key-offers";
 export { downloadFlow, keyKitFlows, listAcceptedFlows, reportKitFlows, waitingOfferFlows, type AcceptedFlow, type AcceptedKitFlows, type FlowResult } from "./flows";
 export { type ShownFlow } from "./flow-files";
 export { addKitVersion, applyKit, hasPartnerFeatures, keptLibrary, listKitLibrary, removeKitVersion, type LibraryKit, type LibraryVersion } from "./library";
+export { listKitVersions, type ChangedItem, type ClientVersion, type KitInUse } from "./versions";

@@ -224,6 +224,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `readUninstall` (pack-updates.ts): Packs
 - `uninstallPack` (pack-updates.ts): Packs
 - `takeNewVersion` (pack-updates.ts): Packs
+- `changedKitItems` (pack-updates.ts): a partner reads it on the Developer area's screen (spec 0005); like the Partner Library, no API route reaches it
 - `readPackFile` (packs.ts): Packs
 - `previewPack` (packs.ts): Packs
 - `installPackFile` (packs.ts): Packs

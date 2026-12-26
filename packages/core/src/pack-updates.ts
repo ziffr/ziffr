@@ -9,6 +9,7 @@ import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { assertNotMadeUp } from "./made-up-person";
+import { assertPartnerFeatures } from "./feature-access";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
@@ -91,6 +92,27 @@ async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
     }
   }
   return out;
+}
+
+/** For a partner's overview (spec 0005): which items of one install in a client's Workspace differ from what was installed.
+ * Only for the partner's Owners and Admins with the partner features, and only for an install that came over a live Kit
+ * Connection with the acting Workspace. Visibility: it returns the kit's item keys and whether each is gone, never a name,
+ * a content or anything else the client holds. */
+export async function changedKitItems(partner: Actor, installId: number): Promise<{ key: string; removed: boolean }[]> {
+  assertManages(partner);
+  await assertPartnerFeatures(partner);
+  if (!Number.isInteger(installId)) throw new Forbidden();
+  const { data, error } = await db().from("pack_installs").select("workspace_id, item_keys, kit_connections!inner(partner_workspace_id)")
+    .eq("id", installId).eq("kit_connections.partner_workspace_id", partner.workspaceId).maybeSingle();
+  if (error) throw new Error("The Starter Kit could not be read.");
+  if (!data) throw new Forbidden();
+  const client = { ...partner, workspaceId: data.workspace_id as string };
+  const copies = await copiesOf(client, installId);
+  const here = new Set(copies.map((c) => c.key));
+  return [
+    ...copies.filter((c) => c.currentHash !== c.installedHash).map((c) => ({ key: c.key, removed: false })),
+    ...((data.item_keys as string[] | null) ?? []).filter((k) => !here.has(k)).map((key) => ({ key, removed: true })),
+  ];
 }
 
 /** The Themes of the Workspace something uses: a dashboard's, a deck's, or the default. */
