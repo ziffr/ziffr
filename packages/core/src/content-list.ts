@@ -6,10 +6,12 @@
 // only among the items the actor may already see, so it says nothing of a parent or part they may not see.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
-import { getBoardShares } from "./access";
+import { getBoardShares, visibleMetricIds } from "./access";
 import { objectRoles } from "./visibility";
 import { openRows } from "./sealed-columns";
 import { writtenName } from "./placeholders";
+import { widgetMetricIds } from "./widget-metrics";
+import { getMetrics } from "./workspace-data";
 import type { WidgetSettings } from "./types";
 import { TEMPLATES } from "./widget-templates";
 import { ServerFault } from "./server-fault";
@@ -174,11 +176,17 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
 
   // Findings: the widgets of dashboards drawn as editorial graphics; their words are sealed, opened only for the ones seen.
   // A Finding is named by its title, else by its first written words as the dashboard shows them (never filled in: see `writtenName`).
+  // Its card hides those words from who does not see every Metric it draws (widget-body.tsx), so they get the title only, also in
+  // the search. An Offered Metric is not among the Workspace's visible ones here, so such a Finding keeps to its title too.
   if (STORY_VIEWS.length) {
-    const findRes = await db().from("widgets").select("id, dashboard_id, template, title, settings, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
-    const rows = rowsOf<{ id: number; dashboard_id: number; template: string; title: string | null; settings: WidgetSettings | null; created_at: string; workspace_id: string }>(findRes as never);
+    const findRes = await db().from("widgets").select("id, dashboard_id, template, title, settings, metric_ids, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
+    const rows = rowsOf<{ id: number; dashboard_id: number; template: string; title: string | null; settings: WidgetSettings | null; metric_ids: number[]; created_at: string; workspace_id: string }>(findRes as never);
     const shown = await openRows("widgets", ws, rows.filter((w) => dashSeen(w.dashboard_id)));
+    const drawn = new Map(shown.map((w) => [w.id, widgetMetricIds(w.metric_ids, w.settings ?? undefined)]));
+    // Read only when some Finding draws a Metric.
+    const sees = [...drawn.values()].some((ids) => ids.length) ? await visibleMetricIds(ws, me, await getMetrics(ws)) : new Set<number>();
     const names = new Map(shown.map((w) => {
+      if (!drawn.get(w.id)!.every((id) => sees.has(id))) return [w.id, w.title ?? ""];
       const s = w.settings ?? {};
       // Only a composed Finding draws a kicker and a footnote.
       const words = w.template === "story" ? [s.headline, s.kicker, s.subline, s.footnote, s.source] : [s.headline, s.subline, s.source];
