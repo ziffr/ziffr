@@ -48,7 +48,7 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
   const still = pub || snapshot !== undefined;
   const back = `/dashboards/${dashboard.id}${snapshot ? `/snapshots/${snapshot.id}` : ""}`;
   const ordered = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
-  const [mode, setMode] = useState<"overview" | "single">(single || start ? "single" : "overview");
+  const [mode, setMode] = useState<"overview" | "single">(single || start || snapshot ? "single" : "overview");
   const leave = () => (single ? router.back() : router.push(back));
   const missing = snapshot?.missing?.lines.length ? snapshot.missing : null;
   const count = ordered.length + (missing ? 1 : 0);
