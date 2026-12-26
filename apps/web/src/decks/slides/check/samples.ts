@@ -182,6 +182,19 @@ function aboutSample(count: number): Sample {
 }
 
 /** The samples of every slide type Ziffr has, by type: one or more, among them its hardest (long, empty, negative). */
+// A Section with each form of card and a long name, and the Summary of two Sections.
+const sectionSlide = (id: string, name: string, metrics: number[], cards: object[]): SlideSource => ({ id, type: "section", metrics, options: { name, line: { show: "problems" }, cards }, headline: null });
+const card = (x: number, y: number, w: number, metrics: number[], form: string) => ({ x, y, w, h: form === "table" ? 6 : 4, metrics, form });
+const sectionData = listing([
+  { name: "Revenue", was: 100, is: 80, more: { target_min: 90 } },
+  { name: LONG, was: 40, is: 55 },
+  { name: "Headcount", was: 12, is: 12 },
+]).data;
+const money = sectionSlide("sl_money", LONG, [1, 2, 3], [card(0, 0, 4, [1], "number"), card(4, 0, 8, [2], "chart"), card(0, 4, 12, [1, 2, 3], "table")]);
+const people = sectionSlide("sl_people", "People", [3], [card(0, 0, 6, [3], "number")]);
+const sectionSamples: Sample[] = [{ slide: money, data: sectionData }];
+const sectionSummaries: Sample[] = [{ before: [money, people], data: sectionData }];
+
 export const SAMPLES: Record<string, Sample[]> = {
   cover: [{}],
   summary: summaries,
@@ -195,6 +208,8 @@ export const SAMPLES: Record<string, Sample[]> = {
   review: reviewSamples,
   definitions: definitionSamples,
   snapshot: [{}],
+  section: sectionSamples,
+  "section-summary": sectionSummaries,
   about: [aboutSample(14), aboutSample(0)],
 };
 

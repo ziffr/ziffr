@@ -4,3 +4,5 @@
 export { assertPartnerFeatures } from "@ziffr/core/feature-access";
 export { partnerLeads } from "./leads";
 export { fillDemoData, demoDataAllowedHere, type DemoDataFilled } from "./demo-fill";
+export { addKitConnection, dropKitCode, endKitConnection, kitCode, listKitConnections } from "./connections";
+export { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer, type KitClient, type KitOfferFacts, type KitOfferPreview, type KitOfferState } from "./offers";

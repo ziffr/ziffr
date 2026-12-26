@@ -142,7 +142,8 @@ function cut(data: CanvasData, ids: ReadonlySet<number>, series: Record<string, 
  * Metrics. `seen` are the Metrics the viewer sees. */
 export function besideEdition(widget: Pick<Widget, "template" | "metric_ids" | "settings">, seen: ReadonlySet<number>): "read" | "grid" | null {
   const kind = Object.hasOwn(TEMPLATES, widget.template) ? TEMPLATES[widget.template].kind : "metric";
-  if (kind === "layout") return "grid";
+  // A Section groups the Grid's cards: the Edition is written in an order of its own and has no use for its heading.
+  if (kind === "layout" || kind === "section") return "grid";
   if (kind === "note" || kind === "story" || kind === "slide") return "read";
   // A widget the Edition says nothing about must not disappear: its card says what it lacks.
   return widgetMetricIds(widget.metric_ids, widget.settings).some((id) => seen.has(id)) ? null : "read";

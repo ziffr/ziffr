@@ -1,0 +1,127 @@
+// The kit check of a Partner Kit (spec 0005): what passes, and that secrets, real addresses and credentials do not.
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { checkKit, KIT_LIMITS, type KitCheck } from "./kit-check.js";
+import { run } from "./run.js";
+
+const pack = JSON.stringify({
+  format: "ziffr.pack/1",
+  id: "acme/agency-kpis",
+  name: "Agency numbers",
+  version: "1.0.0",
+  summary: "The numbers of an agency.",
+  author: { name: "Acme Partners" },
+  license: "MIT",
+  contents: { metrics: [{ key: "revenue", metric: { format: "ziffr.metric/1", name: "Revenue", period: "month", aggregation: "sum", polarity: "higher" } }] },
+});
+const demo = JSON.stringify({ format: "ziffr.demo/1", metrics: [{ id: "revenue", from: 10_000, to: 25_000, periods: 12, targets: [{ at: 11, value: 24_000 }], points: [{ at: 3, note: "A large project ended." }] }] });
+const flow = (node: object, extra: object = {}) => JSON.stringify({ nodes: [{ name: "Ask", type: "n8n-nodes-base.httpRequest", ...node }], connections: {}, ...extra });
+const good = { "pack.json": pack, "demo.json": demo, "guide.md": "Write to anna@example.com.", "flows/sales.json": flow({ parameters: { url: "https://api.hubapi.com/crm/v3/objects/deals", token: "={{ $env.TOKEN }}", headers: [{ name: "Authorization", value: "Bearer zk_your_feed_key" }] }, id: "2b1f0a44-0912-4853-9a3e-0012345678ab" }) };
+
+const said = (res: KitCheck) => (res.ok ? "" : res.problems.map((p) => `${p.file} ${p.path} ${p.message}`).join("\n"));
+
+describe("the kit check", () => {
+  it("passes a sound kit", () => {
+    const res = checkKit(good);
+    expect(said(res)).toBe("");
+    expect(res.ok && res.flows).toEqual(["flows/sales.json"]);
+  });
+
+  // The secrets are put together here, so that no scanner takes this file for a leak.
+  it.each([
+    ["guide.md", `Our key is ghp_${"a1".repeat(18)}`, "GitHub or GitLab token"],
+    ["guide.md", "Ask bob@acme-consulting.de", "real email address"],
+    ["guide.md", "See https://portal.acme-consulting.de/kit", "real web address"],
+    ["guide.md", "Call +49 89 1234567", "phone number"],
+    ["guide.md", "Visit us at Leopoldstraße 12", "street address"],
+    ["guide.md", "Our server is 10.1.2.3", "IP address"],
+    ["flows/a.json", flow({ credentials: { hubspotApi: { id: "1", name: "Ours" } } }), "names a credential"],
+    ["flows/a.json", flow({ parameters: { apiKey: "abc" } }), "credential written into it"],
+    ["flows/a.json", flow({ parameters: { headers: [{ name: "Authorization", value: "Bearer abcdefgh" }] } }), "credential written into it"],
+    ["flows/a.json", flow({ parameters: { jsCode: `const apiKey = "${"q7".repeat(8)}";` } }), "password or key"],
+    ["flows/a.json", flow({ parameters: { url: "https://user:pw@api.vendor.com/x" } }), "user name or password"],
+    ["flows/a.json", flow({ parameters: { url: "https://acme.app.n8n.cloud/webhook/abc" } }), "webhook address"],
+    ["flows/a.json", flow({ parameters: { url: "http://crm.internal/x" } }), "private machine"],
+    ["flows/a.json", flow({}, { pinData: { Ask: [{ json: {} }] } }), "pinned data"],
+    ["flows/a.json", "{}", "not an n8n workflow"],
+    ["notes.txt", "hello", "not a file of a kit"],
+  ])("refuses %s: %s", (file, text, why) => {
+    const res = checkKit({ ...good, [file]: text });
+    expect(said(res)).toContain(why);
+  });
+
+  it("does not repeat what it found", () => {
+    const secret = `ghp_${"z9".repeat(18)}`;
+    expect(said(checkKit({ ...good, "guide.md": secret }))).not.toContain(secret);
+  });
+
+  const refused = (parameters: object) => said(checkKit({ ...good, "flows/a.json": flow({ parameters }) }));
+
+  it.each(['={{ "hunter2hunter" }}', "={{ $env.A }}hunter2{{ $env.B }}", "={{ $env.A + 'hunter2' }}", "={{ $env.A || 'hunter2' }}", "<hunter2>", "${'hunter2'}"])("takes no literal in a credential field: %s", (token) => {
+    expect(refused({ token })).toContain("credential written into it");
+  });
+
+  it.each(["={{ $env.TOKEN }}", "=Bearer {{ $json.access_token }}", "={{ $('Sign in').first().json[\"token\"] }}", "<your token>", "${TOKEN}"])("takes a pure reference: %s", (token) => {
+    expect(refused({ token })).toBe("");
+  });
+
+  it("checks every value below a secret-named field", () => {
+    expect(refused({ password: 12345678 })).toContain("credential written into it");
+    expect(refused({ secret: { deeper: ["hunter2"] } })).toContain("credential written into it");
+    expect(refused({ fields: [{ name: "api_key", value: [42] }] })).toContain("credential written into it");
+  });
+
+  it("prints no refused name, unsafe file name or control character", () => {
+    const secret = `ghp_${"z9".repeat(18)}`;
+    const res = checkKit({
+      ...good,
+      "flows/a.json": flow({ parameters: { [secret]: "x", "bob@acme-consulting.de": "y", "a\u001b[2J": secret } }),
+      [`${secret}.txt`]: "x",
+      "x\u001b\u202e.txt": "x",
+      "demo.json": JSON.stringify({ format: "ziffr.demo/1", metrics: [], [secret]: 1 }),
+    });
+    const text = said(res);
+    expect(text).toContain("(hidden)");
+    for (const bad of [secret, "bob@", "\u001b", "\u202e"]) expect(text).not.toContain(bad);
+  });
+
+  it.each(["https://ptb.discord.com/api/webhooks/1/abc", "https://HOOKS.slack.com.:443/services/x", "https://n8n.acme.de:5678/n8n/webhook/abc", "https://acme.de/a/b/webhook-test/abc"])("knows a webhook address: %s", (url) => {
+    expect(refused({ url })).toContain("webhook address");
+  });
+
+  it("finds an IP address at the end of a sentence", () => {
+    expect(said(checkKit({ ...good, "guide.md": "Our server is 10.1.2.3." }))).toContain("IP address");
+  });
+
+  it("stays quick on the largest hostile files", { timeout: 30_000 }, () => {
+    const start = Date.now();
+    for (const part of ["eyJ-", "eyJ", "Aa", "A-", "1 Aaaa ", "a.", "a@"]) {
+      const fill = (bytes: number) => part.repeat(Math.floor(bytes / part.length));
+      checkKit({ ...good, "guide.md": fill(KIT_LIMITS.textBytes), "flows/a.json": flow({ notes: fill(KIT_LIMITS.flowBytes - 200) }) });
+    }
+    expect(Date.now() - start).toBeLessThan(10_000);
+  });
+
+  it("holds the Starter Kit and demo.json to their checks", () => {
+    expect(said(checkKit({ "guide.md": "x" }))).toContain("is missing");
+    const bad = JSON.stringify({ format: "ziffr.demo/1", metrics: [{ id: "profit", values: [1], targets: [{ at: 5, value: 1 }], date: "2026-01-01" }] });
+    expect(said(checkKit({ ...good, "demo.json": bad }))).toContain("is not a field here");
+    const wrong = JSON.stringify({ format: "ziffr.demo/1", metrics: [{ id: "profit", values: [1], targets: [{ at: 5, value: 1 }] }] });
+    const text = said(checkKit({ ...good, "demo.json": wrong }));
+    expect(text).toContain("not a Metric Catalog entry");
+    expect(text).toContain("past the last period");
+  });
+
+  it("runs on a folder, without opening what is no part of a kit", () => {
+    const folder = mkdtempSync(join(tmpdir(), "kit-"));
+    mkdirSync(join(folder, "flows"));
+    for (const [name, text] of Object.entries(good)) writeFileSync(join(folder, name), text);
+    expect(run(["check-kit", folder])).toMatchObject({ code: 0 });
+    symlinkSync("/etc/hosts", join(folder, "flows", "link.json"));
+    const res = run(["check-kit", folder]);
+    expect(res.code).toBe(1);
+    expect(res.out.join()).toContain("It was not read");
+  });
+});

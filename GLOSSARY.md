@@ -432,6 +432,10 @@ _Avoid_: Expand, zoom, enlarge
 A widget that holds a person's own words instead of drawing a Metric, to explain the numbers beside it: an optional heading and plain text with line breaks and simple lists, plain or highlighted as a callout. A dashboard's owner and Editors write it on the dashboard; whoever sees the dashboard reads it, also in a Snapshot (as it was kept) and through a View Link. It reads no Metric, takes no number by itself, and is never markup or a link. Templates and Starter Kits keep none. It belongs to its place on a canvas; a Value Note belongs to one period's value of a Metric and is another thing, so "note" never stands alone where either could be meant.
 _Avoid_: Text widget, text box (a box of words on a slide), comment, annotation, sticky note, Value Note (for this)
 
+**Section**:
+A Widget that is a thin bar across the whole Dashboard with a heading; the widgets below it, down to the next Section, are its cards. They belong to it by their place alone: nothing is assigned, and widgets above the first Section have no heading. Moving a Section moves its cards, removing it leaves them. Anyone can fold it to hide its cards, which is never stored and never holds in print, Present or a deck; its settings say whether it starts folded. Beside the heading stands one line, worked out from the cards' values without AI: its problems (how many are off target, how many values are late), one or two picked Metrics, the maker's own words, or nothing. It counts and names only what the reader may see, and a pick lets nobody see a Metric. In running text about a guide or a deck, "section" in small letters means a part of that text.
+_Avoid_: Group (that is a set of people), folder, divider, row, header, tab
+
 **Free Layout**:
 A widget made with the old slide editor, which held widgets, text, arrows, shapes and drawings on an artboard of its own. Ziffr no longer draws it: those already made are kept as stored, say so, and can be moved or removed, never added, copied or changed.
 _Avoid_: Canvas, drawing, board, freeform widget
@@ -702,6 +706,10 @@ _Avoid_: Tenant, account, company
 **Organisation**:
 What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed for its life (a Workspace is never moved to another). One person with one Workspace is the normal case; nothing marks it as "personal". On a hosted Installation an Organisation is made on the spot with the first Workspace of someone who has none, and goes with its last one. It is a roster and a rule-setter, never a reader: it holds no Metric, value, note, comment, dashboard or Thread, and no content is shared across its Workspaces except an Offered Metric, which one Workspace offers another by an Offer and which stays in its source. It has its Organisation Admins. A self-hosted Installation has one implicit Organisation for everything, and its operator (an Installation Admin) is that Organisation's Admin. An Organisation Admin renames it (a new one is called "<person>'s Organisation", and while nobody has renamed it, it becomes "Your Organisation" when that person is no longer its Admin or is erased); the implicit one is renamed on a self-hosted Installation only. Which Admin renamed it last is shown to its Organisation Admins only. Not a Microsoft Teams organisation (a tenant of that system), and not a company or a customer: the word names the grouping of Workspaces in Ziffr, nothing about who the people are.
 _Avoid_: Company, tenant, account, team, customer, group
+
+**Partner Kit**:
+A Starter Kit kept in a partner's or a customer's own repository with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
+_Avoid_: Partner pack, bundle
 
 **Partner Code**:
 The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read only by Ziffr Cloud. It gives the partner no role and no access to the Organisation: the partner is told only the day of sign-up and whether it pays (a Partner Lead), never its name.
@@ -1020,6 +1028,18 @@ _Avoid_: Pack (in anything people read), template (for the whole), plugin, add-o
 **Partner Kit**:
 A Starter Kit that a consultant or agency maintains for its customers. Its tools sit behind two Feature Access keys: **Kit Tools** (flows and versions kept on GitHub) and the **Partner Edition** (partner library, version overview, demo data), which is given to single accounts and never part of a Plan. A partner feature needs both. Not a Showcase Partner, who runs Showcases.
 _Avoid_: Reseller pack, partner package
+
+**Kit Connection**:
+The link by which a client Workspace lets a partner's Workspace offer it Starter Kits: the client's Owner or Admin adds the partner by its **Kit Code**. It is no membership, and either side may end it; what was installed stays. A Practice or Showcase Workspace has none.
+_Avoid_: Partner link, subscription, partnership
+
+**Kit Code**:
+The code a partner Workspace gives its clients, so that they can add it as a Kit Connection. It only lets the named partner offer; a new one stops the old from working. Not a Partner Code, which credits a partner for a sign-up.
+_Avoid_: Invite code, library code
+
+**Kit Offer**:
+One Starter Kit file a partner offers to a client over a Kit Connection. It waits until the client's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the partner sees only what became of it.
+_Avoid_: Push, deployment, proposal
 
 **Set-up File**:
 One file that says everything about setting up a Workspace (format `ziffr.setup/1`, JSON, at most 1 MiB, an unknown field refused): Workspace settings, one Starter Kit, unchanged, and what a Starter Kit cannot hold, since it names people: who is invited or added as a Contact, who holds each Position and submits what, Groups, Shares, past values and targets. An Owner or Admin, or their assistant, can check it; checking changes nothing. It cannot be run yet. Not a Starter Kit, which names no person, and not a Workspace Export.

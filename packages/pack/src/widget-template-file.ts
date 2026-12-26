@@ -79,6 +79,10 @@ export function checkWidgetTemplateFile(textIn: string): FormatCheck<WidgetTempl
 
 /** Checks a Widget Template file already read from JSON; which Pack items it names is checked by its Pack. */
 export function checkWidgetTemplateFileValue(value: unknown, lines: Map<string, number> = new Map(), schema: Schema = WIDGET_TEMPLATE_SCHEMA, designSchema: Schema = VIEW_DESIGN_SCHEMA): FormatCheck<WidgetTemplateFile> {
-  const meaning = (t: WidgetTemplateFile, at: At) => checkTemplateWidget(t.widget, t.slots.length, "widget", at, designSchema);
+  const meaning = (t: WidgetTemplateFile, at: At) => {
+    // A Section is a part of a dashboard's layout, not a widget of its own: only a Dashboard Template holds one.
+    if (t.widget.view === "section") at("widget.view", "is “section”, which only a Dashboard Template can hold.");
+    else checkTemplateWidget(t.widget, t.slots.length, "widget", at, designSchema);
+  };
   return checkFormat({ family: "ziffr.widget-template", reads: WIDGET_TEMPLATE_FORMATS, schema, meaning }, value, lines);
 }

@@ -2,16 +2,19 @@
 // before it shows or installs a Pack, and says what is wrong, with each problem's line. It reads only the file named.
 import { readFileSync } from "node:fs";
 import { checkPack } from "./pack.js";
+import { checkKit } from "./kit-check.js";
+import { readKitFolder } from "./kit-folder.js";
 import { checkWorkspaceExport } from "./workspace-export.js";
 import { checkMarketplaceAnswer, type MarketplaceAnswerKind } from "./marketplace.js";
 
 /** What the command prints and the code it ends with, for the arguments it was given. */
 export function run(args: string[], read: (path: string) => string = (p) => readFileSync(p, "utf8")): { out: string[]; code: number } {
   const [command, file, ...rest] = args;
+  if (command === "check-kit" && file) return runKit(file, rest);
   if (command === "check-export" && file) return runExport(file, read);
   // Here the first word is the kind of answer, and the file follows it.
   if (command === "check-answer" && file && rest[0]) return runAnswer(file, rest[0], rest.slice(1), read);
-  if (command !== "check" || !file) return { out: ["Usage: ziffr-pack check <file.pack.json> [--ziffr <version>]", "Checks a Pack as Ziffr does before installing it. --ziffr also checks the Ziffr it needs.", "       ziffr-pack check-export <file.jsonl>", "Checks a Workspace Export (unzipped) as Ziffr does before importing it.", `       ziffr-pack check-answer <${Object.keys(ANSWERS).join("|")}> <answer.json> [--key <base64>] [--reserve-key <base64>]`, "Checks what a Marketplace answers, and with its public keys the signatures too."], code: 2 };
+  if (command !== "check" || !file) return { out: ["Usage: ziffr-pack check <file.pack.json> [--ziffr <version>]", "Checks a Pack as Ziffr does before installing it. --ziffr also checks the Ziffr it needs.", "       ziffr-pack check-kit <folder> [--ziffr <version>]", "Checks a Partner Kit folder: the Starter Kit, demo.json, the flows, and that no file holds a secret or a real address.", "       ziffr-pack check-export <file.jsonl>", "Checks a Workspace Export (unzipped) as Ziffr does before importing it.", `       ziffr-pack check-answer <${Object.keys(ANSWERS).join("|")}> <answer.json> [--key <base64>] [--reserve-key <base64>]`, "Checks what a Marketplace answers, and with its public keys the signatures too."], code: 2 };
   const z = rest.indexOf("--ziffr");
   const ziffr = z >= 0 ? rest[z + 1] : undefined;
   if (ziffr !== undefined && !/^\d+\.\d+\.\d+$/.test(ziffr)) return { out: ["--ziffr takes a version such as 0.12.0."], code: 2 };
@@ -26,6 +29,23 @@ export function run(args: string[], read: (path: string) => string = (p) => read
   const out = [`${file}: ${res.pack.name} ${res.pack.version} is a valid Pack, ${res.items} item${res.items === 1 ? "" : "s"}.${res.needsOwner ? " It holds Themes: an Owner installs it." : ""}`];
   for (const t of res.assistantTexts) out.push(`${file}${t.line ? `:${t.line}` : ""}: ${t.path} reads like an instruction to an AI assistant; Ziffr shows it to whoever installs the Starter Kit: “${t.text}”`);
   return { out, code: 0 };
+}
+
+/** `check-kit`: a Partner Kit's folder, each problem with its file and line. */
+function runKit(folder: string, options: string[]): { out: string[]; code: number } {
+  const z = options.indexOf("--ziffr");
+  const ziffr = z >= 0 ? options[z + 1] : undefined;
+  if (z >= 0 && !/^\d+\.\d+\.\d+$/.test(ziffr ?? "")) return { out: ["--ziffr takes a version such as 0.12.0."], code: 2 };
+  let read: ReturnType<typeof readKitFolder>;
+  try {
+    read = readKitFolder(folder);
+  } catch (e) {
+    return { out: [`${folder}: ${e instanceof Error && !("code" in e) ? e.message : "cannot be read."}`], code: 2 };
+  }
+  const res = checkKit(read.files, ziffr);
+  const problems = [...read.refused, ...(res.ok ? [] : res.problems)];
+  if (problems.length || !res.ok) return { out: problems.map((p) => `${folder}/${p.file}${p.line ? `:${p.line}` : ""}: ${p.path ? `${p.path} ` : ""}${p.message}`), code: 1 };
+  return { out: [`${folder}: ${res.pack.name} ${res.pack.version} is a sound kit, ${res.flows.length} flow${res.flows.length === 1 ? "" : "s"}${res.demo ? ", with demo numbers" : ""}.`], code: 0 };
 }
 
 /** `check-export`: a Workspace Export's lines, each problem with its line, and its counts when it is sound. */

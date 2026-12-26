@@ -3,7 +3,8 @@
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
 // Metrics the person adding it sees. Every function takes the Actor first.
 import { assertNoRatingOnWidget, ratingIdsAmong, RATING_NOT_ON_A_WIDGET } from "./rating-widget-guard";
-import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
+import { openRows } from "./sealed-columns";
+import { DECK_DESCRIPTION_LIMITS, type DeckDescription, type SlideDescription } from "@ziffr/pack/deck-description";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { visibleDashboards, visibleMetricIds } from "./access";
@@ -11,9 +12,11 @@ import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
 import { specFrom } from "./dashboards";
-import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, MAX_DECK_METRICS, widgetSlide, type DeckChange } from "./deck-edits";
+import { changedDescription, clearedDescription, describedFrom, describedFromDashboard, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, MAX_DECK_METRICS, widgetSlide, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
-import { keptForm, readKeptSlides, showsRating } from "./deck-kept-slides";
+import { drawnOfSnapshot, keptForm, partIsCut, readKeptSlides, showsRating } from "./deck-kept-slides";
+import { sectionPages } from "./deck-drawing/section-pages";
+import { assertDeckFits, SECTION_SUMMARY_SLIDE, sectionsForDeck, sectionsLeftOut, slideCount } from "./deck-sections";
 import { snapshotSlides } from "./deck-snapshots";
 import { importSeedOf } from "./deck-templates";
 import { NOT_A_MADE_DECK } from "./deck-read";
@@ -36,6 +39,7 @@ import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
 import { shownForReader } from "./snapshots";
 import { fillsComplete } from "./team-templates";
 import { ensureBaseline, recordVersion } from "./versions";
+import { isSection } from "./section-rules";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
 import type { DeckTemplateBody, Widget, Slot } from "./types";
@@ -69,9 +73,9 @@ async function writableDeck(actor: Actor, id: number) {
   const description = describedDeck(data?.document, data?.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
-  // A Snapshot Part lists no Metric: whether they are sent it is asked of its Snapshot.
+  // A Snapshot Part lists no Metric: whether they are sent it, and all of it, is asked of its Snapshot.
   const parts = await readKeptSlides(actor, description.slides);
-  return { description, sees: (slide: SlideDescription) => (slide.type === "snapshot" ? parts.has(slide.id) : slide.metrics.every((m) => seen.has(m))) };
+  return { description, sees: (slide: SlideDescription) => (slide.type === "snapshot" ? parts.has(slide.id) && !partIsCut(parts.get(slide.id)) : slide.metrics.every((m) => seen.has(m))) };
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
@@ -114,17 +118,18 @@ export async function clearDeckAnswers(actor: Actor, id: number): Promise<void> 
 }
 
 /** Takes the slides that list any of these Metrics off a made deck, as deleting the Metrics does (metric-delete.ts):
- * a slide goes whole, answers included, whatever else it lists. The Version before keeps it. What is left is checked
+ * a slide goes whole, answers included, whatever else it lists; a Section only loses the cards that draw one. The Version before keeps it. What is left is checked
  * before it is stored (descriptionAfterDeletion), and the deletion goes through either way. */
 export async function dropSlidesOfMetrics(actor: Actor, id: number, gone: ReadonlySet<number>): Promise<void> {
   const { description } = await writableDeck(actor, id);
-  const { document, slides } = deckWithout(description, gone, true);
-  if (slides) await store(actor, id, description, descriptionAfterDeletion(document), "Removed slides of deleted Metrics");
+  const { document, slides, trimmed } = deckWithout(description, gone, true);
+  if (slides || trimmed) await store(actor, id, description, descriptionAfterDeletion(document), "Removed slides of deleted Metrics");
 }
 
 /** Makes a new deck, owned by the actor, about the Metrics a dashboard's Widgets draw. The actor opens the dashboard and
- * sees every one of those Metrics, or nothing is made. Guests make nothing. Answers the deck's id. */
-export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, opts: { name?: string } = {}): Promise<number> {
+ * sees every one of those Metrics, or nothing is made. Its Sections become slides of their own, without those in `leaveOut` (ids of their bars); too many slides throw DeckTooLong.
+ * Guests make nothing. Answers the deck's id. */
+export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, opts: { name?: string; leaveOut?: unknown } = {}): Promise<number> {
   assertCan(actor, "create");
   // Switched off, nothing reaches the database, so the demo's own sentence is said here.
   if (!MADE_DECKS_ON) refuseInDemo(actor);
@@ -133,7 +138,7 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   if (!dashboard) throw new Forbidden();
   const { data: rows } = await db().from("widgets").select("*").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId).order("y").order("x").order("id");
   // A Widget of "all Metrics tagged X" gives the Metrics this person sees now.
-  const widgets = await recordedWidgets(actor, (rows ?? []) as Widget[]);
+  const widgets = await recordedWidgets(actor, (await openRows("widgets", actor.workspaceId, rows ?? [])) as Widget[]);
   // A Rating placed on the dashboard before the rule has no slide: it shows on its own page (rating-widget-guard.ts).
   const drawn = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   const rated = new Set(await ratingIdsAmong(actor.workspaceId, drawn));
@@ -145,7 +150,8 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
     if (err instanceof Forbidden) throw new Refused(err.message === COPY_REFUSED ? COPY_REFUSED : "This dashboard shows a Metric you cannot see, so no slides are made from it.");
     throw err;
   }
-  const document = describedFrom(ids, new Set(await notOwn(actor.workspaceId, ids)));
+  const placed = widgets.map((w) => ({ ...w, metrics: isSection(w) ? [] : widgetMetricIds(w.metric_ids, w.settings).filter((m) => !rated.has(m)) }));
+  const document = describedFromDashboard(placed, new Set(await notOwn(actor.workspaceId, ids)), sectionsLeftOut(opts.leaveOut));
   // A typed name goes through the demo's text rules; the dashboard's was checked when it was written.
   const name = opts.name === undefined ? deckName(actor, dashboard.name, true) : deckName(actor, opts.name);
   return insertMadeDeck(actor, name, document);
@@ -170,36 +176,51 @@ const freshId = () => `sl_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`
 /** The slides a shown Snapshot adds to a made deck: one Snapshot Part per Widget the person may see that a slide can
  * draw, in reading order. A slide holds the two ids alone, so a Share of the deck opens nothing of the Snapshot. Who may
  * is `snapshotSlides`' answer. The opening words and the Widgets' own sentences have no Slide Type and stay behind. */
-async function slidesFromSnapshot(actor: Actor, snapshotId: number): Promise<{ name: string; slides: SlideDescription[] }> {
+async function slidesFromSnapshot(actor: Actor, snapshotId: number, leaveOut: readonly number[] = []): Promise<{ name: string; slides: SlideDescription[]; sections: ReturnType<typeof sectionsForDeck>["sections"] }> {
   const { name } = await snapshotSlides(actor, snapshotId);
   const s = await shownForReader(actor, snapshotId, { noGoals: true });
   if (!s || s === "deleted") throw new Forbidden();
-  const slides = s.widgets.filter((w) => keptForm(s, w)).map((w): SlideDescription => (
-    { id: freshId(), type: "snapshot", metrics: [], options: {}, headline: null, hidden: false, answers: [], snapshot: { id: snapshotId, part: w.id } }
+  // A Section is one part with its cards on it, so they are not added singly; one that starts folded stands at the end.
+  const { above, sections } = sectionsForDeck(drawnOfSnapshot(s), leaveOut);
+  const single = new Set(above.map((w) => w.id));
+  const parts = [...s.widgets.filter((w) => single.has(w.id) && keptForm(s, w)).map((w) => w.id), ...[false, true].flatMap((last) => sections.filter((x) => Boolean(x.options.appendix) === last).map((x) => x.id))];
+  const slides = parts.map((part): SlideDescription => (
+    { id: freshId(), type: "snapshot", metrics: [], options: {}, headline: null, hidden: false, answers: [], snapshot: { id: snapshotId, part } }
   ));
   if (!slides.length) throw new Refused("Nothing in this Snapshot can become a slide: no part you see in it draws a Metric.");
-  return { name, slides };
+  return { name, slides, sections };
 }
+
+/** How many slides the parts of a Snapshot take: a Section as many as its cards need. */
+const slidesTaken = ({ slides, sections }: Awaited<ReturnType<typeof slidesFromSnapshot>>) => slides.length - sections.length + sections.reduce((n, x) => n + sectionPages(x.options.cards).length, 0);
 
 /** Adds a Snapshot's parts as new slides at the end of a made deck (specs 0061 and 0069). Owner and Editors only, never
  * a Guest and never a deck the demo came with. Nothing already on the deck changes, and all slides are added or none. */
 export async function addSnapshotToMadeDeck(actor: Actor, id: number, snapshotId: number): Promise<void> {
   assertCan(actor, "create");
   const { description } = await writableDeck(actor, id);
-  const { slides } = await slidesFromSnapshot(actor, snapshotId);
+  const added = await slidesFromSnapshot(actor, snapshotId);
+  const { slides } = added;
+  const count = description.slides.reduce((n, x) => n + slideCount(x), 0) + slidesTaken(added);
+  if (added.sections.length && count > DECK_DESCRIPTION_LIMITS.slides) throw new Refused(`With this Snapshot the deck would have ${count} slides, and a deck takes ${DECK_DESCRIPTION_LIMITS.slides} at most. Make a new deck from it, where you can leave Sections out.`);
   const drawn = new Set([snapshotId, ...description.slides.flatMap((s) => (s.type === "snapshot" ? [s.snapshot.id] : []))]);
   if (drawn.size > SNAPSHOT_PART_LIMITS.snapshots) throw new Refused(`A deck draws ${SNAPSHOT_PART_LIMITS.snapshots} Snapshots at most. Hiding slides does not free room: make a new deck.`);
   await store(actor, id, description, slides.reduce(descriptionWithSlide, description), "Added a Snapshot");
 }
 
 /** A new made deck of a Snapshot's parts, owned by the actor and named after its dashboard and period. The Snapshot is
- * checked first, so a refused one leaves no deck behind. Answers the deck's id. */
-export async function makeMadeDeckFromSnapshot(actor: Actor, snapshotId: number): Promise<number> {
+ * checked first, so a refused one leaves no deck behind. `leaveOut` and DeckTooLong as for a deck of a Dashboard. Answers the deck's id. */
+export async function makeMadeDeckFromSnapshot(actor: Actor, snapshotId: number, opts: { leaveOut?: unknown } = {}): Promise<number> {
   assertCan(actor, "create");
   // Switched off, nothing reaches the database, so the demo's own sentence is said here.
   if (!MADE_DECKS_ON) refuseInDemo(actor);
   if (!MADE_DECKS_ON) throw new Forbidden();
-  const { name, slides: [first, ...rest] } = await slidesFromSnapshot(actor, snapshotId);
+  const made = await slidesFromSnapshot(actor, snapshotId, sectionsLeftOut(opts.leaveOut));
+  const { name, sections } = made;
+  // With the cover, the last slide and the Summary of two or more Sections.
+  const contents: SlideDescription[] = sections.length > 1 ? [{ id: freshId(), type: SECTION_SUMMARY_SLIDE, metrics: [], options: {}, headline: null, hidden: false, answers: [] }] : [];
+  if (sections.length) assertDeckFits(2 + contents.length + slidesTaken(made), sections);
+  const [first, ...rest] = [...contents, ...made.slides];
   const document = rest.reduce(descriptionWithSlide, descriptionAround(first!));
   return insertMadeDeck(actor, deckName(actor, name, true), document);
 }

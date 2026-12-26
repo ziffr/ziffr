@@ -13,8 +13,9 @@ import { driverTree } from "./driver-tree";
 import { gapTable } from "./gap-table";
 import { mosaic } from "./mosaic";
 import { questions } from "./questions";
+import { section, sectionSummary } from "./section";
 import { summary } from "./summary";
 import { table } from "./table";
 
 /** Every slide type by the name a deck's description gives it. */
-export const SLIDE_TYPES: Record<string, SlideType> = Object.fromEntries([cover, summary, chartSlide, table, gapTable, bridge, mosaic, driverTree, questions, review, definitions, snapshot, about].map((type) => [type.id, type as SlideType]));
+export const SLIDE_TYPES: Record<string, SlideType> = Object.fromEntries([cover, summary, chartSlide, table, gapTable, bridge, mosaic, driverTree, questions, review, sectionSummary, section, definitions, snapshot, about].map((type) => [type.id, type as SlideType]));
