@@ -704,7 +704,7 @@ What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed
 _Avoid_: Company, tenant, account, team, customer, group
 
 **Partner Code**:
-The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on the Organisation their sign-up makes, never on an existing one, never changed, and read only by Ziffr Cloud. It gives the partner no role and shows them nothing of the Organisation.
+The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read only by Ziffr Cloud. It gives the partner no role and shows them nothing of the Organisation.
 _Avoid_: Referral code, affiliate code, promo code, coupon
 
 **Organisation Admin**:

@@ -26,7 +26,7 @@ Good to know:
 
 ### A partner's sign-up link
 
-On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Set up your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is never added to an Organisation that already exists, and it gives the partner no access to your Workspace or your numbers. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Set up your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
+On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Set up your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is only added to a new Organisation, and it gives the partner no access to your Workspace or your numbers. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Set up your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
 
 ## First Steps
 
