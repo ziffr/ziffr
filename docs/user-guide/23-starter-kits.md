@@ -324,6 +324,8 @@ A Marketplace can withdraw a Starter Kit, for example if it copied someone's wor
 
 ## Updating a Starter Kit
 
+A newer version a partner offers you is accepted under [Developer](33-partner-kits.md#accept-or-decline-an-offer).
+
 Owners and Admins (an Owner, if it holds Themes) update from a newer file:
 
 1. On **Installed**, open **More** and choose **Update from a file…**.

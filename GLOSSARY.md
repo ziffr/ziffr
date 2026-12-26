@@ -1041,6 +1041,14 @@ _Avoid_: Invite code, library code
 One Starter Kit file a partner offers to a client over a Kit Connection. It waits until the client's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the partner sees only what became of it.
 _Avoid_: Push, deployment, proposal
 
+**Partner Library**:
+The Starter Kit files a partner Workspace keeps to offer to its clients, each with its versions. Adding a version writes nothing into the Workspace; offering one makes a Kit Offer. Its Owners and Admins hold it, with the partner features. Not the Library of View Designs, and not the Marketplace.
+_Avoid_: catalogue, repository, kit store
+
+**Developer area**:
+The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners, and a partner keeps its Partner Library.
+_Avoid_: Developer portal, console, partner portal
+
 **Set-up File**:
 One file that says everything about setting up a Workspace (format `ziffr.setup/1`, JSON, at most 1 MiB, an unknown field refused): Workspace settings, one Starter Kit, unchanged, and what a Starter Kit cannot hold, since it names people: who is invited or added as a Contact, who holds each Position and submits what, Groups, Shares, past values and targets. An Owner or Admin, or their assistant, can check it; checking changes nothing. It cannot be run yet. Not a Starter Kit, which names no person, and not a Workspace Export.
 _Avoid_: plan (what a Workspace pays for), setup script, blueprint, manifest

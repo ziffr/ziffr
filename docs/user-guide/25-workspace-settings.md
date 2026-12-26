@@ -33,7 +33,7 @@ Click **Workspace** in the sidebar to open its pages.
 
 **Settings** has its own side list, showing only what your role may use:
 
-- **Workspace:** **General**; for the Owner also **Workspace Export** and **Import a Workspace**.
+- **Workspace:** **General**; for Owners and Admins **Developer** ([partners and their Starter Kits](33-partner-kits.md)); for the Owner also **Workspace Export** and **Import a Workspace**.
 - **Design and content:** **Appearance**, **Library**, **Tags**, and **Starter Kits** for those without that row in the sidebar.
 - **Records:** **Changes**; for Owners and Admins also **Usage** and **Audit log**.
 
