@@ -98,11 +98,11 @@ async function waiting(actor: Actor, offerId: unknown) {
   if (found.error) throw new Error("The offer could not be read.");
   const offer = found.data as unknown as (Sender & { id: string; pack_id: string; name: string; version: string; file: string }) | null;
   if (!offer || withdrawnByRevoking(offer)) throw new Forbidden("That offer is not waiting.");
-  const had = await db().from("pack_installs").select("id, kit_connection_id, source").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
+  const had = await db().from("pack_installs").select("id, kit_connection_id, source, from_partner").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
   if (had.error) throw new Error("The offer could not be read.");
   // A partner updates only what came over its connection. The Workspace's own repository updates only what was brought in as
   // a file by its own people or by such a key: never a Marketplace's or a partner's Starter Kit.
-  const elsewhere = had.data !== null && (offer.connection_id === null ? had.data.kit_connection_id !== null || had.data.source !== "upload" : had.data.kit_connection_id !== offer.connection_id);
+  const elsewhere = had.data !== null && (offer.connection_id === null ? had.data.from_partner || had.data.kit_connection_id !== null || had.data.source !== "upload" : had.data.kit_connection_id !== offer.connection_id);
   return { offer, installId: had.data ? Number(had.data.id) : null, elsewhere };
 }
 
@@ -141,7 +141,7 @@ export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: 
   let id = installId;
   try {
     if (id === null) id = (await installPackReport(actor, offer.file, UPLOAD, confirmed, offer.connection_id ?? undefined)).id;
-    else await updatePack(actor, id, offer.file, UPLOAD, confirmed, offer.connection_id ?? undefined);
+    else await updatePack(actor, id, offer.file, UPLOAD, confirmed, offer.connection_id ?? { ownRepository: true });
   } catch (e) {
     // Fails only where a newer offer of this kit waits by now; then this one stays taken back.
     const back = await db().from("kit_offers").update({ state: "open", decided_at: null }).eq("id", offer.id);

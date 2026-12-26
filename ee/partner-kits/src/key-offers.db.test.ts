@@ -6,6 +6,8 @@ import type { Actor, KeyActor } from "@ziffr/core/actor";
 import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
 import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { db } from "@ziffr/core/db";
+import { installPackReport } from "@ziffr/core/packs";
+import { updatePack } from "@ziffr/core/pack-updates";
 import { listKeyKitOffers, offerKitWithKey } from "./key-offers";
 import { acceptKitOffer, listKitOffers } from "./offers";
 
@@ -79,5 +81,28 @@ describe("kit offers with a key", () => {
     await revokeAccessKey(owner, Number(key.key.id));
     expect((await listKitOffers(owner)).map((o) => o.id)).not.toContain(offer.id);
     await expect(acceptKitOffer(owner, offer.id, { unsigned: true, assistantTexts: true })).rejects.toThrow();
+  });
+
+  it("withdraws a revoked key's waiting offers, so they stop counting", async () => {
+    const { owner, makeKey } = await setUp();
+    const key = await makeKey();
+    const offer = await offerKitWithKey(key, { pack: kit() });
+    await revokeAccessKey(owner, Number(key.key.id));
+    const row = await db().from("kit_offers").select("state, file").eq("id", offer.id).single();
+    expect(row.data).toEqual({ state: "withdrawn", file: null });
+  });
+
+  it("never updates a partner's Starter Kit, also after the Kit Connection is gone", async () => {
+    const { owner, makeKey } = await setUp();
+    const partner = await workspace("Agency");
+    cleanups.push(partner.cleanup);
+    const connection = await db().from("kit_connections").insert({ workspace_id: owner.workspaceId, partner_workspace_id: partner.id }).select("id").single();
+    const yes = { unsigned: true, assistantTexts: true };
+    const { id } = await installPackReport(owner, JSON.stringify(kit()), { source: "upload", signed: false }, yes, connection.data!.id as string);
+    await db().from("kit_connections").delete().eq("id", connection.data!.id);
+    const offer = await offerKitWithKey(await makeKey(), { pack: kit("1.1.0") });
+    await expect(acceptKitOffer(owner, offer.id, yes)).rejects.toThrow(/Uninstall it first/);
+    // The same refusal holds in the database step itself.
+    await expect(updatePack(owner, id, JSON.stringify(kit("1.1.0")), { source: "upload", signed: false }, yes, { ownRepository: true })).rejects.toThrow(/did not come from a file/);
   });
 });
