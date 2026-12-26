@@ -1,6 +1,6 @@
 // Kit Connections (GLOSSARY: Kit Connection, Kit Code, Partner Kit): a client Workspace adds a partner's Workspace by its Kit
-// Code. Visibility: a connection is no membership. Each side learns the other Workspace's name and the offers between them,
-// nothing else. The partner side needs the partner features; the client side only an Owner or Admin, and ending needs no plan.
+// Code. Visibility: a connection is no membership. Each side learns the other Workspace's name and the offers between them;
+// the partner also which version of its accepted kits the client has and which of their items differ (versions.ts). Nothing else. The partner side needs the partner features; the client side only an Owner or Admin, and ending needs no plan.
 import { randomInt } from "node:crypto";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { audit, recordAudit } from "@ziffr/core/audit-log";

@@ -104,6 +104,7 @@ export const AUDIT_KINDS = {
   "partner_kit.added": "added to the Partner Library the Starter Kit",
   "partner_kit.removed": "removed from the Partner Library the Starter Kit",
   "kit_offer.sent": "offered a client the Starter Kit",
+  "kit_offer.sent_by_key": "offered with an Access Key the Starter Kit",
   "kit_offer.withdrawn": "withdrew the offer of the Starter Kit",
   "kit_offer.accepted": "accepted the offered Starter Kit",
   "kit_offer.declined": "declined the offered Starter Kit",

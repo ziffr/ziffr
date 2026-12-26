@@ -503,6 +503,17 @@ For [Partner Kits](../user-guide/33-partner-kits.md). The key acts as its creato
 
 No call accepts or declines an offer. Accepting installs content, so an Owner or Admin does it in Ziffr after looking at the Preview. An assistant may read and can [propose an offer](mcp.md), which gives the page where you send it.
 
+## Offering a Starter Kit from a repository
+
+A repository that holds a Starter Kit can send each new version to the Workspace that uses it. It needs an Access Key with **Offer Starter Kits to this Workspace** (`kits:offer`). Only an Owner or Admin makes such a key, only in a Workspace with Kit Tools, it holds no other scope, assistants never get it, and it stops working when its creator is no longer an Owner or Admin.
+
+```bash
+curl -X POST "$ZIFFR_URL/api/v1/kit-offers" -H "Authorization: Bearer $ZIFFR_KEY" \
+  -H "Content-Type: application/json" --data-binary "{\"pack\": $(cat pack.json)}"
+```
+
+The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits, and the Owners and Admins get a short notice under the key's name. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace, and at most 100 are taken in 24 hours. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace or from a partner. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
+
 ## Endpoints
 
 Every endpoint, its parameters, answers and errors are in the [API reference](../reference/api.md), made from the server's own checks. Programs can read the same description as OpenAPI 3.1 at `/api/v1/openapi.json` (no key needed) and generate a client from it.
@@ -549,6 +560,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `workspace:write` | Change Workspace settings | keys and assistants | no |
 | `partner-kits:read` | Read the Partner Library and Kit Offers | keys and assistants | no |
 | `partner-kits:send` | Offer Starter Kits to clients | programs' Access Keys only | no |
+| `kits:offer` | Offer Starter Kits to this Workspace | programs' Access Keys only | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes
@@ -629,7 +641,9 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4H5` | A Hierarchy takes at most 10 numbers |
 | `ZF4H6` | A number of a Hierarchy is shared only through the Hierarchy |
 | `ZF4H7` | A formula cannot read a number of a Hierarchy |
-| `ZF4K1` | Not installed from this Kit Connection.; The Kit Connection has ended. |
+| `ZF4K1` | Not installed from a file.; Not installed from this Kit Connection.; The Kit Connection has ended. |
+| `ZF4K2` | Too many offers wait. |
+| `ZF4K3` | Too many offers today. |
 | `ZF4LK` | A Workspace keeps at most 20 App Looks. |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |

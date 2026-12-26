@@ -72,6 +72,7 @@ const KEEPS_AND_ASKS = [
   "ee/partner-kits/src/demo-fill.ts", // only asks which periods already have a value, then writes the made-up ones; calculates nothing
   "packages/core/src/export-runs.ts", // only asks which periods hold made-up values, to mark them; calculates nothing
   "packages/core/src/kit-demo-data.ts", // only counts values that are not made up; reads none
+  "ee/partner-kits/src/versions.ts", // pages through kit installs and offers with allRows; reads no value
   // Loaders that hand the observations to buildSeries (and to nothing that calculates on its own).
   "packages/core/src/workspace-data.ts",
   // Files that refuse or guard a Rating but also read: workflow-engine reads the value to compare (guarded, see UNUSUAL_CHECK_GUARDS).

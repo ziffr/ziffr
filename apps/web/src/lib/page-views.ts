@@ -43,7 +43,7 @@ export const FIXED_PAGES = new Set([
   "/connectors/going-out/exports", "/connectors/going-out/exports/new", "/connectors/going-out/keys",
   "/connectors/going-out/links", "/connectors/going-out/messages", "/connectors/going-out/release-lists",
   "/connectors/going-out/webhooks", "/connectors/outbox", "/connectors/who-gets-what", "/content", "/dashboards",
-  "/decks", "/decks/own-powerpoint", "/demo/confirm", "/developer", "/developer/library", "/first-steps", "/gallery", "/guide", "/hierarchies",
+  "/decks", "/decks/own-powerpoint", "/demo/confirm", "/developer", "/developer/library", "/developer/versions", "/first-steps", "/gallery", "/guide", "/hierarchies",
   "/hierarchies/new", "/hierarchies/values", "/inbox", "/installation", "/installation/announcements",
   "/installation/audit", "/installation/connections", "/installation/deletions", "/installation/feature-access",
   "/installation/feedback", "/installation/health", "/installation/license", "/installation/messaging-limits",

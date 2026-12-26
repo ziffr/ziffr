@@ -25,10 +25,11 @@ export default async function DeveloperPage() {
       {library && (
         <PageCard title="Partner Library" action={<Link href="/developer/library" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Open the library</Link>}>
           <p className="text-sm text-muted-foreground">{partner ? "Keep your own Starter Kits and offer them to your clients." : "The partner features are off. Take down what is still out."}</p>
+          {partner && <Link href="/developer/versions" className={buttonVariants({ variant: "outline", className: "mt-3 max-sm:h-11" })}>Who has which version</Link>}
         </PageCard>
       )}
       <PageCard title="Offered to you">
-        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, partner: o.partner, offered: day(o.offeredAt) }))} viewer={actor.personId} numberStyle={numberStyle} />
+        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, from: o.viaKey ? `your Access Key “${o.partner}”` : o.partner, offered: day(o.offeredAt) }))} viewer={actor.personId} numberStyle={numberStyle} />
       </PageCard>
       <PageCard title="Your partners">
         <Partners partners={partners.map((p) => ({ id: p.id, name: p.partner, added: day(p.addedAt) }))} />

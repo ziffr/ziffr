@@ -10,14 +10,14 @@ import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { trialEnded } from "@ziffr/core/trials";
 import { workspaceNameValue } from "@ziffr/core/workspace-name-value";
 
-/** The start of the mark on these Deliveries; the Kit Connection's id follows, so each partner is counted by itself. */
+/** The start of the mark on these Deliveries; the Kit Connection's id (or `key:` and the Access Key's) follows, so each sender is counted by itself. */
 const REF = "kit_offer:";
 /** The most such notices one person gets through one Kit Connection in a day, so that offering and withdrawing in turn cannot fill a mailbox. */
 export const MAX_OFFER_NOTICES_A_DAY = 5;
 /** The most such notices one person gets about one Workspace in a day, from all partners together. */
 export const MAX_OFFER_NOTICES_A_DAY_ALL = 15;
 
-/** Who offers what to whom. `name`, `version` and `from` are other people's words. */
+/** Who offers what to whom. `name`, `version` and `from` are other people's words; `from` is the partner's Workspace or the Access Key's name. */
 export type KitOfferNotice = { workspaceId: string; connectionId: string; name: string; version: string; from: string; /** The person who offered, not told of their own act. */ except?: string | null };
 
 /** Tells the Owners and Admins that an offer waits. Call it only for a kit of which no offer was waiting already. Never fails: the offer stands. */
@@ -38,7 +38,7 @@ export async function tellManagersOfKitOffer(offer: KitOfferNotice): Promise<voi
       const value = workspaceNameValue(s);
       return value === workspaceNameValue("") ? none : said(value);
     };
-    const [from, name, version] = [workspaceSaid(offer.from, "A partner"), said(offer.name), said(offer.version)];
+    const [from, name, version] = [workspaceSaid(offer.from, offer.connectionId.startsWith("key:") ? "Your Access Key" : "A partner"), said(offer.name), said(offer.version)];
     const to = workspaceSaid(workspace.data!.name, "your workspace");
     const ref = `${REF}${offer.connectionId}`;
     const day = new Date(Date.now() - 86_400_000).toISOString();
