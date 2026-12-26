@@ -2,7 +2,7 @@
 
 Ziffr can ask you for numbers in a direct message in Slack and take your answer there. Use it when your team works in Slack and you want Prompts, reminders, questions, tasks and replies to arrive where people already look.
 
-Until a Workspace has connected Slack, Slack messages stay in the Outbox. The demo and a Practice Workspace never send to Slack.
+Until a Workspace has connected Slack, Slack messages stay in the Outbox. The demo and a Nordwind Workspace never send to Slack.
 
 ## Connect a workspace
 

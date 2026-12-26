@@ -31,7 +31,7 @@ export function WhoScreen({ step, answers, onChange, onContinue, room, me, peopl
             {step.needsRole && <p className={NOTE}>{heldWords(step)}</p>}
           </Card>
         )}
-        {room.practice && <p className={NOTE}>This is a Practice Workspace, which takes no new people.</p>}
+        {room.practice && <p className={NOTE}>This is a Nordwind Workspace, which takes no new people.</p>}
         {left > 0 && <p className="text-sm text-muted-foreground">Some people here are not offered: Contacts, and Guests for some places, cannot take this one.</p>}
       </StepForm>
     </>

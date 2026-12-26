@@ -45,7 +45,7 @@ Owners and Admins add Starter Kits. Members see the installed ones. Guests do no
 
 Nothing is made and nobody is asked before the last button. See [Use this Starter Kit](../user-guide/23-starter-kits.md#use-this-starter-kit).
 
-To try one first, set it up in your Practice Workspace, "Nordwind Demo". Then open **Installed**, **More** on its row, and **Fill with made-up numbers** (see [Made-up numbers](../user-guide/23-starter-kits.md#made-up-numbers-in-a-practice-workspace)).
+To try one first, set it up in your Nordwind Workspace, "Nordwind Demo". Then open **Installed**, **More** on its row, and **Fill with made-up numbers** (see [Made-up numbers](../user-guide/23-starter-kits.md#made-up-numbers-in-a-nordwind-workspace)).
 
 To add a file somebody gave you, choose **Import from file**, read the preview and tick **I add a file the Marketplace did not check.** See [Installing from a file](../user-guide/23-starter-kits.md#installing-from-a-file).
 
@@ -99,7 +99,7 @@ node packages/pack/dist/cli.js check packs/<file>
 
 ### Publishing from Ziffr
 
-Where it is open to you, you publish from the **Publish** step of a draft under My Starter Kits, with your email address and an authenticator app. It works only while the Marketplace connection is on, and never in a Practice Workspace. See [Publish](../user-guide/23-starter-kits.md#publish).
+Where it is open to you, you publish from the **Publish** step of a draft under My Starter Kits, with your email address and an authenticator app. It works only while the Marketplace connection is on, and never in a Nordwind Workspace. See [Publish](../user-guide/23-starter-kits.md#publish).
 
 ## Showcases
 

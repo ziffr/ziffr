@@ -342,7 +342,7 @@ async function sendOwed(): Promise<{ sent: number; failed: number }> {
   const say = async (m: OwedWhatsApp): Promise<string> =>
     m.what === "digits"
       ? `Your Ziffr confirmation number is ${m.digits}. Type it on the page you opened from your email. Never give it to anyone else.`
-      : `You are connected to Ziffr in the workspace “${(await whatsAppWorkspaceName(m.workspaceId)).replace(/[\r\n]+/g, " ").slice(0, 100)}”. Ziffr can send your requests here now, and answers you send count as yours.${(await isPracticeWorkspace(m.workspaceId)) ? ` This is a practice Workspace: it sends only to the number ending in ${m.waId.slice(-4)}.` : ""} To stop it, send STOP ALL.`;
+      : `You are connected to Ziffr in the workspace “${(await whatsAppWorkspaceName(m.workspaceId)).replace(/[\r\n]+/g, " ").slice(0, 100)}”. Ziffr can send your requests here now, and answers you send count as yours.${(await isPracticeWorkspace(m.workspaceId)) ? ` This is a Nordwind Workspace: it sends only to the number ending in ${m.waId.slice(-4)}.` : ""} To stop it, send STOP ALL.`;
   for (const m of await owedWhatsAppMessages(50, whatsAppSends)) {
     // Not to anyone the Workspace holds back (spec 0136). What is held is never sent later, so it is owed no longer: left
     // owed, it would fill the capped read on every run and take it from other Workspaces.

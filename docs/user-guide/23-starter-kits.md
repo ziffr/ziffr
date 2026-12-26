@@ -58,7 +58,7 @@ You see who was asked and what became of it, or who is asked and when, with a bu
 
 Rules that apply to every set-up:
 
-- A Practice Workspace takes no new people: you choose **I do** or **Someone already here**.
+- A Nordwind Workspace takes no new people: you choose **I do** or **Someone already here**.
 - In a Workspace of one you are filled in. A name is never filled in from a person's name.
 - A new person is added as a Contact. Where their place needs a role, such as approving, you hold it until they have joined.
 - If the set-up stops on the way, it says what was made. **Try again** makes only what is missing.
@@ -81,9 +81,9 @@ Some Starter Kits end with steps you do outside Ziffr, such as adding a workflow
 
 Ziffr fills in your Workspace's name and the address numbers are sent to. The preview shows these steps before anything is installed, and names any web address in a text to copy that is not your own Ziffr. On a dashboard, an empty view of a Metric this Feed fills reads **Waiting for the first run** to Owners and Admins until the first value arrives.
 
-## Made-up numbers in a Practice Workspace
+## Made-up numbers in a Nordwind Workspace
 
-In a [Practice Workspace](29-installation-settings.md#practice-workspace), such as "Nordwind Demo", and only there, you can fill a set-up with made-up numbers so its dashboards and slides have something to show.
+In a [Nordwind Workspace](29-installation-settings.md#nordwind-workspace), such as "Nordwind Demo", and only there, you can fill a set-up with made-up numbers so its dashboards and slides have something to show.
 
 1. Set a Starter Kit up as above.
 2. On **Installed**, open **More** on the Starter Kit and choose **Fill with made-up numbers**. When you set up with [Choose parts yourself](#set-up-with-positions), the result offers it too.
@@ -393,7 +393,7 @@ Both choices are needed to publish. Changing the size, contents, guide, question
 
 ## Publish
 
-Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Practice Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
+Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Nordwind Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.

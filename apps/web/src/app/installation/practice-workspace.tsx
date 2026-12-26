@@ -29,23 +29,23 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
     if (r?.error) setError(r.error);
   });
   const startOver = async (id: string) => {
-    if (!(await confirm({ title: "Start the Practice Workspace over?", description: "It is deleted with everything you made or changed in it, and its key is destroyed. A fresh copy of the demo takes its place. No other Workspace is touched. This cannot be undone.", confirmLabel: "Delete and start over" }))) return;
+    if (!(await confirm({ title: "Start the Nordwind Workspace over?", description: "It is deleted with everything you made or changed in it, and its key is destroyed. A fresh copy of the demo takes its place. No other Workspace is touched. This cannot be undone.", confirmLabel: "Delete and start over" }))) return;
     run(() => startOverPracticeWorkspace(id));
   };
   const remove = async (id: string) => {
-    if (!(await confirm({ title: "Delete the Practice Workspace?", description: "It is deleted with everything you made or changed in it, and its key is destroyed. Nothing takes its place, and none is made again by itself; you can make a new one here whenever you like. No other Workspace is touched. This cannot be undone.", confirmLabel: "Delete" }))) return;
+    if (!(await confirm({ title: "Delete the Nordwind Workspace?", description: "It is deleted with everything you made or changed in it, and its key is destroyed. Nothing takes its place, and none is made again by itself; you can make a new one here whenever you like. No other Workspace is touched. This cannot be undone.", confirmLabel: "Delete" }))) return;
     run(() => deletePracticeWorkspace(id));
   };
   return (
     <section id="practice" aria-labelledby="practice-heading" className="scroll-mt-20 space-y-3">
       {dialog}
-      <h2 id="practice-heading" className="text-lg font-medium">Practice Workspace</h2>
+      <h2 id="practice-heading" className="text-lg font-medium">Nordwind Workspace</h2>
       <p className="max-w-prose text-sm text-muted-foreground">A private Workspace of your own to try everything in: a copy of the demo&apos;s company, with made-up numbers and people. Its messages come to your Inbox in it, and nobody else becomes a member.</p>
       {refused ? <p className="text-sm">{refused}</p> : (
         <>
           {demoEndsOn && <p className="text-sm">The demo is not being refreshed here: its numbers end on {demoEndsOn}, and so do those of a fresh copy.</p>}
           <div className="flex flex-wrap items-center gap-3">
-            {!workspace && <Button disabled={pending} onClick={() => run(makePracticeWorkspace)} className="min-h-11 sm:min-h-0">Make a Practice Workspace</Button>}
+            {!workspace && <Button disabled={pending} onClick={() => run(makePracticeWorkspace)} className="min-h-11 sm:min-h-0">Make a Nordwind Workspace</Button>}
             {workspace?.ready && !app && <Button disabled={pending} onClick={() => run(() => switchWorkspace(workspace.id))} className="min-h-11 sm:min-h-0">{pending ? <><Spinner />Opening…</> : "Open it"}</Button>}
             {workspace && mayChange && <Button variant="outline" disabled={pending} onClick={() => startOver(workspace.id)} className="min-h-11 sm:min-h-0">Start over</Button>}
             {workspace && mayChange && <Button variant="outline" disabled={pending} onClick={() => remove(workspace.id)} className="min-h-11 sm:min-h-0">Delete</Button>}

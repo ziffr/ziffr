@@ -61,7 +61,7 @@ The steps form a timeline from top to bottom. The owner moves or removes a step 
 
 **Ask** is always first and cannot be changed: "When the period ends, ask each submitter in the way each one chose. While someone is away, their stand-in is asked." Each Submitter gets a **Prompt** (see [Your settings](28-your-settings.md)). A Stand-in is asked in the absent person's place also when they submit the Metric themselves or stand in for someone else too: each request and its form link say whose number it is, and what they enter there counts as that person's. Who stands in for two or more people on one Metric records by the link or a reply to the request, because Ziffr does not guess for whom a number is meant.
 
-- A period whose Due Date had already passed when the Metric was made or put on the Workflow is not asked for, reminded, escalated or alerted. A [Practice Workspace](23-starter-kits.md) and the demo ask anyway.
+- A period whose Due Date had already passed when the Metric was made or put on the Workflow is not asked for, reminded, escalated or alerted. A [Nordwind Workspace](23-starter-kits.md) and the demo ask anyway.
 - A **Feed** is never asked. A number that is already in is not asked for.
 - Someone asked for several numbers gets [one message for all](11-adding-values.md#several-numbers-in-one-request).
 

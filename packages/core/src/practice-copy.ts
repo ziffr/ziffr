@@ -187,7 +187,7 @@ async function copyWorkflowPeople(actor: Actor, maps: CopyMaps): Promise<void> {
       await saveWorkflow(actor, id, String(w.name), mappedWorkflow(w.config as WorkflowConfig, maps), { message: "Copied from the demo" });
     } catch (e) {
       // The Workflow stays as the import made it.
-      console.error("Practice Workspace: a Workflow kept the import's people:", (e as Error).message);
+      console.error("Nordwind Workspace: a Workflow kept the import's people:", (e as Error).message);
     }
   }
 }
@@ -348,7 +348,7 @@ async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
     try {
       await showSnapshot(actor, await takeSnapshot(actor, dashboard, { kind: s.kind, start: s.period_start }));
     } catch (e) {
-      console.error("Practice Workspace: no Snapshot of a period:", (e as Error).message);
+      console.error("Nordwind Workspace: no Snapshot of a period:", (e as Error).message);
     }
   }
 }
@@ -358,7 +358,7 @@ async function extra(what: string, run: () => Promise<unknown>): Promise<void> {
   try {
     await run();
   } catch (e) {
-    console.error(`Practice Workspace: ${what}:`, (e as Error).message);
+    console.error(`Nordwind Workspace: ${what}:`, (e as Error).message);
   }
 }
 

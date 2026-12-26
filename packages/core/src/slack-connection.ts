@@ -487,7 +487,7 @@ export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
 export async function revokePracticeSlack(workspaceId: string): Promise<void> {
   const { data, error } = await db().from("slack_installations").select(INSTALL_COLUMNS).eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
   // A lookup that fails stops everything without revoking: a token cut by mistake would cut other Workspaces off.
-  if (error) throw new Error("The Slack install of a Practice Workspace could not be read.");
+  if (error) throw new Error("The Slack install of a Nordwind Workspace could not be read.");
   if (!data) return;
   // A hosted Organisation's install is the Organisation's (it carries an organisation_id): another non-practice Workspace that
   // uses it takes it over, and it is revoked only where none does. Fail closed: any error throws, nothing is revoked or deleted.
@@ -497,12 +497,12 @@ export async function revokePracticeSlack(workspaceId: string): Promise<void> {
     if (r.result !== "not applicable") {
       if (r.result === "left in place") await endOrganisationSlackAfter(r.held);
       const { data: still, error: stillError } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).is("revoked_at", null).limit(1);
-      if (stillError || still?.length) throw new Error("The Slack install of a Practice Workspace is still held after the hand-over; it is kept.");
+      if (stillError || still?.length) throw new Error("The Slack install of a Nordwind Workspace is still held after the hand-over; it is kept.");
       return;
     }
   }
   const { data: shared, error: sharedError } = await db().from("slack_installations").select("workspace_id").eq("team_id", (data as InstallRow).team_id).is("revoked_at", null).neq("workspace_id", workspaceId).limit(1);
-  if (sharedError) throw new Error("The Slack install of a Practice Workspace could not be checked.");
+  if (sharedError) throw new Error("The Slack install of a Nordwind Workspace could not be checked.");
   if (!shared?.length) {
     const bot = await openInstall(data as InstallRow).catch(() => null);
     if (bot) await revokeAtSlack(bot.token);

@@ -113,25 +113,25 @@ Nothing is sent at once: the screen names the day Ziffr first asks. Without emai
 | Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. |
 | An invited Member | Home, with the short [Setup Guide](#the-setup-guide) one tap away. |
 | A Guest | Nothing. |
-| The demo and a Practice Workspace | Never. |
+| The demo and a Nordwind Workspace | Never. |
 
 In a trial, **New workspace** first says whether you can make another. One trial holds [three Workspaces](25-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (with no Workspace yet, use **Sign out** in your own menu) and any Workspace you may ask to join.
 
-## Your Practice Workspace
+## Your Nordwind Workspace
 
-A **Practice Workspace** is a private Workspace of your own to try things in before doing them for real. It is named **Nordwind Demo** and holds a copy of the demo company, Northwind: Metrics with their history, dashboards such as **Weekly numbers**, decks and made-up people. Nothing leaves it, and it does not count towards any limit.
+A **Nordwind Workspace** is a private Workspace of your own to try things in before doing them for real. It is named **Nordwind Demo** and holds a copy of the demo company, Northwind: Metrics with their history, dashboards such as **Weekly numbers**, decks and made-up people. Nothing leaves it, and it does not count towards any limit.
 
 Ziffr makes it at your first sign-in, in the background. To open it:
 
 1. Open your own menu at the bottom of the sidebar and choose **Your settings**.
-2. Choose **Profile** and find **Practice Workspace**.
+2. Choose **Profile** and find **Nordwind Workspace**.
 3. Choose **Open it**. You land on its Home. You can also pick it in the Workspace switcher.
 
-If the section shows **Make a Practice Workspace** (you deleted yours, or none was made), choose it. **Start over** gives you a fresh copy, and **Delete** removes it. Both ask you to confirm.
+If the section shows **Make a Nordwind Workspace** (you deleted yours, or none was made), choose it. **Start over** gives you a fresh copy, and **Delete** removes it. Both ask you to confirm.
 
-What would be an email or a chat message arrives in its [Inbox](app:/inbox), with the tabs **Email** and **Chat**. On that page, **Show me** buttons such as **Give me a Task** or **Ask me a Question** make a made-up person do something so you see it arrive. [Practice Workspace](29-installation-settings.md#practice-workspace) says what else differs.
+What would be an email or a chat message arrives in its [Inbox](app:/inbox), with the tabs **Email** and **Chat**. On that page, **Show me** buttons such as **Give me a Task** or **Ask me a Question** make a made-up person do something so you see it arrive. [Nordwind Workspace](29-installation-settings.md#nordwind-workspace) says what else differs.
 
-If your only Workspace is your Practice Workspace, First Steps also offers **Try Ziffr first in your Practice Workspace**.
+If your only Workspace is your Nordwind Workspace, First Steps also offers **Try Ziffr first in your Nordwind Workspace**.
 
 ## Home
 

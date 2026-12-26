@@ -17,7 +17,7 @@ A Workspace gets no Offers until its Owner allows them.
 2. Under **Accepts Offers**, tick **Accept Offers from other Workspaces of my Organisation**.
 3. Select **Save**.
 
-Other Workspaces of your Organisation can now pick this one when they offer a Metric. A Practice Workspace and a Trial Workspace cannot accept Offers.
+Other Workspaces of your Organisation can now pick this one when they offer a Metric. A Nordwind Workspace and a Trial Workspace cannot accept Offers.
 
 To stop, untick the box and select **Save**. This ends every Offer to the Workspace at once. An ended Offer never comes back; someone has to make it again.
 

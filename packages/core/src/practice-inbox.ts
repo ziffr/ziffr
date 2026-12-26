@@ -30,7 +30,7 @@ export const INBOX_TEXT_MAX = 2000;
 /** How many items a page of the Inbox shows. */
 export const INBOX_PAGE = 100;
 const CHAT = "chat";
-const NOT_YOURS = "This is only for your own Practice Workspace.";
+const NOT_YOURS = "This is only for your own Nordwind Workspace.";
 
 /** One item of the Inbox: `direction` "in" arrived for the person, "out" is what they wrote. */
 export type InboxItem = { id: string; channel: "email" | "chat"; direction: "in" | "out"; threadKey: string; deliveryId: number | null; subject: string; body: string; at: string; read: boolean; canReply: boolean };

@@ -195,9 +195,9 @@ export const AUDIT_KINDS = {
   "workspace.reopened": "opened the Workspace again after its plan was cancelled",
   "workspace.trial_extended": "gave the trial more days in",
   "workspace.key_changed": "changed the Workspace Key",
-  "workspace.practice_filled": "filled Metrics of their Practice Workspace with made-up numbers in",
-  "workspace.practice_way_on": "switched on, in their Practice Workspace, sending to themself by",
-  "workspace.practice_way_off": "switched off, in their Practice Workspace, sending to themself by",
+  "workspace.practice_filled": "filled Metrics of their Nordwind Workspace with made-up numbers in",
+  "workspace.practice_way_on": "switched on, in their Nordwind Workspace, sending to themself by",
+  "workspace.practice_way_off": "switched off, in their Nordwind Workspace, sending to themself by",
   "workspace.profile_changed": "changed the Workspace Profile",
   "workspace.year_start_changed": "changed the month the workspace's year starts in",
   "workspace.number_style_changed": "changed how the workspace writes numbers",
@@ -241,8 +241,8 @@ export const AUDIT_KINDS = {
   "connector.channel_test_sent": "sent themselves a Channel Test by",
   "connector.channel_test_confirmed": "confirmed with a reply that a channel works:",
   "connector.sample_sent": "sent themselves a sample message by",
-  "practice.shown": "had a made-up person show them something in their Practice Workspace",
-  "practice.inbox_reply": "answered a message in the Inbox of their Practice Workspace",
+  "practice.shown": "had a made-up person show them something in their Nordwind Workspace",
+  "practice.inbox_reply": "answered a message in the Inbox of their Nordwind Workspace",
   "connector.screen_link_sent": "asked for a Screen Link by email to",
   "whatsapp.connected": "connected the Workspace's WhatsApp",
   "whatsapp.account_disconnected": "disconnected, from the email's link, the WhatsApp account of",
@@ -342,7 +342,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", org_add: "Organisation adding", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", own_powerpoint: "Own PowerPoints", dashboard: "Dashboards", content: "Content", metric: "Metrics", metrics: "Metrics from a file", hierarchy: "Hierarchies", organisation: "Organisation", offer: "Offers", tag: "Tags", promotion: "Promotions", period: "Locks", value: "Filled-in Values", away: "Away",
-  assistant_proposal: "Assistant Proposals", ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connections", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", scheduled_export: "Scheduled Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing", practice: "Practice Workspace",
+  assistant_proposal: "Assistant Proposals", ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connections", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", scheduled_export: "Scheduled Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing", practice: "Nordwind Workspace",
 } as const;
 
 /** What an Audit Log event can be about. */

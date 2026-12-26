@@ -76,7 +76,7 @@ Ziffr keeps everything in Postgres. The server makes outgoing connections to Sup
    supabase db push
    ```
 
-3. The demo is on unless `ZIFFR_DEMO=0`. Its made-up company is also what every person's [Practice Workspace](../user-guide) is copied from, so it is filled in either way: by the reset job, or at the first sign-in while it is still empty. With `ZIFFR_DEMO=0` visitors have no way into it. To fill it in right away, run once, in the SQL editor:
+3. The demo is on unless `ZIFFR_DEMO=0`. Its made-up company is also what every person's [Nordwind Workspace](../user-guide) is copied from, so it is filled in either way: by the reset job, or at the first sign-in while it is still empty. With `ZIFFR_DEMO=0` visitors have no way into it. To fill it in right away, run once, in the SQL editor:
 
    ```sql
    select demo_reset(interval '0 seconds');
@@ -267,7 +267,7 @@ Anyone who can read the log can claim the Installation, so claim it before you h
 | **Encryption and keys** | Workspace encryption |
 | **Health** | What works and what does not |
 
-The menu also has pages for users, Workspaces, deletions, usage, license, administrators, second factor and the Practice Workspace, and the **Audit** log.
+The menu also has pages for users, Workspaces, deletions, usage, license, administrators, second factor and the Nordwind Workspace, and the **Audit** log.
 
 ### Which value counts
 

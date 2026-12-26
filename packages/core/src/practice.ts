@@ -11,9 +11,9 @@ import { ServerFault } from "./server-fault";
 import { showcaseOnly } from "./showcase-switch";
 
 /** Why a Delivery of a Practice Workspace stays in the Outbox, as the Outbox says it. */
-export const PRACTICE_HELD = "Practice Workspace: nothing is sent.";
+export const PRACTICE_HELD = "Nordwind Workspace: nothing is sent.";
 /** The refusal of something that would reach somebody else from a Practice Workspace, or let them in. */
-export const PRACTICE_REFUSED = "This is a Practice Workspace: nothing is sent or connected from it, and nobody can be let in. Its messages come to your Inbox.";
+export const PRACTICE_REFUSED = "This is a Nordwind Workspace: nothing is sent or connected from it, and nobody can be let in. Its messages come to your Inbox.";
 /** The refusal of the same in a Showcase Workspace, where not even a way to oneself exists. */
 export const SHOWCASE_REFUSED = "This is a Showcase Workspace: nothing is sent from it or connected to it, and nobody can be let in.";
 
@@ -109,7 +109,7 @@ export async function wayOpen(workspaceId: string, _way: SelfWay): Promise<boole
 }
 
 /** What a person is told when a code is used by an account that is not theirs (spec 0063). */
-export const PRACTICE_NOT_YOURS = "This account's email is not the address you signed in to Ziffr with, so it was not linked. A Practice Workspace only links your own account: make a new code and send it from your own account.";
+export const PRACTICE_NOT_YOURS = "This account's email is not the address you signed in to Ziffr with, so it was not linked. A Nordwind Workspace only links your own account: make a new code and send it from your own account.";
 
 /** Whether a chat account is the person's own: one of the addresses the chat app names for it is the address they signed
  * in to Ziffr with (verified). A code proves only who typed it, so a Practice Workspace asks this as well. Fails closed. */

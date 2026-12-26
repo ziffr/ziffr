@@ -31,7 +31,7 @@ The examples use the Metrics of the demo company Northwind, such as Revenue, Ord
 - Ziffr decides sums, not the sender. A Metric's [**How a period's value is made**](../user-guide/06-connecting.md#how-ziffr-reads-a-number-you-send) says whether several numbers add up or the newest wins. Send the number as your system knows it.
 - A value can wait for approval, or be refused because its period is locked.
 - Each value keeps where it came from, so you can see it in the Metric's history.
-- A Practice Workspace (shown as "Nordwind Demo") sends nothing to real addresses or chat apps. Try keys, Feeds, assistants and Webhooks in your own Workspace.
+- A Nordwind Workspace (shown as "Nordwind Demo") sends nothing to real addresses or chat apps. Try keys, Feeds, assistants and Webhooks in your own Workspace.
 
 ## Numbers in: people
 
@@ -74,7 +74,7 @@ Ziffr sends a Prompt, you reply with the number, and it is recorded:
 | Telegram | An Owner or Admin. Each person connects their own Telegram | [Telegram](telegram.md) |
 | WhatsApp | A preview, offered only where it is switched on, with your own Meta account | [WhatsApp](whatsapp.md) |
 
-A Practice Workspace and the demo never send to Slack or Teams. Start with [Chat apps](chat-apps.md).
+A Nordwind Workspace and the demo never send to Slack or Teams. Start with [Chat apps](chat-apps.md).
 
 ### Email
 

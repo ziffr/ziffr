@@ -126,7 +126,7 @@ describe("what would reach outside", () => {
   });
   it("lets no Contact in, not even their person row", async () => {
     const { w, me } = await practice();
-    await expect(addContact(w.actor(me), { name: "Real Person", email: "real@example.org" })).rejects.toThrow(/Practice Workspace/);
+    await expect(addContact(w.actor(me), { name: "Real Person", email: "real@example.org" })).rejects.toThrow(/Nordwind Workspace/);
     expect(code(await db().from("profiles").insert({ id: `t-${randomUUID()}`, name: "Real Person", role: "Contact", color: "#000", contact_workspace: w.id }))).toBe("ZF4P2");
     expect((await db().from("profiles").select("id").eq("contact_workspace", w.id)).data).toEqual([]);
   });
@@ -140,7 +140,7 @@ describe("what would reach outside", () => {
       ["Slack", () => startSlackInstall(actor)],
       ["Telegram", () => setTelegramEnabled(actor, true)],
     ];
-    for (const [what, attempt] of attempts) await expect(attempt(), what).rejects.toThrow(/Practice Workspace/);
+    for (const [what, attempt] of attempts) await expect(attempt(), what).rejects.toThrow(/Nordwind Workspace/);
     expect(await slackBot(w.id)).toBeNull();
     expect(await telegramOnIn(w.id)).toBe(false);
     expect(metric.id).toBeGreaterThan(0);

@@ -68,7 +68,7 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
   const person = creatorOf(actor);
   const ws = person.workspaceId;
   refuseInDemo(person);
-  if (await isPracticeOrShowcase(ws)) throw refuse("failed", "Figures are never sent from a Practice or Showcase Workspace.");
+  if (await isPracticeOrShowcase(ws)) throw refuse("failed", "Figures are never sent from a Nordwind or Showcase Workspace.");
   const found = new Map((await getOrdinaryMetrics(ws, { ids: args.metrics })).map((m) => [m.id, m]));
   const mayRead = await visibleMetricIds(ws, person.personId, [...found.values()]);
   const metrics = args.metrics.map((id) => {

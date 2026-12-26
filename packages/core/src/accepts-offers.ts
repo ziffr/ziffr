@@ -35,7 +35,7 @@ export async function setAcceptsOffers(actor: Actor | KeyActor, on: unknown): Pr
     const { data, error } = await db().from("workspaces").select("practice_for, trial_ends_at").eq("id", actor.workspaceId).maybeSingle();
     if (error || !data) throw new Error("The Accepts Offers setting could not be saved.");
     if (actor.workspaceId === DEMO_WORKSPACE_ID || data.practice_for !== null || data.trial_ends_at !== null) {
-      throw new Forbidden("A demo, Practice or trial Workspace cannot accept Offers.");
+      throw new Forbidden("A demo, Nordwind or trial Workspace cannot accept Offers.");
     }
     // Here and not only on the screen, so no caller switches it on early. Switching off is always allowed.
     if (!(await offersAreOn())) throw new Refused("Offers are not available yet.");

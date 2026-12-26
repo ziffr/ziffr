@@ -92,7 +92,7 @@ WhatsApp is never a fallback: only people who chose it get messages there. Outsi
 
 ### Microsoft Teams
 
-Teams works only where whoever runs this Ziffr set up a Teams bot, never in the demo or a Practice Workspace. Owners and Admins set it up under **Set up Teams** (later **Teams setup**). Once an organisation is connected, each member sees their own part.
+Teams works only where whoever runs this Ziffr set up a Teams bot, never in the demo or a Nordwind Workspace. Owners and Admins set it up under **Set up Teams** (later **Teams setup**). Once an organisation is connected, each member sees their own part.
 
 1. **Add Ziffr to Teams.** Press **Download the app file** and upload it in Teams (**Apps**, **Manage your apps**, **Upload an app**). If Teams does not let you, your Teams administrator uploads and installs it. It can take some minutes to appear. Upload again only when the row shows a new version.
 2. **Connect it.** **Open Teams and send** opens the chat with a `connect` message typed. Press send within ten minutes. Under **Teams didn't open?** you can copy it. A code works once, and only while you are an Owner or Admin.
@@ -181,7 +181,7 @@ The page estimates how large a run is and says when it is too large; such a run 
 | **Send to your storage** | S3-compatible storage (AWS S3, Cloudflare R2, MinIO) or SFTP. Ziffr only writes there. Each run has its own folder; `manifest.json` comes last and means complete. **Test connection** writes one small object. For SFTP compare the fingerprint and press **It matches: confirm**. The login is sealed and never shown again. |
 | **Delete Scheduled Export** | Also deletes the files Ziffr keeps, not those already in your storage. |
 
-The files Ziffr keeps are sealed; what you fetch or receive is plain CSV or JSON. They are deleted at once when a Metric in them is deleted, archived or no longer visible. The demo and a Practice Workspace have no Scheduled Exports. A [Workspace Export](25-workspace-settings.md#workspace-export) does not carry them. Limits: [Installation settings](29-installation-settings.md#scheduled-exports). More: [Scheduled Exports guide](../guides/scheduled-exports.md).
+The files Ziffr keeps are sealed; what you fetch or receive is plain CSV or JSON. They are deleted at once when a Metric in them is deleted, archived or no longer visible. The demo and a Nordwind Workspace have no Scheduled Exports. A [Workspace Export](25-workspace-settings.md#workspace-export) does not carry them. Limits: [Installation settings](29-installation-settings.md#scheduled-exports). More: [Scheduled Exports guide](../guides/scheduled-exports.md).
 
 ### Who gets what, where
 
@@ -209,9 +209,9 @@ Owners and Admins find two folded **Run now** buttons. Ziffr does this each morn
 
 The **Run now** buttons sit in **Demo controls** and say "The demo can't be changed." Under a Delivery, **Answer as** the person then **Send in** the Connection, or **Close ticket as** them, shows what would happen and saves nothing. Where visitors may change the demo, the answer is recorded ("Recorded in the demo"), **Run now** makes requests in the Outbox (one Workflow run a minute) and nothing is sent. **Try sending a value** on the Email and Slack pages leads to **Replies from people**.
 
-### The Inbox of a Practice Workspace
+### The Inbox of a Nordwind Workspace
 
-In a [Practice Workspace](29-installation-settings.md#practice-workspace) nothing is sent and no chat app is connected. What would have been sent to you arrives in its **Inbox** (from **Connections**), with **Email** and **Chat** apart and unread counts.
+In a [Nordwind Workspace](29-installation-settings.md#nordwind-workspace) nothing is sent and no chat app is connected. What would have been sent to you arrives in its **Inbox** (from **Connections**), with **Email** and **Chat** apart and unread counts.
 
 - **Email:** pick a message, type in **Reply** (for a Prompt, the number) and choose **Reply**. Ziffr answers as to a real reply.
 - **Chat:** write in **Write to Ziffr**, such as `how are we doing`.
@@ -275,7 +275,7 @@ An **Access Key** is a secret that lets a program or AI assistant work in this W
 
 An assistant connected by Ziffr's address is listed too, marked **Connected assistant**; revoking it disconnects it. Owners and Admins see every connection's recent calls, and Owners can end anyone's (see [Connected assistants](28-your-settings.md#connected-assistants)).
 
-In a Trial Workspace at most two keys work at a time, none past the trial's last day: a later end date is shortened to it. Feeds too: at most two, with two keys each. The demo and a Practice Workspace have no keys.
+In a Trial Workspace at most two keys work at a time, none past the trial's last day: a later end date is shortened to it. Feeds too: at most two, with two keys each. The demo and a Nordwind Workspace have no keys.
 
 ### Making a key
 

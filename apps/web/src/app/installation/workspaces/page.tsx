@@ -14,7 +14,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
   const query = await searchParams;
   const workspaces = await installationWorkspaces(actor, { search: query.q, page: query.page, filter: query.filter });
   return (
-    <PanelShell current="workspaces" title="Workspaces" sub="Each Workspace's name, Owners, kind, limit and counts, never what it holds. The demo and Practice Workspaces are not listed. Only Installation Admins see this page.">
+    <PanelShell current="workspaces" title="Workspaces" sub="Each Workspace's name, Owners, kind, limit and counts, never what it holds. The demo and Nordwind Workspaces are not listed. Only Installation Admins see this page.">
       <PanelSearch path={PATH} search={workspaces.search} label="Search by Workspace name, or an Owner's name or email address" filters={workspaces.filters} />
       <PanelFilters path={PATH} search={workspaces.search} on={workspaces.filters} chips={[{ id: "trial", label: "Trial" }, { id: "trial_ending", label: "Trial ending" }]} />
       {workspaces.limitsPinned && <p className="mb-3 max-w-[62ch] text-sm text-muted-foreground">Workspace Limits are set by Ziffr Cloud on this Installation, so they cannot be changed here.</p>}

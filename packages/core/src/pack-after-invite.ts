@@ -141,7 +141,7 @@ export async function packInvitees(actor: Actor, a: PackAfter): Promise<PackInvi
 }
 
 function closedWords(gate: InviteGate, practice: boolean): string | null {
-  if (practice) return "A Practice Workspace invites nobody.";
+  if (practice) return "A Nordwind Workspace invites nobody.";
   if (gate.state === "ended") return "This trial has ended: nobody can be invited.";
   if (gate.state === "full") return `Your trial holds ${gate.limit} people, and every place is taken.`;
   return null;

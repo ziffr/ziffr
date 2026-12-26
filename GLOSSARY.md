@@ -744,12 +744,12 @@ _Avoid_: Sandbox, test workspace
 One of the numbers that bound every Trial Workspace: people, invitation emails a day, Metrics, messages a day, keys, Feeds, assistants, Webhooks, View Links, Recipients of Release Lists, and the days a trial lasts and its data stays. Ziffr Cloud or an Installation Admin of hosted Ziffr sets them, each within a range, and a change applies to running trials at once. Lowering one never deletes or stops what a trial has: only what is new waits. Not a Workspace Limit, which counts Metrics of an ordinary Workspace, nor a Sending Limit, which is the same for every Workspace.
 _Avoid_: Plan limit, quota, entitlement
 
-**Practice Workspace**:
-A private Workspace made for every person (a Guest, a Rating-only visitor and the demo excepted) at their first sign-in, to try Ziffr on made-up numbers (spec 0063), on any plan and on a self-hosted Installation too. They are its Owner and its only real person; they can open it, **Start over** and delete it under Your profile, and a deleted one is not made again by itself, only by **Make a Practice Workspace**; the others are Made-up People. Nothing leaves it: no email, chat message, Access Key, Token or Webhook reaches anything outside Ziffr, and no chat app is connected to it (spec 0129); every message to the person arrives in its **Inbox**. They may make View Links and Calendar Links, nobody can be invited or added as a Contact, and no Starter Kit is published from it. It is named **Nordwind Demo** when it is made (its Owner may rename it); in the Workspace switcher it is listed last, with no Organisation name above it, and the shared demo is not listed there. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. It never counts for the trial rule: holding one takes away nobody's Trial Workspace. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
-_Avoid_: Sandbox, test workspace, playground, demo copy
+**Nordwind Workspace**:
+A private Workspace made for every person (a Guest, a Rating-only visitor and the demo excepted) at their first sign-in, to try Ziffr on made-up numbers (spec 0063), on any plan and on a self-hosted Installation too. They are its Owner and its only real person; they can open it, **Start over** and delete it under Your profile, and a deleted one is not made again by itself, only by **Make a Nordwind Workspace**; the others are Made-up People. Nothing leaves it: no email, chat message, Access Key, Token or Webhook reaches anything outside Ziffr, and no chat app is connected to it (spec 0129); every message to the person arrives in its **Inbox**. They may make View Links and Calendar Links, nobody can be invited or added as a Contact, and no Starter Kit is published from it. It is named **Nordwind Demo** when it is made (its Owner may rename it); in the Workspace switcher it is listed last, with no Organisation name above it, and the shared demo is not listed there. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. It never counts for the trial rule: holding one takes away nobody's Trial Workspace. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
+_Avoid_: Practice Workspace, Sandbox, test workspace, playground, demo copy
 
 **Made-up Person**:
-A person of a Practice Workspace who does not exist: a member with a name, a Workspace Role and whatever is shared with them or asked of them, no way to sign in and an address ending in `.invalid`, which can never be routed. They belong to that Workspace alone. In a Practice Workspace they respond: asked a Question or given a Task by the person, they answer after a moment with a ready-made reply, and a **Show me** button makes one give the person a Task, Question, value to approve or notice, or fires an Alert; nowhere else do they act. Not a Contact (a real person without an account) and not one of the demo's people, though a Practice Workspace's first ones are named after them.
+A person of a Nordwind Workspace who does not exist: a member with a name, a Workspace Role and whatever is shared with them or asked of them, no way to sign in and an address ending in `.invalid`, which can never be routed. They belong to that Workspace alone. In a Nordwind Workspace they respond: asked a Question or given a Task by the person, they answer after a moment with a ready-made reply, and a **Show me** button makes one give the person a Task, Question, value to approve or notice, or fires an Alert; nowhere else do they act. Not a Contact (a real person without an account) and not one of the demo's people, though a Nordwind Workspace's first ones are named after them.
 _Avoid_: Fake user, test user, dummy, bot
 
 **Stage**:
@@ -789,7 +789,7 @@ The small file of what one person has that belongs to no Workspace: their Delive
 _Avoid_: Account move, account export, profile export
 
 **Workspace Deletion Request**:
-The request, made by an Owner of the Workspace (typing its name) or by an Installation Admin, to delete the Workspace. It waits seven days, which the request never shortens; an Owner who will not wait may instead choose **Delete now** (typing the name; before a request or while one waits, an Installation Admin's too). In Workspace settings both answers sit in one dialog, **Delete this Workspace?**, with Cancel, **Delete on** the day and **Delete now**, which deletes at once with the same refusals and emails the other Owners that it is gone. An Admin, an Access Key and an Installation Admin cannot. While a request waits, every Owner is emailed at once and the day before, with how to take the Workspace Export and a way to cancel, and any Owner may cancel (an Admin sees the day, not the button). On the day the job decides again (still requested, not the demo or a Practice Workspace, no Plan paid through Ziffr Cloud, and, unless an Installation Admin asked, not the last Workspace of an Organisation with a running paid plan, which a person cannot delete until the plan has ended or Ziffr Cloud has said it is going to end) and then destroys the Workspace Key first and deletes the Workspace and its memberships; every member's own account stays, and they can delete it in their profile. The Installation's audit keeps its id, never its name. The operator receives no export.
+The request, made by an Owner of the Workspace (typing its name) or by an Installation Admin, to delete the Workspace. It waits seven days, which the request never shortens; an Owner who will not wait may instead choose **Delete now** (typing the name; before a request or while one waits, an Installation Admin's too). In Workspace settings both answers sit in one dialog, **Delete this Workspace?**, with Cancel, **Delete on** the day and **Delete now**, which deletes at once with the same refusals and emails the other Owners that it is gone. An Admin, an Access Key and an Installation Admin cannot. While a request waits, every Owner is emailed at once and the day before, with how to take the Workspace Export and a way to cancel, and any Owner may cancel (an Admin sees the day, not the button). On the day the job decides again (still requested, not the demo or a Nordwind Workspace, no Plan paid through Ziffr Cloud, and, unless an Installation Admin asked, not the last Workspace of an Organisation with a running paid plan, which a person cannot delete until the plan has ended or Ziffr Cloud has said it is going to end) and then destroys the Workspace Key first and deletes the Workspace and its memberships; every member's own account stays, and they can delete it in their profile. The Installation's audit keeps its id, never its name. The operator receives no export.
 _Avoid_: Close account, remove company
 
 **Values Download**:
@@ -926,15 +926,15 @@ The most Workspaces an Organisation (on a self-hosted Installation: the Installa
 _Avoid_: Workspace quota, Workspace cap
 
 **People Allowance**:
-The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in; Guests (see Guest Allowance), invitations not yet accepted, and the demo, Practice and Trial Workspaces are not counted. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
+The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in; Guests (see Guest Allowance), invitations not yet accepted, and the demo, Nordwind and Trial Workspaces are not counted. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
 _Avoid_: Seats, users, licences
 
 **Guest Allowance**:
-The most Guests an Organisation (on a self-hosted Installation: the Installation) may hold, each counted once, however many Workspaces they are in. Someone who is also an Owner, Admin or Member in the Organisation counts in the People Allowance instead; Contacts, invitations not yet accepted, and the demo, Practice and Trial Workspaces are not counted. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
+The most Guests an Organisation (on a self-hosted Installation: the Installation) may hold, each counted once, however many Workspaces they are in. Someone who is also an Owner, Admin or Member in the Organisation counts in the People Allowance instead; Contacts, invitations not yet accepted, and the demo, Nordwind and Trial Workspaces are not counted. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
 _Avoid_: Guest seats, viewer licences
 
 **Metric Pool**:
-The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Practice Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.
+The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Nordwind Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.
 _Avoid_: Metric Allowance, quota
 
 **Anonymous standing**:
@@ -1058,7 +1058,7 @@ The Showcase Partner's statement that one repository, from named branches and on
 _Avoid_: Link, integration, deploy key, webhook
 
 **Preview Showcase**:
-A temporary Showcase made for one pull request, with a short expiry and its own Access Word, torn down when the pull request closes. Not a Practice Workspace, not a Trial Workspace.
+A temporary Showcase made for one pull request, with a short expiry and its own Access Word, torn down when the pull request closes. Not a Nordwind Workspace, not a Trial Workspace.
 _Avoid_: Staging, preview environment, test Showcase
 
 **Linked Showcase**:
@@ -1292,7 +1292,7 @@ One short mail to a person who has just joined, sent once, where the Installatio
 _Avoid_: Onboarding mail, welcome message
 
 **Trial Summary**:
-One email a day to the Installation Admins about the trials that started since the last one, where the Installation has it switched on (off unless chosen): each new Trial Workspace's name, its Owners' names and email addresses, when it started and ends, newest first and at most 20, and how many trials are running and how many customers (Organisations with a paid plan) there are. Sent only when a trial started; never the demo or a Practice Workspace.
+One email a day to the Installation Admins about the trials that started since the last one, where the Installation has it switched on (off unless chosen): each new Trial Workspace's name, its Owners' names and email addresses, when it started and ends, newest first and at most 20, and how many trials are running and how many customers (Organisations with a paid plan) there are. Sent only when a trial started; never the demo or a Nordwind Workspace.
 _Avoid_: Trial digest, admin report
 
 **Share**:
@@ -1423,7 +1423,7 @@ _Avoid_: inbox, reply account
 The two tests on the Installation settings page (spec 0083): **Send a test email** (a message to the Installation Admin's own address through the mail server) and **Receive a test email** (a message to the mailbox with a plus address of its own, read back over IMAP and deleted). Both answer in plain words, record nothing in a Workspace, and allow three a minute; Installation Health keeps the last success and last failure of each. **Receive a test email** also shows the name the mailbox's mail server wrote in `Authentication-Results`; an Installation Admin confirms it with **Confirm this name**, and only then the sender check for replies by mailbox uses it (without one, replies are held). Only the name the latest successful test found can be confirmed, and changing the mailbox host or address clears it.
 
 **Quick add address**:
-A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your channels**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
+A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your channels**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Nordwind Workspace.
 _Avoid_: inbox address, personal alias, magic address
 
 **Remembered Choice**:
@@ -1443,7 +1443,7 @@ One message Ziffr sends through a Connection to one person: a new question or ta
 _Avoid_: Notification, outbox item, message
 
 **Inbox**:
-The page of a Practice Workspace where everything it would have sent the person arrives, email and chat apart (spec 0129). The person answers an email from within it, or writes to Ziffr in the chat, and what Ziffr says back comes into the same place. Nothing in it leaves Ziffr, and only the person the Practice Workspace was made for sees it. Not the Outbox (every Delivery of any Workspace, as sent), and not Home.
+The page of a Nordwind Workspace where everything it would have sent the person arrives, email and chat apart (spec 0129). The person answers an email from within it, or writes to Ziffr in the chat, and what Ziffr says back comes into the same place. Nothing in it leaves Ziffr, and only the person the Nordwind Workspace was made for sees it. Not the Outbox (every Delivery of any Workspace, as sent), and not Home.
 _Avoid_: Mailbox
 **Held Sending**:
 A Workspace setting, on screen **Hold what goes out**, that an Owner turns on while building or testing (suggested for the Stages Build and Test, spec 0136). While on, messages reach only the Testers, and nothing else leaves the Workspace: no Webhook, export to storage, Release or chat Round-up is sent, no View Link, Offer or invitation can be made, and those made before serve nothing until it is turned off. Turning it off names what would be sent; nothing held is sent afterwards. Its Metrics do not count toward the Metric limit, up to the size of the plan.

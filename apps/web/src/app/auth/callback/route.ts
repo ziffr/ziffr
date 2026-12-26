@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
       // never fails because of it, and the core makes it once however many sign-ins arrive. Not for a Guest only (checked there).
       if (data.user) {
         const user = data.user;
-        after(async () => { await personFor(user).then((personId) => offerPracticeWorkspaceAtSignIn({ personId })).catch((e) => console.error("Practice Workspace at sign-in:", (e as Error).message)); });
+        after(async () => { await personFor(user).then((personId) => offerPracticeWorkspaceAtSignIn({ personId })).catch((e) => console.error("Nordwind Workspace at sign-in:", (e as Error).message)); });
       }
       // Signing in ends a demo visit: from here on the person works in their own workspaces.
       const res = NextResponse.redirect(`${base}${next}`);

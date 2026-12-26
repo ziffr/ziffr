@@ -263,7 +263,7 @@ describe("choosing who provides the numbers", () => {
     expect(await count("contacts", t.id)).toBe(0);
     const view = await packInvite(t.by, result.pack.installId);
     expect(view.people).toEqual([]);
-    expect(view.closed).toContain("Practice Workspace");
+    expect(view.closed).toContain("Nordwind Workspace");
   });
 });
 
