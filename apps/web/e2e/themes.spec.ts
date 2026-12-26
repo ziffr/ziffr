@@ -47,7 +47,7 @@ test.describe("Themes", { tag: "@themes" }, () => {
     await admin.getByRole("textbox", { name: "Name" }).fill("Oslo of our own");
     await expect(admin.getByRole("group", { name: "Preview", exact: true })).toBeVisible();
     await save.click();
-    await expect(admin.getByRole("button", { name: "App Content: Oslo of our own" })).toBeVisible();
+    await expect(admin.getByRole("region", { name: "App Content" }).getByRole("button", { name: "Oslo of our own", exact: true })).toHaveAttribute("aria-current", "true");
     await expect(save).toBeDisabled();
     await admin.reload();
     await expect(admin.getByRole("textbox", { name: "Name" })).toHaveValue("Oslo of our own");
