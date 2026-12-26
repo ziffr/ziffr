@@ -20,7 +20,7 @@ function Mark({ b }: { b: ThumbBlock }) {
     case "stat": // a big number: one fat bar with a short one under it
       return <g className={tone} stroke="none"><rect x={x} y={y + h * 0.15} width={w * 0.6} height={Math.min(h * 0.4, 9)} rx={1.2} />{h > 12 && <rect x={x} y={y + h * 0.15 + Math.min(h * 0.4, 9) + 2} width={w * 0.35} height={1.8} rx={0.9} opacity={0.6} />}</g>;
     case "chart": // a line chart: a rising polyline
-      return <polyline className={tone} fill="none" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" points={`${x},${y + h * 0.85} ${x + w * 0.3},${y + h * 0.5} ${x + w * 0.55},${y + h * 0.65} ${x + w},${y + h * 0.15}`} />;
+      return <polyline className="fill-none stroke-[var(--muted-foreground)]" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" points={`${x},${y + h * 0.85} ${x + w * 0.3},${y + h * 0.5} ${x + w * 0.55},${y + h * 0.65} ${x + w},${y + h * 0.15}`} />;
     case "list": // rows of a list or table
       return <g className={tone} stroke="none" opacity={0.8}>{[0, 1, 2].filter((i) => h > 6 + i * 6).map((i) => <rect key={i} x={x} y={y + i * 5} width={w * (i === 1 ? 0.7 : 1)} height={2} rx={1} />)}</g>;
     case "goal": // a Goal: a ringed dot on a track
