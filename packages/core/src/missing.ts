@@ -18,7 +18,7 @@ import { isNotApplicable, isRating } from "./rating-reader";
 import { metricPeriodsIn, type SnapshotPeriod } from "./snapshot-periods";
 import { openWorkflowRows } from "./workflow-rows";
 import { addWorkingDays } from "./workflow-rules";
-import { allRows } from "./workspace-data";
+import { allRows, getLatestObservations } from "./workspace-data";
 import type { CanvasData, Metric, WorkflowConfig } from "./types";
 
 /** How a value stands when missing ones are looked for: there, there but waiting for approval, or not there. */
@@ -61,9 +61,9 @@ export async function gatherMissing(ws: string, what: { metrics: Metric[]; p: Sn
  * out (rating-reader.ts), yet the period is answered and its value is not missing (spec 0122). */
 async function notApplicable(ws: string, ratings: Metric[], p: SnapshotPeriod): Promise<Set<string>> {
   if (!ratings.length) return new Set();
-  const rows = await allRows<{ id: number; metric_id: number; period_start: string; value: number | null }>((from, to) => db().from("observations").select("id, metric_id, period_start, value, value_sealed").eq("workspace_id", ws).in("metric_id", ratings.map((m) => m.id)).gte("period_start", p.start).lte("period_start", p.end).order("id").range(from, to));
-  const open = (await openRows("observations", ws, rows)) as unknown as typeof rows;
-  return new Set(open.filter((r) => isNotApplicable(Number(r.value))).map((r) => `${r.metric_id}:${r.period_start}`));
+  // Through the loader, which leaves held values out: an answer waiting for approval or sent back has not arrived.
+  const rows = await getLatestObservations(ws, { metricIds: ratings.map((m) => m.id), from: p.start, to: p.end });
+  return new Set(rows.filter((r) => isNotApplicable(r.value)).map((r) => `${r.metric_id}:${r.period_start}`));
 }
 
 /** Who still owes a value of these Metrics, by period. */
