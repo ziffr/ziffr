@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import type { CloudCaller } from "./cloud-api";
-import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, licenseFloor, resolveFeature, UnknownFeatureKey } from "./feature-access";
+import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, licenseFloor, resolveFeature, UnknownFeatureKey, withoutCloud } from "./feature-access";
 import { findRepoRoot } from "./internal/repo-root.test-helper";
 
 const now = new Date("2027-03-01T12:00:00Z");
@@ -41,6 +41,21 @@ describe("-1 is no limit (spec 0087)", () => {
   });
 });
 
+describe("an account-only key (partner_edition)", () => {
+  const on = { value: true, endsAt: null };
+  it("is given by an override alone: a plan, a License and a grandfather source count for nothing", () => {
+    const none = { size: null, override: null };
+    expect(resolveFeature("partner_edition", { ...none, size: true }, now)).toMatchObject({ value: false, source: "default" });
+    expect(resolveFeature("partner_edition", { ...none, license: on }, now)).toMatchObject({ value: false, source: "default" });
+    expect(resolveFeature("partner_edition", { ...none, grandfather: { value: true, until: "2028-01-01T00:00:00Z" } }, now)).toMatchObject({ value: false });
+    expect(resolveFeature("partner_edition", { ...none, override: on }, now)).toMatchObject({ value: true, source: "override" });
+  });
+  it("stays off without Ziffr Cloud while licensing is not enforced, unlike kit_tools", () => {
+    expect(withoutCloud("partner_edition", now)).toMatchObject({ value: false });
+    expect(withoutCloud("kit_tools", now)).toMatchObject({ value: true });
+  });
+});
+
 describe("licenseFloor", () => {
   it("ignores a License number that is not a whole number from 0 to 1,000,000,000 (or -1)", () => {
     for (const bad of [NaN, Infinity, -2, 1.5, 1_000_000_001]) expect(licenseFloor("number", bad, 5)).toBe(5);
@@ -55,7 +70,7 @@ describe("licenseFloor", () => {
 
 describe("the registry", () => {
   it("defines the keys, and reading another is an error", () => {
-    expect(Object.keys(FEATURES).sort()).toEqual(["analyses_paid", "analysis_recipes", "ask_with_own_key", "goals_ratings", "guests", "hierarchies", "metric_pool", "organisation_admin", "own_powerpoint", "peer_standing_peers", "people", "promotion", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
+    expect(Object.keys(FEATURES).sort()).toEqual(["analyses_paid", "analysis_recipes", "ask_with_own_key", "goals_ratings", "guests", "hierarchies", "kit_tools", "metric_pool", "organisation_admin", "own_powerpoint", "partner_edition", "peer_standing_peers", "people", "promotion", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(() => featureDefinition("nope")).toThrow(UnknownFeatureKey);
     expect(() => featureDefinition("constructor")).toThrow(UnknownFeatureKey);
     expect(() => resolveFeature("__proto__", { size: null, override: null })).toThrow(UnknownFeatureKey);

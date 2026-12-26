@@ -253,7 +253,7 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 **Feature access** lists the features that are not part of every Plan, such as Release Lists, and where each value comes from.
 
-- Without Ziffr Cloud, every feature is on for every account, and the page says so.
+- Without Ziffr Cloud, every feature is on for every account, and the page says so. The exception is the Partner Edition (`partner_edition`), which is given to single accounts only and is off.
 - With Ziffr Cloud, it shows what each Plan gives and each account's override, with reason and end date. Ziffr Cloud sets all of it.
 - The check looks at the account that owns a Workspace, so all of its Workspaces get one answer. When access ends, what exists keeps working; only what adds reach, such as a new Recipient or a new Release, waits.
 
