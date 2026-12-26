@@ -3,7 +3,8 @@
 // the shown Section slides say. Pure.
 import type { SectionSlideCard } from "@ziffr/pack";
 import { sectionOptions, sectionWidgets } from "../../deck-sections";
-import { sectionLine, sectionText, type SectionPart } from "../../section-rules";
+import { targetLabel } from "../../format";
+import { cardStatus, sectionLine, sectionText, type SectionPart } from "../../section-rules";
 import type { Box, Obj, Para } from "../objects";
 import { CARD_GAP, FIGURE_H, sectionPages, type SectionRow } from "../section-pages";
 import type { Region, SlideType } from "../slide-type";
@@ -16,7 +17,7 @@ import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 import { pagesOf } from "./rows";
 import { table, type TableContent } from "./table";
 
-type Figure = { kind: "figure"; name: string; standing: Standing | null; period: string; onTarget: boolean | null };
+type Figure = { kind: "figure"; name: string; standing: Standing | null; period: string; chip: { words: string; on: boolean } | null };
 type Drawn = Figure | { kind: "charts"; title: string; trends: Trend[] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
 type DrawnRow = Omit<SectionRow, "cells"> & { cells: { x: number; y: number; w: number; h: number; drawn: Drawn }[] };
 /** What a Section slide shows: its rows of cards on this slide, and which of its slides it is. */
@@ -52,16 +53,22 @@ export const section: SlideType<SectionContent> = {
       const metrics = ids.map((id) => byId.get(id)!);
       const title = c.title ? plain(c.title) : "";
       if (c.form === "number") {
-        const { period, onTarget } = figureOf(metrics[0]!, listed.data);
-        return { kind: "figure", name: title || nameOf(metrics[0]!), standing: standingOf(metrics[0]!, listed.data), period, onTarget };
+        const metric = metrics[0]!;
+        const { period } = figureOf(metric, listed.data);
+        // The same judgement and words as the chip on the Dashboard card, and as the Section's line.
+        const status = cardStatus(metric.id, listed.data);
+        const chip = status ? { words: targetLabel(metric.polarity, status), on: status === "on" } : null;
+        return { kind: "figure", name: title || nameOf(metric), standing: standingOf(metric, listed.data), period, chip };
       }
       if (c.form === "chart") {
-        const trends = metrics.map((m) => trendOf(m, listed.data, { count, form: c.line ? "line" : undefined, target: true }));
-        // The card is named once, by its own title; a unit is added only where it is one ("Revenue, €", never "Signups, number").
-        const named = title || metrics.map(nameOf).join(" and ");
         const units = [...new Set(metrics.map((m) => m.unit))];
         const unit = units.length === 1 ? units[0]! : "";
-        return { kind: "charts", title: unit && !named.toLowerCase().includes(unit.toLowerCase()) ? `${named}, ${unit}` : named, trends };
+        // A short unit ("€", "%") is written with the values; only a longer one is added to the title.
+        const short = unit.length <= 2;
+        const trends = metrics.map((m) => trendOf(m, listed.data, { count, form: c.line ? "line" : undefined, target: true, unit: m.unit.length <= 2 }));
+        // The card is named once, by its own title.
+        const named = title || metrics.map(nameOf).join(" and ");
+        return { kind: "charts", title: !short && !named.toLowerCase().includes(unit.toLowerCase()) ? `${named}, ${unit}` : named, trends };
       }
       const filled = table.fill({ ...slide, type: "table", metrics: ids, options: {}, headline: null, answers: [] }, listed.data, { ...deck, dense: false });
       return "cannot" in filled ? { kind: "words", title, words: filled.cannot } : { kind: "table", title, content: { ...filled.content, from: from + 1, of: c.metrics.length } };
@@ -142,9 +149,9 @@ function figureCard(card: Figure, region: Region): Obj[] {
   objects.push(pen.text({ x: inner.x, y: inner.y - 4, w: inner.w, h: valueH }, [size ? value : measure.fit(value, inner.w * ROOM, { size: 16, bold: true, face: "head" }, 2)], { size: size ?? 16, bold: true, face: "head", wrap: !size, line: 1.2 }));
   const under = inner.y + valueH - 2;
   let taken = 0;
-  if (card.onTarget !== null) {
-    const words = card.onTarget ? "On target" : "Off target";
-    const tone = card.onTarget ? "good" : "bad";
+  if (card.chip) {
+    const { words } = card.chip;
+    const tone = card.chip.on ? "good" : "bad";
     const width = Math.ceil(measure.width(words, { size: 12, bold: true })) + 20;
     const chip = { x: inner.x + inner.w - width, y: under - 1, w: width, h: 20 };
     objects.push(pen.rect(chip, "surface", { stroke: { color: tone, width: 1 } }), pen.text(chip, [words], { size: 12, bold: true, color: tone, align: "center", valign: "middle", wrap: false }));

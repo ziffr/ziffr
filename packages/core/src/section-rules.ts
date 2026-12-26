@@ -153,7 +153,13 @@ function factsOf(id: number, data: Data): { metric: Metric; points: Point[]; tar
 }
 type Facts = NonNullable<ReturnType<typeof factsOf>>;
 
-/** Where a Metric's latest value sits against its Target; null where there is nothing to judge. */
+/** The status the chip on a Metric's card says, for a Section's line and a slide to say the same; null where there is nothing to judge. */
+export function cardStatus(id: number, data: Data): "below" | "on" | "above" | null {
+  const facts = factsOf(id, data);
+  return facts ? standing(facts, data) : null;
+}
+
+/** Where a Metric's latest value sits against its Target; null where there is nothing to judge. As the chip on its card (target-chip): the Metric's own Target Range decides, and only a Metric without one is judged by its Target Series. */
 function standing({ metric, points, targets }: Facts, data: Data): "below" | "on" | "above" | null {
   if (metric.kind === "rating") {
     const r = rollUpBelowTarget([metric], data.series);
@@ -161,6 +167,8 @@ function standing({ metric, points, targets }: Facts, data: Data): "below" | "on
   }
   const last = points.at(-1);
   if (!last) return null;
+  const own = targetStatus(metric, last.value);
+  if (own) return own;
   const t = targetFor(metric, last.period, targets);
   return targetStatus({ target_min: t.min, target_max: t.max }, last.value);
 }

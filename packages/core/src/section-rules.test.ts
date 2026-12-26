@@ -55,6 +55,13 @@ describe("a Section's line", () => {
     const parts = say({}, dataOf(three, { m1: points(90), m2: points(120), m3: points(1) }, { late: [3] }));
     expect(parts).toEqual([{ text: "1 of 2 below target", tone: "bad" }, { text: "1 value late", tone: "neutral" }]);
   });
+  it("judges a Metric as its card's chip does: by its own Target Range before its Target Series, by Polarity", () => {
+    const series = { targets: { 1: [{ period: "2026-01-01", value: 130 }], 2: [{ period: "2026-01-01", value: 130 }] } };
+    const both = [metric(1, { target_min: 120 }), metric(2, { polarity: "lower", target_max: 140 })];
+    expect(sectionText(say({}, dataOf(both, { m1: points(121), m2: points(135) }, series)))).toBe("All on target");
+    // Without a range of its own the Target Series decides.
+    expect(sectionText(say({}, dataOf([metric(1)], { m1: points(121) }, series)))).toBe("1 of 1 below target");
+  });
   it("says all is on target, and nothing where there is nothing to judge", () => {
     expect(sectionText(say({}, dataOf(three, { m1: points(100), m2: points(120), m3: points(1) })))).toBe("All on target");
     expect(say({}, dataOf([metric(3)], { m3: points(1) }))).toEqual([]);

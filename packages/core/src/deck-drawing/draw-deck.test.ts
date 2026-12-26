@@ -324,4 +324,16 @@ describe("a Section slide", () => {
     const all = words(objects).join("\n");
     for (const said of ["Revenue", "120", "September 2026", "On target", "on the month before"]) expect(all).toContain(said);
   });
+
+  it("judges a number card as its Dashboard chip does, and writes a short unit with the values, not in the title", () => {
+    const series = { revenue: [{ period: "2026-08-01", value: 100 }, { period: "2026-09-01", value: 120 }] };
+    const metrics = [{ ...data.metrics[0]!, target_min: 115, target_max: null }];
+    const known = { ...data, metrics, series, targets: { 1: [{ period: "2026-09-01", value: 130 }] }, yearStart: 1, attainmentMethod: "ratio" } as unknown as CanvasData;
+    const cards = [{ form: "number" as const, metrics: [1], x: 0, y: 0, w: 3, h: 4 }, { form: "chart" as const, metrics: [1], x: 3, y: 0, w: 9, h: 4 }];
+    const all = words(flatten(drawDeck(input({ slides: [slide("section", { metrics: [1], options: { name: "This month", cards } })], data: known })).slides[0]!.objects));
+    expect(all).toContain("On target");
+    expect(all.join("\n")).not.toContain("below target");
+    expect(all.join("\n")).not.toContain("Revenue, €");
+    expect(all.filter((t) => /^120\s€$/.test(t))).not.toHaveLength(0);
+  });
 });

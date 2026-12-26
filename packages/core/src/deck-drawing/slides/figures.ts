@@ -132,6 +132,8 @@ export type ChartOptions = {
   /** The form the slide asks for; left out, `chartFormFor` picks for the Metric. */
   form?: unknown;
   target: boolean;
+  /** Write the unit with each value, where nothing else on the slide says it. */
+  unit?: boolean;
   /** A Metric whose values fill part of each column. */
   part?: Metric;
   /** A Metric drawn as a line to read the values against. */
@@ -205,7 +207,7 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   if (!periods.length) return { ...title, spec: null };
   // A filled part needs columns, and a reference line reads best against them.
   const line = !options.part && chartFormFor(metric, periods.length, options.form ?? (options.reference ? "columns" : undefined)) === "line";
-  const bare = (v: number | null) => (v === null ? null : compactValue({ ...metric, unit: "" }, v, data.numberStyle));
+  const bare = (v: number | null) => (v === null ? null : compactValue(options.unit ? metric : { ...metric, unit: "" }, v, data.numberStyle));
   const series: ChartSeries[] = [
     line
       ? { name, values, color: "accent", words: values.map(bare) }
