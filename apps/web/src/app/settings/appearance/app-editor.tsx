@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AppWindow, Baseline, ChartColumn, CircleCheck, Ellipsis, FileDown, Image as ImageIcon, ImagePlus, MousePointerClick, PanelLeft, Rows3, Sparkles, SquareRoundCorner, Trash2, Type } from "lucide-react";
+import { AppWindow, Baseline, ChartColumn, CircleCheck, FileDown, Image as ImageIcon, ImagePlus, MousePointerClick, PanelLeft, Rows3, Sparkles, SquareRoundCorner, Trash2, Type } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { addWorkspaceAppLook, applyWorkspaceAppLook, deleteWorkspaceAppLook, renameWorkspaceAppLook, saveWorkspaceAppLook } from "@/app/settings-actions";
 import { saveThemeLogo } from "@/app/theme-actions";
@@ -19,7 +19,6 @@ import { readImage } from "@/app/themes/slides-editor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/confirm-dialog";
 import { ColourRow, ControlGroup, EditorFrame, FontChooser, PreviewSwitch, SectionRail, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
 import { AppScreenPreview } from "./app-preview";
@@ -234,15 +233,10 @@ export function AppEditor({ looks, mayEdit, demo, theme, mayEditTheme, workspace
         toolbar={<>
           <p className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">{!mayEdit ? "Only Owners and Admins change these." : demo ? "The demo saves nothing." : "These colours replace the accent and fonts your App Content gives the app."}</p>
           <PreviewSwitch label="Show in" value={mode} onChange={setMode} options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} />
-          {can && (
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button type="button" variant="outline" className="size-11 p-0 lg:size-8" />}><Ellipsis aria-hidden /><span className="sr-only">Files and starting points</span></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onClick={() => { setF(fieldsOf(DEFAULT_APP_LOOK)); setPinned(new Set()); }} className="max-lg:min-h-11"><Sparkles aria-hidden />Start from Ziffr&apos;s look</DropdownMenuItem>
-                <DropdownMenuItem disabled={!checked.ok} onClick={download} className="max-lg:min-h-11"><FileDown aria-hidden />Download the look</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {can && <>
+            <Button type="button" variant="outline" size="sm" onClick={() => { setF(fieldsOf(DEFAULT_APP_LOOK)); setPinned(new Set()); }} className="max-lg:min-h-11"><Sparkles aria-hidden />Start from Ziffr&apos;s look</Button>
+            <Button type="button" variant="outline" size="sm" disabled={!checked.ok} onClick={download} className="max-lg:min-h-11"><FileDown aria-hidden />Download the look</Button>
+          </>}
         </>}
         controls={body}
         preview={<div onClick={pick}><AppScreenPreview look={wear} mode={mode} mark={mark} logo={logo.url} name={workspaceName} /></div>}
