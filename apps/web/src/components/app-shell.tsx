@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
 import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow } from "lucide-react";
 import { forGuest } from "@/lib/guest-menu";
+import { AppearanceMenuGroup, PhoneAppearance } from "@/components/appearance-menu";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
@@ -397,6 +398,8 @@ function SignedInMenu({ account }: { account: Account }) {
           {account.plan && !phone.hides(PLAN.href) && <DropdownMenuItem render={<Link href={PLAN.href} />}>{PLAN.label}</DropdownMenuItem>}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <AppearanceMenuGroup />
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           {/* Hosted Ziffr only (spec 0049): the layout sets the flag from the server's own test, never from the browser. */}
           {account.sendFeedback && <DropdownMenuItem onClick={() => panel.open({ title: "Send feedback", description: "Tell the Ziffr team what is wrong or missing", content: <FeedbackPanel route={path} /> })}>Send feedback</DropdownMenuItem>}
@@ -437,6 +440,8 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
         <DropdownMenuGroup>
           {yours && <DropdownMenuItem render={<Link href={yours.href} />}>Your settings</DropdownMenuItem>}
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <AppearanceMenuGroup />
         <DropdownMenuSeparator />
         {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
         <DropdownMenuGroup><DropdownMenuItem render={<a href="/demo/leave" />}><LogOut aria-hidden /> Leave the demo</DropdownMenuItem></DropdownMenuGroup>
@@ -529,6 +534,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
           <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">You</h2>
           <ul>
             {yours}
+            <PhoneAppearance />
             {/* The guided tour is Home's card now; Leave the demo lives here so nothing floats over the page. */}
             {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
             <li><MenuRow render={<a href="/demo/leave" />} icon={<LogOut aria-hidden />}>Leave the demo</MenuRow></li>
@@ -541,6 +547,8 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
           <ul>
             {yours}
             {others.map((l) => link(l, ICONS[l.href]))}
+            {/* A Showcase visit's person is made up: nothing of theirs is set. */}
+            {!account.showcase && <PhoneAppearance />}
             <PhoneSignOut showcase={account.showcase} />
           </ul>
         </>

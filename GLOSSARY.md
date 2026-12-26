@@ -190,7 +190,7 @@ A metric's latest value against an earlier span: the previous period, or the sam
 _Avoid_: Delta, variance (the **Variance table** is a different thing), period over period
 
 **Appearance**:
-How Ziffr's own screens are drawn for one person: System (light or dark as the device is set), Light, Dark, or High contrast (black on white, or white on black when the device is set to dark, with strong outlines). It is a personal choice, kept with the person so it follows them to every device and Workspace, and chosen in Your settings. It does not change a Theme, but a Theme may follow it: a dashboard or deck in a Theme that follows the viewer's Appearance is drawn in the Theme's dark variant while the viewer's Appearance is dark. Snapshots, View Links, exports and what a Theme says is "always as designed" keep the look of their Theme.
+How Ziffr's own screens are drawn for one person: System (light or dark as the device is set), Light, Dark, or High contrast (black on white, or white on black when the device is set to dark, with strong outlines). It is a personal choice, kept with the person so it follows them to every device and Workspace, and chosen in the account menu (under More on a phone) or the search. It does not change a Theme, but a Theme may follow it: a dashboard or deck in a Theme that follows the viewer's Appearance is drawn in the Theme's dark variant while the viewer's Appearance is dark. Snapshots, View Links, exports and what a Theme says is "always as designed" keep the look of their Theme.
 _Avoid_: Dark mode (as the name of the setting), skin, colour scheme
 
 **App Look**:

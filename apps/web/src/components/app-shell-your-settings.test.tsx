@@ -15,6 +15,8 @@ vi.mock("@/lib/viewer", () => ({}));
 vi.mock("@/lib/auth", () => ({}));
 vi.mock("@/app/auth-actions", () => ({ signOut: async () => {}, switchWorkspace: async () => {} }));
 vi.mock("@/app/actions", () => ({ setViewer: async () => {} }));
+const saved = vi.hoisted(() => vi.fn(async (choice: string) => { void choice; return {}; }));
+vi.mock("@/app/settings-actions", () => ({ setAppearance: saved }));
 import { AppShell } from "./app-shell";
 import type { Account } from "./nav-parts";
 
@@ -64,6 +66,29 @@ describe("Your settings", () => {
     expect([...dialog.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/settings/profile", "/settings/plan"]));
     expect(dialog.querySelector('a[href="/settings/alerts"]')).toBeNull();
     expect(dialog.textContent).not.toContain("Setup Guide");
+  });
+});
+
+describe("Appearance in the menus", () => {
+  const press = async (e: HTMLElement) => act(async () => e.click());
+  const openMore = () => press([...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!);
+  const button = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((b) => b.textContent!.startsWith(text))!;
+
+  it.each([["a Member", account, false], ["a Guest", { ...account, guest: true }, false], ["the demo", null, true]] as const)("is chosen in More by %s", async (_who, as, demo) => {
+    await show("/", as, demo);
+    await openMore();
+    await press(button("Appearance"));
+    await press(button("Dark"));
+    expect(document.documentElement.dataset.appearance).toBe("dark");
+    expect(saved).toHaveBeenLastCalledWith("dark");
+    delete document.documentElement.dataset.appearance;
+  });
+
+  it("is in the account menu at the bottom of the sidebar", async () => {
+    await show("/", account);
+    await press(document.querySelector<HTMLElement>('button[title="Ada"]')!);
+    const items = [...document.querySelectorAll('[role="menuitemradio"]')].map((i) => i.textContent);
+    expect(items).toEqual(["System", "Light", "Dark", "High contrast"]);
   });
 });
 
