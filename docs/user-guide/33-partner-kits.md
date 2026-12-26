@@ -23,7 +23,7 @@ An offered file is one the Marketplace did not check, and you are asked to confi
 
 ## Flows that come with a kit
 
-A kit can carry **flows**: n8n workflows that bring numbers into Ziffr. An offer lists each flow with its name, the kinds of steps (node types) and the web addresses it calls. An address that is only decided when the flow runs is said to be that, and a flow that may run code carries a warning. Ziffr also warns of a flow that reads your n8n server's environment variables or stored secrets (they can hold passwords and keys), and says when others can start a flow through a web address, and whether that address asks for authentication. Read them before you accept: accepting the kit accepts its flows.
+A kit can carry **flows**: n8n workflows that bring numbers into Ziffr. An offer lists each flow with its name, the kinds of steps (node types) and the web addresses it calls. An address that is only decided when the flow runs is said to be that, and a flow that may run code carries a warning. Ziffr also warns of a flow that reads your n8n server's environment variables or stored secrets (they can hold passwords and keys), and says when others can start a flow through a web address, and whether that address asks for authentication. These notes are automatic and cannot catch everything: accept flows only from someone you trust, and read a flow before you switch it on. Read them before you accept: accepting the kit accepts its flows.
 
 Flows run in your own n8n, never in Ziffr, and they hold no sign-ins.
 

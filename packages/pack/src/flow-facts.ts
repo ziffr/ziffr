@@ -23,8 +23,6 @@ const NO_CODE = new Set([
 const CODE_FIELDS = new Set(["jsCode", "pythonCode", "functionCode", "command", "code"]);
 /** What an expression or a code names to reach the server's environment variables and stored secrets. */
 const ENVIRONMENT = /\$(?:env|secrets|evaluateExpression)(?![A-Za-z0-9_])/;
-/** The same as a code setting can write it (JavaScript and Python). */
-const CODE_ENVIRONMENT = /(?<![A-Za-z0-9])_(?:env|secrets)(?![A-Za-z0-9_])|os\.environ|process\.env/;
 /** A unicode escape can spell any of those names unseen, so a text that holds one counts as reaching them. */
 const ESCAPED = /\\u/;
 /** Node types of n8n's own, beside NO_CODE, that are triggers with no web address: they run by time, by hand or by asking. */
@@ -40,7 +38,7 @@ const UNKNOWN = "unknown address";
 /** What is sent to n8n to create or change a workflow. */
 export type FlowPayload = { name: string; nodes: Record<string, unknown>[]; connections: Record<string, unknown>; settings: Record<string, unknown> };
 /** What a person is shown of a flow. `dynamicHosts`: an address is only filled in when the flow runs. `runsCode`: a node runs code.
- * `readsEnvironment`: an expression or code reaches the server's environment variables or stored secrets, or may. `startsFromOutside`:
+ * `readsEnvironment`: an expression reaches the server's environment variables or stored secrets, or a node holds code, which may. `startsFromOutside`:
  * a call over the web can start or continue it, or may. `openWebhook`: one of those web addresses is not seen to ask for
  * authentication. */
 export type FlowSummary = { name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean; readsEnvironment: boolean; startsFromOutside: boolean; openWebhook: boolean };
@@ -121,10 +119,12 @@ export function nodeHosts(node: unknown): { hosts: string[]; dynamic: boolean } 
 
 const hasCodeField = (value: unknown): boolean => !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => CODE_FIELDS.has(k) || hasCodeField(v));
 
-// Only what n8n evaluates: an expression (a text starting with "=") and, whole, a code setting.
-const reachesEnvironment = (value: unknown, code = false): boolean =>
-  typeof value === "string" ? (code || value.startsWith("=")) && (ENVIRONMENT.test(value) || ESCAPED.test(value) || (code && CODE_ENVIRONMENT.test(value)))
-  : !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => reachesEnvironment(v, code || CODE_FIELDS.has(k)));
+// Code cannot be judged by reading it, so any code setting or command counts. Elsewhere only what n8n evaluates counts: an
+// expression (a text starting with "=").
+const reachesEnvironment = (value: unknown): boolean =>
+  typeof value === "string" ? value.startsWith("=") && (ENVIRONMENT.test(value) || ESCAPED.test(value))
+  : !!value && typeof value === "object" && Object.values(value).some(reachesEnvironment);
+const holdsCode = (node: Record<string, unknown>) => node.type === "n8n-nodes-base.executeCommand" || hasCodeField(node.parameters);
 
 // The literal values that mean "authentication is asked for". Anything else, an expression among them, is open.
 const WEBHOOK_AUTH = ["basicAuth", "headerAuth", "jwtAuth"];
@@ -137,11 +137,15 @@ function webEntry(node: Record<string, unknown>): { open: boolean } | null {
   const p = object(node.parameters);
   const type = String(node.type);
   const asks = (allowed: string[], value: unknown) => ({ open: !allowed.includes(value as string) });
+  // "Send and wait for response", or an operation only known while the flow runs, waits for a call from outside.
+  if (p.operation === "sendAndWait" || (typeof p.operation === "string" && p.operation.startsWith("="))) return { open: true };
+  // Forms count as asking for authentication only from a version after the first.
+  const form = (value: unknown) => (typeof node.typeVersion === "number" && node.typeVersion > 1 ? asks(FORM_AUTH, value) : { open: true });
   if (type === "n8n-nodes-base.webhook") return asks(WEBHOOK_AUTH, p.authentication);
-  if (type === "n8n-nodes-base.formTrigger") return asks(FORM_AUTH, p.authentication);
+  if (type === "n8n-nodes-base.formTrigger") return form(p.authentication);
   if (type === "n8n-nodes-base.wait") {
     if (p.resume === undefined || p.resume === "timeInterval" || p.resume === "specificTime") return null;
-    return asks(p.resume === "webhook" ? WEBHOOK_AUTH : p.resume === "form" ? FORM_AUTH : [], p.incomingAuthentication);
+    return p.resume === "form" ? form(p.incomingAuthentication) : asks(p.resume === "webhook" ? WEBHOOK_AUTH : [], p.incomingAuthentication);
   }
   if (type === "@n8n/n8n-nodes-langchain.chatTrigger") return p.public === undefined || p.public === false ? null : asks(FORM_AUTH, p.authentication);
   if (type === "@n8n/n8n-nodes-langchain.mcpTrigger") return asks(MCP_AUTH, p.authentication);
@@ -162,8 +166,8 @@ export function flowSummary(flow: unknown, file: string): FlowSummary {
     nodeTypes,
     hosts: [...new Set(nodes.flatMap((n) => n.hosts))].sort(),
     dynamicHosts: nodes.some((n) => n.dynamic),
-    runsCode: p.nodes.some((n) => !NO_CODE.has(String(n.type)) || hasCodeField(n.parameters)),
-    readsEnvironment: p.nodes.some((n) => reachesEnvironment(n.parameters)),
+    runsCode: p.nodes.some((n) => !NO_CODE.has(String(n.type)) || holdsCode(n)),
+    readsEnvironment: p.nodes.some((n) => holdsCode(n) || reachesEnvironment(n.parameters)),
     startsFromOutside: web.length > 0,
     openWebhook: web.some((w) => w.open),
   };

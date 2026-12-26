@@ -82,12 +82,24 @@ describe("what is shown fails closed", () => {
     for (const type of ["n8n-nodes-base.merge", "n8n-nodes-base.itemLists"]) expect(of(type)).toBe(true);
     expect(of("n8n-nodes-base.set", { code: "x" })).toBe(true);
   });
-  it("counts unicode escapes and the code names of the environment, as reaching it", () => {
-    const of = (parameters: Record<string, unknown>) => flowSummary({ nodes: [node("A", "n8n-nodes-base.code", parameters)], connections: {} }, "a.json").readsEnvironment;
+  it("counts unicode escapes, and every code setting or command, as reaching the environment", () => {
+    const of = (parameters: Record<string, unknown>, type = "n8n-nodes-base.set") => flowSummary({ nodes: [node("A", type, parameters)], connections: {} }, "a.json").readsEnvironment;
     for (const value of ["={{ $\\u0065nv.KEY }}", "={{ $e\\u{6e}v.KEY }}"]) expect(of({ body: value })).toBe(true);
-    for (const jsCode of ["return $\\u0065nv", "return process.env.KEY", "x = _env['KEY']", "print(_secrets)", "import os\nos.environ"]) expect(of({ jsCode })).toBe(true);
-    expect(of({ jsCode: "return my_environment" })).toBe(false);
+    for (const jsCode of ["return 1", ""]) expect(of({ jsCode }, "n8n-nodes-base.code")).toBe(true);
+    expect(of({ pythonCode: "return []" }, "n8n-nodes-base.code")).toBe(true);
+    expect(of({}, "n8n-nodes-base.executeCommand")).toBe(true);
     expect(of({ body: "process.env and _env, as plain text" })).toBe(false);
+  });
+  it("counts send and wait, and forms without a later version, as open to the outside", () => {
+    const of = (type: string, parameters: Record<string, unknown>, typeVersion: unknown = 2) => flowSummary({ nodes: [{ ...node("A", type, parameters), typeVersion }], connections: {} }, "a.json");
+    const open = { startsFromOutside: true, openWebhook: true };
+    for (const operation of ["sendAndWait", "={{ 'sendAndWait' }}"]) expect(of("n8n-nodes-base.slack", { operation })).toMatchObject(open);
+    expect(of("n8n-nodes-base.slack", { operation: "post" }).startsFromOutside).toBe(false);
+    for (const version of [1, "2", null]) {
+      expect(of("n8n-nodes-base.formTrigger", { authentication: "basicAuth" }, version)).toMatchObject(open);
+      expect(of("n8n-nodes-base.wait", { resume: "form", incomingAuthentication: "basicAuth" }, version)).toMatchObject(open);
+    }
+    expect(of("n8n-nodes-base.formTrigger", { authentication: "basicAuth" }, 2.2)).toMatchObject({ startsFromOutside: true, openWebhook: false });
   });
   it("takes only known authentication literals, and every unknown entry, as reachable and open", () => {
     const of = (type: string, parameters: Record<string, unknown> = {}) => flowSummary({ nodes: [node("A", type, parameters)], connections: {} }, "a.json");
@@ -95,7 +107,6 @@ describe("what is shown fails closed", () => {
     const closed = { startsFromOutside: true, openWebhook: false };
     expect(of("n8n-nodes-base.webhook", { authentication: "={{ 'none' }}" })).toMatchObject(open);
     expect(of("n8n-nodes-base.webhook", { authentication: "madeUp" })).toMatchObject(open);
-    expect(of("n8n-nodes-base.formTrigger", { authentication: "n8nUserAuth" })).toMatchObject(closed);
     expect(of("n8n-nodes-base.wait", { resume: "={{ 'webhook' }}", incomingAuthentication: "basicAuth" })).toMatchObject(open);
     expect(of("@n8n/n8n-nodes-langchain.chatTrigger", { public: "={{ true }}" })).toMatchObject(open);
     expect(of("@n8n/n8n-nodes-langchain.mcpTrigger")).toMatchObject(open);
@@ -112,13 +123,12 @@ describe("what is shown fails closed", () => {
   });
   it("says when a flow can be started from outside, and when without authentication", () => {
     const of = (type: string, parameters: Record<string, unknown> = {}) => flowSummary({ nodes: [node("A", type, parameters)], connections: {} }, "a.json");
-    for (const type of ["n8n-nodes-base.webhook", "n8n-nodes-base.formTrigger"]) {
+    for (const type of ["n8n-nodes-base.webhook"]) {
       expect(of(type)).toMatchObject({ startsFromOutside: true, openWebhook: true });
       expect(of(type, { authentication: "basicAuth" })).toMatchObject({ startsFromOutside: true, openWebhook: false });
     }
     expect(of("n8n-nodes-base.wait", { resume: "webhook" })).toMatchObject({ startsFromOutside: true, openWebhook: true });
-    expect(of("n8n-nodes-base.wait", { resume: "form", incomingAuthentication: "basicAuth" })).toMatchObject({ startsFromOutside: true, openWebhook: false });
-    expect(of("n8n-nodes-base.wait", { amount: 1 }).startsFromOutside).toBe(false);
+        expect(of("n8n-nodes-base.wait", { amount: 1 }).startsFromOutside).toBe(false);
     expect(of("n8n-nodes-base.scheduleTrigger").startsFromOutside).toBe(false);
   });
 });
