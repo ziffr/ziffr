@@ -20,6 +20,7 @@ const FROM_THE_CLOCK = [
   /\btoday\s*(?:[:=]|\?\?)\s*new Date\(\)(?!\.)/g,
   // The clock's calendar day, written out.
   new RegExp(String.raw`format\(\s*${NOW}\s*,\s*["']yyyy-MM-dd["']\s*\)`, "g"),
+  new RegExp(String.raw`\bisoDay\(\s*${NOW}\s*\)`, "g"),
   new RegExp(String.raw`${NOW}\.toISOString\(\)\.(?:slice\(0,\s*10\)|substring\(0,\s*10\)|split\(["']T["']\)\[0\])`, "g"),
 ];
 
@@ -105,6 +106,7 @@ describe("today is the Workspace's day, not the server's (#1518)", () => {
       "workingPeriod(now, period)",
       "readAnswer(text, { today: new Date() })",
       'format(new Date(), "yyyy-MM-dd")',
+      "isoDay(new Date())",
       "new Date().toISOString().slice(0, 10)",
       "now.toISOString().substring(0, 10)",
       'new Date(Date.now() - 86_400_000).toISOString().split("T")[0]',

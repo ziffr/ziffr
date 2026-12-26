@@ -5,7 +5,7 @@ import { tokenFacts } from "./access";
 import { firstName } from "./metric-list-words";
 import { effectiveLimit } from "./limits";
 import { openWorkflowRows, workflowConfigRows } from "./workflow-rows";
-import { addDays, differenceInCalendarDays, format, isValid, isWeekend, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, isValid, isWeekend, parseISO } from "date-fns";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { getGroups, threadReader, visibleMetricIds, peopleFor } from "./access";
 import { db } from "./db";
@@ -24,6 +24,7 @@ import { isArchived } from "./metric-row";
 import { checklistAbout } from "./checklist-about";
 import { weekStartOf, type WeekStart } from "./schedule-calendar";
 import type { Metric, Period, WorkflowConfig } from "./types";
+import { isoDay } from "./iso-day";
 
 /** What kind of duty an entry is. */
 export type ScheduleKind = "value_due" | "approval" | "task" | "question";
@@ -75,9 +76,8 @@ export const MAX_SCHEDULE_AHEAD = 366;
 export const OVERDUE_DAYS_BACK = 90;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
-const plusDays = (day: string, n: number) => iso(addDays(parseISO(day), n));
-const isDay = (v: unknown): v is string => typeof v === "string" && DAY.test(v) && isValid(parseISO(v)) && iso(parseISO(v)) === v;
+const plusDays = (day: string, n: number) => isoDay(addDays(parseISO(day), n));
+const isDay = (v: unknown): v is string => typeof v === "string" && DAY.test(v) && isValid(parseISO(v)) && isoDay(parseISO(v)) === v;
 const KIND_ORDER: Record<ScheduleKind, number> = { value_due: 0, approval: 1, task: 2, question: 3 };
 
 /** A Member or Guest asking for someone else's Schedule: a Forbidden with the reason, which the API answers with 403

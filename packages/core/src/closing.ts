@@ -1,13 +1,14 @@
 // When a period of a dashboard is closed (GLOSSARY: Closing Snapshot, Interim Snapshot, Lock; spec 0139): everything on the
 // dashboard is Locked, or the dashboard's closing day has passed (the days it waits after a period ends, 5 unless its
 // owner set another, whether or not it takes Snapshots by itself). From then on a Snapshot taken by hand is the Closing one.
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
 import type { YearStart } from "./periods";
 import { metricPeriodsIn, type SnapshotPeriod } from "./snapshot-periods";
 import type { Period } from "./types";
 import { allRows } from "./workspace-data";
+import { isoDay } from "./iso-day";
 
 /** The days a dashboard waits after a period ends when its owner set none. */
 export const DEFAULT_WAIT_DAYS = 5;
@@ -30,7 +31,7 @@ export async function allLocked(ws: string, metrics: { id: number; period: Perio
 export async function closesOn(ws: string, dashboardId: number, metricIds: number[], periods: readonly SnapshotPeriod[], today: string): Promise<Set<string>> {
   const { data: d } = await db().from("dashboards").select("snapshot_wait_days").eq("id", dashboardId).eq("workspace_id", ws).maybeSingle();
   const wait = Number(d?.snapshot_wait_days ?? DEFAULT_WAIT_DAYS);
-  const passed = (p: SnapshotPeriod) => today >= format(addDays(parseISO(p.end), wait), "yyyy-MM-dd");
+  const passed = (p: SnapshotPeriod) => today >= isoDay(addDays(parseISO(p.end), wait));
   const out = new Set(periods.filter(passed).map((p) => `${p.kind}:${p.start}`));
   const early = periods.filter((p) => p.end < today && !passed(p));
   if (!early.length || !metricIds.length) return out;

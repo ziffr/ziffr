@@ -5,7 +5,7 @@
 // someone is Away the item is on their Stand-in's Home. What leaves here is only what Home draws: words, a day, a path
 // that needs a sign-in. No Metric or Workflow id (a row has no key; the page numbers its rows), no Token or code, and no other person's data besides the name of someone the person
 // stands in for, which the Schedule shows too.
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { actionsAskedByMe } from "./actions-overview";
 import { approvalQuestionForWeb } from "./approval-question";
@@ -13,6 +13,7 @@ import { groupHeldRows, type HeldGroup } from "./held-approvals";
 import { schedule, type Schedule, type ScheduleEntry } from "./schedule";
 import { calendarSpan } from "./schedule-calendar";
 import { localTime, workspaceClock } from "./workspace-clock";
+import { isoDay } from "./iso-day";
 
 /** How many days ahead Home looks, today included: the Schedule's To do list shows the same. */
 export const WAITING_DAYS_AHEAD = 14;
@@ -93,7 +94,7 @@ export async function waitingForYou(actor: Actor, now = new Date(), sharedSchedu
   // Today is the Workspace's, as the core counts it.
   const { timeZone, weekStart } = await workspaceClock(actor);
   const today = localTime(now, timeZone).day;
-  const last = format(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1), "yyyy-MM-dd");
+  const last = isoDay(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1));
   // `sharedSchedule`, when given, reads this actor's `scheduleAroundToday` (the same window), kept for the request; it is called with the function's own actor, so it cannot be another person's.
   const [s, asked] = await Promise.all([sharedSchedule ? sharedSchedule(actor) : schedule(actor, calendarSpan(today, weekStart), now), actionsAskedByMe(actor)]);
   // Values not due yet (a daily Metric's coming days) are not waiting: only values due today or overdue are. Approvals,

@@ -9,7 +9,7 @@
 // credential, is looked up here and never leaves; the form link's intake still checks the period and the In-period Aggregation
 // on every send. The Approval's words go only to its assignee, only while it is open, and hold what the Approval page shows
 // them: the Metric, the period, the value, who submitted it and why it waits.
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { yearStartOf } from "./fiscal-year";
 import { submitFormLink } from "./form-submit";
@@ -27,6 +27,7 @@ import { WAITING_DAYS_AHEAD } from "./waiting-for-you";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { numberStyleOf } from "./workspace-settings";
+import { isoDay } from "./iso-day";
 
 /** The most numbers one row asks for in one go. */
 const GIVE_ALL_MOST = 50;
@@ -47,7 +48,7 @@ async function dueValues(actor: Actor) {
   const { timeZone, weekStart } = await workspaceClock(actor);
   const now = new Date();
   const today = localTime(now, timeZone).day;
-  const last = format(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1), "yyyy-MM-dd");
+  const last = isoDay(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1));
   const s = await schedule(actor, calendarSpan(today, weekStart), now);
   const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries), ...s.undated];
   const due = new Map<string, NonNullable<(typeof entries)[number]["metric"]> & { label: string; forToken: string | null }>();
