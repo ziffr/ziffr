@@ -9,6 +9,8 @@ import { assertFeature, FeatureUnavailable } from "@ziffr/core/feature-access";
 import { NO_HIERARCHIES, registerHierarchyKit, type HierarchyKit, type PackHierarchy, type PackHierarchyNumber } from "@ziffr/core/hierarchy-kit-hook";
 import { otherNameKey } from "@ziffr/core/other-names";
 import { openRows } from "@ziffr/core/sealed-columns";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { createHierarchy, getHierarchy, listHierarchies, mayUseHierarchies, previewHierarchy } from "./hierarchies";
 import { attachNumber } from "./numbers";
 import { placesIn } from "./tree";
@@ -24,10 +26,11 @@ async function has(actor: Actor, feature: "hierarchies" | "goals_ratings"): Prom
   }
 }
 
-/** The newest structure of a Hierarchy, as names with the name above each. */
+/** The structure a Hierarchy has this month, as names with the name above each. Planned changes of later months stay
+ * out: a kit must not tell of a reorganisation nobody has announced. */
 async function treeOf(actor: Actor, id: string): Promise<{ name: string; items: PackHierarchy["items"] }> {
   const h = await getHierarchy(actor, id);
-  const month = [`${new Date().toISOString().slice(0, 7)}-01`, ...h.places.map((p) => p.from)].sort().at(-1)!;
+  const month = `${(await workspaceToday(actor.workspaceId)).slice(0, 7)}-01`;
   const names = new Map(h.items.map((i) => [i.id, i.name]));
   const items = placesIn(h.places, month).map((p) => ({ name: names.get(p.itemId)!, ...(p.parentId ? { parent: names.get(p.parentId)! } : {}) }));
   return { name: h.name, items };
@@ -49,6 +52,8 @@ const csvCell = (s: string) => `"${s.replaceAll('"', '""')}"`;
 /** The hook's functions. */
 export const hierarchyKitFunctions: HierarchyKit = {
   async list(actor) {
+    // The demo has no Hierarchies to take: listHierarchies refuses there, and the export dialog must still open.
+    if (actor.workspaceId === DEMO_WORKSPACE_ID) return [];
     return mayUseHierarchies(actor) && (await has(actor, "hierarchies")) ? listHierarchies(actor) : [];
   },
   async read(actor, ids) {
@@ -62,6 +67,10 @@ export const hierarchyKitFunctions: HierarchyKit = {
         continue;
       }
       const tree = await treeOf(actor, id);
+      if (!tree.items.length) {
+        leftOut.push({ name: tree.name, why: "Its structure starts in a later month." });
+        continue;
+      }
       hierarchies.push({ key: `hierarchy-${n + 1}`, name: tree.name, items: tree.items, numbers: await numbersOf(actor, id) });
     }
     return { hierarchies, leftOut };

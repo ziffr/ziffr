@@ -130,17 +130,18 @@ function dropPartTotals(metrics: Pack["contents"]["metrics"] & object, held: rea
 
 /** A Total as a kit writes it, or why it is left out. It goes in as the list of the Metrics it counts now, and only
  * whole, so a kit never holds a smaller sum; which ones are missing is never said: the person may not see them. */
-function totalEntry(m: Row, src: "metric" | "catalog", lists: Record<number, { part: number; last: string | null }[]>, slugOf: Map<number, string>, keyOfInput: Map<string, string>, overRepeat: (m: Row, of: string) => string | { key: string }): PackTotal | string {
+export function totalEntry(m: Row, src: "metric" | "catalog", lists: Record<number, { part: number; last: string | null }[]>, slugOf: Map<number, string>, keyOfInput: Map<string, string>, overRepeat: (m: Row, of: string) => string | { key: string }): PackTotal | string {
   const stored = m.total as { of?: string; parts?: string[]; targets?: unknown };
   const targets = stored.targets === "parts" ? "parts" : "own";
-  const own = src === "metric" ? (lists[Number(m.id)] ?? []).filter((p) => p.last === null).map((p) => slugOf.get(p.part) ?? "") : stored.parts;
+  const own = src === "metric" ? (lists[Number(m.id)] ?? []).filter((p) => p.last === null).map((p) => slugOf.get(p.part)) : stored.parts;
   if (!own) {
     // A Total a kit brought that nobody has set up yet: it goes on naming the entry of its Repeat.
     const part = stored.of === undefined ? NOT_WHOLE : overRepeat(m, stored.of);
     return typeof part === "string" ? part : { of: part.key, targets };
   }
-  if (!own.length || own.some((i) => !keyOfInput.has(i))) return NOT_WHOLE;
-  return { parts: own.map((i) => keyOfInput.get(i)!), targets };
+  // A part the person does not see has no slug: not whole, whatever the other entries are keyed by.
+  if (!own.length || own.some((i) => !i || !keyOfInput.has(i))) return NOT_WHOLE;
+  return { parts: own.map((i) => keyOfInput.get(i!)!), targets };
 }
 /** The Metrics this person sees, by id. */
 export async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
@@ -378,7 +379,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   // The Tags a Metric carries, as this person sees them (only Metrics they see are in the file, so only Tags they see through
   // one of those): never a Tag of a Metric that was not picked, and nothing of a Tag only hidden Metrics carry.
   const seenTags = chosen?.tags === false || !metricRows.length ? new Map<number, string[]>() : (await tagSight(actor)).namesByMetric;
-  const keyOfInput = new Map(entries.map((e) => [e.slugOrKey, e.key]));
+  const keyOfInput = new Map(entries.filter((e) => e.slugOrKey).map((e) => [e.slugOrKey, e.key]));
   // Metrics the Pack has already are named by their keys, as long as the person still sees them.
   const heldMetrics = held("metric").filter(([id]) => usable.has(id));
   for (const [id, key] of heldMetrics) keyOfInput.set(usable.get(id)!.slug, key);

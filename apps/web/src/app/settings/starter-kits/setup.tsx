@@ -133,7 +133,9 @@ function TargetsNext({ metrics }: { metrics: PackSetupResult["targetsToSet"] }) 
 function madeWith(e: PackSetupOptions["entries"][number], inputs: string[], options: PackSetupOptions): string {
   if (!e.total) return `, a Derived Metric computed from ${inputs.join(" and ")}, made too`;
   const of = options.entries.find((x) => x.key === e.inputs[0])?.repeat;
-  return `, a Total that adds up ${inputs[0]} of every ${options.repeats.find((r) => r.key === of)?.name ?? of}, made too`;
+  // A Total adds up either one repeated entry, over its Repeat, or entries named one by one.
+  if (of) return `, a Total that adds up ${inputs[0]} of every ${options.repeats.find((r) => r.key === of)?.name ?? of}, made too`;
+  return `, a Total that adds up ${inputs.length > 1 ? `${inputs.slice(0, -1).join(", ")} and ${inputs.at(-1)}` : inputs[0]}, made too`;
 }
 
 /** The Hierarchies the kit brings: ticked to be made, or why they are left out. */
@@ -308,7 +310,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           return (
             <label key={e.key} className="flex items-start gap-2">
               <NativeCheckbox checked={making.has(e.key)} disabled={needed} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5" />
-              <span>{e.name} <span className="text-xs text-muted-foreground">by {e.period}{e.unit ? `, in ${e.unit}` : ""}{e.repeat ? `, one for each ${options.repeats.find((r) => r.key === e.repeat)?.name ?? e.repeat}` : ""}{e.derived ? madeWith(e, e.inputs.map((i) => byKey.get(i)?.name ?? i), options) : ""}{needed ? ", made for a Derived Metric" : ""}</span>{e.tags.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[11px]">{t}</span>)}</span>}</span>
+              <span>{e.name} <span className="text-xs text-muted-foreground">by {e.period}{e.unit ? `, in ${e.unit}` : ""}{e.repeat ? `, one for each ${options.repeats.find((r) => r.key === e.repeat)?.name ?? e.repeat}` : ""}{e.derived ? madeWith(e, e.inputs.map((i) => byKey.get(i)?.name ?? i), options) : ""}{needed ? `, made for a ${options.entries.some((x) => x.total && making.has(x.key) && x.inputs.includes(e.key)) ? "Total" : "Derived Metric"}` : ""}</span>{e.tags.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[11px]">{t}</span>)}</span>}</span>
             </label>
           );
         })}

@@ -8,8 +8,9 @@ import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-d
 import { exportOptions, exportPack } from "@ziffr/core/pack-export";
 import { setUpFromPack } from "@ziffr/core/pack-setup";
 import { installPackFile } from "@ziffr/core/packs";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { workspace } from "@ziffr/core/test/db-fixtures";
-import { createHierarchy, listHierarchies, previewHierarchy } from "./hierarchies";
+import { addItem, createHierarchy, getHierarchy, listHierarchies, moveItem, previewHierarchy } from "./hierarchies";
 import { registerStarterKitHierarchies } from "./kit";
 import { attachNumber, giveItemAccess } from "./numbers";
 
@@ -62,6 +63,34 @@ describe("a Hierarchy in a Starter Kit", () => {
     expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual(["Sales"]);
     expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual([]);
     expect((await listHierarchies(b.actor)).map((h) => h.name)).toEqual(["Sales"]);
+  });
+
+  it("keeps planned changes of later months out", async () => {
+    const a = await withTree();
+    const now = () => getHierarchy(a.actor, a.id);
+    const root = (await now()).items.find((i) => i.name === "Group")!.id;
+    await addItem(a.actor, { hierarchyId: a.id, version: (await now()).version, from: "2099-01", name: "Later", parentId: root });
+    const dach = (await now()).items.find((i) => i.name === "DACH")!.id;
+    const later = (await now()).items.find((i) => i.name === "Later")!.id;
+    await moveItem(a.actor, { hierarchyId: a.id, version: (await now()).version, from: "2099-02", itemId: dach, parentId: later });
+    const { text } = await exportPack(a.actor, MANIFEST, { hierarchies: [a.id] });
+    expect(JSON.parse(text).hierarchies[0].items).toEqual([{ name: "Group" }, { name: "DACH", parent: "Group" }]);
+  });
+
+  it("is left out, and said, while its structure has not started", async () => {
+    const a = await ws("kit-tree-ahead");
+    const tree = { name: "Sales", from: "2099-01", file: "Item,Parent,Owner email\nGroup,,\n" };
+    const id = (await createHierarchy(a.actor, { ...tree, previewKey: (await previewHierarchy(a.actor, tree)).previewKey })).id;
+    await a.w.metric(a.person, { name: "Orders", aggregation: "sum" });
+    const metric = (await exportOptions(a.actor)).metrics.find((m) => m.name === "Orders")!.id;
+    const { text, leftOut } = await exportPack(a.actor, MANIFEST, { metrics: [metric], hierarchies: [id] });
+    expect(JSON.parse(text).hierarchies ?? []).toEqual([]);
+    expect(JSON.stringify(leftOut)).toContain("Its structure starts in a later month.");
+  });
+
+  it("offers none in the demo, and the export options still open", async () => {
+    const a = await ws("kit-tree-demo");
+    expect((await exportOptions({ ...a.actor, workspaceId: DEMO_WORKSPACE_ID })).hierarchies).toEqual([]);
   });
 
   it("goes into a draft and out of it again", async () => {

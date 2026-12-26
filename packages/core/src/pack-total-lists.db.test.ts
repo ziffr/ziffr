@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { allSeriesFor } from "./access";
 import { db } from "./db";
-import { exportPack, type ExportManifest } from "./pack-export";
+import { exportPack, totalEntry, type ExportManifest } from "./pack-export";
 import { installPackFile } from "./packs";
 import { setUpFromPack } from "./pack-setup";
 import { updatePackFile } from "./pack-updates";
@@ -60,6 +60,12 @@ describe("a Total in a Starter Kit", () => {
     const { text, leftOut } = await exportPack(s.actor, MANIFEST, { metrics: [s.north.id, s.total] });
     expect(leftOut).toEqual([{ name: "Both", why: "It adds up Metrics that are not all in the Starter Kit: add them too." }]);
     expect(text).not.toMatch(/South|"total"/);
+  });
+
+  it("is not whole when a part is one the person does not see, whatever else is keyed empty", () => {
+    const lists = { 1: [{ part: 2, last: null }, { part: 3, last: null }] };
+    const kept = totalEntry({ id: 1, total: {} }, "metric", lists, new Map([[2, "north"]]), new Map([["north", "north"], ["", "other"]]), () => "");
+    expect(typeof kept).toBe("string");
   });
 
   it("refuses a list naming an entry the kit does not hold", async () => {
