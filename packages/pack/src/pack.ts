@@ -29,6 +29,7 @@ import { checkPackTags, PACK_TAGS_SCHEMA, TAGS_SINCE } from "./pack-tag.js";
 import { checkMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, type PackSize } from "./made-for.js";
 import { checkPositions, POSITION_FIELDS, WRAPPER_FIELDS, type PackPosition, type PackRepeat } from "./pack-positions.js";
 import { checkTotals, TOTAL_FIELD, TOTAL_FIELD_7, type PackTotal } from "./pack-totals.js";
+import { checkHierarchies, HIERARCHIES_FIELD, type PackHierarchy } from "./pack-hierarchies.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
 import { checkNext, nextField, NEXT_SINCE } from "./pack-next.js";
 import type { PackAsk, PackSetUpWords } from "./set-up.js";
@@ -117,6 +118,8 @@ export type Pack = {
   positions?: PackPosition[];
   /** /2: the parts Set up makes once for each line of a list (GLOSSARY: Repeat). */
   repeats?: PackRepeat[];
+  /** Hierarchies to set up, from ziffr.pack/7 on (spec 0131). */
+  hierarchies?: PackHierarchy[];
   /** /2: the Packs whose items this one carries. */
   basedOn?: PackSource[];
   /** /2: what the creator tells people about it (GLOSSARY: Pack Guide). */
@@ -333,10 +336,11 @@ function packSchema7(base: Schema): Schema {
     ...base,
     $id: "https://ziffr.net/schemas/ziffr.pack-7.json",
     title: "Ziffr Pack (ziffr.pack/7)",
-    description: `A Pack as ziffr.pack/6, whose Totals may list the entries they add up. It states “ziffr”, at least “>=${TOTAL_LISTS_SINCE}”.`,
+    description: `A Pack as ziffr.pack/6, whose Totals may list the entries they add up and which may hold Hierarchies. It states “ziffr”, at least “>=${TOTAL_LISTS_SINCE}”.`,
     properties: {
       ...base.properties,
       format: { const: PACK_FORMAT_7, description: "The format and its version." },
+      hierarchies: HIERARCHIES_FIELD,
       contents: { ...contents, properties: { ...contents.properties, metrics: { ...metrics, items: { ...entry, properties: { ...entry.properties, total: TOTAL_FIELD_7 } } } } },
     },
   };
@@ -386,7 +390,7 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
     needsOwner: (pack.contents.themes?.length ?? 0) > 0,
     // Only the texts people and assistants read: names, descriptions and words, the guide's as a person reads them. Keys,
     // formats and enums cannot hold a sentence, and `listing` holds only addresses.
-    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, guide: pack.guide && guideAsRead(pack.guide), contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
+    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, hierarchies: pack.hierarchies, guide: pack.guide && guideAsRead(pack.guide), contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
   };
 }
 
@@ -417,7 +421,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   }
   const kinds = (Object.keys(KINDS) as PackKind[]).filter((k) => p.contents[k]);
   const total = kinds.reduce((n, k) => n + p.contents[k]!.length, 0);
-  if (total === 0) at("contents", "holds nothing: a Starter Kit adds at least one thing.");
+  if (total === 0 && !p.hierarchies?.length) at("contents", "holds nothing: a Starter Kit adds at least one thing.");
   if (total > PACK_LIMITS.items) at("contents", `holds ${total} items; at most ${PACK_LIMITS.items} are allowed.`);
   const seen = new Map<string, string>();
   // The items whose documents passed their own format's checks: only those are read for what they name, since a
@@ -453,6 +457,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.format === PACK_FORMAT) return;
   checkPositions(p, isSound, at);
   checkTotals(p, at);
+  checkHierarchies(p, at);
   checkComesFrom(p, at);
   credit(p, at);
   if (p.guide) checkGuide(p.guide, at);

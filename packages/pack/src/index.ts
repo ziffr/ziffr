@@ -5,6 +5,7 @@ export { checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } 
 export { fedEntryKeys, fillNext, NEXT_SINCE, PACK_NEXT_LIMITS, PACK_NEXT_PLACEHOLDERS, packDeclaresFeed, type PackNextPlaceholder } from "./pack-next.js";
 export { PACK_POSITION_LIMITS, type PackPosition, type PackRepeat } from "./pack-positions.js";
 export type { PackTotal } from "./pack-totals.js";
+export { PACK_HIERARCHY_LIMITS, type PackHierarchy, type PackHierarchyNumber } from "./pack-hierarchies.js";
 export { totalParts } from "./pack-totals.js";
 export { PACK_ASK_EVERY, PACK_SET_UP_LIMITS, type PackAsk, type PackAskEvery, type PackNextStep, type PackSetUpWords } from "./set-up.js";
 export { COMES_FROM_BY, COMES_FROM_LIMITS, comesFromGroups, comesFromWords, FEED_TEMPLATE_LABELS, includedAndNeeded, keptOverview, packOverview, readOverview, targetKeys, targetsRead, WORKFLOW_DOES, type ComesFromGroup, type KeptOverview, type PackComesFrom, type PackNumber, type PackOverview, type PackWorkflowSummary } from "./comes-from.js";
