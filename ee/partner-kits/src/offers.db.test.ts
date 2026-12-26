@@ -1,5 +1,6 @@
 // Kit Connections and Kit Offers against the real database: who may offer, who accepts, and what each side sees.
 import { afterEach, describe, expect, it } from "vitest";
+import { auditLog } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
 import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
 import { installPackReport, listInstalledPacks } from "@ziffr/core/packs";
@@ -83,11 +84,35 @@ describe("Kit Offers", () => {
     await expect(acceptKitOffer(client, foreign.id, yes)).rejects.toThrow(/not from this partner/);
     const [own] = (await listInstalledPacks(client)).filter((x) => x.packId === "partner/agency-kpis");
     await updatePack(client, own.id, kit("1.3.0"), { source: "upload", signed: false }, yes);
+    await expect(updatePack(client, own.id, kit("1.3.5"), { source: "upload", signed: false }, yes, id)).rejects.toThrow(/no longer installed from this partner/);
     const late = await offerKit(partner, id, kit("1.4.0"));
     await expect(acceptKitOffer(client, late.id, yes)).rejects.toThrow(/not from this partner/);
 
-    await expect(endKitConnection(member, id)).rejects.toThrow();
+    // A partner that lost its features is added by nobody and its offers are neither shown nor accepted; the client may
+    // still decline, and the partner still withdraw and end.
+    const organisation = await organisationIdOf(p.id);
+    const features = (list: typeof overrides) => setCloudFeatureOrganisation({ cloud: true } as never, organisation, { size: null, overrides: list });
+    await features([overrides[0]]);
+    await expect(previewKitOffer(client, late.id)).rejects.toThrow(/not waiting/);
+    await expect(acceptKitOffer(client, late.id, yes)).rejects.toThrow(/not waiting/);
+    await declineKitOffer(client, late.id);
+    await features(overrides);
+    const last = await offerKit(partner, id, kit("1.5.0"));
+    await features([overrides[1]]);
+    await withdrawKitOffer(partner, last.id);
     await endKitConnection(client, id);
+    await expect(addKitConnection(client, code)).rejects.toThrow(/No partner/);
+    await features(overrides);
+    const again = await addKitConnection(client, code);
+    await features([]);
+
+    await expect(endKitConnection(member, again.id)).rejects.toThrow();
+    await endKitConnection(partner, again.id);
+    const log = (await auditLog(client)).events;
+    const ended = log.find((e) => e.kind === "kit_connection.ended_by_partner");
+    expect([ended?.objectName, ended?.actorId]).toEqual(["Agency", null]);
+    for (const kind of ["kit_offer.accepted", "kit_offer.declined"]) expect(log.find((e) => e.kind === kind)?.details.partner).toBe("Agency");
+    await features(overrides);
     expect(await listKitClients(partner)).toEqual([]);
     await expect(offerKit(partner, id, kit("1.3.0"))).rejects.toThrow();
     expect((await listInstalledPacks(client)).length).toBe(2);

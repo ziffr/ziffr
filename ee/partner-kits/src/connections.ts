@@ -3,9 +3,9 @@
 // nothing else. The partner side needs the partner features; the client side only an Owner or Admin, and ending needs no plan.
 import { randomInt } from "node:crypto";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
-import { audit } from "@ziffr/core/audit-log";
+import { audit, recordAudit } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
-import { assertPartnerFeatures } from "@ziffr/core/feature-access";
+import { assertPartnerFeatures, FeatureUnavailable } from "@ziffr/core/feature-access";
 import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { assertManages } from "@ziffr/core/packs";
 
@@ -38,6 +38,16 @@ export async function dropKitCode(actor: Actor): Promise<void> {
   if (error) throw new Error("The Kit Code could not be removed.");
 }
 
+/** Refuses with `otherwise` unless the partner's Workspace still has the partner features, so a client learns nothing about
+ * its plan. Reads Feature Access only, nothing the partner holds. */
+export async function assertStillPartner(actor: Actor, partnerWorkspaceId: string, otherwise: Error): Promise<void> {
+  try {
+    await assertPartnerFeatures({ ...actor, workspaceId: partnerWorkspaceId });
+  } catch (e) {
+    throw e instanceof FeatureUnavailable ? otherwise : e;
+  }
+}
+
 /** A client's Owner or Admin adds a partner by its Kit Code, which lets that partner offer Starter Kits here. */
 export async function addKitConnection(actor: Actor, code: unknown): Promise<{ id: string; partner: string }> {
   assertManages(actor);
@@ -49,6 +59,7 @@ export async function addKitConnection(actor: Actor, code: unknown): Promise<{ i
   if (found.error) throw new Error("The partner could not be added.");
   if (!found.data || found.data.workspace_id === actor.workspaceId) throw unknown;
   const partnerId = found.data.workspace_id as string;
+  await assertStillPartner(actor, partnerId, unknown);
   const [mine, theirs] = await Promise.all([
     db().from("kit_connections").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
     db().from("kit_connections").select("id", { count: "exact", head: true }).eq("partner_workspace_id", partnerId),
@@ -84,6 +95,8 @@ export async function endKitConnection(actor: Actor, connectionId: unknown): Pro
   if (gone.error) throw new Error("The connection could not be ended.");
   const other = (isClient ? data.partner : data.client) as unknown as { name: string };
   await audit(actor, { kind: "kit_connection.ended", object: { type: "workspace", id: (isClient ? data.partner_workspace_id : data.workspace_id) as string, name: other.name } });
+  // The client's log says so too, naming the partner's Workspace and nobody in it.
+  if (!isClient) await recordAudit(data.workspace_id as string, null, { kind: "kit_connection.ended_by_partner", object: { type: "workspace", id: data.partner_workspace_id as string, name: (data.partner as unknown as { name: string }).name } });
 }
 
 /** An id from a browser, or Forbidden. */

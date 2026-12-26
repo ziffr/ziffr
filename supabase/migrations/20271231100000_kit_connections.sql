@@ -49,6 +49,40 @@ end $$;
 create trigger pack_install_leaves_kit_connection before update of version on pack_installs
   for each row execute function pack_install_leaves_kit_connection();
 
+-- Installing and updating from an offer: the ordinary step and the new mark in one transaction, under the same lock as any
+-- other install, so no upload can slip between the check of the mark and setting it (ZF4K1: not this connection's to do).
+create function install_pack_from_kit(
+  p_connection uuid, p_workspace uuid, p_by text, p_install jsonb, p_catalog jsonb, p_templates jsonb, p_designs jsonb, p_themes jsonb, p_looks jsonb
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  made jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtext('ziffr-pack-install:' || p_workspace::text));
+  perform 1 from kit_connections where id = p_connection and workspace_id = p_workspace for share;
+  if not found then raise exception 'The Kit Connection has ended.' using errcode = 'ZF4K1'; end if;
+  made := install_pack_with_looks(p_workspace, p_by, p_install, p_catalog, p_templates, p_designs, p_themes, p_looks);
+  update pack_installs set kit_connection_id = p_connection where id = (made->>'id')::bigint and workspace_id = p_workspace;
+  return made;
+end $$;
+
+create function update_pack_from_kit(p_connection uuid, p_workspace uuid, p_install bigint, p_by text, p_install_row jsonb, p_ops jsonb)
+  returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  done jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtext('ziffr-pack-install:' || p_workspace::text));
+  perform 1 from pack_installs where id = p_install and workspace_id = p_workspace and kit_connection_id = p_connection for update;
+  if not found then raise exception 'Not installed from this Kit Connection.' using errcode = 'ZF4K1'; end if;
+  done := update_pack_with_looks(p_workspace, p_install, p_by, p_install_row, p_ops);
+  update pack_installs set kit_connection_id = p_connection where id = p_install and workspace_id = p_workspace;
+  return done;
+end $$;
+
+revoke all on function install_pack_from_kit(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
+revoke all on function update_pack_from_kit(uuid, uuid, bigint, text, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function install_pack_from_kit(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb) to service_role;
+grant execute on function update_pack_from_kit(uuid, uuid, bigint, text, jsonb, jsonb) to service_role;
+
 do $$
 declare t text;
 begin
