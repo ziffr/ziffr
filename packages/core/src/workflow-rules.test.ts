@@ -103,6 +103,9 @@ describe("a Workflow step in words", () => {
     const send = { type: "send_snapshot" as const, id: "snap-one-aaaa", dashboardId: 7, people: ["ben", "gone"], groups: [2, 9] };
     expect(stepLabel(send, people, [{ id: 2, name: "Board" }], [{ id: 7, name: "Board KPIs" }])).toBe("When everything is in, send the period's Closing Snapshot of Board KPIs to Ben, someone, Board, a Group");
     expect(stepLabel({ ...send, people: ["ben"], groups: [], when: { weekday: 1, time: "08:00" }, sendAnyway: 5 }, people)).toBe("On Monday at 08:00, once everything is in, send the period's Closing Snapshot of a dashboard to Ben; with something missing, on working day 5 after the period");
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    days.forEach((day, i) => expect(stepLabel({ ...send, when: { weekday: i + 1, time: "08:00" } }, people)).toContain(`On ${day} at 08:00,`));
+    expect(stepLabel(send, people, [], [{ id: 1, name: "Other" }, { id: 7, name: "Board KPIs" }])).toContain("Snapshot of Board KPIs to");
     expect(Object.keys(STEP_TITLE)).toEqual(["remind", "escalate", "check", "approve", "tell", "publish", "checklist", "send_snapshot"]);
   });
   it("adds no working days for none", () => {

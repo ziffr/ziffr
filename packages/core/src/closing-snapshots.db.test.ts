@@ -162,3 +162,17 @@ describe("What was missing", () => {
     expect(costs.id).toBeGreaterThan(0);
   });
 });
+
+describe("a Rating answered Not applicable", () => {
+  it("is not listed as missing", async () => {
+    const { w, dash, sara, owner, ben, ann } = await setup();
+    const mood = await w.metric(sara, { name: "Mood", kind: "rating", scale: [{ label: "Low", value: 1 }, { label: "High", value: 2 }, { label: "Not applicable", value: null }] });
+    await db().from("metrics").update({ created_at: "2026-01-01T00:00:00Z" }).eq("id", mood.id).throwOnError();
+    for (const who of [ben, ann]) await w.share(mood.id, who.personId);
+    await placeWidget(owner, dash, { type: "metric", id: mood.id });
+    const names = async (id: number) => (await openSnapshot(owner, id)).missing!.lines.flatMap((l) => (l.kind === "value" ? [l.name] : []));
+    expect(await names(await takeSnapshot(owner, dash, october, early))).toContain("Mood");
+    await w.value(mood.id, "2026-10-01", -1);
+    expect(await names(await takeSnapshot(owner, dash, october, early))).toEqual(["Costs"]);
+  });
+});

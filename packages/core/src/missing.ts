@@ -14,6 +14,7 @@ import { daysBetween } from "./overdue-board-rules";
 import { periodEnd } from "./periods";
 import { askedOnMetrics } from "./schedule";
 import { openRows } from "./sealed-columns";
+import { isNotApplicable, isRating } from "./rating-reader";
 import { metricPeriodsIn, type SnapshotPeriod } from "./snapshot-periods";
 import { openWorkflowRows } from "./workflow-rows";
 import { addWorkingDays } from "./workflow-rules";
@@ -24,7 +25,7 @@ import type { CanvasData, Metric, WorkflowConfig } from "./types";
 export type ValueStands = "in" | "waits" | "out";
 
 /** A Metric as missing values are looked for. */
-type Asked = Pick<Metric, "id" | "period" | "formula" | "archived_at" | "created_at"> & { workflow_id?: number | null };
+type Asked = Pick<Metric, "id" | "period" | "kind" | "formula" | "archived_at" | "created_at"> & { workflow_id?: number | null };
 
 /** What is missing for these Metrics in a period: ids only, for no reader yet. Calculated and archived Metrics ask for
  * nothing. A Metric someone is asked for (it has a Workflow) misses every period without a value; any other only when
@@ -35,9 +36,10 @@ export async function gatherMissing(ws: string, what: { metrics: Metric[]; p: Sn
   const yearStart = await yearStartOf(ws);
   const metrics = what.metrics.filter((m) => !(m as Asked).formula && !(m as Asked).archived_at);
   const gaps = new Map<number, { out: string[]; waits: string[] }>();
+  const answered = await notApplicable(ws, metrics.filter(isRating), p);
   for (const m of metrics) {
     const starts = metricPeriodsIn(m.period, p, yearStart).filter((s) => periodEnd(s, m.period) >= String((m as Asked).created_at ?? "").slice(0, 10));
-    const by = { out: starts.filter((s) => what.stands(m, s) === "out"), waits: starts.filter((s) => what.stands(m, s) === "waits") };
+    const by = { out: starts.filter((s) => what.stands(m, s) === "out" && !answered.has(`${m.id}:${s}`)), waits: starts.filter((s) => what.stands(m, s) === "waits") };
     if (!(m as Asked).workflow_id && by.out.length < starts.length) by.out = [];
     if (by.out.length || by.waits.length) gaps.set(m.id, by);
   }
@@ -53,6 +55,15 @@ export async function gatherMissing(ws: string, what: { metrics: Metric[]; p: Sn
     return g.waits.length ? [...out, { m, starts: g.waits, by: [], late: 0, waits: true as const }] : out;
   });
   return { at: today, values: values.slice(0, MAX_MISSING), tasks: tasks.slice(0, MAX_MISSING), questions: questions.slice(0, MAX_MISSING) };
+}
+
+/** The periods of these Ratings answered "Not applicable", as `metric:start`. A Snapshot's numbers leave such an answer
+ * out (rating-reader.ts), yet the period is answered and its value is not missing (spec 0122). */
+async function notApplicable(ws: string, ratings: Metric[], p: SnapshotPeriod): Promise<Set<string>> {
+  if (!ratings.length) return new Set();
+  const rows = await allRows<{ id: number; metric_id: number; period_start: string; value: number | null }>((from, to) => db().from("observations").select("id, metric_id, period_start, value, value_sealed").eq("workspace_id", ws).in("metric_id", ratings.map((m) => m.id)).gte("period_start", p.start).lte("period_start", p.end).order("id").range(from, to));
+  const open = (await openRows("observations", ws, rows)) as unknown as typeof rows;
+  return new Set(open.filter((r) => isNotApplicable(Number(r.value))).map((r) => `${r.metric_id}:${r.period_start}`));
 }
 
 /** Who still owes a value of these Metrics, by period. */

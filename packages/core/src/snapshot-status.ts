@@ -4,6 +4,7 @@
 // sees the Metric, a Task only to who may read it, how many people it went to only to the Workflow's owner (as is that a draft
 // was written in or that the owner lost the dashboard), a dashboard and
 // a Snapshot only to who may open them. A Guest gets nothing. Reminding and sending are the owner's alone, as the step is.
+import { refuseInDemo } from "./demo";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
 import { MAX_WAIT_DAYS } from "./auto-snapshots";
@@ -155,6 +156,7 @@ const REFUSAL: Record<Exclude<SendOutcome, "sent">, string> = {
 /** Closes a period of a Workflow and sends its Snapshot now, whatever is missing (the Snapshot lists it). The Workflow's
  * owner only; it is sent once and cannot be undone. */
 export async function sendSnapshotNow(actor: Actor, workflowId: number, period: unknown, opts: { today?: string } = {}): Promise<void> {
+  refuseInDemo(actor);
   const wf = await ownFlow(actor, workflowId);
   const today = opts.today ?? (await workspaceToday(actor.workspaceId));
   await periodOf(actor.workspaceId, wf, period, today);
