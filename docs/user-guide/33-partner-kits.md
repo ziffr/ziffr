@@ -30,6 +30,8 @@ Press **Remove** beside the partner. What waits from it goes. What you installed
 With the Partner Edition, **Developer** also opens your **Partner Library**.
 
 - **Your Kit Code**: press **Show the code** and give it to a client. **Stop this code** stops it working for new clients. Those who added you stay.
-- **Your Starter Kits**: **Add a Starter Kit file** (one you exported). Adding the same kit with a new version number keeps both versions. A library holds up to 50 kits with 30 versions each. **Remove** takes a version out; offers already sent and what clients installed stay.
+- **Your Starter Kits**: **Add a Starter Kit file** (one you exported). Adding the same kit with a new version number keeps both versions. A library holds up to 50 kits with 30 versions each, 100 MB of files in all. **Remove** takes a version out; offers already sent and what clients installed stay.
 - **Offer to a client**: pick the version and the client, then press **Offer**.
 - **Your clients**: each client with its offers and whether they are waiting, accepted, declined or withdrawn. **Withdraw** takes back a waiting offer, **End connection** ends it.
+
+If the Partner Edition ends, the Partner Library stays open while something of yours is out: you can only **Remove** versions, **Withdraw** offers, **End connection** and **Stop this code**.

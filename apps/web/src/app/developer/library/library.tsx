@@ -17,13 +17,21 @@ type Client = { id: string; name: string; added: string; offers: { id: string; n
 const STATE: Record<Client["offers"][number]["state"], string> = { open: "Waiting", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" };
 
 /** This Workspace's Kit Code: shown only when asked for, so it is not on screen by chance. */
-export function KitCode() {
+export function KitCode({ kept, working }: { kept: boolean; working: boolean }) {
   const { pending, run } = useRun();
   const { confirm, dialog } = useConfirm();
   const [code, setCode] = useState<string | null>(null);
   const stop = async () => {
     if (await confirm({ title: "Stop this Kit Code?", description: "Nobody can add you with it any more. Clients who added you stay.", confirmLabel: "Stop the code" })) run(stopKitCode, "Code stopped", () => setCode(null));
   };
+  if (kept) {
+    return (
+      <div className="space-y-2 text-sm">
+        {working ? <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={stop}>Stop this code</Button> : <p className="text-muted-foreground">No code is working.</p>}
+        {dialog}
+      </div>
+    );
+  }
   return (
     <div className="space-y-2 text-sm">
       <p className="text-muted-foreground">A client types this code under Developer to add you as a partner.</p>
@@ -42,7 +50,7 @@ export function KitCode() {
 }
 
 /** The kits with their versions, each offered to a client from here, and the button that adds a file. */
-export function Kits({ kits, clients }: { kits: Kit[]; clients: { id: string; name: string }[] }) {
+export function Kits({ kits, clients, kept }: { kits: Kit[]; clients: { id: string; name: string }[]; kept: boolean }) {
   const { pending, run } = useRun();
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
@@ -56,13 +64,17 @@ export function Kits({ kits, clients }: { kits: Kit[]; clients: { id: string; na
   };
   return (
     <div className="space-y-3">
-      {kits.length === 0 && <p className="text-sm text-muted-foreground">No Starter Kit yet. Add the file of one you exported.</p>}
+      {kits.length === 0 && <p className="text-sm text-muted-foreground">{kept ? "No Starter Kit." : "No Starter Kit yet. Add the file of one you exported."}</p>}
       <ul className="divide-y divide-border">
-        {kits.map((k) => <KitRow key={k.id} kit={k} clients={clients} />)}
+        {kits.map((k) => <KitRow key={k.id} kit={k} clients={kept ? [] : clients} />)}
       </ul>
-      <input ref={input} type="file" accept=".json,application/json" className="hidden" onChange={(e) => add(e.target.files?.[0])} />
-      <Button className="max-sm:h-11" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Add a Starter Kit file</Button>
-      {problem && <p role="alert" className="text-sm">{problem}</p>}
+      {!kept && (
+        <>
+          <input ref={input} type="file" accept=".json,application/json" className="hidden" onChange={(e) => add(e.target.files?.[0])} />
+          <Button className="max-sm:h-11" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Add a Starter Kit file</Button>
+          {problem && <p role="alert" className="text-sm">{problem}</p>}
+        </>
+      )}
     </div>
   );
 }
@@ -103,10 +115,10 @@ function KitRow({ kit, clients }: { kit: Kit; clients: { id: string; name: strin
 }
 
 /** The clients connected to this Workspace and what became of each offer. */
-export function Clients({ clients }: { clients: Client[] }) {
+export function Clients({ clients, kept }: { clients: Client[]; kept: boolean }) {
   const { pending, run } = useRun();
   const { confirm, dialog } = useConfirm();
-  if (!clients.length) return <p className="text-sm text-muted-foreground">No client has added you yet. Give one your Kit Code.</p>;
+  if (!clients.length) return <p className="text-sm text-muted-foreground">{kept ? "No clients." : "No client has added you yet. Give one your Kit Code."}</p>;
   const end = async (c: Client) => {
     if (await confirm({ title: `End the connection with ${c.name}?`, description: "Waiting offers go. What they installed stays with them.", confirmLabel: "End connection" })) run(() => endConnection(c.id), "Connection ended");
   };

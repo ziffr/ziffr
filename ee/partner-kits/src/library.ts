@@ -12,6 +12,8 @@ import { offerKit, type KitOfferFacts } from "./offers";
 /** The most kits one library holds, and the most versions one kit keeps. */
 const MAX_KITS = 50;
 const MAX_VERSIONS = 30;
+/** The most bytes of files one library stores. */
+const MAX_BYTES = 100 * 1024 * 1024;
 
 /** One version of a kit, as listed: never its file. */
 export type LibraryVersion = { id: string; version: string; addedAt: string };
@@ -38,37 +40,33 @@ export async function addKitVersion(actor: Actor, text: unknown): Promise<{ kitI
   if (!read.ok) throw new Error(`The Starter Kit cannot be added: ${read.problems[0].path ? `${read.problems[0].path} ` : ""}${read.problems[0].message}`);
   const { id: packId, name, version } = read.preview.manifest;
   if (packId.startsWith("ziffr/")) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be added.");
-  const find = () => db().from("partner_kits").select("id").eq("workspace_id", actor.workspaceId).eq("pack_id", packId).maybeSingle();
-  let kit = await find();
-  if (kit.error) throw new Error("The library could not be read.");
-  if (!kit.data) {
-    const count = await db().from("partner_kits").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
-    if (count.error) throw new Error("The library could not be read.");
-    if ((count.count ?? 0) >= MAX_KITS) throw new Forbidden(`A library holds at most ${MAX_KITS} Starter Kits.`);
-    const made = await db().from("partner_kits").insert({ workspace_id: actor.workspaceId, pack_id: packId, name });
-    if (made.error?.code === "ZF4P2") throw new Forbidden("A Practice or Showcase Workspace keeps no library.");
-    // Another request made it first: theirs stands.
-    if (made.error && made.error.code !== "23505") throw new Error("The Starter Kit could not be added.");
-    kit = await find();
-    if (kit.error || !kit.data) throw new Error("The Starter Kit could not be added.");
-  }
-  const kitId = kit.data.id as string;
-  const versions = await db().from("partner_kit_versions").select("id", { count: "exact", head: true }).eq("kit_id", kitId);
-  if (versions.error) throw new Error("The library could not be read.");
-  if ((versions.count ?? 0) >= MAX_VERSIONS) throw new Forbidden(`A library keeps at most ${MAX_VERSIONS} versions of a Starter Kit. Remove an old one first.`);
-  const added = await db().from("partner_kit_versions").insert({ kit_id: kitId, workspace_id: actor.workspaceId, version, file, added_by: actor.personId }).select("id").single();
-  if (added.error?.code === "23505") throw new Forbidden(`Version ${version} is in the library already. A changed Starter Kit needs a new version number.`);
+  // One step in the database, under the Workspace's lock: the limits and the new kit and version stand or fall together.
+  const added = await db().rpc("partner_kit_add", {
+    p_workspace: actor.workspaceId, p_pack: packId, p_name: name, p_version: version, p_file: file, p_person: actor.personId,
+    p_max_kits: MAX_KITS, p_max_versions: MAX_VERSIONS, p_max_bytes: MAX_BYTES,
+  });
+  if (added.error?.code === "ZF4P2") throw new Forbidden("A Practice or Showcase Workspace keeps no library.");
   if (added.error) throw new Error("The Starter Kit could not be added.");
-  await db().from("partner_kits").update({ name }).eq("id", kitId);
+  const done = added.data as { kit: string } | { refused: "exists" | "kits" | "versions" | "bytes" };
+  if ("refused" in done) {
+    throw new Forbidden({
+      exists: `Version ${version} is in the library already. A changed Starter Kit needs a new version number.`,
+      kits: `A library holds at most ${MAX_KITS} Starter Kits.`,
+      versions: `A library keeps at most ${MAX_VERSIONS} versions of a Starter Kit. Remove an old one first.`,
+      bytes: `A library holds at most ${MAX_BYTES / 1024 / 1024} MB of Starter Kit files. Remove an old version first.`,
+    }[done.refused]);
+  }
+  const kitId = done.kit;
   await audit(actor, { kind: "partner_kit.added", object: { type: "pack", id: kitId, name }, details: { pack: packId, version } });
   return { kitId, name, version };
 }
 
-/** The library's kits by name, each with its versions. */
-export async function listKitLibrary(actor: Actor): Promise<LibraryKit[]> {
+/** The library's kits by name, each with its versions. `kept` skips the partner features check: what is left stays listed, so it can be taken down. */
+export async function listKitLibrary(actor: Actor, { kept = false }: { kept?: boolean } = {}): Promise<LibraryKit[]> {
   assertManages(actor);
-  await assertPartnerFeatures(actor);
-  const { data, error } = await db().from("partner_kits").select("id, pack_id, name, partner_kit_versions(id, version, added_at)").eq("workspace_id", actor.workspaceId).order("name");
+  if (!kept) await assertPartnerFeatures(actor);
+  // A kit without a version offers nothing and is left out.
+  const { data, error } = await db().from("partner_kits").select("id, pack_id, name, partner_kit_versions!inner(id, version, added_at)").eq("workspace_id", actor.workspaceId).order("name");
   if (error) throw new Error("The library could not be read.");
   return (data ?? []).map((k) => ({
     id: k.id as string,
@@ -79,22 +77,23 @@ export async function listKitLibrary(actor: Actor): Promise<LibraryKit[]> {
   }));
 }
 
+/** What a partner's Workspace still has out: whether there is anything to take down, and whether a Kit Code works. Never the code. */
+export async function keptLibrary(actor: Actor): Promise<{ any: boolean; code: boolean }> {
+  assertManages(actor);
+  const count = (table: string, column: string) => db().from(table).select("*", { count: "exact", head: true }).eq(column, actor.workspaceId);
+  const [kits, clients, codes] = await Promise.all([count("partner_kits", "workspace_id"), count("kit_connections", "partner_workspace_id"), count("kit_codes", "workspace_id")]);
+  if (kits.error || clients.error || codes.error) throw new Error("The library could not be read.");
+  return { any: Boolean(kits.count || clients.count || codes.count), code: Boolean(codes.count) };
+}
+
 /** Removes one version; the kit goes with its last one. Offers sent already stand. Needs no partner features: it is the partner's own. */
 export async function removeKitVersion(actor: Actor, versionId: unknown): Promise<void> {
   assertManages(actor);
-  const found = await db().from("partner_kit_versions").select("id, version, kit_id, partner_kits!inner(name, pack_id)").eq("id", uuid(versionId)).eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (found.error) throw new Error("The library could not be read.");
-  if (!found.data) throw new Forbidden();
-  const { id, version, kit_id: kitId } = found.data as { id: string; version: string; kit_id: string };
-  const kit = found.data.partner_kits as unknown as { name: string; pack_id: string };
-  const gone = await db().from("partner_kit_versions").delete().eq("id", id);
-  const left = await db().from("partner_kit_versions").select("id", { count: "exact", head: true }).eq("kit_id", kitId);
-  if (gone.error || left.error) throw new Error("The version could not be removed.");
-  if (left.count === 0) {
-    const empty = await db().from("partner_kits").delete().eq("id", kitId).eq("workspace_id", actor.workspaceId);
-    if (empty.error) throw new Error("The version could not be removed.");
-  }
-  await audit(actor, { kind: "partner_kit.removed", object: { type: "pack", id: kitId, name: kit.name }, details: { pack: kit.pack_id, version } });
+  const { data, error } = await db().rpc("partner_kit_remove", { p_workspace: actor.workspaceId, p_version: uuid(versionId) });
+  if (error) throw new Error("The version could not be removed.");
+  if (!data) throw new Forbidden();
+  const { kit: kitId, name, pack, version } = data as { kit: string; name: string; pack: string; version: string };
+  await audit(actor, { kind: "partner_kit.removed", object: { type: "pack", id: kitId, name }, details: { pack, version } });
 }
 
 /** Applies a version of the library to one connected client: sends it as a Kit Offer, which the client previews and accepts. */

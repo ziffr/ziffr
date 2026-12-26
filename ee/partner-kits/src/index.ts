@@ -5,4 +5,4 @@ export { assertPartnerFeatures } from "@ziffr/core/feature-access";
 export { partnerLeads } from "./leads";
 export { addKitConnection, dropKitCode, endKitConnection, kitCode, listKitConnections } from "./connections";
 export { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer, type KitClient, type KitOfferFacts, type KitOfferPreview, type KitOfferState } from "./offers";
-export { addKitVersion, applyKit, hasPartnerFeatures, listKitLibrary, removeKitVersion, type LibraryKit, type LibraryVersion } from "./library";
+export { addKitVersion, applyKit, hasPartnerFeatures, keptLibrary, listKitLibrary, removeKitVersion, type LibraryKit, type LibraryVersion } from "./library";
