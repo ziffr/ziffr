@@ -1837,3 +1837,12 @@ export const SetupCheckAnswer = z.object({
   }),
   left_for_you: z.array(z.object({ path: z.string(), step: z.string(), link: z.string() })),
 });
+
+/** POST /api/v1/kit-offers takes this: a Starter Kit's pack.json. */
+export const OfferKit = z.object({ pack: z.union([z.record(z.string(), z.unknown()), z.string()]).describe("The kit's pack.json, as an object or as its text; at most 1 MiB.") }).strict();
+
+/** A Kit Offer as the key that sent it sees it. */
+export const KitOffer = z.object({ id: z.string(), packId: z.string(), name: z.string(), version: z.string(), state: z.enum(["open", "accepted", "declined", "withdrawn"]), offeredAt: z.string(), decidedAt: z.string().nullable() });
+
+/** The offers a key sent. */
+export const KitOfferList = z.object({ items: z.array(KitOffer) });

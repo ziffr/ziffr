@@ -277,6 +277,8 @@ An assistant connected by Ziffr's address is listed too, marked **Connected assi
 
 In a Trial Workspace at most two keys work at a time, none past the trial's last day: a later end date is shortened to it. Feeds too: at most two, with two keys each. The demo and a Nordwind Workspace have no keys.
 
+A repository that keeps a Starter Kit can have a key that may only offer that kit to this Workspace (**Offer Starter Kits to this Workspace**). Only Owners and Admins can make one, and it cannot be combined with other rights: see [Offers from a kit's own repository](23-starter-kits.md#offers-from-a-kits-own-repository).
+
 ### Making a key
 
 1. Press into **Name** and write what the key is for, such as "Shop export".

@@ -493,6 +493,17 @@ Errors are `{ "error": { "code": "...", "message": "..." } }`.
 | An AI assistant | [`@ziffr/mcp`](../../packages/mcp/README.md), a local MCP server for Claude Desktop, Claude Code and others; it reads Metrics and submits values with an Access Key and sees no more than the key |
 | A CRM or warehouse that should keep running | A [Feed](feeds.md), not a person's key: it belongs to the Workspace, keeps working when its creator leaves, shows values under its own name, can only record, and takes up to 500 at a time |
 
+## Offering a Starter Kit from a repository
+
+A repository that holds a Starter Kit can send each new version to the Workspace that uses it. It needs an Access Key with **Offer Starter Kits to this Workspace** (`kits:offer`). Only an Owner or Admin makes such a key, only in a Workspace with Kit Tools, it holds no other scope, assistants never get it, and it stops working when its creator is no longer an Owner or Admin.
+
+```bash
+curl -X POST "$ZIFFR_URL/api/v1/kit-offers" -H "Authorization: Bearer $ZIFFR_KEY" \
+  -H "Content-Type: application/json" --data-binary "{\"pack\": $(cat pack.json)}"
+```
+
+The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace, and at most 100 are taken in 24 hours. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace or from a partner. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
+
 ## Endpoints
 
 Every endpoint, its parameters, answers and errors are in the [API reference](../reference/api.md), made from the server's own checks. Programs can read the same description as OpenAPI 3.1 at `/api/v1/openapi.json` (no key needed) and generate a client from it.
@@ -537,6 +548,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
 | `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 | `workspace:write` | Change Workspace settings | keys and assistants | no |
+| `kits:offer` | Offer Starter Kits to this Workspace | programs' Access Keys only | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes
@@ -617,7 +629,9 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4H5` | A Hierarchy takes at most 10 numbers |
 | `ZF4H6` | A number of a Hierarchy is shared only through the Hierarchy |
 | `ZF4H7` | A formula cannot read a number of a Hierarchy |
-| `ZF4K1` | Not installed from this Kit Connection.; The Kit Connection has ended. |
+| `ZF4K1` | Not installed from a file.; Not installed from this Kit Connection.; The Kit Connection has ended. |
+| `ZF4K2` | Too many offers wait. |
+| `ZF4K3` | Too many offers today. |
 | `ZF4LK` | A Workspace keeps at most 20 App Looks. |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |

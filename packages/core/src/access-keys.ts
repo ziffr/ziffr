@@ -2,6 +2,7 @@
 // and ending on a set day. A Guest has none (a Guest creates nothing). A key acts as its creator, with the creator's current role, and can do no more than its
 // scopes allow; it stops when it ends, when it is revoked, when its creator is no longer a member or while they are a Blocked User. Only a hash of
 // the secret is stored; the secret is shown once.
+import { assertFeature } from "./feature-access";
 import { storedScheduledExports } from "./scheduled-exports";
 import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
@@ -35,6 +36,8 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (!scopes.length || !scopes.every((s) => SCOPES.includes(s))) throw new Error("Pick what the key may do.");
   // A key that fetches a Scheduled Export does nothing else (spec 0132): it is handed to other systems and suppliers.
   if (scopes.includes("exports:read") && scopes.length > 1) throw new Forbidden("A key that fetches a Scheduled Export does nothing else. Make another key for the rest.");
+  // A repository's key (spec 0005) offers Starter Kits and nothing else: it sits in another system's secrets.
+  if (scopes.includes("kits:offer") && scopes.length > 1) throw new Forbidden("A key that offers Starter Kits does nothing else. Make another key for the rest.");
   // Approving is a person's check: an assistant's connection never holds it, whatever the request says (ticket #427).
   if (opts.assistant && scopes.some((s) => KEY_ONLY_SCOPES.includes(s))) throw new Forbidden("An assistant cannot be allowed to approve values, manage View Links or read usage figures, name who approves, share, manage groups or invite people.");
   // Acting after a yes (spec 0134) is for an assistant's connection, and only once it is offered.
@@ -54,6 +57,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (scopes.includes("view-links:write") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");
   if (scopes.includes("usage:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that reads usage figures.");
   if (scopes.includes("exports:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that fetches a Scheduled Export.");
+  if (scopes.includes("kits:offer") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that offers Starter Kits.");
   if (scopes.includes("feeds:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that creates, renames or deletes Feeds.");
   if (scopes.includes("workflows:run") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that runs Workflows now.");
   if (scopes.includes("tags:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that renames or merges Tags.");
@@ -86,6 +90,7 @@ async function namedExport(workspaceId: string, id: unknown): Promise<string> {
 export async function createAccessKey(actor: Actor, input: { name: string; scopes: Scope[]; expiresOn: string; exportId?: string }): Promise<{ id: number; secret: string }> {
   const { scopes, expires } = checkKeyRequest(actor, input.scopes, input.expiresOn);
   await assertKeysAllowed(actor.workspaceId);
+  if (scopes.includes("kits:offer")) await assertFeature(actor, "kit_tools");
   const exportId = scopes.includes("exports:read") ? await namedExport(actor.workspaceId, input.exportId) : undefined;
   const name = String(input.name ?? "").trim().slice(0, 80) || "Unnamed key";
   const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, name, scopes, expires_on: expires, export_id: exportId });

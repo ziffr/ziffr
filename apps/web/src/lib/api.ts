@@ -63,6 +63,8 @@ export function keyRoute<C>(scope: Scope | null, handler: (actor: KeyActor, req:
     // A Feed Key acts for no person, so it may use none of the endpoints written for people's keys (spec 0012).
     if ("feed" in actor) return scope ? apiError("forbidden", "A Feed Key works only with /api/v1/feed.") : apiError("not_found", "Not found.");
     if (scope && !actor.key.scopes.includes(scope)) return apiError("forbidden", scopeRefusal(scope));
+    // A repository's key (kits:offer, spec 0005) does nothing else, not even what any other key may do without a scope.
+    if (!scope && actor.key.scopes.includes("kits:offer")) return apiError("forbidden", "This key only offers Starter Kits.");
     return run(actor, req, ctx, handler);
   });
 }

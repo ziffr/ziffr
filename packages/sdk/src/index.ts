@@ -886,6 +886,9 @@ export type HierarchyRow = {
   gap: number | null;
 };
 
+/** A Kit Offer as the key that sent it sees it. */
+export type KitOffer = { id: string; packId: string; name: string; version: string; state: "open" | "accepted" | "declined" | "withdrawn"; offeredAt: string; decidedAt: string | null };
+
 /** One change to many Metrics (GLOSSARY: Metric): the Metrics by slug, the kind of change and that kind's fields. */
 export type MetricChanges = {
   change: "tags" | "archive" | "restore" | "submitters" | "access" | "workflow" | "period" | "numbers" | "targets" | "allowed" | "collecting";
@@ -1200,6 +1203,12 @@ export class Ziffr {
     /** The owner grants Viewer access to a request listed by `who` (true) or declines it (false). */
     decide: async (requestId: number, grant: boolean): Promise<{ id: number; granted: boolean }> => (await this.request<{ id: number; granted: boolean }>("POST", `/shares/requests/${requestId}`, undefined, { grant })).body,
   };
+
+  /** Offers a Starter Kit (its pack.json) to the key's Workspace (scope kits:offer). Nothing is installed until an Owner or Admin accepts it in Ziffr. */
+  offerKit = async (pack: Record<string, unknown> | string): Promise<KitOffer> => (await this.request<KitOffer>("POST", "/kit-offers", undefined, { pack })).body;
+
+  /** What became of the Kit Offers this key sent, newest first (scope kits:offer). */
+  kitOffers = async (): Promise<KitOffer[]> => (await this.get<{ items: KitOffer[] }>("/kit-offers")).items;
 
   /** The workspace's live Feeds by id and name, to name one as a Submitter (scope metrics:edit). */
   feeds = async (): Promise<{ id: string; name: string }[]> => (await this.get<{ items: { id: string; name: string }[] }>("/feeds")).items;
