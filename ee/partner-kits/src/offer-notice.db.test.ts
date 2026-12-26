@@ -1,13 +1,14 @@
 // The notice of a Kit Offer and the calls a key may make, against the real database: who is told, how often, and who may.
-import { afterEach, describe, expect, it } from "vitest";
-import type { KeyActor, Scope } from "@ziffr/core/actor";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Actor, KeyActor, Scope } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import * as deliveries from "@ziffr/core/deliveries";
 import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
 import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { listLibraryForKey, listWaitingKitOffersForKey, offerLibraryKitWithKey } from "./api";
 import { addKitConnection, kitCode } from "./connections";
 import { addKitVersion, listKitLibrary } from "./library";
-import { MAX_OFFER_NOTICES_A_DAY } from "./offer-notice";
+import { MAX_OFFER_NOTICES_A_DAY, MAX_OFFER_NOTICES_A_DAY_ALL } from "./offer-notice";
 import { offerKit, withdrawKitOffer } from "./offers";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -18,20 +19,32 @@ const kit = (version: string, id = "partner/agency-kpis") => JSON.stringify({
   contents: { metrics: [{ key: "leads", metric: { format: "ziffr.metric/1", name: "Leads", description: "New leads.", period: "month", aggregation: "sum", polarity: "higher" } }] },
 });
 
-async function connected() {
+async function connected(names: { partner?: string; client?: string } = {}) {
   process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
   cleanups.push(await hostedInstallation());
-  const p = await workspace("Agency"); cleanups.push(p.cleanup);
-  const c = await workspace("Client"); cleanups.push(c.cleanup);
+  const p = await workspace(names.partner ?? "Agency"); cleanups.push(p.cleanup);
+  const c = await workspace(names.client ?? "Client"); cleanups.push(c.cleanup);
   const partner = p.actor(await p.person("owner"));
   const owner = await c.person("owner");
   const admin = await c.person("admin");
   await c.person("member");
-  const overrides = ["kit_tools", "partner_edition"].map((key) => ({ key, value: true, reason: "test", endsAt: null }));
-  await setCloudFeatureOrganisation({ cloud: true } as never, await organisationIdOf(p.id), { size: null, overrides });
+  await asPartner(p.id);
   const { id } = await addKitConnection(c.actor(owner), await kitCode(partner));
-  const told = async () => (await db().from("deliveries").select("recipient_id, subject, body").eq("workspace_id", c.id).eq("external_ref", "kit_offer").order("id").throwOnError()).data!;
+  const told = async () => (await db().from("deliveries").select("recipient_id, subject, body").eq("workspace_id", c.id).like("external_ref", "kit_offer:%").order("id").throwOnError()).data!;
   return { p, c, partner, client: c.actor(owner), owner, admin, connection: id, told };
+}
+
+async function asPartner(workspaceId: string) {
+  const overrides = ["kit_tools", "partner_edition"].map((key) => ({ key, value: true, reason: "test", endsAt: null }));
+  await setCloudFeatureOrganisation({ cloud: true } as never, await organisationIdOf(workspaceId), { size: null, overrides });
+}
+
+/** One more partner of the same client. */
+async function anotherPartner(client: Actor) {
+  const p = await workspace("Studio"); cleanups.push(p.cleanup);
+  await asPartner(p.id);
+  const partner = p.actor(await p.person("owner"));
+  return { partner, connection: (await addKitConnection(client, await kitCode(partner))).id };
 }
 
 const key = <A extends { personId: string; workspaceId: string; role: string }>(actor: A, ...scopes: Scope[]) => ({ ...actor, key: { id: 1, scopes } }) as unknown as KeyActor;
@@ -56,6 +69,29 @@ describe("the notice of a Kit Offer", () => {
     const { partner, owner, connection, told } = await connected();
     for (let i = 0; i < MAX_OFFER_NOTICES_A_DAY + 2; i++) await withdrawKitOffer(partner, (await offerKit(partner, connection, kit("1.0.0"))).id);
     expect((await told()).filter((d) => d.recipient_id === owner)).toHaveLength(MAX_OFFER_NOTICES_A_DAY);
+  });
+
+  it("counts each partner by itself, with a cap on all together", async () => {
+    const { partner, client, owner, connection, told } = await connected();
+    const toOwner = async () => (await told()).filter((d) => d.recipient_id === owner).length;
+    const partners = [{ partner, connection }];
+    const full = MAX_OFFER_NOTICES_A_DAY_ALL / MAX_OFFER_NOTICES_A_DAY;
+    for (let i = 0; i <= full; i++) {
+      const p = partners[i] ?? (await anotherPartner(client));
+      for (let n = 0; n <= MAX_OFFER_NOTICES_A_DAY; n++) await withdrawKitOffer(p.partner, (await offerKit(p.partner, p.connection, kit("1.0.0"))).id);
+      expect(await toOwner()).toBe(Math.min(i + 1, full) * MAX_OFFER_NOTICES_A_DAY);
+    }
+  });
+
+  it("drops a web address from the sender's and the client's names", async () => {
+    const { partner, connection } = await connected({ partner: "Agency acme-pay.com/verify", client: "evil.example Client" });
+    // The words are sealed in the table: read them as the recipient gets them.
+    const spy = vi.spyOn(deliveries, "deliverNotice").mockResolvedValue(undefined);
+    cleanups.push(async () => spy.mockRestore());
+    await offerKit(partner, connection, kit("1.0.0"));
+    const said = spy.mock.calls.map(([, n]) => `${n.subject}\n${n.text}`);
+    expect(said[0]).toContain("Agency offers you a Starter Kit\nAgency offers Client the Starter Kit");
+    expect(said.join()).not.toMatch(/acme-pay|evil\.example/);
   });
 });
 

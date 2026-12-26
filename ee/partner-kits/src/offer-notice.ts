@@ -8,14 +8,17 @@ import { unlinked } from "@ziffr/core/mail-links";
 import { isPracticeOrShowcase } from "@ziffr/core/practice";
 import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { trialEnded } from "@ziffr/core/trials";
+import { workspaceNameValue } from "@ziffr/core/workspace-name-value";
 
-/** The mark on these Deliveries, by which they are counted. */
-const REF = "kit_offer";
-/** The most such notices one person gets from one Workspace in a day, so that offering and withdrawing in turn cannot fill a mailbox. */
+/** The start of the mark on these Deliveries; the Kit Connection's id follows, so each partner is counted by itself. */
+const REF = "kit_offer:";
+/** The most such notices one person gets through one Kit Connection in a day, so that offering and withdrawing in turn cannot fill a mailbox. */
 export const MAX_OFFER_NOTICES_A_DAY = 5;
+/** The most such notices one person gets about one Workspace in a day, from all partners together. */
+export const MAX_OFFER_NOTICES_A_DAY_ALL = 15;
 
 /** Who offers what to whom. `name`, `version` and `from` are other people's words. */
-export type KitOfferNotice = { workspaceId: string; name: string; version: string; from: string; /** The person who offered, not told of their own act. */ except?: string | null };
+export type KitOfferNotice = { workspaceId: string; connectionId: string; name: string; version: string; from: string; /** The person who offered, not told of their own act. */ except?: string | null };
 
 /** Tells the Owners and Admins that an offer waits. Call it only for a kit of which no offer was waiting already. Never fails: the offer stands. */
 export async function tellManagersOfKitOffer(offer: KitOfferNotice): Promise<void> {
@@ -30,16 +33,26 @@ export async function tellManagersOfKitOffer(offer: KitOfferNotice): Promise<voi
     ]);
     const out = new Set((stopped.data ?? []).map((r) => r.person_id as string));
     const said = (s: string) => unlinked(headerSafe(s));
-    const [from, name, version] = [said(offer.from), said(offer.name), said(offer.version)];
+    // A Workspace's name may hold no web address, not even a bare domain: mail and chat would make it a link.
+    const workspaceSaid = (s: unknown, none: string) => {
+      const value = workspaceNameValue(s);
+      return value === workspaceNameValue("") ? none : said(value);
+    };
+    const [from, name, version] = [workspaceSaid(offer.from, "A partner"), said(offer.name), said(offer.version)];
+    const to = workspaceSaid(workspace.data!.name, "your workspace");
+    const ref = `${REF}${offer.connectionId}`;
     const day = new Date(Date.now() - 86_400_000).toISOString();
     for (const { user_id: person } of (managers.data ?? []) as { user_id: string }[]) {
       if (person === offer.except || out.has(person)) continue;
-      const told = await db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("recipient_id", person).eq("external_ref", REF).gt("created_at", day).throwOnError();
-      if ((told.count ?? 0) >= MAX_OFFER_NOTICES_A_DAY) continue;
+      // Count and insert are two steps, so offers sent at the same moment can pass the caps by a few. One step would need the
+      // insert (sealed words, Quiet Hours; deliveries.ts) rebuilt in the database.
+      const told = () => db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("recipient_id", person).gt("created_at", day);
+      const [here, all] = await Promise.all([told().eq("external_ref", ref).throwOnError(), told().like("external_ref", `${REF}%`).throwOnError()]);
+      if ((here.count ?? 0) >= MAX_OFFER_NOTICES_A_DAY || (all.count ?? 0) >= MAX_OFFER_NOTICES_A_DAY_ALL) continue;
       await deliverNotice(ws, {
-        recipientId: person, senderId: null, ref: REF, queue: true, link: "/developer",
+        recipientId: person, senderId: null, ref, queue: true, link: "/developer",
         subject: `${from} offers you a Starter Kit`,
-        text: `${from} offers ${said(workspace.data!.name as string)} the Starter Kit "${name}", version ${version}.\nNothing is installed yet. An Owner or Admin can look at it in Ziffr and accept or decline it.`,
+        text: `${from} offers ${to} the Starter Kit "${name}", version ${version}.\nNothing is installed yet. An Owner or Admin can look at it in Ziffr and accept or decline it.`,
       });
     }
   } catch (e) {

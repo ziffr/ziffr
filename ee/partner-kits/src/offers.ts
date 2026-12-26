@@ -47,7 +47,7 @@ export async function offerKit(actor: Actor, connectionId: unknown, text: unknow
   if (made.error) throw new Error("The Starter Kit could not be offered.");
   await audit(actor, { kind: "kit_offer.sent", object: { type: "pack", id: made.data.id as string, name }, details: { pack: packId, version } });
   // Told once while a kit waits: a newer version replacing it is no new notice.
-  if (!replaced.data?.length) await tellManagersOfKitOffer({ workspaceId: conn.data.workspace_id as string, name, version, from: (conn.data.partner as unknown as { name: string }).name, except: actor.personId });
+  if (!replaced.data?.length) await tellManagersOfKitOffer({ workspaceId: conn.data.workspace_id as string, connectionId: conn.data.id as string, name, version, from: (conn.data.partner as unknown as { name: string }).name, except: actor.personId });
   return facts(made.data);
 }
 
