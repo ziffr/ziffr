@@ -1,6 +1,6 @@
 <!-- part: Run your Workspace -->
 <!-- screens: apps/web/src/app/developer/** -->
-<!-- covers: ee/partner-kits/src/**; terms: Developer area, Partner Library, Kit Connection, Kit Code, Kit Offer -->
+<!-- covers: ee/partner-kits/src/**; terms: Developer area, Partner Library, Kit Connection, Kit Code, Kit Offer, Partner Code, Partner Lead -->
 # Partners and their Starter Kits
 
 A consultant or an agency that looks after your numbers can offer you [Starter Kits](23-starter-kits.md). You decide what you accept. Owners and Admins find this under **Settings** and then **Developer**.
@@ -29,22 +29,59 @@ An offered file is one the Marketplace did not check, and you are asked to confi
 
 Press **Remove** beside the partner. What waits from it goes. What you installed stays yours.
 
-## For partners: the Partner Library
+## For partners
 
-With the Partner Edition, **Developer** also opens your **Partner Library**.
+For a consultant or an agency that looks after other people's numbers. The order of things:
+
+1. [Become a partner](#become-a-partner).
+2. [Build a Starter Kit and keep it in your library](#the-partner-library), or [keep it in a repository](#versions-from-a-repository).
+3. Give your client your **Kit Code**, and [offer the kit](#the-partner-library). The client [accepts or declines](#accept-or-decline-an-offer).
+4. [See who has which version](#who-has-which-version) and offer the next one.
+5. [Share your sign-up link and see your leads](#your-partner-code-and-leads).
+
+### Become a partner
+
+Partnership is by acceptance: get in touch with Ziffr. There is nothing to switch on yourself. Once you are accepted, your Organisation has the **Partner Edition** and **Kit Tools**, and **Developer** (under **Settings**, for Owners and Admins) shows the partner screens.
+
+A partnership does not put you into a client's Workspace. A client adds you by your Kit Code, and if you are to work in their Workspace they invite you as they would anyone.
+
+### The Partner Library
+
+**Developer**, then **Open the library**.
 
 - **Your Kit Code**: press **Show the code** and give it to a client. **Stop this code** stops it working for new clients. Those who added you stay.
-- **Your Starter Kits**: **Add a Starter Kit file** (one you exported). Adding the same kit with a new version number keeps both versions. A library holds up to 50 kits with 30 versions each, 100 MB of files in all. **Remove** takes a version out; offers already sent and what clients installed stay.
+- **Your Starter Kits**: [make a Starter Kit file](23-starter-kits.md#export-as-starter-kit), then **Add a Starter Kit file**. Adding the same kit with a new version number keeps both versions. A library holds up to 50 kits with 30 versions each, 100 MB of files in all. **Remove** takes a version out; offers already sent and what clients installed stay.
 - **Offer to a client**: pick the version and the client, then press **Offer**.
 - **Your clients**: each client with its offers and whether they are waiting, accepted, declined or withdrawn. **Withdraw** takes back a waiting offer, **End connection** ends it.
 
-## For partners: who has which version
+A client on another Installation cannot be added by Kit Code: send it the file, or offer it from a repository.
+
+### Who has which version
 
 On **Developer**, press **Who has which version**. Under each of your Starter Kits you see the clients that have it, their version, and the items of the kit they changed or removed. Open the line to see which.
 
 You see the kit's own names for those items, never a client's numbers, names or content. A client is listed while your connection stands and the Starter Kit still is the one you sent: not after the client removed it, or updated it from a file or from elsewhere.
 
-If the Partner Edition ends, the Partner Library stays open while something of yours is out: you can only **Remove** versions, **Withdraw** offers, **End connection** and **Stop this code**.
+### Versions from a repository
+
+A repository can send each new version of a kit to one Workspace as a Kit Offer. The key for that belongs to that Workspace, so the client (or you, invited as an Admin) creates it there: [Offers from a kit's own repository](23-starter-kits.md#offers-from-a-kits-own-repository). Keep it as a secret of the repository, never in a file. The [Partner Kits guide](../guides/packs.md#partner-kits) says what the repository holds and how to check it.
+
+### Demo data
+
+To show a kit before there are real numbers, an Owner fills a Workspace with the kit's made-up numbers: [Demo data](25-workspace-settings.md#demo-data).
+
+### Your Partner Code and leads
+
+On **Developer**, press **Partner Code and leads**. An Organisation Admin of your Organisation sees:
+
+- your **Partner Code** and your **sign-up link**, each with **Copy**. Someone who makes a new Organisation through the link is counted for you; [what they are told](02-getting-started.md#a-partners-sign-up-link).
+- your **leads**: the day each one signed up and whether it is paying. Never a name or anything it holds. Ziffr sends the list, so a new sign-up may take a while to show.
+
+The code is for hosted Ziffr. Until Ziffr has set one up for you, the page says so.
+
+### When a partnership ends
+
+The Partner Library stays open while something of yours is out: you can only **Remove** versions, **Withdraw** offers, **End connection** and **Stop this code**. The other partner screens close. What clients installed stays theirs.
 
 ## With a program or an assistant
 
