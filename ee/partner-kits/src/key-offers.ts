@@ -8,6 +8,7 @@ import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { checkKit } from "@ziffr/pack";
+import { tellManagersOfKitOffer } from "./offer-notice";
 import { COLUMNS, facts, MAX_OPEN, RESERVED, type KitOfferFacts } from "./offers";
 
 /** The most past and waiting offers a key is told about. */
@@ -37,6 +38,15 @@ function packText(input: unknown): string {
   }
 }
 
+/** Tells the Owners and Admins of a key's offer under the key's name, unless it replaced a waiting offer of the same kit. */
+async function tellOfKeyOffer(actor: KeyActor, offer: KitOfferFacts) {
+  // offer_kit_by_key replaces and writes in one transaction, so a replaced offer was decided at the very time this one was made.
+  const replaced = await db().from("kit_offers").select("id").eq("workspace_id", actor.workspaceId).not("access_key_id", "is", null).eq("pack_id", offer.packId).eq("state", "withdrawn").eq("decided_at", offer.offeredAt).limit(1);
+  if (replaced.error || replaced.data.length) return;
+  const key = await db().from("access_keys").select("name").eq("id", actor.key.id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  await tellManagersOfKitOffer({ workspaceId: actor.workspaceId, connectionId: `key:${actor.key.id}`, name: offer.name, version: offer.version, from: (key.data?.name as string | undefined) ?? "" });
+}
+
 /** Offers a kit to the key's own Workspace. An offer of the same kit by a key that still waits is replaced. */
 export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<KitOfferFacts> {
   await assertOfferKey(actor);
@@ -55,6 +65,7 @@ export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<
   if (made.error) throw new Error("The Starter Kit could not be offered.");
   const offer = facts(made.data as Record<string, unknown>);
   await audit(creatorOf(actor), { kind: "kit_offer.sent_by_key", object: { type: "pack", id: offer.id, name }, details: { pack: packId, version }, accessKeyId: Number(actor.key.id) });
+  await tellOfKeyOffer(actor, offer);
   return offer;
 }
 

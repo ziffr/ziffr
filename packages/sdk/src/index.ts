@@ -961,6 +961,13 @@ export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 |
 /** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
 export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
 
+/** One Kit Offer: a Starter Kit's name, version and what became of it, never its contents. */
+export type PartnerKitOffer = { id: string; kit: string; name: string; version: string; state: "open" | "accepted" | "declined" | "withdrawn"; offered_at: string; decided_at: string | null };
+/** A partner's library and its clients. */
+export type PartnerLibrary = { kits: { kit: string; name: string; versions: { id: string; version: string; added_at: string }[] }[]; clients: { id: string; name: string; offers: PartnerKitOffer[] }[] };
+/** An offer waiting in the key's own Workspace. */
+export type WaitingKitOffer = { id: string; kit: string; name: string; version: string; from: string; offered_at: string };
+
 /** A client for one Ziffr and one Access Key. */
 export class Ziffr {
   private readonly base: string;
@@ -1221,6 +1228,14 @@ export class Ziffr {
 
   /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
   deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
+
+  /** Partner Kits: the library and offers (scope partner-kits:read), and offering a version to a client (scope
+   * partner-kits:send, only a program's own key). Accepting an offer happens in Ziffr. */
+  readonly partnerKits = {
+    library: async (): Promise<PartnerLibrary> => this.get<PartnerLibrary>("/partner-library"),
+    waiting: async (): Promise<{ offers: WaitingKitOffer[] }> => this.get<{ offers: WaitingKitOffer[] }>("/kit-offers/waiting"),
+    offer: async (versionId: string, clientId: string): Promise<PartnerKitOffer> => (await this.request<PartnerKitOffer>("POST", "/partner-library/offers", undefined, { version_id: versionId, client_id: clientId })).body,
+  };
 
   /** The Workspace's Promotion history and where it can be previewed to (scope promotions:propose and the read scopes).
    * There is no call to apply or undo: a person does that in Ziffr. */

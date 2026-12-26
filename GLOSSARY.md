@@ -1038,7 +1038,7 @@ The code a partner Workspace gives its clients, so that they can add it as a Kit
 _Avoid_: Invite code, library code
 
 **Kit Offer**:
-One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the sender sees only what became of it.
+One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives. A program may list offers, and a partner's program or a repository's key may make one; none accepts one.
 _Avoid_: Push, deployment, proposal
 
 **Partner Library**:
