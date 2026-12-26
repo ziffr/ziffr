@@ -260,7 +260,9 @@ export async function workflowsView(actor: Actor) {
   const workflows = await openWorkflowRows(ws, guestSees ? (sealedWorkflows ?? []).filter((w) => guestSees.has(w.id as number)) : sealedWorkflows);
   const ids = [...(await visibleMetricIds(ws, actor.personId, all))];
   const [{ data: states }, { data: tokens }] = await Promise.all([
-    db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids).then(async (r) => ({ data: (await openRows("period_states", ws, r.data)).map((state) => { const { row_key, lock_waits, finishing_since, ...rest } = state as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown; finishing_since?: unknown }; return void [row_key, lock_waits, finishing_since], rest as typeof state; }) })),
+    db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids)
+      // Newest first: a long history must not cut the current periods off the answer (the overview counts them).
+      .order("period_start", { ascending: false }).then(async (r) => ({ data: (await openRows("period_states", ws, r.data)).map((state) => { const { row_key, lock_waits, finishing_since, ...rest } = state as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown; finishing_since?: unknown }; return void [row_key, lock_waits, finishing_since], rest as typeof state; }) })),
     db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null),
   ]);
   const metrics = seenOnly(all, new Set(ids));

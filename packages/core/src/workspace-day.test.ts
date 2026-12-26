@@ -33,6 +33,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "apps/web/src/app/settings/starter-kits/try-it.tsx": [1, "Made-up sample numbers in a preview."],
   "apps/web/src/app/team/team-tabs.tsx": [1, "Only which Away entries the list shows."],
   "apps/web/src/app/workflows/asking-fields.tsx": [1, "Only where the server sent no clock: the demo."],
+  "apps/web/src/app/workflows/[id]/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
   "apps/web/src/app/workflows/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
   "apps/web/src/components/view-links.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/components/widget-frame.tsx": [1, "The earliest Due Date the field offers; no Period is chosen by it."],

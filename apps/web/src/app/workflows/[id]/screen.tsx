@@ -1,12 +1,13 @@
 "use client";
-// Workflows (GLOSSARY: Workflow): a vertical timeline you build from a few kinds of step, the metrics on it
-// and where each one's value is this period.
+// One Workflow (GLOSSARY: Workflow) in four tabs: its Steps (a plain summary and a vertical timeline, each step folded
+// to one row), the Metrics on it and where each one's value is this period, its Runs, and its Settings. The name and the
+// rule are one unsaved draft shared by the tabs, saved by one button.
 import { shown, unwrap } from "@/lib/action-error";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, CircleUserRound, Copy, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, ChevronDown, CircleUserRound, Copy, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,20 +22,23 @@ import type { Metric, PeriodState, Profile, Workflow, WorkflowConfig, WorkflowSt
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DemoControls } from "@/components/demo-controls";
-import { FromAPack } from "@/components/from-a-pack";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import type { WorkflowTemplateSummary } from "@ziffr/core/workflow-templates";
-import { NewWorkflowFromTemplate, SaveWorkflowTemplate } from "./templates";
+import { SaveWorkflowTemplate } from "../templates";
 import type { PeriodTimeline } from "@ziffr/core/period-timeline";
 import { FillIn } from "@/app/metrics/[slug]/fill-in";
 import { HandOverApproval } from "@/components/hand-over-approval";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { FillInOffer } from "@ziffr/core/fill-in-offer";
-import { PeriodTimelines } from "./period-timeline";
-import { ApproveNotes } from "./approve-notes";
-import { AskingFields, AskingSentence, type AskingClock } from "./asking-fields";
+import { PeriodTimelines } from "../period-timeline";
+import { ApproveNotes } from "../approve-notes";
+import { AskingFields, AskingSentence, type AskingClock } from "../asking-fields";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ruleSummary } from "@ziffr/core/workflow-overview";
+import { NEW_STEP } from "../blank";
+import { isTab, TAB_LABEL, TABS, type Tab } from "./tabs";
 
 const ICON: Record<WorkflowStep["type"], typeof BellRing> = { remind: BellRing, escalate: TriangleAlert, check: ScanSearch, approve: CheckCheck, tell: Megaphone, publish: Lock, checklist: ListChecks, send_snapshot: Camera };
 /** A new Tell step; its id names it for its memory and is kept by the server. */
@@ -45,24 +49,16 @@ const newItem = (): WorkflowStep => ({ type: "checklist", id: crypto.randomUUID(
 const newSend = (): WorkflowStep => ({ type: "send_snapshot", id: crypto.randomUUID(), dashboardId: 0, people: [], groups: [] });
 /** How many steps besides Checklist Items a Workflow keeps when saved (the core drops the rest). */
 const OTHER_STEPS_PER_WORKFLOW = 12;
-const NEW_STEP: Record<Exclude<WorkflowStep["type"], "tell" | "checklist" | "send_snapshot">, WorkflowStep> = {
-  remind: { type: "remind", daysBefore: 2 },
-  escalate: { type: "escalate", to: "stand-in", daysAfter: 0 },
-  check: { type: "check", changePct: 30, outsideTarget: true },
-  approve: { type: "approve", approvers: [], values: "unusual", nobodyElse: "self-check" },
-  publish: { type: "publish", lock: true },
-};
 const STATE_LABEL: Record<PeriodState["state"], string> = { asked: "Asked, waiting", submitted: "In, not approved yet", approval: "Waiting for approval", published: "Published", locked: "Published and locked" };
-const BLANK: WorkflowConfig = { dueWorkingDays: 3, steps: [NEW_STEP.remind, NEW_STEP.escalate, NEW_STEP.check, NEW_STEP.approve, NEW_STEP.publish] };
 
 type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null };
 
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
-type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean };
+type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean; runsHidden?: true };
 
-export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, promote = null, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
+export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
-  /** Where Promote leads for the current Workflow, for an Owner with another Workspace to promote to. */
+  /** Where Promote leads for the Workflow, for an Owner with another Workspace to promote to. */
   promote?: string | null;
   /** Where the viewer may fill in for a submitter, by Metric (decided in the core, which checks again on saving). */
   fillIns?: FillInOffer[];
@@ -76,30 +72,38 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
   tellFacts?: TellEditorFacts;
   /** The last run of this Workflow on its own Asking Schedule (spec 0035). */
   askingRun?: RunInfo | null;
+  /** The last runs, newest first (decided in the core). */
+  history?: RunInfo[];
+  /** The tab the address names. */
+  tab?: string;
   /** The Workflow's periods as this viewer may see them, newest first (decided in the core). */
   timelines?: PeriodTimeline[];
   /** The team's Workflow Templates (spec 0030). */
   templates?: WorkflowTemplateSummary[];
-  /** The address names a Workflow: on a phone its editor is a screen of its own, and the list is the screen before it. */
-  picked?: boolean;
   /** May make Workflows and templates: not a Guest. */
   canCreate?: boolean;
-  standInChoices?: StandInChoices | null; yearStart: YearStart; schedule: Schedule | null; canRun: boolean; viewer: string; people: Profile[]; feeds?: { id: string; name: string }[]; metrics: (Pick<Metric, "id" | "name" | "slug" | "period" | "unit"> & { workflow_id: number | null; mine: boolean })[]; workflows: Workflow[]; current: Workflow | null; states: PeriodState[]; tokens: Tok[]; asOf: string }) {
+  standInChoices?: StandInChoices | null; yearStart: YearStart; schedule: Schedule | null; canRun: boolean; viewer: string; people: Profile[]; feeds?: { id: string; name: string }[]; metrics: (Pick<Metric, "id" | "name" | "slug" | "period" | "unit"> & { workflow_id: number | null; mine: boolean; asked: boolean })[]; workflows: Workflow[]; current: Workflow; states: PeriodState[]; tokens: Tok[]; asOf: string }) {
   const router = useRouter();
-  const isNew = !current;
-  const [name, setName] = useState(current?.name ?? "New workflow");
-  const [cfg, setCfg] = useState<WorkflowConfig>(current?.config ?? BLANK);
+  const [name, setName] = useState(current.name);
+  const [cfg, setCfg] = useState<WorkflowConfig>(current.config);
+  const [tab, setTab] = useState<Tab>(isTab(openTab) ? openTab : "steps");
+  // Which rows of the timeline are open: the Ask row, and each step by its place (moving a step moves its flag too).
+  const [askOpen, setAskOpen] = useState(false);
+  const [open, setOpen] = useState<boolean[]>(() => current.config.steps.map(() => false));
   const [day, setDay] = useState(asOf);
   const [log, setLog] = useState<string[] | null>(null);
   const [pending, start] = useTransition();
-  const canEdit = isNew || current?.owner_id === viewer;
+  const canEdit = current.owner_id === viewer;
   // Someone this viewer is not shown (peopleFor) reads as "Someone", never as their id.
   const first = (id: string) => people.find((p) => p.id === id)?.name.split(" ")[0] ?? "Someone";
   // A Feed is named in full, as on the Metric's page ("n8n (from the Trial guide)"), never by its id.
   const submitter = (id: string) => feeds.find((f) => f.id === id)?.name ?? first(id);
   const steps = cfg.steps;
   const setStep = (i: number, s: WorkflowStep) => setCfg({ ...cfg, steps: steps.map((x, j) => (j === i ? s : x)) });
-  const move = (i: number, d: -1 | 1) => { const s = [...steps]; [s[i], s[i + d]] = [s[i + d], s[i]]; setCfg({ ...cfg, steps: s }); };
+  const move = (i: number, d: -1 | 1) => { const s = [...steps]; const o = [...open]; [s[i], s[i + d]] = [s[i + d], s[i]]; [o[i], o[i + d]] = [o[i + d], o[i]]; setCfg({ ...cfg, steps: s }); setOpen(o); };
+  // A new step goes in at `at`, open, so its fields are at hand.
+  const insert = (at: number, step: WorkflowStep, base = steps) => { setCfg({ ...cfg, steps: [...base.slice(0, at), step, ...base.slice(at)] }); setOpen([...open.slice(0, at), true, ...open.slice(at)]); };
+  const remove = (i: number) => { setCfg({ ...cfg, steps: steps.filter((_, j) => j !== i) }); setOpen(open.filter((_, j) => j !== i)); };
   const countOf = (type: WorkflowStep["type"]) => steps.filter((x) => x.type === type).length;
   // Whether one more Tell step or Checklist Item still fits, as the core counts them.
   const fits = (type: "tell" | "checklist") => type === "checklist" ? countOf(type) < CHECKLIST_ITEMS_PER_WORKFLOW
@@ -110,110 +114,88 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
     if (copy.type === "checklist") delete copy.addedOn;
     // Only who may name Webhooks gives a new step any (the core drops them otherwise): the copy shows what Save keeps.
     if (copy.type === "tell" && tellFacts.webhooks.length === 0) delete copy.webhooks;
-    setCfg({ ...cfg, steps: [...steps.slice(0, i + 1), copy, ...steps.slice(i + 1)] });
+    insert(i + 1, copy);
   };
-  const onIt = metrics.filter((m) => current && m.workflow_id === current.id);
+  const onIt = metrics.filter((m) => m.workflow_id === current.id);
   // Who submits to the Metrics on this Workflow, for the Approve step's warning.
   const submitters = new Set(tokens.filter((t) => onIt.some((m) => m.id === t.metric_id)).map((t) => t.submitter_id));
   const clock: AskingClock = schedule ? { timeZone: schedule.timeZone, runHour: schedule.runHour, today: schedule.today, hour: schedule.hour } : null;
   const run = (f: () => Promise<unknown>) => start(async () => { try { await f(); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   const { confirm, dialog } = useConfirm();
+  const unsaved = name !== current.name || JSON.stringify(cfg) !== JSON.stringify(current.config);
+  const summary = ruleSummary(cfg, onIt.filter((m) => m.asked).map((m) => m.period), [...submitters].map(submitter).map((n) => (n === "Someone" ? "someone" : n)), { people, groups: tellFacts.groups, dashboards });
+  // The address follows the tab without asking the server again, so unsaved changes stay.
+  const show = (next: Tab) => { setTab(next); const url = new URL(window.location.href); url.searchParams.set("tab", next); window.history.replaceState(null, "", url); };
+  const addable = (["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot"] as const)
+    .filter((t) => t === "checklist" || steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW)
+    .filter((t) => t === "tell" ? countOf("tell") < TELL_STEPS_PER_WORKFLOW : t === "checklist" ? countOf("checklist") < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t));
+  const add = (t: (typeof addable)[number]) => {
+    const at = steps.findIndex((x) => x.type === "publish");
+    // Send Snapshot goes when the period is finished, which needs a locking Publish step: adding it ticks the lock.
+    const base = t === "send_snapshot" ? steps.map((x) => (x.type === "publish" ? { ...x, lock: true } : x)) : steps;
+    insert(at < 0 ? steps.length : at, t === "tell" ? newTell() : t === "checklist" ? newItem() : t === "send_snapshot" ? newSend() : NEW_STEP[t], base);
+  };
+  const save = canEdit && (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button disabled={pending} onClick={() => run(async () => { unwrap(await saveWorkflow(current.id, name, cfg)); toast.success("Workflow saved"); router.refresh(); })}>Save workflow</Button>
+      {unsaved && <span role="status" className="text-xs">Not saved yet.</span>}
+    </div>
+  );
+  const notOwner = !canEdit && <p className="text-sm text-muted-foreground">{first(current.owner_id)} owns this workflow; only they change it.</p>;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="min-w-0">
       {dialog}
-      <nav aria-label="Workflows" className={cn("space-y-1", picked && "max-md:hidden")}>
-        {workflows.map((w) => (
-          <Link key={w.id} href={`/workflows?id=${w.id}`} aria-current={w.id === current?.id ? "page" : undefined} className={cn("block rounded-[var(--radius-control)] px-2.5 py-2 text-sm hover:bg-muted", w.id === current?.id && "stock font-medium")}>
-            {w.name}
-            <span className="block text-xs font-normal text-muted-foreground">by {first(w.owner_id)}, {metrics.filter((m) => m.workflow_id === w.id).length} metrics</span>
-          </Link>
-        ))}
-        <Button variant="ghost" className="w-full justify-start" disabled={pending} onClick={() => run(async () => { const id = unwrap(await saveWorkflow(null, "New workflow", BLANK)); router.push(`/workflows?id=${id}`); })}><Plus aria-hidden /> New workflow</Button>
-        {/* With no Workflow Template there is no window to offer a Pack in; an empty page offers it beside this list. */}
-        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name, guest: p.role === "guest" }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
-      </nav>
+      <Link href="/workflows" className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm underline"><ArrowLeft aria-hidden className="size-4" /> All workflows</Link>
+      <Tabs value={tab} onValueChange={(v) => isTab(v) && show(v)}>
+        <TabsList variant="line" aria-label="Workflow sections" className="mb-4">
+          {TABS.map((t) => <TabsTrigger key={t} value={t} className="min-h-11 px-2 sm:px-3">{TAB_LABEL[t]}</TabsTrigger>)}
+        </TabsList>
 
-      {!current && <FromAPack start className="self-start justify-self-start" />}
-
-      {current && (
-        <div className={cn("grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]", !picked && "max-md:hidden")}>
-          <section aria-label="Steps" className="min-w-0">
-            <Link href="/workflows" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm underline md:hidden"><ArrowLeft aria-hidden className="size-4" /> All workflows</Link>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="min-w-0 flex-1 max-sm:basis-full">
-                <span className="mb-1 block text-xs font-medium">Name</span>
-                <Input value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
-              </label>
-              <label className="w-40 max-sm:w-full">
-                <span className="mb-1 block text-xs font-medium">Due, working days after the period</span>
-                <Input type="number" min={0} max={30} value={cfg.dueWorkingDays} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, dueWorkingDays: Number(e.target.value) })} />
-              </label>
-              {promote && <Link href={promote} className="inline-flex min-h-11 items-center text-sm underline">Promote…</Link>}
-            </div>
-
-            <label className="mt-3 flex items-center gap-2 text-xs max-sm:min-h-11">
-              <NativeCheckbox checked={cfg.lockSummary === true} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, lockSummary: e.target.checked })} className="size-4 accent-[var(--foreground)]" />
-              Tell the owner when a period locks
-            </label>
-
-            <AskingFields asking={cfg.asking} disabled={!canEdit} clock={clock} periods={onIt.map((m) => m.period)} dueWorkingDays={cfg.dueWorkingDays}
-              onChange={(a) => { const next = { ...cfg, asking: a }; if (!a) delete next.asking; setCfg(next); }} />
-
-            <ol id="workflow-steps" className="relative mt-6 scroll-mt-4 space-y-3 before:absolute before:top-4 before:bottom-4 before:left-[19px] before:w-px before:bg-[var(--border)]">
-              <Node icon={Send} title="Ask" text="When the period ends, ask each submitter in the way each one chose. While someone is away, their stand-in is asked.">
-                {cfg.asking && <p className="mt-1 text-xs text-muted-foreground"><AskingSentence asking={cfg.asking} clock={clock} /></p>}
-              </Node>
-              {steps.map((s, i) => (
-                <Node key={i} icon={ICON[s.type]} title={STEP_TITLE[s.type]} text={stepLabel(s, people, tellFacts.groups, dashboards)}
-                  controls={canEdit && (
-                    <span className="flex gap-0.5 max-sm:self-end">
-                      {s.type !== "publish" && i > 0 && <IconBtn label={`Move ${STEP_TITLE[s.type]} (step ${i + 1}) earlier`} onClick={() => move(i, -1)}><ArrowUp className="size-3.5" /></IconBtn>}
-                      {s.type !== "publish" && i < steps.length - 1 && steps[i + 1]?.type !== "publish" && <IconBtn label={`Move ${STEP_TITLE[s.type]} (step ${i + 1}) later`} onClick={() => move(i, 1)}><ArrowDown className="size-3.5" /></IconBtn>}
-                      {(s.type === "tell" || s.type === "checklist") && <IconBtn label={fits(s.type) ? `Duplicate ${STEP_TITLE[s.type]} (step ${i + 1})` : `No room to duplicate ${STEP_TITLE[s.type]} (step ${i + 1})`} disabled={!fits(s.type)} onClick={() => duplicateStep(i, s)}><Copy className="size-3.5" /></IconBtn>}
-                      {s.type !== "publish" && <IconBtn label={`Remove ${STEP_TITLE[s.type]} (step ${i + 1})`} onClick={() => setCfg({ ...cfg, steps: steps.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></IconBtn>}
-                    </span>
-                  )}
-                >
-                  {canEdit && <StepFields s={s} standIns={standInChoices} people={people} submitters={submitters} tellFacts={tellFacts} dashboards={dashboards} lockHeld={steps.some((x) => x.type === "send_snapshot")} onChange={(x) => setStep(i, x)} />}
-                  {s.type === "approve" && <ApproveNotes step={s} check={steps.find((x): x is Extract<WorkflowStep, { type: "check" }> => x.type === "check")} canEdit={canEdit}
-                    onAddCheck={canEdit && steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW ? () => setCfg({ ...cfg, steps: [...steps.slice(0, i), NEW_STEP.check, ...steps.slice(i)] }) : undefined} />}
-                </Node>
-              ))}
-            </ol>
-
-            {checklistPaused && canEdit && <p role="note" className="mt-3 pl-12 text-xs text-[var(--foreground)]">The checklist items and the Send Snapshot step wait: {checklistPaused === "none" ? "this Workflow asks for no Metric" : "its Metrics do not all have the same period"}, and they belong to one period. They go on when its Metrics agree on a period.</p>}
-            {canEdit && steps.some((x) => x.type === "send_snapshot") && onIt.length > 0 && onIt.every((m) => m.period === "day") && <p role="note" className="mt-3 pl-12 text-xs text-[var(--foreground)]">The Send Snapshot step waits: a Snapshot covers a week or longer, and this Workflow&apos;s Metrics have a period of a day.</p>}
-            {canEdit && (
-              <div className="mt-4 flex flex-wrap gap-2 pl-12">
-                <DropdownMenu>
-                  <DropdownMenuTrigger className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm"><Plus aria-hidden className="size-4" /> Add step</DropdownMenuTrigger>
-                  <DropdownMenuContent className="max-sm:min-w-48">
-                    {(["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot"] as const).filter((t) => t === "checklist" || steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW).filter((t) => t === "tell" ? steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW : t === "checklist" ? steps.filter((x) => x.type === "checklist").length < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t)).map((t) => {
-                      const Icon = ICON[t];
-                      // Send Snapshot goes when the period is finished, which needs a locking Publish step: adding it ticks the lock.
-                      return <DropdownMenuItem key={t} onClick={() => { const at = steps.findIndex((x) => x.type === "publish"); const s = (t === "send_snapshot" ? steps.map((x) => (x.type === "publish" ? { ...x, lock: true } : x)) : [...steps]); s.splice(at < 0 ? s.length : at, 0, t === "tell" ? newTell() : t === "checklist" ? newItem() : t === "send_snapshot" ? newSend() : NEW_STEP[t]); setCfg({ ...cfg, steps: s }); }}><Icon aria-hidden /> {STEP_TITLE[t]}</DropdownMenuItem>;
-                    })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button disabled={pending} onClick={() => run(async () => { unwrap(await saveWorkflow(current.id, name, cfg)); toast.success("Workflow saved"); router.refresh(); })}>Save workflow</Button>
-                {canCreate && <SaveWorkflowTemplate workflow={current} mine={templates.filter((t) => t.owner_id === viewer)} />}
-                {canCreate && <Button variant="outline" disabled={pending} onClick={async () => {
-                  // The copy is made from what is saved, and opening it leaves this editor.
-                  const unsaved = name !== current.name || JSON.stringify(cfg) !== JSON.stringify(current.config);
-                  if (unsaved && !(await confirm({ title: "Duplicate without your unsaved changes?", description: "The copy is made from what is saved. Your changes here are lost when the copy opens; save first to keep them.", confirmLabel: "Duplicate anyway" }))) return;
-                  run(async () => { const id = unwrap(await duplicateWorkflow(current.id)); toast.success("Workflow duplicated. The copy has no Metrics yet."); router.push(`/workflows?id=${id}`); });
-                }}><Copy aria-hidden /> Duplicate workflow</Button>}
-                {onIt.length === 0 && <Button variant="ghost" className="text-destructive" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete ${current.name}?`, description: "No metric uses this workflow. It goes away for everyone, with its steps.", confirmLabel: "Delete workflow" })) run(async () => { unwrap(await deleteWorkflow(current.id)); router.push("/workflows"); }); }}><Trash2 aria-hidden /> Delete</Button>}
-              </div>
-            )}
-            {!canEdit && <p className="mt-4 pl-12 text-sm text-muted-foreground">{first(current.owner_id)} owns this workflow; only they change it.</p>}
-            <PeriodTimelines timelines={timelines} />
+        <TabsContent value="steps" className="max-w-3xl space-y-4">
+          <section aria-label="Summary" className="rounded-[var(--radius-card)] bg-muted p-3 text-sm">
+            <p>{summary.join(" ")}</p>
+            {cfg.asking && <p className="mt-1 text-muted-foreground"><AskingSentence asking={cfg.asking} clock={clock} /></p>}
           </section>
+          <ol id="workflow-steps" className="relative scroll-mt-4 space-y-3 before:absolute before:top-4 before:bottom-4 before:left-[19px] before:w-px before:bg-[var(--border)]">
+            <Node icon={Send} title="Ask" text="When the period ends, ask each submitter in the way each one chose. While someone is away, their stand-in is asked." open={askOpen} onToggle={() => setAskOpen(!askOpen)}>
+              {cfg.asking && <p className="mt-1 text-xs text-muted-foreground"><AskingSentence asking={cfg.asking} clock={clock} /></p>}
+            </Node>
+            {steps.map((s, i) => (
+              <Node key={i} icon={ICON[s.type]} title={STEP_TITLE[s.type]} text={stepLabel(s, people, tellFacts.groups, dashboards)} open={open[i] === true} onToggle={() => setOpen(steps.map((_, j) => (j === i ? open[j] !== true : open[j] === true)))}
+                controls={canEdit && (
+                  <span className="flex gap-0.5 max-sm:self-end">
+                    {s.type !== "publish" && i > 0 && <IconBtn label={`Move ${STEP_TITLE[s.type]} (step ${i + 1}) earlier`} onClick={() => move(i, -1)}><ArrowUp className="size-3.5" /></IconBtn>}
+                    {s.type !== "publish" && i < steps.length - 1 && steps[i + 1]?.type !== "publish" && <IconBtn label={`Move ${STEP_TITLE[s.type]} (step ${i + 1}) later`} onClick={() => move(i, 1)}><ArrowDown className="size-3.5" /></IconBtn>}
+                    {(s.type === "tell" || s.type === "checklist") && <IconBtn label={fits(s.type) ? `Duplicate ${STEP_TITLE[s.type]} (step ${i + 1})` : `No room to duplicate ${STEP_TITLE[s.type]} (step ${i + 1})`} disabled={!fits(s.type)} onClick={() => duplicateStep(i, s)}><Copy className="size-3.5" /></IconBtn>}
+                    {s.type !== "publish" && <IconBtn label={`Remove ${STEP_TITLE[s.type]} (step ${i + 1})`} onClick={() => remove(i)}><Trash2 className="size-3.5" /></IconBtn>}
+                  </span>
+                )}
+              >
+                {canEdit && <StepFields s={s} standIns={standInChoices} people={people} submitters={submitters} tellFacts={tellFacts} dashboards={dashboards} lockHeld={steps.some((x) => x.type === "send_snapshot")} onChange={(x) => setStep(i, x)} />}
+                {s.type === "approve" && <ApproveNotes step={s} check={steps.find((x): x is Extract<WorkflowStep, { type: "check" }> => x.type === "check")} canEdit={canEdit}
+                  onAddCheck={canEdit && steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW ? () => insert(i, NEW_STEP.check) : undefined} />}
+              </Node>
+            ))}
+          </ol>
+          {checklistPaused && canEdit && <p role="note" className="pl-12 text-xs text-[var(--foreground)]">The checklist items and the Send Snapshot step wait: {checklistPaused === "none" ? "this Workflow asks for no Metric" : "its Metrics do not all have the same period"}, and they belong to one period. They go on when its Metrics agree on a period.</p>}
+          {canEdit && steps.some((x) => x.type === "send_snapshot") && onIt.length > 0 && onIt.every((m) => m.period === "day") && <p role="note" className="pl-12 text-xs text-[var(--foreground)]">The Send Snapshot step waits: a Snapshot covers a week or longer, and this Workflow&apos;s Metrics have a period of a day.</p>}
+          {canEdit && (
+            <div className="flex flex-wrap items-center gap-2 pl-12">
+              <DropdownMenu>
+                <DropdownMenuTrigger className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm max-sm:min-h-11"><Plus aria-hidden className="size-4" /> Add step</DropdownMenuTrigger>
+                <DropdownMenuContent className="max-sm:min-w-48">
+                  {addable.map((t) => { const Icon = ICON[t]; return <DropdownMenuItem key={t} onClick={() => add(t)}><Icon aria-hidden /> {STEP_TITLE[t]}</DropdownMenuItem>; })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {save}
+            </div>
+          )}
+          {notOwner}
+        </TabsContent>
 
-          <aside className="space-y-6">
-            <div>
-              <h2 className="text-sm font-semibold">Metrics on it</h2>
+        <TabsContent value="metrics" className="max-w-3xl">
+          <h2 className="text-sm font-semibold">Metrics on it</h2>
               <ul className="mt-2 space-y-2">
                 {onIt.map((m) => {
                   const period = workingPeriod(day, m.period, yearStart);
@@ -238,9 +220,10 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                 })}
                 {onIt.length === 0 && <p className="text-xs text-muted-foreground">No metrics yet.</p>}
               </ul>
-              {current && <AddMetrics workflow={current} metrics={metrics} workflows={workflows} pending={pending} onAdd={(ids) => run(async () => { for (const id of ids) unwrap(await setMetricWorkflow(id, current.id)); toast.success(ids.length === 1 ? "Metric added" : `${ids.length} metrics added`); router.refresh(); })} />}
-            </div>
-            <div className="space-y-2 border-t border-border pt-4">
+              <AddMetrics workflow={current} metrics={metrics} workflows={workflows} pending={pending} onAdd={(ids) => run(async () => { for (const id of ids) unwrap(await setMetricWorkflow(id, current.id)); toast.success(ids.length === 1 ? "Metric added" : `${ids.length} metrics added`); router.refresh(); })} />
+        </TabsContent>
+
+        <TabsContent value="runs" className="max-w-3xl space-y-4">
               {schedule && current.config.asking && (
                 <AskingPanel schedule={schedule} run={askingRun} saved={current.config.asking} canRun={canRun || current.owner_id === viewer} pending={pending}
                   onRun={() => run(async () => { const c = unwrap(await runTodayNow(current.id)); toast.success(c ? `Done: ${c.prompts} requests, ${c.reminders} reminders and ${c.escalations} escalations made. The Outbox shows which have gone out.` : "Today's steps ran already"); router.refresh(); })} />
@@ -252,7 +235,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                   <div className="space-y-2">
                     <label className="block text-xs">
                       <span className="mb-1 block font-medium">Pretend today is</span>
-                      <Input type="date" value={day} onChange={(e) => { setDay(e.target.value); router.replace(`/workflows?id=${current.id}&asOf=${e.target.value}`); }} />
+                      <Input type="date" value={day} onChange={(e) => { setDay(e.target.value); router.replace(`/workflows/${current.id}?tab=runs&asOf=${e.target.value}`); }} />
                     </label>
                     <Button variant="outline" className="w-full" disabled={pending} onClick={() => run(async () => { const l = unwrap(await runWorkflowsNow(day)); setLog(l); toast.success(l.length ? `${l.length} step${l.length === 1 ? "" : "s"} run` : "Nothing to do on that day"); router.refresh(); })}><Play aria-hidden /> Run workflows</Button>
                   </div>
@@ -262,24 +245,75 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
               {current.owner_id === viewer && onIt.length > 0 && (
                 <Button variant="outline" className="w-full" disabled={pending} onClick={async () => { if (await confirm({ title: `Close the period on ${current.name}?`, description: "Every metric on it that has a value for the last period is locked. Late values and corrections then need approval, and only a metric's owner can unlock it.", confirmLabel: "Lock the period" })) run(async () => { const n = unwrap(await closeWorkflowPeriod(current.id, day)); toast.success(`${n} metric${n === 1 ? "" : "s"} locked`); router.refresh(); }); }}><Lock aria-hidden /> Close the period</Button>
               )}
-            </div>
-          </aside>
-        </div>
-      )}
+          {history.length > 0 && (
+            <section aria-label="Run history">
+              <h2 className="text-sm font-semibold">{current.config.asking ? "Runs of this workflow" : "The workspace's daily runs"}</h2>
+              <ul className="mt-2 divide-y divide-border text-xs">
+                {history.map((r) => (
+                  <li key={r.day} className="flex flex-wrap justify-between gap-x-4 py-2">
+                    <span className="font-medium">{formatDate(r.day)}{r.trigger === "manual" ? ", by hand" : ""}</span>
+                    <span className={r.state === "failed" ? "text-destructive" : "text-muted-foreground"}>{r.state === "failed" ? "Failed" : r.state === "running" ? "Still running" : `${r.counts.prompts} asked, ${r.counts.reminders} reminded, ${r.counts.escalations} escalated`}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <PeriodTimelines timelines={timelines} />
+        </TabsContent>
+
+        <TabsContent value="settings" className="max-w-3xl space-y-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-1 max-sm:basis-full">
+              <span className="mb-1 block text-xs font-medium">Name</span>
+              <Input value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="w-40 max-sm:w-full">
+              <span className="mb-1 block text-xs font-medium">Due, working days after the period</span>
+              <Input type="number" min={0} max={30} value={cfg.dueWorkingDays} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, dueWorkingDays: Number(e.target.value) })} />
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-xs max-sm:min-h-11">
+            <NativeCheckbox checked={cfg.lockSummary === true} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, lockSummary: e.target.checked })} className="size-4 accent-[var(--foreground)]" />
+            Tell the owner when a period locks
+          </label>
+          <AskingFields asking={cfg.asking} disabled={!canEdit} clock={clock} periods={onIt.map((m) => m.period)} dueWorkingDays={cfg.dueWorkingDays}
+            onChange={(a) => { const next = { ...cfg, asking: a }; if (!a) delete next.asking; setCfg(next); }} />
+          {save}
+          {notOwner}
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            {promote && <Link href={promote} className="inline-flex min-h-11 items-center text-sm underline">Promote…</Link>}
+            {canEdit && canCreate && <SaveWorkflowTemplate workflow={current} mine={templates.filter((t) => t.owner_id === viewer)} />}
+            {canEdit && canCreate && <Button variant="outline" disabled={pending} onClick={async () => {
+              // The copy is made from what is saved, and opening it leaves this editor.
+              if (unsaved && !(await confirm({ title: "Duplicate without your unsaved changes?", description: "The copy is made from what is saved. Your changes here are lost when the copy opens; save first to keep them.", confirmLabel: "Duplicate anyway" }))) return;
+              run(async () => { const id = unwrap(await duplicateWorkflow(current.id)); toast.success("Workflow duplicated. The copy has no Metrics yet."); router.push(`/workflows/${id}`); });
+            }}><Copy aria-hidden /> Duplicate workflow</Button>}
+            {canEdit && onIt.length === 0 && <Button variant="ghost" className="text-destructive" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete ${current.name}?`, description: "No metric uses this workflow. It goes away for everyone, with its steps.", confirmLabel: "Delete workflow" })) run(async () => { unwrap(await deleteWorkflow(current.id)); router.push("/workflows"); }); }}><Trash2 aria-hidden /> Delete</Button>}
+          </div>
+          {canEdit && onIt.length > 0 && <p className="text-xs text-muted-foreground">To delete this workflow, first take its Metrics off it.</p>}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
 
-function Node({ icon: Icon, title, text, controls, children }: { icon: typeof Send; title: string; text: string; controls?: React.ReactNode; children?: React.ReactNode }) {
+/** One row of the timeline: folded to its icon, title and one line, and opening to its fields. */
+function Node({ icon: Icon, title, text, open, onToggle, controls, children }: { icon: typeof Send; title: string; text: string; open: boolean; onToggle: () => void; controls?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <li className="relative flex gap-3">
       <span className="z-[1] flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-card"><Icon aria-hidden className="size-4" /></span>
       <div className="stock min-w-0 flex-1 rounded-[var(--radius-card)] p-3 text-sm">
-        <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-0">
-          <div className="min-w-0 flex-1"><span className="font-semibold">{title}</span><p className="text-muted-foreground">{text}</p></div>
+        <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-0">
+          <Button type="button" variant="ghost" aria-expanded={open} onClick={onToggle} className="h-auto min-h-11 min-w-0 flex-1 shrink justify-start gap-2 px-0 text-left font-normal whitespace-normal hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{title}</span>
+              <span className={cn("block text-muted-foreground", !open && "truncate")}>{text}</span>
+            </span>
+            <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")} />
+          </Button>
           {controls}
         </div>
-        {children}
+        {open && children}
       </div>
     </li>
   );
@@ -491,7 +525,7 @@ function AskingPanel({ schedule, run, saved, canRun, pending, onRun }: { schedul
         <p className={run.state === "failed" ? "text-destructive" : "text-muted-foreground"}>
           Last run {run.day === schedule.today ? "today" : `on ${formatDate(run.day)}`}{run.trigger === "manual" ? ", started by hand" : ""}: {run.state === "failed" ? "it failed" : run.state === "running" ? "still running" : `${run.counts.prompts} asked, ${run.counts.reminders} reminded, ${run.counts.escalations} escalated`}.
         </p>
-      ) : (
+      ) : schedule.runsHidden ? null : (
         <p className="text-muted-foreground">No run yet. A schedule you save after its hour has passed starts on its next day.</p>
       )}
       {canRun && <Button variant="outline" className="w-full" disabled={pending} onClick={onRun}><Play aria-hidden /> Run this workflow now</Button>}
@@ -510,10 +544,10 @@ function RunPanel({ schedule, canRun, pending, onRun }: { schedule: Schedule; ca
         <p className={last.state === "failed" ? "text-destructive" : "text-muted-foreground"}>
           Last run {last.day === schedule.today ? "today" : `on ${formatDate(last.day)}`}{last.trigger === "manual" ? ", started by hand" : ""}: {last.state === "failed" ? "it failed" : last.state === "running" ? "still running" : `${last.counts.prompts} asked, ${last.counts.reminders} reminded, ${last.counts.escalations} escalated`}.
         </p>
-      ) : (
+      ) : schedule.runsHidden ? null : (
         <p className="text-muted-foreground">No run yet.</p>
       )}
-      {!schedule.scheduled && <p className="text-muted-foreground">Nothing has run by the clock here yet. Whoever runs Ziffr for this workspace still has to turn on the hourly schedule; until then, run today’s steps by hand.</p>}
+      {!schedule.scheduled && !schedule.runsHidden && <p className="text-muted-foreground">Nothing has run by the clock here yet. Whoever runs Ziffr for this workspace still has to turn on the hourly schedule; until then, run today’s steps by hand.</p>}
       {canRun && (
         <Button variant="outline" className="w-full" disabled={pending || schedule.todayRan} onClick={onRun}><Play aria-hidden /> {schedule.todayRan ? "Today's steps ran" : "Run today's steps now"}</Button>
       )}

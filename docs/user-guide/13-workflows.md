@@ -9,20 +9,40 @@ Open **Workspace → Workflows** in the sidebar. Owners, Admins and Members can 
 
 ## The Workflows page
 
-The list of Workflows is on the left, each with its owner and number of Metrics. The chosen Workflow's steps are in the middle, with what happened in each period below. On a wide screen, its Metrics and run times are on the right.
+The page starts with a table of all Workflows:
 
-On a phone the list comes first. Choose a Workflow to see its steps, and **All workflows** to go back. A note says the page is easier on a larger screen (see [Screens made for a larger screen](02-getting-started.md#screens-made-for-a-larger-screen)).
+| Column | What it shows |
+| --- | --- |
+| **Workflow** | Its name, owner, number of Metrics and how often they are due. |
+| **Values in** | How many of the values asked for the last ended period are in, as "1 of 2" with a bar. |
+| **Next** | The next reminder, escalation or Due Date; **Was due** with the date once it has passed; **Approval** while values wait for one; **Done** when everything is published. |
+| **State** | **Not started**, **Running**, the number of late values, or **Complete**. |
+
+Only Metrics you may see are counted. **New workflow**, **New from a template** and **From a Starter Kit** are at the top. Choose a row to open the Workflow, and **All workflows** to go back.
+
+A Workflow has four tabs:
+
+| Tab | What is there |
+| --- | --- |
+| **Steps** | A short summary of the rule in plain sentences, to read only, then the [steps](#the-steps). |
+| **Metrics** | Its Metrics, where each one stands this period, who submits it, and **Add Metrics…**. |
+| **Runs** | [When it runs](#when-workflows-run), **Run today's steps now**, [Close the period](#close-the-period), the last runs and [what happened in each period](#what-happened-period-by-period). |
+| **Settings** | Name, Due Date, the lock summary, the [Asking Schedule](#asking-schedule), Promote, templates, **Duplicate workflow** and **Delete**. |
+
+Changes on **Steps** and **Settings** are one draft: moving between tabs keeps it, and **Save workflow** on either tab saves all of it.
+
+On a phone the table becomes a list, one Workflow under the other. A note says the page is easier on a larger screen (see [Screens made for a larger screen](02-getting-started.md#screens-made-for-a-larger-screen)).
 
 ## Create a Workflow
 
 Northwind wants its books closed every month.
 
 1. Choose **New workflow**. It is created at once, named "New workflow".
-2. Type a **Name**, such as "Monthly finance close".
+2. On the **Settings** tab, type a **Name**, such as "Monthly finance close".
 3. Set **Due, working days after the period**, for example 3.
-4. Adjust the [steps](#the-steps). On the Approve step, choose **Add approver** and pick who confirms.
+4. On the **Steps** tab, adjust the [steps](#the-steps). Open the Approve step, choose **Add approver** and pick who confirms.
 5. Choose **Save workflow**. Changes take effect only then.
-6. Under **Metrics on it**, [add Revenue, Orders and Cost](#add-metrics-to-a-workflow).
+6. On the **Metrics** tab, [add Revenue, Orders and Cost](#add-metrics-to-a-workflow).
 
 A new Workflow starts with: due on the 3rd working day, remind 2 days before, ask the Stand-in on the Due Date if the value is missing, unusual if it changes more than 30 % or falls outside the target, an Approval with nobody chosen, and publish and lock.
 
@@ -35,29 +55,29 @@ A new Workflow starts with: due on the 3rd working day, remind 2 days before, as
 
 | To | Do this |
 | --- | --- |
-| Start from a team template | Choose **New from a template** (shown when there are Workflow Templates), pick the **Template**, name the Workflow, pick the Approvers (and if you like a [Stand-in](#when-the-approver-is-not-there) for each) and choose **Create Workflow**. A template keeps how many Approvers there are, never who. |
+| Start from a team template | Choose **New from a template** on the Workflows page (shown when there are Workflow Templates), pick the **Template**, name the Workflow, pick the Approvers (and if you like a [Stand-in](#when-the-approver-is-not-there) for each) and choose **Create Workflow**. A template keeps how many Approvers there are, never who. |
 | Start from a Starter Kit | Owners and Admins: **From a Starter Kit** (see [Starter Kits](23-starter-kits.md)). |
-| Copy one of yours | **Duplicate workflow**. It copies the saved steps, Due Date, settings and Asking Schedule as "<name> (copy)", with no Metrics, and sends nothing. People who have left are not in it. A Send Snapshot step has no dashboard if you may no longer take one of it. Webhooks are kept only if an Owner or Admin copies. |
+| Copy one of yours | **Duplicate workflow** on the **Settings** tab. It copies the saved steps, Due Date, settings and Asking Schedule as "<name> (copy)", with no Metrics, and sends nothing. People who have left are not in it. A Send Snapshot step has no dashboard if you may no longer take one of it. Webhooks are kept only if an Owner or Admin copies. |
 | Share it as a template | **Save as template…**, then **Save Workflow Template**. It keeps the Due Date and steps without the people. Owners, Admins and Members can save one; only you change yours. |
 
 ### Delete a Workflow
 
-1. Remove its Metrics. **Delete** is offered only while none uses it.
+1. Remove its Metrics. **Delete**, on the **Settings** tab, is offered only while none uses it.
 2. Choose **Delete**, then **Delete workflow**. It goes away for everyone.
 
 ## Add Metrics to a Workflow
 
-1. Under **Metrics on it** choose **Add Metrics…**.
+1. On the **Metrics** tab choose **Add Metrics…**.
 2. Tick Metrics you own (Derived Metrics are calculated and cannot be picked). One already on another Workflow says which, and adding it moves it.
 3. Choose the **Add** button under the list. It shows how many you ticked.
 
 **Remove** takes a Metric you own off again. For a Metric you do not own, its owner chooses the Workflow in [the Metric's box](#a-metrics-workflow-box).
 
-For each Metric you may see, the panel shows the last ended period and Due Date, the state (**Not started**, **Asked, waiting**, **In, not approved yet**, **Waiting for approval**, **Published**, **Published and locked**), a note such as why a value is unusual or who sent it back, and who submits it and their Stand-in.
+For each Metric you may see, the tab shows the last ended period and Due Date, the state (**Not started**, **Asked, waiting**, **In, not approved yet**, **Waiting for approval**, **Published**, **Published and locked**), a note such as why a value is unusual or who sent it back, and who submits it and their Stand-in.
 
 ## The steps
 
-The steps form a timeline from top to bottom. The owner moves or removes a step with its icon buttons ("Move … earlier", "Move … later", "Remove …"). **Tell** and **Checklist item** steps can also be duplicated. A copied Tell step keeps its Webhooks only if an Owner or Admin copies it. **Add step** offers the other kinds. A Workflow holds up to 12 steps besides 20 checklist items.
+The steps form a timeline from top to bottom. Each step is one row with its title and a line about it; choose the row to open its fields. The owner moves or removes a step with the icon buttons on the row ("Move … earlier", "Move … later", "Remove …"). **Tell** and **Checklist item** steps can also be duplicated. A copied Tell step keeps its Webhooks only if an Owner or Admin copies it. **Add step** offers the other kinds. A Workflow holds up to 12 steps besides 20 checklist items.
 
 **Ask** is always first and cannot be changed: "When the period ends, ask each submitter in the way each one chose. While someone is away, their stand-in is asked." Each Submitter gets a **Prompt** (see [Your settings](28-your-settings.md)). A Stand-in is asked in the absent person's place also when they submit the Metric themselves or stand in for someone else too: each request and its form link say whose number it is, and what they enter there counts as that person's. Who stands in for two or more people on one Metric records by the link or a reply to the request, because Ziffr does not guess for whom a number is meant.
 
@@ -165,7 +185,7 @@ The value then counts. A corrected value replaces the old one, which is kept as 
 A Self-check never moves. An Approval moves when:
 
 - **The Approver is Away.** A new Approval moves at once, a waiting one at the next run. It goes to the first of these who may take it and is not Away: the **Stand-in** named for them in the Approve step, the Metric Owner, the Workflow's owner. Stand-ins do not chain. If nobody can, it stays, and the timeline says why. It does not move back when they return.
-- **Someone hands it over.** The Approver, the Workflow's owner, Owners and Admins choose **Hand over approval** (on the task, the [value's page](10-metrics.md#a-periods-page) or **Metrics on it**), pick a person under **Who approves instead?** and choose **Hand over**. Nobody can hand an Approval to themselves. One handed to someone who is Away moves on at the next run. When there is nobody to pick, Ziffr says "Nobody else can take this approval now." Someone it was handed or moved to cannot pass it on again, unless they own the Workflow or are an Owner or Admin.
+- **Someone hands it over.** The Approver, the Workflow's owner, Owners and Admins choose **Hand over approval** (on the task, the [value's page](10-metrics.md#a-periods-page) or the **Metrics** tab), pick a person under **Who approves instead?** and choose **Hand over**. Nobody can hand an Approval to themselves. One handed to someone who is Away moves on at the next run. When there is nobody to pick, Ziffr says "Nobody else can take this approval now." Someone it was handed or moved to cannot pass it on again, unless they own the Workflow or are an Owner or Admin.
 
 The Stand-in is chosen by the Workflow's owner and must see every Metric on the Workflow. A Guest, a Feed or an Approver of that step cannot be one. A saved one who later cannot see a Metric is passed over for it, with a note to the owner. It is not set through the API or assistants.
 
@@ -191,13 +211,13 @@ Locking by hand is on the Metric's **History** tab, see [Locks](#locks).
 
 ## Filling in from the Workflows page
 
-Under a Metric in **Metrics on it**, the Metric Owner or Workflow owner sees **Fill in for …** while the Submitter's value is missing. It is greyed out before the Due Date unless the Submitter is Away. Type the value and choose **Enter it for …** with their name. It is marked as entered by you, and they can replace it until the period is locked. See [Filling in a value for someone](11-adding-values.md#filling-in-a-value-for-someone). Guests never see it.
+Under a Metric on the **Metrics** tab, the Metric Owner or Workflow owner sees **Fill in for …** while the Submitter's value is missing. It is greyed out before the Due Date unless the Submitter is Away. Type the value and choose **Enter it for …** with their name. It is marked as entered by you, and they can replace it until the period is locked. See [Filling in a value for someone](11-adding-values.md#filling-in-a-value-for-someone). Guests never see it.
 
 ## Asking Schedule
 
 By default a Workflow runs with the Workspace's daily run. To give it its own times:
 
-1. Under **Runs**, choose **On its own schedule**.
+1. On the **Settings** tab, under **Runs**, choose **On its own schedule**.
 2. Choose the hour under **at** (by default the workspace's hour) and the days.
 3. Choose **Save workflow**.
 
@@ -207,22 +227,22 @@ The page then says, for example, "Runs every day at 08:00 (UTC). Next: 24 Dec 20
 
 ## When Workflows run
 
-Workflows without their own schedule run once a day at the time the panel names. Owners and Admins set it under **Workspace → General**, **Workspace time** (see [Workspace settings](25-workspace-settings.md)). The panel also shows the last run: when, whether by hand, and how many were asked, reminded and escalated.
+Workflows without their own schedule run once a day at the time the **Runs** tab names. Owners and Admins set it under **Workspace → General**, **Workspace time** (see [Workspace settings](25-workspace-settings.md)). The tab also lists the last runs: the day, whether by hand, and how many were asked, reminded and escalated. A Guest sees no runs of the Workspace.
 
 To run now (Owners and Admins):
 
-1. Choose **Run today's steps now**.
+1. On the **Runs** tab, choose **Run today's steps now**.
 2. Ziffr answers "Done: N requests, N reminders and N escalations made." The Outbox shows what has gone out.
 
-Each day runs only once. The button then reads "Today's steps ran". If the panel says nothing has run by the clock yet, whoever runs Ziffr must turn on the hourly schedule.
+Each day runs only once. The button then reads "Today's steps ran". If the tab says nothing has run by the clock yet, whoever runs Ziffr must turn on the hourly schedule.
 
-**In the demo**, nothing runs by the clock. Under **Demo controls**, **Pretend today is** shows the Workflows as of another day.
+**In the demo**, nothing runs by the clock. On the **Runs** tab, under **Demo controls**, **Pretend today is** shows the Workflows as of another day.
 
 ## Close the period
 
 Close all Metrics of a Workflow at once.
 
-1. Choose **Close the period** (Workflow owner, while Metrics use it).
+1. On the **Runs** tab, choose **Close the period** (Workflow owner, while Metrics use it).
 2. Read the question and choose **Lock the period**.
 3. A message says how many Metrics were locked.
 
@@ -262,7 +282,7 @@ A period is **finished** once every value asked for is published and locked and 
 
 ## What happened, period by period
 
-Under the steps, each period has a timeline, newest open, the last four folded. It shows how many values are in ("5 of 6 in", values and checklist Tasks together) and whether it is published or locked, then events with day and time: who was asked and reminded, values that came in (and who entered them for someone), Approvals, Self-checks, Escalations, Questions and Tasks, a "with a note" mark, publishing and locking, Checklist items and Tasks, and Snapshots.
+On the **Runs** tab, each period has a timeline, newest open, the last four folded. It shows how many values are in ("5 of 6 in", values and checklist Tasks together) and whether it is published or locked, then events with day and time: who was asked and reminded, values that came in (and who entered them for someone), Approvals, Self-checks, Escalations, Questions and Tasks, a "with a note" mark, publishing and locking, Checklist items and Tasks, and Snapshots.
 
 Everyone sees only what they may see. A Metric you cannot see appears as a count only. Item words and Threads show only if you may read them. Assistants read the same with `period_status`.
 

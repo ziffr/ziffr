@@ -74,7 +74,7 @@ export const MASKED_PAGES = [
   "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
   "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",
   "/settings/starter-kits/drafts/:draft/questions", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
-  "/welcome/import/:import",
+  "/welcome/import/:import", "/workflows/:workflow",
 ];
 
 const PATTERNS = MASKED_PAGES.map((p) => p.split("/"));
