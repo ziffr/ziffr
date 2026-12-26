@@ -306,6 +306,19 @@ export type PackWidgetBody = { view: string; metricSlots: number[]; settings: Wi
  * give a thing, by what was picked. */
 export type PackGatherFrom = { templates?: PackTemplateRow[]; held?: ReadonlyMap<string, string>; taken?: Iterable<string>; designs?: ReadonlyMap<string, string>; preferred?: ReadonlyMap<string, string> };
 
+/** The picked Themes as the kit holds them; a logo of its own stays out unless it is the kit's one logo. */
+function themeFilesOf(themes: { r: Row; key: string }[], logo: string | null, leftOut: ExportResult["leftOut"], sources: Map<string, string>): Pack["contents"]["themes"] {
+  const themeFiles: Pack["contents"]["themes"] = [];
+  for (const { r, key } of themes) {
+    const own = (r.slides as { logo?: unknown } | null)?.logo;
+    const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
+    if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Starter Kit's one logo." });
+    const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
+    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
+  }
+  return themeFiles;
+}
+
 /** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
  * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
  * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
@@ -473,14 +486,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   }
   const views: Pack["contents"]["views"] = [];
   for (const d of designs) if (keep(d.r.body, checkViewDesignValue(d.r.body).ok ? { ok: true, value: d.r.body } : { ok: false, problems: [] }, String(d.r.name), leftOut)) views.push({ key: d.key, design: d.r.body as ViewDesign });
-  const themeFiles: Pack["contents"]["themes"] = [];
-  for (const { r, key } of themes) {
-    const own = (r.slides as { logo?: unknown } | null)?.logo;
-    const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
-    if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Starter Kit's one logo." });
-    const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
-    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
-  }
+  const themeFiles = themeFilesOf(themes, logo, leftOut, sources);
 
   const looks = await gatherLooks(ws, ids("looks"), (r) => { const k = keyFor(from.preferred?.get(`look:${r.num}`) ?? r.pack_key, String(r.name)); sources.set(k, `look:${r.num}`); return k; }, leftOut);
 

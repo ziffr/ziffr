@@ -136,6 +136,30 @@ function madeWith(e: PackSetupOptions["entries"][number], inputs: string[], opti
   return `, a Total that adds up ${inputs[0]} of every ${options.repeats.find((r) => r.key === of)?.name ?? of}, made too`;
 }
 
+/** The Hierarchies the kit brings: ticked to be made, or why they are left out. */
+function HierarchiesToMake({ options, trees, setTrees }: { options: PackSetupOptions; trees: Set<string>; setTrees: (change: (now: Set<string>) => Set<string>) => void }) {
+  if (!options.hierarchies.length) return null;
+  return (
+    <fieldset className="space-y-1">
+      <legend className="mb-1 text-xs font-medium">Hierarchies to make</legend>
+      {options.hierarchiesRefusal ? (
+        <p className="text-xs">{options.hierarchies.map((h) => h.name).join(", ")} {options.hierarchies.length === 1 ? "is" : "are"} left out. {options.hierarchiesRefusal}</p>
+      ) : (
+        <>
+          {options.hierarchies.map((h) => (
+            <label key={h.key} className="flex items-start gap-2">
+              <NativeCheckbox checked={trees.has(h.key)} onChange={(ev) => { const on = ev.target.checked; setTrees((p) => { const n = new Set(p); if (on) n.add(h.key); else n.delete(h.key); return n; }); }} className="mt-0.5" />
+              <span>{h.name} <span className="text-xs text-muted-foreground">{h.items} Item{h.items === 1 ? "" : "s"}{h.numbers.length ? `, with ${h.numbers.join(", ")}` : ""}</span></span>
+            </label>
+          ))}
+          <p className="text-xs text-muted-foreground">You own every Item. Set Owners and access on the Hierarchy afterwards.</p>
+        </>
+      )}
+    </fieldset>
+
+  );
+}
+
 function SetUpForm({ options, viewer, adding, practice = false, onClose }: { options: PackSetupOptions; viewer: string; adding?: Adding; /** In a Practice Workspace the result offers made-up numbers. */ practice?: boolean; onClose: () => void }) {
   const router = useRouter();
   const [start0] = useState(() => (adding ? lineSetupStart(adding.repeat.key, adding.start) : setupStart(options, viewer)));
@@ -306,24 +330,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
         )}
       </fieldset>
 
-      {!adding && options.hierarchies.length > 0 && (
-        <fieldset className="space-y-1">
-          <legend className="mb-1 text-xs font-medium">Hierarchies to make</legend>
-          {options.hierarchiesRefusal ? (
-            <p className="text-xs">{options.hierarchies.map((h) => h.name).join(", ")} {options.hierarchies.length === 1 ? "is" : "are"} left out. {options.hierarchiesRefusal}</p>
-          ) : (
-            <>
-              {options.hierarchies.map((h) => (
-                <label key={h.key} className="flex items-start gap-2">
-                  <NativeCheckbox checked={trees.has(h.key)} onChange={(ev) => { const on = ev.target.checked; setTrees((p) => { const n = new Set(p); if (on) n.add(h.key); else n.delete(h.key); return n; }); }} className="mt-0.5" />
-                  <span>{h.name} <span className="text-xs text-muted-foreground">{h.items} Item{h.items === 1 ? "" : "s"}{h.numbers.length ? `, with ${h.numbers.join(", ")}` : ""}</span></span>
-                </label>
-              ))}
-              <p className="text-xs text-muted-foreground">You own every Item. Set Owners and access on the Hierarchy afterwards.</p>
-            </>
-          )}
-        </fieldset>
-      )}
+      {!adding && <HierarchiesToMake options={options} trees={trees} setTrees={setTrees} />}
 
       {repeats.map((r) => (
         <RepeatLines key={r.key} one={Boolean(adding)} repeat={r} rows={lines[r.key] ?? []} onChange={(rows) => setLines((x) => ({ ...x, [r.key]: rows }))} plan={planned.plan} chosen={(row, position) => chosen(planned.plan, row.fills, position)} />

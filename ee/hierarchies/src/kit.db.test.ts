@@ -59,8 +59,8 @@ describe("a Hierarchy in a Starter Kit", () => {
 
     const b = await ws("kit-tree-to");
     const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
-    expect((await setUpFromPack(b.actor, install, { hierarchies: ["hierarchy-1"] })).hierarchies).toEqual(["Sales"]);
-    expect((await setUpFromPack(b.actor, install, { hierarchies: ["hierarchy-1"] })).hierarchies).toEqual([]);
+    expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual(["Sales"]);
+    expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual([]);
     expect((await listHierarchies(b.actor)).map((h) => h.name)).toEqual(["Sales"]);
   });
 
