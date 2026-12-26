@@ -18,7 +18,9 @@ export const SNAPSHOT_VALUES_PER_METRIC = 240;
 /** A Snapshot as a program sees it in a list: no author, no words. */
 export type ApiSnapshotSummary = {
   id: number; dashboard: number; kind: SnapshotSummary["kind"]; label: string; start: string; end: string;
-  takenAt: string; automatic: boolean; shown: boolean; path: string;
+  takenAt: string; automatic: boolean; shown: boolean;
+  /** Taken before the period was closed (GLOSSARY: Interim Snapshot); otherwise it is the period's Closing one. */
+  interim: boolean; path: string;
 };
 
 /** One Snapshot read: the dashboard's name and introduction then, its widgets with their words, and the values it
@@ -29,11 +31,13 @@ export type ApiSnapshot = ApiSnapshotSummary & {
   widgets: { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: ApiNote }[];
   metrics: { slug: string; name: string; unit: string; values: { period: string; value: number }[] }[];
   corrections: { metric: string; period: string; was: number; now: number | null }[];
+  /** The values that were missing when it was taken, only of Metrics the creator sees; never who was asked. */
+  missing: { metric: string; periods: string[]; arrivedSince: { period: string; value: number }[] }[];
 };
 
 
 const summaryOf = (s: SnapshotSummary): ApiSnapshotSummary => ({
-  id: s.id, dashboard: s.dashboardId, kind: s.kind, start: s.start, end: s.end, label: s.label, takenAt: s.takenAt, automatic: s.automatic, shown: s.shownAt !== null,
+  id: s.id, dashboard: s.dashboardId, kind: s.kind, start: s.start, end: s.end, label: s.label, takenAt: s.takenAt, automatic: s.automatic, shown: s.shownAt !== null, interim: s.interim,
   path: `/dashboards/${s.dashboardId}/snapshots/${s.id}`,
 });
 
@@ -69,6 +73,11 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
     // Data was cut to the Metrics the creator sees now; the unit is the one the Snapshot kept.
     metrics: open.map((m) => ({ slug: m.slug, name: m.name, unit: m.unit, values: (s.data.series[m.slug] ?? []).slice(-SNAPSHOT_VALUES_PER_METRIC).map((p) => ({ period: p.period, value: p.value })) })),
     corrections: s.corrections.filter((c) => openSlugs.has(c.slug)).map((c) => ({ metric: c.slug, period: c.period, was: c.was, now: c.now })),
+    // Missing values only: people, Questions and Tasks stay with the people on the dashboard. The same cut as the values.
+    missing: (s.missing?.lines ?? []).flatMap((l) => {
+      const slug = l.kind === "value" ? slugOf.get(l.metricId) : undefined;
+      return l.kind === "value" && slug ? [{ metric: slug, periods: l.periods, arrivedSince: l.since.map((x) => ({ period: x.start, value: x.value })) }] : [];
+    }),
   };
 }
 

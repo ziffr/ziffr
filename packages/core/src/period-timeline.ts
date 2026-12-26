@@ -328,7 +328,7 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
   const widgets = await byIds(c.dashboards.map((d) => d.id), (some, from, to) => db().from("widgets").select("id, dashboard_id, metric_ids, settings").eq("workspace_id", ws).in("dashboard_id", some).order("id").range(from, to));
   const asked = new Set(ids);
   const drawn = widgets.map((w) => ({ dashboardId: w.dashboard_id as number, metricIds: widgetMetricIds(w.metric_ids as number[], w.settings as never).filter((id) => asked.has(id)) })).filter((w) => w.metricIds.length);
-  const snapshots = await byIds([...new Set(drawn.map((w) => w.dashboardId))], (some, from, to) => db().from("dashboard_snapshots").select("id, dashboard_id, label, shown_at, period_start").eq("workspace_id", ws).in("dashboard_id", some).in("period_start", periods).is("deleted_at", null).not("shown_at", "is", null).order("id").range(from, to));
+  const snapshots = await byIds([...new Set(drawn.map((w) => w.dashboardId))], (some, from, to) => db().from("dashboard_snapshots").select("id, dashboard_id, label, interim, shown_at, period_start").eq("workspace_id", ws).in("dashboard_id", some).in("period_start", periods).is("deleted_at", null).not("shown_at", "is", null).order("id").range(from, to));
 
   // The dashboard a sent Snapshot belongs to is the one the run kept (not whatever the step names now).
   const snaps = await byIds(stepRuns.flatMap((r) => (r.snapshot_id ? [r.snapshot_id as number] : [])), (some, from, to) => db().from("dashboard_snapshots").select("id, dashboard_id").eq("workspace_id", ws).in("id", some).order("id").range(from, to));
@@ -497,7 +497,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
   if (actor.role !== "guest") raw.push(...await awayLines(ws, states as Parameters<typeof awayLines>[1], localTime(new Date(), zone).day, actionById, named, nameOf));
   for (const s of snapshots) {
     const dash = dashboards.find((d) => d.id === s.dashboard_id)!;
-    raw.push({ at: new Date(s.shown_at as string), kind: "snapshot", metric: null, text: `Snapshot ${s.label} of ${dash.name} is ready`, path: `/dashboards/${dash.id}/snapshots/${s.id}` });
+    raw.push({ at: new Date(s.shown_at as string), kind: "snapshot", metric: null, text: `${s.interim ? "Interim Snapshot" : "Snapshot"} ${s.label} of ${dash.name} is ready`, path: `/dashboards/${dash.id}/snapshots/${s.id}` });
   }
 
   const own = await workflowLines({ ws, workflowId, period, label, viewer, role: actor.role, groups, dashboards, flow, stepRuns: rows.stepRuns.filter((r) => r.workflow_id === workflowId && r.period_start === period), snaps: rows.snaps, mine, states, tasks: taskRows });

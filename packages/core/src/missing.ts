@@ -105,11 +105,13 @@ const THREAD = "id, workspace_id, metric_id, period_start, workflow_id, checklis
  * program) Tasks and Questions stay out and nobody is named. */
 export async function readMissing(actor: Actor, kept: KeptMissing | null, what: { metrics: Metric[]; now: Pick<CanvasData, "series" | "pending" | "metrics"> | null; valuesOnly?: boolean }): Promise<MissingLine[]> {
   if (isComplete(kept) || !kept) return [];
+  // A Guest gets the missing values only, as a program does: not who was asked, no Questions and no Tasks of the team.
+  const valuesOnly = what.valuesOnly || actor.role === "guest";
   const ws = actor.workspaceId;
   const seen = new Map(what.metrics.map((m) => [m.id, m]));
   const live = new Map((what.now?.metrics ?? []).map((m) => [m.id, m]));
   const values = kept.values.filter((v) => seen.has(v.m));
-  const people = what.valuesOnly ? [] : await peopleFor(actor);
+  const people = valuesOnly ? [] : await peopleFor(actor);
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? null;
   // What came since: only what this reader sees recorded now, and never a value that still waits for approval.
   const arrivedOf = (v: KeptMissingValue) => {
@@ -130,7 +132,7 @@ export async function readMissing(actor: Actor, kept: KeptMissing | null, what: 
     kind: "value", metricId: v.m, name: seen.get(v.m)!.name, periods: v.starts, people: v.by.flatMap((id) => nameOf(id) ?? []), waits: Boolean(v.waits), late: v.late,
     since: arrived.get(v)!.map((x) => ({ start: x.period, on: days.get(`${v.m}:${x.period}`) ?? null, value: x.value })),
   }));
-  if (what.valuesOnly || (!kept.tasks.length && !kept.questions.length)) return lines;
+  if (valuesOnly || (!kept.tasks.length && !kept.questions.length)) return lines;
 
   const flowIds = [...new Set(kept.tasks.map((t) => t.w))];
   const [groups, asked, given, flows, owners] = await Promise.all([
@@ -142,7 +144,7 @@ export async function readMissing(actor: Actor, kept: KeptMissing | null, what: 
   ]);
   const ownerOf = new Map((owners.data ?? []).map((m) => [m.id as number, m.owner_id as string]));
   // Whether a Metric's Threads may be read is asked of what they see today, not of what the Snapshot kept.
-  const can = threadReader(actor.personId, groups, (id) => ownerOf.get(id), ws, new Set(live.keys()), actor.role);
+  const can = threadReader(actor.personId, groups, (id) => ownerOf.get(id), ws, new Set(what.now ? live.keys() : seen.keys()), actor.role);
   const threads = (await openRows("actions", ws, [...(asked.data ?? []), ...(given.data ?? [])].filter((a) => can(a as never)))) as unknown as Thread[];
   const me = { id: actor.personId, role: actor.role, groupIds: groups.filter((g) => g.members.includes(actor.personId)).map((g) => g.id) };
   const day = (a: Thread) => String(a.updated_at).slice(0, 10);

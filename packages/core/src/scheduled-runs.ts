@@ -1,6 +1,7 @@
 // Workflows on a clock (spec 0005, ticket #85; GLOSSARY: Workflow, Due Date, Escalation). A job a scheduler calls
 // every hour runs each workspace's Workflows once a day, at its run hour in its own time zone, and reminds people of
 // tasks due within two days. Each day is claimed in workflow_runs before anything is sent, so it runs once.
+import { sendDueSnapshots } from "./send-snapshot";
 import { openWorkflowRows } from "./workflow-rows";
 import { addDays, format, parseISO } from "date-fns";
 import { db } from "./db";
@@ -165,6 +166,8 @@ export async function runDueWorkspaces(now: Date = new Date(), only?: string[]):
     else if (outcome === "failed") failed++;
     // Whatever goes wrong in one workspace never stops the next.
     const asking = await runAskingWorkflowsIfDue(clock, now, run).catch(() => ({ ran: 0, failed: 1 }));
+    // Send Snapshot steps with a set weekday and hour (GLOSSARY: Send Snapshot), at that hour.
+    await sendDueSnapshots(clock, now).catch(() => console.error("The Snapshots due at a set hour could not be sent; the Workflow's daily run tries again."));
     askingRan += asking.ran;
     askingFailed += asking.failed;
     await run?.flush().catch(() => { failed++; console.error("Some Prompts of a workspace's run could not be made; the next run asks them."); });

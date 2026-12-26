@@ -240,18 +240,21 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const today = opts.today ?? (await workspaceToday(ws));
   if (p.end >= today) throw new Refused(`${p.label} is not over yet. Take its Snapshot once it is.`);
   if (Number(p.start.slice(0, 4)) < Number(today.slice(0, 4)) - MAX_YEARS_BACK) throw new Refused(`Snapshots go back ${MAX_YEARS_BACK} years at most.`);
-  const { data: sofar } = await db().from("dashboard_snapshots").select("id, interim, shown_at, period_kind, period_start").eq("workspace_id", ws).eq("dashboard_id", dashboardId).is("deleted_at", null);
-  const ofPeriod = (sofar ?? []).filter((r) => r.period_kind === p.kind && r.period_start === p.start);
+  const { data: sofar, error: unread } = await db().from("dashboard_snapshots").select("id, interim, shown_at, taken_by, words_changed_at, period_kind, period_start").eq("workspace_id", ws).eq("dashboard_id", dashboardId).is("deleted_at", null);
+  if (unread || !sofar) throw new Error("The dashboard's Snapshots could not be read.");
+  const ofPeriod = sofar.filter((r) => r.period_kind === p.kind && r.period_start === p.start);
   if (ofPeriod.some((r) => !r.interim)) throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
-  // The interim ones it takes the place of make room for it.
-  const count = (sofar ?? []).length - ofPeriod.filter((r) => r.interim).length;
-  const most = await sendingLimit("snapshotsPerDashboard");
-  if (count >= most) throw new Refused(`A dashboard keeps ${most} Snapshots at most. Delete old ones first.`);
   const { widgets, metricIds } = await snapshotWidgets(actor, dashboardId);
   // Whoever takes it vouches for what it shows: every Metric on it must be one they see, or a live Offered Metric they read as a
   // non-Guest member (spec 0088 D5); never through an Access Key. The offered numbers are kept sealed in the data, marked.
   await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
   const interim = !opts.automatic && !opts.close && !(await closesOn(ws, dashboardId, metricIds, [p], today)).has(`${p.kind}:${p.start}`);
+  // The interim ones it takes the place of, by the rules of deleting one; one that stays counts as any other Snapshot does.
+  const replaced = await replaceable(actor, dash.role, ofPeriod.filter((r) => r.interim && (interim || !r.shown_at)));
+  // One interim Snapshot per period: where the actor may not replace the one there is, they take none beside it.
+  if (interim && replaced.length < ofPeriod.length) throw new Refused(`There is an interim Snapshot of ${p.label} already, and only the dashboard's owner can replace it.`);
+  const most = await sendingLimit("snapshotsPerDashboard");
+  if (sofar.length - replaced.length >= most) throw new Refused(`A dashboard keeps ${most} Snapshots at most. Delete old ones first.`);
   const offered = await offeredToKeep(actor, metricIds, p.end);
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds, keepNoteId: true });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
@@ -289,7 +292,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   }).select("id").single();
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
-  await dropInterim(ws, dashboardId, p, actor.personId, interim ? { newerThan: snapshotId } : { unshown: true });
+  await dropInterim(actor, { id: dashboardId, name: dash.name, role: dash.role }, p, replaced, snapshotId, interim, opts.accessKeyId);
   await scrubErasedGoalWords(ws, cut.goals, { table: "dashboard_snapshots", id: made.id as number }); // a note erased for good while this was being taken
   await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(interim ? { interim: true } : {}), ...(missing.values.length ? { values_missing: missing.values.length } : {}), ...(missing.tasks.length ? { tasks_missing: missing.tasks.length } : {}), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
@@ -302,15 +305,40 @@ export async function closePeriodNow(actor: Actor, dashboardId: number, period: 
   return takeSnapshot(actor, dashboardId, period, { ...opts, close: true });
 }
 
-/** Removes interim Snapshots of a period that are replaced: every older one when a new interim one was taken, and, when the
- * Closing one was, those nobody else was shown (one that was shown stays, listed under it). Deleted as `deleteSnapshot`
- * does: numbers and words go. The new Snapshot is there by now, so a failure here leaves an extra one, never none. */
-async function dropInterim(ws: string, dashboardId: number, p: SnapshotPeriod, by: string, which: { newerThan: number } | { unshown: true }): Promise<void> {
-  let q = db().from("dashboard_snapshots").update({ deleted_at: new Date().toISOString(), deleted_by: by, frozen: null, words: {} }).eq("workspace_id", ws).eq("dashboard_id", dashboardId).eq("period_kind", p.kind).eq("period_start", p.start).eq("interim", true).is("deleted_at", null);
-  q = "newerThan" in which ? q.lt("id", which.newerThan) : q.is("shown_at", null);
-  const { data, error } = await q.select("id");
-  if (error) return console.error("An interim Snapshot that was replaced could not be removed");
-  if (data?.length) await db().from("versions").delete().eq("object_type", "snapshot").in("object_id", data.map((r) => r.id as number));
+/** Which interim Snapshots the actor may have replaced, by the rules of `deleteSnapshot`: the dashboard's owner any; an Editor
+ * only a draft they took themselves that nobody was shown or has written in, so taking one never removes what others
+ * were given or wrote. Never one of the demo's seed. */
+async function replaceable(actor: Actor, role: string, rows: { id: number; shown_at: string | null; taken_by: string | null; words_changed_at: string | null }[]): Promise<number[]> {
+  const out: number[] = [];
+  for (const r of rows) {
+    if (role !== "owner") {
+      if (r.taken_by !== actor.personId || r.shown_at || r.words_changed_at) continue;
+      // A draft that was written in has a Version.
+      const { count, error } = await db().from("versions").select("id", { count: "exact", head: true }).eq("object_type", "snapshot").eq("object_id", r.id);
+      if (error || count) continue;
+    }
+    if (await refuseSeeded(actor, "dashboard_snapshots", r.id).then(() => true, () => false)) out.push(r.id);
+  }
+  return out;
+}
+
+/** Removes the interim Snapshots a new one takes the place of, as `deleteSnapshot` does: numbers, words and Versions go, and
+ * each is written down. What may go is asked again now, since taking one takes a while: one shown or written in meanwhile
+ * stays. The new Snapshot is there by now, so a failure here leaves an extra one, never none. */
+async function dropInterim(actor: Actor, dash: { id: number; name: string; role: string }, p: SnapshotPeriod, ids: number[], by: number, interim: boolean, accessKeyId?: number): Promise<void> {
+  if (!ids.length) return;
+  const ws = actor.workspaceId;
+  const { data: rows } = await db().from("dashboard_snapshots").select("id, shown_at, taken_by, words_changed_at").eq("workspace_id", ws).eq("interim", true).in("id", ids).is("deleted_at", null);
+  for (const id of await replaceable(actor, dash.role, (rows ?? []).filter((r) => interim || !r.shown_at))) {
+    let q = db().from("dashboard_snapshots").update({ deleted_at: new Date().toISOString(), deleted_by: actor.personId, frozen: null, words: {} }).eq("id", id).eq("workspace_id", ws).eq("interim", true).is("deleted_at", null);
+    // Only the owner taking a new interim one replaces one that was shown.
+    if (!interim || dash.role !== "owner") q = q.is("shown_at", null);
+    const { data: gone, error } = await q.select("id");
+    if (error) console.error("An interim Snapshot that was replaced could not be removed");
+    if (error || !gone?.length) continue;
+    await db().from("versions").delete().eq("object_type", "snapshot").eq("object_id", id);
+    await audit(actor, { kind: "snapshot.deleted", object: { type: "dashboard", id: dash.id, name: dash.name }, accessKeyId, details: { snapshot_id: id, period: p.label, replaced_by: by } });
+  }
 }
 
 /** A dashboard's Snapshots the actor may open, newest period first: shown ones for everyone who may open the
@@ -456,6 +484,13 @@ export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asP
   // The box "What was missing" is read for this reader, by today's rules; a program gets the missing values only, and no name.
   const lines = await readMissing(actor, kept, { metrics: seen.data.metrics, now, valuesOnly: opts.asPerson !== true });
   return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections, missing: kept && lines.length ? { at: kept.at, lines } : null, closingId: row.interim ? await closingOf(actor, row) : null };
+}
+
+/** What was missing in a Snapshot, the lines the actor may read; null when they may not open it. Used where a Snapshot is
+ * listed with how complete it is (snapshot-status.ts), so it is read by the same rules as the Snapshot itself. */
+export async function missingOfSnapshot(actor: Actor, id: number): Promise<MissingShown | null> {
+  const open = await openSnapshot(actor, id, { asPerson: true }).catch(() => null);
+  return open && (open.missing ?? { at: open.takenAt.slice(0, 10), lines: [] });
 }
 
 /** The Closing Snapshot of an interim one's period, when the actor may open it. */
