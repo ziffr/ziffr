@@ -14,6 +14,8 @@ The partner can now offer you Starter Kits. It sees your Workspace's name and wh
 
 ## Accept or decline an offer
 
+When an offer arrives, the other Owners and Admins get a short notice the way they chose to hear from Ziffr. It names the Starter Kit, its version and the partner. A newer version that replaces a waiting one sends no second notice, and a person who stopped requests by email gets none.
+
 Waiting offers are listed under **Offered to you**. Nothing is added by itself.
 
 - **Look at it** shows the Preview with made-up data, or, when you already have the kit from this partner, what the new version would change. Confirm what is asked and add or update it.
@@ -35,3 +37,7 @@ With the Partner Edition, **Developer** also opens your **Partner Library**.
 - **Your clients**: each client with its offers and whether they are waiting, accepted, declined or withdrawn. **Withdraw** takes back a waiting offer, **End connection** ends it.
 
 If the Partner Edition ends, the Partner Library stays open while something of yours is out: you can only **Remove** versions, **Withdraw** offers, **End connection** and **Stop this code**.
+
+## With a program or an assistant
+
+An [Access Key](../guides/api.md#partner-kits) of an Owner or Admin can list the library, the clients and the waiting offers, and a program's key can offer a version to a client. A connected assistant can read the same and give you the page where you send an offer. Accepting and declining happen only here.

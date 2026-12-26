@@ -470,6 +470,10 @@ Access given on a Hierarchy Item is never stored as Shares. `packages/core/src/h
 
 A cell is shared no other way: a Token takes a value but gives no sight of it (the form and the reply to a value say only that one is there, unless the person sent all of it, `packages/core/src/cell-sight.ts`); a named Approver who does not see a cell is passed over, the period waits (never counted or self-checked) when no named Approver sees it, someone who lost sight can neither approve nor send back, and a sender who does not see the cell gets no number or reason from the Approval step; the database refuses a Share, an Offer, a Release List item or Release, a calculation over it and its use as a part of a total; a dashboard or deck that shows a cell gives no sight of it; View Links leave cells empty and refuse them for anyone outside; a deck that shows one is not mailed. Cells count against no Metric, trial or Organisation limit, so only an Owner or Admin can make them (at most 1,000 items times 10 numbers per Hierarchy).
 
+### Kit Offers: notice, API and MCP (spec 0005)
+
+The notice goes to the client's Owners and Admins only and holds the kit's name and version, the partner's name and the client's own, made link-free; never anything from the file. A waiting kit that is replaced sends none, and one person gets at most 5 a day from one Workspace, so offering and withdrawing in turn cannot fill a mailbox. Keys act as their creator, who must be an Owner or Admin with the partner features. Offering sends content to another organisation, so `partner-kits:send` is for a program's own key, never an assistant's. No route or tool accepts an offer.
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.
