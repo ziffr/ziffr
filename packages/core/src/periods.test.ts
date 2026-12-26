@@ -156,4 +156,8 @@ describe("periodsBetween against date-fns", () => {
     expect(periodsBetween("2026-02-30", "2026-03-01", "day")).toBeNaN();
     expect(periodsBetween("2026-01-01", "2026-13-01", "month")).toBeNaN();
   });
+
+  it("leaves any other way of writing a date to date-fns", () => {
+    expect(periodsBetween("2026-01-01T12:00:00", "2026-01-03", "day")).toBe(2);
+  });
 });
