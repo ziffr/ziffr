@@ -36,6 +36,7 @@ export const section: SlideType<SectionContent> = {
   section: "Sections",
   agenda: false,
   wide: true,
+  /** The Section's name, its line and its cards, from the numbers this reader is sent. */
   fill(slide, data, deck) {
     const listed = listedData(slide, data);
     if (!listed) return NOT_THERE;
@@ -63,6 +64,7 @@ export const section: SlideType<SectionContent> = {
   },
   /** One slide per page; each names the Section and says its line again. */
   pages: (content) => content.pages.map((page, i) => ({ ...content, pages: [page], part: i + 1 })),
+  /** The line as the headline is drawn by the frame; here the cards stand in the rows of the Dashboard. */
   draw(content, region) {
     const { pen, measure, design } = region;
     const objects: Obj[] = [];
@@ -117,8 +119,11 @@ export const sectionSummary: SlideType<SummaryRow[]> = {
   section: "Summary",
   agenda: false,
   wide: true,
+  /** Each Section's name with its line, both worded for this reader. */
   fill: (_slide, _data, deck) => ({ name: deck.name, headline: "Summary", source: "", content: (deck.parts ?? []).map(({ name, line }) => ({ name, line })) }),
+  /** As many rows as fit one slide, the rest on the next. */
   pages: (rows, region) => pagesOf(rows, (r) => summaryHeight(r, region), () => region.h),
+  /** A Section to a row: its name on the left, its line beside it. */
   draw(rows, region) {
     const { pen, x, w } = region;
     const { nameW, lineX, lineW } = summaryColumns(region);

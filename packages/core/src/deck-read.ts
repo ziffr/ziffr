@@ -8,9 +8,9 @@ import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { slidesForRecipient } from "./deck-mail-recipient";
-import { isSectionSlide, lateAmong, SECTION_SUMMARY_SLIDE, slidesFor, widgetsOfSlides, withoutLoneSummary } from "./deck-sections";
+import { cutSlide, isSectionSlide, lateAmong, SECTION_SUMMARY_SLIDE, slidesFor, widgetsOfSlides, withoutLoneSummary } from "./deck-sections";
 import { lateForSections } from "./section-late";
-import { partIsSection, readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
+import { partIsCut, partIsSection, readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
 import { fontSet, inFontSet, withFontSet } from "./font-sets";
 import { themeFor } from "./themes";
 import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
@@ -145,7 +145,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const parts = await readKeptSlides(actor, sent);
   // A Section goes out cut to the cards whose every Metric they see: nothing says that there were others.
   const asPart = (s: DeckDescription["slides"][number]) => isSectionSlide(s) || (s.type === "snapshot" && partIsSection(parts.get(s.id)));
-  const readable = slidesFor(sent.filter((s) => s.type !== "snapshot" || parts.has(s.id)), (m) => seen.has(m) || offeredNow.has(m), asPart);
+  const readable = slidesFor(sent.filter((s) => s.type !== "snapshot" || parts.has(s.id)).map((s) => (partIsCut(parts.get(s.id)) ? cutSlide(s) : s)), (m) => seen.has(m) || offeredNow.has(m), asPart);
   const slides = opts.mailTo === undefined ? readable : withoutLoneSummary(await slidesForRecipient(actor.workspaceId, opts.mailTo, readable, full, parts), asPart);
   // What a Section's line counts as late, for the person reading: among the Metrics they see and the slides show.
   const late = await lateForSections(actor.workspaceId, widgetsOfSlides(slides), full.metrics);

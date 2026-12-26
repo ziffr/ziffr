@@ -3,6 +3,7 @@
 // as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
 // Metrics the person adding it sees. Every function takes the Actor first.
 import { assertNoRatingOnWidget, ratingIdsAmong, RATING_NOT_ON_A_WIDGET } from "./rating-widget-guard";
+import { openRows } from "./sealed-columns";
 import { DECK_DESCRIPTION_LIMITS, type DeckDescription, type SlideDescription } from "@ziffr/pack/deck-description";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
@@ -13,7 +14,7 @@ import { db } from "./db";
 import { specFrom } from "./dashboards";
 import { changedDescription, clearedDescription, describedFrom, describedFromDashboard, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, MAX_DECK_METRICS, widgetSlide, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
-import { drawnOfSnapshot, keptForm, readKeptSlides, showsRating } from "./deck-kept-slides";
+import { drawnOfSnapshot, keptForm, partIsCut, readKeptSlides, showsRating } from "./deck-kept-slides";
 import { sectionPages } from "./deck-drawing/section-pages";
 import { assertDeckFits, SECTION_SUMMARY_SLIDE, sectionsForDeck, sectionsLeftOut, slideCount } from "./deck-sections";
 import { snapshotSlides } from "./deck-snapshots";
@@ -72,9 +73,9 @@ async function writableDeck(actor: Actor, id: number) {
   const description = describedDeck(data?.document, data?.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
-  // A Snapshot Part lists no Metric: whether they are sent it is asked of its Snapshot.
+  // A Snapshot Part lists no Metric: whether they are sent it, and all of it, is asked of its Snapshot.
   const parts = await readKeptSlides(actor, description.slides);
-  return { description, sees: (slide: SlideDescription) => (slide.type === "snapshot" ? parts.has(slide.id) : slide.metrics.every((m) => seen.has(m))) };
+  return { description, sees: (slide: SlideDescription) => (slide.type === "snapshot" ? parts.has(slide.id) && !partIsCut(parts.get(slide.id)) : slide.metrics.every((m) => seen.has(m))) };
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
@@ -137,7 +138,7 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   if (!dashboard) throw new Forbidden();
   const { data: rows } = await db().from("widgets").select("*").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId).order("y").order("x").order("id");
   // A Widget of "all Metrics tagged X" gives the Metrics this person sees now.
-  const widgets = await recordedWidgets(actor, (rows ?? []) as Widget[]);
+  const widgets = await recordedWidgets(actor, (await openRows("widgets", actor.workspaceId, rows ?? [])) as Widget[]);
   // A Rating placed on the dashboard before the rule has no slide: it shows on its own page (rating-widget-guard.ts).
   const drawn = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   const rated = new Set(await ratingIdsAmong(actor.workspaceId, drawn));

@@ -27,7 +27,7 @@ import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
 import { deckMetricIds } from "./visibility";
 import { describedDeck, describedMetricIds, isDescribed } from "./deck-form";
-import type { DeckDescription } from "@ziffr/pack/deck-description";
+import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
 import { widgetMetricIds } from "./widget-metrics";
 import { audit } from "./audit-log";
 import { mentionsPerson, nameHider } from "./hide-names";
@@ -57,7 +57,7 @@ import { frozenOffered, offeredDeckForLink, offeredForLink, offeredPlacedCount }
 import { keptBeyond } from "./offered-copies";
 import { forOutsiders, insideOnly } from "./outsider-cut";
 import { widgetForReader } from "./section-rules";
-import { slidesFor, widgetsOfSlides } from "./deck-sections";
+import { isSectionSlide, sectionOptions, slidesFor, widgetsOfSlides } from "./deck-sections";
 import { lateForSections } from "./section-late";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
@@ -339,10 +339,29 @@ function mapStrings(value: unknown, change: (text: string) => string): unknown {
   return value;
 }
 
-/** A made deck's description with every word somebody typed through `change`: headlines, questions and answers. */
+/** The options of a slide that are free text on one line, whatever its type; the rest are choices of the format. */
+const TEXT_OPTIONS = ["name", "rest", "ask", "left", "right", "next"];
+
+/** A slide with every free text of it through `change`: headline, short name, answers, the text options, a Section's own line and the titles of its cards. */
+function typedOnSlide(s: SlideDescription, change: (text: string) => string): SlideDescription {
+  const options = Object.fromEntries(Object.entries(s.options).map(([k, v]) => [k, typeof v === "string" && TEXT_OPTIONS.includes(k) ? change(v) : v]));
+  if (isSectionSlide(s)) {
+    const { line, cards } = sectionOptions(s);
+    if (line?.words !== undefined) options.line = { ...line, words: change(line.words) };
+    if (cards) options.cards = cards.map((c) => (c.title === undefined ? c : { ...c, title: change(c.title) }));
+  }
+  return {
+    ...s, options, headline: s.headline === null ? null : change(s.headline),
+    ...(s.kicker === undefined ? {} : { kicker: change(s.kicker) }), ...(s.says === undefined ? {} : { says: change(s.says) }),
+    answers: s.answers.map((a) => ({ ...a, question: change(a.question), text: change(a.text) })),
+  } as SlideDescription;
+}
+
+/** A made deck's description with every word somebody typed through `change`: the cover's topic and subtitle and what stands on each slide. */
 const typedWords = (d: DeckDescription, change: (text: string) => string): DeckDescription => ({
   ...d,
-  slides: d.slides.map((s) => ({ ...s, headline: s.headline === null ? null : change(s.headline), answers: s.answers.map((a) => ({ ...a, question: change(a.question), text: change(a.text) })) })),
+  ...(d.topic === undefined ? {} : { topic: change(d.topic) }), ...(d.subtitle === undefined ? {} : { subtitle: change(d.subtitle) }),
+  slides: d.slides.map((s) => typedOnSlide(s, change)),
 });
 
 /** The one rule for people's names on a View Link (ticket #590; GLOSSARY: View Link, Guest): someone with the link is

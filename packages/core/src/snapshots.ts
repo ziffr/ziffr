@@ -56,7 +56,7 @@ import type { DemoTextKind } from "./demo-text";
 import { demoKindOfWord, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
 import { cleanNoteHeading, cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
 import { withoutLineage } from "./lineage-strip";
-import { widgetForReader } from "./section-rules";
+import { sectionGroups, widgetForReader } from "./section-rules";
 import { lateForSections } from "./section-late";
 
 /** The words of a widget a Snapshot keeps editable: its title and a Finding's kicker, headline, subline, footnote
@@ -482,6 +482,8 @@ export type ShownSnapshot = SnapshotSummary & {
   widgets: Widget[];
   /** How many widgets the Snapshot keeps, the ones this reader does not get included. */
   kept: number;
+  /** The Sections (ids of their bars) with a card this reader does not get: words written about the whole Section are not for them. For the core only. */
+  cutSections: number[];
   data: CanvasData;
 };
 
@@ -501,7 +503,9 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...(opts.noGoals ? withoutGoals(seen.data) : seen.data), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
-  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };
+  const given = new Set(seen.widgets.map((w) => w.id));
+  const cutSections = sectionGroups(frozen.widgets).flatMap((g) => (g.bar && g.cards.some((c) => !given.has(c.id)) ? [Number(g.bar.id)] : []));
+  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, cutSections, data };
 }
 
 /** Widgets top to bottom, then left to right: the order a Snapshot is read in. */

@@ -10,8 +10,8 @@ import { widgetSlide } from "./deck-edits";
 import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
 import { shownForReader, type ShownSnapshot } from "./snapshots";
 import type { CanvasData, Widget } from "./types";
-import { metricsOfCards, sectionSlideOptions } from "./deck-sections";
-import { isSection, sectionGroups } from "./section-rules";
+import { metricsOfCards, sectionSlideOptions, withoutTypedWords } from "./deck-sections";
+import { cardsOfSection, isSection, sectionGroups } from "./section-rules";
 import { holdsRating } from "./rating-widget-guard";
 import { widgetMetricIds } from "./widget-metrics";
 
@@ -49,15 +49,27 @@ export function drawnOfSnapshot(s: ShownSnapshot) {
   });
 }
 
-/** One Section of a Snapshot, from what this person sees of its cards. */
+/** Whether this person gets only a part of a Section of a Snapshot: a card was left out whole, or shows a Metric they do not get. */
+function sectionIsCut(s: ShownSnapshot, bar: Widget): boolean {
+  if (s.cutSections.includes(Number(bar.id))) return true;
+  const held = new Set(s.data.metrics.map((m) => m.id));
+  return cardsOfSection(s.widgets, bar.id).some((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).every((id) => held.has(id)));
+}
+
+/** One Section of a Snapshot, from what this person sees of its cards. Words typed about the whole Section stay behind where it is cut. */
 function keptSection(s: ShownSnapshot, bar: Widget): KeptForm | null {
   const group = sectionGroups(drawnOfSnapshot(s)).find((g) => g.bar?.id === bar.id);
   const options = group ? sectionSlideOptions(group) : null;
+  if (options?.line && sectionIsCut(s, bar)) options.line = withoutTypedWords(options.line);
   return options && { type: "section", metrics: metricsOfCards(options.cards), options, title: null };
 }
 
-/** What a person gets for one `snapshot` slide: its form and the Snapshot it comes from, or that it was deleted. */
-export type KeptSlideRead = { deleted: true } | { deleted: false; form: KeptForm; snapshot: ShownSnapshot };
+/** What a person gets for one `snapshot` slide: its form and the Snapshot it comes from, or that it was deleted. `cut`: they get only a part of its
+ * Section, so the headline and answers of the slide, typed about all of it, are neither shown to them nor theirs to change. */
+export type KeptSlideRead = { deleted: true } | { deleted: false; form: KeptForm; snapshot: ShownSnapshot; cut: boolean };
+
+/** Whether a slide goes to a person without what was typed on it (see KeptSlideRead). */
+export const partIsCut = (part: KeptSlideRead | undefined): boolean => part !== undefined && !part.deleted && part.cut;
 
 /** The `snapshot` slides of these the actor may be shown, by slide id. One that is missing is not theirs to see: its
  * headline stays behind with it. At most as many Snapshots are opened as a deck may draw. */
@@ -70,7 +82,7 @@ export async function readKeptSlides(actor: Actor, slides: readonly SlideDescrip
     if (s === "deleted") return [[slide.id, { deleted: true }]];
     const widget = s?.widgets.find((w) => w.id === slide.snapshot.part);
     const form = s && widget ? keptForm(s, widget) : null;
-    return s && form ? [[slide.id, { deleted: false, form, snapshot: s }]] : [];
+    return s && form ? [[slide.id, { deleted: false, form, snapshot: s, cut: isSection(widget!) && sectionIsCut(s, widget!) }]] : [];
   }));
 }
 

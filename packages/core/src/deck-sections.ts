@@ -1,7 +1,7 @@
 // The Sections of a Dashboard as slides (GLOSSARY: Section, Slide Type): what a `section` slide holds of one, how many slides it takes, and the slide as somebody who sees fewer Metrics
 // may have it. Visibility: a slide names Metrics by id only and never keeps its line, which is worded for each viewer from their own data; `sectionFor` cuts a slide down to the cards whose
 // every Metric the viewer sees, before anything of it leaves the core. Pure.
-import type { SectionSlideCard, SectionSlideOptions, SlideDescription } from "@ziffr/pack";
+import type { SectionSlideCard, SectionSlideLine, SectionSlideOptions, SlideDescription } from "@ziffr/pack";
 import { DECK_DESCRIPTION_LIMITS as LIMITS, isTypedLine } from "@ziffr/pack/deck-description";
 import { Refused } from "./actor";
 import { sectionPages } from "./deck-drawing/section-pages";
@@ -41,8 +41,8 @@ export const slideCount = (s: { type: string; options: unknown }): number => (is
 /** Every Metric of some cards, once. */
 export const metricsOfCards = (cards: readonly SectionSlideCard[]): number[] => [...new Set(cards.flatMap((c) => c.metrics))];
 
-/** A Section slide for somebody who sees only some of its Metrics: its cards whose every Metric they see, and of the picked Metrics those on such a card. A headline worded by hand goes
- * too, for it was written about the whole Section. Null where no card is left; any other slide is given back whole, or null where it lists a Metric they do not see. */
+/** A Section slide for somebody who sees only some of its Metrics: its cards whose every Metric they see, and of the picked Metrics those on such a card. A headline, answers and a line worded by hand go
+ * too, for they were written about the whole Section. Null where no card is left; any other slide is given back whole, or null where it lists a Metric they do not see. */
 export function sectionFor<T extends AnySlide>(slide: T, sees: (id: number) => boolean): T | null {
   if (slide.metrics.every(sees)) return slide;
   if (!isSectionSlide(slide)) return null;
@@ -50,10 +50,23 @@ export function sectionFor<T extends AnySlide>(slide: T, sees: (id: number) => b
   const left = cards.filter((c) => c.metrics.every(sees));
   if (!left.length) return null;
   const metrics = metricsOfCards(left);
-  const options: SectionSlideOptions = { ...rest, cards: left, ...(line ? { line: { ...line, ...(line.metrics ? { metrics: line.metrics.filter((id) => metrics.includes(id)) } : {}) } } : {}) };
-  const { says: _says, ...own } = slide as T & { says?: string };
-  return { ...own, metrics, options, headline: null } as unknown as T;
+  const own = line && withoutTypedWords({ ...line, ...(line.metrics ? { metrics: line.metrics.filter((id) => metrics.includes(id)) } : {}) });
+  const options: SectionSlideOptions = { ...rest, cards: left, ...(own ? { line: own } : {}) };
+  const cut: T & { says?: string } = { ...slide, metrics, options };
+  delete cut.says;
+  return cutSlide(cut as unknown as T);
 }
+
+/** A line without words somebody typed about the whole Section: it says what is left of the problems instead. */
+export function withoutTypedWords(line: SectionSlideLine): SectionSlideLine {
+  if (line.show === "words") return { show: "problems" };
+  const rest = { ...line };
+  delete rest.words;
+  return rest;
+}
+
+/** A slide of a Section somebody gets only in part, without what was typed about all of it: its headline and answers. */
+export const cutSlide = <T extends AnySlide>(slide: T): T => ({ ...slide, headline: null, answers: [] });
 
 /** The slides somebody may have: each one whole, a Section cut to the cards they see, or not at all. The Summary of Sections names what is left, so it goes with fewer than two
  * (`drawn` as for withoutLoneSummary). */
