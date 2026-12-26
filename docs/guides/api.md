@@ -548,6 +548,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
 | `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 | `workspace:write` | Change Workspace settings | keys and assistants | no |
+| `kits:offer` | Offer Starter Kits to this Workspace | programs' Access Keys only | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes
@@ -628,7 +629,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4H5` | A Hierarchy takes at most 10 numbers |
 | `ZF4H6` | A number of a Hierarchy is shared only through the Hierarchy |
 | `ZF4H7` | A formula cannot read a number of a Hierarchy |
-| `ZF4K1` | Not installed from this Kit Connection.; The Kit Connection has ended. |
+| `ZF4K1` | Not installed from a file.; Not installed from this Kit Connection.; The Kit Connection has ended. |
 | `ZF4LK` | A Workspace keeps at most 20 App Looks. |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |
