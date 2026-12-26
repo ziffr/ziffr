@@ -3,7 +3,7 @@
 // With a Target it names the Target and says by colour, mark and word whether the value is on it; without one it says
 // the change since the period before. It reads only the series and targets the card already holds for this viewer.
 import { Check, X } from "lucide-react";
-import { compare, resolverFrom, targetFor } from "@ziffr/core/compare";
+import { compare, resolverFrom } from "@ziffr/core/compare";
 import { seriesBy, type DisplayPeriod, type DisplayPoint } from "@ziffr/core/display-periods";
 import { changesInPoints, compactValue, formatPoints, formatValue, targetLabel, targetStatus, targetText } from "@ziffr/core/format";
 import { shiftPeriod } from "@ziffr/core/periods";
@@ -34,13 +34,12 @@ export function CalmLine({ metric: m, data, by, last, goal }: {
   data: CanvasData;
   by: DisplayPeriod | Metric["period"];
   last: DisplayPoint | undefined;
-  /** The range the value of a longer period shown is judged against; the Metric's own period reads its Target Series too. */
-  goal: { target_min: number | null; target_max: number | null };
+  /** What the latest value is judged against: the period's own planned figure, else the Target Range (the view's goal). */
+  goal: Pick<Metric, "target_min" | "target_max" | "total">;
 }) {
   if (!last) return null;
   const style = data.numberStyle;
-  const own = by === m.period ? targetFor(m, last.period, data.targets[m.id]) : null;
-  const t = { ...m, target_min: own ? own.min : goal.target_min, target_max: own ? own.max : goal.target_max };
+  const t = { ...m, ...goal };
   const status = targetStatus(t, last.value);
   if (status) {
     const on = status === "on";

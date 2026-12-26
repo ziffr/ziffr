@@ -22,7 +22,7 @@ export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; r
   const chosen = Array.isArray(pick.metricIds) ? pick.metricIds : [];
   if (chosen.length > MANY_RATINGS_MAX || !chosen.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden(`Ask for at most ${MANY_RATINGS_MAX} Ratings by id.`);
   // Lazy imports keep this file light for a browser that imports only the words.
-  const [{ allRows }, { peopleFor }, { db }, { yearStartOf }, { openWorkflowRows }, { feedIdsAmong }, { localTime }, { workingPeriod, dueDate }, { workingDaysBetween }] = await Promise.all([
+  const [{ allRows }, { peopleFor }, { db }, { yearStartOf }, { openWorkflowRows, workflowConfigRows }, { feedIdsAmong }, { localTime }, { workingPeriod, dueDate }, { workingDaysBetween }] = await Promise.all([
     import("./workspace-data"), import("./access"), import("./db"), import("./fiscal-year"), import("./workflow-rows"), import("./feed-people"), import("./workspace-clock"), import("./workflow-rules"), import("./schedule"),
   ]);
   const ws = actor.workspaceId;
@@ -33,10 +33,10 @@ export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; r
   const listed = seen.slice(0, READ_MAX);
   const ids = listed.map((m) => m.id);
   if (!ids.length) return { done: 0, total: 0, rows: [], more: 0 };
-  const [{ data: wsRow }, yearStart, { data: flows }, tokens, latest, people] = await Promise.all([
+  const [{ data: wsRow }, yearStart, flows, tokens, latest, people] = await Promise.all([
     db().from("workspaces").select("time_zone").eq("id", ws).single(),
     yearStartOf(ws),
-    db().from("workflows").select("id, config").eq("workspace_id", ws),
+    workflowConfigRows(ws),
     allRows<{ metric_id: number; submitter_id: string }>((from, to) => db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null).order("id").range(from, to)),
     recentOf(actor, 1, ids, read),
     peopleFor(actor),

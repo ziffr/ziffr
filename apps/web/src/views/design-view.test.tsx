@@ -99,6 +99,16 @@ describe("DesignView Takeaway words", () => {
   });
 });
 
+describe("a month with a planned figure", () => {
+  it("is labelled by that figure, not by the Target Range", () => {
+    const m = data.metrics[0];
+    const last = shownSeries(m, data, undefined, {}).points.at(-1)!;
+    // The Target Range says the value is fine; the month's own target says it is not.
+    const d: CanvasData = { ...data, metrics: [{ ...m, polarity: "higher", target_min: 0, target_max: null }], targets: { [m.id]: [{ period: last.period, value: last.value * 2 }] } };
+    expect(draw(BUILT_IN_DESIGNS.number, { window: 12 }, d)).toContain("Too low");
+  });
+});
+
 describe("DesignView, the Calm look of a Number widget", () => {
   const m = data.metrics[0];
   const own = shownSeries(m, data, undefined, {}).points;
@@ -121,6 +131,13 @@ describe("DesignView, the Calm look of a Number widget", () => {
     expect(on).not.toContain("<svg viewBox");
     const off = calm(withMetric({ polarity: "higher", target_min: last.value + 1, target_max: null }));
     expect(off).toContain("text-destructive");
+  });
+
+  it("judges a month by its own planned figure, not by the Target Range", () => {
+    const d = withMetric({ polarity: "higher", target_min: 0, target_max: null, period: "month" });
+    const html = calm({ ...d, targets: { [m.id]: [{ period: last.period, value: last.value * 2 }] } });
+    expect(text(html)).toContain(`Target ${formatValue(m, last.value * 2, data.numberStyle)}`);
+    expect(html).toContain("text-destructive");
   });
 
   it("without a Target shows the change since the period before, coloured only where Polarity says what is good", () => {

@@ -67,6 +67,11 @@ const ordinaryMetricsOnce = memoised("ordinary-metrics", async (ws: string) => l
 const namedRowsOnce = memoised("metric-rows-named", async (ws: string, column: string, wanted: string) =>
   (await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, JSON.parse(wanted)), UNREAD)).data as MetricRow[] | null);
 
+// The cells a person submits to, or stands in for: several loaders of one page ask it about the same person.
+const linkedCellsOnce = memoised("linked-cells", (ws: string, column: string, person: string) =>
+  allRows<{ metric_id: number }>((from, to) =>
+    mustRead(db().from("tokens").select("metric_id, metrics!inner(workspace_id, hierarchy_cell)").eq(column, person).eq("metrics.workspace_id", ws).eq("metrics.hierarchy_cell", true).order("code").range(from, to), UNREAD)));
+
 /** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
  * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
 export type CellAsk = { ids?: readonly number[]; slugs?: readonly string[]; submits?: string; owns?: string };
@@ -95,8 +100,7 @@ export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise
     for (let i = 0; i < missing.length; i += CHUNK) keep(await namedRowsOnce(ws, column, JSON.stringify(missing.slice(i, i + CHUNK))));
   };
   // The person's own links on cells, and those of others that name them as Stand-in: two reads, so no filter is built from a string.
-  const linked = async (column: "submitter_id" | "stand_in_id") => ask.submits === undefined ? [] : allRows<{ metric_id: number }>((from, to) =>
-    mustRead(db().from("tokens").select("metric_id, metrics!inner(workspace_id, hierarchy_cell)").eq(column, ask.submits!).eq("metrics.workspace_id", ws).eq("metrics.hierarchy_cell", true).order("code").range(from, to), UNREAD));
+  const linked = async (column: "submitter_id" | "stand_in_id") => ask.submits === undefined ? [] : linkedCellsOnce(ws, column, ask.submits);
   const [submitted, standing, owned] = await Promise.all([linked("submitter_id"), linked("stand_in_id"),
     ask.owns === undefined ? [] : allRows<{ id: number }>((from, to) =>
       mustRead(db().from("metrics").select("id").eq("workspace_id", ws).eq("owner_id", ask.owns!).eq("hierarchy_cell", true).order("id").range(from, to), UNREAD))]);
@@ -249,7 +253,11 @@ export function withInputs(metrics: readonly Metric[], ids: Iterable<number>): n
 export async function formulaTargets(ws: string, metrics: Metric[], ids: number[]): Promise<Record<number, Point[]>> {
   // Those a formula reads the target of, and the parts of a Total whose target is theirs added up.
   const read = new Set(metrics.flatMap((m) => (m.total?.targets === "parts" ? formulaInputs(m.formula!) : m.formula ? targetInputs(m.formula) : [])));
-  const wanted = metrics.filter((m) => read.has(m.slug) && ids.includes(m.id)).map((m) => m.id);
+  return targetSeriesOf(ws, metrics.filter((m) => read.has(m.slug) && ids.includes(m.id)).map((m) => m.id));
+}
+
+/** The Target Series of these Metrics, by Metric id. The caller has already checked that they may be read. */
+export async function targetSeriesOf(ws: string, wanted: number[]): Promise<Record<number, Point[]>> {
   const out: Record<number, Point[]> = {};
   if (!wanted.length) return out;
   const rows = await allRows<Record<string, unknown>>((from, to) =>

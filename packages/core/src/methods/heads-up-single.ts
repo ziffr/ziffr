@@ -34,6 +34,7 @@ import { capped, METRIC_BUDGET, SCAN_BUDGET, wideReason, withWork } from "../wor
 import { checkSuitability, SEASON_LENGTH, SUITABILITY, verdictOutcome } from "../suitability";
 import { decimalsApart, decimalsFor, plainValue, signedText, sizeText, valueText } from "../takeaways/sizes";
 import { HORIZON } from "../forecast";
+import { judgedAgainst } from "../compare";
 import { chanceCase, endsOf, reachOf } from "../takeaways/forecast";
 import { headsUpJudgement } from "../takeaways/judging";
 import { answerTakeaway, sayIn, stamp, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
@@ -75,7 +76,7 @@ export const SINGLE = {
 export type SingleMetric = Pick<Metric, "id" | "name" | "period" | "polarity" | "target_min" | "target_max"> & ValueUnit;
 
 /** One Metric to look at: its final values (nothing waiting for Approval, nothing sent back) per period in its own Period, only the periods that are over. */
-export type SingleLook = { metric: SingleMetric; points: Point[] };
+export type SingleLook = { metric: SingleMetric; points: Point[]; /** Its Target Series: the period a forecast is read at is judged against its figure here, else the Target Range. */ targets?: Point[] };
 
 /** What the Takeaways are written in, and the day it is today (a Metric whose latest period is not recent is not looked at). */
 export type SingleContext = TakeawayContext & { today: string };
@@ -382,14 +383,15 @@ export function targetHeadsUp(look: SingleLook, reading: TargetReading, looked: 
 function targetTest(look: SingleLook, ctx: SingleContext): Test | null {
   const { metric } = look;
   const span = metric.period;
-  const ends = endsOf(metric);
   const rows = readSeries(look.points);
   const line = rows.slice(-SINGLE.line.latest);
   // A test of this kind is a Metric with a Target and enough values for a straight line; what the forecast says is a condition, not a part of what is tried.
-  if ((ends.min === null && ends.max === null) || line.length < SINGLE.line.least) return null;
+  if (line.length < SINGLE.line.least) return null;
   const last = rows[rows.length - 1].period;
   // The period the Target is read at: the forecast's own default, a few periods after the last value (2 or more except for a yearly Metric).
   const by = shiftPeriod(last, span, HORIZON[span]);
+  const ends = endsOf(judgedAgainst(metric, by, look.targets));
+  if (ends.min === null && ends.max === null) return null;
   const fit = lineAt(line, span, by);
   // The line is read against the end it is below (or above): the chance that it is as far off if the Target were just met. Both ends: either, twice (the one that is not
   // crossed is 0.5 or more, so the other's chance is the one that counts).
