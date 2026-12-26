@@ -14,7 +14,8 @@ import { createAccessKey } from "./access-keys";
 import { changeMetricTags } from "./tags";
 import { mailHostResolver } from "./mail-hosts";
 import { auditLog } from "./audit-log";
-import { createDashboard, placeWidget, setDashboardFontSet } from "./dashboards";
+import { createDashboard, placeWidget, setDashboardFontSet, updateWidget } from "./dashboards";
+import { dashboardWidgets } from "./page-data";
 import { createTotal } from "./total-changes";
 import { db } from "./db";
 import { createDeck, saveDeck, setDeckFontSet } from "./decks";
@@ -240,6 +241,41 @@ describe("a Workspace Export of awkward data", () => {
     const zipped = await download(s.as);
     expect(zipped.bytes[0]).toBe(0x1f);
     expect(zipped.bytes[1]).toBe(0x8b);
+  });
+});
+
+describe("a Section on a dashboard", () => {
+  it("is in the file and comes back with its heading, its words and its picked Metric", async () => {
+    const s = await base();
+    const metric = await s.metric(s.owner, { name: "Orders" });
+    const dash = await createDashboard(s.as, "Board");
+    const section = await placeWidget(s.as, dash, { type: "spec", template: "section", metricIds: [], title: "Sales" });
+    await placeWidget(s.as, dash, { type: "metric", id: metric.id });
+    await updateWidget(s.as, section, { settings: { sectionLine: "metrics", sectionMetrics: [metric.id], sectionWords: "Kept for later", sectionFolded: true } });
+    const { bytes } = await download(s.as);
+
+    const home = await workspace("Home");
+    cleanups.push(home.cleanup);
+    const person = await home.person("owner", { email: `importer-${randomUUID().slice(0, 8)}@example.test` });
+    const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+    await writeFile(path, bytes);
+    const { id, done } = await startWorkspaceImport(person, path);
+    await done;
+    const status = (await importStatus(person, id))!;
+    expect(status).toMatchObject({ status: "done", problem: null });
+    const made = status.workspaceId!;
+    cleanups.push(async () => {
+      forgetWorkspaceKey(made);
+      const { data: contacts } = await db().from("contacts").select("person_id").eq("workspace_id", made);
+      await db().from("workspaces").delete().eq("id", made);
+      if (contacts?.length) await db().from("profiles").delete().in("id", contacts.map((c) => c.person_id));
+    });
+    const board = (await db().from("dashboards").select("id, owner_id").eq("workspace_id", made).single()).data!;
+    const copy = (await db().from("metrics").select("id").eq("workspace_id", made).single()).data!;
+    const widgets = await dashboardWidgets({ personId: board.owner_id, workspaceId: made, role: "owner" } as Actor, board.id);
+    const bar = widgets.find((w) => w.template === "section")!;
+    expect(bar).toMatchObject({ title: "Sales", metric_ids: [], w: 12, h: 1, settings: { sectionLine: "metrics", sectionMetrics: [copy.id], sectionWords: "Kept for later", sectionFolded: true } });
+    expect(widgets).toHaveLength(2);
   });
 });
 
