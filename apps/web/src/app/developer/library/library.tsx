@@ -10,8 +10,12 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { addToLibrary, endConnection, makeKitCode, offerToClient, removeFromLibrary, stopKitCode, withdrawOffer } from "../actions";
 import { useRun } from "../use-run";
+import { FlowList, type Flow } from "../flow-list";
 
-type Kit = { id: string; name: string; versions: { id: string; version: string; added: string }[] };
+/** The most bytes the flows of a kit may have together, as the server holds them to. */
+const FLOW_BYTES = 2 * 1024 * 1024;
+
+type Kit = { id: string; name: string; versions: { id: string; version: string; added: string; flows: Flow[] }[] };
 type Client = { id: string; name: string; added: string; offers: { id: string; name: string; version: string; state: "open" | "accepted" | "declined" | "withdrawn"; at: string }[] };
 
 const STATE: Record<Client["offers"][number]["state"], string> = { open: "Waiting", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" };
@@ -54,13 +58,17 @@ export function Kits({ kits, clients, kept }: { kits: Kit[]; clients: { id: stri
   const { pending, run } = useRun();
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
+  const [flowFiles, setFlowFiles] = useState<File[]>([]);
+  const flowInput = useRef<HTMLInputElement>(null);
   const add = async (file: File | undefined) => {
     if (input.current) input.current.value = "";
     if (!file) return;
     if (file.size > PACK_LIMITS.bytes) return setProblem(`The file is too large: at most ${PACK_LIMITS.bytes.toLocaleString("en")} bytes.`);
+    if (flowFiles.reduce((sum, f) => sum + f.size, 0) > FLOW_BYTES) return setProblem("The flows are too large: at most 2 MB together.");
     setProblem("");
     const text = await file.text();
-    run(() => addToLibrary(text), "Added to your library");
+    const flows = flowFiles.length ? Object.fromEntries(await Promise.all(flowFiles.map(async (f) => [f.name, await f.text()] as const))) : undefined;
+    run(() => addToLibrary(text, flows), "Added to your library", () => { setFlowFiles([]); if (flowInput.current) flowInput.current.value = ""; });
   };
   return (
     <div className="space-y-3">
@@ -71,7 +79,12 @@ export function Kits({ kits, clients, kept }: { kits: Kit[]; clients: { id: stri
       {!kept && (
         <>
           <input ref={input} type="file" accept=".json,application/json" className="hidden" onChange={(e) => add(e.target.files?.[0])} />
-          <Button className="max-sm:h-11" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Add a Starter Kit file</Button>
+          <input ref={flowInput} type="file" accept=".json,application/json" multiple className="hidden" onChange={(e) => setFlowFiles([...(e.target.files ?? [])])} />
+          <div className="flex flex-wrap gap-2">
+            <Button className="max-sm:h-11" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Add a Starter Kit file</Button>
+            <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={() => flowInput.current?.click()}>Choose its flows first</Button>
+          </div>
+          <p className="break-words text-xs text-muted-foreground">{flowFiles.length ? `Flows to add with the next file: ${flowFiles.map((f) => f.name).join(", ")}` : "A kit may bring n8n flows: JSON files without credentials. Choose them before the kit's file."}</p>
           {problem && <p role="alert" className="text-sm">{problem}</p>}
         </>
       )}
@@ -109,6 +122,7 @@ function KitRow({ kit, clients }: { kit: Kit; clients: { id: string; name: strin
         )}
         <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={remove} aria-label={`Remove ${kit.name} ${chosen.version}`}>Remove</Button>
       </div>
+      {chosen.flows.length > 0 && <FlowList flows={chosen.flows} />}
       {dialog}
     </li>
   );

@@ -34,5 +34,6 @@ export { checkPackTags, isPackTag, knownPackTags, PACK_TAG_LIMITS, PACK_TAG_SCHE
 export { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, PACK_SIZE_SCHEMA, PACK_SIZES, type PackSize } from "./made-for.js";
 
 export { checkOrganisationExportManifest, ORGANISATION_EXPORT_FILE, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, ORGANISATION_EXPORT_COUNT_KEYS, type OrganisationExportManifest, type OrganisationExportManifestCheck, type OrganisationExportWorkspace, type OrganisationExportLeftOut } from "./organisation-export.js";
+export { flowHash, flowPayload, flowSummary, installedHash, type FlowPayload, type FlowSummary } from "./flow-facts.js";
 export { checkKit, KIT_LIMITS, kitFileLimit, type KitCheck, type KitProblem } from "./kit-check.js";
 export { checkDemoFile, DEMO_FILE_FORMAT, DEMO_FILE_LIMITS, DEMO_FILE_SCHEMA, type DemoFile, type DemoMetric } from "./demo-file.js";

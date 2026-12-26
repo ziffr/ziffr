@@ -1715,6 +1715,7 @@ For a repository that keeps a Starter Kit: offers its pack.json to the key's own
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `pack` | object or string | yes | The kit's pack.json, as an object or as its text; at most 1 MiB. |
+| `flows` | object | no | The kit's n8n flows by file name, such as weekly.json, without credentials; at most 2 MiB together. |
 
 **Answer** (201)
 
@@ -1763,6 +1764,76 @@ The offers this key sent, newest first, at most 100: each with the kit's id, nam
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The Workspace has no Kit Tools, or the key's creator is no longer an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Ask about the flows of an offer
+
+`GET /kit-offers/flows` · scope `kits:offer`
+
+For the release job of the repository that offered a kit with flows: the state of this key's offer of that kit version (waiting, accepted, declined, withdrawn, replaced by a newer offer, or none), with the accepted flows' hashes and what was installed before. The `install-flows` command of the `@ziffr/pack` package does the whole job. Ziffr never gets the n8n key.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `pack` | query | string | yes | The kit's id. |
+| `version` | query | string | yes | The kit's version. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `state` | `"waiting"`, `"accepted"`, `"declined"`, `"withdrawn"`, `"replaced"`, `"none"` | yes |  |
+| `flows` | array of object | yes | The accepted flows; empty unless accepted. |
+| `flows[].file` | string | yes |  |
+| `flows[].hash` | string | yes |  |
+| `installed` | array of object | yes | What was last reported as installed. |
+| `installed[].file` | string | yes |  |
+| `installed[].workflowId` | string or null | yes |  |
+| `installed[].hash` | string or null | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The Workspace has no Kit Tools, or the key's creator is no longer an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: No kit id and version.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Report installed flows
+
+`POST /kit-offers/flows` · scope `kits:offer`
+
+Keeps what the release job did with accepted flows: per flow the result, and for an installed one the workflow's id and a hash, so that a flow somebody changed is skipped next time. The Audit Log records an install.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `pack` | string | yes |  |
+| `version` | string | yes |  |
+| `installed` | array of object (at most 50) | yes |  |
+| `installed[].file` | string | yes |  |
+| `installed[].result` | `"installed"`, `"updated"`, `"unchanged"`, `"changed"`, `"switched_on"` | yes |  |
+| `installed[].workflowId` | string or null | no |  |
+| `installed[].hash` | string or null | no |  |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `ok` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The offer is not accepted, or the key may not report.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: A flow that was not accepted, or an entry without its id and hash.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

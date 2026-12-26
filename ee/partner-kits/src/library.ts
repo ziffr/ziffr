@@ -7,6 +7,7 @@ import { db } from "@ziffr/core/db";
 import { assertPartnerFeatures, FeatureUnavailable } from "@ziffr/core/feature-access";
 import { assertManages, readPackFile } from "@ziffr/core/packs";
 import { uuid } from "./connections";
+import { checkedFlows, flowTexts, shownFlows, type ShownFlow, type StoredFlow } from "./flow-files";
 import { offerKit, type KitOfferFacts } from "./offers";
 
 /** The most kits one library holds, and the most versions one kit keeps. */
@@ -15,8 +16,8 @@ const MAX_VERSIONS = 30;
 /** The most bytes of files one library stores. */
 const MAX_BYTES = 100 * 1024 * 1024;
 
-/** One version of a kit, as listed: never its file. */
-export type LibraryVersion = { id: string; version: string; addedAt: string };
+/** One version of a kit, as listed: never its file, and of its flows what they are and do. */
+export type LibraryVersion = { id: string; version: string; addedAt: string; flows: ShownFlow[] };
 /** One kit of the library, its versions newest first. */
 export type LibraryKit = { id: string; packId: string; name: string; versions: LibraryVersion[] };
 
@@ -32,7 +33,7 @@ export async function hasPartnerFeatures(actor: Actor): Promise<boolean> {
 }
 
 /** Adds a Starter Kit file to the library: a new kit, or a new version of one. A version once added never changes. */
-export async function addKitVersion(actor: Actor, text: unknown): Promise<{ kitId: string; name: string; version: string }> {
+export async function addKitVersion(actor: Actor, text: unknown, flowsInput?: unknown): Promise<{ kitId: string; name: string; version: string }> {
   assertManages(actor);
   await assertPartnerFeatures(actor);
   const file = typeof text === "string" ? text : "";
@@ -40,10 +41,11 @@ export async function addKitVersion(actor: Actor, text: unknown): Promise<{ kitI
   if (!read.ok) throw new Error(`The Starter Kit cannot be added: ${read.problems[0].path ? `${read.problems[0].path} ` : ""}${read.problems[0].message}`);
   const { id: packId, name, version } = read.preview.manifest;
   if (packId.startsWith("ziffr/")) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be added.");
+  const flows = await checkedFlows(file, flowsInput);
   // One step in the database, under the Workspace's lock: the limits and the new kit and version stand or fall together.
   const added = await db().rpc("partner_kit_add", {
     p_workspace: actor.workspaceId, p_pack: packId, p_name: name, p_version: version, p_file: file, p_person: actor.personId,
-    p_max_kits: MAX_KITS, p_max_versions: MAX_VERSIONS, p_max_bytes: MAX_BYTES,
+    p_max_kits: MAX_KITS, p_max_versions: MAX_VERSIONS, p_max_bytes: MAX_BYTES, p_flows: flows,
   });
   if (added.error?.code === "ZF4P2") throw new Forbidden("A Practice or Showcase Workspace keeps no library.");
   if (added.error) throw new Error("The Starter Kit could not be added.");
@@ -66,14 +68,14 @@ export async function listKitLibrary(actor: Actor, { kept = false }: { kept?: bo
   assertManages(actor);
   if (!kept) await assertPartnerFeatures(actor);
   // A kit without a version offers nothing and is left out.
-  const { data, error } = await db().from("partner_kits").select("id, pack_id, name, partner_kit_versions!inner(id, version, added_at)").eq("workspace_id", actor.workspaceId).order("name");
+  const { data, error } = await db().from("partner_kits").select("id, pack_id, name, partner_kit_versions!inner(id, version, added_at, flows)").eq("workspace_id", actor.workspaceId).order("name");
   if (error) throw new Error("The library could not be read.");
   return (data ?? []).map((k) => ({
     id: k.id as string,
     packId: k.pack_id as string,
     name: k.name as string,
-    versions: (k.partner_kit_versions as { id: string; version: string; added_at: string }[])
-      .map((v) => ({ id: v.id, version: v.version, addedAt: v.added_at })).sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
+    versions: (k.partner_kit_versions as { id: string; version: string; added_at: string; flows: StoredFlow[] | null }[])
+      .map((v) => ({ id: v.id, version: v.version, addedAt: v.added_at, flows: shownFlows(v.flows) })).sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
   }));
 }
 
@@ -101,8 +103,8 @@ export async function applyKit(actor: Actor, versionId: unknown, connectionId: u
   assertManages(actor);
   await assertPartnerFeatures(actor);
   // Only a version of the acting Workspace's own library.
-  const found = await db().from("partner_kit_versions").select("file").eq("id", uuid(versionId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const found = await db().from("partner_kit_versions").select("file, flows").eq("id", uuid(versionId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (found.error) throw new Error("The library could not be read.");
   if (!found.data) throw new Forbidden();
-  return offerKit(actor, connectionId, found.data.file);
+  return offerKit(actor, connectionId, found.data.file, flowTexts(found.data.flows as StoredFlow[] | null));
 }

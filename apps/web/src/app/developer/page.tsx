@@ -4,7 +4,7 @@
 // Everything shown comes from ee/partner-kits for this Workspace: names of partners and kits, nothing of another Workspace.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { hasPartnerFeatures, keptLibrary, listKitConnections, listKitOffers } from "@ziffr/ee-partner-kits";
+import { hasPartnerFeatures, keptLibrary, listAcceptedFlows, listKitConnections, listKitOffers, waitingOfferFlows } from "@ziffr/ee-partner-kits";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { GuideLink } from "@/components/nav-parts";
 import { FormPage, PageCard } from "@/components/page-templates";
@@ -14,13 +14,14 @@ import { guideHref } from "@/lib/user-guide";
 import { currentActor } from "@/lib/viewer";
 import { day } from "./dates";
 import { Offers, Partners } from "./partners";
+import { AcceptedFlows } from "./accepted-flows";
 
 export const metadata = { title: "Developer" };
 
 export default async function DeveloperPage() {
   const actor = await currentActor();
   if (await isDemo() || (actor.role !== "owner" && actor.role !== "admin")) redirect("/settings");
-  const [offers, partners, partner, numberStyle] = await Promise.all([listKitOffers(actor), listKitConnections(actor), hasPartnerFeatures(actor), numberStyleOf(actor.workspaceId)]);
+  const [offers, partners, partner, numberStyle, flows, accepted] = await Promise.all([listKitOffers(actor), listKitConnections(actor), hasPartnerFeatures(actor), numberStyleOf(actor.workspaceId), waitingOfferFlows(actor), listAcceptedFlows(actor)]);
   const library = partner || (await keptLibrary(actor)).any;
   return (
     <FormPage title="Developer" sub="Partners, and what they offer you.">
@@ -37,8 +38,13 @@ export default async function DeveloperPage() {
         </PageCard>
       )}
       <PageCard title="Offered to you">
-        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, from: o.viaKey ? `your Access Key “${o.partner}”` : o.partner, offered: day(o.offeredAt) }))} viewer={actor.personId} numberStyle={numberStyle} />
+        <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, from: o.viaKey ? `your Access Key “${o.partner}”` : o.partner, offered: day(o.offeredAt), flows: flows[o.id] ?? [] }))} viewer={actor.personId} numberStyle={numberStyle} />
       </PageCard>
+      {accepted.length > 0 && (
+        <PageCard title="Flows you accepted">
+          <AcceptedFlows kits={accepted.map((k) => ({ ...k, flows: k.flows.map((f) => ({ ...f, installed: f.installed && { ...f.installed, reportedAt: day(f.installed.reportedAt) } })) }))} />
+        </PageCard>
+      )}
       <PageCard title="Your partners">
         <Partners partners={partners.map((p) => ({ id: p.id, name: p.partner, added: day(p.addedAt) }))} />
       </PageCard>

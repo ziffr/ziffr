@@ -132,6 +132,7 @@ const KEPT_BY: Record<string, How> = {
   "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
   "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
   "packages/feed-github/src/index.ts": via("a Feed is a program of its own (ADR 0006), never run by this app"),
+  "packages/pack/src/install-flows.ts": via("a command a person or their CI runs with their own n8n address and key (spec 0005); the app never runs it"),
   "packages/sdk/src/index.ts": via("the API client for programs; the app does not use it to call out (its one in-process use, the remote MCP, talks to Ziffr itself)"),
   // The browser, to Ziffr itself.
   "apps/web/src/middleware.ts": via("asks the database whether a Showcase visit is alive; sends nothing to anyone"),

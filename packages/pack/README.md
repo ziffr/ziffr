@@ -44,6 +44,14 @@ node packages/pack/dist/cli.js check-kit kits/agency-kpis --ziffr 0.52.0
 
 It ends with 1 when something is refused, so a repository's check can run it. A program calls `checkKit` with each file's path and text, or `readKitFolder` from `@ziffr/pack/kit-folder` first; `checkDemoFile` and `DEMO_FILE_SCHEMA` are exported too.
 
+## Install a kit's flows
+
+```bash
+ZIFFR_URL=… ZIFFR_KIT_KEY=… N8N_URL=… N8N_API_KEY=… node packages/pack/dist/cli.js install-flows kits/agency-kpis
+```
+
+Puts the flows that were accepted in Ziffr into your n8n, switched off. A flow somebody changed or switched on is skipped and named. [How it works](../../docs/guides/packs.md#flows).
+
 ## Check a Marketplace's answers
 
 A Marketplace holds what it sends to the [Marketplace contract](../../docs/reference/marketplace.md) with the same checks Ziffr relies on, from `@ziffr/pack/marketplace` (Node only): `checkMarketplaceAnswer`, `verifyPackStatement`, `checkWithdrawal`, `checkRevocation`, `checkHandOverStatus` and the schemas. What a page needs to hand a Starter Kit over for publishing, and a service to read it, is in `@ziffr/pack/marketplace-publish`, which also runs in a browser. On the command line, `check-answer` takes the kind (`packs`, `version`, `updates`, `updates-request`, `status`, `status-request`), the answer's file and, to verify signatures, `--key` and `--reserve-key`.

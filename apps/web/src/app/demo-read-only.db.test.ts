@@ -159,6 +159,7 @@ const CASES: Record<string, Case> = {
   "developer/actions:previewOffer": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
   "developer/actions:acceptOffer": { blocked: () => ["00000000-0000-4000-8000-000000000001", { unsigned: true, assistantTexts: true }] },
   "developer/actions:declineOffer": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
+  "developer/actions:downloadKitFlow": { blocked: () => ["00000000-0000-4000-8000-000000000001", "weekly.json"] },
   "developer/actions:addPartner": { blocked: () => ["ABCDEFGHJKLMNPQR"] },
   "developer/actions:endConnection": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
   "developer/actions:makeKitCode": { blocked: () => [] },

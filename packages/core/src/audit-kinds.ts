@@ -108,6 +108,7 @@ export const AUDIT_KINDS = {
   "kit_offer.withdrawn": "withdrew the offer of the Starter Kit",
   "kit_offer.accepted": "accepted the offered Starter Kit",
   "kit_offer.declined": "declined the offered Starter Kit",
+  "kit_offer.flows_reported": "installed by release job the flows of the Starter Kit",
   "pack.installed": "installed the Starter Kit",
   "pack.updated": "updated the Starter Kit",
   "pack.uninstalled": "uninstalled the Starter Kit",
