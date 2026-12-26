@@ -683,8 +683,10 @@ The release job of the kit's repository then installs what was accepted:
 ```bash
 ZIFFR_URL=https://app.ziffr.net ZIFFR_KIT_KEY="$KIT_KEY" \
 N8N_URL="$N8N_URL" N8N_API_KEY="$N8N_KEY" \
-  npx --yes @ziffr/pack install-flows kits/agency-kpis
+  node "$ZIFFR_REPO/packages/pack/dist/cli.js" install-flows kits/agency-kpis
 ```
+
+`ZIFFR_REPO` is a checkout of the Ziffr repository with `@ziffr/pack` built; the package is not on npm yet.
 
 `ZIFFR_KIT_KEY` is the Access Key with `kits:offer` that sent the offer; keep it and the n8n key as secrets of a GitHub Environment. Ziffr never gets the n8n key. The command creates each accepted flow switched off and updates the ones it installed before, only where nobody changed or switched them on since; a changed one is skipped and named. A sign-in stays only on a node whose settings did not change and whose address is fixed; otherwise add it again in n8n. It ends with 0 when done or when nothing is accepted yet, 1 on an error or when a file differs from what was accepted, 2 on wrong use.
 
