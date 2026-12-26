@@ -1839,7 +1839,24 @@ export const SetupCheckAnswer = z.object({
 });
 
 /** POST /api/v1/kit-offers takes this: a Starter Kit's pack.json. */
-export const OfferKit = z.object({ pack: z.union([z.record(z.string(), z.unknown()), z.string()]).describe("The kit's pack.json, as an object or as its text; at most 1 MiB.") }).strict();
+export const OfferKit = z.object({
+  pack: z.union([z.record(z.string(), z.unknown()), z.string()]).describe("The kit's pack.json, as an object or as its text; at most 1 MiB."),
+  flows: z.record(z.string(), z.union([z.record(z.string(), z.unknown()), z.string()])).optional().describe("The kit's n8n flows by file name, such as weekly.json, without credentials; at most 2 MiB together."),
+}).strict();
+export const KitFlowsQuery = z.object({ pack: z.string().describe("The kit's id."), version: z.string().describe("The kit's version.") });
+export const KitFlowState = z.object({
+  state: z.enum(["waiting", "accepted", "declined", "withdrawn", "replaced", "none"]),
+  flows: z.array(z.object({ file: z.string(), hash: z.string() })).describe("The accepted flows; empty unless accepted."),
+  installed: z.array(z.object({ file: z.string(), workflowId: z.string().nullable(), hash: z.string().nullable() })).describe("What was last reported as installed."),
+});
+export const KitFlowsReported = z.object({ ok: z.boolean() });
+export const ReportKitFlows = z.object({
+  pack: z.string(), version: z.string(),
+  installed: z.array(z.object({
+    file: z.string(), result: z.enum(["installed", "updated", "unchanged", "changed", "switched_on"]),
+    workflowId: z.string().nullable().optional(), hash: z.string().nullable().optional(),
+  })).min(1).max(50),
+}).strict();
 
 /** A Kit Offer as the key that sent it sees it. */
 export const KitOffer = z.object({ id: z.string(), packId: z.string(), name: z.string(), version: z.string(), state: z.enum(["open", "accepted", "declined", "withdrawn"]), offeredAt: z.string(), decidedAt: z.string().nullable() });

@@ -10,6 +10,7 @@ import { assertFeature, assertPartnerFeatures } from "@ziffr/core/feature-access
 import { assertManages, installPackReport, previewPack, readPackFile, type PackPreview } from "@ziffr/core/packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "@ziffr/core/pack-updates";
 import { assertStillPartner, uuid } from "./connections";
+import { checkedFlows } from "./flow-files";
 
 /** The most offers one connection may have waiting. */
 export const MAX_OPEN = 20;
@@ -28,7 +29,7 @@ export const COLUMNS = "id, pack_id, name, version, state, offered_at, decided_a
 export const facts = (r: Record<string, unknown>): KitOfferFacts => ({ id: r.id as string, packId: r.pack_id as string, name: r.name as string, version: r.version as string, state: r.state as KitOfferState, offeredAt: r.offered_at as string, decidedAt: r.decided_at as string | null });
 
 /** A partner offers a Starter Kit file to one of its clients. The file is checked here; an offer of the same kit still waiting is replaced. */
-export async function offerKit(actor: Actor, connectionId: unknown, text: unknown): Promise<KitOfferFacts> {
+export async function offerKit(actor: Actor, connectionId: unknown, text: unknown, flowsInput?: unknown): Promise<KitOfferFacts> {
   assertManages(actor);
   await assertPartnerFeatures(actor);
   const conn = await db().from("kit_connections").select("id, workspace_id").eq("id", uuid(connectionId)).eq("partner_workspace_id", actor.workspaceId).maybeSingle();
@@ -39,11 +40,12 @@ export async function offerKit(actor: Actor, connectionId: unknown, text: unknow
   if (!read.ok) throw new Error(`The Starter Kit cannot be offered: ${read.problems[0].path ? `${read.problems[0].path} ` : ""}${read.problems[0].message}`);
   const { id: packId, name, version } = read.preview.manifest;
   if (packId.startsWith(RESERVED)) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be offered.");
+  const flows = await checkedFlows(file, flowsInput);
   const replaced = await db().from("kit_offers").update({ state: "withdrawn", file: null, decided_at: new Date().toISOString() }).eq("connection_id", conn.data.id).eq("pack_id", packId).eq("state", "open");
   const open = await db().from("kit_offers").select("id", { count: "exact", head: true }).eq("connection_id", conn.data.id).eq("state", "open");
   if (replaced.error || open.error) throw new Error("The Starter Kit could not be offered.");
   if ((open.count ?? 0) >= MAX_OPEN) throw new Forbidden(`At most ${MAX_OPEN} offers may wait for one client.`);
-  const made = await db().from("kit_offers").insert({ connection_id: conn.data.id, workspace_id: conn.data.workspace_id, pack_id: packId, name, version, file }).select(COLUMNS).single();
+  const made = await db().from("kit_offers").insert({ connection_id: conn.data.id, workspace_id: conn.data.workspace_id, pack_id: packId, name, version, file, flows }).select(COLUMNS).single();
   if (made.error) throw new Error("The Starter Kit could not be offered.");
   await audit(actor, { kind: "kit_offer.sent", object: { type: "pack", id: made.data.id as string, name }, details: { pack: packId, version } });
   return facts(made.data);
@@ -94,9 +96,9 @@ export type KitOfferPreview = { kind: "install"; preview: PackPreview } | { kind
 /** The waiting offer of this Workspace with its file, or Forbidden; the install of the same kit, if there is one, and whether this offer may update it. */
 async function waiting(actor: Actor, offerId: unknown) {
   assertManages(actor);
-  const found = await db().from("kit_offers").select(`id, pack_id, name, version, file, ${SENDER}`).eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).eq("state", "open").maybeSingle();
+  const found = await db().from("kit_offers").select(`id, pack_id, name, version, file, flows, ${SENDER}`).eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).eq("state", "open").maybeSingle();
   if (found.error) throw new Error("The offer could not be read.");
-  const offer = found.data as unknown as (Sender & { id: string; pack_id: string; name: string; version: string; file: string }) | null;
+  const offer = found.data as unknown as (Sender & { id: string; pack_id: string; name: string; version: string; file: string; flows: unknown }) | null;
   if (!offer || withdrawnByRevoking(offer)) throw new Forbidden("That offer is not waiting.");
   const had = await db().from("pack_installs").select("id, kit_connection_id, source, from_partner").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
   if (had.error) throw new Error("The offer could not be read.");
@@ -132,10 +134,12 @@ export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<K
 }
 
 /** The client accepts: the kit is installed, or the installed one updated, keeping what the client changed. Confirmations as for any uploaded file. */
-export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ installId: number }> {
+export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean; flows?: boolean }): Promise<{ installId: number }> {
   const { offer, installId, elsewhere } = await waiting(actor, offerId);
   await assertOffering(actor, offer);
   assertSameOrigin(elsewhere, offer);
+  // Flows are accepted with the kit, so whoever accepts says they saw them (waitingOfferFlows).
+  if (offer.flows && confirmed.flows !== true) throw new Forbidden("This offer brings flows. Look at them and confirm them to accept it.");
   // Claimed first, so that a withdrawal or a second press meanwhile cannot run beside this; given back if the install fails.
   await decide(offer.id, "accepted", { keepFile: true });
   let id = installId;

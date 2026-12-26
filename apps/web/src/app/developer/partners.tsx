@@ -13,9 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { unwrap } from "@/lib/action-error";
 import { acceptOffer, addPartner, declineOffer, endConnection, previewOffer } from "./actions";
+import { FlowList, type Flow } from "./flow-list";
 import { useRun } from "./use-run";
 
-type Offer = { id: string; name: string; version: string; from: string; offered: string };
+type Offer = { id: string; name: string; version: string; from: string; offered: string; flows: Flow[] };
 
 /** The waiting Kit Offers. */
 export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewer: string; numberStyle: NumberStyle }) {
@@ -30,7 +31,7 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
     openPreview({
       preview: found.preview, viewer, numberStyle,
       install: async (confirmed) => {
-        const { installId } = unwrap(await acceptOffer(offer.id, confirmed));
+        const { installId } = unwrap(await acceptOffer(offer.id, { ...confirmed, flows: offer.flows.length > 0 }));
         added({ id: installId, looksLeftOut: [] }, found.preview);
       },
     });
@@ -48,12 +49,18 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
               <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={() => run(() => declineOffer(o.id), "Declined")} aria-label={`Decline ${o.name}`}>Decline</Button>
               <Button className="max-sm:h-11" disabled={pending} onClick={() => look(o)} aria-label={`Look at ${o.name}`}>Look at it</Button>
             </div>
+            {o.flows.length > 0 && (
+              <div className="w-full space-y-1.5 text-sm">
+                <p className="text-muted-foreground">Comes with {o.flows.length === 1 ? "one flow" : `${o.flows.length} flows`} for n8n. Accepting the offer accepts {o.flows.length === 1 ? "it" : "them"}. A flow is installed switched off.</p>
+                <FlowList flows={o.flows} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
       {update && (
         <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned pending={pending} onClose={() => setUpdate(null)}
-          onUpdate={(confirmed) => run(() => acceptOffer(update.offer.id, confirmed), `${update.offer.name} updated`, () => { setUpdate(null); router.refresh(); })} />
+          onUpdate={(confirmed) => run(() => acceptOffer(update.offer.id, { ...confirmed, flows: update.offer.flows.length > 0 }), `${update.offer.name} updated`, () => { setUpdate(null); router.refresh(); })} />
       )}
     </>
   );

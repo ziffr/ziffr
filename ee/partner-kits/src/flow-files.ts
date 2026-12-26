@@ -1,0 +1,46 @@
+// The flows sent beside a Partner Kit (spec 0005; GLOSSARY: Partner Kit, Kit Offer): checked and bounded before they are kept
+// with an offer or a library version. Security: untrusted input. The names are held to the kit check's pattern, the sizes to
+// its limits, and every flow passes the same check as in the kit's folder: no credential, secret or private address.
+import { checkKit, flowHash, flowSummary, KIT_LIMITS, type FlowSummary } from "@ziffr/pack";
+
+/** The most bytes all flows of one kit may have together. */
+export const MAX_FLOW_BYTES = 2 * 1024 * 1024;
+
+/** One flow as kept: its file name under flows/, its text, and the hash of what would be installed. */
+export type StoredFlow = { file: string; text: string; hash: string };
+/** One flow as shown: what it is and does, never its text. */
+export type ShownFlow = FlowSummary & { file: string };
+
+/** The flows `{"name.json": object or text}` of a kit, checked with its pack.json; null when there are none. */
+export async function checkedFlows(pack: string, input: unknown): Promise<StoredFlow[] | null> {
+  if (input === undefined || input === null) return null;
+  if (typeof input !== "object" || Array.isArray(input)) throw new Error('"flows" is an object of file name and flow, such as {"weekly.json": …}.');
+  const entries = Object.entries(input as Record<string, unknown>);
+  if (!entries.length) return null;
+  if (entries.length > KIT_LIMITS.flows) throw new Error(`A kit holds at most ${KIT_LIMITS.flows} flows.`);
+  let bytes = 0;
+  const files = entries.map(([file, flow]) => {
+    if (file.includes("/") || !file.endsWith(".json") || file.length > 85) throw new Error("A flow's file name ends with .json and holds no folder.");
+    let text: string;
+    try {
+      text = typeof flow === "string" ? flow : JSON.stringify(flow) ?? "";
+    } catch {
+      throw new Error("A flow is nested too deeply.");
+    }
+    bytes += new TextEncoder().encode(text).length;
+    return [file, text] as const;
+  });
+  if (bytes > MAX_FLOW_BYTES) throw new Error(`The flows of a kit may have ${MAX_FLOW_BYTES / 1024 / 1024} MB together.`);
+  const checked = checkKit({ "pack.json": pack, ...Object.fromEntries(files.map(([f, t]) => [`flows/${f}`, t])) });
+  if (!checked.ok) {
+    const p = checked.problems[0];
+    throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
+  }
+  return Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, text]) => ({ file, text, hash: await flowHash(JSON.parse(text), file) })));
+}
+
+/** The texts by file name, to send a kept version's flows on. */
+export const flowTexts = (flows: StoredFlow[] | null) => (flows ? Object.fromEntries(flows.map((f) => [f.file, f.text])) : undefined);
+
+/** What a person is shown of kept flows. */
+export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => ({ file: f.file, ...flowSummary(JSON.parse(f.text), f.file) }));

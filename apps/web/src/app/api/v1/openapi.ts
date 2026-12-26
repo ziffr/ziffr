@@ -275,6 +275,18 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 403, description: "The Workspace has no Kit Tools, or the key's creator is no longer an Owner or Admin." }],
   },
   {
+    method: "get", path: "/kit-offers/flows", scope: "kits:offer", query: S.KitFlowsQuery, ok: { status: 200, name: "KitFlowState", schema: S.KitFlowState },
+    summary: "Ask about the flows of an offer",
+    description: "For the release job of the repository that offered a kit with flows: the state of this key's offer of that kit version (waiting, accepted, declined, withdrawn, replaced by a newer offer, or none), with the accepted flows' hashes and what was installed before. The `install-flows` command of the `@ziffr/pack` package does the whole job. Ziffr never gets the n8n key.",
+    errors: [{ status: 403, description: "The Workspace has no Kit Tools, or the key's creator is no longer an Owner or Admin." }, { status: 422, description: "No kit id and version." }],
+  },
+  {
+    method: "post", path: "/kit-offers/flows", scope: "kits:offer", body: S.ReportKitFlows, ok: { status: 200, name: "KitFlowsReported", schema: S.KitFlowsReported },
+    summary: "Report installed flows",
+    description: "Keeps what the release job did with accepted flows: per flow the result, and for an installed one the workflow's id and a hash, so that a flow somebody changed is skipped next time. The Audit Log records an install.",
+    errors: [{ status: 403, description: "The offer is not accepted, or the key may not report." }, { status: 422, description: "A flow that was not accepted, or an entry without its id and hash." }],
+  },
+  {
     method: "get", path: "/metrics/{slug}/unusual-value-check", scope: "metrics:read", ok: { status: 200, name: "UnusualValueCheck", schema: S.UnusualValueCheck },
     summary: "Describe a Metric's Unusual Value check",
     description: "What makes a value unusual in the Metric's Workflow: a change beyond a per cent on the period before, and whether a value outside the Target Range is too. With the Workflow's name, whether the key's creator owns it, and how many Metrics they see share it.",

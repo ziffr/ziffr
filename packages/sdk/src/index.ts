@@ -889,6 +889,11 @@ export type HierarchyRow = {
 /** A Kit Offer as the key that sent it sees it. */
 export type KitOffer = { id: string; packId: string; name: string; version: string; state: "open" | "accepted" | "declined" | "withdrawn"; offeredAt: string; decidedAt: string | null };
 
+/** What became of an offer with flows, for the release job that installs them. */
+export type KitFlowState = { state: "waiting" | "accepted" | "declined" | "withdrawn" | "replaced" | "none"; flows: { file: string; hash: string }[]; installed: { file: string; workflowId: string | null; hash: string | null }[] };
+/** What the release job did with one accepted flow. */
+export type KitFlowReport = { file: string; result: "installed" | "updated" | "unchanged" | "changed" | "switched_on"; workflowId?: string | null; hash?: string | null };
+
 /** One change to many Metrics (GLOSSARY: Metric): the Metrics by slug, the kind of change and that kind's fields. */
 export type MetricChanges = {
   change: "tags" | "archive" | "restore" | "submitters" | "access" | "workflow" | "period" | "numbers" | "targets" | "allowed" | "collecting";
@@ -1205,7 +1210,13 @@ export class Ziffr {
   };
 
   /** Offers a Starter Kit (its pack.json) to the key's Workspace (scope kits:offer). Nothing is installed until an Owner or Admin accepts it in Ziffr. */
-  offerKit = async (pack: Record<string, unknown> | string): Promise<KitOffer> => (await this.request<KitOffer>("POST", "/kit-offers", undefined, { pack })).body;
+  offerKit = async (pack: Record<string, unknown> | string, flows?: Record<string, Record<string, unknown> | string>): Promise<KitOffer> => (await this.request<KitOffer>("POST", "/kit-offers", undefined, { pack, flows })).body;
+
+  /** Whether this key's offer of a kit version was accepted, with the accepted flows' hashes (scope kits:offer). */
+  kitFlows = async (pack: string, version: string): Promise<KitFlowState> => this.get<KitFlowState>("/kit-offers/flows", { pack, version });
+
+  /** Reports what was done with accepted flows (scope kits:offer). */
+  reportKitFlows = async (pack: string, version: string, installed: KitFlowReport[]): Promise<void> => { await this.request("POST", "/kit-offers/flows", undefined, { pack, version, installed }); };
 
   /** What became of the Kit Offers this key sent, newest first (scope kits:offer). */
   kitOffers = async (): Promise<KitOffer[]> => (await this.get<{ items: KitOffer[] }>("/kit-offers")).items;

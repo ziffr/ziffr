@@ -1,0 +1,125 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { flowHash, flowSummary, installedHash } from "./flow-facts.js";
+import { installFlows, type KitFlowState } from "./install-flows.js";
+import { checkKit } from "./kit-check.js";
+
+const node = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ id: name, name, type, typeVersion: 1, position: [0, 0], parameters });
+const flow = (url = "https://api.partner-crm.com/v1/deals") => ({ name: "Weekly deals", nodes: [node("Fetch", "n8n-nodes-base.httpRequest", { url })], connections: {}, settings: { executionOrder: "v1", availableInMCP: true } });
+const PACK = JSON.stringify({ format: "ziffr.pack/1", id: "acme/flows", name: "Flows", version: "1.0.0", summary: "Flows test.", author: { name: "Acme Partners" }, license: "MIT", contents: { metrics: [{ key: "revenue", metric: { format: "ziffr.metric/1", name: "Revenue", period: "month", aggregation: "sum", polarity: "higher" } }] } });
+const ENV = { ZIFFR_URL: "https://ziffr.example.com", ZIFFR_KIT_KEY: "k", N8N_URL: "https://n8n.example.com/", N8N_API_KEY: "n" };
+
+let folder: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), "kit-"));
+  mkdirSync(join(folder, "flows"));
+  writeFileSync(join(folder, "pack.json"), PACK);
+  writeFileSync(join(folder, "flows", "weekly.json"), JSON.stringify(flow()));
+});
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+/** Ziffr and an n8n instance in memory. */
+function world(state: Partial<KitFlowState> & Pick<KitFlowState, "state">) {
+  const workflows = new Map<string, Record<string, unknown>>();
+  const reports: { file: string; result: string; workflowId?: string; hash?: string }[] = [];
+  const calls: string[] = [];
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const fetcher = (async (input: string, init: RequestInit) => {
+    const url = new URL(input);
+    const method = init.method ?? "GET";
+    calls.push(`${method} ${url.host}${url.pathname}`);
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    if (url.host === "ziffr.example.com") {
+      if (method === "POST") return reports.push(...body.installed), answer({});
+      return answer({ flows: [], installed: [], ...state });
+    }
+    const id = url.pathname.split("/")[4];
+    if (method === "POST") {
+      const made = { ...body, id: `w${workflows.size + 1}`, active: false };
+      workflows.set(made.id, made);
+      return answer(made);
+    }
+    if (method === "PUT") return workflows.set(id, { ...workflows.get(id), ...body }), answer(workflows.get(id));
+    if (!id) return answer({ data: [...workflows.values()].filter((w) => w.name === url.searchParams.get("name")) });
+    return workflows.has(id) ? answer(workflows.get(id)) : answer({}, 404);
+  }) as unknown as typeof fetch;
+  return { workflows, reports, calls, run: () => installFlows([folder], ENV, fetcher) };
+}
+
+const accepted = async (installed: KitFlowState["installed"] = [], of = flow()) => ({ state: "accepted" as const, flows: [{ file: "weekly.json", hash: await flowHash(of, "weekly.json") }], installed });
+
+describe("flow facts", () => {
+  it("shows the name, node types and hosts, and says when a host is filled in at run time or code runs", () => {
+    expect(flowSummary(flow(), "weekly.json")).toEqual({ name: "Weekly deals", nodeTypes: ["n8n-nodes-base.httpRequest"], hosts: ["api.partner-crm.com"], dynamicHosts: false, runsCode: false });
+    const odd = { nodes: [node("A", "n8n-nodes-base.httpRequest", { url: "={{ $env.WHERE }}/x" }), node("B", "n8n-nodes-base.code")], connections: {} };
+    expect(flowSummary(odd, "odd.json")).toMatchObject({ name: "odd", hosts: [], dynamicHosts: true, runsCode: true });
+  });
+  it("counts a sign-in or a moved node as no change, and an edited address as one", async () => {
+    const signedIn = { ...flow(), nodes: [{ ...flow().nodes[0], position: [9, 9], credentials: { x: { id: "1" } } }] };
+    expect(await installedHash(signedIn)).toBe(await installedHash(flow()));
+    expect(await installedHash(flow("https://other.example.org/"))).not.toBe(await installedHash(flow()));
+  });
+});
+
+describe("install-flows", () => {
+  it("has a sound kit to work on", () => {
+    expect(checkKit({ "pack.json": PACK, "flows/weekly.json": JSON.stringify(flow()) })).toMatchObject({ ok: true });
+  });
+  it.each(["waiting", "declined", "withdrawn", "replaced", "none"] as const)("does nothing while the offer is %s", async (s) => {
+    const w = world({ state: s });
+    expect((await w.run()).code).toBe(0);
+    expect(w.calls.filter((c) => c.includes("n8n"))).toEqual([]);
+  });
+  it("installs an accepted flow switched off, with only the installed settings, and reports its hash", async () => {
+    const w = world(await accepted());
+    expect((await w.run()).code).toBe(0);
+    expect(w.workflows.get("w1")).toMatchObject({ active: false, settings: { executionOrder: "v1" } });
+    expect(w.workflows.get("w1")!.settings).not.toHaveProperty("availableInMCP");
+    expect(w.reports).toEqual([{ file: "weekly.json", result: "installed", workflowId: "w1", hash: await installedHash(flow()) }]);
+  });
+  it("installs nothing that differs from what was accepted", async () => {
+    const w = world(await accepted([], flow("https://api.partner-crm.com/v2/deals")));
+    const res = await w.run();
+    expect(res).toMatchObject({ code: 1, out: [expect.stringContaining("not the one accepted")] });
+    expect(w.workflows.size).toBe(0);
+  });
+  it("skips a workflow somebody changed, and says so", async () => {
+    const w = world(await accepted([{ file: "weekly.json", workflowId: "w9", hash: await installedHash(flow("https://old.partner-crm.com/")) }]));
+    w.workflows.set("w9", { ...flow("https://edited.example.org/"), id: "w9", active: false });
+    const res = await w.run();
+    expect(res.out[0]).toContain("was changed there");
+    expect(w.calls.some((c) => c.startsWith("PUT"))).toBe(false);
+    expect(w.reports).toEqual([{ file: "weekly.json", result: "changed" }]);
+  });
+  it("leaves a switched-on workflow alone", async () => {
+    const old = flow("https://old.partner-crm.com/");
+    const w = world(await accepted([{ file: "weekly.json", workflowId: "w9", hash: await installedHash(old) }]));
+    w.workflows.set("w9", { ...old, id: "w9", active: true });
+    await w.run();
+    expect(w.reports).toEqual([{ file: "weekly.json", result: "switched_on" }]);
+  });
+  it("updates an untouched workflow, keeping a sign-in only while the node calls the same host", async () => {
+    for (const [url, kept] of [["https://api.partner-crm.com/v0", true], ["https://old.partner-crm.com/", false]] as const) {
+      const old = flow(url);
+      const w = world(await accepted([{ file: "weekly.json", workflowId: "w9", hash: await installedHash(old) }]));
+      w.workflows.set("w9", { ...old, nodes: [{ ...old.nodes[0], credentials: { httpHeaderAuth: { id: "7" } } }], id: "w9", active: false });
+      const res = await w.run();
+      expect(w.reports[0].result).toBe("updated");
+      expect("credentials" in (w.workflows.get("w9")!.nodes as object[])[0]).toBe(kept);
+      expect(res.out.some((l) => l.includes("sign-in of"))).toBe(!kept);
+    }
+  });
+  it("does not overwrite a workflow of the same name it never installed", async () => {
+    const w = world(await accepted());
+    w.workflows.set("mine", { ...flow("https://mine.example.org/"), id: "mine" });
+    await w.run();
+    expect(w.workflows.size).toBe(1);
+    expect(w.reports).toEqual([{ file: "weekly.json", result: "changed" }]);
+  });
+  it("sends no key over plain http and asks for what is missing", async () => {
+    expect(await installFlows([folder], { ...ENV, N8N_URL: "http://n8n.example.com" })).toMatchObject({ code: 1, out: ["N8N_URL must start with https://."] });
+    expect(await installFlows([folder], {})).toMatchObject({ code: 2 });
+    expect(await installFlows([], ENV)).toMatchObject({ code: 2 });
+  });
+});

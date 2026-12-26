@@ -7,4 +7,6 @@ export { fillDemoData, demoDataAllowedHere, type DemoDataFilled } from "./demo-f
 export { addKitConnection, dropKitCode, endKitConnection, kitCode, listKitConnections } from "./connections";
 export { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer, type KitClient, type KitOfferFacts, type KitOfferPreview, type KitOfferState } from "./offers";
 export { listKeyKitOffers, offerKitWithKey } from "./key-offers";
+export { downloadFlow, keyKitFlows, listAcceptedFlows, reportKitFlows, waitingOfferFlows, type AcceptedFlow, type AcceptedKitFlows, type FlowResult } from "./flows";
+export { type ShownFlow } from "./flow-files";
 export { addKitVersion, applyKit, hasPartnerFeatures, keptLibrary, listKitLibrary, removeKitVersion, type LibraryKit, type LibraryVersion } from "./library";

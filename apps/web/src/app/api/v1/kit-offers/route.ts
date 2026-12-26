@@ -5,8 +5,8 @@ import { listKeyKitOffers, offerKitWithKey } from "@ziffr/ee-partner-kits";
 import { json, jsonBody, sensitiveRoute } from "@/lib/api";
 import { KitOffer, KitOfferList, OfferKit } from "../schemas";
 
-/** A pack.json is at most 1 MiB; the body wraps it, and as text it is escaped. */
-const MAX_BODY = 1.5 * 1024 * 1024;
+/** A pack.json is at most 1 MiB and its flows 2 MiB together; the body wraps them, and as text they are escaped. */
+const MAX_BODY = 4.5 * 1024 * 1024;
 
 /** The offers this key sent, newest first. */
 export const GET = sensitiveRoute("kits:offer", async (actor) => json(KitOfferList.parse({ items: await listKeyKitOffers(actor) })));

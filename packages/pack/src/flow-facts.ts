@@ -1,0 +1,92 @@
+// What one n8n flow of a Partner Kit holds and does (spec 0005; GLOSSARY: Partner Kit): the part of it that is installed, what
+// a person is shown before accepting it, and the hashes by which a changed one is recognised. Pure: no Node, no network.
+// Security: the flow is untrusted. Only the listed fields are installed, never a credential, and what is shown is read from
+// exactly those fields. Run it on a flow the kit check (kit-check.ts) has passed.
+
+/** The fields of a node that are installed. A credential is never among them. */
+const NODE = ["id", "name", "webhookId", "disabled", "notesInFlow", "notes", "type", "typeVersion", "executeOnce", "alwaysOutputData", "retryOnFail", "maxTries", "waitBetweenTries", "continueOnFail", "onError", "position", "parameters"] as const;
+/** The settings that are installed. None that lets anything else reach the workflow, such as callers or AI access. */
+const SETTINGS = ["executionOrder", "timezone", "executionTimeout", "saveExecutionProgress", "saveManualExecutions", "saveDataErrorExecution", "saveDataSuccessExecution"] as const;
+/** Fields n8n fills in itself or that only place a node on the canvas, so a difference in them is no change. */
+const NOT_COMPARED = new Set(["id", "webhookId", "position"]);
+/** Nodes that run what is written in them, so where they connect cannot be read off their settings. */
+const RUNS_CODE = /\.(code|function|functionItem|executeCommand|ssh)$/;
+
+/** What is sent to n8n to create or change a workflow. */
+export type FlowPayload = { name: string; nodes: Record<string, unknown>[]; connections: Record<string, unknown>; settings: Record<string, unknown> };
+/** What a person is shown of a flow. `dynamicHosts`: an address is only filled in when the flow runs. `runsCode`: a node runs code. */
+export type FlowSummary = { name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean };
+
+const object = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const pick = (from: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
+// Control and direction characters would let a name read as something it is not.
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "").trim().slice(0, max) : "");
+
+/** The part of a flow that is installed; `file` (such as "weekly.json") names it when it has no name of its own. */
+export function flowPayload(flow: unknown, file: string): FlowPayload {
+  const f = object(flow);
+  return {
+    name: clean(f.name, 128) || clean(file.replace(/\.json$/, ""), 128),
+    nodes: (Array.isArray(f.nodes) ? f.nodes : []).map((n) => ({ parameters: {}, ...pick(object(n), NODE) })),
+    connections: object(f.connections),
+    settings: pick(object(f.settings), SETTINGS),
+  };
+}
+
+/** JSON with every object's fields in one order, so that the same content always gives the same text. */
+const canonical = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(canonical).join(",")}]`
+  : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}`
+  : JSON.stringify(v) ?? "null";
+
+async function sha256(text: string) {
+  const bytes = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The hash of what a person accepts: everything that is sent to n8n. */
+export const flowHash = (flow: unknown, file: string) => sha256(canonical(flowPayload(flow, file)));
+
+/** The hash of a workflow as n8n holds it, without credentials and placement, so that signing in or tidying is no change. */
+export function installedHash(workflow: unknown): Promise<string> {
+  const p = flowPayload(workflow, "");
+  return sha256(canonical({ ...p, nodes: p.nodes.map((n) => Object.fromEntries(Object.entries(n).filter(([k]) => !NOT_COMPARED.has(k)))) }));
+}
+
+/** The web hosts written into one value; `dynamic` when an address is only filled in while the flow runs. */
+function addresses(value: unknown, field: string, hosts: Set<string>, found: { dynamic: boolean }) {
+  if (typeof value === "string") {
+    const isAddress = /(?:url|uri|endpoint|host)$/i.test(field);
+    for (const [, host] of value.matchAll(/(?:https?|wss?|ftp):\/\/([^/?#\s"'<>\\]*)/gi)) {
+      const name = host.slice(host.lastIndexOf("@") + 1).toLowerCase();
+      if (!name || /[{}$]/.test(name)) found.dynamic = true;
+      else hosts.add(clean(name, 253));
+    }
+    if (!isAddress || /(?:https?|wss?|ftp):\/\//i.test(value)) return;
+    if (value.startsWith("=")) found.dynamic = true;
+    else if (/^[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/|$)/i.test(value)) hosts.add(clean(value.split("/")[0].toLowerCase(), 253));
+  } else if (Array.isArray(value)) value.forEach((v) => addresses(v, field, hosts, found));
+  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) addresses(v, k, hosts, found);
+}
+
+/** The web hosts one node's settings call, and whether one of them is only known while the flow runs. */
+export function nodeHosts(node: unknown): { hosts: string[]; dynamic: boolean } {
+  const hosts = new Set<string>();
+  const found = { dynamic: false };
+  addresses(object(node).parameters, "", hosts, found);
+  return { hosts: [...hosts].sort(), dynamic: found.dynamic };
+}
+
+/** What a person is shown before accepting a flow. */
+export function flowSummary(flow: unknown, file: string): FlowSummary {
+  const p = flowPayload(flow, file);
+  const nodes = p.nodes.map(nodeHosts);
+  const nodeTypes = [...new Set(p.nodes.map((n) => clean(n.type, 200) || "unknown"))].sort();
+  return {
+    name: p.name,
+    nodeTypes,
+    hosts: [...new Set(nodes.flatMap((n) => n.hosts))].sort(),
+    dynamicHosts: nodes.some((n) => n.dynamic),
+    runsCode: nodeTypes.some((t) => RUNS_CODE.test(t)),
+  };
+}
