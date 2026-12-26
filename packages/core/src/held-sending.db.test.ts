@@ -34,8 +34,8 @@ async function person(workspaceId: string, role: "owner" | "member") {
   return { actor: { workspaceId, personId, role } as Actor, email };
 }
 
-async function workspace() {
-  const { data } = await db().from("workspaces").insert({ name: `held ${crypto.randomUUID()}` }).select("id").single().throwOnError();
+async function workspace(organisation?: string) {
+  const { data } = await db().from("workspaces").insert({ name: `held ${crypto.randomUUID()}`, ...(organisation ? { organisation_id: organisation } : {}) }).select("id").single().throwOnError();
   const id = data!.id as string;
   cleanups.push(() => db().from("workspaces").delete().eq("id", id).then());
   const owner = await person(id, "owner");
@@ -223,11 +223,12 @@ describe("a Workspace that holds what goes out", () => {
   });
 
   it("does not count its Metrics toward the Organisation's pool, up to the size of the pool", async () => {
-    const w = await workspace();
+    // An Organisation of its own: the implicit one is the whole Installation's and stays as it is for the other tests.
+    const { data: made } = await db().from("organisations").insert({ name: "Held pool" }).select("id").single().throwOnError();
+    const org = made!.id as string;
+    cleanups.push(() => db().from("organisations").delete().eq("id", org).then());
+    const w = await workspace(org);
     await createMetric(w.owner.actor, { name: "Counted" }, quiet);
-    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", w.id).single().throwOnError();
-    const org = ws!.organisation_id as string;
-    await db().from("organisations").update({ implicit: false }).eq("id", org).throwOnError();
     const pool = await db().from("organisation_pools").upsert({ organisation_id: org, metrics: 7 } as never);
     expect(pool.error).toBeNull();
     cleanups.push(() => db().from("organisation_pools").delete().eq("organisation_id", org).then((r) => r));
