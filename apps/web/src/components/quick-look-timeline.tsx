@@ -47,9 +47,11 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
   const [reading, start] = useTransition();
   // Only the newest read is shown: a slow one that comes back after a change here must not put the old list back.
   const turn = useRef(0);
+  // How many pages were asked for: a change made while "Show earlier" still reads must not lose that page.
+  const wanted = useRef(1);
 
-  /** Reads the first `count` pages afresh, so a change keeps the earlier periods that were opened. */
-  const read = useCallback(async (count: number) => {
+  /** Reads every page asked for afresh, so a change keeps the earlier periods that were opened. */
+  const read = useCallback(async () => {
     const mine = ++turn.current;
     try {
       const got: Timeline[] = [];
@@ -60,17 +62,17 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
         if (isActionError(page)) { setFailed(page.error); return; }
         got.push(page);
         before = page.earlier;
-      } while (before && got.length < count);
+      } while (before && got.length < wanted.current);
       setPages(got);
       setFailed(null);
     } catch {
       if (mine === turn.current) setFailed("The timeline did not load.");
     }
   }, [metric.slug]);
-  useEffect(() => { void read(1); }, [read]);
+  useEffect(() => { void read(); }, [read]);
 
-  const refresh = () => void read(pages?.length ?? 1);
-  const retry = <Button type="button" variant="outline" className={TAP} disabled={reading} onClick={() => start(() => read(pages?.length ?? 1))}>Try again</Button>;
+  const refresh = () => void read();
+  const retry = <Button type="button" variant="outline" className={TAP} disabled={reading} onClick={() => start(read)}>Try again</Button>;
   const heading = <h3 className="text-sm font-semibold">Timeline</h3>;
   if (!pages) return <section aria-label="Timeline" className="space-y-2 border-t border-border pt-4">{heading}{failed ? <><p role="alert" className="text-sm text-muted-foreground">{failed}</p>{retry}</> : <p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>}</section>;
 
@@ -107,7 +109,7 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
       {(adding === "question" || adding === "task") && <AskForm key={adding} kind={adding} metricId={metricId} name={metric.name} periods={askAbout} people={people} onCancel={() => setAdding(null)} onDone={() => added(adding === "task" ? "Task assigned" : "Question sent")} />}
       {/* One filter stays chosen: pressing the chosen one again changes nothing. */}
       <ToggleGroup aria-label="Show" value={[filter]} onValueChange={(v) => { if (v[0]) setFilter(v[0] as Filter); }} variant="outline" spacing={0} className="w-full">
-        {FILTERS.map(([value, label]) => <ToggleGroupItem key={value} value={value} className="flex-1 px-1.5 max-md:h-11 pointer-coarse:h-11">{label}</ToggleGroupItem>)}
+        {FILTERS.map(([value, label]) => <ToggleGroupItem key={value} value={value} className="flex-auto px-1.5 max-md:h-11 pointer-coarse:h-11">{label}</ToggleGroupItem>)}
       </ToggleGroup>
       {failed && <div className="flex items-center justify-between gap-2"><p role="alert" className="text-sm text-muted-foreground">{failed}</p>{retry}</div>}
       {open.length > 0 && (
@@ -141,7 +143,7 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
         </ol>
       )}
       {shown.length === 0 && open.length === 0 && <p className="text-sm text-muted-foreground">{filter === "all" ? "Nothing here yet." : `No ${FILTERS.find(([f]) => f === filter)![1].toLowerCase()}${earlier ? " in these periods" : " yet"}.`}</p>}
-      {earlier && <Button type="button" variant="outline" className={`w-full ${TAP}`} disabled={reading} onClick={() => start(() => read(pages.length + 1))}>{reading ? "Loading…" : "Show earlier"}</Button>}
+      {earlier && <Button type="button" variant="outline" className={`w-full ${TAP}`} disabled={reading} onClick={() => { wanted.current = pages.length + 1; start(read); }}>{reading ? "Loading…" : "Show earlier"}</Button>}
     </section>
   );
 }
@@ -229,7 +231,8 @@ function AskForm({ kind, metricId, name, periods, people, onDone, onCancel }: { 
       label={kind === "task" ? "Assign a task" : "Ask a question"} submit={kind === "task" ? "Assign task" : "Send question"} ready={Boolean(text.trim())}
       save={() => assignInPlace({ metricId, period, assigneeId: assignee, kind, text, due: kind === "task" && due ? due : null })} onDone={onDone} onCancel={onCancel}
     >
-      <div className="grid grid-cols-2 gap-2">
+      {/* One under the other: side by side, a narrow panel cuts the value or the name. */}
+      <div className="space-y-3">
         <PeriodField id={`${id}-period`} periods={periods} value={period} onChange={setPeriod} />
         <Field className="gap-1">
           <FieldLabel htmlFor={`${id}-who`}>{kind === "task" ? "Assign to" : "Ask"}</FieldLabel>
