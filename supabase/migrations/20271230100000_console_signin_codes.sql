@@ -10,3 +10,7 @@ create table console_signin_codes (
 );
 create index console_signin_codes_person on console_signin_codes (person_id);
 alter table console_signin_codes enable row level security;
+revoke all on table console_signin_codes from public, anon, authenticated;
+-- A code is nothing without its person: it goes with them.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('console_signin_codes', 'person_id', 'erased', 'row');
