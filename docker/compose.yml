@@ -20,7 +20,7 @@ x-ziffr: &ziffr
   image: ${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:main}
   volumes: ["keys:/keys:ro"]
   restart: unless-stopped
-  # The image's health check asks the web server; only `app` runs one.
+  # The image's health check asks the web server; only `app` and `pages` run one.
   healthcheck: { disable: true }
 
 # Each service runs as its own user and reads only its own settings file, which docker/init.mjs writes for that user
@@ -163,6 +163,8 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
+    # The image's own: `up --wait` fails on a running service whose health check is switched off.
+    healthcheck: { disable: false }
     deploy: { replicas: "${ZIFFR_PAGE_PROCESSES:-0}" }
 
   # Makes a deck's PDF (docker/pdf-render.mjs, ADR 0022). Off unless the settings file says COMPOSE_PROFILES=pdf. It has no
@@ -227,6 +229,10 @@ services:
       - ${ZIFFR_HTTPS_PORT:-443}:443
       - ${ZIFFR_HTTPS_PORT:-443}:443/udp
     configs: [{ source: caddyfile, target: /etc/caddy/Caddyfile }]
+    # Compose does not start a service again when the text of its config changes, but it does when a label does: so `up -d`
+    # brings in an edited Caddyfile and page processes switched on or off. docker/proxy-config.test.mjs keeps the hash true.
+    labels:
+      net.ziffr.caddyfile: "03f5e9ec6af3-${ZIFFR_PAGE_PROCESSES:-0}"
     volumes: ["caddy-data:/data", "caddy-config:/config"]
     restart: unless-stopped
 
