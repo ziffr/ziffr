@@ -73,7 +73,7 @@ describe("a Practice Workspace's Sections", () => {
 
     await db().from("workspaces").update({ practice_sections_due: true }).eq("id", ws).throwOnError();
     expect((await placePracticeSections()).failed).toBe(0);
-    const { "Sales monthly": _sales, "Support weekly": _support, ...untouched } = want;
+    const untouched = Object.fromEntries(Object.entries(want).filter(([name]) => name !== "Sales monthly" && name !== "Support weekly"));
     expect(await sections(ws)).toEqual(untouched);
     expect(await cards()).toBe(before);
 

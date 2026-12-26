@@ -20,7 +20,7 @@ type Board = { id: number; name: string; owner_id: string; cards: Card[] };
 /** A Workspace's dashboards with their cards, each card named by its kind and first Metric. */
 async function boards(workspaceId: string): Promise<Board[]> {
   const read = <T>(table: string, columns: string) =>
-    allRows<T>((from, to) => mustRead(db().from(table).select(columns).eq("workspace_id", workspaceId).order("id").range(from, to), UNREAD));
+    allRows<T>((from, to) => mustRead(db().from(table).select(columns).eq("workspace_id", workspaceId).order("id").range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: unknown }>, UNREAD));
   const [dashboards, widgets, metrics] = await Promise.all([
     read<{ id: number; name: string; owner_id: string }>("dashboards", "id, name, owner_id"),
     read<Omit<Card, "key"> & { metric_ids: number[] | null }>("widgets", "id, dashboard_id, template, title, metric_ids, settings, x, y, w, h"),
