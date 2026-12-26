@@ -90,6 +90,8 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   });
   // The pins are seeded by a function of their own, so no other migration has to carry them (#764).
   await ok("no pinned dashboards", () => db().rpc("prototype_seed_pins"));
+  // Monthly overview has its Sections before a Snapshot of it is taken.
+  await ok("no Sections", () => db().rpc("prototype_seed_sections"));
   await ok("no Snapshots", () => seedDemoSnapshots());
   // The finished period of the monthly close names a Snapshot, so it is seeded after the Snapshots are taken (spec 0045).
   await ok("no finished period in the close", () => db().rpc("prototype_seed_close"));
@@ -113,6 +115,8 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   await ok("no Alerts", () => db().rpc("prototype_seed_alerts"));
   // Each role's Pack, Dashboard and Deck (#2162), after the history, whose Metrics some Packs use, and after the Heads-ups.
   await ok("no Packs for the roles", () => seedDemoRolePacks());
+  // Sections on "Goals" and the roles' dashboards, now that they exist.
+  await ok("no Sections on the later dashboards", () => db().rpc("prototype_seed_sections"));
   await ok("no Outbox", () => seedDemoOutbox());
   // Last, so it sees everything the steps above made: the seed's own rows and the showcase that visitors may not change (spec 0051).
   const showcase = await step("no showcase; visits stay refused until the next reset", () => db().rpc("prototype_seed_showcase"));
