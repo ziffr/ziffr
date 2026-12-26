@@ -249,7 +249,8 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
 
   const persist = (l: Layout) => {
     const items = l.filter((it) => it.i !== "__dropping-elem__").map(({ i, x, y, w, h }) => ({ i, x, y, w, h }));
-    setLayout(items);
+    // The limits stay on: a grid drawn afresh from bare places would give a Section a resize handle over its menu.
+    setLayout((was) => items.map((it) => ({ ...was.find((w) => w.i === it.i), ...it })));
     if (current && changing) act(() => saveLayout(current.id, items));
   };
   const grid = scaledGrid(scale, add.carrying === "card", () => sizeOf(getDrag(), saved, data.templates));
