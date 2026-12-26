@@ -280,11 +280,15 @@ async function join(ws: Managed, ownerId: string, personId: string, email: strin
         // Their role does not allow it.
       }
     }
-    const { secret } = await createAccessKey(consultant, { name, scopes, expiresOn });
-    return { secret, expiresOn, scopes };
+    const { id, secret } = await createAccessKey(consultant, { name, scopes, expiresOn });
+    return { id, secret, expiresOn, scopes };
   };
-  const key = await make(CONSULTANT_KEY_NAME, KIT_SCOPES);
-  const read = await make(CONSULTANT_READ_KEY_NAME, READ_SCOPES);
+  const { id: keyId, ...key } = await make(CONSULTANT_KEY_NAME, KIT_SCOPES);
+  // Both keys or neither (a trial has a limit on keys): a first key whose secret is never shown would only take up room.
+  const read = await make(CONSULTANT_READ_KEY_NAME, READ_SCOPES).catch(async (e: Error) => {
+    await revokeAccessKey(consultant, keyId);
+    throw new Refused(`${ws.name}: the two Access Keys could not both be made, so none was kept there. ${e.message}`);
+  });
   return { id: ws.id, name: ws.name, key, readKey: { secret: read.secret, expiresOn } };
 }
 

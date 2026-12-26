@@ -93,3 +93,9 @@ describe("Access Keys", () => {
     expect(await revoked(made.id)).not.toBeNull();
   });
 });
+
+describe("listAccessKeys", () => {
+  it("fails when the database does, so that nobody takes it for no keys", async () => {
+    await expect(listAccessKeys({ personId: "nobody", workspaceId: "not-an-id", role: "owner" })).rejects.toThrow("could not be read");
+  });
+});

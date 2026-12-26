@@ -103,7 +103,9 @@ export async function listAccessKeys(actor: Actor): Promise<AccessKeyInfo[]> {
   // A Feed's keys are the Feed's, listed with it (feeds.ts), not as anyone's own.
   let q = db().from("access_keys").select("id, name, prefix, scopes, expires_on, revoked_at, last_used_at, created_by, kind, created_at, export_id").eq("workspace_id", actor.workspaceId).is("feed_id", null).order("id", { ascending: false });
   if (actor.role !== "owner" && actor.role !== "admin") q = q.eq("created_by", actor.personId);
-  const { data } = await q;
+  const { data, error } = await q;
+  // An empty list would read as "no keys": the consultant command would then revoke nothing and report success.
+  if (error) throw new Error("The Access Keys could not be read.");
   return (data ?? []).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at, created_by: k.created_by, kind: k.kind, created_at: k.created_at, export_id: k.export_id }));
 }
 

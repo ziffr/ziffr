@@ -134,6 +134,23 @@ describe("consultant set-up", () => {
     expect(await actorForKey(own.secret)).not.toBeNull();
   });
 
+  it("keeps neither key where a trial has room for only one of them", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    await addConsultant({ admin, email });
+    // A key of the customer's takes one of the two a trial allows.
+    const { data: me } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("role", "owner").single();
+    await createAccessKey({ personId: me!.user_id as string, workspaceId: owner.workspaceId, role: "owner" }, { name: "Theirs", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) });
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 7 * 86_400_000).toISOString() }).eq("id", owner.workspaceId).throwOnError();
+
+    await expect(addConsultant({ admin, email })).rejects.toThrow(/none was kept there.*at most 2 Access Keys/);
+    const them = await personByAddress(email, false);
+    const { data } = await db().from("access_keys").select("id").eq("workspace_id", owner.workspaceId).eq("created_by", them).is("revoked_at", null).throwOnError();
+    expect(data).toEqual([]);
+  });
+
   it("sets up every Workspace the customer owns, makes further ones, and ends all of them", async () => {
     const admin = address("owner");
     const email = address("consultant");
