@@ -568,7 +568,7 @@ You never see a Metric's name or value, a note, comment, dashboard or deck conte
 
 On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator and consultants. You need a second-factor code from the last 8 hours.
 
-- **Status**: what runs on the server, disk space, the last backup and the Ziffr version. A consultant can restart n8n here.
+- **Status**: what runs on the server, disk space, the last backup and the Ziffr version. A consultant can restart n8n here. Times in this section are shown in your Workspace's time zone.
 - **Connect**: add or replace the login of each system your automations read. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.
 - **Logs**: for consultants, with secrets and addresses blacked out. Each look is recorded.
 - **Backups**: see them, start one, or ask for a restore.
