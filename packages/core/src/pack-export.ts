@@ -48,9 +48,12 @@ import type { FormatCheck } from "./json-check";
 /** Something the person may put into a Pack, as the Export dialog lists it. */
 export type ExportOption = { id: number; name: string; detail: string; /** True for a Theme whose logo may be the Pack's (spec 0039); the picture itself is fetched with `themeLogoForExport` only when picked. */ hasLogo?: boolean };
 /** What the Export dialog offers, by kind. */
-export type ExportOptions = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[] };
+export type ExportOptions = Record<ExportKind, ExportOption[]> & { /** Hierarchies, listed only where the person may use them; their ids are text. */ hierarchies: { id: string; name: string; detail: string }[] };
+/** A kind of thing picked by its number. */
+export type ExportKind = keyof ExportKinds;
+type ExportKinds = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[] };
 /** What the person picked, by kind, as ids. */
-export type ExportChoice = Partial<Record<keyof ExportOptions, number[]>> & { /** Hierarchies, by id. */ hierarchies?: string[] };
+export type ExportChoice = Partial<Record<ExportKind, number[]>> & { /** Hierarchies, by id. */ hierarchies?: string[] };
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
  * uploaded as a data address. Either is checked again by the server before it goes into the file. */
 export type ExportLogo = { themeId: number } | { data: string };
@@ -170,6 +173,7 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
     designs: opt(des.data),
     // Only a flag per Theme goes with the page: the picture comes through `themeLogoForExport` when one is picked.
     looks: (lks.data ?? []).map((r) => ({ id: Number(r.num), name: String(r.name), detail: "" })),
+    hierarchies: (await exportHierarchyOptions(actor)).map((h) => ({ id: h.id, name: h.name, detail: `${h.items} Item${h.items === 1 ? "" : "s"}` })),
     themes: (thm.data ?? []).map((r) => { const has = cleanLogo((r.slides as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES) !== null; return { id: Number(r.id), name: String(r.name), detail: has ? "has a logo" : "", ...(has ? { hasLogo: true } : {}) }; }),
   };
 }
@@ -308,7 +312,7 @@ export type PackGatherFrom = { templates?: PackTemplateRow[]; held?: ReadonlyMap
 export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}, from: PackGatherFrom = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string>; sources: Map<string, string> }> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
-  const ids = (k: keyof ExportOptions) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
+  const ids = (k: ExportKind) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
   const leftOut: ExportResult["leftOut"] = [];
   const used = new Set<string>(from.taken);
   const sources = new Map<string, string>();
