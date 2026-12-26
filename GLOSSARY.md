@@ -1029,6 +1029,18 @@ _Avoid_: Pack (in anything people read), template (for the whole), plugin, add-o
 A Starter Kit that a consultant or agency maintains for its customers. Its tools sit behind two Feature Access keys: **Kit Tools** (flows and versions kept on GitHub) and the **Partner Edition** (partner library, version overview, demo data), which is given to single accounts and never part of a Plan. A partner feature needs both. Not a Showcase Partner, who runs Showcases.
 _Avoid_: Reseller pack, partner package
 
+**Kit Connection**:
+The link by which a client Workspace lets a partner's Workspace offer it Starter Kits: the client's Owner or Admin adds the partner by its **Kit Code**. It is no membership, and either side may end it; what was installed stays. A Practice or Showcase Workspace has none.
+_Avoid_: Partner link, subscription, partnership
+
+**Kit Code**:
+The code a partner Workspace gives its clients, so that they can add it as a Kit Connection. It only lets the named partner offer; a new one stops the old from working. Not a Partner Code, which credits a partner for a sign-up.
+_Avoid_: Invite code, library code
+
+**Kit Offer**:
+One Starter Kit file a partner offers to a client over a Kit Connection. It waits until the client's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the partner sees only what became of it.
+_Avoid_: Push, deployment, proposal
+
 **Set-up File**:
 One file that says everything about setting up a Workspace (format `ziffr.setup/1`, JSON, at most 1 MiB, an unknown field refused): Workspace settings, one Starter Kit, unchanged, and what a Starter Kit cannot hold, since it names people: who is invited or added as a Contact, who holds each Position and submits what, Groups, Shares, past values and targets. An Owner or Admin, or their assistant, can check it; checking changes nothing. It cannot be run yet. Not a Starter Kit, which names no person, and not a Workspace Export.
 _Avoid_: plan (what a Workspace pays for), setup script, blueprint, manifest

@@ -3,3 +3,5 @@
 // The gate is re-exported so a feature here and its screen name the same one.
 export { assertPartnerFeatures } from "@ziffr/core/feature-access";
 export { partnerLeads } from "./leads";
+export { addKitConnection, dropKitCode, endKitConnection, kitCode, listKitConnections } from "./connections";
+export { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer, type KitClient, type KitOfferFacts, type KitOfferPreview, type KitOfferState } from "./offers";
