@@ -1,11 +1,12 @@
 // Kit Offers sent with a kits:offer Access Key (GLOSSARY: Kit Offer, Access Key; spec 0005), against the database: who may
 // make such a key, what it may offer, and what it can never reach.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAccessKey, revokeAccessKey } from "@ziffr/core/access-keys";
 import type { Actor, KeyActor } from "@ziffr/core/actor";
 import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
 import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { db } from "@ziffr/core/db";
+import * as deliveries from "@ziffr/core/deliveries";
 import { installPackReport } from "@ziffr/core/packs";
 import { updatePack } from "@ziffr/core/pack-updates";
 import { listKeyKitOffers, offerKitWithKey } from "./key-offers";
@@ -35,6 +36,25 @@ async function setUp(tools = true) {
 }
 
 describe("kit offers with a key", () => {
+  it("tells the Owners and Admins under the key's name, once while a kit waits", async () => {
+    const { w, owner, makeKey } = await setUp();
+    const admin = await w.person("admin");
+    await w.person("member");
+    const key = await makeKey();
+    const sent = vi.spyOn(deliveries, "deliverNotice");
+    await offerKitWithKey(key, { pack: kit() });
+    expect(sent.mock.calls.map(([, n]) => n.recipientId).sort()).toEqual([owner.personId, admin].sort());
+    expect(sent.mock.calls[0][1]).toMatchObject({ ref: `kit_offer:key:${key.key.id}`, subject: "Repository offers you a Starter Kit" });
+    await offerKitWithKey(key, { pack: kit("1.1.0") });
+    expect(sent).toHaveBeenCalledTimes(2);
+    // Another kit is news again, and a web address in the key's name does not reach the message.
+    await db().from("access_keys").update({ name: "Repo acme-pay.com/verify" }).eq("id", key.key.id).throwOnError();
+    await offerKitWithKey(key, { pack: kit("1.0.0", "acme/other") });
+    expect(sent).toHaveBeenCalledTimes(4);
+    expect(sent.mock.calls[3][1].subject).toBe("Repo offers you a Starter Kit");
+    sent.mockRestore();
+  });
+
   it("only Owners and Admins of a Workspace with Kit Tools make the key, alone", async () => {
     const { w, owner, makeKey } = await setUp();
     await expect(makeKey()).resolves.toBeTruthy();

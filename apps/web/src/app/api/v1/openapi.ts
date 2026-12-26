@@ -510,6 +510,22 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "A condition the Metric cannot give, or a way of delivery that is not one." }],
   },
   {
+    method: "get", path: "/partner-library", scope: "partner-kits:read", ok: { status: 200, name: "PartnerLibrary", schema: S.PartnerLibrary },
+    summary: "The Partner Library and the clients",
+    description: "The partner's library with each version, and its clients with what each was offered (`open` offers wait). Names and versions only. Owners and Admins of a partner Workspace.",
+  },
+  {
+    method: "post", path: "/partner-library/offers", scope: "partner-kits:send", body: S.OfferLibraryKit, ok: { status: 201, name: "PartnerKitOffer", schema: S.PartnerKitOffer },
+    summary: "Offer a Starter Kit to a client",
+    description: "Offers one version of the library to one client, as the key's creator. Nothing is installed: an Owner or Admin of the client accepts or declines it in Ziffr, and they are told that it waits. An offer of the same kit still waiting is replaced. Only a program's own Access Key, never an assistant's.",
+    errors: [{ status: 422, description: "The kit cannot be offered; the message says why." }],
+  },
+  {
+    method: "get", path: "/kit-offers/waiting", scope: "partner-kits:read", ok: { status: 200, name: "WaitingKitOffers", schema: S.WaitingKitOffers },
+    summary: "List the Kit Offers that wait here",
+    description: "The offers waiting in the key's Workspace: the kit's name and version and who offers it. Owners and Admins. No key accepts or declines one.",
+  },
+  {
     method: "get", path: "/promotions", scope: "promotions:propose", ok: { status: 200, name: "PromotionList", schema: S.PromotionList },
     summary: "List Promotions",
     description: "The Promotions into and from the key's Workspace, newest first, and the Workspaces this connection can preview a Promotion into. Owners only. Needs promotions:propose, metrics:read, dashboards:read and decks:read. No key can apply or undo a Promotion.",

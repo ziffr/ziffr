@@ -712,11 +712,11 @@ A Starter Kit kept in a partner's or a customer's own repository with what belon
 _Avoid_: Partner pack, bundle
 
 **Partner Code**:
-The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read only by Ziffr Cloud. It gives the partner no role and no access to the Organisation: the partner is told only the day of sign-up and whether it pays (a Partner Lead), never its name.
+The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read on that Organisation only by Ziffr Cloud. A partner's own code is sent to its Organisation with its Partner Leads, so its Organisation Admins can share the link. It gives the partner no role and no access to the Organisation: the partner is told only the day of sign-up and whether it pays (a Partner Lead), never its name.
 _Avoid_: Referral code, affiliate code, promo code, coupon
 
 **Partner Lead**:
-What a partner is told about one Organisation that signed up through its Partner Code: the date and whether it pays, never its name or anything it holds. Ziffr Cloud sends the list; an Organisation Admin of the partner's Organisation reads it.
+What a partner is told about one Organisation that signed up through its Partner Code: the date and whether it pays, never its name or anything it holds. Ziffr Cloud sends the list, with the partner's own Partner Code; an Organisation Admin of the partner's Organisation reads both in the Developer area.
 _Avoid_: Referral, prospect, customer list
 
 **Organisation Admin**:
@@ -1038,7 +1038,7 @@ The code a partner Workspace gives its clients, so that they can add it as a Kit
 _Avoid_: Invite code, library code
 
 **Kit Offer**:
-One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. It may carry the kit's flows, which are accepted together with it; Ziffr keeps them and the hashes of what was installed, never a key to the client's n8n. Nothing applies itself, and the sender sees only what became of it.
+One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. It may carry the kit's flows, which are accepted together with it; Ziffr keeps them and the hashes of what was installed, never a key to the client's n8n. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives. A program may list offers, and a partner's program or a repository's key may make one; none accepts one.
 _Avoid_: Push, deployment, proposal
 
 **Partner Library**:
@@ -1046,7 +1046,7 @@ The Starter Kit files a partner Workspace keeps to offer to its clients, each wi
 _Avoid_: catalogue, repository, kit store
 
 **Developer area**:
-The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners and download accepted flows, and a partner keeps its Partner Library.
+The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners and download accepted flows, and a partner keeps its Partner Library and reads its Partner Code and Partner Leads.
 _Avoid_: Developer portal, console, partner portal
 
 **Set-up File**:
