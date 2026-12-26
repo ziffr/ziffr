@@ -6,15 +6,18 @@
 // Metrics list), so a Metric they may not see never shows by name, value, status or count; no count of Metrics is
 // returned. The data is the Dashboard's own read (`getCanvasData`, which leaves out what this viewer may not get) cut down
 // to the chosen Metrics. The Progress against target card for Ratings holds the first pinned weekly Rating and the next pinned Rating, both from the same sight-checked pins.
-// Nothing comes from the browser.
+// Each pinned card may draw the View its person chose (`setPinView`), only one that fits the Metric.
+// From the browser comes only that choice: a Metric id and a View id, both checked here.
 import { allSeriesFor, getCanvasData, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
+import { refuseInDemo } from "./demo";
 import { formulaInputs } from "./formula";
 import { controlFigures } from "./methods/control-chart";
 import { isArchived } from "./metric-row";
-import { MAX_HOME_CARDS, storedMetricPins } from "./pinned-metrics";
+import { MAX_HOME_CARDS, PIN_VIEWS, storedPins, storePinView, type PinView } from "./pinned-metrics";
 import type { CanvasData, Metric, Point, Widget } from "./types";
+import { TEMPLATES } from "./widget-templates";
 
 /** The most cards Home shows (pins.ts: two Ratings share one). */
 const KEY_NUMBERS_MOST = MAX_HOME_CARDS;
@@ -31,6 +34,10 @@ export type KeyNumber = {
   /** False before the first value. */
   hasValue: boolean;
   widget: Pick<Widget, "template" | "metric_ids" | "settings" | "title">;
+  /** The pins on this card, for its menu: only on the person's own pins (two Ratings can share a card). */
+  pins?: { metricId: number; name: string; slug: string }[];
+  /** "Show as": the Views that fit this Metric and the one chosen (null is Automatic). Absent where there is nothing to choose. */
+  show?: { chosen: PinView | null; views: { id: PinView; label: string }[] };
 };
 
 /** Home's Key numbers: "pinned" are the person's pins, "mine" are Metrics the person owns, "recent" the most recently updated ones they may see. `data` is what the Widgets draw from. */
@@ -41,9 +48,35 @@ export type KeyNumbers = { heading: "pinned" | "mine" | "recent"; rows: KeyNumbe
 function viewOf(m: Metric, points: Point[], data: CanvasData): Widget["template"] {
   if (m.kind === "rating") return "goal";
   if (m.aggregation === "sum") return "bars";
-  const targeted = m.target_min !== null || m.target_max !== null || !!data.targets[m.id]?.length;
-  if ((m.unit ?? "").trim() === "%" && points.length && targeted) return "gauge";
-  return controlFigures(m.name, points, m.period, { style: data.numberStyle, yearStart: data.yearStart }).ok ? "control" : "line";
+  if ((m.unit ?? "").trim() === "%" && points.length && targeted(m, data)) return "gauge";
+  return usualRange(m, points, data) ? "control" : "line";
+}
+
+const targeted = (m: Metric, data: CanvasData): boolean => m.target_min !== null || m.target_max !== null || !!data.targets[m.id]?.length;
+const usualRange = (m: Metric, points: Point[], data: CanvasData): boolean => controlFigures(m.name, points, m.period, { style: data.numberStyle, yearStart: data.yearStart }).ok;
+
+/** The Views a person may choose for this Metric's card: a gauge needs a value and a Target, the usual range enough values.
+ * A Rating has its Goal tile and no choice. */
+function viewsFor(m: Metric, points: Point[], data: CanvasData): PinView[] {
+  if (m.kind === "rating") return [];
+  return PIN_VIEWS.filter((v) => (v === "gauge" ? points.length > 0 && targeted(m, data) : v === "control" ? usualRange(m, points, data) : true));
+}
+
+/** Saves the View the person chose for one of their pinned Metrics; null is Automatic. Refused unless the Metric is
+ * pinned, still theirs to see and in use, and the View fits it. */
+export async function setPinView(actor: Actor, metricId: number, view: PinView | null): Promise<void> {
+  if (actor.key || (actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
+  if (!Number.isSafeInteger(metricId) || (view !== null && !PIN_VIEWS.includes(view))) throw new Forbidden();
+  refuseInDemo(actor);
+  const { metrics } = await allSeriesFor(actor, { points: 1, ids: [metricId] });
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const m = metrics.find((x) => x.id === metricId && seen.has(x.id) && !isArchived(x));
+  if (!m) throw new Forbidden();
+  if (view !== null) {
+    const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: [m.id] });
+    if (!viewsFor(m, data.series[m.slug] ?? [], data).includes(view)) throw new Forbidden();
+  }
+  if (!(await storePinView(actor, metricId, view))) throw new Forbidden();
 }
 
 /** The Dashboard's data for these Metrics only: definitions (with the inputs a formula names, which the Widgets check),
@@ -80,7 +113,9 @@ export async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]
 export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   const ws = actor.workspaceId;
-  const pinned = actor.key ? [] : await storedMetricPins(actor);
+  const stored = actor.key ? [] : await storedPins(actor);
+  const pinned = stored.map((p) => p.id);
+  const choice = new Map(stored.map((p) => [p.id, p.view]));
   const { metrics } = await allSeriesFor(actor, { points: 30, ids: pinned });
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const inUse = metrics.filter((m) => seen.has(m.id) && !isArchived(m));
@@ -111,16 +146,25 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   // One Progress against target card: the first pinned Rating checked in weekly, with the next pinned Rating (its bar is
   // drawn there, not as a Goal tile). Further Ratings draw their Goal tile. Both ids are in `data` and were sight-checked.
   const shared = second && chosen.includes(second) ? second : undefined;
+  const pin = (m: Metric) => ({ metricId: m.id, name: m.name, slug: m.slug });
   const rows = chosen.filter((m) => m !== shared).map((m): KeyNumber => {
     const points = data.series[m.slug] ?? [];
     if (m === weekly) {
       const both = shared ? [m.id, shared.id] : [m.id];
-      return { name: m.name, slug: m.slug, hasValue: both.some((id) => (data.series[chosen.find((c) => c.id === id)!.slug] ?? []).length > 0), widget: { template: "progress", metric_ids: both, settings: {}, title: "Progress against target" } };
+      return { name: m.name, slug: m.slug, hasValue: both.some((id) => (data.series[chosen.find((c) => c.id === id)!.slug] ?? []).length > 0), widget: { template: "progress", metric_ids: both, settings: {}, title: "Progress against target" }, ...(pins.length ? { pins: [m, ...(shared ? [shared] : [])].map(pin) } : {}) };
     }
-    const template = viewOf(m, points, data);
+    // A choice that no longer fits (a Target removed, say) draws as Automatic and is kept for when it fits again.
+    const views = pins.length ? viewsFor(m, points, data) : [];
+    const picked = views.find((v) => v === choice.get(m.id)) ?? null;
+    const template = picked ?? viewOf(m, points, data);
     // A line shows the last CARD_WINDOW periods through its own window setting; the usual-range chart has none, so it gets only those periods.
     if (template === "control") data.series[m.slug] = points.slice(-CARD_WINDOW);
-    return { name: m.name, slug: m.slug, hasValue: points.length > 0, widget: { template, metric_ids: [m.id], settings: template === "line" ? { window: CARD_WINDOW } : {}, title: m.name } };
+    return {
+      name: m.name, slug: m.slug, hasValue: points.length > 0,
+      widget: { template, metric_ids: [m.id], settings: template === "line" ? { window: CARD_WINDOW } : {}, title: m.name },
+      ...(pins.length ? { pins: [pin(m)] } : {}),
+      ...(views.length ? { show: { chosen: picked, views: views.map((id) => ({ id, label: TEMPLATES[id].label })) } } : {}),
+    };
   });
   return { heading: pins.length ? "pinned" : mine.length ? "mine" : "recent", rows, data };
 }

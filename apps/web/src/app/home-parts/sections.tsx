@@ -85,9 +85,9 @@ export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<
 }
 
 /** Key numbers; nothing when the read fails or there is nothing to show. */
-export async function KeyNumbersBlock({ actor }: { actor: Actor }) {
+export async function KeyNumbersBlock({ actor, readOnly }: { actor: Actor; readOnly: boolean }) {
   const numbers = await keyNumbers(actor).catch(() => null);
-  return numbers ? <KeyNumbersSection numbers={numbers} /> : null;
+  return numbers ? <KeyNumbersSection numbers={numbers} readOnly={readOnly} /> : null;
 }
 
 /** Stuck with others; nothing when the read fails or the person is no Owner or Admin with a late number. */

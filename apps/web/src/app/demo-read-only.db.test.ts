@@ -278,6 +278,7 @@ const CASES: Record<string, Case> = {
   "pin-actions:unpinDashboard": { blocked: (i) => [i.dashboard] },
   "pin-actions:reorderPinned": { blocked: () => [[]] },
   "metric-pin-actions:pinMetric": { blocked: (i) => [i.metric] },
+  "metric-pin-actions:setPinView": { blocked: (i) => [i.metric, "number"] },
   "metric-pin-actions:unpinMetric": { blocked: (i) => [i.metric] },
   "alert-actions:createAlert": { blocked: (i) => [{ metricId: i.metric, condition: { kind: "at_or_above", value: "1" } }] },
   "alert-actions:updateAlert": { nothing: "the demo has no Alert of the visitor's own", blocked: () => [1, { paused: true }] },
