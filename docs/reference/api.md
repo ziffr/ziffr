@@ -1708,7 +1708,7 @@ Deletes a Feed, as in Settings: its keys stop at once, it is no longer a Submitt
 
 `POST /kit-offers` · scope `kits:offer`
 
-For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, and at most 20 may wait. The file is at most 1 MiB and passes the same checks as `ziffr-pack check-kit` (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.
+For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, and at most 20 may wait. The file is at most 1 MiB and passes the same checks as the kit check command of the `@ziffr/pack` package (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.
 
 **Body** (JSON)
 
