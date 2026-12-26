@@ -266,8 +266,8 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/kit-offers", scope: "kits:offer", body: S.OfferKit, ok: { status: 201, name: "KitOffer", schema: S.KitOffer },
     summary: "Offer a Starter Kit",
-    description: "For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, and at most 20 may wait. The file is at most 1 MiB and passes the same checks as the kit check command of the `@ziffr/pack` package (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.",
-    errors: [{ status: 403, description: "The Workspace has no Kit Tools, the key's creator is no longer an Owner or Admin, the id starts with ziffr/, or too many offers wait." }, { status: 422, description: "The pack.json did not pass the checks." }],
+    description: "For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, at most 20 may wait, and at most 100 are taken in 24 hours per Workspace. The file is at most 1 MiB and passes the same checks as the kit check command of the `@ziffr/pack` package (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.",
+    errors: [{ status: 403, description: "The Workspace has no Kit Tools, the key's creator is no longer an Owner or Admin, the id starts with ziffr/, too many offers wait, or too many arrived in 24 hours." }, { status: 422, description: "The pack.json did not pass the checks." }],
   },
   {
     method: "get", path: "/kit-offers", scope: "kits:offer", ok: { status: 200, name: "KitOfferList", schema: S.KitOfferList },

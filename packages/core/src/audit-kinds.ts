@@ -101,7 +101,7 @@ export const AUDIT_KINDS = {
   "kit_connection.added": "added the partner",
   "kit_connection.ended": "ended the Kit Connection with",
   "kit_connection.ended_by_partner": "recorded that the partner ended the Kit Connection:",
-  "kit_offer.sent": "offered a client the Starter Kit",
+  "kit_offer.sent": "offered the Starter Kit",
   "kit_offer.withdrawn": "withdrew the offer of the Starter Kit",
   "kit_offer.accepted": "accepted the offered Starter Kit",
   "kit_offer.declined": "declined the offered Starter Kit",

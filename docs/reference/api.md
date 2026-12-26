@@ -1708,7 +1708,7 @@ Deletes a Feed, as in Settings: its keys stop at once, it is no longer a Submitt
 
 `POST /kit-offers` · scope `kits:offer`
 
-For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, and at most 20 may wait. The file is at most 1 MiB and passes the same checks as the kit check command of the `@ziffr/pack` package (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.
+For a repository that keeps a Starter Kit: offers its pack.json to the key's own Workspace. Nothing is installed or updated: an Owner or Admin accepts or declines the offer in Ziffr. An offer of the same kit still waiting is replaced, at most 20 may wait, and at most 100 are taken in 24 hours per Workspace. The file is at most 1 MiB and passes the same checks as the kit check command of the `@ziffr/pack` package (no secrets, real addresses or credentials). Only a program's key with the scope kits:offer, which may do nothing else.
 
 **Body** (JSON)
 
@@ -1732,7 +1732,7 @@ For a repository that keeps a Starter Kit: offers its pack.json to the key's own
 
 - 400: `invalid_request`: the query, path or body does not match.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
-- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The Workspace has no Kit Tools, the key's creator is no longer an Owner or Admin, the id starts with ziffr/, or too many offers wait.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The Workspace has no Kit Tools, the key's creator is no longer an Owner or Admin, the id starts with ziffr/, too many offers wait, or too many arrived in 24 hours.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The pack.json did not pass the checks.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.

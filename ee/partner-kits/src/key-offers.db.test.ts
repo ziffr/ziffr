@@ -57,6 +57,8 @@ describe("kit offers with a key", () => {
     expect((await listKitOffers(owner)).find((o) => o.id === second.id)).toMatchObject({ partner: "Repository", viaKey: true });
     const installs = await db().from("pack_installs").select("id").eq("workspace_id", owner.workspaceId);
     expect(installs.data).toEqual([]);
+    const events = await db().from("audit_events").select("access_key_id").eq("workspace_id", owner.workspaceId).eq("kind", "kit_offer.sent");
+    expect(events.data?.map((e) => Number(e.access_key_id))).toEqual([Number(key.key.id), Number(key.key.id)]);
     await acceptKitOffer(owner, second.id, { unsigned: true, assistantTexts: true });
     expect((await listKeyKitOffers(key)).find((o) => o.id === second.id)?.state).toBe("accepted");
   });
@@ -69,6 +71,30 @@ describe("kit offers with a key", () => {
     await expect(offerKitWithKey(key, { pack: kit("1.0.0", "ziffr/sales") })).rejects.toThrow();
     await expect(offerKitWithKey({ ...key, key: { id: key.key.id, scopes: ["metrics:read"] } }, { pack: kit() })).rejects.toThrow();
     await expect(offerKitWithKey({ ...key, role: "member" }, { pack: kit() })).rejects.toThrow();
+  });
+
+  /** Offers of other kits written straight into the table, to stand at a limit. */
+  const seed = async (key: KeyActor, count: number, over: { state: "open" | "withdrawn"; offered_at?: string }) => {
+    const rows = Array.from({ length: count }, (_, i) => ({ access_key_id: Number(key.key.id), workspace_id: key.workspaceId, pack_id: `acme/seed-${over.state}-${over.offered_at ? "old" : "new"}-${i}`, name: "Seed", version: "1.0.0", file: over.state === "open" ? "{}" : null, ...over }));
+    expect((await db().from("kit_offers").insert(rows)).error).toBeNull();
+  };
+
+  it("lets only one of two calls at once take the last waiting place", async () => {
+    const { makeKey } = await setUp();
+    const key = await makeKey();
+    await seed(key, 19, { state: "open" });
+    const both = await Promise.allSettled([offerKitWithKey(key, { pack: kit("1.0.0", "acme/one") }), offerKitWithKey(key, { pack: kit("1.0.0", "acme/two") })]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("takes at most 100 offers of a Workspace in 24 hours, and leaves the waiting one when it refuses", async () => {
+    const { owner, makeKey } = await setUp();
+    const key = await makeKey();
+    await seed(key, 5, { state: "withdrawn", offered_at: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+    await seed(key, 99, { state: "withdrawn" });
+    const last = await offerKitWithKey(key, { pack: kit() });
+    await expect(offerKitWithKey(await makeKey(), { pack: kit("1.1.0") })).rejects.toThrow(/24 hours/);
+    expect((await listKitOffers(owner)).map((o) => [o.id, o.state])).toEqual([[last.id, "open"]]);
   });
 
   it("drops the offers of a revoked key and keeps them inside their Workspace", async () => {

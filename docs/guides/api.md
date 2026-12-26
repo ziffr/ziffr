@@ -502,7 +502,7 @@ curl -X POST "$ZIFFR_URL/api/v1/kit-offers" -H "Authorization: Bearer $ZIFFR_KEY
   -H "Content-Type: application/json" --data-binary "{\"pack\": $(cat pack.json)}"
 ```
 
-The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace or from a partner. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
+The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace, and at most 100 are taken in 24 hours. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace or from a partner. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
 
 ## Endpoints
 
@@ -630,6 +630,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4H6` | A number of a Hierarchy is shared only through the Hierarchy |
 | `ZF4H7` | A formula cannot read a number of a Hierarchy |
 | `ZF4K1` | Not installed from a file.; Not installed from this Kit Connection.; The Kit Connection has ended. |
+| `ZF4K2` | Too many offers wait. |
+| `ZF4K3` | Too many offers today. |
 | `ZF4LK` | A Workspace keeps at most 20 App Looks. |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |

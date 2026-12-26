@@ -12,6 +12,8 @@ import { COLUMNS, facts, MAX_OPEN, RESERVED, type KitOfferFacts } from "./offers
 
 /** The most past and waiting offers a key is told about. */
 const LISTED = 100;
+/** The most offers the keys of one Workspace may send in 24 hours, so a looping key cannot fill the table and the Audit Log. */
+const MAX_PER_DAY = 100;
 
 /** A kits:offer key whose creator is still an Owner or Admin, in a Workspace that has Kit Tools; checked on every call. */
 async function assertOfferKey(actor: KeyActor) {
@@ -46,15 +48,14 @@ export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<
   }
   const { id: packId, name, version } = checked.pack;
   if (packId.startsWith(RESERVED)) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be offered.");
-  const mine = () => db().from("kit_offers");
-  const replaced = await mine().update({ state: "withdrawn", file: null, decided_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).not("access_key_id", "is", null).eq("pack_id", packId).eq("state", "open");
-  const open = await mine().select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).not("access_key_id", "is", null).eq("state", "open");
-  if (replaced.error || open.error) throw new Error("The Starter Kit could not be offered.");
-  if ((open.count ?? 0) >= MAX_OPEN) throw new Forbidden(`At most ${MAX_OPEN} offers from Access Keys may wait.`);
-  const made = await mine().insert({ access_key_id: actor.key.id, workspace_id: actor.workspaceId, pack_id: packId, name, version, file }).select(COLUMNS).single();
+  // Counted and written in one database step under a lock, so calls at the same time cannot pass a limit together.
+  const made = await db().rpc("offer_kit_by_key", { p_workspace: actor.workspaceId, p_key: Number(actor.key.id), p_pack: packId, p_name: name, p_version: version, p_file: file, p_max_open: MAX_OPEN, p_max_day: MAX_PER_DAY });
+  if (made.error?.code === "ZF4K2") throw new Forbidden(`At most ${MAX_OPEN} offers from Access Keys may wait.`);
+  if (made.error?.code === "ZF4K3") throw new Forbidden(`At most ${MAX_PER_DAY} offers from Access Keys are taken in 24 hours.`);
   if (made.error) throw new Error("The Starter Kit could not be offered.");
-  await audit(creatorOf(actor), { kind: "kit_offer.sent", object: { type: "pack", id: made.data.id as string, name }, details: { pack: packId, version } });
-  return facts(made.data);
+  const offer = facts(made.data as Record<string, unknown>);
+  await audit(creatorOf(actor), { kind: "kit_offer.sent", object: { type: "pack", id: offer.id, name }, details: { pack: packId, version }, accessKeyId: Number(actor.key.id) });
+  return offer;
 }
 
 /** What became of the offers this key sent, newest first: the kit's name and version, never its contents or anything installed. */

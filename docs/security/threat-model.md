@@ -689,7 +689,7 @@ A cell is shared no other way: a Token takes a value but gives no sight of it (t
 
 39. **Kit Offers from a repository (spec 0005).** A key of the scope `kits:offer` lies in another system (a repository's CI) and may be read there.
    - **What a stolen key can do** is offer Starter Kits and read the state of its own offers: no Workspace content. It goes alone on a key, only an Owner or Admin makes it, the role and Kit Tools are checked on every call, and assistants never get it.
-   - **Nothing runs on arrival.** The body is bounded and passes the kit check; an offer changes nothing until an Owner or Admin accepts it, and is shown under the key's name. At most 20 wait.
+   - **Nothing runs on arrival.** The body is bounded and passes the kit check; an offer changes nothing until an Owner or Admin accepts it, and is shown under the key's name. At most 20 wait and 100 arrive in 24 hours per Workspace, counted and written under one lock.
    - **Taking over a kit.** An offer by a key updates only a kit installed from a file or by a key's offer, never a Marketplace or partner kit. That a kit came from a partner is stored apart from the Kit Connection, so ending it does not lose it, and the database step checks it under the install lock. Revoking a key withdraws its waiting offers.
    - **Accepted.** Any such key of a Workspace replaces a waiting offer of the same kit by another of its keys.
 
