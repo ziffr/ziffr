@@ -12,6 +12,7 @@ import { addDays, format, getISOWeek, getISOWeekYear, parseISO, startOfISOWeek }
 import { periodLabel, periodStart, shiftPeriod } from "./periods";
 import { windowProblem } from "./polar-marks";
 import type { Period, YearStart } from "./types";
+import { isoDay } from "./iso-day";
 
 /** How many shades the scale has, from the lightest to the darkest. */
 export const HEAT_STEPS = 5;
@@ -67,7 +68,6 @@ export function quantileSteps(values: number[]): { steps: number[]; constant: bo
   return { steps, constant: false };
 }
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 // A place of the grid before it has a value or a step.
@@ -104,7 +104,7 @@ function layout(input: HeatmapInput, by: "day" | "week" | "month", newest: strin
       return {
         label: String(year),
         places: Array.from({ length: 53 }, (_, w): Place => {
-          const monday = iso(addDays(week1, 7 * w));
+          const monday = isoDay(addDays(week1, 7 * w));
           if (getISOWeekYear(parseISO(monday)) !== year || monday > newest) return null;
           return { period: monday, label: `${named(monday)} (week ${getISOWeek(parseISO(monday))})` };
         }),

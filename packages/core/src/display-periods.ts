@@ -3,10 +3,10 @@
 // is the same in a chart, a table and a Comparison strip.
 import { exactTotal } from "./exact";
 import { inCondensed, partOfCondensed, partOfPoint, targetOfParts, valueOfParts, type CondensedPoint, type CondensedSpan, type Part } from "./condensed-parts";
-import { format } from "date-fns";
 import { evaluate, formulaInputs, inputsNotCombined, inputsProblem, rangeNumber, targetInputs, usesPrevious } from "./formula";
 import { countDay, isLonger, JANUARY, isPeriodStart, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { CanvasData, Metric, Point, TemplateId } from "./types";
+import { isoDay } from "./iso-day";
 
 /** A period a widget shows a Metric by: its own, or a longer one (GLOSSARY: Display Period). */
 export type DisplayPeriod = Exclude<Span, "day">;
@@ -242,7 +242,7 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
   if (why) return { ok: false, reason: why, points: [] };
   const inputPoints = inputs.map((r) => latestOfEach(r.points));
   const ys = opts.yearStart;
-  const today = opts.today ?? format(new Date(), "yyyy-MM-dd");
+  const today = opts.today ?? isoDay(new Date());
   const latest = points[points.length - 1]?.period;
   const anchor = opts.alignTo ? periodStart(countDay(opts.alignTo, own), display, ys) : null;
 

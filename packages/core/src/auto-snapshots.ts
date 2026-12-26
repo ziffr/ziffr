@@ -5,7 +5,7 @@
 // draft, with what the owner sees, and the owner is told it is ready to write up. A period is taken once: one that
 // exists, or existed and was deleted, is not taken again. It is the period's Closing Snapshot; an interim one taken by
 // hand before does not count (spec 0139).
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { dashboardRole } from "./dashboards";
 import { db } from "./db";
@@ -17,6 +17,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { widgetMetricIds } from "./widget-metrics";
 import type { Period } from "./types";
 import { yearStartOf } from "./fiscal-year";
+import { isoDay } from "./iso-day";
 import { allLocked, DEFAULT_WAIT_DAYS } from "./closing";
 
 /** The longest a dashboard may wait after a period ends before taking its Snapshot, in days. */
@@ -59,7 +60,7 @@ export async function takeDueSnapshots(workspaceId: string, today: string, effec
     // Once per period: a Closing one there is, or one deleted, is not taken again. An interim one never stands in its way.
     const { count } = await db().from("dashboard_snapshots").select("id", { count: "exact", head: true }).eq("dashboard_id", d.id).eq("period_kind", p.kind).eq("period_start", p.start).eq("interim", false);
     if (count) continue;
-    const waited = today >= format(addDays(parseISO(p.end), Number(d.snapshot_wait_days ?? DEFAULT_WAIT_DAYS)), "yyyy-MM-dd");
+    const waited = today >= isoDay(addDays(parseISO(p.end), Number(d.snapshot_wait_days ?? DEFAULT_WAIT_DAYS)));
     if (!waited) {
       const { data: widgets } = await db().from("widgets").select("metric_ids, settings").eq("workspace_id", workspaceId).eq("dashboard_id", d.id);
       const ids = [...new Set((widgets ?? []).flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))];

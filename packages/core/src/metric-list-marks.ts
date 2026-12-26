@@ -8,7 +8,7 @@
 // no count and names no asker. A Guest is named no asker: they are shown no names but their own (peopleFor). Only days,
 // flags, numbers and first names leave here: no words of an Action, and no ids of people or Actions, since the page only
 // draws the words and an id would let a browser link people across rows.
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import { type Actor } from "./actor";
 import { peopleFor, readableActions, visibleMetricIds } from "./access";
 import { firstName } from "./metric-list-words";
@@ -16,6 +16,7 @@ import { othersValuesDue, schedule, type OthersDue, type Schedule } from "./sche
 import { calendarSpan } from "./schedule-calendar";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
+import { isoDay } from "./iso-day";
 
 /** How many days ahead a value due still shows "Due {date}"; the same reach as Home's list. */
 const DAYS_AHEAD = 14;
@@ -33,7 +34,7 @@ export async function metricListMarks(actor: Actor, now = new Date(), sharedSche
   const ws = actor.workspaceId;
   const { timeZone, weekStart } = await workspaceClock(actor);
   const today = localTime(now, timeZone).day;
-  const last = format(addDays(parseISO(today), DAYS_AHEAD - 1), "yyyy-MM-dd");
+  const last = isoDay(addDays(parseISO(today), DAYS_AHEAD - 1));
   const all = await getOrdinaryMetrics(ws);
   const seen = await visibleMetricIds(ws, actor.personId, all);
   // `all` and `seen` are read once and handed to the others' read, which would otherwise read them again.

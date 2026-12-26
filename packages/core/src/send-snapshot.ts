@@ -17,7 +17,7 @@
 // dashboard now (`mayTakeSnapshot`); if not, nothing is taken and the owner is told, in words that name no dashboard.
 import { DEFAULT_SEND_ANYWAY, sendAnywayDay, sendsNow } from "./missing-rules";
 import { NEEDS_COMPUTER, withComputerNote } from "./computer-note";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
 import type { Actor } from "./actor";
 import { getBoardShares, visibleDashboards } from "./access";
 import { recordAudit } from "./audit-log";
@@ -41,6 +41,7 @@ import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { TELL_PEOPLE_PER_STEP } from "./alert-limits";
 import { localTime, workspaceToday } from "./workspace-clock";
 import type { Metric, Workflow, WorkflowConfig, WorkflowStep } from "./types";
+import { isoDay } from "./iso-day";
 
 type Step = Extract<WorkflowStep, { type: "send_snapshot" }>;
 
@@ -156,7 +157,7 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
   // Only a period that is over, and not one that finished long after (the step waits MAX_WAIT_DAYS at most, as an automatic Snapshot does).
   if (!p) return "no_period";
   if (p.end >= today) return "not_over";
-  const last = format(addDays(parseISO(p.end), MAX_WAIT_DAYS), "yyyy-MM-dd");
+  const last = isoDay(addDays(parseISO(p.end), MAX_WAIT_DAYS));
   if (!by && today > last) return "late";
   // A period that ended before the step was added is not sent: the owner asked for what comes after.
   if (!by && step.addedOn && p.end < step.addedOn) return "before";
@@ -249,9 +250,9 @@ export function anywayFor(step: Pick<Step, "when" | "sendAnyway" | "anywaySince"
  * It names no Metric, no person and no value: those are on the Workflow page, for who may see them. */
 async function tellWaiting(ws: string, wf: Workflow, step: Step, p: { end: string; label: string }, period: string, today: string): Promise<void> {
   if (anywayFor(step, p.end).sendAnyway) return;
-  const recent = (day: string) => today >= day && today <= format(addDays(parseISO(day), NOTE_DAYS), "yyyy-MM-dd");
+  const recent = (day: string) => today >= day && today <= isoDay(addDays(parseISO(day), NOTE_DAYS));
   // The run looks at a period until its last day, so what is told there is told a little before it.
-  const ends = format(addDays(parseISO(p.end), MAX_WAIT_DAYS - NOTE_DAYS), "yyyy-MM-dd");
+  const ends = isoDay(addDays(parseISO(p.end), MAX_WAIT_DAYS - NOTE_DAYS));
   if (recent(ends)) await noteOnce(ws, wf, "ended", period, `The Snapshot of ${p.label} has not gone out: something is still missing, and in a few days Ziffr stops waiting for it. The Workflow ${wf.name} shows what is missing. You can send it as it is there.`);
   else if (recent(sendAnywayDay(p.end, DEFAULT_SEND_ANYWAY)!)) await noteOnce(ws, wf, "missing", period, `The Snapshot of ${p.label} is still waiting: something is missing. The Workflow ${wf.name} shows what it is. You can remind people there, or send it as it is.`);
 }
@@ -314,7 +315,7 @@ export async function runSendSnapshot(ws: string, wf: Workflow, metrics: Metric[
   const log: string[] = [];
   let period = when.period;
   for (let n = 0; n < MAX_PERIODS_BACK; n++, period = shiftPeriod(period, when.span, -1)) {
-    if (format(addDays(parseISO(periodEnd(period, when.span)), MAX_WAIT_DAYS), "yyyy-MM-dd") < asOf) break;
+    if (isoDay(addDays(parseISO(periodEnd(period, when.span)), MAX_WAIT_DAYS)) < asOf) break;
     if (done.has(period)) continue;
     if ((await sendFinishedSnapshot(ws, wf, period, asOf, null, at)) === "sent") log.push(`${wf.name}, ${period}: Snapshot sent`);
   }
