@@ -26,6 +26,6 @@ export const visibleDecks = cache(async (viewer: string) => access.visibleDecks(
 /** The Metrics the viewer sees. */
 export const visibleMetricIds = async (viewer: string, metrics: Metric[]) => access.visibleMetricIds(await ws(), viewer, metrics);
 /** Everything a canvas draws from, with the series of the Metrics in `seriesOf` (all visible ones without it). */
-export const getCanvasData = async (viewer: string, seriesOf?: access.SeriesOf) => access.getCanvasData(await ws(), viewer, { seriesOf });
+export const getCanvasData = async (viewer: string, seriesOf?: access.SeriesOf, opts?: { noteCounts?: boolean }) => access.getCanvasData(await ws(), viewer, { seriesOf, ...opts });
 /** What sharing these Metrics would show each person or Group that they cannot see on their own. */
 export const revealedBy = async (metricIds: number[], ownerId: string) => access.revealedBy(await ws(), metricIds, ownerId);

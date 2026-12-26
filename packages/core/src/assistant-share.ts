@@ -150,7 +150,7 @@ export const shareHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfi
 
 /** The widget settings known to hold no words of anyone's: choices, counts, dates and keys. Any other filled setting (a Finding, a
  * note, a free layout, a View Design with its literal strings, or one added later) counts as written text, so that it fails closed. */
-const WORDLESS = new Set<string>(["window", "display", "scaleAs", "showTarget", "showForecast", "showNotes", "rows", "slope", "period", "compare",
+const WORDLESS = new Set<string>(["window", "display", "scaleAs", "showTarget", "showForecast", "numberLook", "showNotes", "rows", "slope", "period", "compare",
   "compareTarget", "fullPeriods", "noteHighlight", "asOf", "tagSource", "ratingSource", "thenNowScale", "heatmapPeriod", "metricSource",
   "changeWindow", "changeSince", "varianceBack", "varianceColumns"] satisfies (keyof WidgetSettings)[]);
 

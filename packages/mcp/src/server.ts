@@ -1868,6 +1868,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
     window: z.number().int().min(1).max(120).optional().describe("Periods shown."),
     showTarget: z.boolean().optional(),
     showForecast: z.boolean().optional(),
+    numberLook: z.enum(["trend", "calm"]).optional().describe('Number widget (view number): "calm" is the value and one line (Target, or change since the period before) without trend or period; "trend" is the default.'),
     rows: z.number().int().min(1).max(50).optional(),
     display: z.enum(["week", "month", "quarter", "half", "year"]).nullable().optional().describe("Show by: a period longer than the Metric's own (a monthly Metric by quarter, half or year), its values combined by its Aggregation; null for its own period. For number, line, bars, table and forecast."),
   }).strict();

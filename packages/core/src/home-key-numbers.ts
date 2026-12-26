@@ -95,7 +95,8 @@ function only(data: CanvasData, ids: ReadonlySet<number>): CanvasData {
     breakdowns: pick(data.breakdowns), targets: pick(data.targets), projections: pick(data.projections), condensed: pick(data.condensed),
     ...(data.pending ? { pending: pick(data.pending) } : {}), ...(data.soFar ? { soFar: pick(data.soFar) } : {}), ...(data.locked ? { locked: pick(data.locked) } : {}),
     ...(data.goals ? { goals: pick(data.goals) } : {}),
-    openActions: {}, submitters: {}, templates: [], designs: [], themes: [], groups: [],
+    // The chat mark's counts, for the chosen Metrics alone.
+    openActions: pick(data.openActions), openNotes: pick(data.openNotes), submitters: {}, templates: [], designs: [], themes: [], groups: [],
   };
 }
 
@@ -142,7 +143,7 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   // The next Rating rides on the weekly Rating's card; without that card (cut off by the limit) it has no place either.
   if (second && weekly && !chosen.includes(weekly)) chosen.splice(chosen.indexOf(second), 1);
   const ids = chosen.map((m) => m.id);
-  const data = only(await getCanvasData(ws, actor.personId, { seriesOf: ids }), new Set(ids));
+  const data = only(await getCanvasData(ws, actor.personId, { seriesOf: ids, noteCounts: true }), new Set(ids));
   // One Progress against target card: the first pinned Rating checked in weekly, with the next pinned Rating (its bar is
   // drawn there, not as a Goal tile). Further Ratings draw their Goal tile. Both ids are in `data` and were sight-checked.
   const shared = second && chosen.includes(second) ? second : undefined;

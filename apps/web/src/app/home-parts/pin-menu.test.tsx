@@ -9,6 +9,7 @@ const actions = vi.hoisted(() => ({ setPinView: vi.fn(async () => undefined), un
 vi.mock("@/app/metric-pin-actions", () => actions);
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import { PinMenu } from "./pin-menu";
+import { lookPanel } from "@/lib/panel-param";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLElement; let root: Root;
@@ -30,9 +31,16 @@ describe("a pinned card's menu", () => {
     await opened(<PinMenu pins={one} show={show} />);
     expect(host.querySelector("button")!.getAttribute("aria-label")).toBe("Menu for Visits");
     expect(items().filter((i) => i.getAttribute("aria-checked") === "true").map((i) => i.textContent?.trim())).toEqual(["Line chart"]);
-    expect(items().map((i) => i.textContent?.trim())).toEqual(["Automatic", "Number", "Line chart", "Open Metric", "Unpin"]);
+    expect(items().map((i) => i.textContent?.trim())).toEqual(["Automatic", "Number", "Line chart", "Quick look", "Open Metric", "Unpin"]);
     await press("Automatic");
     expect(actions.setPinView).toHaveBeenCalledWith(4, null);
+  });
+
+  it("opens the Quick look through the address", async () => {
+    await opened(<PinMenu pins={one} show={show} />);
+    await press("Quick look");
+    expect(new URL(window.location.href).searchParams.get("panel")).toBe(lookPanel("visits"));
+    window.history.replaceState(null, "", "/");
   });
 
   it("unpins", async () => {
@@ -43,7 +51,7 @@ describe("a pinned card's menu", () => {
 
   it("names both Ratings on the card they share, with nothing to show as", async () => {
     await opened(<PinMenu pins={[...one, { metricId: 5, name: "Mood", slug: "mood" }]} show={undefined} />);
-    expect(items().map((i) => i.textContent?.trim())).toEqual(["Open Visits", "Open Mood", "Unpin Visits", "Unpin Mood"]);
+    expect(items().map((i) => i.textContent?.trim())).toEqual(["Quick look at Visits", "Quick look at Mood", "Open Visits", "Open Mood", "Unpin Visits", "Unpin Mood"]);
     await press("Unpin Mood");
     expect(actions.unpinMetric).toHaveBeenCalledWith(5);
   });

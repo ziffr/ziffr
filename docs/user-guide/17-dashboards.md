@@ -215,7 +215,7 @@ On a phone the dashboard is always one column, so the menu does not list **Grid*
 
 ## Use a Widget
 
-Every Widget has a **⋯** button (right-click opens the same menu) and a **Maximise** button that opens it over the whole screen (**Escape** or **Close** returns). **Maximise** also works on View Links and is left out of print and Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
+Every Widget has a **⋯** button (right-click opens the same menu). **Maximise** in that menu opens the Widget over the whole screen (**Escape** or **Close** returns). Widgets on View Links have a **⋯** menu with **Maximise** too; neither shows in print or Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
 
 | Entry | Who sees it | What it does |
 | --- | --- | --- |
@@ -238,7 +238,7 @@ Every Widget has a **⋯** button (right-click opens the same menu) and a **Maxi
 
 If a Widget draws a Metric you may not see, it says "No access to this metric. Ask its owner to share it."
 
-A speech bubble on the title bar shows how many questions and tasks are open. Click it (or press Enter) to read and answer those you may see. A number or gauge Widget with a Target Range shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
+A Widget's title bar holds its title and the **⋯** menu; everything you can do with the Widget is in that menu, which a right click opens too. A speech bubble joins them only when there are open questions or tasks, or notes on its values, that you may see; its number counts both (of each metric's newest 100 periods with a note). Click it (or press Enter) to read them and to open one; the panel lists the newest 100 notes and says when there are more. A number or gauge Widget with a Target Range shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
 
 Add to a dashboard also works from a Metric's page: **⋯** > **Add to dashboard**, ending with **New dashboard with this Metric** (not Guests).
 
@@ -317,6 +317,7 @@ In edit mode, open a Widget's **⋯** menu and choose **Change view**. A tick ma
 
 - For **Line chart** and **Bars per period**: **Show target band** (on by default) draws the **Target Range**; **Show notes** marks [Value Notes](10-metrics.md#value-notes): **On hover** (default), **On the chart** or **Off**. View Links, Snapshots and decks carry no marks.
 - For **Line chart** only: **Show forecast** adds the projection with its uncertainty band.
+- For **Number + sparkline** only, the **Look**: **With trend** (default: value, period, status and a small trend line) or **Calm**, the value and one line. With a Target that line names it, such as "✓ Target 95 %", in the on-target or off-target colour with a tick or a cross. Without one it shows the change since the period before, such as "▲ 60", coloured where the Metric says whether higher or lower is better; with no earlier value there is no line. Notes such as "not approved yet" or "2 of 3 months" stay, and the Comparison strip is not shown.
 - Periods shown are fixed by the template: last 12 for Number + sparkline, Line chart and Bars per period, last 6 for History table.
 
 ### The built-in Views and Analyses
@@ -412,7 +413,7 @@ The template appears under **The team's templates**, under **Templates** in a de
 A **Note widget** holds your own words beside the numbers, such as why a month dipped. It is not a note on a value.
 
 1. In edit mode, open **Add widget** and add **Note widget** under **Your words**.
-2. Press **Write something**. To change it later, press the pencil or choose **Edit words…**.
+2. Press **Write something**. To change it later, choose **Edit words…** in its **⋯** menu.
 3. Write a **Heading** (optional, up to 120 characters) and **Your words** (up to 2,000 characters and 100 lines). Lines starting `-` make a list, `1.` a numbered list, a blank line a new paragraph.
 4. Tick **Highlight** to draw it as a callout.
 5. Press **Save** or **Cancel** (Ctrl or ⌘ with Enter saves, Escape cancels).

@@ -308,6 +308,8 @@ export type WidgetSettings = {
   scaleAs?: "bar" | "gauge";
   showTarget?: boolean;
   showForecast?: boolean;
+  /** The look of a Number + sparkline widget: "calm" is the value and one line, no trend or period; absent means With trend. */
+  numberLook?: "calm";
   /** Value Notes on a line or columns chart (GLOSSARY: Value Note): short labels and numbers on the chart, or none. Absent
    * means a mark on the point whose words show on hover or tap. */
   showNotes?: "chart" | "off";
@@ -399,6 +401,9 @@ export type CanvasData = {
   series: Record<string, Point[]>;
   people: Profile[];
   openActions: Record<number, number>;
+  /** How many standing Value Notes this viewer reads, by Metric id (of each Metric's newest periods). Only on a Dashboard,
+   * presenting and Home; missing elsewhere and when it could not be counted. */
+  openNotes?: Record<number, number>;
   /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
   teamsOffered?: boolean;
   /** Set only in the demo: its one-off messages may still go to the made-up ticket system. */

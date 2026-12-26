@@ -21,13 +21,6 @@ type Props = {
   onCancel: () => void;
 };
 
-/** The pencil in a note's title bar. */
-export function NoteEditButton({ called, onClick }: { called: string; onClick: () => void }) {
-  return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit words of ${called}`} title="Edit words" onMouseDown={(e) => e.stopPropagation()} onClick={onClick} className="ml-auto size-8 text-muted-foreground max-md:-my-1.5 max-md:size-11 max-[420px]:order-2"><PencilLine aria-hidden /></Button>
-  );
-}
-
 /** What stands in an empty note for who may write it. */
 export function NoteStart({ onClick }: { onClick: () => void }) {
   return (

@@ -808,6 +808,7 @@ const KeySettings = z.object({
   window: z.number().int().min(1).max(120).optional().describe("Periods shown."),
   showTarget: z.boolean().optional().describe("Draw the target band."),
   showForecast: z.boolean().optional().describe("Draw a forecast (line)."),
+  numberLook: z.enum(["trend", "calm"]).optional().describe('Number widget (view number): "calm" is the value and one line (Target, or change since the period before) without trend or period; "trend" is the default.'),
   rows: z.number().int().min(1).max(50).optional().describe("Rows shown (history table)."),
   display: DisplayPeriodSchema.nullable().optional().describe("Show by: a period longer than the Metric's own, its values combined by its Aggregation (number, line, bars, table, forecast); null for the Metric's own period. Ignored when not longer, or for a Metric whose Aggregation is none."),
 }).strict();
@@ -847,6 +848,7 @@ export const ApiWidget = z.object({
   words: FindingWords.optional().describe("A Finding only: its words."),
   note: ApiNote.optional().describe("A Note Widget (view \"note\") only: what it says; its heading is `title`. A key reads notes and neither adds nor changes them."),
   display: DisplayPeriodSchema.optional().describe("The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period)."),
+  numberLook: z.literal("calm").optional().describe("Only for a Number widget set to the Calm look."),
 });
 
 /** A dashboard with its introduction and its widgets in reading order. */

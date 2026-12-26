@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Change, TargetChip } from "@/components/target-chip";
 import { QuickLookTimeline } from "@/components/quick-look-timeline";
 import { CalculationDisclosure } from "@/components/calculation-note";
+import { LoadFailure } from "@/components/load-failure";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 
@@ -25,15 +26,18 @@ const Sparkline = dynamic(() => import("@/views/sparkline").then((m) => m.Sparkl
 
 const LOOK_PREFIX = lookPanel("");
 
-type Look = { state: "loading" } | { state: "refused"; words: string } | { state: "failed" } | { state: "ready"; look: QuickLook };
+type Look = { state: "loading" } | { state: "refused"; words: string } | { state: "failed"; error: unknown } | { state: "ready"; look: QuickLook };
 
 function Panel({ slug }: { slug: string }) {
   const [look, setLook] = useState<Look>({ state: "loading" });
+  // Counts the presses of "Try again", each of which reads once more.
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    metricQuickLook(slug).then((r) => live && setLook(isActionError(r) ? { state: "refused", words: r.error } : { state: "ready", look: r })).catch(() => live && setLook({ state: "failed" }));
+    metricQuickLook(slug).then((r) => live && setLook(isActionError(r) ? { state: "refused", words: r.error } : { state: "ready", look: r })).catch((error: unknown) => live && setLook({ state: "failed", error }));
     return () => { live = false; };
-  }, [slug]);
+  }, [slug, tries]);
+  const retry = () => { setLook({ state: "loading" }); setTries((n) => n + 1); };
   const name = look.state === "ready" ? look.look.metric.name : "Quick look";
   const frame = (body: React.ReactNode) => (
     <>
@@ -50,7 +54,7 @@ function Panel({ slug }: { slug: string }) {
   );
   if (look.state === "loading") return frame(<p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>);
   if (look.state === "refused") return frame(<p className="text-sm">{look.words}</p>);
-  if (look.state === "failed") return frame(<p className="text-sm">The quick look did not load. Close it and try again.</p>);
+  if (look.state === "failed") return frame(<LoadFailure error={look.error} words="The quick look did not load." onRetry={retry} />);
   const { metric: m, points: pts, target, ownerName, yearStart, numberStyle } = look.look;
   const last = pts[pts.length - 1];
   const prev = pts[pts.length - 2];
