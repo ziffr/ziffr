@@ -82,6 +82,27 @@ describe("what is shown fails closed", () => {
     for (const type of ["n8n-nodes-base.merge", "n8n-nodes-base.itemLists"]) expect(of(type)).toBe(true);
     expect(of("n8n-nodes-base.set", { code: "x" })).toBe(true);
   });
+  it("counts unicode escapes and the code names of the environment, as reaching it", () => {
+    const of = (parameters: Record<string, unknown>) => flowSummary({ nodes: [node("A", "n8n-nodes-base.code", parameters)], connections: {} }, "a.json").readsEnvironment;
+    for (const value of ["={{ $\\u0065nv.KEY }}", "={{ $e\\u{6e}v.KEY }}"]) expect(of({ body: value })).toBe(true);
+    for (const jsCode of ["return $\\u0065nv", "return process.env.KEY", "x = _env['KEY']", "print(_secrets)", "import os\nos.environ"]) expect(of({ jsCode })).toBe(true);
+    expect(of({ jsCode: "return my_environment" })).toBe(false);
+    expect(of({ body: "process.env and _env, as plain text" })).toBe(false);
+  });
+  it("takes only known authentication literals, and every unknown entry, as reachable and open", () => {
+    const of = (type: string, parameters: Record<string, unknown> = {}) => flowSummary({ nodes: [node("A", type, parameters)], connections: {} }, "a.json");
+    const open = { startsFromOutside: true, openWebhook: true };
+    const closed = { startsFromOutside: true, openWebhook: false };
+    expect(of("n8n-nodes-base.webhook", { authentication: "={{ 'none' }}" })).toMatchObject(open);
+    expect(of("n8n-nodes-base.webhook", { authentication: "madeUp" })).toMatchObject(open);
+    expect(of("n8n-nodes-base.formTrigger", { authentication: "n8nUserAuth" })).toMatchObject(closed);
+    expect(of("n8n-nodes-base.wait", { resume: "={{ 'webhook' }}", incomingAuthentication: "basicAuth" })).toMatchObject(open);
+    expect(of("@n8n/n8n-nodes-langchain.chatTrigger", { public: "={{ true }}" })).toMatchObject(open);
+    expect(of("@n8n/n8n-nodes-langchain.mcpTrigger")).toMatchObject(open);
+    expect(of("@n8n/n8n-nodes-langchain.mcpTrigger", { authentication: "bearerAuth" })).toMatchObject(closed);
+    for (const type of ["n8n-nodes-base.githubTrigger", "n8n-nodes-base.form", "n8n-nodes-acme.thing"]) expect(of(type)).toMatchObject(open);
+    for (const type of ["n8n-nodes-base.code", "n8n-nodes-base.gmailTrigger", "n8n-nodes-base.executeWorkflowTrigger"]) expect(of(type).startsFromOutside).toBe(false);
+  });
   it("says when an expression or code reaches the server's environment variables or secrets", () => {
     const of = (parameters: Record<string, unknown>) => http(parameters).readsEnvironment;
     expect(of({ headerParameters: { parameters: [{ name: "x", value: "={{ $env.N8N_ENCRYPTION_KEY }}" }] } })).toBe(true);

@@ -15,7 +15,7 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
           <p className="break-words text-xs text-muted-foreground">Node types: {f.nodeTypes.join(", ")}</p>
           <p className="break-words text-xs text-muted-foreground">Calls: {f.hosts.length ? f.hosts.join(", ") : "no web address written in the flow; its nodes may still send data through their own service"}{f.dynamicHosts ? ". Some addresses are filled in when it runs" : ""}</p>
           {f.readsEnvironment && <p className="text-xs font-medium text-destructive">Warning: reads your n8n server&rsquo;s environment variables or stored secrets, which can hold passwords and keys. It could send them elsewhere.</p>}
-          {f.startsFromOutside && <p className="text-xs">Can be started from outside: it has a web address that others can call.{f.openWebhook ? " That address asks for no authentication, so anyone who knows it can call it." : ""}</p>}
+          {f.startsFromOutside && <p className="text-xs">Can be, or may be, started from outside through a web address that others can call.{f.openWebhook ? " Ziffr cannot see that it asks for authentication, so anyone who knows the address may be able to call it." : ""}</p>}
           {f.runsCode && <p className="text-xs">May run code (a code node, or a kind Ziffr does not know), so it may call other addresses.</p>}
           {extra?.(f)}
         </li>
