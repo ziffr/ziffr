@@ -90,6 +90,14 @@ describe("what is shown fails closed", () => {
     expect(of({}, "n8n-nodes-base.executeCommand")).toBe(true);
     expect(of({ body: "process.env and _env, as plain text" })).toBe(false);
   });
+  it("takes each kind of authentication only where n8n enforces it, and unknown nodes as able to read the environment", () => {
+    const of = (type: string, parameters: Record<string, unknown>, typeVersion: number) => flowSummary({ nodes: [{ ...node("A", type, parameters), typeVersion }], connections: {} }, "a.json");
+    expect(of("n8n-nodes-base.wait", { resume: "form", incomingAuthentication: "n8nUserAuth" }, 1.1).openWebhook).toBe(true);
+    expect(of("n8n-nodes-base.wait", { resume: "form", incomingAuthentication: "basicAuth" }, 1.1).openWebhook).toBe(false);
+    expect(of("n8n-nodes-base.formTrigger", { authentication: "n8nUserAuth" }, 2.5).openWebhook).toBe(true);
+    expect(of("n8n-nodes-base.formTrigger", { authentication: "n8nUserAuth" }, 2.6).openWebhook).toBe(false);
+    for (const type of ["n8n-nodes-acme.thing", "n8n-nodes-base.merge"]) expect(of(type, {}, 1)).toMatchObject({ runsCode: true, readsEnvironment: true });
+  });
   it("counts send and wait, and forms without a later version, as open to the outside", () => {
     const of = (type: string, parameters: Record<string, unknown>, typeVersion: unknown = 2) => flowSummary({ nodes: [{ ...node("A", type, parameters), typeVersion }], connections: {} }, "a.json");
     const open = { startsFromOutside: true, openWebhook: true };

@@ -125,10 +125,12 @@ const reachesEnvironment = (value: unknown): boolean =>
   typeof value === "string" ? value.startsWith("=") && (ENVIRONMENT.test(value) || ESCAPED.test(value))
   : !!value && typeof value === "object" && Object.values(value).some(reachesEnvironment);
 const holdsCode = (node: Record<string, unknown>) => node.type === "n8n-nodes-base.executeCommand" || hasCodeField(node.parameters);
+/** Holds code, or is of a kind that is not known not to run any: a community node or one that is not listed. */
+const mayRunCode = (node: Record<string, unknown>) => !NO_CODE.has(String(node.type)) || holdsCode(node);
 
 // The literal values that mean "authentication is asked for". Anything else, an expression among them, is open.
 const WEBHOOK_AUTH = ["basicAuth", "headerAuth", "jwtAuth"];
-const FORM_AUTH = ["basicAuth", "n8nUserAuth"];
+const CHAT_AUTH = ["basicAuth", "n8nUserAuth"];
 const MCP_AUTH = ["bearerAuth", "headerAuth"];
 
 /** How a node is reached from the web: whether it is open there, or null when it is not reached from there. A type that is
@@ -139,15 +141,14 @@ function webEntry(node: Record<string, unknown>): { open: boolean } | null {
   const asks = (allowed: string[], value: unknown) => ({ open: !allowed.includes(value as string) });
   // "Send and wait for response", or an operation only known while the flow runs, waits for a call from outside.
   if (p.operation === "sendAndWait" || (typeof p.operation === "string" && p.operation.startsWith("="))) return { open: true };
-  // Forms count as asking for authentication only from a version after the first.
-  const form = (value: unknown) => (typeof node.typeVersion === "number" && node.typeVersion > 1 ? asks(FORM_AUTH, value) : { open: true });
+  const version = typeof node.typeVersion === "number" ? node.typeVersion : 0;
   if (type === "n8n-nodes-base.webhook") return asks(WEBHOOK_AUTH, p.authentication);
-  if (type === "n8n-nodes-base.formTrigger") return form(p.authentication);
+  if (type === "n8n-nodes-base.formTrigger") return version > 1 ? asks(version >= 2.6 ? ["basicAuth", "n8nUserAuth"] : ["basicAuth"], p.authentication) : { open: true };
   if (type === "n8n-nodes-base.wait") {
     if (p.resume === undefined || p.resume === "timeInterval" || p.resume === "specificTime") return null;
-    return p.resume === "form" ? form(p.incomingAuthentication) : asks(p.resume === "webhook" ? WEBHOOK_AUTH : [], p.incomingAuthentication);
+    return asks(p.resume === "webhook" ? WEBHOOK_AUTH : p.resume === "form" && version > 1 ? ["basicAuth"] : [], p.incomingAuthentication);
   }
-  if (type === "@n8n/n8n-nodes-langchain.chatTrigger") return p.public === undefined || p.public === false ? null : asks(FORM_AUTH, p.authentication);
+  if (type === "@n8n/n8n-nodes-langchain.chatTrigger") return p.public === undefined || p.public === false ? null : asks(CHAT_AUTH, p.authentication);
   if (type === "@n8n/n8n-nodes-langchain.mcpTrigger") return asks(MCP_AUTH, p.authentication);
   const own = type.startsWith("n8n-nodes-base.") || type.startsWith("@n8n/n8n-nodes-langchain.");
   // A form page is reached over the web too, and says nothing of its own about authentication.
@@ -166,8 +167,8 @@ export function flowSummary(flow: unknown, file: string): FlowSummary {
     nodeTypes,
     hosts: [...new Set(nodes.flatMap((n) => n.hosts))].sort(),
     dynamicHosts: nodes.some((n) => n.dynamic),
-    runsCode: p.nodes.some((n) => !NO_CODE.has(String(n.type)) || holdsCode(n)),
-    readsEnvironment: p.nodes.some((n) => holdsCode(n) || reachesEnvironment(n.parameters)),
+    runsCode: p.nodes.some(mayRunCode),
+    readsEnvironment: p.nodes.some((n) => mayRunCode(n) || reachesEnvironment(n.parameters)),
     startsFromOutside: web.length > 0,
     openWebhook: web.some((w) => w.open),
   };
