@@ -50,6 +50,8 @@ export type PackSetupInput = {
   feed?: string | null;
   dashboard?: PackDashboardPick | null;
   workflow?: PackWorkflowPick | null;
+  /** The keys of the Pack's Hierarchies to make. */
+  hierarchies?: string[];
   /** A dashboard and a Workflow made once for each line of a Repeat, one of each per Repeat. */
   lineDashboards?: PackDashboardPick[];
   lineWorkflows?: PackWorkflowPick[];
@@ -601,7 +603,7 @@ export async function buildSetup(actor: Actor, p: InstalledForSetup, input: Pack
   const toMake = metrics.length - (earlier?.metrics ?? 0);
   const refusal = toMake > 0 && !uncounted ? await roomFor(actor, toMake) : null;
   if (refusal) filling.problems.push(refusal);
-  if (!metrics.length && !dashboards.length && !workflows.length && !filling.problems.length) filling.problems.push("Pick something to set up.");
+  if (!metrics.length && !dashboards.length && !workflows.length && !input.hierarchies?.length && !filling.problems.length) filling.problems.push("Pick something to set up.");
   const ticked = new Set((Array.isArray(input.adding?.ticked) ? input.adding.ticked : []).map(String));
   const additions = to && p.places ? await additionsFor(actor, to, p.places, { entries: p.entries, metrics, ticked, from: input.adding?.from }) : NO_ADDITIONS;
   filling.problems.push(...additions.problems);

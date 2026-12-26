@@ -16,8 +16,10 @@ export type HierarchyKit = {
   read(actor: Actor, ids: string[]): Promise<{ hierarchies: PackHierarchy[]; leftOut: { name: string; why: string }[] }>;
   /** Why this person cannot set Hierarchies up, or null when they can. */
   refusal(actor: Actor): Promise<string | null>;
-  /** Makes one Hierarchy with its numbers, the acting person owning every Item. A Hierarchy of the same name stays as it is. */
-  create(actor: Actor, hierarchy: PackHierarchy, from: string): Promise<{ made: boolean }>;
+  /** Makes one Hierarchy with its numbers, the acting person owning every Item. A Hierarchy of the same name stays as it is.
+   * `from` is the month the structure holds from; `leftOut` names the numbers that could not be added (a Rating without
+   * the feature for Ratings). */
+  create(actor: Actor, hierarchy: PackHierarchy, from: string): Promise<{ made: boolean; leftOut: string[] }>;
 };
 
 const slot = (): { kit?: HierarchyKit } => {

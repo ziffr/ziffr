@@ -72,16 +72,18 @@ export const hierarchyKitFunctions: HierarchyKit = {
   },
   async create(actor, hierarchy, from) {
     // A Hierarchy of the same name stays as it is: a kit never changes or duplicates what a Workspace keeps.
-    if ((await listHierarchies(actor)).some((h) => otherNameKey(h.name) === otherNameKey(hierarchy.name))) return { made: false };
+    if ((await listHierarchies(actor)).some((h) => otherNameKey(h.name) === otherNameKey(hierarchy.name))) return { made: false, leftOut: [] };
     const file = ["Item,Parent,Owner email", ...hierarchy.items.map((i) => `${csvCell(i.name)},${csvCell(i.parent ?? "")},`)].join("\n");
     const input = { name: hierarchy.name, from, file };
     const { previewKey } = await previewHierarchy(actor, input);
     const { id } = await createHierarchy(actor, { ...input, previewKey });
+    const leftOut: string[] = [];
+    const ratings = await has(actor, "goals_ratings");
     for (const n of hierarchy.numbers) {
-      if (n.kind === "rating" && !(await has(actor, "goals_ratings"))) continue;
+      if (n.kind === "rating" && !ratings) { leftOut.push(n.name); continue; }
       await attachNumber(actor, { ...n, hierarchyId: id, scalePreset: n.scale ? "custom" : undefined });
     }
-    return { made: true };
+    return { made: true, leftOut };
   },
 };
 
