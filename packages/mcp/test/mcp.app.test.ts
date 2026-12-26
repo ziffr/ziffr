@@ -45,8 +45,6 @@ describe("@ziffr/mcp against the app", () => {
     expect((await client.callTool({ name: "check_setup", arguments: { file: { format: "ziffr.setup/1" } } })).isError).toBe(true);
     // Deleting cannot be undone, so the tool only reads: the person deletes in Ziffr (ticket #1497).
     expect(tools.find((t) => t.name === "delete_metric")?.annotations).toMatchObject({ destructiveHint: false, readOnlyHint: true });
-    // It may replace an interim Snapshot (spec 0139), so an assistant asks first.
-    expect(tools.find((t) => t.name === "take_snapshot")?.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false });
     expect(tools.find((t) => t.name === "ask_person")?.annotations).toMatchObject({ destructiveHint: true, openWorldHint: true, readOnlyHint: false });
     const metrics = json(await client.callTool({ name: "list_metrics", arguments: {} })).metrics;
     expect(metrics.map((m: { slug: string }) => m.slug)).toEqual([orders.slug]);

@@ -40,6 +40,9 @@ describe("shared write tools", () => {
       }
     }
   });
+  it("say that taking a Snapshot can destroy: it may replace an interim one (spec 0139), so an assistant asks first", async () => {
+    expect((await listed()).find((t) => t.name === "take_snapshot")?.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false });
+  });
   it("leave no write tool of the server undecided: each is shared or on the list with a risk class, a disposition and a reason", async () => {
     const shared = new Set(SHARED_WRITE_TOOLS.map((t) => t.name));
     for (const t of (await listed()).filter((x) => x.annotations?.readOnlyHint !== true && !CONNECTION_ONLY.has(x.name))) {
