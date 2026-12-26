@@ -38,6 +38,17 @@ create unique index kit_offers_one_open on kit_offers (connection_id, pack_id) w
 create index kit_offers_connection on kit_offers (connection_id);
 create index kit_offers_workspace on kit_offers (workspace_id, state);
 
+-- Which Kit Connection's offer an install came from: only that connection's later offers may update it. Any other update of
+-- the Starter Kit (an upload, the Marketplace) takes the mark away, so a partner never takes over what it did not put there.
+alter table pack_installs add column kit_connection_id uuid references kit_connections(id) on delete set null;
+create function pack_install_leaves_kit_connection() returns trigger language plpgsql as $$
+begin
+  new.kit_connection_id := null;
+  return new;
+end $$;
+create trigger pack_install_leaves_kit_connection before update of version on pack_installs
+  for each row execute function pack_install_leaves_kit_connection();
+
 do $$
 declare t text;
 begin

@@ -1030,7 +1030,7 @@ The code a partner Workspace gives its clients, so that they can add it as a Kit
 _Avoid_: Invite code, library code
 
 **Kit Offer**:
-One Starter Kit file a partner offers to a client over a Kit Connection. It waits until the client's Owner or Admin accepts it, which installs or updates the Starter Kit, or declines it; the partner may withdraw it. Nothing applies itself, and the partner sees only what became of it.
+One Starter Kit file a partner offers to a client over a Kit Connection. It waits until the client's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the partner sees only what became of it.
 _Avoid_: Push, deployment, proposal
 
 **Set-up File**:

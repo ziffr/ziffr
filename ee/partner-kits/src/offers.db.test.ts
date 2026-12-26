@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "@ziffr/core/db";
 import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
-import { listInstalledPacks } from "@ziffr/core/packs";
+import { installPackReport, listInstalledPacks } from "@ziffr/core/packs";
+import { updatePack } from "@ziffr/core/pack-updates";
 import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { addKitConnection, endKitConnection, kitCode, listKitConnections } from "./connections";
 import { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer } from "./offers";
@@ -11,8 +12,8 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { delete process.env.ZIFFR_CLOUD_KEY; for (const c of cleanups.splice(0).reverse()) await c(); });
 const yes = { unsigned: true, assistantTexts: true };
 
-const kit = (version: string) => JSON.stringify({
-  format: "ziffr.pack/1", id: "partner/agency-kpis", name: "Agency numbers", version, author: { name: "Partner" }, license: "MIT", summary: "Numbers for an agency.",
+const kit = (version: string, id = "partner/agency-kpis") => JSON.stringify({
+  format: "ziffr.pack/1", id, name: "Agency numbers", version, author: { name: "Partner" }, license: "MIT", summary: "Numbers for an agency.",
   contents: { metrics: [{ key: "leads", metric: { format: "ziffr.metric/1", name: "Leads", description: "New leads.", period: "month", aggregation: "sum", polarity: "higher" } }] },
 });
 
@@ -72,10 +73,23 @@ describe("Kit Offers", () => {
     const files = await db().from("kit_offers").select("file").eq("workspace_id", c.id).not("file", "is", null).throwOnError();
     expect(files.data).toEqual([]);
 
+    // Ziffr's own ids are not a partner's to offer.
+    await expect(offerKit(partner, id, kit("1.0.0", "ziffr/agency-kpis"))).rejects.toThrow(/cannot be offered/);
+
+    // A kit the client got elsewhere is not the partner's to update, and after the client's own update neither is its own.
+    await installPackReport(client, kit("1.0.0", "other/kit"), { source: "upload", signed: false }, yes);
+    const foreign = await offerKit(partner, id, kit("2.0.0", "other/kit"));
+    await expect(previewKitOffer(client, foreign.id)).rejects.toThrow(/not from this partner/);
+    await expect(acceptKitOffer(client, foreign.id, yes)).rejects.toThrow(/not from this partner/);
+    const [own] = (await listInstalledPacks(client)).filter((x) => x.packId === "partner/agency-kpis");
+    await updatePack(client, own.id, kit("1.3.0"), { source: "upload", signed: false }, yes);
+    const late = await offerKit(partner, id, kit("1.4.0"));
+    await expect(acceptKitOffer(client, late.id, yes)).rejects.toThrow(/not from this partner/);
+
     await expect(endKitConnection(member, id)).rejects.toThrow();
     await endKitConnection(client, id);
     expect(await listKitClients(partner)).toEqual([]);
     await expect(offerKit(partner, id, kit("1.3.0"))).rejects.toThrow();
-    expect((await listInstalledPacks(client)).length).toBe(1);
+    expect((await listInstalledPacks(client)).length).toBe(2);
   });
 });

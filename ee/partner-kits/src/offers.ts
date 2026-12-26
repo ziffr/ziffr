@@ -12,6 +12,8 @@ import { uuid } from "./connections";
 
 /** The most offers one connection may have waiting. */
 const MAX_OPEN = 20;
+/** Pack ids only Ziffr publishes under; a partner offers none of them. */
+const RESERVED = "ziffr/";
 const UPLOAD = { source: "upload", signed: false } as const;
 
 /** What has become of an offer. */
@@ -35,6 +37,7 @@ export async function offerKit(actor: Actor, connectionId: unknown, text: unknow
   const read = await readPackFile(actor, file);
   if (!read.ok) throw new Error(`The Starter Kit cannot be offered: ${read.problems[0].path ? `${read.problems[0].path} ` : ""}${read.problems[0].message}`);
   const { id: packId, name, version } = read.preview.manifest;
+  if (packId.startsWith(RESERVED)) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be offered.");
   const replaced = await db().from("kit_offers").update({ state: "withdrawn", file: null, decided_at: new Date().toISOString() }).eq("connection_id", conn.data.id).eq("pack_id", packId).eq("state", "open");
   const open = await db().from("kit_offers").select("id", { count: "exact", head: true }).eq("connection_id", conn.data.id).eq("state", "open");
   if (replaced.error || open.error) throw new Error("The Starter Kit could not be offered.");
@@ -81,21 +84,27 @@ export async function listKitOffers(actor: Actor): Promise<(KitOfferFacts & { pa
 /** What accepting would do: an install's Preview, or for a kit installed already the plan of its update. Nothing is written. */
 export type KitOfferPreview = { kind: "install"; preview: PackPreview } | { kind: "update"; installId: number; plan: UpdatePlan };
 
-/** The waiting offer of this Workspace with its file, or Forbidden; and the install of the same kit, if there is one. */
+/** The waiting offer of this Workspace with its file, or Forbidden; the install of the same kit, if there is one, and whether this offer may update it. */
 async function waiting(actor: Actor, offerId: unknown) {
   assertManages(actor);
-  const found = await db().from("kit_offers").select("id, pack_id, name, version, file").eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).eq("state", "open").maybeSingle();
+  const found = await db().from("kit_offers").select("id, connection_id, pack_id, name, version, file").eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).eq("state", "open").maybeSingle();
   if (found.error) throw new Error("The offer could not be read.");
   if (!found.data) throw new Forbidden("That offer is not waiting.");
-  const offer = found.data as { id: string; pack_id: string; name: string; version: string; file: string };
-  const had = await db().from("pack_installs").select("id").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
+  const offer = found.data as { id: string; connection_id: string; pack_id: string; name: string; version: string; file: string };
+  const had = await db().from("pack_installs").select("id, kit_connection_id").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
   if (had.error) throw new Error("The offer could not be read.");
-  return { offer, installId: had.data ? Number(had.data.id) : null };
+  return { offer, installId: had.data ? Number(had.data.id) : null, elsewhere: had.data !== null && had.data.kit_connection_id !== offer.connection_id };
+}
+
+/** Refuses to update a Starter Kit that did not come over this offer's Kit Connection. Told to the client only. */
+function assertSameOrigin(elsewhere: boolean) {
+  if (elsewhere) throw new Forbidden("This Starter Kit is installed here already, and not from this partner. Uninstall it first to accept the offer.");
 }
 
 /** The Preview of a waiting offer, for the client's Owner or Admin. */
 export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<KitOfferPreview> {
-  const { offer, installId } = await waiting(actor, offerId);
+  const { offer, installId, elsewhere } = await waiting(actor, offerId);
+  assertSameOrigin(elsewhere);
   const cannot = (p: { path: string; message: string }) => new Error(`The Starter Kit cannot be read: ${p.path ? `${p.path} ` : ""}${p.message}`);
   if (installId === null) {
     const read = await previewPack(actor, offer.file, UPLOAD);
@@ -109,7 +118,8 @@ export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<K
 
 /** The client accepts: the kit is installed, or the installed one updated, keeping what the client changed. Confirmations as for any uploaded file. */
 export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ installId: number }> {
-  const { offer, installId } = await waiting(actor, offerId);
+  const { offer, installId, elsewhere } = await waiting(actor, offerId);
+  assertSameOrigin(elsewhere);
   // Claimed first, so that a withdrawal or a second press meanwhile cannot run beside this; given back if the install fails.
   await decide(offer.id, "accepted", { keepFile: true });
   let id = installId;
@@ -122,6 +132,8 @@ export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: 
     if (back.error) await db().from("kit_offers").update({ state: "withdrawn", file: null }).eq("id", offer.id);
     throw e;
   }
+  // Should this fail, the install carries no mark and later offers of it are refused.
+  await db().from("pack_installs").update({ kit_connection_id: offer.connection_id }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await db().from("kit_offers").update({ file: null }).eq("id", offer.id);
   await audit(actor, { kind: "kit_offer.accepted", object: { type: "pack", id: offer.id, name: offer.name }, details: { pack: offer.pack_id, version: offer.version } });
   return { installId: id };
