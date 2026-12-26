@@ -172,8 +172,11 @@ describe("a deck's PowerPoint file", () => {
         data: { ...input.data, themes: [theme] },
         leftOut: 0,
       }) as unknown as ReadDeck;
+    const tracked = new Set<string>();
     const file = async (footer: string | null, plain: boolean) => {
       const drawing = drawMadeDeck(read(footer), "2026-10-09", { fonts: "office", address: DECK.address, plain })!;
+      for (const o of drawing.slides.flatMap((s) => s.objects))
+        if ("role" in o && o.role === "tracker") JSON.stringify(o, (key, value) => (key === "t" && tracked.add(value as string), value));
       return open(await writeDeckFile(drawing, { kind: plain ? "plain" : "powerpoint", title: "Review", address: DECK.address, png }));
     };
     const files = await file(null, true);
@@ -206,9 +209,10 @@ describe("a deck's PowerPoint file", () => {
     expect(Object.values(themed).join("")).toContain("Words of the Theme");
     expect(Object.values(files).join("")).not.toContain("Words of the Theme");
     expect(external(files)).toEqual(external(themed));
-    // Another font breaks the lines elsewhere: the words are compared, not the lines.
+    // Another font breaks the lines elsewhere: the words are compared, not the lines. The section tracker is left out,
+    // as another font cuts its long words elsewhere too.
     const words = (parts: Record<string, string>) =>
-      of(parts, "slide").map(([n, x]) => [n, [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(" ").replace(/\s+/g, " ")]);
+      of(parts, "slide").map(([n, x]) => [n, [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).filter((t) => !tracked.has(t!)).join(" ").replace(/\s+/g, " ")]);
     const own = await file("Own words of the deck", true);
     expect(words(own)).toEqual(words(await file("Own words of the deck", false)));
     expect(Object.values(own).join("")).toContain("Own words of the deck");

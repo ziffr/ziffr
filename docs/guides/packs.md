@@ -520,7 +520,7 @@ Every slide has a `type` and may have a `headline` of up to 140 characters, whic
 | `review` | Up to 7 questions with typed answers in two columns, the last in a band under them. | 0 to 12 (may be left out) | `left`, `right`, `next`, `figures` | |
 | `definitions` | Each Metric and how it is calculated. | 1 to 12 | none | |
 
-Ziffr's last slide, `about`, is not listed in a template.
+Ziffr's last slide, `about`, is not listed in a template. Nor are `section` and `section-summary`: Ziffr makes them from the Sections of a Dashboard, whose cards stand on that Dashboard's grid, which Slots cannot describe.
 
 - `periods` is how many periods are shown, 2 to 53. Left out, Ziffr picks.
 - `target` (`true` or `false`) draws the target.

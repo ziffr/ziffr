@@ -345,7 +345,7 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
     const size = [32, 26].find(fits) ?? 22;
     const setting = { size, face: "head" as const, bold: true };
     const words = measure.fit(measure.balance(o.headline, g.title.w, setting), g.title.w, setting, 2);
-    objects.push(pen.text(g.title, [words], { size, face: "head", bold: true, color: o.tone, line: 1.25, valign: "bottom", placeholder: "title", role: "title" }));
+    objects.push(pen.text(g.title, [words], { size, face: "head", bold: true, ...(o.tone && { color: o.tone }), line: 1.25, valign: "bottom", placeholder: "title", role: "title" }));
     objects.push(...footerObjects(pen, measure, g, o));
     return { objects, body: g.body, regions: [g.body] };
   }

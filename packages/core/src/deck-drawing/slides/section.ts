@@ -6,7 +6,7 @@ import { sectionOptions, sectionWidgets } from "../../deck-sections";
 import { attainmentShown, attainmentText, COMPARE_LABEL, gapText, limitText, resolverFrom, summary } from "../../compare";
 import { compactValue, formatChange, MINUS, targetLabel } from "../../format";
 import { cardStatus, sectionLine, sectionText, type SectionPart } from "../../section-rules";
-import type { Box, Obj, Para, Run } from "../objects";
+import { keep, type Box, type Obj, type Para, type Run } from "../objects";
 import type { CanvasData, Metric } from "../../types";
 import { CARD_GAP, FIGURE_H, sectionPages, type SectionRow } from "../section-pages";
 import type { Region, SlideType } from "../slide-type";
@@ -53,13 +53,14 @@ function footOf(metric: Metric, data: CanvasData): Foot[] {
     const by = c.pct === null || c.pct === undefined ? `${c.abs! > 0 ? "+" : c.abs! < 0 ? MINUS : "±"}${compactValue(metric, Math.abs(c.abs!), style)}` : formatChange(c.pct, style);
     return [{ t: c.key === "prev" ? "vs prev. " : `${COMPARE_LABEL[c.key]} `, color: "muted" }, { t: `${arrow(c.pct ?? c.abs ?? 0)}${by}`, bold: true }];
   });
-  return [...(goal ? [goal] : []), ...changes];
+  // Runs do not pass `para`, so their numbers are kept with their units here.
+  return [...(goal ? [goal] : []), ...changes].map((f) => f.map((r) => ({ ...r, t: keep(r.t) })));
 }
 
 /** A Section's name on one of its slides: "Revenue (1 of 2)". */
 export const partName = (name: string, part: number, of: number) => (of > 1 ? `${name} (${part} of ${of})` : name);
 
-const lineRuns = (line: readonly SectionPart[]): Para => ({ runs: line.flatMap((p, i) => [...(i ? [{ t: " · ", color: "muted" as Role }] : []), { t: p.text, color: (p.tone === "neutral" ? "ink" : p.tone) as Role }]) });
+const lineRuns = (line: readonly SectionPart[]): Para => ({ runs: line.flatMap((p, i) => [...(i ? [{ t: " · ", color: "muted" as Role }] : []), { t: keep(p.text), color: (p.tone === "neutral" ? "ink" : p.tone) as Role }]) });
 
 /** One Section of a Dashboard. */
 export const section: SlideType<SectionContent> = {
@@ -264,7 +265,7 @@ export const sectionSummary: SlideType<SummaryRow[]> = {
   agenda: false,
   wide: true,
   /** Each Section's name with its line, both worded for this reader. */
-  fill: (_slide, _data, deck) => ({ name: deck.name, headline: "Summary", source: "", content: (deck.parts ?? []).map(({ name, line }) => ({ name, line })) }),
+  fill: (_slide, _data, deck) => ({ name: deck.name, headline: "Summary", source: "Ziffr", content: (deck.parts ?? []).map(({ name, line }) => ({ name, line })) }),
   /** As many rows as fit one slide, the rest on the next. */
   pages: (rows, region) => pagesOf(rows, (r) => summaryHeight(r, region), () => region.h),
   /** A Section to a row: its name on the left, its line beside it. */
@@ -279,7 +280,7 @@ export const sectionSummary: SlideType<SummaryRow[]> = {
       y += h;
       return [
         ...(i ? [pen.rect({ x, y: at, w, h: 1 }, "rule")] : []),
-        pen.text({ x, y: at + 6, w: nameW, h: h - 12 }, [row.name], { size: 16, bold: true, valign: "middle", line: 1.35 }),
+        pen.text({ x, y: at + 6, w: nameW, h: h - 12 }, [region.measure.fit(row.name, nameW, { size: 16, bold: true }, Infinity)], { size: 16, bold: true, valign: "middle", line: 1.35 }),
         ...(row.line.length ? [pen.text({ x: x + lineX, y: at + 6, w: lineW, h: h - 12 }, [lineRuns(row.line)], { size: 16, valign: "middle", line: 1.35 })] : []),
       ];
     });
