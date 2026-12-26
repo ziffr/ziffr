@@ -57,7 +57,8 @@ function walk(value: unknown, path: string, visit: Visit, field = "", secret = f
       const p = key(path, k);
       visit(p, k, false, false);
       // n8n writes headers and parameters as pairs: { name: "Authorization", value: "…" }.
-      walk(v, p, visit, k === "value" && typeof o.name === "string" ? o.name : k, below);
+      // Only the tail: the pattern is end-anchored, and a huge name over many values would stall the check.
+      walk(v, p, visit, (k === "value" && typeof o.name === "string" ? o.name : k).slice(-64), below);
     }
   }
 }
