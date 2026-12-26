@@ -1,5 +1,5 @@
 "use client";
-// GLOSSARY: Widget, View Link, Preview. A widget's card and its numbers only: no menus and nothing that calls the
+// GLOSSARY: Widget, View Link, Preview. A widget's card and its numbers only: no menus but Maximise and nothing that calls the
 // server. Kept apart from WidgetFrame's menus so a View Link or a Preview loads none of their code.
 import type { ReactNode } from "react";
 import { WidgetBody, widgetMetrics } from "@/views/widget-body";
@@ -15,7 +15,7 @@ import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { isSection } from "@ziffr/core/section-rules";
 import { cn } from "@/lib/utils";
 import { SectionBar } from "@/components/section-bar";
-import { FullScreenButton } from "@/components/full-screen";
+import { MaximiseMenu } from "@/components/full-screen";
 import { TakeawayHostProvider, HIDDEN_TAKEAWAYS } from "@/views/takeaway-host";
 import { WidgetCard } from "@/components/widget-card";
 
@@ -57,8 +57,8 @@ export function SectionAlone({ widget, data, className }: { widget: FrameWidget;
   return <SectionBar section={section} widgets={[section]} data={data} className={className} />;
 }
 
-/** A widget's card without menus, as View Links and Previews show it. */
-export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, maximise = false, titleInDialog = false, action }: { /** One button at the end of the title line, where the caller has one of its own (Home's card menu). */ action?: ReactNode; /** The big view already says the title above the card: the card leaves its own title line out (a note keeps its heading, it is its content). */ titleInDialog?: boolean; /** A Maximise button on the card (View Links): off in Previews and deck slides. The big view draws this same card, so it shows what the card shows. */ maximise?: boolean; widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
+/** A widget's card without the Widget menu, as View Links and Previews show it. */
+export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, maximise = false, titleInDialog = false, action }: { /** One button at the end of the title line, where the caller has one of its own (Home's card menu). */ action?: ReactNode; /** The big view already says the title above the card: the card leaves its own title line out (a note keeps its heading, it is its content). */ titleInDialog?: boolean; /** A ⋯ menu with Maximise on the card (View Links): off in Previews and deck slides. The big view draws this same card, so it shows what the card shows. */ maximise?: boolean; widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
   const ms = widgetMetrics(widget, data);
   // A Section on its own (a page draws it with the cards around it, which its line is about).
   if (isSection(widget)) return <SectionAlone widget={widget} data={data} className={className} />;
@@ -73,7 +73,7 @@ export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, max
       title={title}
       titleClass={cn(note && NOTE_HEADING)}
       showHeader={titleInDialog && !note ? false : !!title || !note}
-      action={action ?? (maximise && <FullScreenButton label="Maximise" name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenButton>)}
+      action={action ?? (maximise && <MaximiseMenu name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} titleInDialog /></MaximiseMenu>)}
       bodyClass={cn(note && !title && "pt-3")}
     >
       {/* A View Link, a Preview and a Snapshot show the chart and its footer line; the Takeaway words are for the signed-in card's ⋯ menu. */}

@@ -408,6 +408,9 @@ export type CanvasData = {
   series: Record<string, Point[]>;
   people: Profile[];
   openActions: Record<number, number>;
+  /** How many standing Value Notes this viewer reads, by Metric id (of each Metric's newest periods). Only on a Dashboard,
+   * presenting and Home; missing elsewhere and when it could not be counted. */
+  openNotes?: Record<number, number>;
   /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
   teamsOffered?: boolean;
   /** Set only in the demo: its one-off messages may still go to the made-up ticket system. */

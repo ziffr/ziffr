@@ -21,7 +21,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `metricQuickLook` (quick-look.ts): the slide-over beside a list or Widget in the app; a program reads a Metric through the API
 - `quickLookTimeline` (quick-look-timeline.ts): the Timeline in that slide-over; a program reads the values, Questions and Tasks through the API
 - `metricSetupFor` (metric-setup.ts): the same summary by Metric id, for the Metric page in the app; a program reads it by slug with `metricSetupWithKey`
-- `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's "N open" mark opens in the app; a program lists Actions through the API's actions endpoint
+- `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's speech bubble opens in the app; a program lists Actions through the API's actions endpoint
+- `notesAboutMetrics` (metric-actions.ts): the notes in that same panel; a program reads notes per Metric
+- `countNotesOfMetrics` (value-notes.ts): counts those notes for a signed-in page's chat mark, under the rule of who reads a note, opening no words or values
+- `newestNotesOfMetrics` (value-notes.ts): the newest of those notes for a signed-in page's panel, under `currentValueNotesOfMany`'s rules
 - `recordDeckExport` (audit-log.ts): Deck export is noted in the Audit Log
 - `checkedFormula` (derived-metrics.ts): the check a restored Version's formula goes through, as a changed one does; Versions are restored in the app, and a program changes a formula through the API's update
 - `resumeCalculatedMetric` (derived-metrics.ts): the Owner's "Resume" on a calculated Metric whose Offer ended, in the app only; a program has no Offer to re-make and no stopped state to read (spec 0104)

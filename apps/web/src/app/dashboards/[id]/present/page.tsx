@@ -22,7 +22,7 @@ export default async function PresentPage({ params, searchParams }: { params: Pr
   void countView(actor, { kind: "dashboard", id });
   const widgets = await dashboardWidgets(actor, id);
   // Presenting draws only these widgets: only their series go to the browser.
-  const data = await getCanvasData(viewer, [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))]);
+  const data = await getCanvasData(viewer, [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))], { noteCounts: true });
   // An Offered Metric on a Widget draws as it does on the Dashboard (spec 0100): the person looking is a member of the target, a Guest is beyond members.
   const offered = await offeredTiles(actor, widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)), actor.role === "guest" ? "beyond" : "member");
   // `at` is a Widget's id (#826); an unknown or hidden id starts at the first Widget. Only widgets this person may see are in the list.

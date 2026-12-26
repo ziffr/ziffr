@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LoadFailure } from "@/components/load-failure";
 import { ValueNoteText } from "@/components/value-note";
 import { ValueNoteField } from "@/components/value-note-field";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
@@ -42,6 +43,8 @@ const shows = (filter: Filter, e: TimelineEntry) => filter === "all" || filter =
 export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMetric; numberStyle: NumberStyle }) {
   const [pages, setPages] = useState<Timeline[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // What a read that did not come back threw; a refusal in words has none.
+  const [thrown, setThrown] = useState<unknown>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [adding, setAdding] = useState<Adding | null>(null);
   const [reading, start] = useTransition();
@@ -59,22 +62,21 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
       do {
         const page: Awaited<ReturnType<typeof quickLookTimeline>> = await quickLookTimeline(metric.slug, before);
         if (mine !== turn.current) return;
-        if (isActionError(page)) { setFailed(page.error); return; }
+        if (isActionError(page)) { setFailed(page.error); setThrown(null); return; }
         got.push(page);
         before = page.earlier;
       } while (before && got.length < wanted.current);
       setPages(got);
       setFailed(null);
-    } catch {
-      if (mine === turn.current) setFailed("The timeline did not load.");
+    } catch (error) {
+      if (mine === turn.current) { setFailed("The timeline did not load."); setThrown(error); }
     }
   }, [metric.slug]);
   useEffect(() => { void read(); }, [read]);
 
   const refresh = () => void read();
-  const retry = <Button type="button" variant="outline" className={TAP} disabled={reading} onClick={() => start(read)}>Try again</Button>;
   const heading = <h3 className="text-sm font-semibold">Timeline</h3>;
-  if (!pages) return <section aria-label="Timeline" className="space-y-2 border-t border-border pt-4">{heading}{failed ? <><p role="alert" className="text-sm text-muted-foreground">{failed}</p>{retry}</> : <p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>}</section>;
+  if (!pages) return <section aria-label="Timeline" className="space-y-2 border-t border-border pt-4">{heading}{failed ? <LoadFailure error={thrown} words={failed} onRetry={() => start(read)} /> : <p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>}</section>;
 
   const { metricId, people, open: allOpen } = pages[0]!;
   const periods = pages.flatMap((p) => p.periods);
@@ -111,7 +113,7 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
       <ToggleGroup aria-label="Show" value={[filter]} onValueChange={(v) => { if (v[0]) setFilter(v[0] as Filter); }} variant="outline" spacing={0} className="w-full">
         {FILTERS.map(([value, label]) => <ToggleGroupItem key={value} value={value} className="flex-auto px-1.5 max-md:h-11 pointer-coarse:h-11">{label}</ToggleGroupItem>)}
       </ToggleGroup>
-      {failed && <div className="flex items-center justify-between gap-2"><p role="alert" className="text-sm text-muted-foreground">{failed}</p>{retry}</div>}
+      {failed && <LoadFailure error={thrown} words={failed} onRetry={() => start(read)} />}
       {open.length > 0 && (
         <section aria-label="Open">
           <h4 className="text-xs font-medium text-muted-foreground">Open</h4>

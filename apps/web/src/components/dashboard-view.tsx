@@ -56,7 +56,7 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   ]);
   // Only the series this dashboard draws go to the browser; a widget placed or a Metric picked later fetches its own.
   // The Front page brings what it draws itself.
-  const loaded = await getCanvasData(viewer, front ? [] : [...new Set(ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))]);
+  const loaded = await getCanvasData(viewer, front ? [] : [...new Set(ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))], { noteCounts: !front });
   // Offered Metrics (spec 0088 ticket 5): a person looking at their own dashboard in the target is a `member`; the block is
   // its own, never merged into the Workspace's Metrics, and absent while Offers are off or no Widget names one.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
