@@ -232,7 +232,7 @@ services:
     # Compose does not start a service again when the text of its config changes, but it does when a label does: so `up -d`
     # brings in an edited Caddyfile and page processes switched on or off. docker/proxy-config.test.mjs keeps the hash true.
     labels:
-      net.ziffr.caddyfile: "03f5e9ec6af3-${ZIFFR_PAGE_PROCESSES:-0}"
+      net.ziffr.caddyfile: "e734ab29fce5-${ZIFFR_PAGE_PROCESSES:-0}"
     volumes: ["caddy-data:/data", "caddy-config:/config"]
     restart: unless-stopped
 
@@ -289,6 +289,8 @@ configs:
       	handle /print-pass/* {
       		respond 404
       	}
+      	# What a managed server adds to this site (its console's login forms); nothing on other Installations.
+      	import /etc/caddy/site.d/*
       	# Home, the Metric list, a Metric, the dashboards and a dashboard, read and nothing else: any process that draws
       	# pages may answer. A list of what may, on purpose: a page not named here goes to `app`, which can do everything.
       	# So for what follows the question mark: nothing, or these names with plain values, read as it was sent. A Metric's

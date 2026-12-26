@@ -28,6 +28,7 @@ import { hostedByCloud } from "@ziffr/core/installation-days";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
+import { hasServerSection } from "@ziffr/core/server-section";
 import { trialStatus } from "@ziffr/core/trial-end";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
 import { planInMenu } from "@ziffr/core/plan-status";
@@ -104,6 +105,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const dynamic = "force-dynamic";
 
+/** Whether the menu offers the Server section: never in the demo, and never where the server has no console. */
+const serverSectionShown = async (demo: boolean, person: string | null | undefined) => !demo && !!person && (await hasServerSection({ personId: person }).catch(() => false));
+
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // A View Link page, and a Recipient's page (/r), get the page and nothing of the app around it.
   if ((await headers()).get("x-ziffr-view-link") === "1") {
@@ -170,7 +174,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand, organisationRequests, organisationNames, practiceMaking, showcase] = await Promise.all([
+  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand, organisationRequests, organisationNames, practiceMaking, showcase, serverSection] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -208,6 +212,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     practiceBeingMade(person, demo, visit),
     // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
     showcaseShell(visit),
+    // The Server section in the menu: only on a managed server, for an Owner or Admin; the page checks again.
+    serverSectionShown(demo, person),
   ]);
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
@@ -235,7 +241,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
   const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.stage ? { stage: w.stage } : {}), ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
-  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
+  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, serverSection, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;
   // And pins and Home are the visit's own, kept in its browser: it is told the dashboards the person viewed as may open (id and name only).

@@ -5,10 +5,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow, Server } from "lucide-react";
 import { forGuest } from "@/lib/guest-menu";
 import { AppearanceMenuGroup, PhoneAppearance } from "@/components/appearance-menu";
-import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
+import { INSTALLATION, MAIN, SERVER, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
 import { SettingsNav } from "@/components/settings-nav";
@@ -57,6 +57,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/settings/plan": <CreditCard aria-hidden />,
   "/audit": <ScrollText aria-hidden />,
   "/installation": <ShieldCheck aria-hidden />,
+  "/server": <Server aria-hidden />,
 };
 
 /** The pages of Your settings: what everyone has, Connected assistants, and Access Keys and Webhooks (specs 0037 and 0095:
@@ -403,6 +404,7 @@ function SignedInMenu({ account }: { account: Account }) {
         <DropdownMenuGroup>
           {/* Hosted Ziffr only (spec 0049): the layout sets the flag from the server's own test, never from the browser. */}
           {account.sendFeedback && <DropdownMenuItem onClick={() => panel.open({ title: "Send feedback", description: "Tell the Ziffr team what is wrong or missing", content: <FeedbackPanel route={path} /> })}>Send feedback</DropdownMenuItem>}
+          {account.serverSection && !phone.hides(SERVER.href) && <DropdownMenuItem render={<Link href={SERVER.href} />}>{SERVER.label}</DropdownMenuItem>}
           {account.installationAdmin && !phone.hides(account.installationHref ?? INSTALLATION.href) && <DropdownMenuItem render={<Link href={account.installationHref ?? INSTALLATION.href} />}>{INSTALLATION.label}</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => start(() => signOut())}>Sign out</DropdownMenuItem>
         </DropdownMenuGroup>
@@ -497,7 +499,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
   const yours = own[0] && (
     <li><MenuRow render={<Link href={own[0].href} />} icon={<UserRound aria-hidden />} active={own.some((l) => isOn(path, l.href))}>Your settings</MenuRow></li>
   );
-  const others = phone.list([...(account?.plan ? [PLAN] : []), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])]);
+  const others = phone.list([...(account?.plan ? [PLAN] : []), ...(account?.serverSection ? [SERVER] : []), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])]);
   const shownWorkspace = phone.list(workspace);
   // A Guest has Decks in the bar.
   const shownPages = forGuest(phone.list([{ href: "/decks", label: "Decks" }, { href: "/analyze", label: "Analyze" }]), account?.guest, 0).filter((l) => !(account?.guest && l.href === "/decks"));
