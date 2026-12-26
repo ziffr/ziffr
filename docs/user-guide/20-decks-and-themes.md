@@ -46,6 +46,7 @@ The deck follows the [Sections](17-dashboards.md#sections), with live numbers an
 | One per Section | The heading small, its line as the headline, and the cards placed as on the dashboard. Without a line the heading is the headline. |
 | **Appendix**, at the end | The Sections that start folded. |
 
+- Each widget stands in a card of its own with its title. A number card shows the newest value, its period, whether it is on target and the change; a chart or a table stands in its card as on the dashboard.
 - A Section with more than about four numbers or two charts goes on over more slides, marked "(2 of 2)". Each repeats the headline. A long table gets slides of its own, with its column headings on each.
 - Widgets above the first Section become slides as on a dashboard without Sections.
 - With live numbers the lines are worked out anew for each reader. From a Snapshot they stay as they were.

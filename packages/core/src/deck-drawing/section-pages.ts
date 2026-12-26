@@ -11,16 +11,18 @@ export type SectionRow = { figures: boolean; units: number; cells: SectionCell[]
 /** The gap between two cards. */
 export const CARD_GAP = 20;
 /** The height of a row of single figures beside other rows. */
-export const FIGURE_H = 112;
+export const FIGURE_H = 136;
 
 // What a slide has for the cards in the least roomy Deck Design, and the smallest a card can still be read at.
 const WIDTH = 1128;
 const HEIGHT: Record<number, number> = { 2: 212, 3: 322, 4: 444 };
+// Under this a chart in its card is too flat to read.
+const CHART_H = 204;
 const PAGE_UNITS = 4, PAGE_FIGURES = 6, ROW_FIGURES = 4;
 // The most rows of a table one slide shows, and of one that may stand beside other cards.
 const TABLE_ROWS = 7, SHORT_TABLE = 4;
 
-const smallest = (c: SectionSlideCard) => (c.form === "number" ? { w: 200, h: FIGURE_H } : c.form === "chart" ? { w: 400 * c.metrics.length, h: 180 } : { w: 700, h: 64 + 52 * c.metrics.length });
+const smallest = (c: SectionSlideCard) => (c.form === "number" ? { w: 200, h: FIGURE_H } : c.form === "chart" ? { w: 400 * c.metrics.length, h: CHART_H } : { w: 700, h: 100 + 52 * c.metrics.length });
 const isFigure = (c: SectionSlideCard) => c.form === "number";
 const isLong = (c: SectionSlideCard) => c.form === "table" && c.metrics.length > SHORT_TABLE;
 const whole = (card: SectionSlideCard, at: Pick<SectionCell, "x" | "y" | "w" | "h">): SectionCell => ({ card, metrics: card.metrics, from: 0, ...at });
@@ -91,6 +93,12 @@ function tablePages(card: SectionSlideCard): SectionRow[][] {
   return Array.from({ length: parts }, (_, i) => [{ figures: false, units: PAGE_UNITS, cells: [{ card, metrics: card.metrics.slice(i * per, (i + 1) * per), from: i * per, x: 0, y: 0, w: 1, h: 1 }] }]);
 }
 
+/** Whether the rows leave every row that is not of single figures the height a chart needs. */
+function fitsHeight(rows: SectionRow[]): boolean {
+  const figures = rows.filter((r) => r.figures).length, others = rows.length - figures;
+  return !others || HEIGHT[4]! - figures * FIGURE_H - (rows.length - 1) * CARD_GAP >= others * CHART_H;
+}
+
 const figuresIn = (rows: SectionRow[]) => rows.reduce((n, r) => n + r.cells.filter((c) => isFigure(c.card)).length, 0);
 
 /** The slides of one Section, each as its rows from top to bottom. Every card is on one of them; a long table on as many as it needs. */
@@ -101,7 +109,7 @@ export function sectionPages(cards: readonly SectionSlideCard[]): SectionRow[][]
     const beside = band.filter((c) => !isLong(c));
     const placed = beside.length ? asPlaced(beside) : null;
     for (const row of placed ? [placed] : wrapped(beside)) {
-      if (open && open.reduce((n, r) => n + r.units, row.units) <= PAGE_UNITS && figuresIn([...open, row]) <= PAGE_FIGURES) open.push(row);
+      if (open && open.reduce((n, r) => n + r.units, row.units) <= PAGE_UNITS && figuresIn([...open, row]) <= PAGE_FIGURES && fitsHeight([...open, row])) open.push(row);
       else pages.push((open = [row]));
     }
     for (const table of band.filter(isLong)) {

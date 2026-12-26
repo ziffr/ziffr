@@ -252,11 +252,15 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
 export function drawTrend(trend: Trend, box: Box, region: Region, match: Pick<ChartSpec, "endRoom"> = {}): Obj[] {
   if (trend.parts) return drawParts(trend.parts, trend.title, trend.unit, box, region);
   const { pen, measure } = region;
-  const title = chartTitle(pen, measure, box, trend.title, trend.unit);
-  const under = chartUnder(box);
-  if (trend.spec) return [...title, drawChart(pen, measure, under, { ...trend.spec, ...match }).object];
-  const words = measure.fit(trend.empty, under.w, { size: 16 }, 3);
-  return [...title, pen.text({ ...under, h: 72 }, [words], { size: 16, color: "muted" })];
+  return [...chartTitle(pen, measure, box, trend.title, trend.unit), ...drawPlot(trend, chartUnder(box), region, match)];
+}
+
+/** A trend's chart without its title, for where a card already names it; the words for an empty one in its place. */
+export function drawPlot(trend: Trend, box: Box, region: Region, match: Pick<ChartSpec, "endRoom"> = {}): Obj[] {
+  const { pen, measure } = region;
+  if (trend.spec) return [drawChart(pen, measure, box, { ...trend.spec, ...match }).object];
+  const words = measure.fit(trend.empty, box.w, { size: 16 }, 3);
+  return [pen.text({ ...box, h: Math.min(72, box.h) }, [words], { size: 16, color: "muted" })];
 }
 
 const chartUnder = (box: Box): Box => ({ x: box.x, y: box.y + 32, w: box.w, h: box.h - 32 });

@@ -4,22 +4,26 @@
 import type { SectionSlideCard } from "@ziffr/pack";
 import { sectionOptions, sectionWidgets } from "../../deck-sections";
 import { sectionLine, sectionText, type SectionPart } from "../../section-rules";
-import type { Obj, Para } from "../objects";
+import type { Box, Obj, Para } from "../objects";
 import { CARD_GAP, FIGURE_H, sectionPages, type SectionRow } from "../section-pages";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
 import { plain } from "../../formula-tree";
-import { card, standingOf, type Standing } from "./board";
-import { drawTrends, periodCount, trendOf, type Trend } from "./figures";
+import { drawChart } from "../chart";
+import { standingOf, type Standing } from "./board";
+import { drawPlot, figureOf, periodCount, trendOf, type Trend } from "./figures";
 import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 import { pagesOf } from "./rows";
 import { table, type TableContent } from "./table";
 
-type Drawn = { kind: "figure"; name: string; standing: Standing | null } | { kind: "charts"; trends: Trend[] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
+type Figure = { kind: "figure"; name: string; standing: Standing | null; period: string; onTarget: boolean | null };
+type Drawn = Figure | { kind: "charts"; title: string; trends: Trend[] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
 type DrawnRow = Omit<SectionRow, "cells"> & { cells: { x: number; y: number; w: number; h: number; drawn: Drawn }[] };
 /** What a Section slide shows: its rows of cards on this slide, and which of its slides it is. */
 export type SectionContent = { name: string; line: SectionPart[]; pages: DrawnRow[][]; part: number; of: number; titled?: boolean };
 
+/** How much of a box a measured word may take: fonts differ a little between screen and file. */
+const ROOM = 0.94;
 /** The most characters of a line that a headline holds in every Deck Design; a longer one stands whole under the Section's name. */
 const HEADLINE_LINE = 100;
 
@@ -47,10 +51,17 @@ export const section: SlideType<SectionContent> = {
     const drawn = (c: SectionSlideCard, ids: number[], from: number): Drawn => {
       const metrics = ids.map((id) => byId.get(id)!);
       const title = c.title ? plain(c.title) : "";
-      if (c.form === "number") return { kind: "figure", name: title || nameOf(metrics[0]!), standing: standingOf(metrics[0]!, listed.data) };
+      if (c.form === "number") {
+        const { period, onTarget } = figureOf(metrics[0]!, listed.data);
+        return { kind: "figure", name: title || nameOf(metrics[0]!), standing: standingOf(metrics[0]!, listed.data), period, onTarget };
+      }
       if (c.form === "chart") {
         const trends = metrics.map((m) => trendOf(m, listed.data, { count, form: c.line ? "line" : undefined, target: true }));
-        return { kind: "charts", trends: title && trends.length === 1 ? [{ ...trends[0]!, title }] : trends };
+        // The card is named once, by its own title; a unit is added only where it is one ("Revenue, €", never "Signups, number").
+        const named = title || metrics.map(nameOf).join(" and ");
+        const units = [...new Set(metrics.map((m) => m.unit))];
+        const unit = units.length === 1 ? units[0]! : "";
+        return { kind: "charts", title: unit && !named.toLowerCase().includes(unit.toLowerCase()) ? `${named}, ${unit}` : named, trends };
       }
       const filled = table.fill({ ...slide, type: "table", metrics: ids, options: {}, headline: null, answers: [] }, listed.data, { ...deck, dense: false });
       return "cannot" in filled ? { kind: "words", title, words: filled.cannot } : { kind: "table", title, content: { ...filled.content, from: from + 1, of: c.metrics.length } };
@@ -104,17 +115,69 @@ function drawRows(rows: DrawnRow[], region: Region): Obj[] {
   });
 }
 
-function drawCell(drawn: Drawn, region: Region): Obj[] {
+/** The space between a card's border and what is in it. */
+const PAD = 16;
+/** What a card's title takes above its content. */
+const TITLE_H = 28;
+
+/** A widget's card: its border and surface, so one is told from the next, and its title. Answers with the room left in it. */
+function framed({ pen, measure }: Region, box: Box, title: string): { objects: Obj[]; inner: Box } {
+  const inner = { x: box.x + PAD, y: box.y + 12, w: box.w - 2 * PAD, h: box.h - 24 };
+  const objects: Obj[] = [pen.rect(box, "canvas", { stroke: { color: "rule", width: 1 } })];
+  if (!title) return { objects, inner };
+  objects.push(pen.text({ x: inner.x, y: inner.y, w: inner.w, h: 22 }, [measure.fit(title, inner.w, { size: 16, bold: true }, 1)], { size: 16, bold: true, wrap: false }));
+  return { objects, inner: { ...inner, y: inner.y + TITLE_H, h: inner.h - TITLE_H } };
+}
+
+/** A number card: the newest value large, then its period with whether it is on target, then the change on the period before. */
+function figureCard(card: Figure, region: Region): Obj[] {
   const { pen, measure, x, y, w, h } = region;
-  if (drawn.kind === "figure") return card(region, { x, y, w, h }, drawn.standing, drawn.name);
-  if (drawn.kind === "charts") {
-    const each = (w - CARD_GAP * (drawn.trends.length - 1)) / drawn.trends.length;
-    return drawTrends(drawn.trends, drawn.trends.map((_, i) => ({ x: x + i * (each + CARD_GAP), y, w: each, h })), region);
+  const { objects, inner } = framed(region, { x, y, w, h }, card.name);
+  const value = card.standing?.value ?? "–";
+  const roomy = h >= 160;
+  const fits = (size: 56 | 40 | 32 | 26 | 22 | 18) => measure.width(value, { size, bold: true, face: "head" }) <= inner.w * ROOM;
+  const size = ([...(roomy ? [56 as const] : []), 40, 32, 26, 22, 18] as const).find(fits);
+  const valueH = roomy ? 70 : 50;
+  // A value too long for one line even then (a long unit word) takes two, whole: a figure is never cut.
+  objects.push(pen.text({ x: inner.x, y: inner.y - 4, w: inner.w, h: valueH }, [size ? value : measure.fit(value, inner.w * ROOM, { size: 16, bold: true, face: "head" }, 2)], { size: size ?? 16, bold: true, face: "head", wrap: !size, line: 1.2 }));
+  const under = inner.y + valueH - 2;
+  let taken = 0;
+  if (card.onTarget !== null) {
+    const words = card.onTarget ? "On target" : "Off target";
+    const tone = card.onTarget ? "good" : "bad";
+    const width = Math.ceil(measure.width(words, { size: 12, bold: true })) + 20;
+    const chip = { x: inner.x + inner.w - width, y: under - 1, w: width, h: 20 };
+    objects.push(pen.rect(chip, "surface", { stroke: { color: tone, width: 1 } }), pen.text(chip, [words], { size: 12, bold: true, color: tone, align: "center", valign: "middle", wrap: false }));
+    taken = width + 8;
   }
-  const title = drawn.title ? [pen.text({ x, y, w, h: 20 }, [measure.fit(drawn.title, w, { size: 14, bold: true }, 1)], { size: 14, bold: true, wrap: false })] : [];
-  const under = { ...region, y: y + (title.length ? 26 : 0), h: h - (title.length ? 26 : 0) };
-  if (drawn.kind === "words") return [...title, pen.text({ x, y: under.y, w, h: 24 }, [drawn.words], { size: 14, color: "muted" })];
-  return [...title, ...table.draw(drawn.content, under)];
+  if (card.period) objects.push(pen.text({ x: inner.x, y: under, w: inner.w - taken, h: 18 }, [measure.fit(card.period, inner.w - taken, { size: 13 }, 1)], { size: 13, color: "muted", wrap: false }));
+  const change = card.standing?.delta ? `${card.standing.delta} ${card.standing.since}` : "";
+  if (change) {
+    const small = ([13, 12] as const).find((s) => measure.width(change, { size: s, bold: true }) <= inner.w * ROOM) ?? 11;
+    objects.push(pen.text({ x: inner.x, y: y + h - 30, w: inner.w, h: 20 }, [measure.fit(change, inner.w, { size: small, bold: true }, 1)], { size: small, bold: true, color: card.standing!.tone, wrap: false }));
+  }
+  return objects;
+}
+
+function drawCell(drawn: Drawn, region: Region): Obj[] {
+  if (drawn.kind === "figure") return figureCard(drawn, region);
+  const { pen, measure, x, y, w, h } = region;
+  const { objects, inner } = framed(region, { x, y, w, h }, drawn.title);
+  if (drawn.kind === "words") return [...objects, pen.text({ ...inner, h: 24 }, [drawn.words], { size: 14, color: "muted" })];
+  if (drawn.kind === "table") return [...objects, ...table.draw(drawn.content, { ...region, ...inner })];
+  // Two Metrics of one widget stand side by side in its card, each named, with the same room for their names.
+  const n = drawn.trends.length;
+  const each = (inner.w - CARD_GAP * (n - 1)) / n;
+  const head = n > 1 ? 20 : 0;
+  const boxes = drawn.trends.map((_, i) => ({ x: inner.x + i * (each + CARD_GAP), y: inner.y + head, w: each, h: inner.h - head }));
+  const endRoom = Math.max(0, ...drawn.trends.map((t, i) => (t.spec ? drawChart(pen, measure, boxes[i]!, t.spec).endRoom : 0)));
+  return [
+    ...objects,
+    ...drawn.trends.flatMap((t, i) => [
+      ...(head ? [pen.text({ x: boxes[i]!.x, y: inner.y, w: each, h: 18 }, [measure.fit(t.title, each, { size: 13 }, 1)], { size: 13, color: "muted", wrap: false })] : []),
+      ...drawPlot(t, boxes[i]!, region, { endRoom }),
+    ]),
+  ];
 }
 
 type SummaryRow = { name: string; line: SectionPart[] };
