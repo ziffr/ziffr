@@ -82,11 +82,14 @@ export type Stroke = { color: Role; width: number; dash?: boolean };
 /** How far the point of a `homePlate` reaches in, as a share of its shorter side. */
 export const ARROW_TIP = 0.25;
 
+/** The corner radius of a `roundRect`, unless its shorter side is under twice this: then its ends are half circles. */
+export const ROUND = 10;
+
 /** A preset shape, with or without words in it. */
 export type ShapeObj = Common & Box & {
   type: "shape";
   /** `homePlate` is PowerPoint's arrow pointing right: a rectangle with a point at its right end. */
-  shape: "rect" | "ellipse" | "diamond" | "homePlate";
+  shape: "rect" | "roundRect" | "ellipse" | "diamond" | "homePlate";
   fill?: Role;
   /** 0 to 1. */
   opacity?: number;

@@ -3,9 +3,11 @@
 // the shown Section slides say. Pure.
 import type { SectionSlideCard } from "@ziffr/pack";
 import { sectionOptions, sectionWidgets } from "../../deck-sections";
-import { targetLabel } from "../../format";
+import { attainmentShown, attainmentText, COMPARE_LABEL, gapText, limitText, resolverFrom, summary } from "../../compare";
+import { compactValue, formatChange, MINUS, targetLabel } from "../../format";
 import { cardStatus, sectionLine, sectionText, type SectionPart } from "../../section-rules";
-import type { Box, Obj, Para } from "../objects";
+import type { Box, Obj, Para, Run } from "../objects";
+import type { CanvasData, Metric } from "../../types";
 import { CARD_GAP, FIGURE_H, sectionPages, type SectionRow } from "../section-pages";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
@@ -17,8 +19,10 @@ import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 import { pagesOf } from "./rows";
 import { table, type TableContent } from "./table";
 
+/** One footer figure of a card, such as "96 % of target" or "YoY ↗ +24.2 %": it stays together on a line. */
+type Foot = Run[];
 type Figure = { kind: "figure"; name: string; standing: Standing | null; period: string; chip: { words: string; on: boolean } | null };
-type Drawn = Figure | { kind: "charts"; title: string; trends: Trend[] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
+type Drawn = Figure | { kind: "charts"; title: string; trends: Trend[]; foots: Foot[][] } | { kind: "table"; title: string; content: TableContent } | { kind: "words"; title: string; words: string };
 type DrawnRow = Omit<SectionRow, "cells"> & { cells: { x: number; y: number; w: number; h: number; drawn: Drawn }[] };
 /** What a Section slide shows: its rows of cards on this slide, and which of its slides it is. */
 export type SectionContent = { name: string; line: SectionPart[]; pages: DrawnRow[][]; part: number; of: number; titled?: boolean };
@@ -30,6 +34,28 @@ const HEADLINE_LINE = 100;
 
 /** The colour of a Section's line: bad where any part is, good where a part is and none is bad. */
 export const lineTone = (line: readonly SectionPart[]): "good" | "bad" | undefined => (line.some((p) => p.tone === "bad") ? "bad" : line.some((p) => p.tone === "good") ? "good" : undefined);
+const arrow = (n: number) => (n > 0 ? "↗ " : n < 0 ? "↘ " : "→ ");
+
+/** The footer of a card as the Dashboard words it under a Widget: how the value stands to its target, then the change on the period before and on the year before. Visibility: only this Metric's
+ * own values and targets are read. A comparison with nothing to compare with is left out. */
+function footOf(metric: Metric, data: CanvasData): Foot[] {
+  const s = summary(metric, resolverFrom([{ ...metric, formula: null }], data.series, data), data.targets[metric.id], { keys: ["prev", "yoy"], yearStart: data.yearStart, attainmentMethod: data.attainmentMethod });
+  if (s.value === undefined) return [];
+  const style = data.numberStyle;
+  const tone: Role = s.onTarget ? "good" : "bad";
+  const limit = s.target ? limitText(metric, s.value, s.target, style) : null;
+  const goal: Foot | null =
+    limit !== null ? [{ t: limit, color: tone, bold: true }]
+    : attainmentShown(s.attainment) ? [{ t: attainmentText(s.attainment, style), color: tone, bold: true }, { t: " of target", color: "muted" }]
+    : s.gap !== null ? [{ t: gapText(metric, s.gap, style), color: tone, bold: true }]
+    : null;
+  const changes = s.comparisons.filter((c) => c.available).map((c): Foot => {
+    const by = c.pct === null || c.pct === undefined ? `${c.abs! > 0 ? "+" : c.abs! < 0 ? MINUS : "±"}${compactValue(metric, Math.abs(c.abs!), style)}` : formatChange(c.pct, style);
+    return [{ t: c.key === "prev" ? "vs prev. " : `${COMPARE_LABEL[c.key]} `, color: "muted" }, { t: `${arrow(c.pct ?? c.abs ?? 0)}${by}`, bold: true }];
+  });
+  return [...(goal ? [goal] : []), ...changes];
+}
+
 /** A Section's name on one of its slides: "Revenue (1 of 2)". */
 export const partName = (name: string, part: number, of: number) => (of > 1 ? `${name} (${part} of ${of})` : name);
 
@@ -68,7 +94,7 @@ export const section: SlideType<SectionContent> = {
         const trends = metrics.map((m) => trendOf(m, listed.data, { count, form: c.line ? "line" : undefined, target: true, unit: m.unit.length <= 2 }));
         // The card is named once, by its own title.
         const named = title || metrics.map(nameOf).join(" and ");
-        return { kind: "charts", title: !short && !named.toLowerCase().includes(unit.toLowerCase()) ? `${named}, ${unit}` : named, trends };
+        return { kind: "charts", title: !short && !named.toLowerCase().includes(unit.toLowerCase()) ? `${named}, ${unit}` : named, trends, foots: metrics.map((m) => footOf(m, listed.data)) };
       }
       const filled = table.fill({ ...slide, type: "table", metrics: ids, options: {}, headline: null, answers: [] }, listed.data, { ...deck, dense: false });
       return "cannot" in filled ? { kind: "words", title, words: filled.cannot } : { kind: "table", title, content: { ...filled.content, from: from + 1, of: c.metrics.length } };
@@ -126,20 +152,57 @@ function drawRows(rows: DrawnRow[], region: Region): Obj[] {
 const PAD = 16;
 /** What a card's title takes above its content. */
 const TITLE_H = 28;
+const FOOT_LINE = 17, FOOT_GAP = 14;
+/** What a chart card must keep for its plot under the title once it has a footer. */
+const PLOT_MIN = 100;
 
-/** A widget's card: its border and surface, so one is told from the next, and its title. Answers with the room left in it. */
-function framed({ pen, measure }: Region, box: Box, title: string): { objects: Obj[]; inner: Box } {
+/** A card and its title: a number card is a tinted box; a detail widget (chart, table) is framed as the Dashboard prints it, the slide's own surface inside a thin, slightly rounded border.
+ * Answers with the room left in it. */
+function framed({ pen, measure }: Region, box: Box, title: string, tinted = false): { objects: Obj[]; inner: Box } {
   const inner = { x: box.x + PAD, y: box.y + 12, w: box.w - 2 * PAD, h: box.h - 24 };
-  const objects: Obj[] = [pen.rect(box, "canvas", { stroke: { color: "rule", width: 1 } })];
+  const stroke = { color: "rule" as const, width: 1 };
+  const objects: Obj[] = [tinted ? pen.rect(box, "canvas", { stroke }) : pen.shape("roundRect", box, { fill: "surface", stroke })];
   if (!title) return { objects, inner };
   objects.push(pen.text({ x: inner.x, y: inner.y, w: inner.w, h: 22 }, [measure.fit(title, inner.w, { size: 16, bold: true }, 1)], { size: 16, bold: true, wrap: false }));
   return { objects, inner: { ...inner, y: inner.y + TITLE_H, h: inner.h - TITLE_H } };
 }
 
+/** The footer figures on up to two lines: the largest size that holds them all, else the last ones are left out; none is cut. */
+function footLines({ measure }: Region, foot: Foot[], width: number): { size: 13 | 12 | 11; lines: Foot[][] } {
+  const wide = (items: Foot[], size: number) => items.reduce((n, f) => n + f.reduce((m, r) => m + measure.width(r.t, { size, bold: r.bold }), 0), 0) + (items.length - 1) * FOOT_GAP;
+  let found: { size: 13 | 12 | 11; lines: Foot[][] } = { size: 11, lines: [] };
+  for (const size of [13, 12, 11] as const) {
+    const lines: Foot[][] = [];
+    for (const item of foot) {
+      const last = lines.at(-1);
+      if (last && wide([...last, item], size) <= width * ROOM) last.push(item);
+      else if (wide([item], size) <= width * ROOM) lines.push([item]);
+    }
+    found = { size, lines: lines.slice(0, 2) };
+    if (found.lines.flat().length === foot.length) break;
+  }
+  return found;
+}
+
+/** The height the hairline and the footer figures take at the foot of a card. */
+const footHeight = (lines: Foot[][]) => (lines.length ? lines.length * FOOT_LINE + 9 : 0);
+
+/** A hairline and under it the footer figures, at the bottom of the box. */
+function footer(region: Region, box: Box, { size, lines }: ReturnType<typeof footLines>): Obj[] {
+  if (!lines.length) return [];
+  const { pen } = region;
+  const top = box.y + box.h - footHeight(lines);
+  const gap: Run = { t: "\u2003", color: "muted" };
+  return [
+    pen.rect({ x: box.x, y: top, w: box.w, h: 1 }, "rule"),
+    ...lines.map((line, i) => pen.text({ x: box.x, y: top + 7 + i * FOOT_LINE, w: box.w, h: FOOT_LINE }, [{ runs: line.flatMap((f, j) => [...(j ? [gap] : []), ...f]) }], { size, wrap: false })),
+  ];
+}
+
 /** A number card: the newest value large, then its period with whether it is on target, then the change on the period before. */
 function figureCard(card: Figure, region: Region): Obj[] {
   const { pen, measure, x, y, w, h } = region;
-  const { objects, inner } = framed(region, { x, y, w, h }, card.name);
+  const { objects, inner } = framed(region, { x, y, w, h }, card.name, true);
   const value = card.standing?.value ?? "–";
   const roomy = h >= 160;
   const fits = (size: 56 | 40 | 32 | 26 | 22 | 18) => measure.width(value, { size, bold: true, face: "head" }) <= inner.w * ROOM;
@@ -176,13 +239,18 @@ function drawCell(drawn: Drawn, region: Region): Obj[] {
   const n = drawn.trends.length;
   const each = (inner.w - CARD_GAP * (n - 1)) / n;
   const head = n > 1 ? 20 : 0;
-  const boxes = drawn.trends.map((_, i) => ({ x: inner.x + i * (each + CARD_GAP), y: inner.y + head, w: each, h: inner.h - head }));
+  const feet = drawn.foots.map((f) => footLines(region, f, each));
+  const tallest = Math.max(0, ...feet.map((f) => footHeight(f.lines)));
+  // A flat card keeps its plot and goes without the footer.
+  const footH = inner.h - head - tallest >= PLOT_MIN ? tallest : 0;
+  const boxes = drawn.trends.map((_, i) => ({ x: inner.x + i * (each + CARD_GAP), y: inner.y + head, w: each, h: inner.h - head - (footH ? footH + 4 : 0) }));
   const endRoom = Math.max(0, ...drawn.trends.map((t, i) => (t.spec ? drawChart(pen, measure, boxes[i]!, t.spec).endRoom : 0)));
   return [
     ...objects,
     ...drawn.trends.flatMap((t, i) => [
       ...(head ? [pen.text({ x: boxes[i]!.x, y: inner.y, w: each, h: 18 }, [measure.fit(t.title, each, { size: 13 }, 1)], { size: 13, color: "muted", wrap: false })] : []),
       ...drawPlot(t, boxes[i]!, region, { endRoom }),
+      ...(footH ? footer(region, { x: boxes[i]!.x, y, w: each, h: h - 10 }, feet[i]!) : []),
     ]),
   ];
 }

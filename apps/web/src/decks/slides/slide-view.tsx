@@ -5,7 +5,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import type { DeckLook, SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck";
-import { ARROW_TIP, type Cell, type ConnectorObj, type LineObj, type Obj, type Para, type ShapeObj, type TableObj, type TextBody } from "@ziffr/core/deck-drawing/objects";
+import { ARROW_TIP, ROUND, type Cell, type ConnectorObj, type LineObj, type Obj, type Para, type ShapeObj, type TableObj, type TextBody } from "@ziffr/core/deck-drawing/objects";
 import type { Role } from "@ziffr/core/deck-drawing/theme";
 
 import { slideFontStack } from "./fonts";
@@ -91,7 +91,7 @@ function Shape({ o, paint }: { o: ShapeObj; paint: Paint }) {
           <polygon points={corners(o)} fill={o.fill ? paint.colour(o.fill) : "none"} />
         </svg>
       ) : (
-        <div {...common} style={{ ...box(o.x, o.y, o.w, o.h), background: o.fill && paint.colour(o.fill), border: stroke, opacity: o.opacity, borderRadius: o.shape === "ellipse" ? "50%" : 0 }} />
+        <div {...common} style={{ ...box(o.x, o.y, o.w, o.h), background: o.fill && paint.colour(o.fill), border: stroke, opacity: o.opacity, borderRadius: o.shape === "ellipse" ? "50%" : o.shape === "roundRect" ? Math.min(ROUND, o.w / 2, o.h / 2) : 0 }} />
       )}
       {o.body && (
         <div data-kind="words" data-role={o.role} style={{ ...box(o.x, o.y, o.w, o.h), ...column(o.body), ...setting(o.body, paint) }}>

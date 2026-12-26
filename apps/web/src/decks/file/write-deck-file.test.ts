@@ -112,6 +112,9 @@ describe("a deck's PowerPoint file", () => {
     expect(words[0]).toContain("Customers");
     expect(words.join("")).toContain("Cost of sales");
     expect(words.join("")).toContain("<a:tbl>");
+    // A chart or table stands in a thin rounded frame, a number card stays a tinted box; a chart's footer says the change.
+    expect(words.join("")).toContain('<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj"');
+    expect(words.join("")).toContain("vs prev. ");
   });
 
   it("links only to this Ziffr's own pages", async () => {
