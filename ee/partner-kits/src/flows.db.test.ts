@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
 import type { Actor, KeyActor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import { flowHash } from "@ziffr/pack";
 import { setCloudFeatureOrganisation } from "@ziffr/core/feature-access";
 import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { downloadFlow, keyKitFlows, listAcceptedFlows, reportKitFlows, waitingOfferFlows } from "./flows";
@@ -72,6 +73,16 @@ describe("flows beside a kit", () => {
     await expect(listAcceptedFlows(w.actor(await w.person("member"), "member"))).rejects.toThrow();
     const other = await setUp();
     await expect(downloadFlow(other.owner, sent.id, "weekly.json")).rejects.toThrow();
+  });
+
+  it("keeps, shows and hands out only what would be installed", async () => {
+    const { owner, key } = await setUp();
+    const sent = await offerKitWithKey(key, offer("1.0.0", { "weekly.json": { ...flow(), settings: { executionOrder: "v1", callerPolicy: "any" }, tags: ["x"] } }));
+    await acceptKitOffer(owner, sent.id, yes);
+    const { text } = await downloadFlow(owner, sent.id, "weekly.json");
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(["connections", "name", "nodes", "settings"]);
+    expect(JSON.parse(text).settings).toEqual({ executionOrder: "v1" });
+    expect((await keyKitFlows(key, { pack: "acme/sales", version: "1.0.0" })).flows[0].hash).toBe(await flowHash(JSON.parse(text), "weekly.json"));
   });
 
   it("tells the sending key the state and hashes, and keeps what it reports", async () => {

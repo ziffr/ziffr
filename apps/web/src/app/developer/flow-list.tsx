@@ -14,7 +14,7 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
           <p className="break-words font-medium">{f.name} <span className="text-xs font-normal text-muted-foreground">{f.file}</span></p>
           <p className="break-words text-xs text-muted-foreground">Node types: {f.nodeTypes.join(", ")}</p>
           <p className="break-words text-xs text-muted-foreground">Calls: {f.hosts.length ? f.hosts.join(", ") : "no web address written in the flow"}{f.dynamicHosts ? ". Some addresses are filled in when it runs" : ""}</p>
-          {f.runsCode && <p className="text-xs">Runs code of its own, which may call other addresses.</p>}
+          {f.runsCode && <p className="text-xs">May run code (a code node, or a kind Ziffr does not know), so it may call other addresses.</p>}
           {extra?.(f)}
         </li>
       ))}

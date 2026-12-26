@@ -9,8 +9,22 @@ const NODE = ["id", "name", "webhookId", "disabled", "notesInFlow", "notes", "ty
 const SETTINGS = ["executionOrder", "timezone", "executionTimeout", "saveExecutionProgress", "saveManualExecutions", "saveDataErrorExecution", "saveDataSuccessExecution"] as const;
 /** Fields n8n fills in itself or that only place a node on the canvas, so a difference in them is no change. */
 const NOT_COMPARED = new Set(["id", "webhookId", "position"]);
-/** Nodes that run what is written in them, so where they connect cannot be read off their settings. */
-const RUNS_CODE = /\.(code|function|functionItem|executeCommand|ssh)$/;
+/** Node types of n8n's own that are known not to run code written into them. Every other type, a community node among them,
+ * is taken to run code: what is not listed is warned about. */
+const NO_CODE = new Set([
+  "aggregate", "airtable", "asana", "compareDatasets", "convertToFile", "cron", "crypto", "dateTime", "emailReadImap", "emailSend",
+  "errorTrigger", "extractFromFile", "filter", "formTrigger", "github", "gmail", "gmailTrigger", "googleAnalytics", "googleBigQuery",
+  "googleCalendar", "googleDrive", "googleSheets", "googleSheetsTrigger", "httpRequest", "hubspot", "if", "itemLists", "jira", "limit",
+  "manualTrigger", "merge", "microsoftExcel", "microsoftOutlook", "microsoftTeams", "mySql", "noOp", "notion", "pipedrive", "postgres",
+  "removeDuplicates", "respondToWebhook", "salesforce", "scheduleTrigger", "set", "shopify", "slack", "splitInBatches", "splitOut",
+  "stickyNote", "stopAndError", "stripe", "summarize", "switch", "telegram", "wait", "webhook", "xml", "zohoCrm",
+].map((t) => `n8n-nodes-base.${t}`));
+/** Settings whose content is run, whatever the node. */
+const CODE_FIELDS = new Set(["jsCode", "pythonCode", "functionCode", "command"]);
+/** Settings that hold an address to call. */
+const ADDRESS_FIELD = /(?:url|uri|endpoint|host|hostname|proxy|server|domain)s?$/i;
+/** Shown for an address that cannot be read, so that it is never shown as nothing. */
+const UNKNOWN = "unknown address";
 
 /** What is sent to n8n to create or change a workflow. */
 export type FlowPayload = { name: string; nodes: Record<string, unknown>[]; connections: Record<string, unknown>; settings: Record<string, unknown> };
@@ -34,7 +48,7 @@ export function flowPayload(flow: unknown, file: string): FlowPayload {
 }
 
 /** JSON with every object's fields in one order, so that the same content always gives the same text. */
-const canonical = (v: unknown): string =>
+export const canonical = (v: unknown): string =>
   Array.isArray(v) ? `[${v.map(canonical).join(",")}]`
   : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}`
   : JSON.stringify(v) ?? "null";
@@ -53,20 +67,34 @@ export function installedHash(workflow: unknown): Promise<string> {
   return sha256(canonical({ ...p, nodes: p.nodes.map((n) => Object.fromEntries(Object.entries(n).filter(([k]) => !NOT_COMPARED.has(k)))) }));
 }
 
+/** The host of one address, as a browser would read it; never nothing. */
+function hostOf(address: string): string {
+  try {
+    const written = address.replaceAll("\\", "/");
+    const url = new URL(/^(?:(?:https?|wss?|ftp):|[a-z][a-z0-9+.-]*:\/\/)/i.test(written) ? written : /^[/?#]/.test(written) ? "" : `http://${written}`);
+    return clean(url.host.toLowerCase(), 253) || UNKNOWN;
+  } catch {
+    return UNKNOWN;
+  }
+}
+
 /** The web hosts written into one value; `dynamic` when an address is only filled in while the flow runs. */
 function addresses(value: unknown, field: string, hosts: Set<string>, found: { dynamic: boolean }) {
   if (typeof value === "string") {
-    const isAddress = /(?:url|uri|endpoint|host)$/i.test(field);
-    for (const [, host] of value.matchAll(/(?:https?|wss?|ftp):\/\/([^/?#\s"'<>\\]*)/gi)) {
-      const name = host.slice(host.lastIndexOf("@") + 1).toLowerCase();
-      if (!name || /[{}$]/.test(name)) found.dynamic = true;
-      else hosts.add(clean(name, 253));
+    const isAddress = ADDRESS_FIELD.test(field);
+    if (!value.trim() || (!isAddress && !value.includes("://"))) return;
+    if (value.startsWith("=")) {
+      // Only a scheme and a whole host written out before anything that is filled in count; all else is decided at run time.
+      const literal = /^(?:https?|wss?|ftp):\/\/[^/?#\s"'<>\\{}]+(?=[/?#]|$)/i.exec(value.slice(1));
+      if (literal) hosts.add(hostOf(literal[0]));
+      else found.dynamic = true;
+    } else if (isAddress) hosts.add(hostOf(value.trim()));
+    else {
+      for (const [address] of value.matchAll(/(?:https?|wss?|ftp):\/\/[^/?#\s"'<>]*/gi)) hosts.add(hostOf(address));
     }
-    if (!isAddress || /(?:https?|wss?|ftp):\/\//i.test(value)) return;
-    if (value.startsWith("=")) found.dynamic = true;
-    else if (/^[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/|$)/i.test(value)) hosts.add(clean(value.split("/")[0].toLowerCase(), 253));
   } else if (Array.isArray(value)) value.forEach((v) => addresses(v, field, hosts, found));
-  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) addresses(v, k, hosts, found);
+  // A picked-or-typed value ({ mode, value }) is an address where the setting it belongs to is one.
+  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) addresses(v, k === "value" && ADDRESS_FIELD.test(field) ? field : k, hosts, found);
 }
 
 /** The web hosts one node's settings call, and whether one of them is only known while the flow runs. */
@@ -76,6 +104,8 @@ export function nodeHosts(node: unknown): { hosts: string[]; dynamic: boolean } 
   addresses(object(node).parameters, "", hosts, found);
   return { hosts: [...hosts].sort(), dynamic: found.dynamic };
 }
+
+const hasCodeField = (value: unknown): boolean => !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => CODE_FIELDS.has(k) || hasCodeField(v));
 
 /** What a person is shown before accepting a flow. */
 export function flowSummary(flow: unknown, file: string): FlowSummary {
@@ -87,6 +117,6 @@ export function flowSummary(flow: unknown, file: string): FlowSummary {
     nodeTypes,
     hosts: [...new Set(nodes.flatMap((n) => n.hosts))].sort(),
     dynamicHosts: nodes.some((n) => n.dynamic),
-    runsCode: nodeTypes.some((t) => RUNS_CODE.test(t)),
+    runsCode: p.nodes.some((n) => !NO_CODE.has(String(n.type)) || hasCodeField(n.parameters)),
   };
 }

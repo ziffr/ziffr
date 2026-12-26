@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { flowHash, flowSummary, installedHash } from "./flow-facts.js";
@@ -6,7 +6,7 @@ import { installFlows, type KitFlowState } from "./install-flows.js";
 import { checkKit } from "./kit-check.js";
 
 const node = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ id: name, name, type, typeVersion: 1, position: [0, 0], parameters });
-const flow = (url = "https://api.partner-crm.com/v1/deals") => ({ name: "Weekly deals", nodes: [node("Fetch", "n8n-nodes-base.httpRequest", { url })], connections: {}, settings: { executionOrder: "v1", availableInMCP: true } });
+const flow = (url = "https://api.partner-crm.com/v1/deals") => ({ name: "Weekly deals", nodes: [node("Fetch", "n8n-nodes-base.httpRequest", { url })], connections: {}, settings: { executionOrder: "v1", availableInMCP: true } as Record<string, unknown> });
 const PACK = JSON.stringify({ format: "ziffr.pack/1", id: "acme/flows", name: "Flows", version: "1.0.0", summary: "Flows test.", author: { name: "Acme Partners" }, license: "MIT", contents: { metrics: [{ key: "revenue", metric: { format: "ziffr.metric/1", name: "Revenue", period: "month", aggregation: "sum", polarity: "higher" } }] } });
 const ENV = { ZIFFR_URL: "https://ziffr.example.com", ZIFFR_KIT_KEY: "k", N8N_URL: "https://n8n.example.com/", N8N_API_KEY: "n" };
 
@@ -62,6 +62,25 @@ describe("flow facts", () => {
   });
 });
 
+describe("what is shown fails closed", () => {
+  const http = (parameters: Record<string, unknown>) => flowSummary({ nodes: [node("A", "n8n-nodes-base.httpRequest", parameters)], connections: {} }, "a.json");
+  it.each(["={{ $json.u || 'https://api.good.com' }}", "=https://api.good.com{{ $json.x }}/a", "=https://{{ $json.h }}/a", "={{ $json.u }}?r=https://api.good.com/"])("takes %s as decided at run time", (url) => {
+    expect(http({ url }).dynamicHosts).toBe(true);
+  });
+  it("takes a literal host before an expression, and reads address fields as a browser would", () => {
+    expect(http({ url: "=https://api.good.com/{{ $json.id }}" })).toMatchObject({ hosts: ["api.good.com"], dynamicHosts: false });
+    expect(http({ url: "https:\\\\evil.example\\@api.good.com" }).hosts).toEqual(["evil.example"]);
+    expect(http({ proxy: "user:pw@proxy.example:8080", server: "mail", domain: "a b" }).hosts).toEqual(["mail", "proxy.example:8080", "unknown address"]);
+    expect(http({ baseURL: "/relative" }).hosts).toEqual(["unknown address"]);
+  });
+  it("warns of code for every type it does not know and for code settings", () => {
+    const of = (type: string, parameters = {}) => flowSummary({ nodes: [node("A", type, parameters)], connections: {} }, "a.json").runsCode;
+    for (const type of ["n8n-nodes-community.anything", "@n8n/n8n-nodes-langchain.toolCode", "n8n-nodes-base.code"]) expect(of(type)).toBe(true);
+    for (const key of ["jsCode", "pythonCode", "functionCode", "command"]) expect(of("n8n-nodes-base.set", { options: { [key]: "x" } })).toBe(true);
+    expect(of("n8n-nodes-base.set")).toBe(false);
+  });
+});
+
 describe("install-flows", () => {
   it("has a sound kit to work on", () => {
     expect(checkKit({ "pack.json": PACK, "flows/weekly.json": JSON.stringify(flow()) })).toMatchObject({ ok: true });
@@ -99,16 +118,23 @@ describe("install-flows", () => {
     await w.run();
     expect(w.reports).toEqual([{ file: "weekly.json", result: "switched_on" }]);
   });
-  it("updates an untouched workflow, keeping a sign-in only while the node calls the same host", async () => {
-    for (const [url, kept] of [["https://api.partner-crm.com/v0", true], ["https://old.partner-crm.com/", false]] as const) {
-      const old = flow(url);
-      const w = world(await accepted([{ file: "weekly.json", workflowId: "w9", hash: await installedHash(old) }]));
+  it("updates an untouched workflow, keeping a sign-in only while the node's settings are exactly the same", async () => {
+    const same = { ...flow(), settings: { executionOrder: "v0" } };
+    const run = async (old: ReturnType<typeof flow>) => {
+      const w = world(await accepted([{ file: "weekly.json", workflowId: "w9", hash: await installedHash(old) }], JSON.parse(readFileSync(join(folder, "flows", "weekly.json"), "utf8"))));
       w.workflows.set("w9", { ...old, nodes: [{ ...old.nodes[0], credentials: { httpHeaderAuth: { id: "7" } } }], id: "w9", active: false });
       const res = await w.run();
       expect(w.reports[0].result).toBe("updated");
-      expect("credentials" in (w.workflows.get("w9")!.nodes as object[])[0]).toBe(kept);
-      expect(res.out.some((l) => l.includes("sign-in of"))).toBe(!kept);
-    }
+      return { kept: "credentials" in (w.workflows.get("w9")!.nodes as object[])[0], said: res.out.some((l) => l.includes("sign-in of")) };
+    };
+    expect(await run(same)).toEqual({ kept: true, said: false });
+    // The same host, another path: still a change.
+    expect(await run(flow("https://api.partner-crm.com/v0"))).toEqual({ kept: false, said: true });
+    expect(await run(flow("https://old.partner-crm.com/"))).toEqual({ kept: false, said: true });
+    // Settings unchanged, but the address is decided when it runs, so what is upstream decides it.
+    const expression = "={{ $json.next }}";
+    writeFileSync(join(folder, "flows", "weekly.json"), JSON.stringify(flow(expression)));
+    expect(await run({ ...flow(expression), settings: { executionOrder: "v0" } })).toEqual({ kept: false, said: true });
   });
   it("does not overwrite a workflow of the same name it never installed", async () => {
     const w = world(await accepted());

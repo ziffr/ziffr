@@ -3,7 +3,7 @@
 // Security: the n8n key stays in this job (a GitHub Environment secret) and is never sent to Ziffr. Only flows whose hash
 // was accepted in Ziffr are installed. A workflow somebody changed or switched on is left alone. No key and no answer's
 // text is ever printed, and redirects are refused so that a key cannot be sent elsewhere.
-import { flowHash, flowPayload, installedHash, nodeHosts, type FlowPayload } from "./flow-facts.js";
+import { canonical, flowHash, flowPayload, installedHash, nodeHosts, type FlowPayload } from "./flow-facts.js";
 import { checkKit } from "./kit-check.js";
 import { readKitFolder } from "./kit-folder.js";
 import { printedFile, printedMessage } from "./kit-secrets.js";
@@ -54,14 +54,15 @@ async function call<T>(fetcher: Fetch, service: string, url: string, headers: Re
   }
 }
 
-/** The new content with the sign-ins the person added kept, only on a node that stays what it was and calls the same hosts. */
+/** The new content with the sign-ins the person added kept, only on a node whose type and settings are exactly what they were
+ * and whose address is not decided at run time: anything else could send a sign-in somewhere new. */
 function keepSignIns(next: FlowPayload, had: Workflow): { body: FlowPayload; signInAgain: string[] } {
   const signInAgain: string[] = [];
   const nodes = next.nodes.map((node) => {
-    const before = had.nodes.find((n) => n.name === node.name && n.type === node.type);
+    const before = had.nodes.find((n) => n.name === node.name);
     if (!before?.credentials) return node;
-    const [a, b] = [nodeHosts(before), nodeHosts(node)];
-    if (a.dynamic || b.dynamic || a.hosts.join() !== b.hosts.join()) {
+    const same = before.type === node.type && before.typeVersion === node.typeVersion && canonical(before.parameters ?? {}) === canonical(node.parameters ?? {});
+    if (!same || nodeHosts(node).dynamic) {
       signInAgain.push(String(node.name));
       return node;
     }
@@ -159,7 +160,7 @@ export async function installFlows(args: string[], env: Record<string, string | 
         }
       }
       out.push(`${printedFile(file)}: ${WORDS[result]}`);
-      for (const node of signInAgain) out.push(`${printedFile(file)}: add the sign-in of “${printedMessage(node)}” again: what it calls has changed.`);
+      for (const node of signInAgain) out.push(`${printedFile(file)}: add the sign-in of “${printedMessage(node)}” again: the node has changed, or its address is decided when it runs.`);
       // A skipped flow keeps the hash of what was installed, so that it stays recognised as changed.
       const skipped = result === "changed" || result === "switched_on";
       await call(fetcher, "Ziffr", url, asZiffr, "POST", { pack, version, installed: [{ file, result, ...(skipped ? {} : { workflowId, hash: kept }) }] });

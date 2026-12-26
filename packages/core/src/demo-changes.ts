@@ -455,6 +455,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setAttainmentMethod",
     "settings-actions:setWorkspaceStage",
     "developer/actions:previewOffer",
+    "developer/actions:downloadKitFlow",
     "developer/actions:acceptOffer",
     "developer/actions:declineOffer",
     "developer/actions:addPartner",

@@ -1,12 +1,12 @@
 // The flows sent beside a Partner Kit (spec 0005; GLOSSARY: Partner Kit, Kit Offer): checked and bounded before they are kept
 // with an offer or a library version. Security: untrusted input. The names are held to the kit check's pattern, the sizes to
 // its limits, and every flow passes the same check as in the kit's folder: no credential, secret or private address.
-import { checkKit, flowHash, flowSummary, KIT_LIMITS, type FlowSummary } from "@ziffr/pack";
+import { checkKit, flowHash, flowPayload, flowSummary, KIT_LIMITS, type FlowSummary } from "@ziffr/pack";
 
 /** The most bytes all flows of one kit may have together. */
 export const MAX_FLOW_BYTES = 2 * 1024 * 1024;
 
-/** One flow as kept: its file name under flows/, its text, and the hash of what would be installed. */
+/** One flow as kept: its file name under flows/, the text of exactly what is shown, hashed, installed and downloaded, and its hash. */
 export type StoredFlow = { file: string; text: string; hash: string };
 /** One flow as shown: what it is and does, never its text. */
 export type ShownFlow = FlowSummary & { file: string };
@@ -36,7 +36,11 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
     const p = checked.problems[0];
     throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
   }
-  return Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, text]) => ({ file, text, hash: await flowHash(JSON.parse(text), file) })));
+  return Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
+    // Kept as what would be installed, never as sent: fields that are left out of an install are left out of the download too.
+    const kept = flowPayload(JSON.parse(sent), file);
+    return { file, text: JSON.stringify(kept, null, 2), hash: await flowHash(kept, file) };
+  }));
 }
 
 /** The texts by file name, to send a kept version's flows on. */
