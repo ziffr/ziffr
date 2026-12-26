@@ -468,6 +468,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `revokeKeysForGuestChange` (access-keys.ts): Access Keys: part of changing a Workspace Role from or to Guest
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
+- `removeDemoData` (kit-demo-data.ts): the Owner removes what a kit's demo file filled in; filling takes a file chosen on the screen, so removing stays there too
 - `deleteWorkspaceNow` (workspace-deletion-request.ts): deleting the Workspace at once is an Owner's own act at the screen, with the name typed and a warning confirmed; a key must not delete a Workspace (spec 0084)
 - `cancelWorkspaceDeletion` (workspace-deletion-request.ts): cancelling a waiting deletion is an Owner's or Admin's own act at the screen (spec 0084)
 - `requestWorkspaceDeletionAsAdmin` (workspace-deletion-request.ts): an Installation Admin's request, with the name typed; Installation administration, never a key (spec 0084)
