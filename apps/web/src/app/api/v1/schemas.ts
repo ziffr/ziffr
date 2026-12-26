@@ -1497,6 +1497,7 @@ export const ApiSnapshotSummary = z.object({
   takenAt: z.string().describe("When it was taken, ISO 8601."),
   automatic: z.boolean().describe("Taken by Ziffr's daily run instead of by a person or program."),
   shown: z.boolean().describe("False while it is a draft only the dashboard's owner and Editors see."),
+  interim: z.boolean().describe("True for an interim Snapshot, taken before the period was closed; false for the one Closing Snapshot of the period, closed on the day of `takenAt`."),
   url: z.string().describe("Where to open it in Ziffr."),
 });
 
@@ -1519,6 +1520,10 @@ export const ApiSnapshot = ApiSnapshotSummary.extend({
     values: z.array(z.object({ period: z.string(), value: z.number() })).describe("The values it kept, at most the latest 240."),
   })).describe("Only Metrics the key's creator sees now."),
   corrections: z.array(z.object({ metric: z.string(), period: z.string(), was: z.number(), now: z.number().nullable() })).describe("Kept values that differ from the ones recorded now; `now` is null when the value was removed."),
+  missing: z.array(z.object({
+    metric: z.string(), periods: z.array(z.string()).describe("First days of the periods without a value."),
+    arrivedSince: z.array(z.object({ period: z.string(), value: z.number() })).describe("Values recorded since. The Snapshot itself is unchanged."),
+  })).describe("Values that were missing when it was taken, only of Metrics the key's creator sees now."),
 });
 
 /** POST /dashboards/{id}/snapshots takes this. */

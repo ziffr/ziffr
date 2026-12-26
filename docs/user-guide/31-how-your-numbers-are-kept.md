@@ -85,13 +85,34 @@ Keep in mind:
 | --- | --- | --- | --- |
 | **Value** | A Metric's number for one period. | A second value follows the Metric's **How a period's value is made** (its **In-period Aggregation**): it replaces the first, adds up with it, counts with it towards an average, lowest or highest, is kept beside it, or is refused. A number that is replaced, added to or corrected stays as a **Superseded Value**. Where every value is kept, each stays in the record, but charts and comparisons use only the newest. | Submitters send values, as does whoever stands in or fills in for them. |
 | **Lock** | Stops one Metric's period from taking values. | Nothing. A late value waits as a proposed Correction. | The Metric Owner locks and unlocks. A Workflow can lock too. |
-| **Snapshot** | Keeps what a dashboard showed for a week, month, quarter, half-year or year that is over. | Nothing. One per dashboard and period. A later correction does not change it; it lists the difference. | The dashboard's owner or an Editor, who must see all its Metrics. Never a Guest. |
+| **Snapshot** | Keeps what a dashboard showed for a week, month, quarter, half-year or year that is over. | Nothing, except that a new interim one replaces the interim one before it. One Closing Snapshot per dashboard and period. A later correction does not change it; it lists the difference. | The dashboard's owner or an Editor, who must see all its Metrics. Never a Guest. |
 | **Version** | The history of how something was set up, such as a Metric's description or a dashboard and its widgets. | Nothing: restoring one adds a new Version. It never changes a stored value. | Whoever may change the thing. For a Metric, only the Metric Owner. |
 
 Two exceptions to the In-period Aggregation:
 
 - Your own value replaces one that someone else [filled in](11-adding-values.md#filling-in-a-value-for-someone) for you, under any rule.
 - A form link answering an earlier period only fills a period that is still empty.
+
+## How a period is closed
+
+A **Lock** and a **Snapshot** do different jobs. A Lock stops one Metric's period from taking values. A Snapshot keeps the picture a whole dashboard gave, so a report people have read never changes under them.
+
+After a period ends, values are often still on their way. A Snapshot you take now is an **interim** one: good for a first look in a meeting, and replaced when you take it again. Once everything on the dashboard is locked, or its closing day has passed, the period is closed and gets its one **Closing Snapshot**. If something had not come in by then, the Snapshot lists it under **What was missing**.
+
+| Part | What it does | When |
+| --- | --- | --- |
+| **Lock** | Stops a Metric's period from taking values. | A Workflow's Publish step, or the Metric Owner by hand. |
+| **Interim Snapshot** | Keeps how things stand today. Never sent by a Workflow. | By hand, before the period is closed. |
+| **Closing day** | Closes the period for the dashboard even if something is missing. | 5 days after the period ends, unless the dashboard's owner sets another number. |
+| **Closing Snapshot** | Keeps the period for good. One per period. | Once all is locked or the closing day has passed. |
+| **Automatic Snapshots** | Ziffr takes the Closing Snapshot for you. | When the owner turned on **Take one by itself…**. |
+| **Taking by hand** | For a first look before the period is closed, for a period from before automatic Snapshots were on, or to finish early with **Close period now…**. | Any time after the period ends. |
+| **Send Snapshot step** | Takes the Closing Snapshot, shows it and sends people a link. | When everything is in, on a set day, or on a set working day with gaps. |
+| **What was missing** | Lists missing values, open tasks and open Questions as they were on that day. | Fixed when the Snapshot is taken. Later values are noted below it. |
+
+**Example.** October ends. On 2 November you take an interim Snapshot for the management meeting; Costs is not in yet. On working day 5 Costs is still missing, so the Workflow closes October, sends the link and the Snapshot says "Costs" was missing. On 10 November the value arrives. The dashboard shows it; the Closing Snapshot adds "Arrived since" and keeps its numbers.
+
+See [Snapshots](18-findings-and-sharing.md#snapshots) for the buttons and [Send a Snapshot](13-workflows.md#send-a-snapshot) for the step.
 
 ## What counts, and what is kept
 

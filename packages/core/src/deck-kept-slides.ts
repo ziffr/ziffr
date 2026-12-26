@@ -7,6 +7,7 @@ import type { SlideDescription, SlideOptions } from "@ziffr/pack/deck-descriptio
 import { DECK_DESCRIPTION_LIMITS, isTypedLine } from "@ziffr/pack/deck-description";
 import type { Actor } from "./actor";
 import { widgetSlide } from "./deck-edits";
+import type { MissingShown } from "./missing-rules";
 import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
 import { shownForReader, type ShownSnapshot } from "./snapshots";
 import type { CanvasData, Widget } from "./types";
@@ -56,4 +57,4 @@ export async function readKeptSlides(actor: Actor, slides: readonly SlideDescrip
 }
 
 /** What a drawing needs of one Snapshot Part: its form, the kept numbers of its Metrics only, and what they are as of. */
-export type KeptDrawn = KeptForm & { data: CanvasData; name: string; label: string; takenAt: string };
+export type KeptDrawn = KeptForm & { data: CanvasData; name: string; label: string; takenAt: string; interim: boolean; /** What it was taken without, for this reader; null when nothing. */ missing: MissingShown | null };

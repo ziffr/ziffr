@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { snapshotTitle } from "@ziffr/core/snapshot-periods";
 import { cookies } from "next/headers";
 import { openViewLink } from "@/lib/view-links";
 import { isNotAnOpen } from "@/lib/count-view";
@@ -48,7 +49,7 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
   const look = view.workspaceId ? publicLook(view.workspaceId, themeLook(themeFor(view.data.themes, view.themeId), view.workspaceName ?? "")) : themeLook(undefined, view.workspaceName ?? "");
   // A dashboard draws no logo of its own; only a deck's slides do. Its Themes go without the inline picture.
   if (view.type === "dashboard") view.data = { ...view.data, themes: view.data.themes.map((t) => ({ ...t, slides: { ...t.slides, logo: null } })) };
-  const note = view.snapshot ? `Snapshot of ${view.snapshot.label}, taken ${formatDate(view.snapshot.takenAt)}` : view.asOf ? `Numbers as of ${formatDate(view.asOf)}` : "";
+  const note = view.snapshot ? `Snapshot of ${snapshotTitle({ ...view.snapshot, interim: view.snapshot.interim ?? false }, formatDate)}` : view.asOf ? `Numbers as of ${formatDate(view.asOf)}` : "";
   // A dashboard with an introduction was written to be read, and so is a Snapshot: they open in the Read view, top to
   // bottom, with only the cards and their numbers (spec 0013). Frozen links from when stories were their own thing keep theirs.
   const intro = view.intro || view.story?.intro || "";
@@ -68,7 +69,7 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
   }
   return (
     <PresentDashboard
-      dashboard={{ id: view.id, name: view.name, owner_id: "", theme_id: view.themeId, role: "viewer", intro: "" }}
+      dashboard={{ id: view.id, name: view.name, theme_id: view.themeId }}
       data={view.data}
       widgets={view.widgets ?? []}
       start={0}

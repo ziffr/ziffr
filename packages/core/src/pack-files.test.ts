@@ -354,14 +354,14 @@ describe("files as what a Workspace keeps", () => {
     expect(config.steps).toEqual([
       { type: "checklist", id: "", kind: "info", text: "Invoice cut-off is Friday.", day: 1, people: [], groups: [] },
       { type: "checklist", id: "", kind: "tick", text: "Reconcile the bank account.", assignee: null, dueWorkingDays: 3 },
-      { type: "send_snapshot", id: "", dashboardId: 0, people: [], groups: [] },
+      { type: "send_snapshot", id: "", dashboardId: 0, sendAnyway: 5, people: [], groups: [] },
       { type: "publish", lock: true },
     ]);
     // And back: a Workflow with people, a Group, a Stand-in and a dashboard keeps only its words, kinds and days.
     const full = { ...config, steps: [
       { type: "checklist" as const, id: "item-one-aaaa", kind: "info" as const, text: "Invoice cut-off is Friday.", day: 1, people: ["p1"], groups: [4], readGroup: 4 },
       { type: "checklist" as const, id: "item-two-aaaa", kind: "tick" as const, text: "Reconcile the bank account.", assignee: "p2", standIn: "p3", dueWorkingDays: 3 },
-      { type: "send_snapshot" as const, id: "snap-one-aaaa", dashboardId: 9, people: ["p1"], groups: [4] },
+      { type: "send_snapshot" as const, id: "snap-one-aaaa", dashboardId: 9, sendAnyway: 2, anywaySince: "2026-01-01", when: { weekday: 1, time: "09:00" }, opens: "slides" as const, people: ["p1"], groups: [4] },
       { type: "publish" as const, lock: true },
     ] };
     expect(toWorkflowTemplate(full)).toEqual(body);

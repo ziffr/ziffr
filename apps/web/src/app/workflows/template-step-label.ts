@@ -9,6 +9,6 @@ export function templateStepLabel(s: WorkflowTemplateStep): string {
   const days = (n: number) => `${n} working day${n === 1 ? "" : "s"}`;
   if (s.type === "approve") return `Approval by ${s.approvers === 1 ? "one person" : `${s.approvers} people`} you pick${s.values === "every" ? ", for every value" : ", for Unusual Values"}`;
   if (s.type === "checklist") return s.kind === "tick" ? `${days(s.dueWorkingDays)} after the period: the person you pick ticks off ${words(s.text)}` : `${days(s.day)} after the period: tell the people you pick ${words(s.text)}`;
-  if (s.type === "send_snapshot") return "When the period is finished, send its Snapshot of a dashboard you pick to the people you pick";
+  if (s.type === "send_snapshot") return "When everything is in, send the period's Closing Snapshot of a dashboard you pick to the people you pick";
   return stepLabel(s, []);
 }

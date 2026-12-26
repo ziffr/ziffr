@@ -94,7 +94,9 @@ export function stepLabel(s: WorkflowStep, people: Profile[], groups: { id: numb
     case "send_snapshot": {
       // The dashboard is named only when the viewer may open it (the page is given those); otherwise it is "a dashboard".
       const who = [...s.people.map(name), ...s.groups.map((g) => groups.find((x) => x.id === g)?.name ?? "a Group")];
-      return `When the period is finished, send its Snapshot of ${dashboards.find((d) => d.id === s.dashboardId)?.name ?? "a dashboard"} to ${who.length ? who.join(", ") : "nobody yet"}`;
+      const day = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(s.when?.weekday ?? 0) - 1];
+      const missing = s.sendAnyway ? `; with something missing, on working day ${s.sendAnyway} after the period` : "";
+      return `${day ? `On ${day} at ${s.when!.time}, once everything is in,` : "When everything is in,"} send the period's Closing Snapshot of ${dashboards.find((d) => d.id === s.dashboardId)?.name ?? "a dashboard"} to ${who.length ? who.join(", ") : "nobody yet"}${missing}`;
     }
   }
 }

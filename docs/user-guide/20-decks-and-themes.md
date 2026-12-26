@@ -72,7 +72,7 @@ Its slides go to the end and nothing already there changes. Adding the same Snap
 |---|---|
 | Who can | People who can create things (not Guests) and who can open the Snapshot. |
 | Size | A deck holds at most 40 slides and takes parts from at most 20 Snapshots. |
-| On a slide | The part's title as headline, and "Numbers as of …" with the dashboard and period. |
+| On a slide | The part's title as headline, and "Numbers as of …" with the dashboard and period, "interim" or the day it was closed, and "Missing then" with the Metrics on the slide that were not in ([What was missing](18-findings-and-sharing.md#interim-and-closing-snapshots)). |
 | Left out | The opening part and introduction, sentences on Widgets, notes, parts without a Metric, parts with more than 12 Metrics. |
 | Later changes | A corrected value or changed target changes nothing on the slide, and the slide does not say "Corrected since". |
 | Who sees it | Only someone who may open that dashboard, when the Snapshot is shown, and who may see every Metric the part draws. Otherwise the slide is left out and the deck says how many. |

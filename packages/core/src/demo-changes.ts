@@ -578,6 +578,10 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     // The demo sends no Tips and asks nobody (spec 0091).
     "tip-actions:chooseTips",
     "snapshot-actions:setAutoSnapshots",
+    // The demo sends no Snapshot and closes no period, so nothing waits there.
+    "snapshot-actions:closePeriodNow",
+    "workflow-actions:sendSnapshotNow",
+    "workflow-actions:remindMissing",
     "tell-actions:setTellStopped",
     "workflow-actions:runTodayNow",
     // The Setup Guide is for a Workspace of one's own: the demo never shows it, and a person's way of being asked is set on the Delivery settings (`setPreference`).

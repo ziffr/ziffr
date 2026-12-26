@@ -626,7 +626,15 @@ export type WorkflowStep =
   // Takes and sends the period's Snapshot of a dashboard once the period is finished (GLOSSARY: Send Snapshot; ticket #793).
   // `dashboardId` 0 is a dashboard not picked yet (a template's); `addedOn` (yyyy-mm-dd) is the day it was first saved: a
   // period that finished before it is not sent.
-  | { type: "send_snapshot"; id: string; dashboardId: number; people: string[]; groups: number[]; addedOn?: string };
+  | { type: "send_snapshot"; id: string; dashboardId: number; people: string[]; groups: number[]; addedOn?: string;
+      /** A set weekday (1 Monday to 7) and hour ("HH:00") it goes out at; absent: as soon as everything is in. */
+      when?: { weekday: number; time: string };
+      /** The working day after the period ends it is sent on though something is missing; absent: it keeps waiting. */
+      sendAnyway?: number;
+      /** The day `sendAnyway` was turned on (set by the server): a period whose day was before that keeps waiting. */
+      anywaySince?: string;
+      /** The link opens the Snapshot as slides; absent: the Snapshot. */
+      opens?: "slides" };
 /** A Checklist Item as stored: for information, or to tick off. */
 /** `addedOn` (yyyy-mm-dd) is the day the item was first saved: an item sends no period whose day came before it. */
 export type ChecklistItem = { type: "checklist"; id: string; text: string; readGroup?: number; addedOn?: string } & (

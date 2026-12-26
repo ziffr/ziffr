@@ -13,6 +13,8 @@ export type ConfirmOptions = {
   description?: ReactNode;
   /** The button that goes ahead, e.g. "Delete workflow". */
   confirmLabel: string;
+  /** The button that stops; "Cancel" unless said otherwise. */
+  cancelLabel?: string;
   /** Red button for acts that remove or end something; true unless said otherwise. */
   destructive?: boolean;
 };
@@ -39,7 +41,7 @@ export function useConfirm() {
 }
 
 /** The dialog itself; most callers use `useConfirm` instead. */
-function ConfirmDialog({ title, description, confirmLabel, destructive = true, onAnswer }: ConfirmOptions & { onAnswer: (ok: boolean) => void }) {
+function ConfirmDialog({ title, description, confirmLabel, cancelLabel = "Cancel", destructive = true, onAnswer }: ConfirmOptions & { onAnswer: (ok: boolean) => void }) {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onAnswer(false); }}>
       <DialogContent role="alertdialog" showCloseButton={false}>
@@ -49,7 +51,7 @@ function ConfirmDialog({ title, description, confirmLabel, destructive = true, o
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <DialogFooter>
-          <Button type="button" variant="outline" autoFocus onClick={() => onAnswer(false)}>Cancel</Button>
+          <Button type="button" variant="outline" autoFocus onClick={() => onAnswer(false)}>{cancelLabel}</Button>
           <Button
             type="button"
             className={destructive ? "bg-destructive text-background shadow-none [text-shadow:none] hover:bg-destructive/90" : undefined}

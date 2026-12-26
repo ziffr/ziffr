@@ -141,11 +141,28 @@ The Snapshot opens as a draft. Only you and the dashboard's Editors see it until
 | Rule | Detail |
 | --- | --- |
 | Which periods | Only finished ones, by today in the Workspace's time zone. A period with no values is marked **(no values)** (values from earlier periods count, and the Snapshot keeps them); one already taken is marked **(taken)**. The latest free period with values is preselected. |
-| One per period | Nothing is overwritten. Delete the old one to take it again. **Open the Snapshot of …** opens the latest. |
+| One per period | One Closing Snapshot, which is never overwritten: delete it to take it again. Before the period is closed you can take an [interim one](#interim-and-closing-snapshots). **Open the Closing Snapshot of …** opens the latest one. |
 | Nothing to take | **Take Snapshot** is off. The window says when the first can be taken, or that all are taken, and suggests another period. A dashboard without Metrics can be taken for any finished period. |
 | Contents | The layout and every Metric period complete by the period's last day. |
 | Fiscal year | Quarters, half-years and years follow it, such as "Q1 FY 2026/27". |
 | Limits | 500 per dashboard unless your Installation sets another limit, at most ten years back. |
+
+### Interim and Closing Snapshots
+
+A period is closed for a dashboard once every Metric on it is locked for the period, or once its closing day has passed: 5 days after the period ends, or the number of days the owner set under **Take one by itself…**.
+
+| | **Interim Snapshot** | **Closing Snapshot** |
+| --- | --- | --- |
+| When | You take it by hand before the period is closed. | Ziffr takes it, you take one after the period is closed, or you press **Close period now…**. |
+| Label | "Interim, as of 2 Nov 2026" | "October 2026, closed 6 Nov 2026" |
+| How many | One. Taking it again replaces it, if you may. | Exactly one per period. |
+| Sent by a Workflow | Never | Yes, with a [Send Snapshot step](13-workflows.md#send-a-snapshot) |
+
+An interim one never stands in the way of the Closing one. When the Closing one appears, an interim one that was shown to others stays listed below it; otherwise it goes. If Ziffr or a Workflow takes the Closing one by itself, a draft that someone wrote words in stays too. An Editor can replace only an interim draft they took themselves and nobody wrote in; the owner can replace any. Snapshots from before this distinction count as Closing.
+
+**What was missing.** A Closing Snapshot taken with gaps says so in a box, and on its last slide: values that were not in and who was asked, checklist tasks not done, and open Questions. The list is fixed on the day it was taken. Values that come in later appear below it as "Arrived since", and the Snapshot stays unchanged. You see only the entries about things you may see; Guests and people with a View Link see less or nothing.
+
+**View as slides** shows the Snapshot's kept numbers full screen, one part per slide.
 
 ### Reading and writing a Snapshot
 
@@ -164,6 +181,7 @@ Now everyone who may open the dashboard can open it, and sees only the Metrics t
 | --- | --- | --- |
 | **Write** / **Done** | Owner and Editors | Edit the words. |
 | **Show to everyone with access** | Owner and Editors | Ends the draft. |
+| **View as slides** | Everyone who can open it | Shows the kept numbers as slides. |
 | **Make a deck…** | Owner and Editors | A [deck](20-decks-and-themes.md) from the Snapshot. |
 | **Add to a deck…**, **View link** | Appear once shown | Use it in a deck or make a [View Link](#view-links). |
 | **Versions** | Everyone who can open it | [Changes to its words](#versions). |
