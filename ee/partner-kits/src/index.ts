@@ -8,3 +8,4 @@ export { addKitConnection, dropKitCode, endKitConnection, kitCode, listKitConnec
 export { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer, type KitClient, type KitOfferFacts, type KitOfferPreview, type KitOfferState } from "./offers";
 export { listKeyKitOffers, offerKitWithKey } from "./key-offers";
 export { addKitVersion, applyKit, hasPartnerFeatures, keptLibrary, listKitLibrary, removeKitVersion, type LibraryKit, type LibraryVersion } from "./library";
+export { listKitVersions, type ChangedItem, type ClientVersion, type KitInUse } from "./versions";

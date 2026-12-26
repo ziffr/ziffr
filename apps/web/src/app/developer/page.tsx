@@ -25,6 +25,7 @@ export default async function DeveloperPage() {
       {library && (
         <PageCard title="Partner Library" action={<Link href="/developer/library" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Open the library</Link>}>
           <p className="text-sm text-muted-foreground">{partner ? "Keep your own Starter Kits and offer them to your clients." : "The partner features are off. Take down what is still out."}</p>
+          {partner && <Link href="/developer/versions" className={buttonVariants({ variant: "outline", className: "mt-3 max-sm:h-11" })}>Who has which version</Link>}
         </PageCard>
       )}
       <PageCard title="Offered to you">
