@@ -741,7 +741,7 @@ export type Note = { text: string; highlighted: boolean };
 
 /** One widget: its view, the slugs of the Metrics it draws and where it sits; a Finding has its words too, a Note Widget
  * its note. */
-export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; display?: DisplayPeriod };
+export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; display?: DisplayPeriod; numberLook?: "calm" };
 
 /** A dashboard with its introduction and its widgets in reading order. */
 export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
@@ -782,6 +782,8 @@ export type View = "number" | "big-number" | "line" | "bars" | "gauge" | "table"
 /** The few widget settings a key may set. */
 export type WidgetSettings = {
   window?: number; showTarget?: boolean; showForecast?: boolean; rows?: number;
+  /** The Number widget's look: "calm" is the value and one line without trend or period; "trend" is the default. */
+  numberLook?: "trend" | "calm";
   /** Show by: a period longer than the Metric's own, its values combined by its Aggregation; null for its own. */
   display?: DisplayPeriod | null;
 };

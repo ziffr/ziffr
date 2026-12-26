@@ -421,7 +421,7 @@ A word in braces in a text that is filled in from the data, such as the metric's
 _Avoid_: Token, variable, merge field
 
 **Widget**:
-One metric drawn with a view and its settings, such as time window, target band or visible history. A saved widget can be reused; placing it on a dashboard places an independent copy.
+One metric drawn with a view and its settings, such as time window, target band, visible history or, for a number with sparkline, the Calm look (the value and one line). A saved widget can be reused; placing it on a dashboard places an independent copy.
 _Avoid_: Tile, card, panel, chart
 
 **Maximise**:

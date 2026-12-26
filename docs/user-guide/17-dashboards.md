@@ -317,6 +317,7 @@ In edit mode, open a Widget's **⋯** menu and choose **Change view**. A tick ma
 
 - For **Line chart** and **Bars per period**: **Show target band** (on by default) draws the **Target Range**; **Show notes** marks [Value Notes](10-metrics.md#value-notes): **On hover** (default), **On the chart** or **Off**. View Links, Snapshots and decks carry no marks.
 - For **Line chart** only: **Show forecast** adds the projection with its uncertainty band.
+- For **Number + sparkline** only, the **Look**: **With trend** (default: value, period, status and a small trend line) or **Calm**, the value and one line. With a Target that line names it, such as "✓ Target 95 %", in the on-target or off-target colour with a tick or a cross. Without one it shows the change since the period before, such as "▲ 60", coloured where the Metric says whether higher or lower is better; with no earlier value there is no line. Notes such as "not approved yet" or "2 of 3 months" stay, and the Comparison strip is not shown.
 - Periods shown are fixed by the template: last 12 for Number + sparkline, Line chart and Bars per period, last 6 for History table.
 
 ### The built-in Views and Analyses

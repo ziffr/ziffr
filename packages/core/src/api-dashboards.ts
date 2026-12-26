@@ -34,7 +34,7 @@ export class Unusable extends Error {
 export const KEY_VIEWS = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => !["layout", "note", "slide"].includes(TEMPLATES[id].kind) && id !== "story" && id !== "design" && id !== "analysis"); // a pinned analysis is made from a result in the app, never by a key (a key reads no Offered Metric)
 
 /** The few settings a key may set; anything else a widget can hold stays with the editor. */
-export type KeySettings = { window?: number; showTarget?: boolean; showForecast?: boolean; rows?: number; display?: DisplayPeriod | null };
+export type KeySettings = { window?: number; showTarget?: boolean; showForecast?: boolean; numberLook?: "trend" | "calm"; rows?: number; display?: DisplayPeriod | null };
 
 /** A Finding's words, as plain text; Placeholders such as {metric} or {change yoy} are filled in when it is drawn. An
  * empty text falls back to words drawn from the data. */
@@ -47,7 +47,7 @@ export type ApiDashboardSummary = { id: number; name: string; role: "owner" | "e
 
 /** One widget as a program sees it: what it shows, never its settings (which can hold a Free Layout's drawing and
  * are not needed to decide what to change) and never values (read those per Metric). */
-export type ApiWidget = { id: number; view: TemplateId; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: ApiNote; display?: DisplayPeriod };
+export type ApiWidget = { id: number; view: TemplateId; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: ApiNote; display?: DisplayPeriod; numberLook?: "calm" };
 
 /** What a Note Widget says, for a program: its plain text and whether it is highlighted. Its heading is the title. */
 export type ApiNote = { text: string; highlighted: boolean };
@@ -129,6 +129,9 @@ function keySettings(s: KeySettings | undefined): WidgetSettings {
   if (Number.isInteger(s.window)) out.window = Math.max(1, Math.min(120, s.window!));
   if (typeof s.showTarget === "boolean") out.showTarget = s.showTarget;
   if (typeof s.showForecast === "boolean") out.showForecast = s.showForecast;
+  // The Number widget's look: "trend" is stored as no setting, so it also clears a "calm" the widget had.
+  if (s.numberLook === "calm") out.numberLook = "calm";
+  else if (s.numberLook === "trend") out.numberLook = undefined;
   if (Number.isInteger(s.rows)) out.rows = Math.max(1, Math.min(50, s.rows!));
   // Show by (spec 0018): a Display Period, or null for the Metric's own period (an absent key leaves it as it is).
   if (isDisplayPeriod(s.display)) out.display = s.display;
@@ -180,6 +183,7 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
     ...noteOf(w),
     // The one setting that changes which numbers a widget shows, so a program can tell quarters from months.
     ...(isDisplayPeriod(w.settings?.display) ? { display: w.settings.display } : {}),
+    ...(w.settings?.numberLook === "calm" ? { numberLook: "calm" as const } : {}),
   }));
   return { ...summary(d), intro: d.intro ?? "", widgets };
 }

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { noteCardClass } from "@/views/note-view";
 import { templateOf } from "@/views/templates";
+import { isCalmNumber } from "@/views/calm-number";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { fillWidgetText } from "@ziffr/core/placeholders";
@@ -69,7 +70,7 @@ export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, max
       {/* A View Link, a Preview and a Snapshot show the chart and its footer line; the Takeaway words are for the signed-in card's ⋯ menu. */}
       <TakeawayHostProvider value={wordsUnder ? null : HIDDEN_TAKEAWAYS}>
         <div className="@container min-h-0 flex-1"><WidgetBody widget={widget} data={data} /></div>
-        {m && kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
+        {m && kind === "metric" && !isCalmNumber(widget) && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
       </TakeawayHostProvider>
     </WidgetCard>
   );

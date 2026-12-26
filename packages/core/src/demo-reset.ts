@@ -109,6 +109,7 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   await ok("no Threads or Tasks on the Metrics", () => db().rpc("prototype_seed_metric_threads"));
   // A few Value Notes where the charts move, after every seed that writes the values they sit on.
   await ok("no Value Notes", () => db().rpc("prototype_seed_value_notes"));
+  await ok("no Calm number cards", () => db().rpc("prototype_seed_calm_cards"));
   // A few Alerts of the made-up people, some fired, so Home shows them; written as they stand, so nothing is sent.
   await ok("no Alerts", () => db().rpc("prototype_seed_alerts"));
   // Each role's Pack, Dashboard and Deck (#2162), after the history, whose Metrics some Packs use, and after the Heads-ups.

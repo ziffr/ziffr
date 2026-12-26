@@ -27,6 +27,7 @@ import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { LazyMetricChart } from "./lazy-metric-chart";
 import { templatesFor, TEMPLATES, templateOf } from "@/views/templates";
 import { StoryEditor } from "@/components/story-editor";
+import { isCalmNumber } from "@/views/calm-number";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import { CompareTable } from "@/components/compare-table";
 import { ComparisonsMenu } from "@/components/comparisons-menu";
@@ -247,6 +248,13 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
     delete settings.showNotes;
     change({ settings: mode ? { ...settings, showNotes: mode } : settings });
   };
+  // "With trend" is the default and is stored as no setting at all.
+  const numberLook = (look: WidgetSettings["numberLook"]) => {
+    if (!widget.id) return;
+    const settings = { ...widget.settings };
+    delete settings.numberLook;
+    change({ settings: look ? { ...settings, numberLook: look } : settings });
+  };
   // The list becomes fixed only on a yes: the Metrics shown now are then shown to everyone the dashboard is shared with.
   const stopFollowingTag = async () => {
     if (!(await confirm({ title: "Keep today's Metrics and stop following the Tag?", description: "These Metrics will be shown to everyone this dashboard is shared with.", confirmLabel: "Stop following the Tag", destructive: false }))) return;
@@ -277,6 +285,17 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                   {widgetTemplates.map((t) => (
                     <K.Item key={`t${t.id}`} onClick={() => setTimeout(() => applyTeamTemplate(t), 0)} onPointerEnter={() => setLook({ kind: "team", t })} onFocus={() => setLook({ kind: "team", t })} title={t.description}>
                       <LayoutTemplate aria-hidden /> {t.name}…
+                    </K.Item>
+                  ))}
+                </>
+              )}
+              {widget.template === "number" && (
+                <>
+                  <K.Separator />
+                  {/* Plain items, as for Show notes below: a radio group does not fire inside this nested submenu. */}
+                  {([["With trend", undefined], ["Calm", "calm"]] as const).map(([text, look]) => (
+                    <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => numberLook(look)} aria-current={widget.settings.numberLook === look ? "true" : undefined}>
+                      <Check aria-hidden className={widget.settings.numberLook === look ? "" : "invisible"} /> Look: {text}
                     </K.Item>
                   ))}
                 </>
@@ -461,7 +480,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                 {widget.settings.tagView.more > 0 && <Link href={`/metrics?tag=${encodeURIComponent(widget.settings.tagView.name)}`} className="underline underline-offset-2">and {widget.settings.tagView.more} more</Link>}
               </p>
             )}
-            {m && templateOf(widget).kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
+            {m && templateOf(widget).kind === "metric" && !isCalmNumber(widget) && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
           </div>
           </>)}
           </ObservationDetailsProvider>
