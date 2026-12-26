@@ -38,7 +38,9 @@ export type PinView = (typeof PIN_VIEWS)[number];
 /** The person's stored pins with the View each one chose (null is Automatic), in order, whether or not they still see them. */
 export async function storedPins(actor: Actor): Promise<{ id: number; view: PinView | null }[]> {
   person(actor);
-  const { data } = await db().from("pinned_metrics").select("metric_id, view").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position").order("metric_id");
+  const { data, error } = await db().from("pinned_metrics").select("metric_id, view").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position").order("metric_id");
+  // A failed read is not "nothing pinned": `pinMetric` deletes what it takes to be out of sight.
+  if (error) throw new Error("The pinned numbers could not be read.");
   return (data ?? []).map((r) => ({ id: r.metric_id as number, view: r.view as PinView | null }));
 }
 
