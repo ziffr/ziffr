@@ -29,6 +29,14 @@ afterEach(async () => {
   }
 });
 
+// The read-only key: a key of its own that may look and nothing else. The secret stays out of the assertions.
+const readOnly = async (w: { id: string; readKey: { secret: string; expiresOn: string }; key: { expiresOn: string } }) => {
+  const actor = (await actorForKey(w.readKey.secret))!;
+  expect(actor.workspaceId).toBe(w.id);
+  expect([...actor.key!.scopes].sort()).toEqual(["actions:read", "dashboards:read", "decks:read", "metrics:read"]);
+  expect(w.readKey.expiresOn).toBe(w.key.expiresOn);
+};
+
 // The key of the only Workspace set up.
 const only = (added: { workspaces: { key: { secret: string; expiresOn: string; scopes: string[] } }[] }) => {
   expect(added.workspaces).toHaveLength(1);
@@ -52,9 +60,12 @@ describe("consultant set-up", () => {
     expect(first.role).toBe("admin");
     expect(await actorForKey(only(first).secret)).toMatchObject({ workspaceId: owner.workspaceId, role: "admin" });
     expect(only(first).scopes).toContain("feeds:write");
+    await readOnly(first.workspaces[0]);
 
     const again = await addConsultant({ admin, email, role: "member" });
     expect(await actorForKey(only(first).secret)).toBeNull();
+    expect(await actorForKey(first.workspaces[0].readKey.secret)).toBeNull();
+    await readOnly(again.workspaces[0]);
     const theirs = (await actorForKey(only(again).secret))!;
     expect(theirs.role).toBe("member");
     expect(only(again).scopes).not.toContain("feeds:write");
@@ -66,6 +77,7 @@ describe("consultant set-up", () => {
     expect(gone.left).toEqual([]);
     expect(await actorForKey(only(again).secret)).toBeNull();
     expect(await actorForKey(own.secret)).toBeNull();
+    expect(await actorForKey(again.workspaces[0].readKey.secret)).toBeNull();
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("user_id", theirs.personId);
     expect(data).toEqual([]);
     expect(await removeConsultant({ admin, email })).toEqual({ workspaces: [], left: [], failed: [] });
@@ -122,6 +134,23 @@ describe("consultant set-up", () => {
     expect(await actorForKey(own.secret)).not.toBeNull();
   });
 
+  it("keeps neither key where a trial has room for only one of them", async () => {
+    const admin = address("owner");
+    const email = address("consultant");
+    const owner = await setUpAutomation({ admin, name: "n8n" }, {});
+    made.push(owner.workspaceId);
+    await addConsultant({ admin, email });
+    // A key of the customer's takes one of the two a trial allows.
+    const { data: me } = await db().from("memberships").select("user_id").eq("workspace_id", owner.workspaceId).eq("role", "owner").single();
+    await createAccessKey({ personId: me!.user_id as string, workspaceId: owner.workspaceId, role: "owner" }, { name: "Theirs", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) });
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 7 * 86_400_000).toISOString() }).eq("id", owner.workspaceId).throwOnError();
+
+    await expect(addConsultant({ admin, email })).rejects.toThrow(/none was kept there.*at most 2 Access Keys/);
+    const them = await personByAddress(email, false);
+    const { data } = await db().from("access_keys").select("id").eq("workspace_id", owner.workspaceId).eq("created_by", them).is("revoked_at", null).throwOnError();
+    expect(data).toEqual([]);
+  });
+
   it("sets up every Workspace the customer owns, makes further ones, and ends all of them", async () => {
     const admin = address("owner");
     const email = address("consultant");
@@ -145,6 +174,7 @@ describe("consultant set-up", () => {
 
     const service = await addConsultantWorkspace({ admin, email, name: "Service" });
     made.push(service.workspaces[0].id);
+    await readOnly(service.workspaces[0]);
     expect(service.person).toBe(all.person);
     expect(await actorForKey(only(service).secret)).toMatchObject({ workspaceId: service.workspaces[0].id, role: "admin" });
     const { data: members } = await db().from("memberships").select("user_id, role").eq("workspace_id", service.workspaces[0].id);
@@ -160,7 +190,10 @@ describe("consultant set-up", () => {
     expect(gone.workspaces).toHaveLength(3);
     expect(gone.left).toEqual([expect.stringContaining("Organisation Admin")]);
     await db().from("organisation_admins").delete().eq("person_id", them);
-    for (const w of [...all.workspaces, ...again.workspaces]) expect(await actorForKey(w.key.secret)).toBeNull();
+    for (const w of [...all.workspaces, ...again.workspaces]) {
+      expect(await actorForKey(w.key.secret)).toBeNull();
+      expect(await actorForKey(w.readKey.secret)).toBeNull();
+    }
     await expect(addConsultantWorkspace({ admin, email, name: "Later" })).rejects.toThrow("not a consultant");
   });
 
@@ -371,9 +404,9 @@ describe("consultant set-up", () => {
       await block(personId);
       await expect(addConsultant({ admin, email, role: "member" })).rejects.toThrow("that person is blocked there");
       await expect(addConsultantWorkspace({ admin, email, name: "Second" })).rejects.toThrow("that person is blocked there");
-      // Nothing was changed: the key made before the block is still the only one and no Workspace was added.
+      // Nothing was changed: the two keys made before the block are still the only ones and no Workspace was added.
       const { data: keys } = await db().from("access_keys").select("id").eq("workspace_id", owner.workspaceId).eq("created_by", personId).is("revoked_at", null).throwOnError();
-      expect(keys).toHaveLength(1);
+      expect(keys).toHaveLength(2);
       expect((await consultantWorkspaces(admin)).workspaces).toHaveLength(1);
       await unblock();
 

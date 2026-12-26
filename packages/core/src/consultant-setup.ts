@@ -1,6 +1,6 @@
 // "Set up a consultant" for whoever holds the server (GLOSSARY: Installation, Workspace, Access Key, Feed Key, View Link): a
-// named person joins the customer's Workspaces as Admin or Member with an Access Key of their own in each, may have a further
-// Workspace made for the customer, and later loses all of it.
+// named person joins the customer's Workspaces as Admin or Member with two Access Keys of their own in each (one of them
+// read only), may have a further Workspace made for the customer, and later loses all of it.
 // Run inside the app container (consultant-setup-cli.ts); there is no HTTP route. Every change goes through the core's own
 // operations as the customer's account or as the consultant, so their checks and the Audit Log apply. It never makes an
 // Owner, Installation Admin or Organisation Admin, and refuses an address that already is one.
@@ -24,6 +24,12 @@ import { setWebhookEnabled } from "./webhooks";
 
 /** The name of the Access Key this command makes; a second run replaces it. */
 export const CONSULTANT_KEY_NAME = "Consultant kit";
+
+/** The name of the read-only Access Key made beside it; a second run replaces it too. */
+export const CONSULTANT_READ_KEY_NAME = "Consultant kit (read only)";
+
+// What the read-only key may do, for the kit's assistant: look at Metrics, Dashboards, Decks and Actions.
+const READ_SCOPES: Scope[] = ["metrics:read", "dashboards:read", "decks:read", "actions:read"];
 
 // What the consultant's kit needs, in this order (a scope that needs another follows it). One their role does not allow is left out.
 const KIT_SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "dashboards:write", "decks:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "feeds:write", "workflows:run", "people:write", "workspace:write", "view-links:write"];
@@ -56,8 +62,8 @@ async function chatConnections(workspaceId: string): Promise<{ app: string; kind
 /** Who to set up or lock out. `admin` is the customer's own account, which runs the changes. */
 export type ConsultantRequest = { admin: string; email: string; role?: "admin" | "member"; workspaceNames?: string[]; person?: string };
 
-/** One Workspace of a consultant with their key there. `key.secret` is shown this once. */
-export type ConsultantWorkspace = { id: string; name: string; key: { secret: string; expiresOn: string; scopes: Scope[] } };
+/** One Workspace of a consultant with their keys there. The secrets are shown this once. */
+export type ConsultantWorkspace = { id: string; name: string; key: { secret: string; expiresOn: string; scopes: Scope[] }; readKey: { secret: string; expiresOn: string } };
 
 /** What setting up prints. */
 export type ConsultantAdded = { workspaces: ConsultantWorkspace[]; role: "admin" | "member"; account?: { created: true }; person?: string };
@@ -250,7 +256,7 @@ async function assertNotBlocked(workspaces: Managed[], ownerId: string, personId
   }
 }
 
-// Puts the person into one Workspace with the role and gives them a fresh key there; the one made before is revoked.
+// Puts the person into one Workspace with the role and gives them fresh keys there; those made before are revoked.
 async function join(ws: Managed, ownerId: string, personId: string, email: string, role: "admin" | "member"): Promise<ConsultantWorkspace> {
   const owner: Actor = { personId: ownerId, workspaceId: ws.id, role: ws.role };
   const current = await roleIn(ws.id, personId);
@@ -261,23 +267,32 @@ async function join(ws: Managed, ownerId: string, personId: string, email: strin
 
   const consultant: Actor = { personId, workspaceId: ws.id, role };
   for (const k of await listAccessKeys(consultant)) {
-    if (k.created_by === personId && !k.revoked && k.name === CONSULTANT_KEY_NAME) await revokeAccessKey(consultant, k.id);
+    if (k.created_by === personId && !k.revoked && (k.name === CONSULTANT_KEY_NAME || k.name === CONSULTANT_READ_KEY_NAME)) await revokeAccessKey(consultant, k.id);
   }
   const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-  const scopes: Scope[] = [];
-  for (const s of KIT_SCOPES) {
-    try {
-      checkKeyRequest(consultant, [...scopes, s], expiresOn);
-      scopes.push(s);
-    } catch {
-      // Their role does not allow it.
+  const make = async (name: string, wanted: Scope[]) => {
+    const scopes: Scope[] = [];
+    for (const s of wanted) {
+      try {
+        checkKeyRequest(consultant, [...scopes, s], expiresOn);
+        scopes.push(s);
+      } catch {
+        // Their role does not allow it.
+      }
     }
-  }
-  const { secret } = await createAccessKey(consultant, { name: CONSULTANT_KEY_NAME, scopes, expiresOn });
-  return { id: ws.id, name: ws.name, key: { secret, expiresOn, scopes } };
+    const { id, secret } = await createAccessKey(consultant, { name, scopes, expiresOn });
+    return { id, secret, expiresOn, scopes };
+  };
+  const { id: keyId, ...key } = await make(CONSULTANT_KEY_NAME, KIT_SCOPES);
+  // Both keys or neither (a trial has a limit on keys): a first key whose secret is never shown would only take up room.
+  const read = await make(CONSULTANT_READ_KEY_NAME, READ_SCOPES).catch(async (e: Error) => {
+    await revokeAccessKey(consultant, keyId);
+    throw new Refused(`${ws.name}: the two Access Keys could not both be made, so none was kept there. ${e.message}`);
+  });
+  return { id: ws.id, name: ws.name, key, readKey: { secret: read.secret, expiresOn } };
 }
 
-/** Makes the consultant's account and, in every Workspace the customer's account owns, their membership and Access Key.
+/** Makes the consultant's account and, in every Workspace the customer's account owns, their membership and Access Keys.
  * Workspaces named by id or name limit it to those (which may be ones the account only administers); a name that does not
  * match exactly one is refused. Safe to run again: the keys made before are revoked and new ones are made. */
 export async function addConsultant(req: ConsultantRequest): Promise<ConsultantAdded> {
@@ -305,9 +320,9 @@ export async function addConsultant(req: ConsultantRequest): Promise<ConsultantA
   return { workspaces: out, role, ...added, person: personId };
 }
 
-/** Makes a further Workspace with the customer's account as Owner and the consultant as Admin, with their key there. Only
+/** Makes a further Workspace with the customer's account as Owner and the consultant as Admin, with their keys there. Only
  * someone this command set up, and who is still an Admin or Member of one of the customer's Workspaces, may have one made.
- * Asked again with the same name, it gives a new key for the Workspace made before, in the role they hold there; a role is
+ * Asked again with the same name, it gives new keys for the Workspace made before, in the role they hold there; a role is
  * never changed, and a Workspace of that name they are not an Admin or Member of is refused, so that this is no way in. */
 export async function addConsultantWorkspace(req: { admin: string; email: string; name: string }): Promise<ConsultantAdded> {
   const name = String(req.name ?? "").trim().slice(0, 80);
