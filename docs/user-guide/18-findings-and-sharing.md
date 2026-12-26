@@ -230,6 +230,8 @@ A [Workflow](13-workflows.md) can send each finished period's Snapshot to people
 
 The Audit Log records "via workflow".
 
+To print a Snapshot or save it as a PDF, use your browser's Print command; see [Print a dashboard](17-dashboards.md#print-a-dashboard).
+
 ## Presenting
 
 **Present** shows the dashboard in its Theme on the whole screen, without menus or panels.

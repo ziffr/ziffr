@@ -14,6 +14,8 @@ import { closePeriodNow, deleteSnapshot, editSnapshotWords, showSnapshot } from 
 import { MakeDeckDialog } from "@/components/make-deck-dialog";
 import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
 import { useShowViewLinks } from "@/components/view-links";
+import { PrintSheet } from "@/components/print-sheet";
+import { themeDrawn } from "@ziffr/core/font-sets";
 import { DashboardReader } from "@/components/dashboard-reader";
 import { useConfirm } from "@/components/confirm-dialog";
 import { closeWords } from "@/components/snapshot-menu";
@@ -49,7 +51,7 @@ function wordsOf(w: Widget): WidgetWords {
 
 /** The Snapshot page. `takenBy` is the name of whoever took it; `canCreate` may put it on a deck (spec 0061);
  * `viewLinks` for the dashboard's owner, who may make View Links to it once it is shown. */
-export function SnapshotScreen({ snapshot: s, people, takenBy, canCreate = false, viewLinks = false }: { snapshot: OpenSnapshot; people: Profile[]; takenBy: string; canCreate?: boolean; viewLinks?: boolean }) {
+export function SnapshotScreen({ snapshot: s, workspace, people, takenBy, canCreate = false, viewLinks = false }: { snapshot: OpenSnapshot; workspace: string; people: Profile[]; takenBy: string; canCreate?: boolean; viewLinks?: boolean }) {
   const router = useRouter();
   const [writing, setWriting] = useState(false);
   const [deck, setDeck] = useState<"make" | "add" | null>(null);
@@ -66,6 +68,7 @@ export function SnapshotScreen({ snapshot: s, people, takenBy, canCreate = false
   return (
     <div className="mx-auto max-w-3xl">
       {dialog}
+      <PrintSheet name={s.name} workspace={workspace} date={`${s.label}, taken ${formatDate(s.takenAt)}`} intro={s.intro} widgets={s.widgets} data={s.data} theme={themeDrawn(s.data, { theme_id: s.themeId })} />
       <div role="note" className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-sm">
         <Camera aria-hidden className="size-4 text-muted-foreground" />
         <span className="font-medium">{snapshotTitle(s, formatDate)}</span>
