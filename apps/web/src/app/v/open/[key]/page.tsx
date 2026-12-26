@@ -35,7 +35,7 @@ function Words({ title, text }: { title: string; text: string }) {
 
 /** The line above a link's numbers while its Workspace holds Demo Data. */
 const demoLine = (
-  <p role="status" className="shrink-0 border-b border-amber-500 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-950">Demo data: some numbers here are made up, not real.</p>
+  <p role="status" className="shrink-0 border-b border-[var(--border)] bg-[var(--muted)] px-4 py-2 text-center text-sm font-semibold text-[var(--foreground)]">Demo data: some numbers here are made up, not real.</p>
 );
 
 const gone = <Words title="This link does not work any more" text="It may have expired or been revoked. Ask whoever sent it for a new one." />;
