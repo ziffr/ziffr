@@ -26,7 +26,7 @@ export default async function LibraryPage() {
         <KitCode kept={kept} working={left.code} />
       </PageCard>
       <PageCard title="Your Starter Kits">
-        <Kits kits={kits.map((k) => ({ id: k.id, name: k.name, versions: k.versions.map((v) => ({ id: v.id, version: v.version, added: day(v.addedAt) })) }))} clients={connected} kept={kept} />
+        <Kits kits={kits.map((k) => ({ id: k.id, name: k.name, versions: k.versions.map((v) => ({ id: v.id, version: v.version, added: day(v.addedAt), flows: v.flows })) }))} clients={connected} kept={kept} />
       </PageCard>
       <PageCard title="Your clients">
         <Clients kept={kept} clients={clients.map((c) => ({ id: c.connectionId, name: c.client, added: day(c.addedAt), offers: c.offers.map((o) => ({ id: o.id, name: o.name, version: o.version, state: o.state, at: day(o.decidedAt ?? o.offeredAt) })) }))} />

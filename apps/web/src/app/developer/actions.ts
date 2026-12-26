@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import {
   acceptKitOffer, addKitConnection, addKitVersion, applyKit, declineKitOffer, dropKitCode, endKitConnection, kitCode, previewKitOffer, removeKitVersion,
-  withdrawKitOffer,
+  withdrawKitOffer, downloadFlow,
 } from "@ziffr/ee-partner-kits";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
@@ -23,9 +23,9 @@ export async function endConnection(id: string) { return change((a) => endKitCon
 /** What accepting an offer would do; nothing is written. */
 export async function previewOffer(id: string) { return attempt(async () => previewKitOffer(await currentActor(), id)); }
 /** Installs or updates what an offer brings, after its confirmations. */
-export async function acceptOffer(id: string, confirmed: { unsigned: boolean; assistantTexts: boolean }) {
+export async function acceptOffer(id: string, confirmed: { unsigned: boolean; assistantTexts: boolean; flows?: boolean }) {
   return attempt(async () => {
-    const done = await acceptKitOffer(await currentActor(), id, { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true });
+    const done = await acceptKitOffer(await currentActor(), id, { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true, flows: confirmed?.flows === true });
     revalidatePath("/", "layout");
     return done;
   });
@@ -37,7 +37,9 @@ export async function makeKitCode() { return change((a) => kitCode(a)); }
 /** Stops the Kit Code working. */
 export async function stopKitCode() { return change((a) => dropKitCode(a)); }
 /** Adds a Starter Kit file to the Partner Library. */
-export async function addToLibrary(text: string) { return change((a) => addKitVersion(a, text)); }
+export async function addToLibrary(text: string, flows?: Record<string, string>) { return change((a) => addKitVersion(a, text, flows)); }
+/** One accepted flow's file, for the person to import into n8n. */
+export async function downloadKitFlow(offerId: string, file: string) { return attempt(async () => downloadFlow(await currentActor(), offerId, file)); }
 /** Removes one version from the library. */
 export async function removeFromLibrary(versionId: string) { return change((a) => removeKitVersion(a, versionId)); }
 /** Offers a version of the library to a client. */

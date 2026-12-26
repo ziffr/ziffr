@@ -674,6 +674,24 @@ kits/agency-kpis/
 
 These are likenesses, not proof: read the files before you hand a kit on.
 
+### Flows
+
+A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and web hosts before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
+
+In the n8n that runs other people's flows, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, so that no expression or code node can read the server's environment variables (its encryption key among them). Newer n8n versions do this unless you switch it off; older ones allow the access.
+
+The release job of the kit's repository then installs what was accepted:
+
+```bash
+ZIFFR_URL=https://app.ziffr.net ZIFFR_KIT_KEY="$KIT_KEY" \
+N8N_URL="$N8N_URL" N8N_API_KEY="$N8N_KEY" \
+  node "$ZIFFR_REPO/packages/pack/dist/cli.js" install-flows kits/agency-kpis
+```
+
+`ZIFFR_REPO` is a checkout of the Ziffr repository with `@ziffr/pack` built; the package is not on npm yet.
+
+`ZIFFR_KIT_KEY` is the Access Key with `kits:offer` that sent the offer; keep it and the n8n key as secrets of a GitHub Environment. Ziffr never gets the n8n key. The command creates each accepted flow switched off and updates the ones it installed before, only where nobody changed or switched them on since; a changed one is skipped and named. A sign-in stays only on a node whose settings did not change and whose address is fixed; otherwise add it again in n8n. It ends with 0 when done or when nothing is accepted yet, 1 on an error or when a file differs from what was accepted, 2 on wrong use.
+
 ### `demo.json`
 
 Made-up numbers for the Metrics of the kit, never ones taken from a real Workspace. Its fields are those of a Showcase File's Metric, with the same meaning: `id` is the `key` of a Metric Catalog entry; the numbers come from `shape` (with `level`, or `from` and `to`, `periods` and `seed`) or are written as `values`; `targets` and `points` count periods from 0, the oldest, to the newest, which is the current one, so no date is written. A `note` on a point is a comment. A Total or a calculated Metric takes no numbers of its own.

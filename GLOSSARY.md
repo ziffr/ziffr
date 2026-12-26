@@ -708,7 +708,7 @@ What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed
 _Avoid_: Company, tenant, account, team, customer, group
 
 **Partner Kit**:
-A Starter Kit kept in a partner's or a customer's own repository with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
+A Starter Kit kept in a partner's or a customer's own repository with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. A flow of a kit is an n8n workflow without credentials; a Kit Offer can carry the flows, whoever accepts it sees each one's name, node types and web hosts, and only accepted flows are installed, switched off, into the client's own n8n (not a Ziffr Workflow). It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
 _Avoid_: Partner pack, bundle
 
 **Partner Code**:
@@ -1038,15 +1038,15 @@ The code a partner Workspace gives its clients, so that they can add it as a Kit
 _Avoid_: Invite code, library code
 
 **Kit Offer**:
-One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives. A program may list offers, and a partner's program or a repository's key may make one; none accepts one.
+One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. It may carry the kit's flows, which are accepted together with it; Ziffr keeps them and the hashes of what was installed, never a key to the client's n8n. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives. A program may list offers, and a partner's program or a repository's key may make one; none accepts one.
 _Avoid_: Push, deployment, proposal
 
 **Partner Library**:
-The Starter Kit files a partner Workspace keeps to offer to its clients, each with its versions. Adding a version writes nothing into the Workspace; offering one makes a Kit Offer. Its Owners and Admins hold it, with the partner features. Not the Library of View Designs, and not the Marketplace.
+The Starter Kit files a partner Workspace keeps to offer to its clients, each with its versions. A version may keep the kit's flows, which a client downloads and imports by hand. Adding a version writes nothing into the Workspace; offering one makes a Kit Offer. Its Owners and Admins hold it, with the partner features. Not the Library of View Designs, and not the Marketplace.
 _Avoid_: catalogue, repository, kit store
 
 **Developer area**:
-The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners, and a partner keeps its Partner Library and reads its Partner Code and Partner Leads.
+The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners and download accepted flows, and a partner keeps its Partner Library and reads its Partner Code and Partner Leads.
 _Avoid_: Developer portal, console, partner portal
 
 **Set-up File**:

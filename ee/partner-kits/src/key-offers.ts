@@ -8,6 +8,7 @@ import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { checkKit } from "@ziffr/pack";
+import { checkedFlows } from "./flow-files";
 import { tellManagersOfKitOffer } from "./offer-notice";
 import { COLUMNS, facts, MAX_OPEN, RESERVED, type KitOfferFacts } from "./offers";
 
@@ -17,18 +18,22 @@ const LISTED = 100;
 const MAX_PER_DAY = 100;
 
 /** A kits:offer key whose creator is still an Owner or Admin, in a Workspace that has Kit Tools; checked on every call. */
-async function assertOfferKey(actor: KeyActor) {
+export async function assertOfferKey(actor: KeyActor) {
   assertScope(actor, "kits:offer");
   if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("The key's creator is no longer an Owner or Admin, so it offers nothing.");
   refuseInDemo(actor);
   await assertFeature(creatorOf(actor), "kit_tools");
 }
 
-/** The pack.json of a request body `{ pack }`, as the file's text; anything else in the body is refused, not dropped. */
-function packText(input: unknown): string {
+/** The pack.json of a request body `{ pack, flows? }` as the file's text, and the flows as sent; anything else in the body is
+ * refused, not dropped. */
+function parts(input: unknown): { file: string; flows: unknown } {
   const body = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : null;
-  if (!body || Object.keys(body).some((k) => k !== "pack")) throw new Error('Send {"pack": …} with the kit\'s pack.json and nothing else.');
-  const pack = body.pack;
+  if (!body || Object.keys(body).some((k) => k !== "pack" && k !== "flows")) throw new Error('Send {"pack": …, "flows": …} with the kit\'s pack.json and its flows, and nothing else.');
+  return { file: packText(body.pack), flows: body.flows };
+}
+
+function packText(pack: unknown): string {
   if (typeof pack === "string") return pack;
   if (!pack || typeof pack !== "object" || Array.isArray(pack)) throw new Error('"pack" is the kit\'s pack.json, as an object or as text.');
   try {
@@ -50,7 +55,7 @@ async function tellOfKeyOffer(actor: KeyActor, offer: KitOfferFacts) {
 /** Offers a kit to the key's own Workspace. An offer of the same kit by a key that still waits is replaced. */
 export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<KitOfferFacts> {
   await assertOfferKey(actor);
-  const file = packText(input);
+  const { file, flows: flowsInput } = parts(input);
   const checked = checkKit({ "pack.json": file });
   if (!checked.ok) {
     const p = checked.problems[0];
@@ -58,8 +63,9 @@ export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<
   }
   const { id: packId, name, version } = checked.pack;
   if (packId.startsWith(RESERVED)) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be offered.");
+  const flows = await checkedFlows(file, flowsInput);
   // Counted and written in one database step under a lock, so calls at the same time cannot pass a limit together.
-  const made = await db().rpc("offer_kit_by_key", { p_workspace: actor.workspaceId, p_key: Number(actor.key.id), p_pack: packId, p_name: name, p_version: version, p_file: file, p_max_open: MAX_OPEN, p_max_day: MAX_PER_DAY });
+  const made = await db().rpc("offer_kit_by_key", { p_workspace: actor.workspaceId, p_key: Number(actor.key.id), p_pack: packId, p_name: name, p_version: version, p_file: file, p_max_open: MAX_OPEN, p_max_day: MAX_PER_DAY, p_flows: flows });
   if (made.error?.code === "ZF4K2") throw new Forbidden(`At most ${MAX_OPEN} offers from Access Keys may wait.`);
   if (made.error?.code === "ZF4K3") throw new Forbidden(`At most ${MAX_PER_DAY} offers from Access Keys are taken in 24 hours.`);
   if (made.error) throw new Error("The Starter Kit could not be offered.");
