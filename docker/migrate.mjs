@@ -67,6 +67,8 @@ if ((env.ZIFFR_DEMO !== "0" || !showcaseOnlyOn(env)) && demoNeedsFilling(marker,
   const threads = res.ok ? await seedFunction("prototype_seed_metric_threads") : null;
   // A few Value Notes where the demo's charts move, after the values they sit on.
   if (res.ok) await seedFunction("prototype_seed_value_notes");
+  // The Calm look on the top-row number cards, after the dashboards exist.
+  if (res.ok) await seedFunction("prototype_seed_calm_cards");
   // A few Alerts of the made-up people, some fired, their levels read from the values; nothing is sent.
   if (res.ok) await seedFunction("prototype_seed_alerts");
   // Last, so it sees everything seeded above (spec 0051).

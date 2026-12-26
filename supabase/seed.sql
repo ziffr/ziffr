@@ -11,5 +11,6 @@ select prototype_seed_home_pins();
 select prototype_seed_dashboard_intros();
 select prototype_seed_metric_threads();
 select prototype_seed_value_notes();
+select prototype_seed_calm_cards();
 select prototype_seed_alerts();
 select prototype_seed_showcase();

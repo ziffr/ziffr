@@ -27,6 +27,7 @@ import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { LazyMetricChart } from "./lazy-metric-chart";
 import { templatesFor, TEMPLATES, templateOf } from "@/views/templates";
 import { StoryEditor } from "@/components/story-editor";
+import { isCalmNumber } from "@/views/calm-number";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import { CompareTable } from "@/components/compare-table";
 import { ComparisonsMenu } from "@/components/comparisons-menu";
@@ -116,6 +117,22 @@ function ChangeWindowMenu({ K, widget, change }: { K: typeof CM | typeof DM; wid
         ))}
       </K.SubContent>
     </K.Sub>
+  );
+}
+
+/** The look of a Number widget. "With trend" is the default and is stored as no setting at all. */
+function NumberLookMenu({ K, widget, change, setLook }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void; setLook: (v: null) => void }) {
+  const { numberLook, ...rest } = widget.settings;
+  return (
+    <>
+      <K.Separator />
+      {/* Plain items, as for Show notes: a radio group does not fire inside this nested submenu. */}
+      {([["With trend", undefined], ["Calm", "calm"]] as const).map(([text, look]) => (
+        <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => change({ settings: look ? { ...rest, numberLook: look } : rest })} aria-current={numberLook === look ? "true" : undefined}>
+          <Check aria-hidden className={numberLook === look ? "" : "invisible"} /> Look: {text}
+        </K.Item>
+      ))}
+    </>
   );
 }
 
@@ -283,6 +300,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                   ))}
                 </>
               )}
+              {widget.template === "number" && widget.id && <NumberLookMenu K={K} widget={widget} change={change} setLook={setLook} />}
               {(widget.template === "line" || widget.template === "bars") && (
                 <>
                   <K.Separator />
@@ -460,7 +478,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                 {widget.settings.tagView.more > 0 && <Link href={`/metrics?tag=${encodeURIComponent(widget.settings.tagView.name)}`} className="underline underline-offset-2">and {widget.settings.tagView.more} more</Link>}
               </p>
             )}
-            {m && templateOf(widget).kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
+            {m && templateOf(widget).kind === "metric" && !isCalmNumber(widget) && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
           </div>
           </>)}
           </ObservationDetailsProvider>
