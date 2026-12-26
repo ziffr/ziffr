@@ -876,6 +876,10 @@ _Avoid_: Superadmin, root, system administrator
 Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: an Owner or Admin of a Workspace whose session passed a Second Factor gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
 _Avoid_: single sign-on, SSO, impersonation
 
+**Server Section**:
+The pages inside Ziffr about the machine a managed Installation runs on: what runs on it, its logs and backups, when it is updated, who has access, and the logins of the systems its automations read. Only where the Installation has a management console on the same machine. The console decides what each person may see and do, and records it.
+_Avoid_: admin panel, control panel, hosting page
+
 **Installation Settings**:
 What an Installation talks to, such as its mail server, set by an Installation Admin on a page of its own instead of in the server's environment. A value set in the environment wins and is shown as set on the server; secret values are sealed and never shown again. The same menu item opens the Installation's panel, whose other pages are Users, Workspaces and Health. Settings of a Workspace are not Installation Settings.
 _Avoid_: Admin settings, system settings, global config

@@ -474,6 +474,12 @@ A cell is shared no other way: a Token takes a value but gives no sight of it (t
 
 The notice goes to the client's Owners and Admins only and holds the kit's name and version, the partner's name and the client's own, made link-free; never anything from the file. A waiting kit that is replaced sends none, and one person gets at most 5 a day from one Workspace, so offering and withdrawing in turn cannot fill a mailbox. Keys act as their creator, who must be an Owner or Admin with the partner features. Offering sends content to another organisation, so `partner-kits:send` is for a program's own key, never an assistant's. No route or tool accepts an offer.
 
+### The Server section on a managed server
+
+The app gets no root and no Docker access. It reaches the management console over a Unix socket that answers one path with a fixed list of views and actions, and it proves itself with a key derived from the console secret. The app names the signed-in person's verified address, and only for an Owner or Admin with a second-factor code from the last 8 hours; the console decides from its own lists what that person may see or do, and records each action and each log read. Logs arrive with secrets blacked out. No secret is sent to the app: a system's login is posted by the browser to the console itself, with a one-time ticket valid 10 minutes (a reset or a new password of the person ends it) and an Origin check, so Ziffr's server code never receives it. The socket is in a folder of its own, the only one mounted into the app, read-only. The console records for each action whether it came through Ziffr or its own page.
+
+What remains: the app is trusted to say who is asking. Someone who controls the app's server process can act in the console as any person on its lists, limited to that fixed set (which includes reading redacted logs and restarting the automation engine as a consultant, until the consultant list is emptied at handover). It can ask for a ticket and add a login that is missing in the automation engine. Replacing a system's existing login needs a fresh code from the person's own account on the console, which the app cannot make; without that rule a compromised app could point an automation at an account of the attacker's. Script running in Ziffr's pages could also change where a login form posts, so what is typed into it is only as safe as the page it is typed on.
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.

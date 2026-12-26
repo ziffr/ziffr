@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/installation/**, apps/web/src/app/closed/** -->
+<!-- screens: apps/web/src/app/installation/**, apps/web/src/app/closed/**, apps/web/src/app/server/** -->
 <!-- covers: packages/core/src/installation-*.ts, packages/core/src/mailbox*.ts; terms: Workspace -->
 # Installation settings
 
@@ -563,6 +563,19 @@ These are set on the server; they have no field on these pages.
 | **Installation** | [Usage](#usage) totals, waiting and failed messages, background job times, encryption progress, feedback without names |
 
 You never see a Metric's name or value, a note, comment, dashboard or deck content, a Contact, or any key or secret, and you cannot sign in as someone else. Tell your users about this, for example in your privacy notice. Whoever runs the server and database can reach more than any page shows (see [Encryption](#encryption)). The Audit records that a person [downloaded their own data](28-your-settings.md#download-my-data), never the content.
+
+## The Server section
+
+On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator and consultants. You need a second-factor code from the last 8 hours.
+
+- **Status**: what runs on the server, disk space, the last backup and the Ziffr version. A consultant can restart n8n here.
+- **Connect**: add or replace the login of each system your automations read. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.
+- **Logs**: for consultants, with secrets and addresses blacked out. Each look is recorded.
+- **Backups**: see them, start one, or ask for a restore.
+- **Updates and export**: choose when updates are installed, or ask for an export of your data.
+- **Access**: who has access and what was done on the server, and whether through Ziffr or on the server page.
+
+The console keeps a sign-in of its own, for when Ziffr is down. Other Installations have no Server item.
 
 ## Changes
 

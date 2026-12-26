@@ -45,6 +45,8 @@ On a phone the pages are under **More** in the bar at the bottom, and the side l
 
 The **Workspace** row opens the pages above. The count of what waits for you sits on **Schedule**. The **?** button above every page (**Help for this screen**) opens the part of this guide for that screen beside the page, and **Help** at the bottom of the sidebar opens the list of chapters; see [Help beside the page](28-your-settings.md#help-beside-the-page). On a phone, a button with your Workspace's name takes the place of **?** and switches Workspace; Help is in **More**. On hosted Ziffr your own menu also has **Send feedback** ([Send feedback](28-your-settings.md#send-feedback)); a notice that the Ziffr team answered opens **My feedback** beside the page.
 
+On a managed server, the menu of an Owner or Admin also has **Server** (on a phone, under **More**): see [The Server section](29-installation-settings.md#the-server-section).
+
 ## General
 
 Open **Workspace**, **Settings**, **General**. Owners and Admins change the settings; everyone else sees them as plain text with "Only Owners and Admins change these." Each card has its own **Save**, which stays grey until you change something. Deleting or revoking something on these pages asks once in a small window first. Changes to these settings are in the Audit log.

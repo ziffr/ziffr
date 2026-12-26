@@ -49,3 +49,10 @@ describe("parentOf", () => {
     expect(parentOf("/metrics")).toBe("/");
   });
 });
+
+// The views of the Server Section are one dynamic route whose pages all title themselves "Server".
+describe("trail of the Server Section", () => {
+  it("names the view, not the page title", () => {
+    expect(trailFor("/server/access", { "/server/access": "Server" }).map((s) => s.label)).toEqual(["Ziffr", "Server", "Access"]);
+  });
+});

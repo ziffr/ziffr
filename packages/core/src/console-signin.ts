@@ -32,8 +32,8 @@ export function consoleSignIn(env: Record<string, string | undefined> = process.
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
-// Owner or Admin of a real Workspace: not the demo, not a Practice Workspace, not the one Ziffr operations runs.
-async function runsAWorkspace(personId: string): Promise<boolean> {
+/** Owner or Admin of a real Workspace: not the demo, not a Practice Workspace, not the one Ziffr operations runs. */
+export async function runsAWorkspace(personId: string): Promise<boolean> {
   const { data: rows, error } = await db().from("memberships").select("workspace_id").eq("user_id", personId).in("role", ["owner", "admin"]).limit(200);
   if (error) throw new Error("Memberships could not be read.");
   const ids = (rows ?? []).map((r) => r.workspace_id as string).filter((id) => id !== DEMO_WORKSPACE_ID);
@@ -49,6 +49,17 @@ async function signedInAddress(personId: string): Promise<string | null> {
   return data?.auth_user_id && data.email ? String(data.email).toLowerCase() : null;
 }
 
+/** Whom Ziffr may vouch for right now, and the address to name: an Owner or Admin with a sign-in, a fresh second factor
+ * and no lock for wrong codes. The one rule for Console Sign-in and the Server Section. */
+export async function vouchedFor(actor: { personId: string; assurance?: Assurance | null }): Promise<{ email: string } | { refused: "not_allowed" | "second_factor" | "locked" }> {
+  const personId = String(actor?.personId ?? "").slice(0, 64);
+  const email = personId && (await runsAWorkspace(personId)) ? await signedInAddress(personId) : null;
+  if (!email) return { refused: "not_allowed" };
+  if (!codeIsFresh(actor.assurance, "required")) return { refused: "second_factor" };
+  if (await secondFactorLockedUntil(personId)) return { refused: "locked" };
+  return { email };
+}
+
 /** What `issueConsoleCode` answers: where to send the browser, or why not. */
 export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" | "second_factor" | "locked" };
 
@@ -59,10 +70,9 @@ export async function issueConsoleCode(actor: { personId: string; assurance?: As
   if (!settings) return { refused: "off" };
   const { state, codeChallenge } = request;
   if (typeof state !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(state) || typeof codeChallenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) return { refused: "bad_request" };
-  const personId = String(actor?.personId ?? "").slice(0, 64);
-  if (!personId || !(await runsAWorkspace(personId)) || !(await signedInAddress(personId))) return { refused: "not_allowed" };
-  if (!codeIsFresh(actor.assurance, "required")) return { refused: "second_factor" };
-  if (await secondFactorLockedUntil(personId)) return { refused: "locked" };
+  const person = await vouchedFor(actor);
+  if ("refused" in person) return person;
+  const personId = actor.personId;
   const code = randomBytes(32).toString("base64url");
   // One code at a time per person, and nothing old is kept.
   await db().from("console_signin_codes").delete().lt("expires_at", new Date().toISOString());
