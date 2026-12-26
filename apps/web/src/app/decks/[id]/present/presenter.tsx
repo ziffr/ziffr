@@ -13,7 +13,7 @@ import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 
 /** The presentation of one deck. `back` is where leaving goes (none on a View Link); `note` stands beside the name;
  * `actions` stand next to the way out: none through a link that may only look. */
-export function Presenter({ name, drawing, start, back, note, actions }: { name: string; drawing: DeckDrawing; start: number; back?: string; note?: string; actions?: ReactNode }) {
+export function Presenter({ name, drawing, start, back, note, actions, banner }: { name: string; drawing: DeckDrawing; start: number; back?: string; note?: string; actions?: ReactNode; banner?: ReactNode }) {
   const last = drawing.slides.length - 1;
   const [at, setAt] = useState(Math.min(Math.max(0, Math.trunc(start)), Math.max(0, last)));
   const router = useRouter();
@@ -63,6 +63,7 @@ export function Presenter({ name, drawing, start, back, note, actions }: { name:
       }}
     >
       {slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
+      {banner}
       <div className="flex min-h-14 items-center justify-between gap-2 px-3">
         <span className="min-w-0 truncate text-sm text-white/80">{name}</span>
         {note && <span className="ml-auto shrink-0 text-xs text-white/60">{note}</span>}

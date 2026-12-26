@@ -474,6 +474,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setTesters",
     "settings-actions:fillMadeUpValues",
     "settings-actions:removeMadeUpValues",
+    "settings-actions:fillDemoData",
+    "settings-actions:removeDemoData",
     "settings-actions:setQuickAdd",
     "settings-actions:setAssistantsActAfterYes",
     "settings-actions:setAcceptsOffers",

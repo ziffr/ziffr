@@ -4,6 +4,7 @@
 // every run with no person's rights, the maker's least of all. What may no longer be seen is deleted: at once by the database
 // (export or Metric deleted or Archived, Share or Offer removed, Workspace closed) and by the job's sweep for the rest; every
 // read judges again. Anything that cannot be checked refuses. Refusals name nothing; no value or name is written to a log.
+import { holdOf } from "./held-sending";
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit, auditOrRefuse } from "./audit-log";
@@ -125,23 +126,32 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
   const ids = shown.map((m) => m.id);
   const inputs = withInputs(all, ids);
   const series = await getSeriesOf(ws, all, ids, {}, { sees: (id) => seen.has(id) });
+  // While there is Demo Data, Condensed Values may be made of made-up ones, so none is written.
+  const demo = (await holdOf(ws)).demo;
   const [condensed, unapproved, breakdowns, changed] = await Promise.all([
-    condensedFor(ws, ids, UNREAD),
+    demo ? ({} as Awaited<ReturnType<typeof condensedFor>>) : condensedFor(ws, ids, UNREAD),
     unapprovedTotals(ws, shown.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
     getBreakdowns(ws, shown.filter((m) => !m.formula).map((m) => m.id)),
     lastChanged(ws, inputs),
   ]);
   // Read after the values, so a value that arrived while they were read is not written before it is approved.
   const waiting = new Set<string>();
+  // The Metrics with any made-up value. prev and change carry one into later periods, so no calculation from them is written.
+  const invented = new Set<number>();
   for (let at = 0; at < inputs.length; at += CHUNK) {
     const some = inputs.slice(at, at + CHUNK);
     const states = await allRows<{ metric_id: number; period_start: string }>((from, to) =>
       mustRead(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", some).in("state", [...NOT_FINAL_STATES]).order("metric_id").order("period_start").range(from, to), UNREAD));
     for (const s of states) waiting.add(`${s.metric_id} ${s.period_start}`);
+    // A made-up value, and whatever is calculated from one, never goes into a file.
+    const madeUp = await allRows<{ metric_id: number; period_start: string }>((from, to) =>
+      mustRead(db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", some).eq("made_up", true).order("id").range(from, to), UNREAD));
+    for (const s of madeUp) { waiting.add(`${s.metric_id} ${s.period_start}`); invented.add(s.metric_id); }
   }
   const out: ValueRow[] = [];
   for (const m of shown) {
     const used = withInputs(all, [m.id]);
+    if (demo && m.formula && used.some((id) => invented.has(id))) continue;
     const open = new Set(unapproved[m.id] ?? []);
     const spans = condensed[m.id] ?? [];
     const base = { metric: m.slug, unit: m.unit ?? "" };

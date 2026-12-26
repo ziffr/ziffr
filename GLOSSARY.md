@@ -450,7 +450,7 @@ _Avoid_: Thumbnail, mock-up
 
 **Sample Data**:
 Made-up metrics and values that a template's Preview draws, because a template has no metrics of its own; in a Starter Kit's Preview, its Dashboard Templates are drawn under the Starter Kit's own Metric names. The same for everyone and never a workspace's data.
-_Avoid_: Dummy data, fake data, demo data
+_Avoid_: Dummy data, fake data
 
 **Dashboard**:
 A canvas of widgets that a user arranges and can share, to watch numbers as they come in. It has a name and may have an introduction, and reads two ways: *Grid*, as arranged, and *Read*, the introduction and then its widgets one below the other in reading order, for a phone or to explain what happened. Dashboards opens on a person's Main dashboard, which they choose.
@@ -1502,8 +1502,12 @@ A Workspace setting, on screen **Hold what goes out**, that an Owner turns on wh
 _Avoid_: Sandbox mode, test mode, mute
 **Tester**:
 A Member an Owner picks to keep receiving messages while the Workspace holds what goes out.
+**Demo Data**:
+The made-up numbers, targets and comments a Partner Kit ships in `demo.json`, filled into a Workspace with no real value (or a Nordwind or Showcase Workspace) to show how it works. Every one is marked as made up, the Workspace says so on every page, and an Owner removes them at any time; what a person changed or replied to stays. While it is there nothing made up leaves the Workspace: it holds what goes out, serves no Offered Metric, leaves made-up values out of files, and its View Links say that numbers are made up. Part of the Partner Edition. Not Sample Data (a file offered for trying the import) and not the public demo.
+_Avoid_: Test data, dummy data
+
 **Made-up Value**:
-A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
+A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried, or that comes from Demo Data. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
 _Avoid_: Fake data, dummy value
 
 **Outbox**:

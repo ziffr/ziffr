@@ -1,14 +1,16 @@
 // Held Sending (GLOSSARY: Held Sending, Tester; spec 0136, ticket #3662): a Workspace that holds what goes out sends
 // nothing to anyone but its testers. The rule lives in the open code so that it stays on when a plan ends or the paid
 // folder is removed: every way out asks here (practice.ts `heldBack`, user-block.ts `sendingHeldBack`).
+// A Workspace that holds Demo Data holds what goes out too, so nothing made up leaves; only its View Links are still
+// served, with a line that says so.
 // This module only reads; the settings are changed in held-sending-settings.ts.
 import { db } from "./db";
 
 /** What a person reads beside a message that was kept. */
-export const HELD = "Held: this Workspace holds what goes out, and this person is not one of its testers.";
+export const HELD = "Held: this Workspace holds what goes out or demo data, and this person is not one of its testers.";
 
 /** What a person is told when something is refused because the Workspace holds what goes out. */
-export const HELD_REFUSED = "This Workspace holds what goes out, so nothing reaches anyone but its testers. An Owner can turn that off under Settings, Workspace.";
+export const HELD_REFUSED = "This Workspace holds what goes out or demo data, so nothing reaches anyone but its testers. An Owner can turn the hold off, or remove the demo data, under Settings, Workspace.";
 
 /** The ways that are messages to one person or account: a tester may be reached by them. */
 const MESSAGES: ReadonlySet<string> = new Set(["email", "slack", "telegram", "teams", "whatsapp"]);
@@ -20,11 +22,14 @@ const NOT_OUTWARD: ReadonlySet<string> = new Set(["billing", "feedback", "market
 /** Who a way out would reach. `setup` marks the connecting of a chat app, which sends nothing to anyone by itself. */
 export type HeldReaches = { recipientId?: string; destination?: string; setup?: boolean };
 
-/** Whether a Workspace holds what goes out, and who its testers are. Throws when it cannot be read, so nothing leaves. */
-export async function holdOf(workspaceId: string): Promise<{ on: boolean; testers: string[] }> {
-  const { data, error } = await db().from("workspaces").select("hold_sending, hold_testers").eq("id", workspaceId).maybeSingle();
+/** Whether a Workspace holds what goes out (`on`), whether an Owner switched that on (`set`; without it Demo Data is why,
+ * and there are no testers), whether it holds Demo Data (`demo`), and who its testers are. Throws when it cannot be read, so nothing leaves. */
+export async function holdOf(workspaceId: string): Promise<{ on: boolean; set: boolean; demo: boolean; testers: string[] }> {
+  const { data, error } = await db().from("workspaces").select("hold_sending, hold_testers, kit_demo_data_at").eq("id", workspaceId).maybeSingle();
   if (error) throw new Error("Whether this Workspace holds what goes out could not be read, so nothing was sent.");
-  return { on: data?.hold_sending === true, testers: (data?.hold_testers as string[] | null) ?? [] };
+  const set = data?.hold_sending === true;
+  const demo = Boolean(data?.kit_demo_data_at);
+  return { on: set || demo, set, demo, testers: demo ? [] : ((data?.hold_testers as string[] | null) ?? []) };
 }
 
 /** Those of the testers who are still Members: a tester who left is not one. */
@@ -59,7 +64,8 @@ async function isAccountOf(workspaceId: string, way: string, destination: string
 export async function holdsBack(workspaceId: string, way: string, reaches: HeldReaches = {}): Promise<boolean> {
   if (NOT_OUTWARD.has(way)) return false;
   const hold = await holdOf(workspaceId);
-  if (!hold.on) return false;
+  // A View Link stays while there is Demo Data: its page says that the numbers are made up.
+  if (way === "view_link" ? !hold.set : !hold.on) return false;
   const message = MESSAGES.has(way);
   if (message && reaches.setup) return false;
   if (!message && !OWN_LINKS.has(way)) return true;
