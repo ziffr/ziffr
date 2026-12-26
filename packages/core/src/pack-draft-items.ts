@@ -118,7 +118,7 @@ function checkedPick(pick: unknown): Record<PackDraftKind, number[]> & { hierarc
   if (!Array.isArray(trees) || trees.length > PACK_HIERARCHY_LIMITS.hierarchies || !trees.every((id) => typeof id === "string" && id.length <= 64)) {
     throw new Refused(`Pick at most ${PACK_HIERARCHY_LIMITS.hierarchies} Hierarchies.`);
   }
-  if (!PACK_DRAFT_KINDS.some((k) => out[k].length)) throw new Refused("Pick at least one thing for the Starter Kit.");
+  if (!PACK_DRAFT_KINDS.some((k) => out[k].length) && !(trees as string[]).length) throw new Refused("Pick at least one thing for the Starter Kit.");
   return { ...out, hierarchies: [...new Set(trees as string[])] };
 }
 
