@@ -93,7 +93,7 @@ The steps form a timeline from top to bottom. Each step is one row with its titl
 | **Approve** | **Unusual values only** or **Every value**; one to three **Approvers** in order; **When nobody else can approve** | Which values wait for Approval and who confirms them. See [Approval](#what-happens-to-a-value). One per Workflow. |
 | **Tell** | a condition; **Add a person…**, **Add a Group…** | See [Tell](#tell). Up to 3 per Workflow, 20 people each. |
 | **Checklist item** | **Kind**, **Its words**, who | See [Checklist items](#checklist-items). |
-| **Send Snapshot** | **Dashboard**, **Send to** | See [Send a Snapshot](#send-a-snapshot). One per Workflow. |
+| **Send Snapshot** | **Dashboard**, **Send to**, **When**, **If something is still missing**, **The link opens** | See [Send a Snapshot](#send-a-snapshot). One per Workflow. |
 | **Publish** | **lock the period once published** | Always last. With it, the value is published and the period **Lock**ed once it has ended. Without it, the period stays open for later values. |
 
 A Metric that adds up all values is not published by its first value: see [A running total](#a-running-total).
@@ -128,13 +128,30 @@ An item is a short text of your own, plain words of 1 to 500 characters with no 
 
 ### Send a Snapshot
 
-When a period is [finished](#finished-period), Ziffr takes the period's Snapshot of the dashboard you pick, in your name, shows it, and sends each person you name who may open the dashboard a **link**, once per period.
+Ziffr takes the period's [Closing Snapshot](18-findings-and-sharing.md#interim-and-closing-snapshots) of the dashboard you pick, in your name, shows it, and sends each person you name who may open the dashboard a **link**, once per period. No file is sent. [How your numbers are kept](31-how-your-numbers-are-kept.md#how-a-period-is-closed) explains how this fits with locking.
+
+| Setting | Choices |
+| --- | --- |
+| **When** | **As soon as everything is in**: the period is [finished](#finished-period). Or **On a set day**: a weekday and time after the period ends. |
+| **If something is still missing** | **Send anyway on working day** 5 (or another number) **after the period ends**. The Snapshot then lists what is missing. Or **Keep waiting, and tell me**. New steps send anyway; steps from before this setting keep waiting until you change them. |
+| **The link opens** | **The Snapshot**, or **Slides**: the same kept numbers, one part per slide. |
 
 - It needs a Publish step that locks, a dashboard you own or edit whose Metrics you all see, and a period of a week or longer.
-- A shown Snapshot of the period is used. An untouched automatic one is shown first. One someone wrote in is waited for up to 60 days, and you are told once to show it.
+- A Closing Snapshot already shown is used. An untouched automatic one is shown first. One someone wrote in is waited for, and you are told to show it. An interim one is never sent. Why a period was not sent because of a written draft or a lost dashboard is told to the Workflow's owner only.
 - The message holds only the Workflow's name, the period, the dashboard's name and the link. Whoever opens it sees only the Metrics they may see.
 - Someone who may not open the dashboard is skipped, and only you are told who. The step never shares the dashboard and never makes a View Link.
 - It waits out Quiet Hours; recipients can choose **Stop telling me**. A period unlocked and locked again, or a value corrected later, sends nothing more, and a period that ended before you added the step is not sent. Decks are not sent. Programs and assistants cannot change the dashboard or people. The demo sends nothing.
+
+#### See how each period stands
+
+The **Runs** tab lists the periods of the step under **Snapshots sent**:
+
+| State | What it means |
+| --- | --- |
+| **Waiting** | What is missing, as far as you may see it, and the latest day it goes out. The owner can press **Remind them**, or **Send now**, which asks first: it closes the period for the dashboard with the gaps listed, and cannot be undone. |
+| **Sent, complete** | When it went. The owner also sees to how many people. |
+| **Sent with gaps** | It went with something missing. **Open Snapshot** shows what. |
+| **Not sent** | The reason, such as a Metric on the dashboard you no longer see. The owner is told too. |
 
 ### Tell the owner when a period locks
 
@@ -278,7 +295,7 @@ A dashboard can take its [Snapshot](18-findings-and-sharing.md#snapshots) by its
 
 ### Finished period
 
-A period is **finished** once every value asked for is published and locked and every checklist task is done. Ziffr then does the **Send Snapshot** step, once. A task reopened later makes it unfinished again but sends nothing twice. The page and the assistant tool `period_status` say whether it is finished.
+A period is **finished** once every value asked for is published and locked and every checklist task is done. Ziffr then does the **Send Snapshot** step, once, unless it went earlier with something missing or waits for its set day. A task reopened later makes it unfinished again but sends nothing twice. The page and the assistant tool `period_status` say whether it is finished.
 
 ## What happened, period by period
 

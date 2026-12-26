@@ -7,6 +7,7 @@ import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import * as wf from "@ziffr/core/workflows";
 import * as questions from "@ziffr/core/questions";
+import * as sendStatus from "@ziffr/core/snapshot-status";
 import { decideHeldValues } from "@ziffr/core/held-approvals";
 import type { WorkflowConfig } from "@ziffr/core/types";
 
@@ -153,4 +154,21 @@ export async function setAway(userId: string, starts: string | null, ends: strin
     await wf.setAway(await currentActor(), String(userId), starts, ends);
     done();
   }));
+}
+
+/** Closes a period and sends its Snapshot now, whatever is missing: the Workflow's owner only, once a period. */
+export async function sendSnapshotNow(workflowId: number, period: string) {
+  return attempt(async () => {
+    await sendStatus.sendSnapshotNow(await currentActor(), Number(workflowId), String(period));
+    done();
+  });
+}
+
+/** Reminds whoever a period's Snapshot still waits for; returns how many were reminded. The Workflow's owner only. */
+export async function remindMissing(workflowId: number, period: string) {
+  return attempt(async () => {
+    const n = await sendStatus.remindMissing(await currentActor(), Number(workflowId), String(period));
+    done();
+    return n;
+  });
 }

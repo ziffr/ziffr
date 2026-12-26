@@ -48,6 +48,8 @@ const PURE = new Set([
   "deck-drawing/chart-form",
   // The Workflows overview and the plain summary of a Workflow's rule: imports only other pure modules.
   "workflow-overview",
+  // When a Send Snapshot step goes and what a Snapshot says was missing (spec 0139): imports only other pure modules.
+  "missing-rules",
 ]);
 
 const files = [];

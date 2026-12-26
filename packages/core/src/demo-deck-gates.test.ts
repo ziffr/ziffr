@@ -126,7 +126,10 @@ describe("every writer of a Snapshot in snapshots.ts", () => {
   it("names its writers, so a new one fails here until it is gated or says why it is not", () => {
     const writers = [...src("snapshots.ts").matchAll(/from\("dashboard_snapshots"\)\.(?:insert|update|delete)\(/g)].length;
     // takeSnapshot (insert), editSnapshotWords (two updates), showSnapshot, deleteSnapshot: one each, the edit's second after its first.
-    expect(writers).toBe(5);
+    // dropInterim removes only what `replaceable` lets through, which refuses the seed's.
+    expect(writers).toBe(6);
+    expect(body("snapshots.ts", "replaceable")).toContain('refuseSeeded(actor, "dashboard_snapshots", r.id)');
+    expect(body("snapshots.ts", "dropInterim")).toContain("of await replaceable(");
   });
 });
 

@@ -6,6 +6,7 @@
 // object; every person must be of this Workspace, every Metric picked for a Slot one the actor sees, every Feed a live
 // one of the Workspace. Wrong ids and keys are refused at once; what is only unfinished or not allowed is collected as
 // a problem, and setting up refuses while there is one.
+import { DEFAULT_SEND_ANYWAY } from "./missing-rules";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { liveFeed } from "./feeds";
@@ -331,6 +332,7 @@ function filledStep(f: Filling, s: WorkflowStep, at: PlacedStep | undefined, flo
   if (s.type === "send_snapshot") {
     if (at?.dashboard === undefined) f.notes.push(`The Send Snapshot step of ${flow.name} waits: pick its dashboard and people in the Workflow.`);
     else sends.push({ workflow: flow, dashboard: at.dashboard, people: atMost(f, holders(f, at.to, flow.line), `The Snapshot of ${flow.name}`) });
+    return { ...s, sendAnyway: DEFAULT_SEND_ANYWAY };
   }
   return s;
 }

@@ -34,7 +34,10 @@ import { widgetWithoutOutside, withoutKeptResult } from "./deck-content";
 import { analysesPlanOf } from "./analyses-plan";
 import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import type { OfferedTile } from "./offered-dashboards";
-import { dataAsOf, firstValueEnd, withoutGoals, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriodKind, withoutNoteId } from "./snapshot-periods";
+import { gatherMissing, readMissing } from "./missing";
+import { isComplete, keptMissing, type KeptMissing, type MissingShown } from "./missing-rules";
+import { closesOn } from "./closing";
+import { dataAsOf, firstValueEnd, withoutGoals, snapshotChoicesFor, snapshotPeriod, type SnapshotChoices, type SnapshotPeriod, type SnapshotPeriodKind, withoutNoteId } from "./snapshot-periods";
 import { ensureBaseline, recordVersion } from "./versions";
 import { shownData } from "./view-links";
 import { widgetMetricIds } from "./widget-metrics";
@@ -72,7 +75,9 @@ export type SnapshotWords = { intro?: string; widgets?: Record<string, WidgetWor
  * only, no names), so who may open a draft can be asked without opening it. Snapshots frozen before have neither a
  * sealed `data` nor `metricIds`: their Metrics are read from `data.metrics`. `fontSet` is the dashboard's own Font Set,
  * by name, only where it had one; the Themes in `data` keep their own fonts. */
-type Frozen = { name: string; themeId: number | null; fontSet?: string; widgets: Widget[]; data: CanvasData; metricIds?: number[]; includesOffered?: boolean; offered?: Record<number, OfferedTile> };
+type Frozen = { name: string; themeId: number | null; fontSet?: string; widgets: Widget[]; data: CanvasData; metricIds?: number[]; includesOffered?: boolean; offered?: Record<number, OfferedTile>;
+  /** What was missing when it was taken, as ids only (missing.ts reads it for each reader). Absent before spec 0139. */
+  missing?: KeptMissing };
 
 /** The Metric ids a Snapshot kept, from what SQL reads of its frozen part (`ids`, and the older `legacy` data.metrics).
  * Null when it says neither: a Snapshot that does not say what it kept is not opened by anyone who has not seen it, never
@@ -95,6 +100,8 @@ const MAX_YEARS_BACK = 10;
 export type SnapshotSummary = {
   id: number; dashboardId: number; kind: SnapshotPeriodKind; start: string; end: string; label: string;
   takenBy: string; takenAt: string; automatic: boolean; shownAt: string | null; wordsChangedAt: string | null;
+  /** Taken by hand before the period was closed (GLOSSARY: Interim Snapshot); false for the Closing one. */
+  interim: boolean;
 };
 
 /** A Snapshot opened to read: its summary, the dashboard's name and theme then, the introduction, and its widgets
@@ -104,19 +111,23 @@ export type OpenSnapshot = SnapshotSummary & { name: string; themeId: number | n
   hiddenParts: number;
   /** The names of the Metrics it shows the reader that have been deleted since, without the mark. */
   deletedMetrics: string[];
-  corrections: Correction[] };
+  corrections: Correction[];
+  /** What was missing when it was taken, the lines this reader may see; null when nothing was, or it was not kept then. */
+  missing: MissingShown | null;
+  /** For an interim one: the period's Closing Snapshot, when there is one the reader may open. */
+  closingId: number | null };
 
 /** A value the Snapshot kept that differs from the one recorded now (#177): the Snapshot keeps `was`; `now` is the
  * current value, null when it was removed. Only for Metrics the reader sees now. */
 export type Correction = { metricId: number; slug: string; period: string; was: number; now: number | null };
 
-const SUMMARY = "id, dashboard_id, period_kind, period_start, period_end, label, taken_by, taken_at, automatic, shown_at, words_changed_at";
+const SUMMARY = "id, dashboard_id, period_kind, period_start, period_end, label, taken_by, taken_at, automatic, interim, shown_at, words_changed_at";
 
-type Row = { id: number; dashboard_id: number; period_kind: SnapshotPeriodKind; period_start: string; period_end: string; label: string; taken_by: string; taken_at: string; automatic: boolean; shown_at: string | null; words_changed_at: string | null; workspace_id?: string; frozen?: Frozen | null; words?: SnapshotWords };
+type Row = { id: number; dashboard_id: number; period_kind: SnapshotPeriodKind; period_start: string; period_end: string; label: string; taken_by: string; taken_at: string; automatic: boolean; interim: boolean; shown_at: string | null; words_changed_at: string | null; workspace_id?: string; frozen?: Frozen | null; words?: SnapshotWords };
 
 const summary = (r: Row): SnapshotSummary => ({
   id: r.id, dashboardId: r.dashboard_id, kind: r.period_kind, start: r.period_start, end: r.period_end, label: r.label,
-  takenBy: r.taken_by, takenAt: r.taken_at, automatic: r.automatic, shownAt: r.shown_at, wordsChangedAt: r.words_changed_at,
+  takenBy: r.taken_by, takenAt: r.taken_at, automatic: r.automatic, shownAt: r.shown_at, wordsChangedAt: r.words_changed_at, interim: Boolean(r.interim),
 });
 
 /** The actor's role on a dashboard of their workspace, or null. */
@@ -182,7 +193,11 @@ export async function snapshotChoices(actor: Actor, dashboardId: number, opts: {
   const { data, error } = await db().from("dashboard_snapshots").select(SUMMARY).eq("workspace_id", ws).eq("dashboard_id", dashboardId).is("deleted_at", null);
   if (error) throw error;
   const taken = (await listable(actor, (data ?? []) as Row[])).map(summary);
-  return snapshotChoicesFor(first, opts.today ?? (await workspaceToday(ws)), await yearStartOf(ws), taken);
+  const today = opts.today ?? (await workspaceToday(ws));
+  const choices = snapshotChoicesFor(first, today, await yearStartOf(ws), taken);
+  const closes = await closesOn(ws, dashboardId, metricIds, Object.values(choices).flatMap((c) => c.periods), today);
+  for (const c of Object.values(choices)) for (const p of c.periods) p.closes = closes.has(`${p.kind}:${p.start}`);
+  return choices;
 }
 
 /** In a demo visit, refuses in plain words, without computing anything, a Snapshot that is certain to fail at the write: the demo
@@ -199,14 +214,16 @@ export async function assertSnapshotRoom(actor: Actor, dashboardId: number, peri
   if (count >= DEMO_ROW_CAPS.snapshots) throw new DemoSizeRefused(demoLimitWords("snapshots"));
   const p = snapshotPeriod(period?.kind as SnapshotPeriodKind, String(period?.start ?? ""), await yearStartOf(ws));
   if (!p) return;
-  const same = demoData(await db().from("dashboard_snapshots").select("id").eq("workspace_id", ws).eq("dashboard_id", dashboardId).eq("period_kind", p.kind).eq("period_start", p.start).is("deleted_at", null).limit(1));
+  const same = demoData(await db().from("dashboard_snapshots").select("id").eq("workspace_id", ws).eq("dashboard_id", dashboardId).eq("period_kind", p.kind).eq("period_start", p.start).eq("interim", false).is("deleted_at", null).limit(1));
   if (same?.length) throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
 }
 
 /** Takes a Snapshot of a dashboard for a week, month, quarter, half-year or year (`start` is its first day) that is over, within the
- * last ten years: the dashboard's owner and Editors, who must see every Metric on it. It starts as a draft. `today`
- * (yyyy-mm-dd) is the workspace's own day unless given, as the daily run does. Returns its id. */
-export async function takeSnapshot(actor: Actor, dashboardId: number, period: { kind: unknown; start: unknown }, opts: { automatic?: boolean; today?: string; accessKeyId?: number; workflowId?: number; turn?: SnapshotTurn } = {}): Promise<number> {
+ * last ten years: the dashboard's owner and Editors, who must see every Metric on it. It starts as a draft. It is the period's
+ * Closing Snapshot when Ziffr takes it (`automatic`), when it is taken to close the period (`close`), or when the period is
+ * closed anyway: everything Locked, or its closing day passed (closing.ts). Until then it is an interim one, which replaces
+ * the interim one before it. A period with a Closing Snapshot takes no other. `today` (yyyy-mm-dd) is the workspace's own day unless given, as the daily run does. Returns its id. */
+export async function takeSnapshot(actor: Actor, dashboardId: number, period: { kind: unknown; start: unknown }, opts: { automatic?: boolean; close?: boolean; today?: string; accessKeyId?: number; workflowId?: number; turn?: SnapshotTurn } = {}): Promise<number> {
   assertCan(actor, "create");
   if (!Number.isInteger(dashboardId)) throw new Forbidden();
   const p = snapshotPeriod(period?.kind as SnapshotPeriodKind, String(period?.start ?? ""), await yearStartOf(actor.workspaceId));
@@ -223,13 +240,21 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const today = opts.today ?? (await workspaceToday(ws));
   if (p.end >= today) throw new Refused(`${p.label} is not over yet. Take its Snapshot once it is.`);
   if (Number(p.start.slice(0, 4)) < Number(today.slice(0, 4)) - MAX_YEARS_BACK) throw new Refused(`Snapshots go back ${MAX_YEARS_BACK} years at most.`);
-  const { count } = await db().from("dashboard_snapshots").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("dashboard_id", dashboardId).is("deleted_at", null);
-  const most = await sendingLimit("snapshotsPerDashboard");
-  if ((count ?? 0) >= most) throw new Refused(`A dashboard keeps ${most} Snapshots at most. Delete old ones first.`);
+  const { data: sofar, error: unread } = await db().from("dashboard_snapshots").select("id, interim, shown_at, taken_by, words_changed_at, period_kind, period_start").eq("workspace_id", ws).eq("dashboard_id", dashboardId).is("deleted_at", null);
+  if (unread || !sofar) throw new Error("The dashboard's Snapshots could not be read.");
+  const ofPeriod = sofar.filter((r) => r.period_kind === p.kind && r.period_start === p.start);
+  if (ofPeriod.some((r) => !r.interim)) throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   const { widgets, metricIds } = await snapshotWidgets(actor, dashboardId);
   // Whoever takes it vouches for what it shows: every Metric on it must be one they see, or a live Offered Metric they read as a
   // non-Guest member (spec 0088 D5); never through an Access Key. The offered numbers are kept sealed in the data, marked.
   await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
+  const interim = !opts.automatic && !opts.close && !(await closesOn(ws, dashboardId, metricIds, [p], today)).has(`${p.kind}:${p.start}`);
+  // The interim ones it takes the place of, by the rules of deleting one; one that stays counts as any other Snapshot does.
+  const replaced = await replaceable(actor, dash.role, ofPeriod.filter((r) => r.interim && (interim || !r.shown_at)), opts.accessKeyId, opts.automatic);
+  // One interim Snapshot per period: where the actor may not replace the one there is, they take none beside it.
+  if (interim && replaced.length < ofPeriod.length) throw new Refused(`There is an interim Snapshot of ${p.label} already, and ${opts.accessKeyId === undefined ? "only the dashboard's owner can replace it" : "it was shown, written in or taken by someone else, so it is replaced in Ziffr only"}.`);
+  const most = await sendingLimit("snapshotsPerDashboard");
+  if (sofar.length - replaced.length >= most) throw new Refused(`A dashboard keeps ${most} Snapshots at most. Delete old ones first.`);
   const offered = await offeredToKeep(actor, metricIds, p.end);
   const full = await getCanvasData(ws, actor.personId, { seriesOf: metricIds, keepNoteId: true });
   // The values of the Metric periods complete by the period's last day; Targets and Projections as they are now.
@@ -238,6 +263,11 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
   const rests = await restsNow(ws, cut);
   const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
+  // What was missing on the day, as ids only: read from the values as the taker sees them, before anything can arrive.
+  const missing = await gatherMissing(ws, {
+    metrics: full.metrics.filter((m) => metricIds.includes(m.id) && cut.metrics.some((x) => x.id === m.id)), p, today, flows: opts.workflowId ? [opts.workflowId] : [],
+    stands: (m, start) => ((cut.pending?.[m.id] ?? []).includes(start) ? "waits" : (cut.series[m.slug] ?? []).some((x) => x.period === start) || cut.breakdowns?.[m.id]?.[start] ? "in" : "out"),
+  });
   // Each widget keeps what drawing needs, nothing else.
   const kept = widgets.map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
   // The words are kept apart (and sealed, spec 0028) and every reader puts them back on the widgets: the frozen part
@@ -245,7 +275,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const words: SnapshotWords = { intro: String(dash.intro ?? ""), widgets: Object.fromEntries(kept.map((w) => [String(w.id), wordsOf(w)])) };
   // A key Ziffr does not know is not kept.
   const font = fontSet(dash.font_set)?.key;
-  const frozen: Frozen = { name: dash.name, themeId: dash.theme_id ?? null, ...(font ? { fontSet: font } : {}), widgets: kept.map((w) => ({ ...w, title: null, settings: mapSettingsWords(w.settings, () => undefined) as WidgetSettings })), data };
+  const frozen: Frozen = { name: dash.name, themeId: dash.theme_id ?? null, ...(font ? { fontSet: font } : {}), widgets: kept.map((w) => ({ ...w, title: null, settings: mapSettingsWords(w.settings, () => undefined) as WidgetSettings })), data, ...(isComplete(missing) ? {} : { missing }) };
   // The words are bound to their Snapshot, so its id is taken first.
   const [snapshotId] = await reserveIds("dashboard_snapshots", 1);
   // The Breakdown labels it froze are words too: sealed for this Snapshot, at their place in its data.
@@ -258,14 +288,62 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   if (inDemoVisit(actor) && JSON.stringify(sealedFrozen).length > DEMO_SNAPSHOT_LIMITS.frozenBytes) throw new DemoSizeRefused("This dashboard holds too much to keep as a Snapshot in the demo. Take one of a smaller dashboard.");
   const { data: made, error } = await db().from("dashboard_snapshots").insert({
     id: snapshotId, workspace_id: ws, dashboard_id: dashboardId, period_kind: p.kind, period_start: p.start, period_end: p.end, label: p.label,
-    taken_by: actor.personId, automatic: Boolean(opts.automatic), frozen: sealedFrozen, words: await sealedWords(ws, snapshotId, words),
+    taken_by: actor.personId, automatic: Boolean(opts.automatic), interim, frozen: sealedFrozen, words: await sealedWords(ws, snapshotId, words),
   }).select("id").single();
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
+  await dropInterim(actor, { id: dashboardId, name: dash.name, role: dash.role }, p, replaced, snapshotId, interim, opts.accessKeyId, opts.automatic);
   await scrubErasedGoalWords(ws, cut.goals, { table: "dashboard_snapshots", id: made.id as number }); // a note erased for good while this was being taken
-  await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
+  await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(interim ? { interim: true } : {}), ...(missing.values.length ? { values_missing: missing.values.length } : {}), ...(missing.tasks.length ? { tasks_missing: missing.tasks.length } : {}), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
   return made.id as number;
+}
+
+/** Closes a finished period now (GLOSSARY: Closing Snapshot): takes its Closing Snapshot by hand though something is still
+ * missing; what is, is kept with it. The rules are those of `takeSnapshot`. It cannot be undone except by deleting it. */
+export async function closePeriodNow(actor: Actor, dashboardId: number, period: { kind: unknown; start: unknown }, opts: { today?: string; turn?: SnapshotTurn } = {}): Promise<number> {
+  return takeSnapshot(actor, dashboardId, period, { ...opts, close: true });
+}
+
+/** Which interim Snapshots the actor may have replaced, by the rules of `deleteSnapshot`: the dashboard's owner any; an Editor
+ * only a draft they took themselves that nobody was shown or has written in, so taking one never removes what others
+ * were given or wrote. An Access Key is held to the Editor's rule whatever the person's role: a program may not remove what
+ * was shown or written, as it cannot delete a Snapshot either. What Ziffr takes by itself or for a Workflow (`automatic`)
+ * is held to it too for a written draft: nobody's words go without someone choosing to. Never one of the demo's seed. */
+async function replaceable(actor: Actor, role: string, rows: { id: number; shown_at: string | null; taken_by: string | null; words_changed_at: string | null }[], accessKeyId?: number, automatic?: boolean): Promise<number[]> {
+  const own = role !== "owner" || accessKeyId !== undefined;
+  const out: number[] = [];
+  for (const r of rows) {
+    if (own && (r.taken_by !== actor.personId || r.shown_at)) continue;
+    if (own || (automatic && !r.shown_at)) {
+      if (r.words_changed_at) continue;
+      // A draft that was written in has a Version.
+      const { count, error } = await db().from("versions").select("id", { count: "exact", head: true }).eq("object_type", "snapshot").eq("object_id", r.id);
+      if (error || count) continue;
+    }
+    if (await refuseSeeded(actor, "dashboard_snapshots", r.id).then(() => true, () => false)) out.push(r.id);
+  }
+  return out;
+}
+
+/** Removes the interim Snapshots a new one takes the place of, as `deleteSnapshot` does: numbers, words and Versions go, and
+ * each is written down. What may go is asked again now, since taking one takes a while: one shown or written in meanwhile
+ * stays. The new Snapshot is there by now, so a failure here leaves an extra one, never none. */
+async function dropInterim(actor: Actor, dash: { id: number; name: string; role: string }, p: SnapshotPeriod, ids: number[], by: number, interim: boolean, accessKeyId?: number, automatic?: boolean): Promise<void> {
+  if (!ids.length) return;
+  const ws = actor.workspaceId;
+  const { data: rows } = await db().from("dashboard_snapshots").select("id, shown_at, taken_by, words_changed_at").eq("workspace_id", ws).eq("interim", true).in("id", ids).is("deleted_at", null);
+  for (const id of await replaceable(actor, dash.role, (rows ?? []).filter((r) => interim || !r.shown_at), accessKeyId, automatic)) {
+    let q = db().from("dashboard_snapshots").update({ deleted_at: new Date().toISOString(), deleted_by: actor.personId, frozen: null, words: {} }).eq("id", id).eq("workspace_id", ws).eq("interim", true).is("deleted_at", null);
+    // Only the owner in person, taking a new interim one, replaces one that was shown.
+    if (!interim || dash.role !== "owner" || accessKeyId !== undefined) q = q.is("shown_at", null);
+    if (automatic) q = q.is("words_changed_at", null);
+    const { data: gone, error } = await q.select("id");
+    if (error) console.error("An interim Snapshot that was replaced could not be removed");
+    if (error || !gone?.length) continue;
+    await db().from("versions").delete().eq("object_type", "snapshot").eq("object_id", id);
+    await audit(actor, { kind: "snapshot.deleted", object: { type: "dashboard", id: dash.id, name: dash.name }, accessKeyId, details: { snapshot_id: id, period: p.label, replaced_by: by } });
+  }
 }
 
 /** A dashboard's Snapshots the actor may open, newest period first: shown ones for everyone who may open the
@@ -279,7 +357,7 @@ export async function listSnapshots(actor: Actor, dashboardId: number, known?: r
   if (dash.role !== "owner" && dash.role !== "editor") q = q.not("shown_at", "is", null);
   // Newest first by the period's last day; of those ending on the same day the longer first: 2026, H2 2026, Q4
   // 2026, December 2026.
-  const { data } = await q.order("period_end", { ascending: false }).order("period_start").order("id", { ascending: false }).limit(200);
+  const { data } = await q.order("period_end", { ascending: false }).order("period_start").order("interim").order("id", { ascending: false }).limit(200);
   return (await listable(actor, (data ?? []) as Row[])).map(summary);
 }
 
@@ -405,8 +483,27 @@ export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asP
   const data = await inKeptFonts(actor.workspaceId, keptDay(frozen.data, row), frozen.fontSet);
   const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   const ids = seen.data.metrics.map((m) => m.id);
-  const corrections = ids.length ? correctedSince(seen.data, await recordedNow(actor, ids)) : [];
-  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections };
+  const kept = keptMissing(frozen.missing);
+  const now = ids.length ? await recordedNow(actor, ids) : null;
+  const corrections = now ? correctedSince(seen.data, now) : [];
+  // The box "What was missing" is read for this reader, by today's rules; a program gets the missing values only, and no name.
+  const lines = await readMissing(actor, kept, { metrics: seen.data.metrics, now, valuesOnly: opts.asPerson !== true });
+  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections, missing: kept && lines.length ? { at: kept.at, lines } : null, closingId: row.interim ? await closingOf(actor, row) : null };
+}
+
+/** What was missing in a Snapshot, the lines the actor may read; null when they may not open it. Used where a Snapshot is
+ * listed with how complete it is (snapshot-status.ts), so it is read by the same rules as the Snapshot itself. */
+export async function missingOfSnapshot(actor: Actor, id: number): Promise<MissingShown | null> {
+  const open = await openSnapshot(actor, id, { asPerson: true }).catch(() => null);
+  return open && (open.missing ?? { at: open.takenAt.slice(0, 10), lines: [] });
+}
+
+/** The Closing Snapshot of an interim one's period, when the actor may open it. */
+async function closingOf(actor: Actor, row: Row): Promise<number | null> {
+  const { data } = await db().from("dashboard_snapshots").select(SUMMARY).eq("workspace_id", actor.workspaceId).eq("dashboard_id", row.dashboard_id).eq("period_kind", row.period_kind).eq("period_start", row.period_start).eq("interim", false).is("deleted_at", null);
+  const dash = await roleOn(actor, row.dashboard_id);
+  const writes = dash?.role === "owner" || dash?.role === "editor";
+  return (await listable(actor, ((data ?? []) as Row[]).filter((r) => r.shown_at || writes)))[0]?.id ?? null;
 }
 
 /** What the Totals in a Snapshot rested on when it was taken (total-views.ts). Server only: it names Metrics its reader
@@ -457,7 +554,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
  * words written about it, nothing else. Null when it is a draft, deleted or of another dashboard. No Actor: the
  * link's owner chose to show it, as with any View Link (view-links.ts checks the link first). The offered numbers the copy kept are
  * given only to `withOffered` (the link builders, which judge them again: spec 0088 D5, D6); everyone else gets none. */
-export async function snapshotForLink(snapshotId: number, dashboardId: number, keptWords?: SnapshotWords | null, withOffered = false): Promise<{ name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; label: string; takenAt: string; offered?: Record<number, OfferedTile>; words: SnapshotWords } | null> {
+export async function snapshotForLink(snapshotId: number, dashboardId: number, keptWords?: SnapshotWords | null, withOffered = false): Promise<{ name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; label: string; takenAt: string; interim: boolean; offered?: Record<number, OfferedTile>; words: SnapshotWords } | null> {
   const { data } = await db().from("dashboard_snapshots").select(`${SUMMARY}, workspace_id, frozen, words`).eq("id", snapshotId).eq("dashboard_id", dashboardId).is("deleted_at", null).not("shown_at", "is", null).maybeSingle();
   const row = data as unknown as Row | null;
   if (!row?.frozen) return null;
@@ -468,7 +565,7 @@ export async function snapshotForLink(snapshotId: number, dashboardId: number, k
   const words = keptWords ?? await readWords(String(row.workspace_id), row);
   const widgets = withWords(row.frozen.widgets, words);
   const drawn = await inKeptFonts(String(row.workspace_id), keptDay(row.frozen.data, row), frozen.fontSet);
-  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, words, ...(withOffered && row.frozen.offered ? { offered: row.frozen.offered } : {}) };
+  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, interim: Boolean(row.interim), words, ...(withOffered && row.frozen.offered ? { offered: row.frozen.offered } : {}) };
 }
 
 /** A shown Snapshot as one reader gets it on a deck's slide (spec 0061): what opening it shows them. */
@@ -479,6 +576,8 @@ export type ShownSnapshot = SnapshotSummary & {
   /** How many widgets the Snapshot keeps, the ones this reader does not get included. */
   kept: number;
   data: CanvasData;
+  /** What was missing when it was taken, the lines this reader may see. */
+  missing: MissingShown | null;
 };
 
 /** A shown Snapshot for a deck that draws it (spec 0061), by exactly the rules of opening it: whoever may open the
@@ -497,7 +596,10 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...(opts.noGoals ? withoutGoals(seen.data) : seen.data), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
-  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data };
+  const missed = keptMissing(frozen.missing);
+  const ids = seen.data.metrics.map((m) => m.id);
+  const lines = missed ? await readMissing(actor, missed, { metrics: seen.data.metrics, now: ids.length ? await recordedNow(actor, ids) : null, valuesOnly: opts.asPerson !== true }) : [];
+  return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, data, missing: missed && lines.length ? { at: missed.at, lines } : null };
 }
 
 /** Widgets top to bottom, then left to right: the order a Snapshot is read in. */

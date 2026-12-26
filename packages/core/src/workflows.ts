@@ -1,6 +1,7 @@
 // Workflows (GLOSSARY: Workflow, Stand-in, Away, Approval, Self-check, Lock): defining them, giving a Metric one,
 // running them, approving or sending back values, checking one's own, locking periods, stand-ins and away dates. Every function takes the Actor first
 // and works only inside the actor's Workspace.
+import { cleanWhen, MAX_SEND_ANYWAY } from "./missing-rules";
 import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { arrivalKind } from "./workflow-rules";
@@ -202,8 +203,12 @@ async function cleanSendSnapshot(actor: Actor, s: SendSnapshot, idOk: (id: unkno
   const was = (known.stored?.steps ?? []).find((x): x is SendSnapshot => x.type === "send_snapshot" && x.id === id);
   const dashboardId = Number.isInteger(Number(s.dashboardId)) && Number(s.dashboardId) > 0 ? Number(s.dashboardId) : 0;
   if (dashboardId && dashboardId !== was?.dashboardId && !(await mayTakeSnapshot(actor, dashboardId))) throw new Error("Pick a dashboard you own or edit and see every Metric of: its Snapshot is taken in your name.");
+  // Outside input: a day, an hour and a number in their bounds, or the setting is left out (it then keeps waiting, spec 0139).
+  const when = cleanWhen(s.when);
+  const sendAnyway = Number.isInteger(s.sendAnyway) && Number(s.sendAnyway) >= 1 && Number(s.sendAnyway) <= MAX_SEND_ANYWAY ? Number(s.sendAnyway) : null;
   return {
     type: "send_snapshot", id, dashboardId,
+    ...(when ? { when } : {}), ...(sendAnyway ? { sendAnyway, anywaySince: (was?.sendAnyway && was.anywaySince) || known.today } : {}), ...(s.opens === "slides" ? { opens: "slides" as const } : {}),
     people: known.list(s.people, (x): x is string => typeof x === "string" && known.ids.has(x), TELL_PEOPLE_PER_STEP),
     groups: known.list(s.groups, (x): x is number => typeof x === "number" && known.groupIds.has(x), TELL_GROUPS_PER_STEP),
     // The day it was first saved, kept from the stored step: a period that finished before it is not sent.
@@ -335,8 +340,10 @@ async function auditSendSnapshot(actor: Actor, id: number, name: string, before:
   const diff = (a: string[], b: string[]) => ({ added: b.filter((x) => !a.includes(x)), removed: a.filter((x) => !b.includes(x)) });
   const people = diff(was?.people ?? [], now?.people ?? []);
   const groups = diff((was?.groups ?? []).map(String), (now?.groups ?? []).map(String));
-  if (was?.dashboardId === now?.dashboardId && !people.added.length && !people.removed.length && !groups.added.length && !groups.removed.length) return;
-  await audit(actor, { kind: "workflow.send_snapshot_set", object: { type: "workflow", id, name }, details: { dashboard_id: now?.dashboardId ?? null, was_dashboard_id: was?.dashboardId ?? null, removed: !now, people_added: people.added, people_removed: people.removed, groups_added: groups.added, groups_removed: groups.removed } });
+  const how = (x: SendSnapshot | null) => ({ when: x?.when ? `${x.when.weekday} ${x.when.time}` : null, send_anyway: x?.sendAnyway ?? null, opens: x?.opens ?? "snapshot" });
+  const same = JSON.stringify(how(was)) === JSON.stringify(how(now));
+  if (same && was?.dashboardId === now?.dashboardId && !people.added.length && !people.removed.length && !groups.added.length && !groups.removed.length) return;
+  await audit(actor, { kind: "workflow.send_snapshot_set", object: { type: "workflow", id, name }, details: { dashboard_id: now?.dashboardId ?? null, was_dashboard_id: was?.dashboardId ?? null, removed: !now, ...how(now), people_added: people.added, people_removed: people.removed, groups_added: groups.added, groups_removed: groups.removed } });
 }
 
 /** Changes only the check step of a Workflow the actor owns (GLOSSARY: Unusual Value): when a value is unusual. The

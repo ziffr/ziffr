@@ -384,6 +384,8 @@ describe("every reader of actions.metric_id", () => {
       "practice-copy.ts": "copies the demo's Questions and Tasks on Metrics: both reads ask for a Metric, so a Task with none is never copied",
       "practice-responsive.ts": "answers an open Question or Task of the Practice person to a made-up person, only one with no purpose; a Checklist Task has a purpose, so it is left alone, and the Metric is never read",
       "held-replies.ts": "reads the purpose only",
+      "missing.ts": "reads Checklist Tasks by Workflow, needing no Metric, and Questions by Metric id, so a Task with none is never one",
+      "snapshot-status.ts": "reminds of open Checklist Tasks by Workflow and reads no Metric of them",
       "inbound-email.ts": "reads the purpose only",
       "internal/action-link-mail.ts": "adds a link only for a Question, Task or reminder of an open Action, and makeActionLink refuses a Checklist Item, so a Task with no Metric never gets one",
       "internal/approval-note.ts": "quotes a note only for an open Approval, which is about one Metric: a Checklist Task's purpose stops it before the Metric is read",

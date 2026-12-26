@@ -27,11 +27,12 @@ type Stored = { values: Map<string, string>; unreadable: Set<string>; byCloud: S
 // Kept on globalThis, not in a module variable: the server bundles each route and server action on its own, and a
 // module-level copy forgotten by the save would live on in the others for the seconds of the cache, so mail went on
 // through the server saved before (fresh-install test, run 46870835826).
-const holder = globalThis as { __ziffrStoredSettings?: Stored | null };
+const holder = globalThis as { __ziffrStoredSettings?: Stored | null; __ziffrSettingsRead?: Promise<Omit<Stored, "at">> | null };
 
 /** Forgets what was read from the database, so the next read sees a change at once (after a save, in tests). */
 export function forgetStoredSettings(): void {
   holder.__ziffrStoredSettings = null;
+  holder.__ziffrSettingsRead = null;
 }
 
 /** The values saved on the page or by Ziffr Cloud (`byCloud` names the latter, Trial Limits only), opened, and the names of
@@ -40,6 +41,17 @@ export function forgetStoredSettings(): void {
 export async function storedSettings(strict = false): Promise<Omit<Stored, "at">> {
   const cache = holder.__ziffrStoredSettings;
   if (cache && Date.now() - cache.at < SETTINGS_CACHE_MS) return cache;
+  // A strict reader gets its own error, so it never joins a read that would answer it with the defaults.
+  if (strict) return readStored(true);
+  // Readers of one page that arrive together on an old cache share one query (the limit of reads per page).
+  const running = (holder.__ziffrSettingsRead ??= readStored(false).finally(() => {
+    if (holder.__ziffrSettingsRead === running) holder.__ziffrSettingsRead = null;
+  }));
+  return running;
+}
+
+/** Reads the stored settings from the database and keeps them for the next readers. */
+async function readStored(strict: boolean): Promise<Omit<Stored, "at">> {
   const values = new Map<string, string>();
   const unreadable = new Set<string>();
   const byCloud = new Set<string>();

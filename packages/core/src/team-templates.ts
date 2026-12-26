@@ -4,6 +4,7 @@
 import { listOf, metricsInOrder } from "./placeholders";
 import { mapElementWords, type SlideElement } from "./slide-element";
 import { holdsPlaceholder, mapRichText, namedSlots, placeholder, renumberSlots, richRuns, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
+import { DEFAULT_SEND_ANYWAY } from "./missing-rules";
 import { outsideBraces, typedWords, wholeName, LEFT_OUT } from "./typed-words";
 import { tagSourceId, takesTagSource } from "./tag-source";
 import { RATING_WIDGET_TITLES, holdsRating } from "./rating-widget-kinds";
@@ -441,7 +442,7 @@ export function fromWorkflowTemplate(t: WorkflowTemplateBody, approvers: string[
       switch (s.type) {
         case "approve": return { type: "approve", approvers: approvers.slice(next, (next += s.approvers)), values: s.values ?? "unusual", ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) };
         case "checklist": return s.kind === "tick" ? { type: "checklist", id: "", kind: "tick", text: s.text, assignee: null, dueWorkingDays: s.dueWorkingDays } : { type: "checklist", id: "", kind: "info", text: s.text, day: s.day, people: [], groups: [] };
-        case "send_snapshot": return { type: "send_snapshot", id: "", dashboardId: 0, people: [], groups: [] };
+        case "send_snapshot": return { type: "send_snapshot", id: "", dashboardId: 0, people: [], groups: [], sendAnyway: DEFAULT_SEND_ANYWAY };
         default: return s;
       }
     }),

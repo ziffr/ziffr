@@ -66,7 +66,8 @@ export const FIXED_PAGES = new Set([
 export const MASKED_PAGES = [
   "/actions/:action", "/actions/deck/:deck", "/actions/share/:share", "/connectors/apps/:app",
   "/connectors/going-out/exports/:export", "/dashboards/:dashboard", "/dashboards/:dashboard/present",
-  "/dashboards/:dashboard/snapshots/:snapshot", "/decks/:deck", "/decks/:deck/present", "/decks/:deck/print",
+  "/dashboards/:dashboard/snapshots/:snapshot",
+  "/dashboards/:dashboard/snapshots/:snapshot/present", "/decks/:deck", "/decks/:deck/present", "/decks/:deck/print",
   "/decks/:deck/slides", "/decks/own-powerpoint/:deck", "/decks/own-powerpoint/:deck/check", "/guide/:chapter",
   "/hierarchies/:hierarchy", "/hierarchies/items/:item", "/installation/users/:user",
   "/installation/users/:user/delete", "/installation/workspaces/:workspace", "/metrics/:metric",

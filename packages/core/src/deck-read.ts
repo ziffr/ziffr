@@ -1,5 +1,6 @@
 // What one person reads of a deck Ziffr made (GLOSSARY: Deck, Deck Description, Share; spec 0069). The viewer, the PDF
 // and the downloads are made from this answer and nothing else, so what is not in it reaches no screen and no file.
+import type { MissingShown } from "./missing-rules";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { withWorkspaceDay } from "./workspace-clock";
 import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
@@ -110,6 +111,13 @@ const UNREAD = "The deck could not be read.";
  * the error tells nobody that a deck exists. */
 const roleOn = async (actor: Actor, id: number) => (await visibleDecks(actor.workspaceId, actor.personId, undefined, true)).find((d) => d.id === id)?.role;
 
+/** What was missing of the Metrics on one slide, and nothing else of the box: a deck is sent only what its slide draws, without
+ * who was asked. Nothing at all in a file mailed to an address (the caller leaves it out): what was missing is not for outsiders. */
+function missingOn(missing: MissingShown | null, metrics: readonly number[]): MissingShown | null {
+  const lines = (missing?.lines ?? []).flatMap((l) => (l.kind === "value" && metrics.includes(l.metricId) ? [{ ...l, people: [], since: [] }] : []));
+  return missing && lines.length ? { at: missing.at, lines } : null;
+}
+
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
  * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read.
@@ -146,7 +154,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
-    ...p.form, data: cutTo(p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt,
+    ...p.form, data: cutTo(p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
