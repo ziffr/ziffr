@@ -71,13 +71,13 @@ describe("a Practice Workspace's Sections", () => {
     const cards = async () => (await db().from("widgets").select("id", { count: "exact", head: true }).eq("workspace_id", ws).neq("template", "section")).count;
     const before = await cards();
 
-    await db().from("practice_section_queue").upsert({ workspace_id: ws }).throwOnError();
+    await db().from("workspaces").update({ practice_sections_due: true }).eq("id", ws).throwOnError();
     expect((await placePracticeSections()).failed).toBe(0);
     const { "Sales monthly": _sales, "Support weekly": _support, ...untouched } = want;
     expect(await sections(ws)).toEqual(untouched);
     expect(await cards()).toBe(before);
 
-    // Off the list: a Section removed afterwards stays removed.
+    // The mark is off: a Section removed afterwards stays removed.
     await db().from("widgets").delete().eq("dashboard_id", idOf("Finance monthly")).eq("template", "section").throwOnError();
     await placePracticeSections();
     expect((await sections(ws))["Finance monthly"]).toBeUndefined();

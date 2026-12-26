@@ -1,7 +1,7 @@
 // Sections for the Practice Workspaces made before the demo's dashboards had them (GLOSSARY: Practice Workspace, Section). A copy made
-// now carries them from the demo, so this only works through the list the migration left, once. A dashboard is changed only while it is
-// as the copy made it: the demo's cards, no Section and no change since. No card is added or removed.
-// SECURITY: a job with no person acting. The demo is only read; writes go to listed Practice Workspaces only, and what is written is
+// now carries them from the demo, so this only works through the Workspaces the migration marked, once. A dashboard is changed only
+// while it is as the copy made it: the demo's cards, no Section and no change since. No card is added or removed.
+// SECURITY: a job with no person acting. The demo is only read; writes go to marked Practice Workspaces only, and what is written is
 // the demo's headings and places.
 import { db } from "./db";
 import { insertSealed, openRows } from "./sealed-columns";
@@ -61,31 +61,27 @@ async function place(workspaceId: string, made: number, demo: Board, copy: Board
   return true;
 }
 
-/** Works through up to 25 listed Practice Workspaces and takes each off the list. Returns counts only. */
+/** Works through up to 25 marked Practice Workspaces and takes each one's mark off. Returns counts only. */
 export async function placePracticeSections(): Promise<{ workspaces: number; dashboards: number; failed: number }> {
   const done = { workspaces: 0, dashboards: 0, failed: 0 };
-  const { data: listed, error } = await db().from("practice_section_queue").select("workspace_id").order("workspace_id").limit(PER_RUN);
+  const { data: listed, error } = await db().from("workspaces").select("id, created_at").eq("practice_sections_due", true).not("practice_for", "is", null).order("id").limit(PER_RUN);
   if (error) throw new Error(UNREAD);
   if (!listed?.length) return done;
   const demo = (await boards(DEMO_WORKSPACE_ID)).filter((d) => d.cards.some((c) => c.template === "section"));
-  // A demo with no Sections (never filled here) gives nothing to copy: the list waits.
+  // A demo with no Sections (never filled here) gives nothing to copy: the marks stay.
   if (!demo.length) return done;
   for (const row of listed) {
-    const id = row.workspace_id as string;
+    const id = row.id as string;
     try {
-      const { data: ws, error: unread } = await db().from("workspaces").select("created_at, practice_for").eq("id", id).maybeSingle();
-      if (unread) throw new Error(UNREAD);
-      if (ws?.practice_for) {
-        for (const copy of await boards(id)) {
-          const from = demo.find((d) => d.name === copy.name);
-          if (from && (await place(id, Date.parse(ws.created_at as string), from, copy))) done.dashboards++;
-        }
+      for (const copy of await boards(id)) {
+        const from = demo.find((d) => d.name === copy.name);
+        if (from && (await place(id, Date.parse(row.created_at as string), from, copy))) done.dashboards++;
       }
-      const { error: kept } = await db().from("practice_section_queue").delete().eq("workspace_id", id);
+      const { error: kept } = await db().from("workspaces").update({ practice_sections_due: false }).eq("id", id);
       if (kept) throw new Error(UNREAD);
       done.workspaces++;
     } catch (e) {
-      // It stays listed for the next run.
+      // It stays marked for the next run.
       done.failed++;
       console.error("Nordwind Workspace: no Sections:", (e as Error).message);
     }
