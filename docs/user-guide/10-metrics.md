@@ -27,12 +27,23 @@ Example: Northwind's Sara types "revenue" and presses Enter. She sees **Revenue*
 ### Take a quick look without leaving the list
 
 1. Press **Quick look** beside a Metric's name. It shows when you point at the row, and always on a phone.
-2. Read the panel on the right: latest value, change, trend line, **Target**, **Owner** and the latest six values.
+2. Read the panel on the right: latest value, change, trend line, **Target**, **Owner** and the **Timeline**.
 3. Press **Open the Metric** for the full page, or **Close** (or Esc) to go back to the list.
 
-Example: on Sprint goal met the panel shows the latest answer, the target, the Owner Anna Weber and the last six check-ins.
+The **Timeline** shows what was asked, done and noted about the Metric:
 
-The panel also shows the newest [Value Note](#value-notes), **How it is defined** where it is written down, and **Record a value** if you send in this Metric. The same button sits beside a Widget's title on a dashboard. The page address ends in `?panel=metric-` and the Metric's short name, so a link opens the panel.
+- **Open** comes first: every question and task that still waits, however old.
+- Below it are the periods, newest first, each with its value, its answered and closed questions and tasks, and its [Value Notes](#value-notes) in full. A note on a forecast shows too. Press a period to open its page.
+- Press a question or task to read its replies and answer there. **Mark done** shows on a task that is yours; words in the reply box go with it as a note. **Close** and **Reopen** show on what you asked.
+- **All**, **Questions**, **Tasks** and **Notes** choose what is listed.
+- **Add** writes a note, asks a question or assigns a task about one of the periods shown. It offers only what you may do: a note goes on a value of your own, or on any value if you own or edit the Metric.
+- **Show earlier** adds older periods.
+
+You see only the questions and tasks you may read, as on the Metric's page.
+
+Example: on Sprint goal met the panel shows the latest answer, the target and the Owner Anna Weber. Under **Open** is her question about last week's answer; below are the last six check-ins, one with the note "Two people were ill."
+
+The panel also shows **How it is defined** where it is written down, and **Record a value** if you send in this Metric. The same button sits beside a Widget's title on a dashboard. The page address ends in `?panel=metric-` and the Metric's short name, so a link opens the panel.
 
 ### Download values
 
