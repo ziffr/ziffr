@@ -3,6 +3,9 @@
 // when they may open drafts, and only the Metrics they see now. One with dashboards:write takes a Snapshot as the
 // creator, through the same function the web app uses, so only a dashboard they own or edit, only of a period that is
 // over. A key never shows, deletes or rewrites a Snapshot: that stays with people.
+import type { ApiSection } from "./api-dashboards";
+import type { Widget } from "./types";
+import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader } from "./section-rules";
 import { assertCan, assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { noteOf, Unusable, type ApiNote } from "./api-dashboards";
 import { stillExisting } from "./deleted-metrics";
@@ -58,11 +61,22 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
   const open = s.data.metrics.filter((m) => !closed.has(m.id));
   const openSlugs = new Set(open.map((m) => m.slug));
   const slugOf = new Map(open.map((m) => [m.id, m.slug]));
+  // A Section's line is written from what this program may read alone (GLOSSARY: Section).
+  const readable = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m))).map((w) => widgetForReader(w as Widget, (id) => slugOf.has(id)) ?? (w as Widget));
+  const sectionOf = (w: { id: number; template: string }): { section?: ApiSection } => {
+    const own = readable.find((x) => x.id === w.id);
+    if (!own || !isSection(own)) return {};
+    const words = own.settings?.sectionWords, line = sectionLineOf(own.settings);
+    return { section: {
+      line, ...(words ? { words } : {}), folded: own.settings?.sectionFolded === true, metrics: sectionPicks(own.settings).flatMap((id) => slugOf.get(id) ?? []),
+      says: line === "words" ? words ?? "" : sectionText(sectionLine(own, readable, { ...s.data, metrics: open })),
+    } };
+  };
   const widgets = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m))).map((w) => {
     const settings = (w.settings ?? {}) as Record<string, unknown>;
     const words: Record<string, string> = {};
     if (TEMPLATES[w.template]?.kind === "story") for (const k of ["kicker", "headline", "subline", "footnote", "source"]) if (typeof settings[k] === "string" && settings[k]) words[k] = settings[k] as string;
-    return { id: w.id, view: String(w.template), title: w.title, metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => slugOf.get(m)).filter((x): x is string => Boolean(x)), ...(Object.keys(words).length ? { words } : {}), ...noteOf(w) };
+    return { id: w.id, view: String(w.template), title: w.title, metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => slugOf.get(m)).filter((x): x is string => Boolean(x)), ...(Object.keys(words).length ? { words } : {}), ...noteOf(w), ...sectionOf(w) };
   });
   return {
     ...summaryOf(s), name: s.name, intro: s.intro, hiddenWidgets: s.hiddenParts, widgets,

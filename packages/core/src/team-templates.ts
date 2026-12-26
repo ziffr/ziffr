@@ -1,6 +1,7 @@
 // Team Widget Templates and Dashboard Templates (GLOSSARY: Widget Template, Dashboard Template, Slot, Placeholder):
 // turning a widget, slide or dashboard into a template with its metrics left open, and filling a template's slots to
 // make it again. Pure.
+import { sectionLineOf, sectionPicks } from "./section-rules";
 import { listOf, metricsInOrder } from "./placeholders";
 import { mapElementWords, type SlideElement } from "./slide-element";
 import { holdsPlaceholder, mapRichText, namedSlots, placeholder, renumberSlots, richRuns, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
@@ -104,6 +105,18 @@ function nameSlots(ctx: SlotCtx, labels: string[]) {
   return ctx.slots;
 }
 
+/** A Section as a template keeps it (GLOSSARY: Section): its heading, its own words, what its line says and whether it starts folded. The Metrics picked for its line become the Slots other
+ * widgets already made of them; a pick that no Slot stands for alone is left out, as a Section asks for no Metric of its own. */
+function templatizeSection(widget: W, ctx: SlotCtx) {
+  const s = widget.settings;
+  const picks = sectionPicks(s);
+  const slots = picks.map((id) => ctx.slotIds.findIndex((x) => x.length === 1 && x[0] === id)).filter((i) => i >= 0);
+  const notices = slots.length < picks.length ? [`The line of the Section “${widget.title ?? ""}” leaves out a Metric that is shown only together with others.`] : [];
+  if ([widget.title, s.sectionWords].some((t) => t && /\d/.test(t))) notices.push("The words of a Section still contain numbers. They will read the same for every metric.");
+  const settings: WidgetSettings = { sectionLine: sectionLineOf(s), ...(s.sectionWords ? { sectionWords: s.sectionWords } : {}), ...(s.sectionFolded ? { sectionFolded: true } : {}) };
+  return { metricSlots: slots, settings, title: widget.title ?? null, notices };
+}
+
 /** One widget with its metrics turned into slots of ctx. Keys of choices carry the prefix of this widget; the words
  * the template keeps are added to `kept`. */
 function templatize(widget: W, metrics: Metric[], choices: Choices, ctx: SlotCtx, prefix = "", kept: string[] = []) {
@@ -177,6 +190,11 @@ export function toTemplate(widget: W, metrics: Metric[], choices: Choices, label
 /** The widget a template makes once each slot has its metrics. */
 export function fromTemplate(t: Pick<WidgetTemplate, "view" | "body">, fills: number[][], tagFills: (string | null)[] = []): { template: TemplateId; metric_ids: number[]; settings: WidgetSettings; title: string | null } {
   const s = t.body.settings;
+  // A Section keeps the Metrics of its Slots as the picks of its line and draws none itself; a Slot filled by a Tag names no one Metric.
+  if (t.view === "section") {
+    const picks = sectionPicks({ sectionMetrics: t.body.metricSlots.flatMap((i) => (tagFills[i] ? [] : fills[i] ?? [])) });
+    return { template: t.view, metric_ids: [], settings: { sectionLine: sectionLineOf(s), ...(s.sectionWords ? { sectionWords: s.sectionWords } : {}), ...(s.sectionFolded === true ? { sectionFolded: true } : {}), ...(picks.length ? { sectionMetrics: picks } : {}) }, title: t.body.title ?? null };
+  }
   const own = t.body.metricSlots.flatMap((i) => fills[i] ?? []);
   const firstPanel = s.panels?.find((p) => p.slot !== undefined);
   // A Slot filled by a Tag (spec 0038): the widget shows all Metrics tagged so, for each viewer's own sight, and keeps no list.
@@ -203,7 +221,7 @@ export const fillsComplete = (slots: Slot[], fills: number[][], tagFills: (strin
  * Tag use, each as its one and only list, so the Slot becomes a Tag widget and nothing else changes. */
 export function tagFillable(slots: Slot[], body: DashboardTemplateBody): boolean[] {
   return slots.map((s, i) => {
-    const users = body.widgets.filter((w) => w.metricSlots.includes(i) || (w.settings.panels ?? []).some((p) => p.slot === i));
+    const users = body.widgets.filter((w) => w.view !== "section" && (w.metricSlots.includes(i) || (w.settings.panels ?? []).some((p) => p.slot === i)));
     return s.multiple && users.length > 0 && users.every((w) => w.metricSlots.length === 1 && w.metricSlots[0] === i && !(w.settings.panels ?? []).some((p) => p.slot !== undefined) && takesTagSource({ template: w.view, settings: w.settings }));
   });
 }
@@ -216,7 +234,7 @@ export function tagFillable(slots: Slot[], body: DashboardTemplateBody): boolean
 export const SLIDE_SHAPES = ["ziffr-widget", "text", "geo", "arrow", "line", "note", "draw", "highlight"];
 
 /** Whether a slide's shape is a Note Widget or a Goal tile, which no template keeps (a Slot takes no Rating; a Goal tile is not a template kind). */
-const isNoteShape = (sh: SlideShape) => sh.type === "ziffr-widget" && (sh.props.template === "note" || holdsRating(String(sh.props.template)));
+const isNoteShape = (sh: SlideShape) => sh.type === "ziffr-widget" && (sh.props.template === "note" || sh.props.template === "section" || holdsRating(String(sh.props.template)));
 
 const widgetOf = (sh: SlideShape): W => ({
   template: sh.props.template as TemplateId,
@@ -373,7 +391,10 @@ export function toDashboardTemplate(widgets: (W & Pick<Widget, "x" | "y" | "w" |
   const leftOut: string[] = [];
   const out: DashboardTemplateWidget[] = [];
   const ordered = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
+  const sections: { at: number; w: (typeof ordered)[number] }[] = [];
   ordered.forEach((w, i) => {
+    // A Section comes after the others, whose Slots it names; it keeps its place in the list.
+    if (w.template === "section") { sections.push({ at: out.length, w }); out.push({ view: w.template, metricSlots: [], settings: {}, title: null, x: 0, y: w.y, w: w.w, h: w.h }); return; }
     if (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template)) { leftOut.push(w.title || (w.template === "note" ? "A note widget" : w.template === "analysis" ? "A pinned analysis" : RATING_WIDGET_TITLES[w.template] ?? "A free layout")); return; }
     // A Tag widget needs its Tag's name for its Slot; one the person cannot see is left out, as nothing of it may be read.
     const tag = tagSourceId(w.settings);
@@ -382,12 +403,19 @@ export function toDashboardTemplate(widgets: (W & Pick<Widget, "x" | "y" | "w" |
     notices.push(...n);
     out.push({ view: w.template, ...body, x: w.x, y: w.y, w: w.w, h: w.h });
   });
+  for (const { at, w } of sections) {
+    const { notices: n, ...body } = templatizeSection(w, ctx);
+    notices.push(...n);
+    out[at] = { ...out[at], ...body };
+  }
   return { slots: nameSlots(ctx, labels), body: { widgets: out } as DashboardTemplateBody, leftOut, notices: [...new Set(notices)] };
 }
 
 /** The widgets of a new dashboard from a Dashboard Template, once each slot has its Metrics. */
 export function fromDashboardTemplate(body: DashboardTemplateBody, fills: number[][], tagFills: (string | null)[] = []) {
-  return body.widgets.map((tw) => ({ ...fromTemplate({ view: tw.view, body: tw }, fills, tagFills), x: tw.x, y: tw.y, w: tw.w, h: tw.h }));
+  // A Section may pick only what another widget of the template draws, also in a hand-made file.
+  const drawn = new Set(body.widgets.flatMap((w) => (w.view === "section" ? [] : [...w.metricSlots, ...(w.settings.panels ?? []).flatMap((p) => p.slot ?? [])])));
+  return body.widgets.map((w) => (w.view === "section" ? { ...w, metricSlots: w.metricSlots.filter((i) => drawn.has(i)) } : w)).map((tw) => ({ ...fromTemplate({ view: tw.view, body: tw }, fills, tagFills), x: tw.x, y: tw.y, w: tw.w, h: tw.h }));
 }
 
 /** The shapes of a new slide from a layout, with slots filled. A text box keeps its Placeholders and gets the Metrics

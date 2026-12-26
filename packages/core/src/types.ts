@@ -253,7 +253,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed" | "streak" | "variance-table" | "overdue-board";
+export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed" | "streak" | "variance-table" | "overdue-board" | "section";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -335,6 +335,15 @@ export type WidgetSettings = {
   note?: string;
   /** Whether a Note Widget is drawn highlighted, as a callout. */
   noteHighlight?: boolean;
+  /** What the line beside a Section's heading says (GLOSSARY: Section): absent means its problems. Its heading is the widget's title. */
+  sectionLine?: import("./section-rules").SectionLineKind;
+  /** The one or two Metrics picked for that line. Kept here and never in `metric_ids`: a Section draws no Metric, so a pick opens none to anyone (no Share, no View Link), and it counts
+   * only for a reader who sees the Metric on a card of the Section. */
+  sectionMetrics?: number[];
+  /** The maker's own words for that line: plain text, one line, drawn as text only. */
+  sectionWords?: string;
+  /** Whether a Section starts folded for whoever opens the Dashboard. What a reader folds or opens is never kept. */
+  sectionFolded?: boolean;
   /** Free layout: an old-editor document with its artboard, and the latest period per metric when it was drawn. */
   canvas?: { document: unknown; stamp: Record<string, string> } | null;
   /** Draws only the Metric periods complete by this day (yyyy-mm-dd): a deck made from a Snapshot (spec 0013). */
@@ -444,6 +453,9 @@ export type CanvasData = {
   /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: In-period Aggregation):
    * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
   soFar?: Record<number, string[]>;
+  /** The Metrics here with a value past its Due Date (GLOSSARY: Due Date), by id: what the line of a Section counts as late. Set only where a Section says so; a Snapshot and a frozen
+   * View Link keep what was late when they were made. Only Metrics that are in `metrics`, never one left out. */
+  late?: number[];
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
    * is drawn or compared begins. Always the workspace's own now, also for a Snapshot taken under another. */
   yearStart: YearStart;

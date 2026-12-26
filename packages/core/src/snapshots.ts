@@ -54,8 +54,10 @@ import { DemoSizeRefused } from "./demo-visitor-limits";
 import { demoCount, demoData } from "./demo-query";
 import type { DemoTextKind } from "./demo-text";
 import { demoKindOfWord, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
-import { cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
+import { cleanNoteHeading, cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
 import { withoutLineage } from "./lineage-strip";
+import { widgetForReader } from "./section-rules";
+import { lateForSections } from "./section-late";
 
 /** The words of a widget a Snapshot keeps editable: its title and a Finding's kicker, headline, subline, footnote
  * and source. Everything else about it is frozen. */
@@ -236,6 +238,8 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // The taker is given what they may see of each Total; what each period rested on is kept, for whoever reads it later.
   // A Goal tile's note extract is kept with the Snapshot as it was (and its id, so erasing the note for good can empty it: `scrubGoalWords`).
   const cut = dataAsOf(shownData(full, new Set(metricIds), dash.theme_id ?? null, () => true), p.end);
+  // What a Section's line said was late, among the periods this Snapshot holds.
+  cut.late = await lateForSections(ws, widgets, full.metrics.filter((m) => metricIds.includes(m.id)), { until: p.end });
   const rests = await restsNow(ws, cut);
   const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
   // Each widget keeps what drawing needs, nothing else.
@@ -429,7 +433,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A View Link also keeps to the Metrics agreed when it was made.
   // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
   const visible = new Set([...(allowed ? [...seen].filter((m) => allowed.includes(m)) : seen), ...Object.keys(offered ?? {}).map(Number)]);
-  const shown = widgets.filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((m) => visible.has(m))).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
+  const shown = widgets.flatMap((w) => widgetForReader(w, (m) => visible.has(m)) ?? []).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
   const ids = new Set(data.metrics.map((m) => m.id).filter((m) => visible.has(m)));
   // Quarters are drawn from the workspace's year start now: a Snapshot taken under another keeps its values, and
   // Comparisons are computed, so they follow (spec 0017). Its numbers are written in the Number Style of now, and a
@@ -542,7 +546,8 @@ function cleanWords(actor: Actor, input: unknown, widgetIds: Set<string>, curren
       for (const [k, v] of Object.entries(w as Record<string, unknown>)) {
         if (!(WORD_KEYS as readonly string[]).includes(k)) throw new Error("Only the words of a Snapshot can be changed.");
         // A note's text is longer than a Finding's words and keeps its lines, within the note's own limits.
-        const note = k === "note" ? cleanNoteText(v ?? "") : null;
+        // A Section's own words are one short line, as its heading is.
+        const note = k === "note" ? cleanNoteText(v ?? "") : k === "sectionWords" ? cleanNoteHeading(v ?? "") : null;
         if (note && !note.ok) throw new Refused(note.problem);
         const text = asked(note ? note.text : String(v ?? ""), current.widgets?.[id]?.[k as WordKey], demoKindOfWord(k)).slice(0, note ? NOTE_TEXT_MAX : MAX_WORD);
         if (text) next[k as WordKey] = text;

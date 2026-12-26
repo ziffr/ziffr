@@ -177,7 +177,7 @@ export async function templateOps(plan: Plan, cells: Map<string, string>): Promi
       values.slots = (withIds(w.from.fields.slots ?? [], tracked) as Row[]).map((slot, i) => (mine[i]?.exampleIds && mine[i].label === slot.label ? { ...slot, exampleIds: mine[i].exampleIds } : slot));
     }
     const had = new Set<number>();
-    JSON.stringify(raw?.body ?? {}, (k, v) => { if ((k === "metricIds" || k === "metric_ids" || k === "metrics") && Array.isArray(v)) for (const m of v) had.add(Number(m)); return v; });
+    JSON.stringify(raw?.body ?? {}, (k, v) => { if ((k === "metricIds" || k === "metric_ids" || k === "metrics" || k === "sectionMetrics") && Array.isArray(v)) for (const m of v) had.add(Number(m)); return v; });
     await assertMayShow(plan, [...named].filter((m) => !had.has(m)), owner, name);
     if (!raw) plan.ops.push({ part, table: "team_templates", op: "insert", values: { ...values, id, lineage_id: w.from.lineage, owner_id: owner } });
     else {

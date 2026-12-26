@@ -56,6 +56,8 @@ import { track } from "./analytics";
 import { frozenOffered, offeredDeckForLink, offeredForLink, offeredPlacedCount } from "./offered-beyond";
 import { keptBeyond } from "./offered-copies";
 import { forOutsiders, insideOnly } from "./outsider-cut";
+import { widgetForReader } from "./section-rules";
+import { lateForSections } from "./section-late";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
 export const MAX_DAYS = 90;
@@ -144,6 +146,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     numberStyle: full.numberStyle,
     attainmentMethod: full.attainmentMethod,
     ...(full.today ? { today: full.today } : {}),
+    // Only the shown Metrics: that another one is late says that it exists (GLOSSARY: Section).
+    ...(full.late ? { late: full.late.filter((id) => ids.has(id)) } : {}),
     // What the plan includes (the same for everyone): so a paid question is not worked out again on a link after a lapse (spec 0116).
     ...(full.plan ? { plan: full.plan } : {}),
   };
@@ -208,13 +212,15 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
       .filter((w) => !isTagWidget(w))
       // Likewise "all Ratings I may see": the link carries only the Ratings it was made with, so the count would be partial (spec 0124).
       .filter((w) => !readsAllRatings(w.template, w.settings) && !readsAllSeen(w.template, w.settings))
-      .filter((w) => widgetMetricIds(w.metric_ids, w.settings).every((m) => ids.has(m) || offered?.[m] !== undefined))
+      .flatMap((w) => widgetForReader(w, (m) => ids.has(m) || offered?.[m] !== undefined) ?? [])
       .map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
   }
   // The deck as this link shows it: only the records it had when the link was made, nothing from other sites.
   const document = type === "deck" ? deckForLink(withoutNestedTagSources(stripOutsideContent(slides)), ids, allowedShapes ?? null) : undefined;
   // A Total's periods go to someone outside only while it is open, or where the link shows every Metric counted.
   const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));
+  // What a Section's line counts as late, among the Metrics that go out only.
+  if (widgets) full.late = await lateForSections(ws, widgets, full.metrics.filter((m) => ids.has(m.id)));
   // A deck made from a Snapshot draws its Metrics as of the period's end: then only that much goes out (spec 0013).
   // Read from the deck this link shows, so a widget added since cannot make a Metric go out whole again.
   const cut = shownData(full, ids, obj.theme_id ?? null, totals);
