@@ -83,14 +83,14 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
     try {
       const id = unwrap(await createWorkflowFromTemplate(t!.id, name, approvers, standIns));
       setOpen(false);
-      router.push(`/workflows?id=${id}`);
+      router.push(`/workflows/${id}`);
     } catch (e) {
       toast.error("Not done", { description: shown(e) });
     }
   });
   return (
     <>
-      <Button variant="ghost" className="w-full justify-start" onClick={() => setOpen(true)}><LayoutTemplate aria-hidden /> New from a template</Button>
+      <Button variant="outline" onClick={() => setOpen(true)}><LayoutTemplate aria-hidden /> New from a template</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogTitle>New Workflow from a template</DialogTitle>

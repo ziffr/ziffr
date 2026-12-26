@@ -46,6 +46,8 @@ const PURE = new Set([
   "stage",
   // Which form a slide's chart takes and whether it may be a table (spec 0069): type imports only.
   "deck-drawing/chart-form",
+  // The Workflows overview and the plain summary of a Workflow's rule: imports only other pure modules.
+  "workflow-overview",
 ]);
 
 const files = [];

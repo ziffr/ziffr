@@ -127,6 +127,7 @@ export const ROUTE_TIERS = {
 
   "/decks/[id]": "phone-ok",
   "/workflows": "desktop-first",
+  "/workflows/[id]": "desktop-first",
   "/connectors": "phone-ok",
   "/connectors/apps/[app]": "phone-ok",
   "/connectors/coming-in": "phone-ok",
@@ -287,6 +288,7 @@ export const ROUTE_LAYOUTS = {
   "/try/n8n": "reading",
   "/decks/[id]": "reading",
   "/workflows": "wide",
+  "/workflows/[id]": "wide",
   "/connectors": "reading",
   "/connectors/apps/[app]": "reading",
   "/connectors/coming-in": "reading",

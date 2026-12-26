@@ -597,3 +597,22 @@ export async function setAway(actor: Actor, personId: string, starts: string | n
   // Dates only, never a reason. In the Workspace the actor acts in.
   await audit(actor, { kind: starts && ends ? "away.set" : "away.cleared", object: { type: "person", id: personId }, details: starts && ends ? { from: starts, to: ends } : {} });
 }
+
+/** The last runs of a Workflow, newest first: those of its own Asking Schedule, or the Workspace's daily run when it has
+ * none. A Guest learns of no Workflow beyond those of the Metrics shared with them, and nothing of the Workspace's run. */
+export async function workflowRunHistory(actor: Actor, workflowId: number, limit = 10): Promise<RunInfo[]> {
+  const ws = actor.workspaceId;
+  const guestSees = await guestWorkflowIds(actor);
+  if (guestSees && !guestSees.has(Number(workflowId))) return [];
+  const wf = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", Number(workflowId)).eq("workspace_id", ws).maybeSingle()).data);
+  if (!wf) return [];
+  const own = Boolean((wf.config as WorkflowConfig).asking);
+  // The Workspace's run counts every Workflow's requests, so a Guest is told none of it.
+  if (!own && guestSees) return [];
+  const cols = "day, trigger, state, started_at, prompts, reminders, escalations";
+  const most = Math.max(1, Math.min(30, Math.floor(limit)));
+  const { data } = own
+    ? await db().from("workflow_asking_runs").select(cols).eq("workspace_id", ws).eq("workflow_id", wf.id as number).neq("state", "skipped").order("day", { ascending: false }).limit(most)
+    : await db().from("workflow_runs").select(cols).eq("workspace_id", ws).order("day", { ascending: false }).limit(most);
+  return (data ?? []).map((r) => ({ day: r.day, trigger: r.trigger === "manual" ? "manual" : "schedule", state: r.state, startedAt: r.started_at, counts: { prompts: r.prompts, reminders: r.reminders, escalations: r.escalations } }));
+}
