@@ -21,6 +21,15 @@ Waiting offers are listed under **Offered to you**. Nothing is added by itself. 
 
 An offered file is one the Marketplace did not check, and you are asked to confirm that.
 
+## Flows that come with a kit
+
+A kit can carry **flows**: n8n workflows that bring numbers into Ziffr. An offer lists each flow with its name, the kinds of steps (node types) and the web addresses it calls. An address that is only decided when the flow runs is said to be that, and a flow that may run code carries a warning. Read them before you accept: accepting the kit accepts its flows.
+
+Flows run in your own n8n, never in Ziffr, and they hold no sign-ins.
+
+- **Offered by your own repository:** its release job can put the accepted flows into your n8n, switched off. You add the sign-ins in n8n and switch each flow on yourself. The job uses an n8n key that you keep in your repository; Ziffr never gets it. A flow that you changed or switched on is left as it is, and the job says so. The set-up is in [Partner Kits](../guides/packs.md#flows).
+- **Offered by a partner:** download each flow under **Flows you accepted** and import it in n8n by hand. Add the sign-ins and switch it on there.
+
 ## End the connection
 
 Press **Remove** beside the partner. What waits from it goes. What you installed stays yours.
@@ -30,7 +39,7 @@ Press **Remove** beside the partner. What waits from it goes. What you installed
 With the Partner Edition, **Developer** also opens your **Partner Library**.
 
 - **Your Kit Code**: press **Show the code** and give it to a client. **Stop this code** stops it working for new clients. Those who added you stay.
-- **Your Starter Kits**: **Add a Starter Kit file** (one you exported). Adding the same kit with a new version number keeps both versions. A library holds up to 50 kits with 30 versions each, 100 MB of files in all. **Remove** takes a version out; offers already sent and what clients installed stay.
+- **Your Starter Kits**: **Add a Starter Kit file** (one you exported), and, if the kit has flows, choose their `.json` files with it. Adding the same kit with a new version number keeps both versions. A library holds up to 50 kits with 30 versions each, 100 MB of files in all. **Remove** takes a version out; offers already sent and what clients installed stay.
 - **Offer to a client**: pick the version and the client, then press **Offer**.
 - **Your clients**: each client with its offers and whether they are waiting, accepted, declined or withdrawn. **Withdraw** takes back a waiting offer, **End connection** ends it.
 

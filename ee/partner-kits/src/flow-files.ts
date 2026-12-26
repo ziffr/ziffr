@@ -4,7 +4,7 @@
 import { checkKit, flowHash, flowPayload, flowSummary, KIT_LIMITS, type FlowSummary } from "@ziffr/pack";
 
 /** The most bytes all flows of one kit may have together. */
-export const MAX_FLOW_BYTES = 2 * 1024 * 1024;
+const MAX_FLOW_BYTES = 2 * 1024 * 1024;
 
 /** One flow as kept: its file name under flows/, the text of exactly what is shown, hashed, installed and downloaded, and its hash. */
 export type StoredFlow = { file: string; text: string; hash: string };

@@ -504,6 +504,8 @@ curl -X POST "$ZIFFR_URL/api/v1/kit-offers" -H "Authorization: Bearer $ZIFFR_KEY
 
 The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace, and at most 100 are taken in 24 hours. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace or from a partner. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
 
+A kit's flows go along as `flows`: `[{"file": "weekly.json", "text": "…"}]`. `GET /api/v1/kit-offers/flows?packId=…` says whether the newest offer of this key for that kit is accepted and gives each accepted flow's file name, hash and the hash reported as installed. `POST /api/v1/kit-offers/flows` reports what was installed. Only hashes are kept of what is in your n8n. [`ziffr-pack install-flows`](packs.md#flows) does all of this.
+
 ## Endpoints
 
 Every endpoint, its parameters, answers and errors are in the [API reference](../reference/api.md), made from the server's own checks. Programs can read the same description as OpenAPI 3.1 at `/api/v1/openapi.json` (no key needed) and generate a client from it.
