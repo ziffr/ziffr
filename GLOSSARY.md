@@ -1030,7 +1030,7 @@ A Starter Kit that a consultant or agency maintains for its customers. Its tools
 _Avoid_: Reseller pack, partner package
 
 **Kit Connection**:
-The link by which a client Workspace lets a partner's Workspace offer it Starter Kits: the client's Owner or Admin adds the partner by its **Kit Code**. It is no membership, and either side may end it; what was installed stays. A Practice or Showcase Workspace has none.
+The link by which a client Workspace lets a partner's Workspace offer it Starter Kits: the client's Owner or Admin adds the partner by its **Kit Code**. It is no membership, and either side may end it; what was installed stays. While it stands, the partner sees **who has which version**: the client's Workspace name, the version of each Partner Kit it accepted, and which of the kit's items differ from what was installed, never its numbers or content. A Practice or Showcase Workspace has none.
 _Avoid_: Partner link, subscription, partnership
 
 **Kit Code**:

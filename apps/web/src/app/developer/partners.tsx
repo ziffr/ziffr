@@ -85,7 +85,7 @@ export function Partners({ partners }: { partners: { id: string; name: string; a
           <Input id="kit-code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={60} className="min-w-0 flex-[1_1_14rem] max-sm:h-11" />
           <Button type="submit" className="max-sm:h-11" disabled={pending || !code.trim()}>Add partner</Button>
         </div>
-        <p className="text-xs text-muted-foreground">A partner you add may offer you Starter Kits. It sees your Workspace&rsquo;s name and what became of its offers, never your numbers. You decide what you accept.</p>
+        <p className="text-xs text-muted-foreground">A partner you add may offer you Starter Kits. It sees your Workspace&rsquo;s name, what became of its offers, and of the kits you accepted which version you have and which of their items you changed. Never your numbers. You decide what you accept.</p>
       </form>
       {dialog}
     </div>
