@@ -133,3 +133,15 @@ revoke execute on function prototype_seed_sections() from public, anon, authenti
 grant execute on function prototype_seed_sections() to service_role;
 
 select prototype_seed_sections();
+
+-- The Calm number cards (20271227090000_demo_calm_number_cards.sql) are those of the top row, which now stands below the first
+-- heading. `seed.sql`, Docker's first start and the Demo Reset place the Sections before they call this.
+create or replace function prototype_seed_calm_cards() returns void language plpgsql security definer set search_path = public as $$
+declare
+  demo constant uuid := 'd3e00000-0000-4000-8000-000000000001';
+begin
+  perform set_config('ziffr.demo_seed', 'on', true);
+  update widgets w set settings = w.settings || '{"numberLook":"calm"}'::jsonb
+    where w.workspace_id = demo and w.template = 'number' and w.dashboard_id is not null and not w.settings ? 'numberLook'
+      and (w.y = 0 or (w.y = 1 and exists (select 1 from widgets s where s.dashboard_id = w.dashboard_id and s.template = 'section' and s.y = 0)));
+end $$;

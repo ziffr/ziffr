@@ -43,6 +43,8 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
  * trend, roll-up or chart is made from what they read. A file that starts to calculate moves to CALCULATES. */
 const KEEPS_AND_ASKS = [
   "packages/core/src/metric-bulk-numbers.ts",
+  "packages/core/src/snapshot-status.ts", // only asks whether this period already has a value, Not applicable too; calculates nothing
+  "packages/core/src/missing.ts", // keeps a period answered Not applicable out of what is missing, and reads when a value came; calculates nothing
   "ee/hierarchies/src/missing.ts", // only asks whether this period already has a value; calculates nothing
   "ee/hierarchies/src/sums.ts", // adds up, but never a Rating: a Rating number cannot be "added up" (numbers.ts refuses it); here it reads period starts
   "packages/core/src/forecast-values.ts", // only asks whether a period already has an actual value; calculates nothing

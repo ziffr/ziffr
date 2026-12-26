@@ -3506,6 +3506,7 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 | `preview.widgets[].section.folded` | boolean | yes |  |
 | `preview.widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `preview.widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `preview.widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
 | `confirm` | object or null | yes | When this Assistant Connection may confirm on the person's yes: read `readBack` to them and send `id` to POST /assistant/confirm. Null when only Ziffr can. |
 
 **Errors**
@@ -4501,6 +4502,7 @@ Creates an empty dashboard owned by the key's creator, with an introduction if g
 | `widgets[].section.folded` | boolean | yes |  |
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -4566,6 +4568,7 @@ Makes a whole dashboard owned by the key's creator from a Dashboard Template, wi
 | `widgets[].section.folded` | boolean | yes |  |
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -4624,6 +4627,7 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 | `widgets[].section.folded` | boolean | yes |  |
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -4687,6 +4691,7 @@ Changes the words above a dashboard: its name, and the introduction shown above 
 | `widgets[].section.folded` | boolean | yes |  |
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -4893,6 +4898,7 @@ Adds a widget to a dashboard the key's creator may change, in the first free pla
 | `settings.window` | integer, 1 to 120 | no | Periods shown. |
 | `settings.showTarget` | boolean | no | Draw the target band. |
 | `settings.showForecast` | boolean | no | Draw a forecast (line). |
+| `settings.numberLook` | `"trend"`, `"calm"` | no | Number widget (view number): "calm" is the value and one line (Target, or change since the period before) without trend or period; "trend" is the default. |
 | `settings.rows` | integer, 1 to 50 | no | Rows shown (history table). |
 | `settings.display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` or null | no | Show by: a period longer than the Metric's own, its values combined by its Aggregation (number, line, bars, table, forecast); null for the Metric's own period. Ignored when not longer, or for a Metric whose Aggregation is none. |
 | `section` | object | no | With view section, instead of `metrics` and `settings`. |
@@ -4930,6 +4936,7 @@ Adds a widget to a dashboard the key's creator may change, in the first free pla
 | `section.folded` | boolean | yes |  |
 | `section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -4965,6 +4972,7 @@ Changes a widget's view, Metrics, title or settings. A Free Layout is changed on
 | `settings.window` | integer, 1 to 120 | no | Periods shown. |
 | `settings.showTarget` | boolean | no | Draw the target band. |
 | `settings.showForecast` | boolean | no | Draw a forecast (line). |
+| `settings.numberLook` | `"trend"`, `"calm"` | no | Number widget (view number): "calm" is the value and one line (Target, or change since the period before) without trend or period; "trend" is the default. |
 | `settings.rows` | integer, 1 to 50 | no | Rows shown (history table). |
 | `settings.display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` or null | no | Show by: a period longer than the Metric's own, its values combined by its Aggregation (number, line, bars, table, forecast); null for the Metric's own period. Ignored when not longer, or for a Metric whose Aggregation is none. |
 | `section` | object | no | A Section only: what to change of it. |
@@ -5002,6 +5010,7 @@ Changes a widget's view, Metrics, title or settings. A Free Layout is changed on
 | `section.folded` | boolean | yes |  |
 | `section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -5092,6 +5101,7 @@ Adds a Finding about one Metric below everything on a dashboard, full width, wit
 | `section.folded` | boolean | yes |  |
 | `section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -5154,6 +5164,7 @@ Changes a Finding's kicker, headline, subline, footnote or source. An empty text
 | `section.folded` | boolean | yes |  |
 | `section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
+| `numberLook` | string | no | Only for a Number widget set to the Calm look. |
 
 **Errors**
 
@@ -5191,6 +5202,7 @@ The Snapshots of one dashboard the key's creator may open, newest period first, 
 | `items[].takenAt` | string | yes | When it was taken, ISO 8601. |
 | `items[].automatic` | boolean | yes | Taken by Ziffr's daily run instead of by a person or program. |
 | `items[].shown` | boolean | yes | False while it is a draft only the dashboard's owner and Editors see. |
+| `items[].interim` | boolean | yes | True for an interim Snapshot, taken before the period was closed; false for the one Closing Snapshot of the period, closed on the day of `takenAt`. |
 | `items[].url` | string | yes | Where to open it in Ziffr. |
 
 **Errors**
@@ -5206,7 +5218,7 @@ The Snapshots of one dashboard the key's creator may open, newest period first, 
 
 `POST /dashboards/{id}/snapshots` · scope `dashboards:write`
 
-Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. The Audit Log names the key. Counts towards the 500 changes a day.
+Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (every value locked, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
 
 **Parameters**
 
@@ -5234,6 +5246,7 @@ Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year 
 | `takenAt` | string | yes | When it was taken, ISO 8601. |
 | `automatic` | boolean | yes | Taken by Ziffr's daily run instead of by a person or program. |
 | `shown` | boolean | yes | False while it is a draft only the dashboard's owner and Editors see. |
+| `interim` | boolean | yes | True for an interim Snapshot, taken before the period was closed; false for the one Closing Snapshot of the period, closed on the day of `takenAt`. |
 | `url` | string | yes | Where to open it in Ziffr. |
 
 **Errors**
@@ -5242,7 +5255,7 @@ Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
-- 422: The period is not over yet, is more than ten years back, a Snapshot of it exists already, or the dashboard holds too much to keep.
+- 422: The period is not over yet, is more than ten years back, its Closing Snapshot exists already, there is an interim one you may not replace, or the dashboard holds too much to keep.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -5271,6 +5284,7 @@ One Snapshot with its words and the values it kept, only for the Metrics the key
 | `takenAt` | string | yes | When it was taken, ISO 8601. |
 | `automatic` | boolean | yes | Taken by Ziffr's daily run instead of by a person or program. |
 | `shown` | boolean | yes | False while it is a draft only the dashboard's owner and Editors see. |
+| `interim` | boolean | yes | True for an interim Snapshot, taken before the period was closed; false for the one Closing Snapshot of the period, closed on the day of `takenAt`. |
 | `url` | string | yes | Where to open it in Ziffr. |
 | `name` | string | yes | The dashboard's name when it was taken. |
 | `intro` | string | yes | Its introduction: words written about it, editable by its owner. |
@@ -5302,6 +5316,12 @@ One Snapshot with its words and the values it kept, only for the Metrics the key
 | `corrections[].period` | string | yes |  |
 | `corrections[].was` | number | yes |  |
 | `corrections[].now` | number or null | yes |  |
+| `missing` | array of object | yes | Values that were missing when it was taken, only of Metrics the key's creator sees now. |
+| `missing[].metric` | string | yes |  |
+| `missing[].periods` | array of string | yes | First days of the periods without a value. |
+| `missing[].arrivedSince` | array of object | yes | Values recorded since. The Snapshot itself is unchanged. |
+| `missing[].arrivedSince[].period` | string | yes |  |
+| `missing[].arrivedSince[].value` | number | yes |  |
 
 **Errors**
 

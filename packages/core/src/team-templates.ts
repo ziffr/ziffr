@@ -5,6 +5,7 @@ import { sectionLineOf, sectionPicks } from "./section-rules";
 import { listOf, metricsInOrder } from "./placeholders";
 import { mapElementWords, type SlideElement } from "./slide-element";
 import { holdsPlaceholder, mapRichText, namedSlots, placeholder, renumberSlots, richRuns, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
+import { DEFAULT_SEND_ANYWAY } from "./missing-rules";
 import { outsideBraces, typedWords, wholeName, LEFT_OUT } from "./typed-words";
 import { tagSourceId, takesTagSource } from "./tag-source";
 import { RATING_WIDGET_TITLES, holdsRating } from "./rating-widget-kinds";
@@ -171,7 +172,7 @@ function templatize(widget: W, metrics: Metric[], choices: Choices, ctx: SlotCtx
   const settings: WidgetSettings = {
     // A Slide Element keeps what it draws; its words are filled live, from the Metrics picked for its Slots.
     ...(element ? { element: element.element } : {}),
-    window: s.window, display: s.display, showTarget: s.showTarget, showForecast: s.showForecast, showNotes: s.showNotes, rows: s.rows, fullPeriods: s.fullPeriods,
+    window: s.window, display: s.display, showTarget: s.showTarget, showForecast: s.showForecast, numberLook: s.numberLook, showNotes: s.showNotes, rows: s.rows, fullPeriods: s.fullPeriods,
     kicker: p(s.kicker), headline: p(s.headline), subline: p(s.subline), footnote: p(s.footnote), source: p(s.source),
     highlight: null, period: null,
     ...(s.callouts ? { callouts } : {}),
@@ -469,7 +470,7 @@ export function fromWorkflowTemplate(t: WorkflowTemplateBody, approvers: string[
       switch (s.type) {
         case "approve": return { type: "approve", approvers: approvers.slice(next, (next += s.approvers)), values: s.values ?? "unusual", ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) };
         case "checklist": return s.kind === "tick" ? { type: "checklist", id: "", kind: "tick", text: s.text, assignee: null, dueWorkingDays: s.dueWorkingDays } : { type: "checklist", id: "", kind: "info", text: s.text, day: s.day, people: [], groups: [] };
-        case "send_snapshot": return { type: "send_snapshot", id: "", dashboardId: 0, people: [], groups: [] };
+        case "send_snapshot": return { type: "send_snapshot", id: "", dashboardId: 0, people: [], groups: [], sendAnyway: DEFAULT_SEND_ANYWAY };
         default: return s;
       }
     }),

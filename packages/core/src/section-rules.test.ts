@@ -1,6 +1,8 @@
 // Section (GLOSSARY: Section): which cards belong to it, how it moves and folds with them, and what its line says and does not say.
 import { describe, expect, it } from "vitest";
-import { cardsOfSection, canMoveSection, dropSection, foldedCards, foldLayout, moveSection, sectionGroups, sectionLine, sectionPicks, sectionText, unfoldLayout, widgetForReader, withoutCutSectionWords } from "./section-rules";
+import { judgedAgainst } from "./compare";
+import { targetStatus } from "./format";
+import { cardStatus, cardsOfSection, canMoveSection, dropSection, foldedCards, foldLayout, moveSection, sectionGroups, sectionLine, sectionPicks, sectionText, unfoldLayout, widgetForReader, withoutCutSectionWords } from "./section-rules";
 import type { CanvasData, Metric, WidgetSettings } from "./types";
 
 const card = (id: string, x: number, y: number, w = 4, h = 5) => ({ id, template: "number", x, y, w, h });
@@ -55,12 +57,18 @@ describe("a Section's line", () => {
     const parts = say({}, dataOf(three, { m1: points(90), m2: points(120), m3: points(1) }, { late: [3] }));
     expect(parts).toEqual([{ text: "1 of 2 below target", tone: "bad" }, { text: "1 value late", tone: "neutral" }]);
   });
-  it("judges a Metric as its card's chip does: by its own Target Range before its Target Series, by Polarity", () => {
-    const series = { targets: { 1: [{ period: "2026-01-01", value: 130 }], 2: [{ period: "2026-01-01", value: 130 }] } };
-    const both = [metric(1, { target_min: 120 }), metric(2, { polarity: "lower", target_max: 140 })];
-    expect(sectionText(say({}, dataOf(both, { m1: points(121), m2: points(135) }, series)))).toBe("All on target");
-    // Without a range of its own the Target Series decides.
-    expect(sectionText(say({}, dataOf([metric(1)], { m1: points(121) }, series)))).toBe("1 of 1 below target");
+  it("judges a Metric as its card's chip does: by the period's own planned figure before its Target Range, by Polarity", () => {
+    const targets = [{ period: "2026-01-01", value: 130 }];
+    const series = { targets: { 1: targets, 2: targets } };
+    const both = [metric(1, { target_min: 120 }), metric(2, { polarity: "lower", target_max: 90 })];
+    // 125 is inside the range but short of the planned 130; 125 costs are above the range but within the planned figure.
+    expect(sectionText(say({}, dataOf(both, { m1: points(125), m2: points(125) }, series)))).toBe("1 of 2 below target");
+    for (const [m, value] of [[both[0], 125], [both[1], 125]] as const) {
+      const data = dataOf([m], { [m.slug]: points(value) }, series);
+      expect(cardStatus(m.id, data)).toBe(targetStatus(judgedAgainst(m, "2026-01-01", targets), value));
+    }
+    // A period without a planned figure falls back to the Target Range.
+    expect(sectionText(say({}, dataOf([both[0]], { m1: points(125) })))).toBe("On target");
   });
   it("says all is on target, and nothing where there is nothing to judge", () => {
     expect(sectionText(say({}, dataOf(three, { m1: points(100), m2: points(120), m3: points(1) })))).toBe("All on target");

@@ -27,16 +27,17 @@ import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { LazyMetricChart } from "./lazy-metric-chart";
 import { templatesFor, TEMPLATES, templateOf } from "@/views/templates";
 import { StoryEditor } from "@/components/story-editor";
+import { isCalmNumber } from "@/views/calm-number";
 import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import { CompareTable } from "@/components/compare-table";
 import { ComparisonsMenu } from "@/components/comparisons-menu";
 import { openQuickLook } from "@/components/metric-quick-look";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
 import { VersionsPanel } from "@/components/versions-panel";
-import { resolverFrom } from "@ziffr/core/compare";
+import { judgedAgainst, resolverFrom } from "@ziffr/core/compare";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { applyTemplate, assignInPlace, getHistory, peopleWhoSee, removeWidget, saveToPool, updateWidget, type DropSource } from "@/app/canvas-actions";
-import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
+import { formatValue, health, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
@@ -119,6 +120,22 @@ function ChangeWindowMenu({ K, widget, change }: { K: typeof CM | typeof DM; wid
         ))}
       </K.SubContent>
     </K.Sub>
+  );
+}
+
+/** The look of a Number widget. "With trend" is the default and is stored as no setting at all. */
+function NumberLookMenu({ K, widget, change, setLook }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void; setLook: (v: null) => void }) {
+  const { numberLook, ...rest } = widget.settings;
+  return (
+    <>
+      <K.Separator />
+      {/* Plain items, as for Show notes: a radio group does not fire inside this nested submenu. */}
+      {([["With trend", undefined], ["Calm", "calm"]] as const).map(([text, look]) => (
+        <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => change({ settings: look ? { ...rest, numberLook: look } : rest })} aria-current={numberLook === look ? "true" : undefined}>
+          <Check aria-hidden className={numberLook === look ? "" : "invisible"} /> Look: {text}
+        </K.Item>
+      ))}
+    </>
   );
 }
 
@@ -286,6 +303,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                   ))}
                 </>
               )}
+              {widget.template === "number" && widget.id && <NumberLookMenu K={K} widget={widget} change={change} setLook={setLook} />}
               {(widget.template === "line" || widget.template === "bars") && (
                 <>
                   <K.Separator />
@@ -463,7 +481,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                 {widget.settings.tagView.more > 0 && <Link href={`/metrics?tag=${encodeURIComponent(widget.settings.tagView.name)}`} className="underline underline-offset-2">and {widget.settings.tagView.more} more</Link>}
               </p>
             )}
-            {m && templateOf(widget).kind === "metric" && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
+            {m && templateOf(widget).kind === "metric" && !isCalmNumber(widget) && <CompareStrip metric={m} data={data} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={widget.settings.compareTarget} full={widget.settings.fullPeriods} />}
           </div>
           </>)}
           </ObservationDetailsProvider>
@@ -619,7 +637,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
     // About one row of a breakdown: "What happened with France in October 2026?"
     if (row) return kind === "task" ? `Look into ${row} for ${metric.name.toLowerCase()} in ${label}` : `What happened with ${row} in ${metric.name.toLowerCase()}, ${label}?`;
     const v = pts.find((x) => x.period === p)?.value;
-    const off = v !== undefined && ((metric.target_max !== null && v > metric.target_max) || (metric.target_min !== null && v < metric.target_min));
+    const off = health(judgedAgainst(metric, p, data.targets[metric.id]), v) === "bad";
     const word = metric.polarity === "lower" ? "high" : "low";
     if (kind === "task") return off ? `Find out why ${metric.name.toLowerCase()} is so ${word} in ${label} and fix it` : `Look into ${metric.name.toLowerCase()} for ${label}`;
     return off ? `Why is ${metric.name.toLowerCase()} so ${word} in ${label}?` : `What happened with ${metric.name.toLowerCase()} in ${label}?`;

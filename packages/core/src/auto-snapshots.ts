@@ -3,21 +3,21 @@
 // Snapshot of the last complete period as soon as every Metric on the dashboard is Locked for every Metric period
 // inside it, or a set number of days after it ended, whichever comes first. It is taken in the owner's name, as a
 // draft, with what the owner sees, and the owner is told it is ready to write up. A period is taken once: one that
-// exists, or existed and was deleted, is not taken again.
+// exists, or existed and was deleted, is not taken again. It is the period's Closing Snapshot; an interim one taken by
+// hand before does not count (spec 0139).
 import { addDays, format, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { dashboardRole } from "./dashboards";
 import { db } from "./db";
 import { personBlockedIn } from "./user-block";
 import { deliverNotice } from "./deliveries";
-import { completePeriods, metricPeriodsIn, SNAPSHOT_PERIOD_KINDS, type SnapshotPeriod, type SnapshotPeriodKind } from "./snapshot-periods";
+import { completePeriods, SNAPSHOT_PERIOD_KINDS, type SnapshotPeriodKind } from "./snapshot-periods";
 import { takeSnapshot } from "./snapshots";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { widgetMetricIds } from "./widget-metrics";
-import { allRows } from "./workspace-data";
 import type { Period } from "./types";
 import { yearStartOf } from "./fiscal-year";
-import { type YearStart } from "./periods";
+import { allLocked, DEFAULT_WAIT_DAYS } from "./closing";
 
 /** The longest a dashboard may wait after a period ends before taking its Snapshot, in days. */
 export const MAX_WAIT_DAYS = 60;
@@ -45,20 +45,6 @@ export async function setAutoSnapshots(actor: Actor, dashboardId: number, settin
   if (error) throw new Error("The setting could not be saved.");
 }
 
-/** Whether every Metric on the dashboard is Locked for every one of its periods inside the Snapshot period: for a
- * year of monthly Metrics all twelve months, of daily ones every day. A dashboard without Metrics is never complete
- * this way; it waits. */
-async function allLocked(ws: string, metrics: { id: number; period: Period }[], p: SnapshotPeriod, yearStart: YearStart): Promise<boolean> {
-  if (!metrics.length) return false;
-  // A year of daily Metrics may hold more Locks than one request returns, so read them page by page.
-  const rows = await allRows<{ metric_id: number; period_start: string }>((from, to) => db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).eq("state", "locked").in("metric_id", metrics.map((m) => m.id)).gte("period_start", p.start).lte("period_start", p.end).order("metric_id").order("period_start").range(from, to));
-  const locked = new Set(rows.map((r) => `${r.metric_id}:${r.period_start}`));
-  return metrics.every((m) => {
-    const inside = metricPeriodsIn(m.period, p, yearStart);
-    return inside.length > 0 && inside.every((s) => locked.has(`${m.id}:${s}`));
-  });
-}
-
 /** Takes the Snapshots that are due in one workspace on one day (yyyy-mm-dd, in its own time zone). Never in the
  * demo. A dashboard whose Snapshot fails is skipped and the others go on. Returns how many were taken and failed. */
 export async function takeDueSnapshots(workspaceId: string, today: string, effects: AutoSnapshotEffects = effectsOfCore): Promise<{ taken: number; failed: number }> {
@@ -70,10 +56,10 @@ export async function takeDueSnapshots(workspaceId: string, today: string, effec
   const yearStart = await yearStartOf(workspaceId);
   for (const d of dashboards ?? []) {
     const p = completePeriods(d.snapshot_every as SnapshotPeriodKind, today, 1, yearStart)[0];
-    // Once per period: one there is, or one deleted, is not taken again.
-    const { count } = await db().from("dashboard_snapshots").select("id", { count: "exact", head: true }).eq("dashboard_id", d.id).eq("period_kind", p.kind).eq("period_start", p.start);
+    // Once per period: a Closing one there is, or one deleted, is not taken again. An interim one never stands in its way.
+    const { count } = await db().from("dashboard_snapshots").select("id", { count: "exact", head: true }).eq("dashboard_id", d.id).eq("period_kind", p.kind).eq("period_start", p.start).eq("interim", false);
     if (count) continue;
-    const waited = today >= format(addDays(parseISO(p.end), Number(d.snapshot_wait_days ?? 5)), "yyyy-MM-dd");
+    const waited = today >= format(addDays(parseISO(p.end), Number(d.snapshot_wait_days ?? DEFAULT_WAIT_DAYS)), "yyyy-MM-dd");
     if (!waited) {
       const { data: widgets } = await db().from("widgets").select("metric_ids, settings").eq("workspace_id", workspaceId).eq("dashboard_id", d.id);
       const ids = [...new Set((widgets ?? []).flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))];

@@ -4,11 +4,13 @@
 // see is counted per owner ("Private items of Ben: 3"), never named. A Member gets their own things; a Guest nothing.
 // A row is a dashboard, deck or Deck Template with its Findings, Snapshots and View Links as parts. The grouping is done
 // only among the items the actor may already see, so it says nothing of a parent or part they may not see.
+import { format } from "date-fns";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { getBoardShares, visibleMetricIds } from "./access";
 import { objectRoles } from "./visibility";
 import { openRows } from "./sealed-columns";
+import { snapshotTitle } from "./snapshot-periods";
 import { writtenName } from "./placeholders";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
@@ -163,14 +165,14 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
 
   // Snapshots: a deleted one is a bare marker and not listed; a draft is for those who write the dashboard, so it is left out here (never counted by name).
   {
-    const snapRes = await db().from("dashboard_snapshots").select("id, dashboard_id, label, taken_at, shown_at").eq("workspace_id", ws).is("deleted_at", null).order("id").limit(READ_MAX);
-    for (const s of rowsOf<{ id: number; dashboard_id: number; label: string; taken_at: string; shown_at: string | null }>(snapRes as never)) {
+    const snapRes = await db().from("dashboard_snapshots").select("id, dashboard_id, label, interim, taken_at, shown_at").eq("workspace_id", ws).is("deleted_at", null).order("id").limit(READ_MAX);
+    for (const s of rowsOf<{ id: number; dashboard_id: number; label: string; interim: boolean; taken_at: string; shown_at: string | null }>(snapRes as never)) {
       // A draft is in neither the list nor the counts, whoever sees its dashboard.
       if (!s.shown_at) continue;
       const dash = dashById.get(s.dashboard_id);
       if (!dash) continue;
       const seen = dashSeen(s.dashboard_id);
-      raw.push({ kind: "snapshot", id: s.id, name: s.label, ownerId: dash.owner_id, changedAt: s.taken_at, parent: { type: "dashboard", id: s.dashboard_id }, seen });
+      raw.push({ kind: "snapshot", id: s.id, name: snapshotTitle({ label: s.label, interim: s.interim, takenAt: s.taken_at }, (iso) => format(new Date(iso), "d MMM yyyy")), ownerId: dash.owner_id, changedAt: s.taken_at, parent: { type: "dashboard", id: s.dashboard_id }, seen });
     }
   }
 

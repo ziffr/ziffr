@@ -1,5 +1,7 @@
 "141.728 €"
 "June 2026"
+<span title=141.728 € against a target of ≥ 172.069 €>
+"Too low"
 <svg style=width: 100%; height: 100%; display: block;>
 <rect height=230 width=470 x=5 y=5>
-<path d=M5,235L99,103.1105067277412L193,119.3876324076725L287,22.18580017177211L381,77.32522187231605L475,5 fill=none height=230 stroke-width=1.75 stroke=var(--chart-1) width=470>
+<path d=M5,235L99,103.1105067277412L193,119.3876324076725L287,22.18580017177211L381,77.32522187231605L475,5 fill=none height=230 stroke-width=1.75 stroke=var(--bad) width=470>

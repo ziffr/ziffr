@@ -4,7 +4,7 @@
 import { tokenFacts } from "./access";
 import { firstName } from "./metric-list-words";
 import { effectiveLimit } from "./limits";
-import { openWorkflowRows } from "./workflow-rows";
+import { openWorkflowRows, workflowConfigRows } from "./workflow-rows";
 import { addDays, differenceInCalendarDays, format, isValid, isWeekend, parseISO } from "date-fns";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { getGroups, threadReader, visibleMetricIds, peopleFor } from "./access";
@@ -146,8 +146,8 @@ async function loadContext(ws: string, now: Date) {
   const [wsRow, yearStart, { data: flows }] = await Promise.all([
     workspaceSettingsOf(ws),
     yearStartOf(ws),
-    db().from("workflows").select("id, config").eq("workspace_id", ws),
-  ]).then(async ([a, b, c]) => [a, b, { data: await openWorkflowRows(ws, c.data) }] as const);
+    workflowConfigRows(ws),
+  ]).then(async ([a, b, c]) => [a, b, { data: await openWorkflowRows(ws, c) }] as const);
   const timeZone = String(wsRow?.time_zone ?? "UTC");
   return { timeZone, weekStart: (wsRow?.week_start === 0 ? 0 : 1) as WeekStart, today: localTime(now, timeZone).day, yearStart, workflows: new Map((flows ?? []).map((w) => [w.id as number, w.config as WorkflowConfig])) };
 }

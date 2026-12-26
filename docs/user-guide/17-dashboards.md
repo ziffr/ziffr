@@ -187,7 +187,7 @@ On a phone the dashboard is one column (top to bottom, left to right) and Widget
 | Menu entry | Who sees it | What it does |
 | --- | --- | --- |
 | **Grid** and **Read** | Everyone | [Two ways to read](#grid-and-read). |
-| **Snapshots** | Everyone once there is one; owner and Editors always | [The dashboard as it stood for a past period](18-findings-and-sharing.md#snapshots). |
+| **Snapshots** | Everyone once there is one; owner and Editors always | [The dashboard as it stood for a past period](18-findings-and-sharing.md#snapshots). See also [how a period is closed](31-how-your-numbers-are-kept.md#how-a-period-is-closed). |
 | **Make a deck…** | Everyone who may create | As above. |
 | **Metric set** | Owner and Editors | [The Metrics the dashboard is about](#the-metric-set). |
 | **Set as main dashboard** | Everyone | See [Your Main dashboard](#your-main-dashboard). |
@@ -212,6 +212,10 @@ Choose **Grid** or **Read** in the **⋯** menu.
 - **Front page** appears only where your Installation offers it. It reads the dashboard like a newspaper front page: a lead and stories, **In brief**, **Also on this dashboard**, a table of figures and what is still to come. Every sentence follows from your values by fixed rules. It states no cause and no opinion. Each viewer picks it for themselves; on a phone the menu then lists **Dashboard** and **Front page**.
 
 On a phone the dashboard is always one column, so the menu does not list **Grid** and **Read**. Old story addresses open the dashboard in its Read view, and the old stories list opens the Dashboards list.
+
+## Print a dashboard
+
+Use your browser's Print command (**Ctrl+P**, or **Cmd+P** on a Mac) on a dashboard or on a Snapshot. The paper shows the name, the Workspace, the date and the Widgets in reading order, in light colours, without the menus and buttons. A card is not split across pages. It works for A4 and Letter, upright or sideways, and **Save as PDF** gives you a file.
 
 ## Use a Widget
 
@@ -238,7 +242,7 @@ Every Widget has a **⋯** button (right-click opens the same menu). **Maximise*
 
 If a Widget draws a Metric you may not see, it says "No access to this metric. Ask its owner to share it."
 
-A Widget's title bar holds its title and the **⋯** menu; everything you can do with the Widget is in that menu, which a right click opens too. A speech bubble joins them only when there are open questions or tasks, or notes on its values, that you may see; its number counts both (of each metric's newest 100 periods with a note). Click it (or press Enter) to read them and to open one; the panel lists the newest 100 notes and says when there are more. A number or gauge Widget with a Target Range shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
+A Widget's title bar holds its title and the **⋯** menu; everything you can do with the Widget is in that menu, which a right click opens too. A speech bubble joins them only when there are open questions or tasks, or notes on its values, that you may see; its number counts both (of each metric's newest 100 periods with a note). Click it (or press Enter) to read them and to open one; the panel lists the newest 100 notes and says when there are more. A number or gauge Widget with a target (the period's own planned figure, else the Target Range) shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
 
 Add to a dashboard also works from a Metric's page: **⋯** > **Add to dashboard**, ending with **New dashboard with this Metric** (not Guests).
 
@@ -317,6 +321,7 @@ In edit mode, open a Widget's **⋯** menu and choose **Change view**. A tick ma
 
 - For **Line chart** and **Bars per period**: **Show target band** (on by default) draws the **Target Range**; **Show notes** marks [Value Notes](10-metrics.md#value-notes): **On hover** (default), **On the chart** or **Off**. View Links, Snapshots and decks carry no marks.
 - For **Line chart** only: **Show forecast** adds the projection with its uncertainty band.
+- For **Number + sparkline** only, the **Look**: **With trend** (default: value, period, status and a small trend line) or **Calm**, the value and one line. With a Target that line names it, such as "✓ Target 95 %", in the on-target or off-target colour with a tick or a cross. Without one it shows the change since the period before, such as "▲ 60", coloured where the Metric says whether higher or lower is better; with no earlier value there is no line. Notes such as "not approved yet" or "2 of 3 months" stay, and the Comparison strip is not shown.
 - Periods shown are fixed by the template: last 12 for Number + sparkline, Line chart and Bars per period, last 6 for History table.
 
 ### The built-in Views and Analyses

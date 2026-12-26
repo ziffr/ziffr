@@ -464,6 +464,7 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
   if (s.window !== undefined) out.window = s.window;
   if (s.display) out.display = s.display;
   for (const k of ["showTarget", "showForecast", "fullPeriods"] as const) if (s[k] !== undefined) out[k] = s[k];
+  if (s.numberLook) out.numberLook = s.numberLook;
   if (s.rows !== undefined) out.rows = s.rows;
   // An empty list is a choice of its own (no period Comparisons), so it is kept.
   if (s.compare) out.compare = s.compare;

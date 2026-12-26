@@ -29,6 +29,7 @@ beforeAll(async () => {
   await seedDemoRolePacks();
   await db().rpc("prototype_seed_goals").throwOnError();
   await db().rpc("prototype_seed_sections").throwOnError();
+  await db().rpc("prototype_seed_calm_cards").throwOnError();
 }, 600_000);
 
 describe("the demo's Sections", () => {
@@ -52,5 +53,13 @@ describe("the demo's Sections", () => {
     }
     await db().rpc("prototype_seed_sections").throwOnError();
     expect((await read()).widgets).toHaveLength(before.widgets.length);
+  });
+
+  it("keeps the Calm look on the top row of number cards, which stands below the first heading", async () => {
+    const { dashboards, widgets } = await read();
+    const id = dashboards.find((d) => d.name === "Monthly overview")?.id;
+    const top = widgets.filter((w) => w.dashboard_id === id && w.template === "number" && w.y === 1);
+    expect(top.length).toBeGreaterThan(0);
+    for (const w of top) expect((w.settings as { numberLook?: string }).numberLook).toBe("calm");
   });
 });

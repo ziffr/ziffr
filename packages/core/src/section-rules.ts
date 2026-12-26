@@ -2,7 +2,7 @@
 // belong to a Section (by position only), how a Section moves and folds with them, and the line itself. The line is worked out from the CanvasData one reader was given, which the
 // core has already cut to what they may see, so a Metric they may not see is in no count and leaves no gap; a page, a View Link and a Snapshot work it out the same way.
 import { changesInPoints, compactValue, formatPoints, targetStatus } from "./format";
-import { compare, targetFor } from "./compare";
+import { compare, judgedAgainst } from "./compare";
 import { latestOfEach, resolverFrom } from "./display-periods";
 import { goalTileFacts } from "./goal-tile";
 import { rollUpBelowTarget } from "./goals-below-target-rollup";
@@ -159,18 +159,14 @@ export function cardStatus(id: number, data: Data): "below" | "on" | "above" | n
   return facts ? standing(facts, data) : null;
 }
 
-/** Where a Metric's latest value sits against its Target; null where there is nothing to judge. As the chip on its card (target-chip): the Metric's own Target Range decides, and only a Metric without one is judged by its Target Series. */
+/** Where a Metric's latest value sits against its Target; null where there is nothing to judge. Judged as its card is (judgedAgainst): the period's own planned figure, else the Target Range. */
 function standing({ metric, points, targets }: Facts, data: Data): "below" | "on" | "above" | null {
   if (metric.kind === "rating") {
     const r = rollUpBelowTarget([metric], data.series);
     return r.below ? "below" : r.met ? "on" : null;
   }
   const last = points.at(-1);
-  if (!last) return null;
-  const own = targetStatus(metric, last.value);
-  if (own) return own;
-  const t = targetFor(metric, last.period, targets);
-  return targetStatus({ target_min: t.min, target_max: t.max }, last.value);
+  return last ? targetStatus(judgedAgainst(metric, last.period, targets), last.value) : null;
 }
 
 function problems(facts: Facts[], data: Data): SectionPart[] {

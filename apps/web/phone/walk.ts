@@ -33,6 +33,16 @@ export const WALK: Record<string, Walk> = {
     ],
     sees: "Weekly numbers",
   },
+  "/dashboards/[id]/snapshots/[sid]/present": {
+    open: LIST,
+    press: [
+      { role: "link", name: /^Weekly numbers/, to: /^\/dashboards\/\d+$/ },
+      { role: "button", name: /^More for this dashboard$/ },
+      { role: "button", name: /^Snapshots: .*20\d\d/, to: /^\/dashboards\/\d+\/snapshots\/\d+$/, missing: "This demo has no Snapshot: the demo's reset job takes them, the seed alone does not." },
+    ],
+    then: "/present",
+    sees: "Weekly numbers",
+  },
   // A View Link is made by a person, so the demo's seed has none: the page a dead link shows is walked.
   "/v/open/[key]": { open: "/v/open/gone", sees: "This link does not work", signedOut: true },
   "/gallery": { open: "/gallery", sees: "Gallery" },

@@ -29,7 +29,7 @@ The examples come from Northwind, a made-up company.
 | **Finding** | A widget set as an editorial graphic, with a headline that states what happened, a subline, notes and a source, around one or more charts | Anyone who may create |
 | **Dashboard** | A page of widgets and Findings that you arrange and share. It reads two ways: **Grid**, as arranged, and **Read**, one below the other like an article, good on a phone | Owners, Admins and Members |
 | **Main dashboard** | The dashboard that Dashboards opens on for you | Each person, for themselves |
-| **Snapshot** | What a dashboard showed for one week, month, quarter, half-year or year, fixed so its numbers never change. It can carry words of its own, such as the explanation for the board | The dashboard's owner and Editors |
+| **Snapshot** | What a dashboard showed for one week, month, quarter, half-year or year, fixed so its numbers never change: an interim one before the period is closed, then one Closing Snapshot. It can carry words of its own, such as the explanation for the board | The dashboard's owner and Editors |
 | **Analysis Canvas** | A space where you drop Metrics and run analyses on them, such as a forecast or a correlation | Anyone who may create |
 | **Deck** | 16:9 slides made by Ziffr from Metrics, presented in Ziffr, downloaded for PowerPoint, Keynote or Google Slides, or printed as PDF | Owners, Admins and Members |
 | **Theme** | The look of everything that shows numbers: colours, fonts, logo, footer (called **App Content** on screen) | Owners and Admins |

@@ -8,13 +8,15 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Camera } from "lucide-react";
 import type { MenuEntry } from "@/components/object-toolbar";
-import { setAutoSnapshots, snapshotChoices, takeSnapshot } from "@/app/snapshot-actions";
+import { closePeriodNow, setAutoSnapshots, snapshotChoices, takeSnapshot } from "@/app/snapshot-actions";
+import { useConfirm, type ConfirmOptions } from "@/components/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { completePeriods, isFree, noValuesWords, offeredPeriods, type SnapshotChoices, type SnapshotPeriodKind } from "@ziffr/core/snapshot-periods";
+import { formatDate } from "@ziffr/core/format";
+import { completePeriods, isFree, noValuesWords, offeredPeriods, snapshotTitle, type SnapshotChoices, type SnapshotPeriodKind } from "@ziffr/core/snapshot-periods";
 import type { SnapshotSummary } from "@ziffr/core/snapshots";
 import { type YearStart } from "@ziffr/core/periods";
 
@@ -22,6 +24,13 @@ const KINDS: { id: SnapshotPeriodKind; label: string }[] = [{ id: "month", label
 
 /** "half-year" for "half": how a period length reads in "every …". */
 const every = (k: SnapshotPeriodKind) => (KINDS.find((x) => x.id === k)?.label ?? k).toLowerCase();
+
+/** What Close period now asks first, wherever it is offered. */
+export const closeWords = (label: string): ConfirmOptions => ({
+  title: `Close ${label} now?`,
+  description: "Ziffr takes the Closing Snapshot with the numbers as they are now and lists what is missing. There is one for each period, and values that arrive later do not change it. Values are not locked by this.",
+  confirmLabel: "Close period now", cancelLabel: "Keep waiting", destructive: false,
+});
 
 /** The Snapshots entry of one dashboard’s More menu, and the two windows it opens; `canTake` for its owner and Editors who may
  * create. `auto` is how it takes Snapshots by itself, given only to its owner, who alone may change it (#176). `today` is
@@ -39,7 +48,7 @@ export function useSnapshotEntry({ dashboardId, snapshots, canTake, auto, yearSt
   );
   if (!snapshots.length && !canTake) return { entry: null, dialogs };
   const sub: NonNullable<MenuEntry["sub"]> = [
-    ...snapshots.map((s) => ({ key: s.id, label: s.shownAt ? s.label : `${s.label} (draft)`, onSelect: () => router.push(`/dashboards/${dashboardId}/snapshots/${s.id}`) })),
+    ...snapshots.map((s) => ({ key: s.id, label: `${snapshotTitle(s, formatDate)}${s.shownAt ? "" : " (draft)"}`, onSelect: () => router.push(`/dashboards/${dashboardId}/snapshots/${s.id}`) })),
     ...(snapshots.length === 0 ? [{ key: "none", label: "None yet", onSelect: () => {} }] : []),
     ...(canTake ? [{ key: "take", label: "Take a Snapshot…", separated: true, onSelect: () => setTimeout(() => setTaking(true), 0) }] : []),
     ...(canTake && auto ? [{ key: "auto", label: auto.every ? `Takes one every ${every(auto.every)}…` : "Take one by itself…", onSelect: () => setTimeout(() => setSetting(true), 0) }] : []),
@@ -58,13 +67,23 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
     snapshotChoices(dashboardId).then((r) => { if (open) setChoices(unwrap(r)); }).catch(() => { if (open) setChoices(null); });
     return () => { open = false; };
   }, [dashboardId]);
-  const periods = choices ? choices[kind].periods : completePeriods(kind, today, offeredPeriods(kind), yearStart).map((p) => ({ ...p, hasValues: true, takenId: null }));
+  const periods = choices ? choices[kind].periods : completePeriods(kind, today, offeredPeriods(kind), yearStart).map((p) => ({ ...p, hasValues: true, takenId: null, interimId: null, closes: false }));
   const [picked, setStart] = useState<string | null>(null);
   const free = periods.filter(isFree);
   const start = (free.find((p) => p.start === picked) ?? free[0] ?? periods[0]).start;
+  const chosen = periods.find((p) => p.start === start);
   const existing = periods.find((p) => p.takenId !== null);
   const none = choices ? noValuesWords(choices, kind, today) : null;
   const [pending, run] = useTransition();
+  const { confirm, dialog } = useConfirm();
+  const take = (f: typeof takeSnapshot) => run(async () => {
+    try { unwrap(await f(dashboardId, kind, start)); } catch (err) {
+      // A redirect after taking it is not a failure.
+      if ((err as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw err;
+      toast.error("No Snapshot taken", { description: shown(err) });
+    }
+  });
+  const blocked = pending || choices === undefined || Boolean(none);
   const pick = (k: SnapshotPeriodKind) => { setKind(k); setStart(null); };
   const id = useId();
   return (
@@ -84,22 +103,22 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
           <Field>
             <FieldLabel htmlFor={`${id}-which`}>Which</FieldLabel>
             <NativeSelect id={`${id}-which`} aria-label="Which period" value={start} onChange={(e) => setStart(e.target.value)} className="w-full">
-              {periods.map((p) => <NativeSelectOption key={p.start} value={p.start} disabled={!isFree(p)}>{p.takenId !== null ? `${p.label} (taken)` : p.hasValues ? p.label : `${p.label} (no values)`}</NativeSelectOption>)}
+              {periods.map((p) => <NativeSelectOption key={p.start} value={p.start} disabled={!isFree(p)}>{p.takenId !== null ? `${p.label} (closed)` : p.hasValues ? p.label : `${p.label} (no values)`}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
         </div>
-        <p className="text-sm text-muted-foreground">One Snapshot per period. To take it again, delete the old one first.</p>
-        {existing && <Link href={`/dashboards/${dashboardId}/snapshots/${existing.takenId}`} onClick={onClose} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">Open the Snapshot of {existing.label}</Link>}
+        {!none && <p className="text-sm text-muted-foreground">
+          {chosen?.closes
+            ? "Everything is locked or the closing day has passed, so this is the period’s Closing Snapshot. There is one for each period."
+            : `This period is not closed yet, so this is an interim Snapshot, as of today.${chosen?.interimId ? " It replaces the interim one you have." : ""} The Closing Snapshot still follows.`}
+        </p>}
+        {dialog}
+        {existing && <Link href={`/dashboards/${dashboardId}/snapshots/${existing.takenId}`} onClick={onClose} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">Open the Closing Snapshot of {existing.label}</Link>}
         {none && <p role="status" className="text-sm">{none}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={pending || choices === undefined || Boolean(none)} onClick={() => run(async () => {
-            try { unwrap(await takeSnapshot(dashboardId, kind, start)); } catch (err) {
-              // A redirect after taking it is not a failure.
-              if ((err as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw err;
-              toast.error("No Snapshot taken", { description: shown(err) });
-            }
-          })}>Take Snapshot</Button>
+          {chosen && !chosen.closes && choices && <Button variant="outline" disabled={blocked} onClick={async () => { if (await confirm(closeWords(chosen.label))) take(closePeriodNow); }}>Close period now…</Button>}
+          <Button disabled={blocked} onClick={() => take(takeSnapshot)}>{chosen?.closes ? "Take Closing Snapshot" : "Take interim Snapshot"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

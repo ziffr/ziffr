@@ -116,7 +116,7 @@ export async function snapshotSlides(actor: Actor, snapshotId: number): Promise<
   return { snapshotId, name: deckNameOf(s), parts, leftOut: s.kept - s.widgets.length };
 }
 
-const deckNameOf = (s: ShownSnapshot) => `${s.name}, ${s.label}`.slice(0, 120);
+const deckNameOf = (s: ShownSnapshot) => `${s.name}, ${s.label}${s.interim ? " (interim)" : ""}`.slice(0, 120);
 
 /** What one person or Group will not see of a deck's kept numbers, from one Snapshot ("Sales, Q3 2026"). */
 export type ShareGap = { from: string; count: number };

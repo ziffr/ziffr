@@ -750,7 +750,7 @@ export type SectionSettings = { line?: SectionLine; words?: string; metrics?: st
 
 /** One widget: its view, the slugs of the Metrics it draws and where it sits; a Finding has its words too, a Note Widget
  * its note. */
-export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod };
+export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod; numberLook?: "calm" };
 
 /** A dashboard with its introduction and its widgets in reading order. */
 export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
@@ -759,7 +759,9 @@ export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
 export type SnapshotKind = "week" | "month" | "quarter" | "half" | "year";
 
 /** A Snapshot in a list (ticket #435): `shown` is false while it is a draft for the dashboard's owner and Editors. */
-export type SnapshotSummary = { id: number; dashboard: number; kind: SnapshotKind; start: string; end: string; label: string; takenAt: string; automatic: boolean; shown: boolean; url: string };
+export type SnapshotSummary = { id: number; dashboard: number; kind: SnapshotKind; start: string; end: string; label: string; takenAt: string; automatic: boolean; shown: boolean;
+  /** Taken before the period was closed; false for the one Closing Snapshot of the period. */
+  interim: boolean; url: string };
 
 /** One Snapshot read: only the Metrics the key's creator sees now, at most the latest 240 values of each. */
 export type Snapshot = SnapshotSummary & {
@@ -771,6 +773,8 @@ export type Snapshot = SnapshotSummary & {
   metrics: SnapshotMetric[];
   /** Kept values that differ from the ones recorded now; `now` is null when removed. */
   corrections: { metric: string; period: string; was: number; now: number | null }[];
+  /** Values that were missing when it was taken, and what arrived since (the Snapshot itself is unchanged). */
+  missing: { metric: string; periods: string[]; arrivedSince: { period: string; value: number }[] }[];
 };
 
 /** A widget of a Snapshot: a Finding carries its words, a Note Widget its note. */
@@ -791,6 +795,8 @@ export type View = "number" | "big-number" | "line" | "bars" | "gauge" | "table"
 /** The few widget settings a key may set. */
 export type WidgetSettings = {
   window?: number; showTarget?: boolean; showForecast?: boolean; rows?: number;
+  /** The Number widget's look: "calm" is the value and one line without trend or period; "trend" is the default. */
+  numberLook?: "trend" | "calm";
   /** Show by: a period longer than the Metric's own, its values combined by its Aggregation; null for its own. */
   display?: DisplayPeriod | null;
 };

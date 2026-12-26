@@ -25,7 +25,7 @@ export type PanelFile = {
 };
 /** What a widget of a template is set to: the settings a template keeps. */
 export type WidgetSettingsFile = {
-  window?: number; display?: DisplayPeriod; showTarget?: boolean; showForecast?: boolean; rows?: number; fullPeriods?: boolean; compare?: CompareKey[]; compareTarget?: boolean;
+  window?: number; display?: DisplayPeriod; showTarget?: boolean; showForecast?: boolean; numberLook?: "calm"; rows?: number; fullPeriods?: boolean; compare?: CompareKey[]; compareTarget?: boolean;
   /** A Section: what the line beside its heading says, its own words for it, and whether it starts folded. The Metrics picked for the line are its Slots. */
   sectionLine?: "problems" | "metrics" | "words" | "none"; sectionWords?: string; sectionFolded?: boolean;
   kicker?: string; headline?: string; subline?: string; footnote?: string; source?: string; callouts?: RuleNote[]; panels?: PanelFile[];
@@ -76,6 +76,7 @@ export const WIDGET_DEFS: Record<string, Schema> = {
       display: { enum: ["week", "month", "quarter", "half", "year"], description: "Show by: a period longer than the Metric's own." },
       showTarget: { type: "boolean" },
       showForecast: { type: "boolean" },
+      numberLook: { enum: ["calm"], description: "A Number + sparkline as the value and one line, without its trend; left out, with its trend." },
       rows: count("How many rows a table shows."),
       fullPeriods: { type: "boolean", description: "Leave out a period that is not over yet." },
       compare: list({ enum: ["prev", "dod", "wow", "mom", "qoq", "hoh", "yoy"] }, 7, "The Comparisons it shows."),

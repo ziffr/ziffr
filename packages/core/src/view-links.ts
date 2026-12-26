@@ -77,7 +77,7 @@ export type ViewPayload = {
   /** Frozen links made while stories were their own thing (spec 0010) keep the introduction here. */
   story?: { intro: string };
   /** Set when the link shows a Snapshot (spec 0013): which period, and when it was taken. */
-  snapshot?: { label: string; takenAt: string };
+  snapshot?: { label: string; takenAt: string; interim?: boolean };
   asOf: string;
   /** The Workspace's name, for the frame of the page a View Link opens on (ticket #542); set only by openViewLink. */
   workspaceName?: string;
@@ -523,7 +523,7 @@ function snapshotPayload(dashboardId: number, s: NonNullable<Awaited<ReturnType<
   const data = { ...seen.data };
   delete data.late;
   // The words of a Section that lost a card on the way to the link (withoutNamers, the link's own list) are not sent either.
-  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data, widgets: withoutCutSectionWords(s.widgets, seen.widgets).map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt }, asOf: s.takenAt };
+  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data, widgets: withoutCutSectionWords(s.widgets, seen.widgets).map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt, interim: s.interim }, asOf: s.takenAt };
 }
 
 /** The Totals, and formulas that read one, that a new View Link to this dashboard or deck (or Snapshot) would show

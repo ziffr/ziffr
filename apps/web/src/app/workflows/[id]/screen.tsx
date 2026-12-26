@@ -37,7 +37,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ruleSummary } from "@ziffr/core/workflow-overview";
+import { DEFAULT_SEND_ANYWAY, MAX_SEND_ANYWAY } from "@ziffr/core/missing-rules";
+import type { SnapshotStepPeriod } from "@ziffr/core/snapshot-status";
 import { NEW_STEP } from "../blank";
+import { SendStatus } from "./send-status";
 import { isTab, TAB_LABEL, TABS, type Tab } from "./tabs";
 
 const ICON: Record<WorkflowStep["type"], typeof BellRing> = { remind: BellRing, escalate: TriangleAlert, check: ScanSearch, approve: CheckCheck, tell: Megaphone, publish: Lock, checklist: ListChecks, send_snapshot: Camera };
@@ -46,7 +49,7 @@ const newTell = (): WorkflowStep => ({ type: "tell", id: crypto.randomUUID(), co
 /** A new Checklist Item for information; its id names it for its claim and is kept by the server. */
 const newItem = (): WorkflowStep => ({ type: "checklist", id: crypto.randomUUID(), kind: "info", text: "", day: 1, people: [], groups: [] });
 /** A new Send Snapshot step with no dashboard picked yet; its id names it for its claim and is kept by the server. */
-const newSend = (): WorkflowStep => ({ type: "send_snapshot", id: crypto.randomUUID(), dashboardId: 0, people: [], groups: [] });
+const newSend = (): WorkflowStep => ({ type: "send_snapshot", id: crypto.randomUUID(), dashboardId: 0, people: [], groups: [], sendAnyway: DEFAULT_SEND_ANYWAY });
 /** How many steps besides Checklist Items a Workflow keeps when saved (the core drops the rest). */
 const OTHER_STEPS_PER_WORKFLOW = 12;
 const STATE_LABEL: Record<PeriodState["state"], string> = { asked: "Asked, waiting", submitted: "In, not approved yet", approval: "Waiting for approval", published: "Published", locked: "Published and locked" };
@@ -56,8 +59,10 @@ type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
 type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean; runsHidden?: true };
 
-export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
+export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], sendPeriods = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
+  /** How the Send Snapshot step stands, period by period (decided in the core for this viewer). */
+  sendPeriods?: SnapshotStepPeriod[];
   /** Where Promote leads for the Workflow, for an Owner with another Workspace to promote to. */
   promote?: string | null;
   /** Where the viewer may fill in for a submitter, by Metric (decided in the core, which checks again on saving). */
@@ -224,6 +229,7 @@ export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows,
         </TabsContent>
 
         <TabsContent value="runs" className="max-w-3xl space-y-4">
+              <SendStatus workflowId={current.id} periods={sendPeriods} />
               {schedule && current.config.asking && (
                 <AskingPanel schedule={schedule} run={askingRun} saved={current.config.asking} canRun={canRun || current.owner_id === viewer} pending={pending}
                   onRun={() => run(async () => { const c = unwrap(await runTodayNow(current.id)); toast.success(c ? `Done: ${c.prompts} requests, ${c.reminders} reminders and ${c.escalations} escalations made. The Outbox shows which have gone out.` : "Today's steps ran already"); router.refresh(); })} />
@@ -496,7 +502,9 @@ function ChecklistFields({ s, people, tellFacts, onChange }: { s: Extract<Workfl
   );
 }
 
-/** A Send Snapshot step's fields: the dashboard and who gets a link to its Snapshot. The server checks again that the dashboard
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** A Send Snapshot step's fields: the dashboard, who gets a link to its Snapshot, when, and what if something is missing. The server checks again that the dashboard
  * is one the owner may take a Snapshot of, and each recipient is checked for opening it when the link is sent. */
 function SnapshotFields({ s, people, dashboards, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "send_snapshot" }>; people: Profile[]; dashboards: { id: number; name: string; pick: boolean }[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
   return (
@@ -511,7 +519,48 @@ function SnapshotFields({ s, people, dashboards, tellFacts, onChange }: { s: Ext
       <span className="basis-full">Send to</span>
       <Recipients named={s} people={people} groups={tellFacts.groups} onChange={(r) => onChange({ ...s, ...r })} />
       {(!s.dashboardId || (s.people.length === 0 && s.groups.length === 0)) && <span role="note" className="basis-full text-[var(--foreground)]">{!s.dashboardId ? "No dashboard is picked yet" : "Nobody is chosen yet"}, so nothing is sent.</span>}
-      <span className="basis-full">Once the period is finished (every value locked and every checklist task done) it takes the period&apos;s Snapshot in your name, shows it, and sends each person who may open the dashboard a link to it, once for each period. The message holds no value and no Metric name; each person sees only the Metrics they may see. People who may not open the dashboard are skipped and you are told who: share it with them and they get the next one. Only members with a sign-in get it, and each can stop it in Your settings.</span>
+      <label className="flex items-center gap-1.5">
+        <span>When</span>
+        <NativeSelect size="sm" aria-label="When it is sent" value={s.when ? "day" : ""} onChange={(e) => onChange({ ...s, when: e.target.value ? { weekday: 1, time: "08:00" } : undefined })}>
+          <option value="">As soon as everything is in</option>
+          <option value="day">On a set day</option>
+        </NativeSelect>
+      </label>
+      {s.when && (
+        <span className="flex items-center gap-1.5">
+          <NativeSelect size="sm" aria-label="Weekday" value={s.when.weekday} onChange={(e) => onChange({ ...s, when: { ...s.when!, weekday: Number(e.target.value) } })}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
+          </NativeSelect>
+          <NativeSelect size="sm" aria-label="Time" value={s.when.time} onChange={(e) => onChange({ ...s, when: { ...s.when!, time: e.target.value } })}>
+            {Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).map((t) => <option key={t} value={t}>{t}</option>)}
+          </NativeSelect>
+        </span>
+      )}
+      <label className="flex flex-wrap items-center gap-1.5">
+        <span>If something is still missing</span>
+        <NativeSelect size="sm" aria-label="If something is still missing" value={s.sendAnyway ? "send" : ""} onChange={(e) => onChange({ ...s, sendAnyway: e.target.value ? DEFAULT_SEND_ANYWAY : undefined })}>
+          <option value="send">Send anyway</option>
+          <option value="">Keep waiting, and tell me</option>
+        </NativeSelect>
+      </label>
+      {s.sendAnyway ? (
+        <label className="flex items-center gap-1.5">
+          <span>on working day</span>
+          <NativeSelect size="sm" aria-label="Working day after the period ends" value={s.sendAnyway} onChange={(e) => onChange({ ...s, sendAnyway: Number(e.target.value) })}>
+            {Array.from({ length: MAX_SEND_ANYWAY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+          </NativeSelect>
+          <span>after the period ends</span>
+        </label>
+      ) : null}
+      <label className="flex items-center gap-1.5">
+        <span>The link opens</span>
+        <NativeSelect size="sm" aria-label="The link opens" value={s.opens ?? ""} onChange={(e) => onChange({ ...s, opens: e.target.value === "slides" ? "slides" : undefined })}>
+          <option value="">The Snapshot</option>
+          <option value="slides">Slides</option>
+        </NativeSelect>
+      </label>
+      <span className="basis-full">People see only what they are allowed to see. No file is sent.</span>
+      <span className="basis-full">Everything is in once every value is locked and every checklist task is done. Ziffr then takes the period&apos;s Closing Snapshot in your name, shows it, and sends each person who may open the dashboard a link, once for each period. If it goes out with something missing, the Snapshot lists what. The message holds no value and no Metric name. People who may not open the dashboard are skipped and you are told who. Only members with a sign-in get it, and each can stop it in Your settings.</span>
     </>
   );
 }

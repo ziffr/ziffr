@@ -1,4 +1,5 @@
 // One Workflow (GLOSSARY: Workflow). Everything here is what the core says this viewer may see.
+import { snapshotStepStatus } from "@ziffr/core/snapshot-status";
 import { redirect } from "next/navigation";
 import { format } from "date-fns";
 import { promoteHref } from "@/lib/promote";
@@ -32,7 +33,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
   // The waiting Approvals of this Workflow's Metrics that this viewer may move; only Metrics they see are asked about.
   const onCurrent = new Set(assigned.filter((a) => a.workflow_id === current.id).map((a) => a.id));
   // A real workspace runs on the clock; the demo pretends a day instead.
-  const [schedule, history, askingRun, timelines, handOvers, promote, templates, tellFacts, checklistPaused, dashboards, numberStyle, standIns, fillIns] = await Promise.all([
+  const [schedule, history, askingRun, timelines, handOvers, promote, templates, tellFacts, checklistPaused, dashboards, numberStyle, standIns, fillIns, sendPeriods] = await Promise.all([
     demo ? null : workflowSchedule(actor),
     demo ? [] : workflowRunHistory(actor, current.id),
     current.config.asking && !demo ? workflowAskingRun(actor, current.id) : null,
@@ -50,6 +51,8 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     // Only for the Workflow's owner: who sees every Metric on it and which saved Stand-in does not, decided in the core.
     current.owner_id === viewer ? standInChoices(actor, current.id) : null,
     workflowFillIns(actor, current.id),
+    // How its Send Snapshot step stands, period by period: only what this viewer may see of it.
+    snapshotStepStatus(actor, current.id),
   ]);
   // "mine" is what setMetricWorkflow checks in the core (the owner, not a Derived Metric); the screen only offers those.
   const metrics = seen.map((m) => ({ id: m.id, name: m.name, slug: m.slug, period: m.period, unit: m.unit, mine: m.owner_id === viewer && !m.formula, asked: !m.formula && !m.archived_at, workflow_id: assigned.find((a) => a.id === m.id)?.workflow_id ?? null }));
@@ -63,6 +66,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         key={`${current.id}-${current.updated_at}`}
         viewer={viewer}
         promote={promote}
+        sendPeriods={sendPeriods}
         people={people}
         metrics={metrics}
         workflows={list}

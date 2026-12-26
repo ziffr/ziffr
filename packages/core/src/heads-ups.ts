@@ -36,7 +36,7 @@ import { ScanBudget, limiter, signature } from "./heads-up-budget";
 import { periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { NOT_FINAL_STATES } from "./value-state";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { allRows, buildSeries, getLatestObservations, formulaTargets, getOrdinaryMetrics } from "./workspace-data";
+import { allRows, buildSeries, getLatestObservations, formulaTargets, getOrdinaryMetrics, targetSeriesOf } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
 import type { Metric, Point } from "./types";
@@ -220,7 +220,7 @@ async function scanSubset(ws: string, day: string, pick: (all: Metric[]) => Metr
 
 /** The Metrics `mine` (the ones a person may see, in use) as the Heads-ups about one Metric look at them: the 200 most recently updated that have values, each with
  * its final levels on its own Period. Nothing here reads a Metric outside `mine`, except that a Derived Metric's values come from its inputs. */
-async function singleLooks(ws: string, day: string, mine: Metric[], sees?: ReadonlySet<number>): Promise<SingleLook[]> {
+async function singleLooks(ws: string, day: string, mine: Metric[], sees?: ReadonlySet<number>, targets: Record<number, Point[]> = {}): Promise<SingleLook[]> {
   const seen = new Set(mine.map((m) => m.id));
   // `sees` is everything the person may see (a Total's parts count though they are not looked at); `seen` only narrows what is read.
   const { series, levels, updatedAmong } = await finalValues(ws, day, (id) => (sees ?? seen).has(id), seen);
@@ -229,7 +229,7 @@ async function singleLooks(ws: string, day: string, mine: Metric[], sees?: Reado
   const looked = capMetrics(withValues.map((m) => ({ m, id: m.id, latest: updated(m) })));
   return looked.flatMap(({ m }) => {
     const points = levels(m.id, m.period as Span);
-    return points && points.length > 0 ? [{ metric: m, points }] : [];
+    return points && points.length > 0 ? [{ metric: m, points, targets: targets[m.id] }] : [];
   });
 }
 
@@ -462,9 +462,11 @@ async function valuesFingerprint(ws: string, all: Metric[], mine: Metric[]): Pro
 // values. Over their own budget with nothing kept for exactly that, these kinds are left out (the rest of the list stands).
 async function singleHeads(actor: Actor, all: Metric[], mine: Metric[], ctx: { style: NumberStyle; yearStart: YearStart }, day: string, opts: { now?: number; lane?: "page" | "job" }): Promise<HeadsUp[]> {
   const ws = actor.workspaceId;
-  const make = async () => singleHeadsUpsFrom(await singleLooks(ws, day, mine), { ...ctx, today: day });
   try {
-    const rests = hashOf([ctx, day, mine.map((m) => [m.id, m.name, m.slug, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.target_min, m.target_max, m.unit, m.unit_position, m.decimals, m.aggregation])]);
+    // A target for one period is judged instead of the Target Range, so the kept result rests on these too.
+    const targets = await targetSeriesOf(ws, mine.map((m) => m.id));
+    const make = async () => singleHeadsUpsFrom(await singleLooks(ws, day, mine, undefined, targets), { ...ctx, today: day });
+    const rests = hashOf([ctx, day, targets, mine.map((m) => [m.id, m.name, m.slug, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.target_min, m.target_max, m.unit, m.unit_position, m.decimals, m.aggregation])]);
     const sig = signature(mine.map((m) => m.id), `${rests}|${await valuesFingerprint(ws, all, mine)}`);
     return await ownHeads(ws, `${actor.personId}~single`, sig, opts.now ?? Date.now(), opts.lane ?? "page", make);
   } catch {

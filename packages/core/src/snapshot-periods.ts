@@ -115,9 +115,10 @@ export function firstValueEnd(data: CanvasData): string | null {
   return ends.sort()[0] ?? null;
 }
 
-/** One finished period offered for a Snapshot: whether a Snapshot of it would hold any value, and the id of the one
- * there is already (a period holds only one), null when there is none the asker may open. */
-export type SnapshotChoice = SnapshotPeriod & { hasValues: boolean; takenId: number | null };
+/** One finished period offered for a Snapshot: whether a Snapshot of it would hold any value, the id of its Closing
+ * Snapshot (a period holds only one) and of its interim one, null when there is none the asker may open, and whether one
+ * taken now would be the Closing one (everything is Locked, or the closing day has passed). */
+export type SnapshotChoice = SnapshotPeriod & { hasValues: boolean; takenId: number | null; interimId: number | null; closes: boolean };
 
 /** For each period length: the finished periods offered, newest first, and, when none of them holds a value but a
  * later one will, the day from which the first such Snapshot can be taken. Says nothing else about the values. */
@@ -126,17 +127,19 @@ export type SnapshotChoices = Record<SnapshotPeriodKind, { periods: SnapshotChoi
 /** How many finished periods of a length are offered to take a Snapshot of. */
 export const offeredPeriods = (kind: SnapshotPeriodKind) => (kind === "week" ? 12 : 8);
 
-/** Whether an offered period can be taken: it has values and no Snapshot yet. */
+/** Whether an offered period can be taken: it has values and no Closing Snapshot yet. */
 export const isFree = (p: SnapshotChoice) => p.hasValues && p.takenId === null;
 
 /** The periods offered on `today`, for values first complete on `first` (`firstValueEnd`); undefined rules none out
  * (a dashboard without Metrics). `taken` are the Snapshots there are, as far as the asker may open them. */
-export function snapshotChoicesFor(first: string | null | undefined, today: string, yearStart: YearStart, taken?: readonly { id: number; kind: SnapshotPeriodKind; start: string }[]): SnapshotChoices {
+export function snapshotChoicesFor(first: string | null | undefined, today: string, yearStart: YearStart, taken?: readonly { id: number; kind: SnapshotPeriodKind; start: string; interim?: boolean }[]): SnapshotChoices {
   return Object.fromEntries(SNAPSHOT_PERIOD_KINDS.map((kind) => {
     const periods = completePeriods(kind, today, offeredPeriods(kind), yearStart).map((p) => ({
       ...p,
       hasValues: first === undefined || (first !== null && first <= p.end),
-      takenId: taken?.find((s) => s.kind === kind && s.start === p.start)?.id ?? null,
+      takenId: taken?.find((s) => !s.interim && s.kind === kind && s.start === p.start)?.id ?? null,
+      interimId: taken?.find((s) => s.interim && s.kind === kind && s.start === p.start)?.id ?? null,
+      closes: false,
     }));
     const firstFrom = !first || periods[0].hasValues ? null : shiftPeriod(periodContaining(kind, first, yearStart).end, "day", 1);
     return [kind, { periods, firstFrom }];
@@ -178,3 +181,8 @@ export function withoutNoteId<T extends { noteId?: number }>(entry: T): Omit<T, 
   delete rest.noteId;
   return rest;
 }
+
+/** How a Snapshot is named wherever it is listed (GLOSSARY: Interim Snapshot, Closing Snapshot): the period and the day it was
+ * closed, or that it is an interim one and of which day. `day` writes a day the way the reader's screen does. */
+export const snapshotTitle = (s: { label: string; interim: boolean; takenAt: string }, day: (iso: string) => string): string =>
+  s.interim ? `${s.label}, interim, as of ${day(s.takenAt)}` : `${s.label}, closed ${day(s.takenAt)}`;
