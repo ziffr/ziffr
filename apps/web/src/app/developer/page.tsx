@@ -6,9 +6,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasPartnerFeatures, keptLibrary, listKitConnections, listKitOffers } from "@ziffr/ee-partner-kits";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
+import { GuideLink } from "@/components/nav-parts";
 import { FormPage, PageCard } from "@/components/page-templates";
 import { buttonVariants } from "@/components/ui/button";
 import { isDemo } from "@/lib/auth";
+import { guideHref } from "@/lib/user-guide";
 import { currentActor } from "@/lib/viewer";
 import { day } from "./dates";
 import { Offers, Partners } from "./partners";
@@ -25,7 +27,13 @@ export default async function DeveloperPage() {
       {library && (
         <PageCard title="Partner Library" action={<Link href="/developer/library" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Open the library</Link>}>
           <p className="text-sm text-muted-foreground">{partner ? "Keep your own Starter Kits and offer them to your clients." : "The partner features are off. Take down what is still out."}</p>
-          {partner && <Link href="/developer/versions" className={buttonVariants({ variant: "outline", className: "mt-3 max-sm:h-11" })}>Who has which version</Link>}
+          {partner && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Link href="/developer/versions" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Who has which version</Link>
+              <Link href="/developer/leads" className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Partner Code and leads</Link>
+              <GuideLink href={`${guideHref()}/partner-kits#for-partners`} className="inline-flex min-h-11 items-center px-1 text-sm underline">The guide for partners</GuideLink>
+            </div>
+          )}
         </PageCard>
       )}
       <PageCard title="Offered to you">

@@ -20,13 +20,27 @@ describe("partnerLeads", () => {
     const member = await w.person("member");
     const org = await organisationIdOf(w.id);
     await db().from("organisation_admins").upsert({ organisation_id: org, person_id: owner }).throwOnError();
-    await setCloudPartnerLeads(caller, org, [{ signedUpOn: "2027-01-02", paying: false }, { signedUpOn: "2027-03-04", paying: true }]);
+    await setCloudPartnerLeads(caller, org, [{ signedUpOn: "2027-01-02", paying: false }, { signedUpOn: "2027-03-04", paying: true }], "acme-advice");
     await expect(partnerLeads(w.actor(owner))).rejects.toThrow();
     // Accepted: both keys, set on the Organisation as Ziffr Cloud does.
     const overrides = ["kit_tools", "partner_edition"].map((key) => ({ key, value: true, reason: "test", endsAt: null }));
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides });
     const seen = await partnerLeads(w.actor(owner));
+    expect(seen.code).toBe("ACME-ADVICE");
     expect(seen.leads).toEqual([{ signedUpOn: "2027-03-04", paying: true }, { signedUpOn: "2027-01-02", paying: false }]);
     await expect(partnerLeads(w.actor(member))).rejects.toThrow(/Organisation Admin/);
+    // Another partner's Organisation reads its own, never this one's.
+    const other = await workspace("Other partner"); cleanups.push(other.cleanup);
+    const them = await other.person("owner");
+    const theirs = await organisationIdOf(other.id);
+    await db().from("organisation_admins").upsert({ organisation_id: theirs, person_id: them }).throwOnError();
+    await setCloudFeatureOrganisation(caller, theirs, { size: null, overrides });
+    expect(await partnerLeads(other.actor(them))).toEqual({ code: null, leads: [], updatedAt: null });
+    // A code alone is kept, a wrong one refused, and nothing at all takes the row away.
+    await setCloudPartnerLeads(caller, theirs, [], "other-co");
+    expect((await partnerLeads(other.actor(them))).code).toBe("OTHER-CO");
+    await expect(setCloudPartnerLeads(caller, theirs, [], "no spaces here")).rejects.toThrow(/Partner Code/);
+    await setCloudPartnerLeads(caller, theirs, []);
+    expect((await partnerLeads(other.actor(them))).updatedAt).toBeNull();
   });
 });
