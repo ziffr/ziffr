@@ -11,6 +11,7 @@ import { checkPack } from "@ziffr/core/pack";
 import { assertManages, installPackReport, previewPack, readPackFile, storedItems, type PackPreview } from "@ziffr/core/packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "@ziffr/core/pack-updates";
 import { assertStillPartner, uuid } from "./connections";
+import { tellManagersOfKitOffer } from "./offer-notice";
 
 /** The most offers one connection may have waiting. */
 export const MAX_OPEN = 20;
@@ -32,7 +33,7 @@ export const facts = (r: Record<string, unknown>): KitOfferFacts => ({ id: r.id 
 export async function offerKit(actor: Actor, connectionId: unknown, text: unknown): Promise<KitOfferFacts> {
   assertManages(actor);
   await assertPartnerFeatures(actor);
-  const conn = await db().from("kit_connections").select("id, workspace_id").eq("id", uuid(connectionId)).eq("partner_workspace_id", actor.workspaceId).maybeSingle();
+  const conn = await db().from("kit_connections").select("id, workspace_id, partner:workspaces!kit_connections_partner_workspace_id_fkey(name)").eq("id", uuid(connectionId)).eq("partner_workspace_id", actor.workspaceId).maybeSingle();
   if (conn.error) throw new Error("The connection could not be read.");
   if (!conn.data) throw new Forbidden();
   const file = typeof text === "string" ? text : "";
@@ -40,13 +41,15 @@ export async function offerKit(actor: Actor, connectionId: unknown, text: unknow
   if (!read.ok) throw new Error(`The Starter Kit cannot be offered: ${read.problems[0].path ? `${read.problems[0].path} ` : ""}${read.problems[0].message}`);
   const { id: packId, name, version } = read.preview.manifest;
   if (packId.startsWith(RESERVED)) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be offered.");
-  const replaced = await db().from("kit_offers").update({ state: "withdrawn", file: null, decided_at: new Date().toISOString() }).eq("connection_id", conn.data.id).eq("pack_id", packId).eq("state", "open");
+  const replaced = await db().from("kit_offers").update({ state: "withdrawn", file: null, decided_at: new Date().toISOString() }).eq("connection_id", conn.data.id).eq("pack_id", packId).eq("state", "open").select("id");
   const open = await db().from("kit_offers").select("id", { count: "exact", head: true }).eq("connection_id", conn.data.id).eq("state", "open");
   if (replaced.error || open.error) throw new Error("The Starter Kit could not be offered.");
   if ((open.count ?? 0) >= MAX_OPEN) throw new Forbidden(`At most ${MAX_OPEN} offers may wait for one client.`);
   const made = await db().from("kit_offers").insert({ connection_id: conn.data.id, workspace_id: conn.data.workspace_id, pack_id: packId, name, version, file, item_names: itemNames(file) }).select(COLUMNS).single();
   if (made.error) throw new Error("The Starter Kit could not be offered.");
   await audit(actor, { kind: "kit_offer.sent", object: { type: "pack", id: made.data.id as string, name }, details: { pack: packId, version } });
+  // Told once while a kit waits: a newer version replacing it is no new notice.
+  if (!replaced.data?.length) await tellManagersOfKitOffer({ workspaceId: conn.data.workspace_id as string, connectionId: conn.data.id as string, name, version, from: (conn.data.partner as unknown as { name: string }).name, except: actor.personId });
   return facts(made.data);
 }
 

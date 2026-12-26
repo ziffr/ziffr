@@ -6,6 +6,8 @@ export { partnerLeads } from "./leads";
 export { fillDemoData, demoDataAllowedHere, type DemoDataFilled } from "./demo-fill";
 export { addKitConnection, dropKitCode, endKitConnection, kitCode, listKitConnections } from "./connections";
 export { acceptKitOffer, declineKitOffer, listKitClients, listKitOffers, offerKit, previewKitOffer, withdrawKitOffer, type KitClient, type KitOfferFacts, type KitOfferPreview, type KitOfferState } from "./offers";
+export { tellManagersOfKitOffer, type KitOfferNotice } from "./offer-notice";
+export { listLibraryForKey, offerLibraryKitWithKey, listWaitingKitOffersForKey } from "./api";
 export { listKeyKitOffers, offerKitWithKey } from "./key-offers";
 export { addKitVersion, applyKit, hasPartnerFeatures, keptLibrary, listKitLibrary, removeKitVersion, type LibraryKit, type LibraryVersion } from "./library";
 export { listKitVersions, type ChangedItem, type ClientVersion, type KitInUse } from "./versions";
