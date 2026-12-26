@@ -1,0 +1,142 @@
+// Kit Offers (GLOSSARY: Kit Offer, Kit Connection, Partner Kit): a partner offers a Starter Kit file to a connected client,
+// whose Owner or Admin previews it and accepts or declines. Nothing applies itself: accepting runs the ordinary install or
+// update of a Starter Kit, with its checks and confirmations. Visibility: the partner sees the client's name and what became
+// of its own offers, never anything the client holds.
+import { Forbidden, type Actor } from "@ziffr/core/actor";
+import { audit } from "@ziffr/core/audit-log";
+import { db } from "@ziffr/core/db";
+import { assertPartnerFeatures } from "@ziffr/core/feature-access";
+import { assertManages, installPackReport, previewPack, readPackFile, type PackPreview } from "@ziffr/core/packs";
+import { readPackUpdate, updatePack, type UpdatePlan } from "@ziffr/core/pack-updates";
+import { uuid } from "./connections";
+
+/** The most offers one connection may have waiting. */
+const MAX_OPEN = 20;
+const UPLOAD = { source: "upload", signed: false } as const;
+
+/** What has become of an offer. */
+export type KitOfferState = "open" | "accepted" | "declined" | "withdrawn";
+/** One offer as either side lists it: the kit's name and version, never its contents. */
+export type KitOfferFacts = { id: string; packId: string; name: string; version: string; state: KitOfferState; offeredAt: string; decidedAt: string | null };
+/** A client of a partner, with what was offered to it. */
+export type KitClient = { connectionId: string; client: string; addedAt: string; offers: KitOfferFacts[] };
+
+const COLUMNS = "id, pack_id, name, version, state, offered_at, decided_at";
+const facts = (r: Record<string, unknown>): KitOfferFacts => ({ id: r.id as string, packId: r.pack_id as string, name: r.name as string, version: r.version as string, state: r.state as KitOfferState, offeredAt: r.offered_at as string, decidedAt: r.decided_at as string | null });
+
+/** A partner offers a Starter Kit file to one of its clients. The file is checked here; an offer of the same kit still waiting is replaced. */
+export async function offerKit(actor: Actor, connectionId: unknown, text: unknown): Promise<KitOfferFacts> {
+  assertManages(actor);
+  await assertPartnerFeatures(actor);
+  const conn = await db().from("kit_connections").select("id, workspace_id").eq("id", uuid(connectionId)).eq("partner_workspace_id", actor.workspaceId).maybeSingle();
+  if (conn.error) throw new Error("The connection could not be read.");
+  if (!conn.data) throw new Forbidden();
+  const file = typeof text === "string" ? text : "";
+  const read = await readPackFile(actor, file);
+  if (!read.ok) throw new Error(`The Starter Kit cannot be offered: ${read.problems[0].path ? `${read.problems[0].path} ` : ""}${read.problems[0].message}`);
+  const { id: packId, name, version } = read.preview.manifest;
+  const replaced = await db().from("kit_offers").update({ state: "withdrawn", file: null, decided_at: new Date().toISOString() }).eq("connection_id", conn.data.id).eq("pack_id", packId).eq("state", "open");
+  const open = await db().from("kit_offers").select("id", { count: "exact", head: true }).eq("connection_id", conn.data.id).eq("state", "open");
+  if (replaced.error || open.error) throw new Error("The Starter Kit could not be offered.");
+  if ((open.count ?? 0) >= MAX_OPEN) throw new Forbidden(`At most ${MAX_OPEN} offers may wait for one client.`);
+  const made = await db().from("kit_offers").insert({ connection_id: conn.data.id, workspace_id: conn.data.workspace_id, pack_id: packId, name, version, file }).select(COLUMNS).single();
+  if (made.error) throw new Error("The Starter Kit could not be offered.");
+  await audit(actor, { kind: "kit_offer.sent", object: { type: "pack", id: made.data.id as string, name }, details: { pack: packId, version } });
+  return facts(made.data);
+}
+
+/** A partner takes back an offer that is still waiting. */
+export async function withdrawKitOffer(actor: Actor, offerId: unknown): Promise<void> {
+  assertManages(actor);
+  await assertPartnerFeatures(actor);
+  const found = await db().from("kit_offers").select("id, name, pack_id, version, kit_connections!inner(partner_workspace_id)").eq("id", uuid(offerId)).eq("kit_connections.partner_workspace_id", actor.workspaceId).maybeSingle();
+  if (found.error) throw new Error("The offer could not be read.");
+  if (!found.data) throw new Forbidden();
+  await decide(found.data.id as string, "withdrawn");
+  await audit(actor, { kind: "kit_offer.withdrawn", object: { type: "pack", id: found.data.id as string, name: found.data.name as string }, details: { pack: found.data.pack_id as string, version: found.data.version as string } });
+}
+
+/** A partner's clients and what each was offered. */
+export async function listKitClients(actor: Actor): Promise<KitClient[]> {
+  assertManages(actor);
+  await assertPartnerFeatures(actor);
+  const { data, error } = await db().from("kit_connections").select(`id, added_at, client:workspaces!kit_connections_workspace_id_fkey(name), kit_offers(${COLUMNS})`).eq("partner_workspace_id", actor.workspaceId).order("added_at");
+  if (error) throw new Error("The clients could not be read.");
+  return (data ?? []).map((r) => ({
+    connectionId: r.id as string,
+    client: (r.client as unknown as { name: string }).name,
+    addedAt: r.added_at as string,
+    offers: (r.kit_offers as Record<string, unknown>[]).map(facts).sort((a, b) => b.offeredAt.localeCompare(a.offeredAt)),
+  }));
+}
+
+/** The offers waiting in this Workspace, newest first, with who offers each. */
+export async function listKitOffers(actor: Actor): Promise<(KitOfferFacts & { partner: string })[]> {
+  assertManages(actor);
+  const { data, error } = await db().from("kit_offers").select(`${COLUMNS}, kit_connections!inner(partner:workspaces!kit_connections_partner_workspace_id_fkey(name))`).eq("workspace_id", actor.workspaceId).eq("state", "open").order("offered_at", { ascending: false });
+  if (error) throw new Error("The offers could not be read.");
+  return ((data ?? []) as unknown as (Record<string, unknown> & { kit_connections: { partner: { name: string } } })[]).map((r) => ({ ...facts(r), partner: r.kit_connections.partner.name }));
+}
+
+/** What accepting would do: an install's Preview, or for a kit installed already the plan of its update. Nothing is written. */
+export type KitOfferPreview = { kind: "install"; preview: PackPreview } | { kind: "update"; installId: number; plan: UpdatePlan };
+
+/** The waiting offer of this Workspace with its file, or Forbidden; and the install of the same kit, if there is one. */
+async function waiting(actor: Actor, offerId: unknown) {
+  assertManages(actor);
+  const found = await db().from("kit_offers").select("id, pack_id, name, version, file").eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).eq("state", "open").maybeSingle();
+  if (found.error) throw new Error("The offer could not be read.");
+  if (!found.data) throw new Forbidden("That offer is not waiting.");
+  const offer = found.data as { id: string; pack_id: string; name: string; version: string; file: string };
+  const had = await db().from("pack_installs").select("id").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
+  if (had.error) throw new Error("The offer could not be read.");
+  return { offer, installId: had.data ? Number(had.data.id) : null };
+}
+
+/** The Preview of a waiting offer, for the client's Owner or Admin. */
+export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<KitOfferPreview> {
+  const { offer, installId } = await waiting(actor, offerId);
+  const cannot = (p: { path: string; message: string }) => new Error(`The Starter Kit cannot be read: ${p.path ? `${p.path} ` : ""}${p.message}`);
+  if (installId === null) {
+    const read = await previewPack(actor, offer.file, UPLOAD);
+    if (!read.ok) throw cannot(read.problems[0]);
+    return { kind: "install", preview: read.preview };
+  }
+  const read = await readPackUpdate(actor, installId, offer.file);
+  if (!read.ok) throw cannot(read.problems[0]);
+  return { kind: "update", installId, plan: read.plan };
+}
+
+/** The client accepts: the kit is installed, or the installed one updated, keeping what the client changed. Confirmations as for any uploaded file. */
+export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ installId: number }> {
+  const { offer, installId } = await waiting(actor, offerId);
+  // Claimed first, so that a withdrawal or a second press meanwhile cannot run beside this; given back if the install fails.
+  await decide(offer.id, "accepted", { keepFile: true });
+  let id = installId;
+  try {
+    if (id === null) id = (await installPackReport(actor, offer.file, UPLOAD, confirmed)).id;
+    else await updatePack(actor, id, offer.file, UPLOAD, confirmed);
+  } catch (e) {
+    // Fails only where a newer offer of this kit waits by now; then this one stays taken back.
+    const back = await db().from("kit_offers").update({ state: "open", decided_at: null }).eq("id", offer.id);
+    if (back.error) await db().from("kit_offers").update({ state: "withdrawn", file: null }).eq("id", offer.id);
+    throw e;
+  }
+  await db().from("kit_offers").update({ file: null }).eq("id", offer.id);
+  await audit(actor, { kind: "kit_offer.accepted", object: { type: "pack", id: offer.id, name: offer.name }, details: { pack: offer.pack_id, version: offer.version } });
+  return { installId: id };
+}
+
+/** The client says no; nothing is installed. */
+export async function declineKitOffer(actor: Actor, offerId: unknown): Promise<void> {
+  const { offer } = await waiting(actor, offerId);
+  await decide(offer.id, "declined");
+  await audit(actor, { kind: "kit_offer.declined", object: { type: "pack", id: offer.id, name: offer.name }, details: { pack: offer.pack_id, version: offer.version } });
+}
+
+/** Moves an offer out of `open`, once; refused when it is no longer waiting. The caller has checked whose it is. */
+async function decide(id: string, state: KitOfferState, options: { keepFile?: boolean } = {}) {
+  const { data, error } = await db().from("kit_offers").update({ state, decided_at: new Date().toISOString(), ...(options.keepFile ? {} : { file: null }) }).eq("id", id).eq("state", "open").select("id");
+  if (error) throw new Error("The offer could not be changed.");
+  if (!data?.length) throw new Forbidden("That offer is not waiting.");
+}
