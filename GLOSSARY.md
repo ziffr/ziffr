@@ -707,6 +707,10 @@ _Avoid_: Company, tenant, account, team, customer, group
 The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read only by Ziffr Cloud. It gives the partner no role and shows them nothing of the Organisation.
 _Avoid_: Referral code, affiliate code, promo code, coupon
 
+**Partner Lead**:
+What a partner is told about one Organisation that signed up through its Partner Code: the date and whether it pays, never its name or anything it holds. Ziffr Cloud sends the list; an Organisation Admin of the partner's Organisation reads it.
+_Avoid_: Referral, prospect, customer list
+
 **Organisation Admin**:
 A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. An Organisation Admin may appoint another (the person must already hold a role other than Guest in one of its Workspaces) and step down (not the last one). It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation, where the Organisation Admin is Billing Owner by default and may name another person by that person's consent.
 _Avoid_: Owner, Org Owner, super admin
