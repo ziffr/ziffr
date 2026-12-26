@@ -1,15 +1,16 @@
 "use client";
-// GLOSSARY: Home, Pinned Metric, View. The ⋯ menu of a pinned card on Home: how the card is drawn ("Show as"), open the
-// Metric, unpin. The choice is the person's own and kept on the server; the core checks the pin and that the View fits.
+// GLOSSARY: Home, Pinned Metric, View. The ⋯ menu of a pinned card on Home: how the card is drawn ("Show as"), its Quick
+// look, open the Metric, unpin. The choice is the person's own and kept on the server; the core checks the pin and that the View fits.
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Ellipsis, PinOff, SquareArrowOutUpRight } from "lucide-react";
+import { Check, Ellipsis, PanelRightOpen, PinOff, SquareArrowOutUpRight } from "lucide-react";
 import type { KeyNumber } from "@ziffr/core/home-key-numbers";
 import type { PinView } from "@ziffr/core/pinned-metrics";
 import { setPinView, unpinMetric } from "@/app/metric-pin-actions";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { told } from "@/lib/action-toast";
+import { lookPanel, writePanel } from "@/lib/panel-param";
 
 const ITEM = "max-md:min-h-11 pointer-coarse:min-h-11";
 
@@ -41,6 +42,11 @@ export function PinMenu({ pins, show }: { pins: NonNullable<KeyNumber["pins"]>; 
             <DropdownMenuSeparator />
           </>
         )}
+        {pins.map((p) => (
+          <DropdownMenuItem key={`look${p.metricId}`} onClick={() => writePanel(lookPanel(p.slug))} className={ITEM}>
+            <PanelRightOpen aria-hidden /> {two ? `Quick look at ${p.name}` : "Quick look"}
+          </DropdownMenuItem>
+        ))}
         {pins.map((p) => (
           <DropdownMenuItem key={`open${p.metricId}`} render={<Link href={`/metrics/${encodeURIComponent(p.slug)}`} />} className={ITEM}>
             <SquareArrowOutUpRight aria-hidden /> {two ? `Open ${p.name}` : "Open Metric"}
