@@ -6,7 +6,7 @@ import { KIND_ONE } from "./params";
 
 /** The icon of each kind. */
 const ICONS: Record<ContentKind, LucideIcon> = { dashboard: LayoutDashboard, deck: Presentation, deck_template: LayoutTemplate, finding: Lightbulb, snapshot: Camera, view_link: Link2 };
-/** The colour of each kind's label (kinds.css); never red or green, which mean on or off target. */
+/** The colour of each kind's label (appearance.css); never red or green, which mean on or off target. */
 const COLOURS: Record<ContentKind, string> = {
   dashboard: "text-[var(--kind-dashboard)]", deck: "text-[var(--kind-deck)]", deck_template: "text-[var(--kind-deck-template)]",
   finding: "text-[var(--kind-finding)]", snapshot: "text-[var(--kind-snapshot)]", view_link: "text-[var(--kind-view-link)]",

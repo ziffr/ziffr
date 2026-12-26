@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const CSS = readFileSync(join(import.meta.dirname, "kinds.css"), "utf8");
+const CSS = readFileSync(join(import.meta.dirname, "appearance.css"), "utf8");
 const KINDS = ["dashboard", "deck", "deck-template", "finding", "snapshot", "view-link"];
 
 /** The light and dark value of every `light-dark()` colour in the block that opens with `selector`. */
 function block(selector: string): Record<string, [string, string]> {
-  const body = CSS.slice(CSS.indexOf(`${selector} {`)).split("}")[0];
+  const body = CSS.slice(CSS.lastIndexOf(`${selector} {`)).split("}")[0];
   return Object.fromEntries([...body.matchAll(/--kind-([\w-]+): light-dark\((#\w{6}), (#\w{6})\);/g)].map((m) => [m[1], [m[2], m[3]]]));
 }
 

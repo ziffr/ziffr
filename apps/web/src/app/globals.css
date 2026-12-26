@@ -3,7 +3,6 @@
 @import "@ziffr/design-tokens/tokens.css";
 @import "./tokens.css";
 @import "./appearance.css";
-@import "./kinds.css";
 @import "./base.css" layer(base);
 @import "tailwindcss";
 @import "tw-animate-css";
