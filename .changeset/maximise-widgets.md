@@ -2,4 +2,4 @@
 "@ziffr/web": minor
 ---
 
-Every Widget on a dashboard now has a Maximise button that shows it over the whole screen. Escape or Close brings you back.
+Every Widget on a dashboard can be shown over the whole screen: choose Maximise in its ⋯ menu. Escape or Close brings you back.

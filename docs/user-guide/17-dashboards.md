@@ -215,7 +215,7 @@ On a phone the dashboard is always one column, so the menu does not list **Grid*
 
 ## Use a Widget
 
-Every Widget has a **⋯** button (right-click opens the same menu) and a **Maximise** button that opens it over the whole screen (**Escape** or **Close** returns). **Maximise** also works on View Links and is left out of print and Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
+Every Widget has a **⋯** button (right-click opens the same menu). **Maximise** in that menu opens the Widget over the whole screen (**Escape** or **Close** returns). Widgets on View Links have a **⋯** menu with **Maximise** too; neither shows in print or Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
 
 | Entry | Who sees it | What it does |
 | --- | --- | --- |
