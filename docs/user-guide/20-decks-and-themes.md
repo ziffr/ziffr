@@ -34,6 +34,26 @@ Use the steps above, or choose **Make a deck** beside **Present** on the dashboa
 - You must see every Metric on the dashboard. Otherwise Ziffr says "This dashboard shows a Metric you cannot see, so no slides are made from it." Ask the Metric's owner to share it, or ask someone who sees them all to make the deck.
 - The summary shows up to four Metrics. There is one chart per Metric while there is room.
 - A Widget added to the dashboard later does not appear in the deck. Make the deck again.
+- A dashboard with [Sections](17-dashboards.md#sections) gets a slide per Section instead. See [below](#a-dashboard-with-sections).
+
+### A dashboard with Sections
+
+The deck follows the [Sections](17-dashboards.md#sections), with live numbers and from a Snapshot alike.
+
+| Slide | What is on it |
+|---|---|
+| **Summary** | Each Section's heading with its line. Only when there are two Sections or more. |
+| One per Section | The heading small, its line as the headline, and the cards placed as on the dashboard. Without a line the heading is the headline. |
+| **Appendix**, at the end | The Sections that start folded. |
+
+- A Section with more than about four numbers or two charts goes on over more slides, marked "(2 of 2)". Each repeats the headline. A long table gets slides of its own, with its column headings on each.
+- Widgets above the first Section become slides as on a dashboard without Sections.
+- With live numbers the lines are worked out anew for each reader. From a Snapshot they stay as they were.
+- A reader who may not see every card gets the others. The line then counts only those, and a headline or words you typed about the whole Section are left out for them.
+- A Section with only notes or Ratings gets no slide.
+- If the deck would have more than 40 slides, Ziffr says so before it makes it. Untick Sections to leave them out.
+
+**Example.** "Monthly overview" has the Sections "Sales" and "Costs". The deck opens with a summary, "Sales: 2 of 4 below target" and "Costs: All on target", then a slide for each.
 
 ### From a Deck Template
 
@@ -183,7 +203,7 @@ A made deck has no Versions panel yet and is not carried by a [Workspace Export]
 2. Choose **Export**, then **Save as Deck Template…**.
 3. Name the Slots; the whole team reads these names.
 
-Each Metric becomes one Slot. The template keeps the design, the shown slides, their questions, and the deck's Theme and Fonts. It keeps no numbers, answers, hidden slides or footer. Your own headlines and typed numbers or names are left out unless you tick to keep them. You must see every Metric of the deck, hidden slides included. A [Starter Kit](23-starter-kits.md) can include a made deck and then keeps none of the typed words.
+Each Metric becomes one Slot. The template keeps the design, the shown slides, their questions, and the deck's Theme and Fonts. It keeps no numbers, answers, hidden slides or footer, and no slides of [Sections](#a-dashboard-with-sections). Your own headlines and typed numbers or names are left out unless you tick to keep them. You must see every Metric of the deck, hidden slides included. A [Starter Kit](23-starter-kits.md) can include a made deck and then keeps none of the typed words.
 
 ### Compact
 
