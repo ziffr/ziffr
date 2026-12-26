@@ -21,6 +21,8 @@ import { offersAreOn, setAcceptsOffers as setAccepts } from "@ziffr/core/accepts
 import { refuseInDemo } from "@ziffr/core/demo";
 import * as held from "@ziffr/core/held-sending-settings";
 import * as madeUp from "@ziffr/ee-promotion";
+import * as partnerKits from "@ziffr/ee-partner-kits";
+import * as demoData from "@ziffr/core/kit-demo-data";
 import * as fiscalYear from "@ziffr/core/fiscal-year";
 import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
@@ -238,6 +240,28 @@ export async function removeMadeUpValues(metricIds?: number[]) {
     const actor = await currentActor();
     refuseInDemo(actor, "settings-actions:removeMadeUpValues");
     const removed = await held.removeMadeUpValues(actor, metricIds);
+    revalidatePath("/", "layout");
+    return removed;
+  });
+}
+
+/** Fills the Workspace with the Demo Data of a partner kit's demo.json. The core checks who may and reads the file as untrusted. */
+export async function fillDemoData(file: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:fillDemoData");
+    const done = await partnerKits.fillDemoData(actor, file);
+    revalidatePath("/", "layout");
+    return done;
+  });
+}
+
+/** Removes the Workspace's Demo Data. */
+export async function removeDemoData() {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:removeDemoData");
+    const removed = await demoData.removeDemoData(actor);
     revalidatePath("/", "layout");
     return removed;
   });

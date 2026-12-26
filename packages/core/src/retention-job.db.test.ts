@@ -211,6 +211,17 @@ describe("condensing", () => {
   });
 });
 
+describe("Demo Data", () => {
+  it("is not condensed: the made-up values stay as they are until removed", async () => {
+    const { w, ben, m, actor } = await setup();
+    await bulk(w, m.id, ben, valuesFor(daysFrom("2022-01-01", 31)));
+    await turnOn(w, actor, m.id, CONDENSE);
+    await db().from("workspaces").update({ kit_demo_data_at: new Date().toISOString() }).eq("id", w.id).throwOnError();
+    expect(await job(w)).toMatchObject({ condensed: 0, failed: 0 });
+    expect(await count("observations", m.id)).toBe(31);
+  });
+});
+
 describe("holding to what a person confirmed", () => {
   it("does nothing when more old values arrived since, and says why", async () => {
     const { w, ben, m, actor } = await setup();

@@ -11,6 +11,7 @@
 //  - touch a period open work holds back, the demo, a Metric without a cap, or run twice for a day: the day is claimed in
 //    retention_runs before work starts, and a run that stopped is taken over once its lease has run out.
 // It acts for no person (the route is the job secret's); everything it reads is of the Workspace the Metric belongs to.
+import { holdOf } from "./held-sending";
 import { deleteEndedForecasts } from "./forecast-values";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -271,6 +272,8 @@ async function work(r: Run, cap: RetentionCap): Promise<void> {
   if (backlog.periods + taken.periods > cap.periods + cap.held_back_periods || backlog.values + taken.values > cap.values + cap.held_back_values) { r.tally.needsConfirmation = true; r.tally.note = NEEDS_CONFIRMATION; return; }
   const valuesOf = new Map(plan.held.map((h) => [h.period_start, h.values_held]));
   if (setting.then === "delete") await deletePeriods(r, plan.plan.delete, plan.held);
+  // Demo Data is never condensed: a Condensed Value made of it would stay after the Demo Data is removed.
+  else if ((await holdOf(ws)).demo) r.tally.note = "Nothing is condensed while this Workspace holds Demo Data.";
   else {
     for (const c of plan.plan.condense) {
       const n = c.periods.reduce((sum, p) => sum + (valuesOf.get(p) ?? 0), 0);

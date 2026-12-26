@@ -70,7 +70,7 @@ export async function holdSettings(actor: Actor): Promise<HoldSettings> {
   const seen = made.size ? await seenMetrics(actor) : null;
   const madeUp = [...made].flatMap(([metricId, values]) => (seen?.has(metricId) ? [{ metricId, name: seen.get(metricId)!.name, values }] : []));
   const madeUpUnseen = [...made].reduce((n, [metricId, values]) => n + (seen?.has(metricId) ? 0 : values), 0);
-  return { on: hold.on, suggested: stage === "build" || stage === "test", testers: hold.testers.filter((t) => ids.has(t)), members: everyone, madeUp, madeUpUnseen };
+  return { on: hold.set, suggested: stage === "build" || stage === "test", testers: hold.testers.filter((t) => ids.has(t)), members: everyone, madeUp, madeUpUnseen };
 }
 
 /** Picks the testers: Members who still receive messages while the Workspace holds what goes out. */
@@ -132,7 +132,7 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
 }
 
 /** Drops whatever still waits to be sent, so that nothing held is sent after the hold ends. */
-async function dropWaiting(workspaceId: string): Promise<void> {
+export async function dropWaiting(workspaceId: string): Promise<void> {
   // Export runs first: cancelling one can queue an "export.ready" Webhook send, which must be dropped with the rest.
   const runs = await db().from("export_runs").update({ push_state: "cancelled", push_problem: null }).eq("workspace_id", workspaceId).eq("push_state", "waiting");
   const results = runs.error ? [runs] : await Promise.all([
@@ -144,7 +144,7 @@ async function dropWaiting(workspaceId: string): Promise<void> {
 
 /** The calculated Metrics of other Workspaces that may use this Workspace's Offers are calculated again: they got nothing
  * while it held what goes out. */
-async function queueCalculationsOfTargets(workspaceId: string): Promise<void> {
+export async function queueCalculationsOfTargets(workspaceId: string): Promise<void> {
   const offers = await db().from("offers").select("target_workspace_id").eq("source_workspace_id", workspaceId).is("withdrawn_at", null).eq("allow_calculations", true);
   if (offers.error) throw new Error("The calculations could not be queued.");
   const targets = [...new Set((offers.data ?? []).map((o) => o.target_workspace_id as string))];
@@ -159,7 +159,7 @@ export async function setHoldWhatGoesOut(actor: Actor, on: unknown, opts: { conf
   await assertHoldOwner(actor);
   if (typeof on !== "boolean") throw new Error("Choose whether to hold what goes out.");
   if (await isPracticeWorkspace(actor.workspaceId)) throw new Error("A Nordwind Workspace already keeps what goes out.");
-  const before = (await holdOf(actor.workspaceId)).on;
+  const before = (await holdOf(actor.workspaceId)).set;
   if (before === on) return on;
   if (on) await assertFeature(actor, "promotion");
   else if (opts.confirmed !== true) throw new Error("Confirm what will be sent before turning this off.");
@@ -189,5 +189,5 @@ export async function removeMadeUpValues(actor: Actor, metricIds?: unknown): Pro
 
 /** Whether the actor's Workspace holds what goes out: every Member may know. */
 export async function holdsWhatGoesOut(actor: Actor): Promise<boolean> {
-  return (await holdOf(actor.workspaceId)).on;
+  return (await holdOf(actor.workspaceId)).set;
 }
