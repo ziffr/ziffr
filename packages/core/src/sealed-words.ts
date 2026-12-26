@@ -29,7 +29,8 @@ export function mapSettingsWords(settings: unknown, change: Change, base = "sett
   const out: Obj = { ...settings };
   for (const key of SETTING_WORDS) {
     if (typeof out[key] !== "string") continue;
-    const next = change(`${base}${key}`, out[key] as string);
+    // A sealed place is written in small letters (workspace-keys.ts), as `canvas_seed` below.
+    const next = change(`${base}${key === "sectionWords" ? "section_words" : key}`, out[key] as string);
     if (next === undefined) delete out[key];
     else out[key] = next;
   }

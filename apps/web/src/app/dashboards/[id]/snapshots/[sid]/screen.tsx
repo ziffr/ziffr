@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PlaceholderHints } from "@/components/placeholder-hints";
 import { formatDate, formatValue } from "@ziffr/core/format";
+import { isSection, sectionLineOf } from "@ziffr/core/section-rules";
 import { TEMPLATES } from "@ziffr/core/widget-templates";
 import { NOTE_HEADING_MAX, NOTE_TEXT_MAX } from "@ziffr/core/note-widget";
 import type { OpenSnapshot, SnapshotWords, WidgetWords, WordKey } from "@ziffr/core/snapshots";
@@ -41,6 +42,8 @@ function wordsOf(w: Widget): WidgetWords {
   for (const { key } of FINDING_WORDS) if (typeof s[key] === "string" && s[key]) out[key] = s[key] as string;
   // A note's text goes along, or saving the words would empty it.
   if (typeof s.note === "string" && s.note) out.note = s.note;
+  // And so do the words beside a Section's heading.
+  if (typeof s.sectionWords === "string" && s.sectionWords) out.sectionWords = s.sectionWords;
   return out;
 }
 
@@ -147,11 +150,13 @@ function Words({ snapshot: s, pending, onSave }: { snapshot: OpenSnapshot; pendi
       {ordered.map((w, i) => {
         const finding = TEMPLATES[w.template]?.kind === "story";
         const note = w.template === "note";
+        const section = isSection(w);
         const own = words[String(w.id)] ?? {};
         return (
           <fieldset key={w.id} className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border)] p-4">
-            <legend className="px-1 text-sm font-medium">Part {i + 1}{finding ? ": a Finding" : note ? ": a note" : ""}</legend>
-            {!finding && <Input aria-label={`${note ? "Heading" : "Title"} of part ${i + 1}`} value={own.title ?? ""} onChange={(e) => set(w.id, "title", e.target.value)} maxLength={note ? NOTE_HEADING_MAX : 600} placeholder={note ? "Heading (optional)" : "Title"} />}
+            <legend className="px-1 text-sm font-medium">Part {i + 1}{finding ? ": a Finding" : note ? ": a note" : section ? ": a section" : ""}</legend>
+            {!finding && <Input aria-label={`${note || section ? "Heading" : "Title"} of part ${i + 1}`} value={own.title ?? ""} onChange={(e) => set(w.id, "title", e.target.value)} maxLength={note || section ? NOTE_HEADING_MAX : 600} placeholder={note ? "Heading (optional)" : section ? "Heading" : "Title"} />}
+            {section && sectionLineOf(w.settings) === "words" && <Input aria-label={`Words beside the heading of part ${i + 1}`} value={own.sectionWords ?? ""} onChange={(e) => set(w.id, "sectionWords", e.target.value)} maxLength={NOTE_HEADING_MAX} placeholder="Words beside the heading" />}
             {note && <Textarea aria-label={`Words of part ${i + 1}`} value={own.note ?? ""} onChange={(e) => set(w.id, "note", e.target.value)} maxLength={NOTE_TEXT_MAX} rows={5} />}
             {finding && FINDING_WORDS.map(({ key, label }) => (
               <label key={key} className="block space-y-1 text-sm"><span className="text-muted-foreground">{label}</span>

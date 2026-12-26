@@ -13,6 +13,8 @@ import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
 import { widgetMetrics } from "@/views/widget-body";
 import { themeDrawn } from "@ziffr/core/font-sets";
+import { isSection, sectionGroups } from "@ziffr/core/section-rules";
+import { SectionBar } from "@/components/section-bar";
 import { useFullscreen, useStepper } from "@/lib/use-stepper";
 import type { DashboardAccess } from "@/lib/access";
 import type { CanvasData, Widget } from "@ziffr/core/types";
@@ -45,10 +47,13 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
   const router = useRouter();
   const back = `/dashboards/${dashboard.id}`;
   const ordered = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
-  const [mode, setMode] = useState<"overview" | "single">(single || start ? "single" : "overview");
+  // One at a time walks through the cards; the heading of their Section stands above them. Nothing is folded here.
+  const cards = ordered.filter((w) => !isSection(w));
+  const [mode, setMode] = useState<"overview" | "single">(cards.length > 0 && (single || start) ? "single" : "overview");
   const leave = () => (single ? router.back() : router.push(back));
-  const step = useStepper(ordered.length, start, pub ? undefined : leave);
+  const step = useStepper(cards.length, start, pub ? undefined : leave);
   const full = useFullscreen();
+  const heading = cards[step.i] && sectionGroups(ordered).find((g) => g.cards.includes(cards[step.i]))?.bar?.title;
   const rows = Math.max(1, ...ordered.map((w) => w.y + w.h));
   const theme = themeDrawn(data, dashboard);
   // When the rows would share so much height that tiles stretch (a sparse dashboard on a big screen), the tiles keep a
@@ -70,7 +75,8 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
         {pub ? <span className="text-xs text-[var(--muted-foreground)]">{publicNote}</span> : <Link href={back} onClick={single ? (e) => { e.preventDefault(); router.back(); } : undefined} className={cn(buttonVariants({ variant: "ghost" }), "max-md:min-w-11")} aria-label="Stop presenting"><X aria-hidden /> <span className="hidden sm:inline">Close</span></Link>}
       </header>
 
-      {ordered.length === 0 ? (
+      {ordered.length === 0 || (mode === "single" && !cards.length) ? (
+        // Nothing but headings has no card to show one at a time.
         <p className="m-auto text-sm text-[var(--muted-foreground)]">This dashboard is empty.</p>
       ) : mode === "overview" ? (
         <main
@@ -78,11 +84,13 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
           // On wide screens the rows share the height of the screen, so the whole dashboard fits without scrolling.
           style={{ "--row": `max(2.2rem, calc((100dvh - 5.5rem - ${(rows - 1) * 16}px) / ${rows}))` } as React.CSSProperties}
         >
-          {ordered.map((w, n) => (
+          {ordered.map((w) => isSection(w) ? (
+            <SectionBar key={w.id} section={w} widgets={ordered} data={data} className={cn("col-span-full h-auto min-h-11", !sparse && "lg:h-full lg:min-h-0 lg:[grid-row:var(--y)/span_1]")} style={{ "--y": w.y + 1 } as React.CSSProperties} />
+          ) : (
             <OpenLarge
               key={w.id}
               title={frameTitle(w, widgetMetrics(w, data), data)}
-              onOpen={() => { step.go(n); setMode("single"); }}
+              onOpen={() => { step.go(cards.indexOf(w)); setMode("single"); }}
               className={cn("h-[max(16rem,calc(var(--h)*2.4rem))] min-w-0 sm:[grid-column:span_var(--sm)]", sparse ? "lg:h-[clamp(14rem,calc(var(--h)*3.5rem),26rem)] lg:[grid-column:auto]" : "lg:h-auto lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]", /* Stacked, a note is as tall as its words. */ w.template === "note" && "max-lg:h-auto")}
               style={{ "--x": w.x + 1, "--y": w.y + 1, "--w": w.w, "--h": w.h, "--sm": w.w >= 6 ? 2 : 1 } as React.CSSProperties}
             >
@@ -92,13 +100,14 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
         </main>
       ) : (
         <main className="relative flex min-h-0 flex-1 flex-col px-3 pb-3 sm:px-6" {...step.swipe} style={{ touchAction: "pan-y" }}>
+          {heading && <p className="mx-auto mb-1 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] shrink-0 truncate text-sm font-medium text-[var(--muted-foreground)]">{heading}</p>}
           <div className="mx-auto min-h-0 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] flex-1">
-            <WidgetFrame key={ordered[step.i].id} widget={ordered[step.i]} data={data} targets={[]} className="h-full" readOnly={pub} noMaximise />
+            <WidgetFrame key={cards[step.i].id} widget={cards[step.i]} data={data} targets={[]} className="h-full" readOnly={pub} noMaximise />
           </div>
           <nav aria-label="Widgets" className="mt-2 flex items-center justify-center gap-3 text-sm">
             <Button type="button" variant="ghost" size="icon" onClick={step.prev} disabled={step.i === 0} aria-label="Previous"><ChevronLeft aria-hidden className="size-5" /></Button>
-            <span className="fig min-w-14 text-center" aria-live="polite">{step.i + 1} / {ordered.length}</span>
-            <Button type="button" variant="ghost" size="icon" onClick={step.next} disabled={step.i === ordered.length - 1} aria-label="Next"><ChevronRight aria-hidden className="size-5" /></Button>
+            <span className="fig min-w-14 text-center" aria-live="polite">{step.i + 1} / {cards.length}</span>
+            <Button type="button" variant="ghost" size="icon" onClick={step.next} disabled={step.i === cards.length - 1} aria-label="Next"><ChevronRight aria-hidden className="size-5" /></Button>
           </nav>
         </main>
       )}

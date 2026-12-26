@@ -29,7 +29,7 @@ export type ApiSnapshotSummary = {
  * creator does not see (never which). `corrections` are kept values that differ from the ones recorded now. */
 export type ApiSnapshot = ApiSnapshotSummary & {
   name: string; intro: string; hiddenWidgets: number;
-  widgets: { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: ApiNote }[];
+  widgets: { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: ApiNote; section?: ApiSection }[];
   metrics: { slug: string; name: string; unit: string; values: { period: string; value: number }[] }[];
   corrections: { metric: string; period: string; was: number; now: number | null }[];
 };
