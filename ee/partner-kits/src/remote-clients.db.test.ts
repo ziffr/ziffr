@@ -51,7 +51,7 @@ describe("Remote Clients", () => {
   it("keeps the key sealed, never lists it, and takes only offer facts from the answer", async () => {
     fake();
     const { owner } = await partner();
-    reply = answer(200, { items: [{ ...offer, secret: "nothing", values: [1] }] });
+    reply = answer(200, { items: [{ ...offer, name: "Ki\ud800t", secret: "nothing", values: [1] }] }); // a lone surrogate the database would refuse
     const { id } = await addRemoteClient(owner, { name: "Far Co", address: "https://far.example.com/", key: KEY });
     expect(sent).toEqual([{ url: "https://far.example.com/api/v1/kit-offers", method: "GET", auth: `Bearer ${KEY}` }]);
     const row = (await db().from("partner_remote_clients").select("sealed_key").eq("id", id).single().throwOnError()).data;
@@ -60,6 +60,7 @@ describe("Remote Clients", () => {
     expect(JSON.stringify(listed)).not.toContain(KEY);
     expect(listed[0]).toMatchObject({ name: "Far Co", address: "https://far.example.com", problem: null });
     expect(Object.keys(listed[0].offers[0]).sort()).toEqual(["decidedAt", "id", "name", "offeredAt", "packId", "state", "version"]);
+    expect(listed[0].offers[0].name).toBe("Kit");
     const log = (await db().from("audit_events").select("kind, details").eq("workspace_id", owner.workspaceId).throwOnError()).data;
     expect(log!.map((l) => l.kind)).toContain("kit_client.added");
     expect(JSON.stringify(log)).not.toContain(KEY);

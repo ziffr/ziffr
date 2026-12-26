@@ -44,7 +44,7 @@ export const REMOTE_PROBLEM_WORDS: Record<RemoteProblem, string> = {
 export type RemoteClient = { id: string; name: string; address: string; addedAt: string; checkedAt: string | null; problem: RemoteProblem | null; offers: KitOfferFacts[] };
 
 const STATES: KitOfferState[] = ["open", "accepted", "declined", "withdrawn"];
-const text = (v: unknown, max: number): string | null => (typeof v === "string" && v.length > 0 && v.length <= max ? v.replace(/[\p{Cc}\p{Cf}]/gu, "") : null);
+const text = (v: unknown, max: number): string | null => (typeof v === "string" && v.length > 0 && v.length <= max ? v.replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "") : null);
 const time = (v: unknown): string | null => (typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
 
 /** One offer of the other Installation's answer, or null where it is not one. Only these fields are kept. */
@@ -169,8 +169,8 @@ export async function checkRemoteClient(actor: Actor, clientId: unknown): Promis
   await assertPartnerFeatures(actor);
   const client = await opened(actor, clientId);
   const read = await readOffers(actor, client);
-  await keep(client.id, read.ok ? { offers: read.offers, problem: null } : { problem: read.problem });
   await log(actor, "kit_client.checked", client, { result: read.ok ? "ok" : read.problem });
+  await keep(client.id, read.ok ? { offers: read.offers, problem: null } : { problem: read.problem });
   return { problem: read.ok ? null : read.problem };
 }
 
@@ -186,9 +186,9 @@ export async function offerToRemoteClient(actor: Actor, versionId: unknown, clie
   const answer = await call(actor, client, "POST", 201, JSON.stringify({ pack: found.data.file, ...(flows && Object.keys(flows).length ? { flows } : {}) }));
   const offer = answer.ok ? remoteOffer(answer.value) : null;
   const problem: RemoteProblem | null = offer ? null : answer.ok ? "refused" : answer.problem;
+  await log(actor, "kit_client.offered", client, { result: problem ?? "ok", ...(offer ? { pack: offer.packId, version: offer.version } : {}) });
   // The new offer replaces a waiting one of the same kit, there as here.
   await keep(client.id, offer ? { offers: [offer, ...client.offers.map((o) => (o.packId === offer.packId && o.state === "open" ? { ...o, state: "withdrawn" as const } : o))].slice(0, MAX_LISTED), problem: null } : { problem });
-  await log(actor, "kit_client.offered", client, { result: problem ?? "ok", ...(offer ? { pack: offer.packId, version: offer.version } : {}) });
   if (!offer) throw new Error(REMOTE_PROBLEM_WORDS[problem!]);
   return offer;
 }
