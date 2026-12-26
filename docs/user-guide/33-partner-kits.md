@@ -63,7 +63,20 @@ A partnership does not put you into a client's Workspace. A client adds you by y
 - **Offer to a client**: pick the version and the client, then press **Offer**.
 - **Your clients**: each client with its offers and whether they are waiting, accepted, declined or withdrawn. **Withdraw** takes back a waiting offer, **End connection** ends it.
 
-A client on another Installation cannot be added by Kit Code: send it the file, or offer it from a repository.
+A client on another Installation cannot be added by Kit Code: add it under [Your clients](#your-clients).
+
+### Your clients
+
+On **Developer**, press **Your clients**. You see the clients on this Ziffr and those on other Installations (another server that runs Ziffr, such as a client's own).
+
+To add one on another Installation:
+
+1. The client's Owner or Admin makes an Access Key on their Ziffr with only **kits:offer** and gives it to you.
+2. Under **Add a client on another Installation**, enter a name, the address of their Ziffr (`https://`, a public address) and the key, then **Add client**. Ziffr tries the key first, keeps it encrypted and never shows it again.
+
+For each such client you can **Offer** a version from your library, **Ask for the state** of your offers, and **Remove** it. You see only what that key sees: the offers it sent and what became of them, never the client's numbers or content. Their Owner or Admin accepts or declines on their side, and they end it by revoking the key on their Access Keys page.
+
+**Server section** opens the Server section of the client's Ziffr in a new tab. The key does not sign you in there. You need your own account on their Ziffr, which the client gives you by inviting you as an Owner or Admin, with a second factor; the section exists only on a server that Ziffr manages, which also keeps its own list of who may use it. Signed in there, you reach the server's console without signing in again.
 
 ### Who has which version
 

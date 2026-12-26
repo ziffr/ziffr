@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import {
   acceptKitOffer, addKitConnection, addKitVersion, applyKit, declineKitOffer, dropKitCode, endKitConnection, kitCode, previewKitOffer, removeKitVersion,
-  withdrawKitOffer, downloadFlow,
+  withdrawKitOffer, downloadFlow, addRemoteClient, checkRemoteClient, offerToRemoteClient, removeRemoteClient,
 } from "@ziffr/ee-partner-kits";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
@@ -46,3 +46,11 @@ export async function removeFromLibrary(versionId: string) { return change((a) =
 export async function offerToClient(versionId: string, connectionId: string) { return change((a) => applyKit(a, versionId, connectionId)); }
 /** Takes back a waiting offer. */
 export async function withdrawOffer(offerId: string) { return change((a) => withdrawKitOffer(a, offerId)); }
+/** Keeps a client of another Installation; its key is sealed by the core and never comes back. */
+export async function addClientElsewhere(input: { name: string; address: string; key: string }) { return change((a) => addRemoteClient(a, input)); }
+/** Asks that client's Ziffr what became of the offers. */
+export async function checkClientElsewhere(id: string) { return change((a) => checkRemoteClient(a, id)); }
+/** Offers a version of the library to that client. */
+export async function offerElsewhere(versionId: string, clientId: string) { return change((a) => offerToRemoteClient(a, versionId, clientId)); }
+/** Forgets that client and its key. */
+export async function removeClientElsewhere(id: string) { return change((a) => removeRemoteClient(a, id)); }

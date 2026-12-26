@@ -690,7 +690,7 @@ N8N_URL="$N8N_URL" N8N_API_KEY="$N8N_KEY" \
 
 `ZIFFR_REPO` is a checkout of the Ziffr repository with `@ziffr/pack` built; the package is not on npm yet.
 
-`ZIFFR_KIT_KEY` is the Access Key with `kits:offer` that sent the offer; keep it and the n8n key as secrets of a GitHub Environment. Ziffr never gets the n8n key. The command creates each accepted flow switched off and updates the ones it installed before, only where nobody changed or switched them on since; a changed one is skipped and named. A sign-in stays only on a node whose settings did not change and whose address is fixed; otherwise add it again in n8n. It ends with 0 when done or when nothing is accepted yet, 1 on an error or when a file differs from what was accepted, 2 on wrong use.
+`ZIFFR_KIT_KEY` is the Access Key with `kits:offer` that sent the offer; keep it as a secret of the repository and the n8n key as a secret of a GitHub Environment, as the repository template does. On GitHub Free a private repository has no environment secrets and no required reviewers. Ziffr never gets the n8n key. The command creates each accepted flow switched off and updates the ones it installed before, only where nobody changed or switched them on since; a changed one is skipped and named. A sign-in stays only on a node whose settings did not change and whose address is fixed; otherwise add it again in n8n. It ends with 0 when done or when nothing is accepted yet, 1 on an error or when a file differs from what was accepted, 2 on wrong use.
 
 ### `demo.json`
 

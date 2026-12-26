@@ -1854,7 +1854,7 @@ export const PartnerKitOffer = z.object({
 /** GET /partner-library answers this. */
 export const PartnerLibrary = z.object({
   kits: z.array(z.object({ kit: z.string(), name: z.string(), versions: z.array(z.object({ id: z.string().describe("Give it as `version_id` to offer this version."), version: z.string(), added_at: z.string() })) })),
-  clients: z.array(z.object({ id: z.string().describe("Give it as `client_id`."), name: z.string(), offers: z.array(PartnerKitOffer) })),
+  clients: z.array(z.object({ id: z.string().describe("Give it as `client_id`."), name: z.string(), address: z.string().optional().describe("Only for a client on another Installation: the address of its Ziffr."), offers: z.array(PartnerKitOffer) })),
 });
 
 /** POST /partner-library/offers takes this. */
