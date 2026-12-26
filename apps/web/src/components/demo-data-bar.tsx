@@ -9,7 +9,7 @@ export async function DemoDataBar({ actor }: { actor: Actor }) {
   if (!(await holdsDemoData(actor))) return null;
   return (
     <p role="status" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs text-[var(--foreground)] sm:px-6">
-      <span>This Workspace holds demo data. Some numbers here are made up, not real.</span>
+      <span>This Workspace holds demo data. Some numbers here are made up, not real. Nothing is sent meanwhile.</span>
       {actor.role === "owner" && !actor.key && (
         <Link href="/settings/workspace#demo-data" className="underline underline-offset-2 hover:text-foreground max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center">Remove it</Link>
       )}

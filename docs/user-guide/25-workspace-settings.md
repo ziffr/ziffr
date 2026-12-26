@@ -280,6 +280,7 @@ With the Partner Edition, an Owner can fill a Workspace with the demo data of a 
 - It only works where no real number is: an empty Workspace, or your Nordwind or a Showcase Workspace.
 - Ended periods that have no value get one. What is there already is never replaced, and nothing is sent.
 - Every made-up number, target and comment is marked. The Metric page says so, and every page shows "This Workspace holds demo data" until it is removed.
+- Until then nothing made up leaves the Workspace: no message, Heads-up, delivery or scheduled push goes out, spreadsheet and calendar links show nothing, and no Offered Metric is served to another Workspace. A View Link still opens and says that the numbers are made up. Downloads and export files leave made-up numbers out.
 - **Remove demo data** takes all of it out, on any plan. A number or target you changed, and a comment you replied to, are yours from then on and stay.
 
 ## Starting a Workspace

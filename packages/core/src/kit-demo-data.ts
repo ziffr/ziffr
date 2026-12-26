@@ -22,7 +22,11 @@ export async function mayHoldDemoData(actor: Actor): Promise<boolean> {
   if (await isPracticeOrShowcase(actor.workspaceId)) return true;
   const { count, error } = await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("made_up", false);
   if (error) throw new Error("The values could not be read.");
-  return !count;
+  if (count) return false;
+  // A Condensed Value stands for real ones that are gone.
+  const condensed = await db().from("condensed_values").select("metric_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
+  if (condensed.error) throw new Error("The values could not be read.");
+  return !condensed.count;
 }
 
 /** Whether the actor's Workspace holds Demo Data: every member may know. */

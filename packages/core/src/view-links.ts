@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { workspaceSettingsOf } from "./workspace-row";
 import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
@@ -79,6 +80,8 @@ export type ViewPayload = {
   asOf: string;
   /** The Workspace's name, for the frame of the page a View Link opens on (ticket #542); set only by openViewLink. */
   workspaceName?: string;
+  /** The Workspace holds Demo Data: the page says the numbers are made up. */
+  demoData?: boolean;
   /** The Workspace, for the address of its logo (brand-logo.ts); set only by openViewLink, and never sent to a browser. */
   workspaceId?: string;
 };
@@ -382,7 +385,7 @@ export async function openViewLink(token: string, opts: { count?: boolean } = {}
   const { data: link } = await db().from("view_links").select("workspace_id, show_names, workspaces(name)").eq("token_hash", hashToken(token)).maybeSingle();
   if (!link) return null;
   const named = await viewForLink(view, String(link.workspace_id), Boolean(link.show_names));
-  return { ...named, workspaceName: (link.workspaces as unknown as { name: string } | null)?.name ?? undefined, workspaceId: link.workspace_id as string };
+  return { ...named, workspaceName: (link.workspaces as unknown as { name: string } | null)?.name ?? undefined, workspaceId: link.workspace_id as string, demoData: Boolean((await workspaceSettingsOf(String(link.workspace_id)))?.kit_demo_data_at) };
 }
 
 async function openLinkContent(token: string, opts: { count?: boolean }): Promise<ViewPayload | null> {

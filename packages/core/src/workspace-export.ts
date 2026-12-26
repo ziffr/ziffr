@@ -723,7 +723,7 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   };
   const [wsName, yearStart, attainment, clock, groupsAll, rawShares, allMetrics, teamRow, stage] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws), db().from("workspaces").select("font_set").eq("id", ws).maybeSingle(), workspaceStage(actor)]);
   const headerName = fitsLabel(wsName, 80) ?? "Workspace";
-  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set), ...(stage ? { stage } : {}), ...((await holdOf(ws)).on ? { holdSending: true } : {}) } });
+  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set), ...(stage ? { stage } : {}), ...((await holdOf(ws)).set ? { holdSending: true } : {}) } });
   if (headerName !== wsName) skip("Workspace", wsName, "Its name is saved in the file as \u201cWorkspace\u201d, as it has line breaks or is too long for the file.");
   const metricLabel = new Map<number, string>();
   const metrics: Plan["metrics"] = [];

@@ -125,15 +125,15 @@ async function workspaceRow(id: string): Promise<Row | null> {
 }
 /** The Workspace columns that decide, as stored, for several ids at once. */
 export async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
-  const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at, hold_sending").in("id", ids);
+  const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at, hold_sending, kit_demo_data_at").in("id", ids);
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((w) => [w.id as string, w as Row]));
 }
 /** Steps 6 and 7 as one pure rule, so a stale state the database refuses to build can still be tested: the source is an ordinary
  * Workspace of the target's Organisation, and the Metric still belongs to it and is not archived. Exported for tests only. */
 export function offerHolds(sourceId: string, src: Row | undefined, target: Row, metric: Row | undefined): boolean {
-  // A source that holds what goes out serves none of its Offers, to anyone, until the hold ends (spec 0136).
-  return Boolean(src && ordinary(src) && src.hold_sending !== true && src.organisation_id !== null && src.organisation_id === target.organisation_id
+  // A source that holds what goes out or Demo Data serves none of its Offers, to anyone, until that ends (spec 0136).
+  return Boolean(src && ordinary(src) && src.hold_sending !== true && !src.kit_demo_data_at && src.organisation_id !== null && src.organisation_id === target.organisation_id
     && metric && metric.workspace_id === sourceId && metric.archived_at === null);
 }
 /** Whether a Workspace row is an ordinary one for an Offer. Exported for tests only. */

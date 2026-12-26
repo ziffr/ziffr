@@ -24,7 +24,7 @@ export function DemoDataSection({ canFill, holds }: { canFill: boolean; holds: b
   const button = "self-start max-md:min-h-11";
   return (
     <div id="demo-data">
-      <SettingsSection title="Demo data" description="Made-up numbers, targets and comments from a partner kit, to show how the Workspace works. They are marked as made up and can be removed. Nothing is sent.">
+      <SettingsSection title="Demo data" description="Made-up numbers, targets and comments from a partner kit, to show how the Workspace works. They are marked as made up and can be removed. Until then nothing is sent, pushed or offered to another Workspace; View Links say that the numbers are made up, and downloads leave them out.">
         {canFill && (
           <>
             <label className="flex flex-col gap-1 text-sm">

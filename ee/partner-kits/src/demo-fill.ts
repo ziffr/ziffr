@@ -62,64 +62,62 @@ export async function fillDemoData(actor: Actor, file: unknown, now = new Date()
   const done: DemoDataFilled = { metrics: 0, values: 0, targets: 0, comments: 0, missing: [] };
   // The mark goes on first: a fill that stops half way is still said and can be removed.
   if (metrics.some(Boolean)) await markDemoData(ws, true);
-  for (const [index, entry] of read.value.metrics.entries()) {
-    const m = metrics[index];
-    if (!m) { done.missing.push(entry.id); continue; }
-    done.metrics++;
-    const n = entry.values?.length ?? entry.periods ?? DEFAULT_PERIODS;
-    const current = periodStart(today, m.period, yearStart);
-    // Oldest first, the last being the period that ended most recently.
-    const periods = Array.from({ length: n }, (_, i) => shiftPeriod(current, m.period, i - n));
-    const range = await readAllowedRange(ws, m.id);
-    const fit = (v: number) => Number(Math.min(range.max ?? Infinity, Math.max(range.min ?? -Infinity, v)).toFixed(m.decimals ?? 2));
-    const series = (entry.values ?? generate({
-      shape: entry.shape ?? "steady-growth", level: entry.level, from: entry.from, to: entry.to, periods: n, seed: `${entry.seed ?? 0}:${entry.id}`,
-      ...seriesLimits({ allowedMin: range.min ?? undefined, allowedMax: range.max ?? undefined, level: entry.level, from: entry.from, to: entry.to, targets: entry.targets }, m.format === "percent" || m.unit === "%"),
-    })).map((v, i) => entry.points?.find((p) => p.at === i)?.value ?? v);
+  // Recorded also when the fill stops half way: what was written is in the Workspace.
+  try {
+    for (const [index, entry] of read.value.metrics.entries()) {
+      const m = metrics[index];
+      if (!m) { done.missing.push(entry.id); continue; }
+      done.metrics++;
+      const n = entry.values?.length ?? entry.periods ?? DEFAULT_PERIODS;
+      const current = periodStart(today, m.period, yearStart);
+      // Oldest first, the last being the period that ended most recently.
+      const periods = Array.from({ length: n }, (_, i) => shiftPeriod(current, m.period, i - n));
+      const range = await readAllowedRange(ws, m.id);
+      const fit = (v: number) => Number(Math.min(range.max ?? Infinity, Math.max(range.min ?? -Infinity, v)).toFixed(m.decimals ?? 2));
+      const series = (entry.values ?? generate({
+        shape: entry.shape ?? "steady-growth", level: entry.level, from: entry.from, to: entry.to, periods: n, seed: `${entry.seed ?? 0}:${entry.id}`,
+        ...seriesLimits({ allowedMin: range.min ?? undefined, allowedMax: range.max ?? undefined, level: entry.level, from: entry.from, to: entry.to, targets: entry.targets }, m.format === "percent" || m.unit === "%"),
+      })).map((v, i) => entry.points?.find((p) => p.at === i)?.value ?? v);
 
-    const has = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).in("period_start", periods);
-    if (has.error) throw new Error("The values could not be read.");
-    const taken = new Set((has.data ?? []).map((r) => String(r.period_start).slice(0, 10)));
-    const rows = periods.map((period_start, i) => ({ period_start, value: fit(series[i]!) })).filter((r) => !taken.has(r.period_start));
-    if (rows.length) {
-      // Sealed as any value taken in is (replace-value.ts).
-      const ids = await reserveIds("observations", rows.length);
-      await db().from("observations").insert(rows.map((r, i) => {
-        const sealed = written(cipher, "observations", ids[i]!, r.value);
-        const recorded = new Date(Math.min(now.getTime(), Date.parse(`${periodEnd(r.period_start, m.period)}T09:00:00Z`) + 86_400_000)).toISOString();
-        return { id: ids[i]!, metric_id: m.id, period_start: r.period_start, value: sealed.value, value_sealed: sealed.value_sealed, submitter_id: actor.personId, source: "web_form", created_at: recorded, made_up: true };
-      })).throwOnError();
-      done.values += rows.length;
-    }
+      const has = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).in("period_start", periods);
+      if (has.error) throw new Error("The values could not be read.");
+      const taken = new Set((has.data ?? []).map((r) => String(r.period_start).slice(0, 10)));
+      const rows = periods.map((period_start, i) => ({ period_start, value: fit(series[i]!) })).filter((r) => !taken.has(r.period_start));
+      if (rows.length) {
+        // Sealed as any value taken in is (replace-value.ts).
+        const ids = await reserveIds("observations", rows.length);
+        await db().from("observations").insert(rows.map((r, i) => {
+          const sealed = written(cipher, "observations", ids[i]!, r.value);
+          const recorded = new Date(Math.min(now.getTime(), Date.parse(`${periodEnd(r.period_start, m.period)}T09:00:00Z`) + 86_400_000)).toISOString();
+          return { id: ids[i]!, metric_id: m.id, period_start: r.period_start, value: sealed.value, value_sealed: sealed.value_sealed, submitter_id: actor.personId, source: "web_form", created_at: recorded, made_up: true };
+        })).throwOnError();
+        done.values += rows.length;
+      }
 
-    // Targets, for periods that have none. A later position than the newest value is the running period and those after it.
-    const at = (i: number) => periods[i] ?? shiftPeriod(current, m.period, i - n);
-    const wanted = new Map((entry.targets ?? []).map((t) => [at(t.at), fit(t.value)]));
-    if (wanted.size) {
-      const set = await db().from("series_values").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).eq("kind", "target").in("period_start", [...wanted.keys()]);
-      if (set.error) throw new Error("The targets could not be read.");
-      for (const r of set.data ?? []) wanted.delete(String(r.period_start).slice(0, 10));
-    }
-    if (wanted.size) {
-      const saves = await sealedSeriesSaves(ws, m.id, "target", [...wanted].map(([period, value]) => ({ period, value })));
-      const { error } = await db().rpc("set_series_values", { p_metric: m.id, p_kind: "target", p_saves: saves, p_removes: [], p_note: "Demo data" });
-      if (error) throw new Error("The targets could not be saved.");
-      await db().from("series_values").update({ made_up: true }).eq("workspace_id", ws).eq("metric_id", m.id).eq("kind", "target").in("period_start", [...wanted.keys()]).throwOnError();
-      done.targets += wanted.size;
-    }
+      // Targets, for periods that have none. A later position than the newest value is the running period and those after it.
+      const at = (i: number) => periods[i] ?? shiftPeriod(current, m.period, i - n);
+      const wanted = new Map((entry.targets ?? []).map((t) => [at(t.at), fit(t.value)]));
+      if (wanted.size) {
+        const saves = await sealedSeriesSaves(ws, m.id, "target", [...wanted].map(([period, value]) => ({ period, value })));
+        const { data, error } = await db().rpc("fill_demo_targets", { p_metric: m.id, p_workspace: ws, p_saves: saves });
+        if (error) throw new Error("The targets could not be saved.");
+        done.targets += Number(data);
+      }
 
-    // A comment is a closed Question from the Owner to themself, so nobody is told and nothing is left to do.
-    for (const c of entry.points ?? []) {
-      if (!c.note) continue;
-      const period = periods[c.at];
-      if (!period) continue;
-      const there = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).eq("made_up", true);
-      if (there.error) throw new Error("The comments could not be read.");
-      if (there.count) continue;
-      await insertSealed("actions", ws, [{ metric_id: m.id, period_start: period, asker_id: actor.personId, assignee_id: actor.personId, kind: "question", status: "closed", question: `Made up: ${c.note}`, made_up: true }]);
-      done.comments++;
+      // A comment is a closed Question from the Owner to themself, so nobody is told and nothing is left to do.
+      for (const c of entry.points ?? []) {
+        if (!c.note) continue;
+        const period = periods[c.at];
+        if (!period) continue;
+        const there = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).eq("made_up", true);
+        if (there.error) throw new Error("The comments could not be read.");
+        if (there.count) continue;
+        await insertSealed("actions", ws, [{ metric_id: m.id, period_start: period, asker_id: actor.personId, assignee_id: actor.personId, kind: "question", status: "closed", question: `Made up: ${c.note}`, made_up: true }]);
+        done.comments++;
+      }
     }
+  } finally {
+    if (done.values || done.targets || done.comments) await audit(actor, { kind: "workspace.demo_data_filled", object: { type: "workspace", id: ws }, details: { values: done.values, targets: done.targets, comments: done.comments, metrics: done.metrics } });
   }
-  if (done.values || done.targets || done.comments) await audit(actor, { kind: "workspace.demo_data_filled", object: { type: "workspace", id: ws }, details: { values: done.values, targets: done.targets, comments: done.comments, metrics: done.metrics } });
   return done;
 }

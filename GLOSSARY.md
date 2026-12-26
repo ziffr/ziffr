@@ -1475,7 +1475,7 @@ _Avoid_: Sandbox mode, test mode, mute
 **Tester**:
 A Member an Owner picks to keep receiving messages while the Workspace holds what goes out.
 **Demo Data**:
-The made-up numbers, targets and comments a Partner Kit ships in `demo.json`, filled into a Workspace with no real value (or a Nordwind or Showcase Workspace) to show how it works. Every one is marked as made up, the Workspace says so on every page, and an Owner removes them at any time; what a person changed or replied to stays. Part of the Partner Edition. Not Sample Data (a file offered for trying the import) and not the public demo.
+The made-up numbers, targets and comments a Partner Kit ships in `demo.json`, filled into a Workspace with no real value (or a Nordwind or Showcase Workspace) to show how it works. Every one is marked as made up, the Workspace says so on every page, and an Owner removes them at any time; what a person changed or replied to stays. While it is there nothing made up leaves the Workspace: it holds what goes out, serves no Offered Metric, leaves made-up values out of files, and its View Links say that numbers are made up. Part of the Partner Edition. Not Sample Data (a file offered for trying the import) and not the public demo.
 _Avoid_: Test data, dummy data
 
 **Made-up Value**:

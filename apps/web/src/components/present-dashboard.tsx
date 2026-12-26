@@ -42,7 +42,7 @@ function useWindowHeight(): number | null {
 }
 
 /** publicNote: seen through a View Link: read-only cards, no way back into the app, and when the numbers are from. `brand`: the Workspace's logo or name in the Theme's accent (ticket #542). */
-export function PresentDashboard({ dashboard, data, widgets, start, single, publicNote, brand, snapshot }: { dashboard: Pick<DashboardAccess, "id" | "name" | "theme_id" | "font_set">; data: CanvasData; widgets: Widget[]; start: number; /** Open in One at a time (a tap on a Widget on the dashboard, #826): Close and Escape then go Back, to the same place. */ single?: boolean; publicNote?: string; brand?: ThemeLook; /** A Snapshot as slides (spec 0139): read-only, back to its page, its title, and what was missing as the last slide. */ snapshot?: { id: number; title: string; missing: MissingShown | null } }) {
+export function PresentDashboard({ dashboard, data, widgets, start, single, publicNote, brand, snapshot, banner }: { dashboard: Pick<DashboardAccess, "id" | "name" | "theme_id" | "font_set">; data: CanvasData; widgets: Widget[]; start: number; /** Open in One at a time (a tap on a Widget on the dashboard, #826): Close and Escape then go Back, to the same place. */ single?: boolean; publicNote?: string; brand?: ThemeLook; /** A line over the whole screen, e.g. that the numbers are made up. */ banner?: React.ReactNode; /** A Snapshot as slides (spec 0139): read-only, back to its page, its title, and what was missing as the last slide. */ snapshot?: { id: number; title: string; missing: MissingShown | null } }) {
   const pub = publicNote !== undefined;
   const router = useRouter();
   const still = pub || snapshot !== undefined;
@@ -63,6 +63,7 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
 
   return (
     <ThemeScope theme={theme} scheme={still ? "designed" : "follow"} className="desk fixed inset-0 z-[var(--z-modal)] flex flex-col overflow-hidden">
+      {banner}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2 max-sm:gap-x-1 sm:px-6">
         {brand && <BrandBar look={brand} compact />}
         <h1 className="min-w-0 flex-1 truncate font-[family-name:var(--font-heading)] text-[length:clamp(1.1rem,2.2vw,1.6rem)] font-semibold tracking-[-0.02em]">{dashboard.name}{snapshot && <span className="block truncate text-xs font-normal tracking-normal text-[var(--muted-foreground)]">{snapshot.title}</span>}</h1>
