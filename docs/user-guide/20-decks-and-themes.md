@@ -346,7 +346,11 @@ There is no picture of the slides, so open the file and look before you pass it 
 
 Open it from **Appearance** in **Settings** (the **Content** tab), or with the **App Content** link on the Decks page. The old address /themes brings you there too. Guests have no **Content** tab. Everyone can look; only Owners and Admins change it.
 
-The picker at the top (**App Content: …**) holds the Workspace's Themes (one marked **team default**, used wherever nothing else was picked) and **Standard App Content**:
+The table at the top lists the designs: the Workspace's Themes under **This Workspace** and the standard ones under **Standard App Content**. Each row shows the colours, the name, where it comes from (**Team’s** or **Standard**) and marks: **Shown** for the one on the page, **Team default** for the one used wherever nothing else was picked. Choose a name to show it. The heading folds the table; folded, it still names the Theme shown.
+
+**Load a look file** stands above the table. Each row has **Download**, a Theme of the Workspace also **Make team default**, and a standard one **Add**.
+
+The standard ones are:
 
 | Standard | Look |
 |---|---|
@@ -363,7 +367,7 @@ All standard ones keep text readable on cards (WCAG AA) and keep Good and Bad ap
 
 ### Add and change a Theme
 
-1. Open the picker and choose a Standard, for example **Quiet**. The page shows a sample slide and real Widgets with your Metrics.
+1. Choose a standard one in the table, for example **Quiet**. The page shows a sample slide and real Widgets with your Metrics.
 2. Choose **Add to this Workspace to edit**. It is now yours.
 3. Change a colour, font or corner. The preview changes at once; click a part of the preview to jump to its setting.
 4. Choose **Save App Content**. Every dashboard and deck using it changes with it. **Discard** returns to the saved version and **Reset to Ziffr's** puts Ziffr's colours, fonts and corners in the draft. Leaving with changes asks first.
@@ -424,19 +428,20 @@ Below the groups, Owners and Admins pick the team default **Fonts**, saved at on
 
 ### Manage Themes
 
-Open **More for …** beside the Theme's name.
+The buttons are in the table's rows and above the picture; **More for …** at the end of a row holds the rest.
 
 | Choice | What it does |
 |---|---|
-| **Duplicate** | Copies the Theme. This is how you start a new one. |
-| **Export as file** | Downloads a `.ziffr-theme.json` file (colours, fonts, cards, slide settings; no logo or image). Open to everyone, also for Standards. |
+| **Duplicate** | Copies the Theme. This is how you start a new one, as is **Add** on a standard one. |
+| **Download** (above the picture: **Download the look**) | Saves a `.ziffr-theme.json` file (colours, fonts, cards, slide settings; no logo or image). Open to everyone, also for Standards. |
 | **Versions** | Shows earlier states and lets you go back. |
 | **Make team default** | Uses it wherever nothing else was picked. |
-| **Delete** | Removes it after you confirm; dashboards and decks switch to the team default. The team default itself cannot be deleted. |
+| **Rename** (in **More for …**) | Changes the name; the **Name** field does the same. |
+| **Delete** (in **More for …**) | Removes it after you confirm; dashboards and decks switch to the team default. The team default itself cannot be deleted. |
 
-**Make team default**, **Duplicate** and **Delete** are for Owners and Admins. A Workspace keeps at most 50 Themes.
+**Make team default**, **Duplicate**, **Rename** and **Delete** are for Owners and Admins. A Workspace keeps at most 50 Themes.
 
-**Import a Theme file:** open the picker, choose **Import an App Content file**, paste or upload the file, and choose **Add to the Workspace** once it "passes the checks". It becomes a new Theme and is noted in the Audit Log. How to write a file is in the [Themes guide](../guides/themes.md).
+**Load a Theme file:** choose **Load a look file**, paste or upload the file, and choose **Add to the Workspace** once it "passes the checks". It becomes a new Theme and is noted in the Audit Log. How to write a file is in the [Themes guide](../guides/themes.md).
 
 ### Outside the app
 
@@ -466,10 +471,11 @@ In the demo, where visitors may change things, you can copy, add and shape Theme
 
 The **App** tab holds the Workspace's **saved looks** for Ziffr's own screens. One of them can be applied: everyone in the Workspace wears it who has not chosen another on the **User** tab. Owners and Admins manage the looks, Members see them, Guests do not have the tab.
 
-A Workspace keeps at most 20 saved looks. Each row has a name and these actions:
+A Workspace keeps at most 20 saved looks. They are listed in a table like [App Content](#the-app-content-page)'s: colours, name, **Team’s**, and the marks **Shown** and **Applied**. The heading folds it. Each row has these actions:
 
 - **Apply** makes it the Workspace's look, after you confirm.
-- The **...** menu has **Edit**, **Rename**, **Download** and **Delete**.
+- **Download** saves it as a file.
+- **More for …** has **Edit**, **Rename** and **Delete**.
 
 **New look** starts from Ziffr's look. **Load a look file** adds the file to the list and replaces nothing. A new or loaded look changes nothing for anyone until you apply it.
 
@@ -480,7 +486,7 @@ To edit a look:
 3. Watch the picture; nothing changes until you save.
 4. Choose **Save**. If this is the applied look, everyone sees the change.
 
-Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Files and starting points** has **Start from Ziffr's look** and **Download the look**. The logo is the team default App Content's, so it shows on slides and mails too. These colours and fonts replace the ones App Content gives the app.
+Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Start from Ziffr's look** and **Download the look** are above the picture. The logo is the team default App Content's, so it shows on slides and mails too. These colours and fonts replace the ones App Content gives the app.
 
 Ziffr checks contrast: text needs 4.5:1, outlines and chart colours 3:1. A failing pair is named, **Make readable** fixes it, and **Save** stays off until all pass. **Discard** returns to the saved look and **Reset to Ziffr's** stops applying any look after you confirm with **Reset**; your saved looks and the logo stay. The applied look cannot be deleted: apply another one or reset first. High contrast ignores any look, and the Ziffr wordmark stays.
 

@@ -35,6 +35,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "apps/web/src/app/workflows/asking-fields.tsx": [1, "Only where the server sent no clock: the demo."],
   "apps/web/src/app/workflows/[id]/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
   "apps/web/src/app/workflows/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
+  "apps/web/src/components/quick-look-timeline.tsx": [1, "The earliest Due Date the field offers; no Period is chosen by it."],
   "apps/web/src/components/view-links.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/components/widget-frame.tsx": [1, "The earliest Due Date the field offers; no Period is chosen by it."],
   "apps/web/src/views/design-cumulative.tsx": [1, "As in display-periods.ts: only when no day comes with the data."],

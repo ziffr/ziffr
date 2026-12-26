@@ -1,12 +1,11 @@
 "use client";
-// App Content (GLOSSARY: Theme, App Content; spec 0121): the Content tab of Appearance. Pick one in the toolbar, change it
+// App Content (GLOSSARY: Theme, App Content; spec 0121): the Content tab of Appearance. Pick one in the list, change it
 // in the controls and see a slide, real widgets and a mail wear it. The same editor frame as the App tab.
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { ChartColumn, CircleCheck, ChevronDown, Copy, Image as ImageIcon, Layers, Moon, Presentation, SquareRoundCorner, Type, Ellipsis, FileDown, GitBranch, Plus, Sparkles, Star, Trash2, Undo2, Upload } from "lucide-react";
+import { ChartColumn, CircleCheck, Copy, Image as ImageIcon, Layers, Moon, Pencil, Presentation, SquareRoundCorner, Type, FileDown, GitBranch, Plus, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -30,12 +29,11 @@ import { darkOf, tokensForViewer } from "@ziffr/core/theme-dark";
 import { SlidesEditor } from "./slides-editor";
 import { EmailPreview } from "./email-preview";
 import type { CanvasData, FontId, Theme, ThemeSlides, ThemeTokens } from "@ziffr/core/types";
-import { cn } from "@/lib/utils";
+import { LookList } from "@/components/look-list";
 import { contentCauses, contentLabel, contentNotes, fixContent, keepContentInStep, withColour } from "@/lib/app-content-draft";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ColourRow, ControlGroup, EditorFrame, FontChooser, PreviewSwitch, SectionRail, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
 
 // The colours only Slide Elements use (spec 0057), each with the tone it stands for while a Theme names none.
@@ -51,6 +49,9 @@ const SECTIONS = [
   { id: "slide-colours", label: "On slides", icon: Presentation }, { id: "fonts", label: "Fonts", icon: Type }, { id: "corners", label: "Corners", icon: SquareRoundCorner },
   { id: "dark", label: "Dark", icon: Moon }, { id: "slides", label: "Logo", icon: ImageIcon },
 ];
+
+// The most Themes a Workspace keeps (the core refuses more).
+const MAX_THEMES = 50;
 
 /** App Content (GLOSSARY: Theme): the Workspace's own looks for what Ziffr draws for others, Ziffr's standard ones to add, and files to import and export. Whoever may change them edits in the page, beside real widgets, a slide and a mail that wear every change as it is made; everyone else sees the same, read-only. `standardKey` is set when a standard look is being looked at before it is added. */
 export function ThemesScreen({ data, current, standardKey, workspaceName }: { data: CanvasData; current: Theme; standardKey: string | null; workspaceName: string }) {
@@ -141,46 +142,64 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
     revealIn(controls.current, `[data-group="${groupFor(key)}"]`);
   };
 
-  const picker = (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button type="button" variant="outline" aria-label={`App Content: ${current.name}`} className="max-w-full min-w-0 gap-2 max-lg:min-h-11 lg:min-w-52" />}>
-        <Swatches tokens={current.tokens} />
-        <span className="min-w-0 flex-1 truncate text-left">{current.name}</span>
-        <ChevronDown aria-hidden className="text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-96 min-w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>This Workspace</DropdownMenuLabel>
-          {data.themes.map((x) => <ThemeItem key={x.id} href={`/settings/appearance?id=${x.id}#app-content`} on={x.id === current.id && !standardKey} name={x.name} tokens={x.tokens} note={x.is_default ? "team default" : null} />)}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Standard App Content</DropdownMenuLabel>
-          {STANDARD_THEMES.map((x) => <ThemeItem key={x.key} href={`/settings/appearance?standard=${x.key}#app-content`} on={x.key === standardKey} name={x.name} tokens={x.tokens} note={null} />)}
-        </DropdownMenuGroup>
-        {manages && <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => setImporting(true)} className="max-lg:min-h-11"><Upload aria-hidden />Import an App Content file</DropdownMenuItem></>}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  // Leaving this look with unsaved changes asks first; `true` when it may be left.
+  const leave = async () => !dirty || (await confirm({ title: "Leave without saving?", description: "Your changes on this page are lost.", confirmLabel: "Leave without saving" }));
+  const show = async (query: string) => { if (await leave()) open(query); };
+  const duplicate = async (x: Theme) => { if (await leave()) act(async () => { const id = unwrap(await duplicateTheme(x.id)); open(`id=${id}`); }); };
+  // The shown look is exported as it is drafted here.
+  const download = (x: Theme) => (x.id === current.id && !standardKey ? downloadTheme(draft.name, draft.tokens, draft.slides) : downloadTheme(x.name, x.tokens, x.slides));
+  const makeDefault = (x: Theme) => act(async () => {
+    // A look that shows a Pack's logo asks once: the team default dresses what the Workspace sends.
+    const from = unwrap(await themeLogoSource(x.id));
+    const kit = from?.pack ?? "";
+    if (from && !(await confirm({ title: `Make ${x.name} the team default?`, description: `This App Content shows ${from.author || "the author"}’s logo, from the Starter Kit ${kit}. The team default also dresses your emails, forms, View Link pages and Slack messages.`, confirmLabel: "Make team default" }))) return;
+    unwrap(await setDefaultTheme(x.id));
+    toast.success(`${x.name} is now the team default`);
+  });
+  const rename = async (x: Theme, to: string) => {
+    if (x.id === current.id && !standardKey && !(await leave())) return false;
+    return new Promise<boolean>((done) => start(async () => {
+      try { unwrap(await saveTheme(x.id, to, x.tokens, x.slides)); toast.success("Renamed"); router.refresh(); done(true); }
+      catch (err) { toast.error("Not saved", { description: shown(err) }); done(false); }
+    }));
+  };
+  const remove = async (x: Theme) => {
+    if (!(await confirm({ title: `Delete ${x.name}?`, description: "Dashboards and decks that use it switch to the team default.", confirmLabel: "Delete" }))) return;
+    act(async () => { unwrap(await deleteTheme(x.id)); if (x.id === current.id && !standardKey) router.push("/settings/appearance?tab=content#app-content"); });
+  };
+  const add = async (key: string) => { if (await leave()) act(async () => { const id = unwrap(await addStandardTheme(key)); open(`id=${id}`); }); };
+  const swatches = (x: ThemeTokens) => [x.surface, x.ink, x.accent, x.data[0]];
+  const selected = standardKey ? `standard:${standardKey}` : `id:${current.id}`;
 
-  const menu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button type="button" variant="outline" className="size-11 p-0 lg:size-8" />}><Ellipsis aria-hidden /><span className="sr-only">More for {current.name}</span></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
-        {can && !current.is_default && <DropdownMenuItem disabled={pending} className="max-lg:min-h-11" onClick={() => act(async () => {
-          // A look that shows a Pack's logo asks once: the team default dresses what the Workspace sends.
-          const from = unwrap(await themeLogoSource(current.id));
-          const kit = from?.pack ?? "";
-          if (from && !(await confirm({ title: `Make ${current.name} the team default?`, description: `This App Content shows ${from.author || "the author"}’s logo, from the Starter Kit ${kit}. The team default also dresses your emails, forms, View Link pages and Slack messages.`, confirmLabel: "Make team default" }))) return;
-          unwrap(await setDefaultTheme(current.id));
-          toast.success(`${current.name} is now the team default`);
-        })}><Star aria-hidden />Make team default</DropdownMenuItem>}
-        {can && <DropdownMenuItem disabled={pending} className="max-lg:min-h-11" onClick={() => act(async () => { const id = unwrap(await duplicateTheme(current.id)); open(`id=${id}`); })}><Copy aria-hidden />Duplicate</DropdownMenuItem>}
-        <DropdownMenuItem className="max-lg:min-h-11" onClick={() => downloadTheme(draft.name, draft.tokens, draft.slides)}><FileDown aria-hidden />Export as file</DropdownMenuItem>
-        {!standardKey && <DropdownMenuItem className="max-lg:min-h-11" onClick={() => setVersions(true)}><GitBranch aria-hidden />Versions</DropdownMenuItem>}
-        {can && !current.is_default && <DropdownMenuItem disabled={pending} variant="destructive" className="max-lg:min-h-11" onClick={async () => { if (await confirm({ title: `Delete ${current.name}?`, description: "Dashboards and decks that use it switch to the team default.", confirmLabel: "Delete" })) act(async () => { unwrap(await deleteTheme(current.id)); router.push("/settings/appearance?tab=content#app-content"); }); }}><Trash2 aria-hidden />Delete</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
+  const list = (
+    <LookList
+      label="App Content" count={`${data.themes.length} of ${MAX_THEMES}`} selected={selected} busy={pending}
+      onSelect={(key) => { if (key !== selected) void show(key.replace(":", "=")); }}
+      actions={manages && <Button type="button" variant="outline" size="sm" disabled={pending || data.themes.length >= MAX_THEMES} onClick={() => setImporting(true)} className="max-lg:min-h-11"><Upload aria-hidden />Load a look file</Button>}
+      groups={[
+        { heading: "This Workspace", empty: "None yet. Add a standard one.", rows: data.themes.map((x) => ({
+          key: `id:${x.id}`, name: x.name, origin: "Team’s" as const, swatches: swatches(x.tokens), badge: x.is_default ? "Team default" : null,
+          actions: [
+            ...(manages && !x.is_default ? [{ label: "Make team default", disabled: pending, onClick: () => makeDefault(x) }] : []),
+            { label: "Download", icon: FileDown, onClick: () => download(x) },
+          ],
+          onRename: manages ? (to: string) => rename(x, to) : undefined,
+          menu: [
+            { label: manages ? "Edit" : "Show", icon: Pencil, onClick: () => void show(`id=${x.id}`) },
+            ...(manages ? [{ label: "Duplicate", icon: Copy, disabled: pending, onClick: () => void duplicate(x) }] : []),
+            ...(manages ? [{ label: x.is_default ? "Delete (team default)" : "Delete", icon: Trash2, disabled: x.is_default || pending, onClick: () => void remove(x) }] : []),
+          ],
+        })) },
+        { heading: "Standard App Content", rows: STANDARD_THEMES.map((x) => ({
+          key: `standard:${x.key}`, name: x.name, origin: "Standard" as const, swatches: swatches(x.tokens),
+          actions: [
+            ...(manages ? [{ label: "Add", icon: Plus, disabled: pending, onClick: () => void add(x.key) }] : []),
+            { label: "Download", icon: FileDown, onClick: () => downloadTheme(x.name, x.tokens, x.slides) },
+          ],
+          menu: [],
+        })) },
+      ]}
+    />
   );
 
   const body = (
@@ -273,16 +292,16 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   return (
     <div className="min-w-0">
       {dialog}
+      {list}
       <EditorFrame
         controlsRef={controls}
         nav={can ? <SectionRail box={controls} items={SECTIONS} onJump={(id) => revealIn(controls.current, `[data-group="${id}"]`)} /> : undefined}
         toolbar={<>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
-            {picker}
-            {!standardKey && current.is_default && <span className="text-xs text-muted-foreground">team default</span>}
-          </div>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium max-sm:basis-full">{current.name}</p>
           {darkVariant && <PreviewSwitch label="Preview as" value={previewDark} onChange={setPreviewDark} options={[{ id: "designed", label: "As designed" }, { id: "dark", label: "In dark" }]} />}
-          {menu}
+          {can && <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void duplicate(current)} className="max-lg:min-h-11"><Copy aria-hidden />Duplicate</Button>}
+          <Button type="button" variant="outline" size="sm" onClick={() => download(current)} className="max-lg:min-h-11"><FileDown aria-hidden />Download the look</Button>
+          {!standardKey && <Button type="button" variant="outline" size="sm" onClick={() => setVersions(true)} className="max-lg:min-h-11"><GitBranch aria-hidden />Versions</Button>}
         </>}
         controls={body}
         preview={preview}
@@ -326,26 +345,6 @@ function HexRow({ value, onChange, ...rest }: Omit<React.ComponentProps<typeof C
         if (/^#[0-9a-f]{6}$/i.test(hex)) { setTyped(null); onChange(hex.toUpperCase()); } else setTyped(v);
       }} />
     </div>
-  );
-}
-
-/** A Theme's four colours side by side. */
-function Swatches({ tokens }: { tokens: ThemeTokens }) {
-  return (
-    <span aria-hidden className="flex shrink-0 overflow-hidden rounded-[3px] shadow-[0_0_0_1px_var(--border)]">
-      {[tokens.surface, tokens.ink, tokens.accent, tokens.data[0]].map((c, i) => <span key={i} className="block size-3.5" style={{ background: c }} />)}
-    </span>
-  );
-}
-
-/** One Theme in the list: its four colours, its name and what else is worth saying about it. */
-function ThemeItem({ href, on, name, tokens, note }: { href: string; on: boolean; name: string; tokens: ThemeTokens; note: string | null }) {
-  return (
-    <DropdownMenuItem render={<Link href={href} aria-current={on ? "page" : undefined} />} className={cn("gap-2 max-lg:min-h-11", on && "bg-accent font-medium")}>
-      <Swatches tokens={tokens} />
-      <span className="flex-1">{name}</span>
-      {note && <span className="text-xs text-muted-foreground">{note}</span>}
-    </DropdownMenuItem>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 // A Metric's quick look (GLOSSARY: Quick look, Slide-over): wherever a Metric is named in a list or on a widget, its
-// latest value, target, trend and owner open beside the page, with `?panel=metric-<slug>` as the direct URL. The data
+// latest value, target, trend, owner and Timeline open beside the page, with `?panel=metric-<slug>` as the direct URL. The data
 // is read on open by a server action that checks the Metric is visible to this person.
 import { ratingValueWords } from "@/lib/rating-words";
 import { useEffect, useState } from "react";
@@ -14,10 +14,8 @@ import { lookPanel, useOpenPanel, writePanel } from "@/lib/panel-param";
 import { RecordValue } from "@/app/metrics/[slug]/record-value";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { Change, TargetChip } from "@/components/target-chip";
-import { ValueNoteText } from "@/components/value-note";
-import { periodRecordUrl } from "@/lib/period-record-url";
+import { QuickLookTimeline } from "@/components/quick-look-timeline";
 import { CalculationDisclosure } from "@/components/calculation-note";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
@@ -53,7 +51,7 @@ function Panel({ slug }: { slug: string }) {
   if (look.state === "loading") return frame(<p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>);
   if (look.state === "refused") return frame(<p className="text-sm">{look.words}</p>);
   if (look.state === "failed") return frame(<p className="text-sm">The quick look did not load. Close it and try again.</p>);
-  const { metric: m, points: pts, notes, target, ownerName, yearStart, numberStyle } = look.look;
+  const { metric: m, points: pts, target, ownerName, yearStart, numberStyle } = look.look;
   const last = pts[pts.length - 1];
   const prev = pts[pts.length - 2];
   const change = m.kind !== "rating" && last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
@@ -69,29 +67,13 @@ function Panel({ slug }: { slug: string }) {
           <Change numberStyle={numberStyle} pct={change} />
         </div>
       </div>
-      {/* The latest value's note, under the value (spec 0064); the rest and writing are on the period's page. */}
-      {last && notes[0] && (
-        <div>
-          <ValueNoteText note={notes[0]} metric={m} numberStyle={numberStyle} clamp />
-          <Link href={`${periodRecordUrl(m.slug, last.period)}#notes`} onClick={() => writePanel(null)} className="inline-flex min-h-11 items-center pl-3.5 text-sm underline sm:min-h-0">{notes.length > 1 ? `${notes.length - 1} more, and the history` : "Read in full"}</Link>
-        </div>
-      )}
       {m.kind !== "rating" && pts.length > 1 && <Sparkline points={pts} height={64} tone={health(against, last?.value)} />}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Target</dt><dd className="fig min-w-0 text-right">{target.words}</dd>
         <dt className="text-muted-foreground">Owner</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{ownerName ?? "–"}</dd>
       </dl>
       <CalculationDisclosure note={m.calculation_note} derived={m.derived} formula={m.formula} />
-      {pts.length > 0 && (
-        <Table className="caption-top">
-          <TableCaption className="mt-0 pb-1 text-left text-xs">Latest values</TableCaption>
-          <TableBody>
-            {pts.slice(-6).reverse().map((p) => (
-              <TableRow key={p.period}><TableHead scope="row" className="h-auto px-0 py-1 font-normal">{periodLabel(p.period, m.period, yearStart, true)}</TableHead><TableCell className="fig px-0 py-1 text-right">{(ratingValueWords(m, p.value) ?? formatValue(m, p.value, numberStyle))}</TableCell></TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      <QuickLookTimeline metric={m} numberStyle={numberStyle} />
     </>
   );
 }

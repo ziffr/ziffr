@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ActionThreadRow } from "./action-thread-row";
 
 const readThread = vi.fn();
-vi.mock("@/app/canvas-actions", () => ({ readThread: (id: number) => readThread(id) }));
-vi.mock("@/app/actions", () => ({ replyToAction: vi.fn() }));
+vi.mock("@/app/canvas-actions", () => ({ readThread: (id: number) => readThread(id), markTaskDone: vi.fn() }));
+vi.mock("@/app/actions", () => ({ replyToAction: vi.fn(), setActionStatus: vi.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

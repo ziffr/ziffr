@@ -19,6 +19,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `nextPromptWays` (prompt-preview.ts): the line under each submitter on the Metric page in the app, where their next Prompt goes and why; a program sets Sources and reads Metrics through the API
 - `metricIdsWithBreakdown` (breakdown-pickers.ts): the list a breakdown widget's chooser in the app offers from; a program names a Metric by slug and reads its breakdown through the API
 - `metricQuickLook` (quick-look.ts): the slide-over beside a list or Widget in the app; a program reads a Metric through the API
+- `quickLookTimeline` (quick-look-timeline.ts): the Timeline in that slide-over; a program reads the values, Questions and Tasks through the API
 - `metricSetupFor` (metric-setup.ts): the same summary by Metric id, for the Metric page in the app; a program reads it by slug with `metricSetupWithKey`
 - `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's "N open" mark opens in the app; a program lists Actions through the API's actions endpoint
 - `recordDeckExport` (audit-log.ts): Deck export is noted in the Audit Log

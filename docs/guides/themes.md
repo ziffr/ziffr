@@ -14,20 +14,20 @@ Ziffr delivers eight: Ziffr Light, Ziffr Dark, Quiet, Tokyo, Paris, Oslo, Print 
 4. Change it in the editor and watch the preview.
 5. Click **Save App Content**.
 
-The new Theme is now in your Workspace's list. To start from a Theme you already have, use **Duplicate** in its menu.
+The new Theme is now in your Workspace's list. To start from a Theme you already have, use **Duplicate** above its picture.
 
 For example, Northwind's board deck could start from Oslo, with Northwind's green as the accent colour and the footer "Board meeting".
 
 ## Make a Theme as a file
 
 1. Open the Theme on the tab **Content**. Standard ones work too.
-2. In its menu, click **Export as file**. Your browser downloads the file.
+2. Click **Download the look** above the picture. Your browser downloads the file.
 3. Edit the file in any text editor. [The file](#the-file) explains every part.
 4. Import it, as below.
 
 ## Import a Theme file
 
-1. On the tab **Content**, open the menu and click **Import an App Content file**.
+1. On the tab **Content**, click **Load a look file**.
 2. Paste the text or choose the file.
 3. Fix any problem Ziffr shows; each one names its line.
 4. Click **Add to the Workspace**.

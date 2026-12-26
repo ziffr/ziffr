@@ -233,7 +233,7 @@ Every Widget has a **⋯** button (right-click opens the same menu) and a **Maxi
 | **Add to…** | Everyone | Copies it to another **Dashboard** (one you may change) or a **Deck…** (not Guests; you must see every Metric on it). |
 | **Save as…** | Everyone | **Widget** (not Guests), **Template…** (owner and Editors), **View Design** and **Download View Design file**. |
 | **Open metric** | Everyone | Opens the Metric. With several, one **Open** entry each. |
-| **Quick look** | Everyone | A panel with latest value and newest [Value Note](10-metrics.md#value-notes), target, trend, owner and **Open the Metric**. |
+| **Quick look** | Everyone | A panel with latest value, target, trend, owner, the [Timeline](10-metrics.md#take-a-quick-look-without-leaving-the-list) of questions, tasks and notes, and **Open the Metric**. |
 | **Remove from dashboard** | Owner and Editors, edit mode | Takes it off. |
 
 If a Widget draws a Metric you may not see, it says "No access to this metric. Ask its owner to share it."
