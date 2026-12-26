@@ -762,7 +762,7 @@ Example: on "Tickets per 100 orders", Northwind sees that Support tickets and Or
 
 The chart shows, in order:
 
-1. **Where its numbers come from:** how values arrive (people are asked, a Feed, a Connection, an Import, an Access Key, a Workflow) and, for a calculated Metric, the Metrics it is calculated from. **Show its inputs** under one of them goes a step further back.
+1. **Where its numbers come from:** one box for each way values really came through (Web form, Mail, Slack, Telegram, Teams, WhatsApp, API, each a **Channel**; a **Feed**, an **Access Key** or a connected **Assistant** by name; **Imported** values, which are counted only there), a Workflow, **People are asked** while none of them has answered yet, and, for a calculated Metric, the Metrics it is calculated from. **Show its inputs** under one of them goes a step further back.
 2. The Metric itself.
 3. The Metrics calculated from it, up to four steps on.
 4. Where it is shown: Dashboards with the widgets that draw it, analyses (pinned ones, and your own saved ones in My Widgets; other people's are not there), your Alerts and your Analysis Canvas, Heads-ups. Of the Alerts, only your own in this Workspace are there: not other people's, and not yours in another Workspace.

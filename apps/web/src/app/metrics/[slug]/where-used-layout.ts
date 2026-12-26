@@ -11,7 +11,7 @@ export const SIZE = { width: 184, gap: 40, box: 76, toggle: 44, row: 12, slot: 1
 const KIND: Record<FlowKind, [string, string]> = {
   metric: ["A Metric", "Metrics"],
   asked: ["People are asked", "ways of asking"],
-  connection: ["A Connection", "Connections"],
+  connection: ["A Channel", "Channels"],
   feed: ["A Feed", "Feeds"],
   import: ["An Import", "Imports"],
   "access-key": ["An Access Key", "Access Keys"],
@@ -30,7 +30,7 @@ const KIND: Record<FlowKind, [string, string]> = {
 
 /** The word under a named box, saying what it is. */
 const NOUN: Record<FlowKind, string> = {
-  metric: "Metric", asked: "How values arrive", connection: "Connection", feed: "Feed", import: "How values arrive", "access-key": "How values arrive",
+  metric: "Metric", asked: "", connection: "Channel", feed: "Feed", import: "Import", "access-key": "Access Key",
   workflow: "Workflow", dashboard: "Dashboard", analysis: "Analysis", "analysis-canvas": "Analysis Canvas", alert: "Alert", "heads-up": "Heads-up", deck: "Deck", offer: "Offer", hierarchy: "Hierarchy", "added-up": "", "item-below": "",
 };
 
@@ -45,7 +45,7 @@ export function boxText(node: FlowNode, style: NumberStyle = DEFAULT_NUMBER_STYL
     return { title, detail: [node.count > 1 ? "You cannot see them" : "You cannot see it", away].filter(Boolean).join(", ") };
   }
   const title = node.name ?? KIND[node.kind][0];
-  const noun = node.kind === "offer" ? "Offered to this Workspace" : NOUN[node.kind];
+  const noun = node.kind === "offer" ? "Offered to this Workspace" : node.assistant ? "Assistant" : NOUN[node.kind];
   const widgets = node.widgets?.length ? node.widgets.join(", ") : "";
   const where = node.kind === "offer" ? "" : away;
   const f = node.figure;

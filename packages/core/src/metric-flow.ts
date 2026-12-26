@@ -94,7 +94,9 @@ export type FlowNode = {
   hidden?: true;
   /** The titles of the Dashboard's widgets that draw it. */
   widgets?: string[];
-  /** Where it stands in a Hierarchy (spec 0131), in words. */
+  /** An Access Key box that is a connected assistant's; set only where the box is named. */
+  assistant?: true;
+  /** Where it stands in a Hierarchy (spec 0131), or that "People are asked" has no answer yet, in words. */
   note?: string;
   /** A Hierarchy box's figure; never sent to an Access Key. */
   figure?: FlowFigure;
@@ -456,14 +458,14 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
         const m = metrics.find((x) => x.id === n.ref);
         return m && seen.has(m.id) ? { name: m.name, link: { id: m.id, slug: m.slug }, ...(m.hidden_from_lists ? { hidden: true as const } : {}) } : null;
       }
-      case "asked": return { name: "People are asked" };
+      case "asked": return { name: "People are asked", ...(n.unanswered ? { note: "No answer yet" } : {}) };
       case "import": return { name: "Imported" };
       case "connection": return { name: SOURCE_LABEL[n.way!] };
       case "feed": {
         const name = feeds.get(n.ref as string);
         return name === undefined ? null : { name, ...(role === "member" ? {} : { link: { id: n.ref! } }) };
       }
-      case "access-key": return keys[n.ref as number] === undefined ? null : { name: keys[n.ref as number] };
+      case "access-key": return keys[n.ref as number] === undefined ? null : { name: keys[n.ref as number], ...(n.assistant ? { assistant: true as const } : {}) };
       case "workflow": return workflow && workflow.id === n.ref ? { name: workflow.name, link: { id: workflow.id } } : null;
       case "dashboard": {
         const d = own(n) ? sight.dashboards.find((x) => x.id === n.ref) : undefined;
