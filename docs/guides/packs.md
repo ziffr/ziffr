@@ -388,7 +388,11 @@ A Total may also add up entries made once, outside every Repeat. It then lists t
 ```
 
 - `parts` holds 1 to 50 keys of entries of this Starter Kit that are in no Repeat, each once, with the same rules and shared fields as the entry `of` names.
-- A Starter Kit made from a Workspace writes a Total this way, with the Metrics it counts now. Where one of them is not in the Starter Kit, the Total is left out and listed. A Total over a Repeat (`of`) is not carried by a Starter Kit made from a Workspace.
+- A Starter Kit made from a Workspace writes a Total this way, with the Metrics it counts now. Where one of them is not in the Starter Kit, the Total is left out and listed. A Total over a Repeat (`of`) is written with its Repeat where the Workspace set it up from a Starter Kit and the entry each line gets is in the new one.
+
+### Hierarchies
+
+A `ziffr.pack/7` file may bring up to 10 `hierarchies`, each with a `key`, a `name`, `items` (a `name`, and a `parent` naming an item above) and up to 10 `numbers` with their settings. It names no Owner, access or value. Set up makes them on a Business Workspace, owned by the person setting up, and leaves a Hierarchy of the same name unchanged. Elsewhere they are left out and said. Installing and updating a Starter Kit stay free.
 
 ### Where each number comes from
 
