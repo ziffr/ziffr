@@ -17,7 +17,6 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { widgetMetricIds } from "./widget-metrics";
 import type { Period } from "./types";
 import { yearStartOf } from "./fiscal-year";
-import { type YearStart } from "./periods";
 import { isoDay } from "./iso-day";
 import { allLocked, DEFAULT_WAIT_DAYS } from "./closing";
 
