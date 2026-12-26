@@ -9,12 +9,15 @@
 
 const unit = (p: number) => (Number.isNaN(p) ? 1 : Math.min(1, Math.max(0, p)));
 
+// The chances smallest first. As plain numbers in one block: a Workspace of 100 Metrics has thousands of pairs, sorted on every view of Home.
+const inOrder = (ps: readonly number[]) => Float64Array.from(ps, unit).sort();
+
 /** Which of the chances `ps` are reported at the rate `q` (above 0, at most 1): the step-up rule of Benjamini and Hochberg.
  * Throws a RangeError for a `q` that is not in that range. The answer is in the order of `ps`. */
 export function benjaminiHochberg(ps: readonly number[], q: number): boolean[] {
   if (!(q > 0 && q <= 1)) throw new RangeError("The rate must be above 0 and at most 1.");
   const m = ps.length;
-  const sorted = ps.map(unit).sort((a, b) => a - b);
+  const sorted = inOrder(ps);
   let cut = -1;
   // The largest rank k (from 1) whose chance is within q·k ÷ m; q·k ÷ m as q·k then ÷ m, the one rounding of the rule.
   for (let k = 1; k <= m; k++) if (sorted[k - 1] <= (q * k) / m) cut = sorted[k - 1];
@@ -27,14 +30,15 @@ export function benjaminiHochberg(ps: readonly number[], q: number): boolean[] {
  * chance is at most `q`. In the order of `ps`. */
 export function adjustedChances(ps: readonly number[]): number[] {
   const m = ps.length;
-  const order = ps.map((p, i) => ({ p: unit(p), i })).sort((x, y) => x.p - y.p);
-  const out: number[] = [];
+  const sorted = inOrder(ps);
+  // The adjusted chance per distinct chance: equal chances share the one of the highest rank among them, which comes first here.
+  const of = new Map<number, number>();
   let running = 1;
   for (let k = m; k >= 1; k--) {
-    running = Math.min(running, order[k - 1].p * (m / k));
-    out[order[k - 1].i] = running;
+    running = Math.min(running, sorted[k - 1] * (m / k));
+    if (!of.has(sorted[k - 1])) of.set(sorted[k - 1], running);
   }
-  return out;
+  return ps.map((p) => of.get(unit(p))!);
 }
 
 /** Which of the chances `ps` are reported when the chance of reporting even one pair that is only luck has to stay at or below

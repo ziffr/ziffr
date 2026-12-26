@@ -39,6 +39,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 | --- | --- | --- |
 | `proxy` | Caddy: HTTPS, and the only way in. Of Auth it passes on only what a browser needs (the sign-in link, a provider's way in and back) | ports 80, 443 |
 | `app` | Ziffr itself | inside only |
+| `pages` | More processes that only draw pages; none unless `ZIFFR_PAGE_PROCESSES` is set ([below](#many-people-at-the-same-time)) | inside only |
 | `db` | Postgres: all of Ziffr's data, in the `ziffr_db` volume | inside only |
 | `auth` | Supabase Auth: sign-in links and providers | inside only (see `proxy`) |
 | `rest` | PostgREST, which Ziffr's core reads and writes through | inside only |
@@ -92,6 +93,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `https://<your domain>/mcp`, for assistants such as Claude.ai. On with a domain, off at `http://localhost`; `0` turns it off, `1` on |
 | `ZIFFR_HTTP_PORT`, `ZIFFR_HTTPS_PORT`, `ZIFFR_MAIL_PORT` | Other ports on this machine, when 80, 443 or 8025 are taken |
 | `ZIFFR_IMAGE` | Another image than the version `compose.yml` names, such as `ghcr.io/ziffr/ziffr:X.Y.Z` or one you built |
+| `ZIFFR_PAGE_PROCESSES` | How many more processes draw the pages people open most, for many people at the same time ([below](#many-people-at-the-same-time)). Empty: none |
 | `ZIFFR_TELEGRAM_BOT_TOKEN` | Messages and answers by Telegram, from a bot you made with @BotFather ([Telegram](../docs/guides/telegram.md)). Needs a domain, as Telegram sends answers over https |
 | `ZIFFR_TEAMS_APP_ID`, `ZIFFR_TEAMS_APP_SECRET`, `ZIFFR_TEAMS_TENANT_ID` | Microsoft Teams with a bot of your own ([Microsoft Teams](../docs/guides/teams.md)). Needs all three and a domain |
 | Slack, replies by email, `ZIFFR_USER_GUIDE_URL` | As in [`.env.example`](../.env.example) and their guides |
@@ -133,6 +135,16 @@ A demo-only Ziffr can let visitors try the everyday work. What they change is se
 3. Call the reset job once by hand so the database opens: `curl -fsS -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" https://<your domain>/api/jobs/demo-reset`
 
 To go back, remove `ZIFFR_DEMO_CHANGES`, start again and call the job once more. A demo whose seed did not finish (every visit refused) is reset again at the next call.
+
+## Many people at the same time
+
+One process of Ziffr uses one processor core. Where many people work at the same moment and the server has cores to spare, let more processes draw pages: add `ZIFFR_PAGE_PROCESSES=1` to your settings file and run `docker compose up -d`.
+
+- The proxy then shares the reading of Home, the list of Metrics, a Metric, the list of dashboards and a dashboard between them and `app`. Everything else stays with `app`: saving, the API, scheduled jobs, files, settings, searches and a Metric's Where used.
+- One is right for a server with two cores and 4 GB of memory; with more cores, take at most the number of cores less two, as the database needs some too. Count about 600 MB of memory for each.
+- Do not scale `app` itself (`--scale app=2`): it keeps the pace limits, the guard against a form sent twice and the jobs that are running in its own memory, so two of them would not know of each other.
+
+To go back, remove the line (do not set it to `0`) and run `docker compose up -d`.
 
 ## PDF files made on the server (optional)
 

@@ -2,6 +2,7 @@
 // (ZIFFR_PDF_BROWSER), that a browser gets the pass with the page alone and reaches nothing but the app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { allowed, findBrowser, LIMITS, renderPdf, requestOf, service } from "./pdf-render.mjs";
 
@@ -14,6 +15,13 @@ test("takes a deck id and a pass, never an address", () => {
   for (const body of ["", "null", "[]", JSON.stringify({ deckId: "3", pass: PASS }), JSON.stringify({ deckId: -1, pass: PASS }), JSON.stringify({ deckId: 3, pass: "short" }), JSON.stringify({ deckId: 3, pass: PASS, url: "http://x" })]) {
     assert.equal(requestOf(body), null, body);
   }
+});
+
+test("the compose file gives the browser an address it opens: Chromium loads nothing over plain http from a .app host, a bare `app` included", () => {
+  const compose = readFileSync(new URL("./compose.yml", import.meta.url), "utf8");
+  const host = /ZIFFR_APP_URL: http:\/\/([a-z-]+):3000\n\s+HOME: \/tmp/.exec(compose)?.[1];
+  assert.ok(host && host !== "app", `the PDF service opens ${host}`);
+  assert.ok(compose.includes(`pdf: { aliases: [${host}] }`), "the app answers to that name on the PDF network");
 });
 
 test("lets the browser load only the app's own origin", () => {
@@ -80,4 +88,18 @@ test("a browser gets the pass with the page alone and reaches nothing but the ap
   await assert.rejects(renderPdf({ deckId: 4, pass: PASS }, { appUrl: url, browser }), /page_refused/);
   await assert.rejects(renderPdf({ deckId: 3, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, maxPages: 1 } }), /too_many_pages/);
   await assert.rejects(renderPdf({ deckId: 3, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, timeoutMs: 1 } }), /timed_out/);
+});
+
+test("a page the app streams is printed when its slides show, not at the load event; slides that stay hidden are none", { skip: !browser && "no Chromium: set ZIFFR_PDF_BROWSER" }, async (t) => {
+  const app = createServer((req, res) => {
+    const shows = req.url === "/print-pass/5" ? '<script>addEventListener("load", () => setTimeout(() => { document.querySelector("div").hidden = false; }, 400))</script>' : "";
+    res.writeHead(200, { "content-type": "text/html" }).end(`<div hidden><div data-deck-print><p data-print-page>${"One slide with words. ".repeat(60)}</p></div></div>${shows}`);
+  });
+  const url = await listen(app);
+  t.after(() => app.close());
+  const made = await renderPdf({ deckId: 5, pass: PASS }, { appUrl: url, browser });
+  assert.equal(made.pages, 1);
+  // Words bring a font into the file; an empty page has none.
+  assert.ok(made.pdf.includes("/Font"), "the page is not empty");
+  await assert.rejects(renderPdf({ deckId: 6, pass: PASS }, { appUrl: url, browser, limits: { ...LIMITS, revealMs: 200 } }), /no_slides/);
 });

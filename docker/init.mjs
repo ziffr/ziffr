@@ -154,7 +154,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 
 // The app's own settings from .env (Slack, replies by email, providers offered, the user guide…): every ZIFFR_*
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
-const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL"]);
+const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES"]);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -165,6 +165,8 @@ const files = {
     ...appOwn,
     ...(pdfOn ? { ZIFFR_PDF_RENDER_URL: "http://pdf:3100", ZIFFR_PDF_SECRET: pdfSecret } : {}),
     SUPABASE_URL: "http://proxy:8000",
+    // The app's reads and changes go straight to PostgREST: a page makes dozens, and the proxy only takes a path prefix off.
+    SUPABASE_REST_URL: "http://rest:3000",
     SUPABASE_PUBLIC_URL: siteUrl,
     SUPABASE_ANON_KEY: kept.anonKey,
     SUPABASE_SERVICE_ROLE_KEY: kept.serviceRoleKey,

@@ -11,7 +11,7 @@ import { headsUpOnCanvas } from "./heads-up-canvas";
 import { worthALook } from "./home-worth-a-look";
 import { markNotUseful, muteMetric, setHeadsUpSettings } from "./heads-up-state";
 import { opened } from "./test/db-fixtures";
-import { headsUpJob, listHeadsUps, resetHeadsUpBudget, scanWorkspace } from "./heads-ups";
+import { headsUpJob, listHeadsUps, resetHeadsUpBudget, rowFromDb, rowsFromLists, scanWorkspace } from "./heads-ups";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { getMetrics } from "./workspace-data";
@@ -436,9 +436,23 @@ describe("the pair table is the core's alone", () => {
       expect(data ?? [], table).toEqual([]);
     }
     expect((await pub.rpc("visible_heads_up_pairs", { p_ws: w.id, p_ids: [1, 2, 3] })).error).not.toBeNull();
+    expect((await pub.rpc("visible_heads_up_pairs_light", { p_ws: w.id, p_ids: [1, 2, 3] })).error).not.toBeNull();
     expect((await pub.rpc("claim_heads_up_scan", { p_ws: w.id })).error).not.toBeNull();
     // And not written by them either.
     expect((await pub.from("heads_up_pairs").insert({ workspace_id: w.id })).error).not.toBeNull();
+  });
+
+  it("reads the same pairs in the light form as in the full one, and only those of the Metrics asked for", async () => {
+    const { w, ids, scan } = await setup();
+    await scan();
+    const all = Object.values(ids) as number[];
+    for (const asked of [all, all.slice(0, 2), all.slice(0, 1), []]) {
+      const full = (await db().rpc("visible_heads_up_pairs", { p_ws: w.id, p_ids: asked })).data as { capped: boolean; rows: Record<string, unknown>[] };
+      const light = (await db().rpc("visible_heads_up_pairs_light", { p_ws: w.id, p_ids: asked })).data as { capped: boolean; columns: string[]; rows: unknown[][] };
+      expect(light.capped).toBe(full.capped);
+      if (asked === all) expect(light.rows.length).toBeGreaterThan(0);
+      expect(rowsFromLists(light.columns, light.rows)).toEqual(full.rows.map(rowFromDb));
+    }
   });
 
   it("refuses a row that no scan would write, and a pair of Metrics that are not the Workspace's", async () => {

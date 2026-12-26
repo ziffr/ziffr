@@ -498,7 +498,10 @@ jobs:
           eval "$(supabase status -o json | node -e 'const s = JSON.parse(require("fs").readFileSync(0, "utf8")); for (const k of ["API_URL", "ANON_KEY", "SERVICE_ROLE_KEY"]) console.log(`export ${k}=${JSON.stringify(s[k])}`)')"
           export SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
           pnpm --filter @ziffr/web build
-          (cd apps/web && nohup node ./node_modules/next/dist/bin/next start -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &)
+          # Counts what each page asks the database, for the step "Reads per page"; the app itself is as built.
+          export ZIFFR_PAGE_READS_FILE="$RUNNER_TEMP/page-reads.jsonl"
+          export NODE_COUNTER="--import $GITHUB_WORKSPACE/scripts/page-reads-counter.mjs"
+          (cd apps/web && NODE_OPTIONS="$NODE_COUNTER" nohup node ./node_modules/next/dist/bin/next start -p 3000 > "$RUNNER_TEMP/app.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://localhost:3000/api/v1/openapi.json > /dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/app.log"; exit 1
       - name: The SDK against the running app
@@ -526,6 +529,11 @@ jobs:
         run: |
           curl -sf -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" http://localhost:3000/api/jobs/demo-reset | grep -q '"reset":true' || { echo "::error::The demo was not reset."; cat "$RUNNER_TEMP/app.log"; exit 1; }
           pnpm --filter @ziffr/web test:phone
+      # A page that asks the database once per Metric or per person is quick with the demo's data and slow in a real
+      # Workspace: the busiest pages each have a limit (docs/guides/request-reads.md).
+      - name: Reads per page
+        if: matrix.part == 'phone'
+        run: ZIFFR_PAGE_READS_FILE="$RUNNER_TEMP/page-reads.jsonl" node scripts/page-reads.mjs
       # Screenshots of the pages that failed; they show made-up demo data only.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() && matrix.part == 'phone'

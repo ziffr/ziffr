@@ -11,6 +11,8 @@ const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|sendTeams|
 
 /** Each file that holds one, and how a Practice Workspace is kept out of it. */
 const KEPT_BY: Record<string, string> = {
+  // The Installation's own services.
+  "packages/core/src/db.ts": "restFetch calls only the Installation's own database service (SUPABASE_REST_URL, set by whoever runs the server): nothing leaves",
   // Email.
   "packages/core/src/mail.ts": "sendMail is refused for a Practice Workspace; sendDelivery asks heldBack with the very address it sends to; the SMTP transport takes no .invalid address",
   "packages/core/src/organisation-billing-mail.ts": "the emails go to Organisation Admins of an Organisation that holds a Plan, nobody's Workspace (sendMail gets null), and only while the Installation switch is on; a .invalid address is refused by sendMail",

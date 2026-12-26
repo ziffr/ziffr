@@ -5,27 +5,30 @@ import { isAttainmentMethod } from "./attainment-method";
 import { listable } from "./hidden-filter";
 import type { Metric } from "./types";
 
+// The columns of the row that never go on with the Metric to browsers, View Links and Snapshots:
+const HELD_BACK = new Set([
+  // a lineage id is never shown (spec 0136);
+  "lineage_id",
+  // a Retention and the confirmation waiting to start say who confirmed what and when (the Metric page reads them through
+  // `retentionFor`), and the cap holds the confirmation's id and counts, which are the job's alone;
+  "retention", "retention_pending", "retention_cap",
+  "inputs_checked",
+  // which Offers a calculation rests on is the core's alone: others are given only whether it uses offered inputs;
+  "offered_inputs",
+  // that a calculation has stopped is read on its own (calculated-stop.ts) by those who may see the Metric;
+  "calculation_stopped_at", "calculation_stop_told_at", "calculation_stopped_why",
+  // Other Names are read on their own (submitted-names.ts), by those who may see the Metric;
+  "other_names",
+  // a Total's columns, among them who opened it: what is sent on is `total` (getMetrics).
+  "total_targets", "total_opened_at", "total_opened_by",
+]);
+
 /** A Metric with its target bounds as numbers (or null), and its Attainment method one of the two or null. */
 export function normalizeMetric(m: Metric): Metric {
-  // A Retention and the confirmation waiting to start are not part of the Metric that browsers, View Links and Snapshots
-  // are given: they say who confirmed what and when. The Metric page reads them through `retentionFor`.
-  const rest: Metric = { ...m };
-  // A lineage id is never shown (spec 0136).
-  delete (rest as Record<string, unknown>).lineage_id;
-  delete rest.retention;
-  delete rest.retention_pending;
-  // The cap holds the confirmation's id and counts; it is the job's alone.
-  delete (rest as Record<string, unknown>).retention_cap;
-  delete rest.inputs_checked;
-  // Which Offers a calculation rests on is the core's alone: browsers, links and Snapshots are given only whether it uses offered inputs.
-  delete rest.offered_inputs;
-  // That a calculation has stopped is read on its own (calculated-stop.ts) by those who may see the Metric, not carried to links and Snapshots.
-  for (const column of ["calculation_stopped_at", "calculation_stop_told_at", "calculation_stopped_why"]) delete (rest as Record<string, unknown>)[column];
-  // Other Names are read on their own (submitted-names.ts), by those who may see the Metric: never on a View Link or in a
-  // Snapshot, which are made of what this returns.
-  delete rest.other_names;
-  // A Total's columns, among them who opened it: what is sent on is `total` (getMetrics).
-  for (const column of ["total_targets", "total_opened_at", "total_opened_by"]) delete (rest as Record<string, unknown>)[column];
+  // Copied column by column, not copied whole and then taken from: a page does this for every Metric of the Workspace.
+  const kept: Record<string, unknown> = {};
+  for (const [column, value] of Object.entries(m)) if (!HELD_BACK.has(column)) kept[column] = value;
+  const rest = kept as unknown as Metric;
   return {
     ...rest, target_min: m.target_min === null ? null : Number(m.target_min), target_max: m.target_max === null ? null : Number(m.target_max),
     ...(m.allowed_min === undefined ? {} : { allowed_min: m.allowed_min === null ? null : Number(m.allowed_min) }), ...(m.allowed_max === undefined ? {} : { allowed_max: m.allowed_max === null ? null : Number(m.allowed_max) }),

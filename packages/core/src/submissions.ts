@@ -9,6 +9,7 @@ import { assertPeriodTaken, periodStartOf } from "./period-taken";
 import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
 import { closeForecastTasks, latestForecast, previewForecast, recordForecast } from "./forecast-values";
 import { memberRows } from "./workspace-data";
+import { memoised } from "./workspace-row";
 import { assertStepFor, ratingValueRefusal } from "./rating-values";
 import { cleanNote, decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { announceNewAction } from "./action-state";
@@ -857,6 +858,13 @@ function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearSt
  * member or Contact, are only loaded with `contactDetails`, for intake, Prompts and owners or admins; never for pages
  * every member sees. What a person may be shown of these is peopleFor's (access.ts). */
 export async function peopleIn(ws: string, { contactDetails = false } = {}): Promise<Profile[]> {
+  // A page asks for its people several times over: kept for the render, without contact details only; rows of its own for each caller.
+  return contactDetails ? readPeople(ws, true) : (await peopleOnce(ws)).map((p) => ({ ...p }));
+}
+
+const peopleOnce = memoised("people", (ws: string) => readPeople(ws, false));
+
+async function readPeople(ws: string, contactDetails: boolean): Promise<Profile[]> {
   // The details are not even loaded unless asked for, so they cannot slip into a page.
   const columns: string = contactDetails ? "workspace_id, person_id, email, slack_handle, phone" : "workspace_id, person_id";
   const [members, { data: contacts }] = await Promise.all([

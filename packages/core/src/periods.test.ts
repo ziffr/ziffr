@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, differenceInCalendarISOWeeks, differenceInCalendarMonths, parseISO } from "date-fns";
 import { describe, expect, it } from "vitest";
 import { isPeriodStart, isYearStart, JANUARY, monthName, outsideSeriesDays, periodEnd, periodLabel, periodsBetween, periodStart, periodStartsIn, projectionOver, shiftPeriod, toYearStart, type YearStart } from "./periods";
 
@@ -132,5 +133,31 @@ describe("the days of a Target Series and a Projection", () => {
   });
   it("calls a period before the current one over", () => {
     expect(["2026-11-01", "2026-12-01", "2027-01-01"].map((day) => projectionOver(day, "2026-12-23", "month", JANUARY))).toEqual([true, false, false]);
+  });
+});
+
+// The count is read from the text of the two dates; date-fns, which it falls back to for any other text, is the reference.
+describe("periodsBetween against date-fns", () => {
+  const starts = ["1969-12-29", "1970-01-01", "2023-12-31", "2024-01-01", "2024-02-29", "2024-12-30", "2025-03-30", "2026-10-25", "2026-10-26", "0050-01-01"];
+  const months = { month: 1, quarter: 3, half: 6, year: 12 } as const;
+
+  it("counts days, weeks from Monday and months the same way, forward and back, across years and clock changes", () => {
+    for (const from of starts) {
+      for (const to of starts) {
+        const [a, b] = [parseISO(from), parseISO(to)];
+        expect(periodsBetween(from, to, "day") + 0, `${from} ${to}`).toBe(differenceInCalendarDays(b, a) + 0);
+        expect(periodsBetween(from, to, "week") + 0, `${from} ${to}`).toBe(differenceInCalendarISOWeeks(b, a) + 0);
+        for (const [span, n] of Object.entries(months)) expect(periodsBetween(from, to, span as keyof typeof months) + 0, `${from} ${to} ${span}`).toBe(Math.trunc(differenceInCalendarMonths(b, a) / n) + 0);
+      }
+    }
+  });
+
+  it("has no count from a day that does not exist", () => {
+    expect(periodsBetween("2026-02-30", "2026-03-01", "day")).toBeNaN();
+    expect(periodsBetween("2026-01-01", "2026-13-01", "month")).toBeNaN();
+  });
+
+  it("leaves any other way of writing a date to date-fns", () => {
+    expect(periodsBetween("2026-01-01T12:00:00", "2026-01-03", "day")).toBe(2);
   });
 });

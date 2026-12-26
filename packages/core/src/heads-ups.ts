@@ -113,6 +113,26 @@ export function rowFromDb(raw: Record<string, unknown>): PairRow {
   };
 }
 
+/** The rows of `visible_heads_up_pairs_light`, lists of values in the order of `columns`, as pairs of the scan: what `rowFromDb` makes of
+ * each, with the place of every column looked up once instead of per row (a Workspace of 100 Metrics has thousands of pairs). */
+export function rowsFromLists(columns: readonly string[], rows: readonly (readonly unknown[])[]): PairRow[] {
+  const at = (name: string) => columns.indexOf(name);
+  const windowAt = (prefix: string) => {
+    const [lag, r, n, nEff, pDelays, p, tries, meets, rFirst, nFirst, rSecond, nSecond] = ["lag", "r", "n", "n_eff", "p_delays", "p", "tries", "meets", "r_first", "n_first", "r_second", "n_second"].map((c) => at(`${prefix}${c}`));
+    return (v: readonly unknown[]): Window => ({
+      lag: num(v[lag])!, r: num(v[r])!, n: num(v[n])!, nEff: num(v[nEff])!, pDelays: num(v[pDelays])!, p: num(v[p])!, tries: num(v[tries])!, meets: v[meets] as boolean,
+      rFirst: num(v[rFirst]), nFirst: num(v[nFirst])!, rSecond: num(v[rSecond]), nSecond: num(v[nSecond])!,
+    });
+  };
+  const [full, before] = [windowAt(""), windowAt("before_")];
+  const [a, b, span, through, beforeLag, recentR, recentN, recentLow, recentDropP] = ["metric_a", "metric_b", "span", "through", "before_lag", "recent_r", "recent_n", "recent_low", "recent_drop_p"].map(at);
+  return rows.map((v) => ({
+    a: num(v[a])!, b: num(v[b])!, span: v[span] as Span, through: String(v[through]), full: full(v),
+    before: v[beforeLag] === null || v[beforeLag] === undefined ? null
+      : { ...before(v), recent: v[recentR] === null || v[recentR] === undefined ? null : { r: num(v[recentR])!, n: num(v[recentN])!, low: v[recentLow] as boolean, dropP: num(v[recentDropP])! } },
+  }));
+}
+
 // For each Metric in use the ids of every Metric it is worked out from, directly or through other Derived Metrics.
 function ingredients(metrics: readonly Metric[]): Map<number, Set<number>> {
   const bySlug = new Map(metrics.map((m) => [m.slug, m]));
@@ -390,10 +410,10 @@ async function pairHeadsUps(actor: Actor, mine: Metric[], names: Map<number, str
   // One statement answers both whether the table's rows were chosen by the cap and, only if not, the rows: they are read from one
   // snapshot, so a scan running meanwhile cannot make them disagree (and while it runs the flag only gets stricter).
   const { data: answer, error: readError } = await db().// p_ids holds the Offered Metrics served NOW: a stored pair of one that is not (ended, archived, not allowed to this audience) is not returned, whatever the table holds.
-  rpc("visible_heads_up_pairs", { p_ws: ws, p_ids: [...mine.map((m) => m.id), ...offered.served.map((o) => o.id)] });
+  rpc("visible_heads_up_pairs_light", { p_ws: ws, p_ids: [...mine.map((m) => m.id), ...offered.served.map((o) => o.id)] });
   // Fail closed: without the answer, nothing is told.
   if (readError || !answer) throw new Error("Heads-ups could not be read. Try again in a moment.");
-  const { capped, rows: stored } = answer as { capped: boolean; rows: Record<string, unknown>[] };
+  const { capped, columns, rows: stored } = answer as { capped: boolean; columns: string[]; rows: unknown[][] };
   // Pairs one of whose Metrics is worked out from the other, or both from the same, are left out: over the Metrics they see.
   const make = (rows: PairRow[], notScanned: readonly (readonly [number, number])[] = []) => {
     const related = relatedAmong(mine);
@@ -409,7 +429,7 @@ async function pairHeadsUps(actor: Actor, mine: Metric[], names: Map<number, str
         const alone = await scanSubset(ws, day, () => mine, () => () => false, offered.served);
         return make(alone.rows, alone.notScanned);
       })
-    : make(stored.map(rowFromDb));
+    : make(rowsFromLists(columns, stored));
 }
 
 /** How long the Heads-ups about one Metric each stand once worked out (the budget's KEEP_MS), unless something they rest on changed. */

@@ -75,11 +75,42 @@ export function fractionOfText(text: string): Fraction {
 export function lowestTerms(a: Fraction): Fraction {
   // The greatest common divisor costs about the square of the size of the fraction: counted against the work budget of the Method that
   // is running (work-bound.ts), which stops it when values too wide to work out in reasonable time reach here. Nothing is counted outside one.
-  spendOn(widthOf(a), widthOf(a));
-  let [x, y] = [size(a.num), a.den];
+  const width = widthOf(a);
+  spendOn(width, width);
+  const shared = sharedDivisor(size(a.num), a.den);
+  return { num: a.num / shared, den: a.den / shared };
+}
+
+const FIVE = BigInt(5);
+// 5 to the 64, 32, 16, 8, 4, 2 and 1: tried from the largest, they take out every five in a few divisions.
+const FIVES = [64, 32, 16, 8, 4, 2, 1].map((k) => FIVE ** BigInt(k));
+// From this size on (a hexadecimal digit is 4 bits) the twos and fives are taken out first; below it the plain steps are quicker.
+const WIDE = BigInt(1) << BigInt(64);
+
+// The greatest common divisor of x (0 or more) and y (1 or more). Values are decimals, so the denominators of what is worked out from
+// them are mostly twos and fives, and wide: those are taken out directly, which leaves the many division steps of Euclid's way only
+// for the little that remains.
+function sharedDivisor(x: bigint, y: bigint): bigint {
+  if (y < WIDE || x === ZERO) return euclid(x, y);
+  // The lowest set bit of both together is the highest power of two in both.
+  const both = x | y;
+  let shared = both & -both;
+  y /= y & -y;
+  for (const five of FIVES)
+    while (y % five === ZERO) {
+      // Out of y in any case; what x holds of it too is shared.
+      y /= five;
+      const both = euclid(x, five);
+      x /= both;
+      shared *= both;
+    }
+  return y === ONE ? shared : shared * euclid(x, y);
+}
+
+function euclid(x: bigint, y: bigint): bigint {
   while (y) [x, y] = [y, x % y];
-  // x is at least 1: the denominator is.
-  return { num: a.num / x, den: a.den / x };
+  // At least 1: y was.
+  return x;
 }
 
 /** a + b on fractions. */

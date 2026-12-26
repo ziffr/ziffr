@@ -166,12 +166,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [shown, viewer, workspaceId, actor] = await Promise.all([getProfiles(), viewerId(), currentWorkspaceId(), currentActor()]);
   const { role } = actor;
   const packs = packsInSidebar(role, { demo, packDrafts: mayHavePackDrafts(actor) });
-  // The Organisation Requests inbox shows in Settings only for Owners and Admins, and only where the Organisation screens exist (spec 0114); the page and the core check again.
-  const organisationRequests = await showsOrganisationRequests(role, actor.workspaceId, demo);
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand] = await Promise.all([
+  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand, organisationRequests, organisationNames, practiceMaking, showcase] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -201,6 +199,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demo ? false : planInMenu(actor).catch(() => role === "owner" || role === "admin"),
     // The Workspace's own look in the frame (spec 0098 decision 18): its default Theme's accent and fonts, and its logo.
     frameBrand(actor),
+    // The Organisation Requests inbox shows in Settings only for Owners and Admins, and only where the Organisation screens exist (spec 0114); the page and the core check again.
+    showsOrganisationRequests(role, actor.workspaceId, demo),
+    // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
+    demo ? null : organisationNamesOfWorkspaces(workspaces).catch(() => null),
+    // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
+    practiceBeingMade(person, demo, visit),
+    // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
+    showcaseShell(visit),
   ]);
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
@@ -226,14 +232,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The Setup Reminder (GLOSSARY: Setup Reminder): never in a visit where the Feedback Prompt is due, nor where the steps are the page.
   const reminder = await reminderUnlessBusy(actor, [demo, practice, trial, feedback, atFirstSteps, asks.get("x-ziffr-use-pack")]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
-  // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
-  const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
-  // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
-  const practiceMaking = await practiceBeingMade(person, demo, visit);
   const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.stage ? { stage: w.stage } : {}), ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
-  // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
-  const showcase = await showcaseShell(visit);
   const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;

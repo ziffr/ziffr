@@ -71,6 +71,11 @@ services:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"
       GOTRUE_DB_DRIVER: postgres
+      # Keeps connections to the database open. Without these Auth opened a new one for nearly every query, and every page asks
+      # Auth who is signed in: most of that answer was signing in to the database.
+      GOTRUE_DB_MAX_POOL_SIZE: "10"
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: "4"
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: "300s"
       # Sign-in links make the account (ADR 0003); an address counts only once a link proved it. Whether accounts are
       # made at all (GOTRUE_DISABLE_SIGNUP) comes from docker/init.mjs: not in a demo-only Ziffr.
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
@@ -131,7 +136,9 @@ services:
     networks:
       default: {}
       authhook: { aliases: [host.docker.internal] }
-      pdf: {}
+      # A name of its own for the PDF service: Chromium opens no plain http address whose host is `app`, because .app is
+      # on its built-in list of https-only domains (the page is then refused before the app is asked).
+      pdf: { aliases: [ziffr-app] }
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
@@ -140,6 +147,23 @@ services:
       interval: 10s
       timeout: 3s
       start_period: 20s
+
+  # More processes that draw the pages people look at most (docker/README.md, "Many people at the same time"): off unless
+  # ZIFFR_PAGE_PROCESSES says how many. The proxy shares only the reading of those pages between them and `app` (see @drawn).
+  # Everything else stays with `app` alone, because it keeps some things in its own memory: the pace limits, the guard against
+  # a form sent twice, the jobs and the files being made. (How many Heads-ups are looked for at once counts per process.)
+  pages:
+    <<: *ziffr
+    environment:
+      ZIFFR_SETTINGS_FILE: /keys/app.env
+      ZIFFR_PAGES_ONLY: "1"
+      # Drawing a page makes many short-lived objects: with more room for them Node collects less often (some 5 % less work
+      # per page, for up to about 100 MB of memory).
+      NODE_OPTIONS: --max-semi-space-size=32
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      init: { condition: service_completed_successfully, restart: true }
+    deploy: { replicas: "${ZIFFR_PAGE_PROCESSES:-0}" }
 
   # Makes a deck's PDF (docker/pdf-render.mjs, ADR 0022). Off unless the settings file says COMPOSE_PROFILES=pdf. It has no
   # database access and knows one secret, the one it shares with the app; its network has no way out and holds only the
@@ -152,7 +176,7 @@ services:
     command: [node, /pdf/pdf-render.mjs]
     environment:
       ZIFFR_PDF_SECRET_FILE: /pdf/secret
-      ZIFFR_APP_URL: http://app:3000
+      ZIFFR_APP_URL: http://ziffr-app:3000
       HOME: /tmp
     volumes: ["pdf:/pdf:ro"]
     networks: [pdf]
@@ -258,6 +282,25 @@ configs:
       	# Opened by the PDF service on its own network, never from outside (ADR 0022).
       	handle /print-pass/* {
       		respond 404
+      	}
+      	# Home, the Metric list, a Metric, the dashboards and a dashboard, read and nothing else: any process that draws
+      	# pages may answer. A list of what may, on purpose: a page not named here goes to `app`, which can do everything.
+      	# So for what follows the question mark: nothing, or these names with plain values, read as it was sent. A Metric's
+      	# Where used is not among them, because its pace is in the memory of `app`.
+      	@drawn {
+      		method GET
+      		path_regexp ^/($$|metrics$$|metrics/[^/]+$$|dashboards$$|dashboards/[^/]+$$)
+      		not path /metrics/new
+      		vars_regexp {http.request.uri.query} ^(((_rsc|all|page|sort|order|show|hidden|kind|origin|updated|view|period|range|full|bp|vs)=[A-Za-z0-9_.-]*|tab=(overview|targets|history|settings))(&((_rsc|all|page|sort|order|show|hidden|kind|origin|updated|view|period|range|full|bp|vs)=[A-Za-z0-9_.-]*|tab=(overview|targets|history|settings)))*)?$$
+      	}
+      	handle @drawn {
+      		# Two fixed names: finding them by a lookup of its own made the proxy miss them under load.
+      		reverse_proxy app:3000${ZIFFR_PAGE_PROCESSES:+ pages:3000} {
+      			lb_policy least_conn
+      			# One that is starting or gone is passed over; `app` alone is never set aside.
+      			${ZIFFR_PAGE_PROCESSES:+fail_duration 5s}
+      			${ZIFFR_PAGE_PROCESSES:+lb_try_duration 5s}
+      		}
       	}
       	handle {
       		reverse_proxy app:3000

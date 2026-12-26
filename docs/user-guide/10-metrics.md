@@ -20,6 +20,8 @@ Not everyone sees the same Metrics. You see a Metric when you own it, when it is
 
 You see the matching Metrics, one row each. Each filter that is on shows as a chip under the search. Press its cross to take it off, or **Clear all** to take every filter and the search off.
 
+The list shows 50 Metrics at a time. **Next** and **Previous** below it turn the page; search, filters and the order cover all of them.
+
 Example: Northwind's Sara types "revenue" and presses Enter. She sees **Revenue** and Revenue growth, with their latest values.
 
 ### Take a quick look without leaving the list
@@ -34,7 +36,7 @@ The panel also shows the newest [Value Note](#value-notes), **How it is defined*
 
 ### Download values
 
-1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric the list shows.
+1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric on this page of the list. Turning the page takes the ticks off, so finish one page first.
 2. In the bar above the list, press **Download values**. It takes the place of the **Create metric** buttons and stays at the top while you scroll; on a phone, and for a Guest, it is at the foot of the screen. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
 
 You get one CSV file with every value of those Metrics, one row per value, oldest first for each Metric.

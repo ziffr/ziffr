@@ -41,7 +41,7 @@ import { metricIdsWithTags, ordinaryTagSight } from "@ziffr/core/tag-sight";
 import { MetricSortSelect } from "@/components/metric-sort-select";
 import { DEFAULT_SORT, reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
 import { FilterMenu, FiltersSheet, Hint } from "@/components/metric-list-controls";
-import { kindFromParam, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, RECENCY_LABEL, recencyFromParam, recencyMatches, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters, type Recency } from "@/lib/tag-filter";
+import { kindFromParam, listPage, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, RECENCY_LABEL, recencyFromParam, recencyMatches, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters, type Recency } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
@@ -84,7 +84,7 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; updated?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; updated?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string; page?: string | string[] }> }) {
   const sp = await searchParams;
   const showHidden = sp.hidden === "1";
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
@@ -183,8 +183,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // A person who is not told the owners (a Guest) gets no empty Owner column.
   const showOwner = metrics.some((m) => people[m.owner_id]);
   const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind) || Boolean(updated) || Boolean(q);
-  // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
-  const listed = metrics.map((m) => m.slug).join(" ");
+  // Counts, filters and the order are over the whole list; only one page of rows is drawn. A filter or another order starts at the first page.
+  const paged = listPage(metrics, sp.page);
+  const pageHref = (page: number) => tagFilterHref(picked, showArchived, { origin, kind, updated, sort, reverse, q, page });
+  // Which rows are shown, so the ticks are counted again when a filter or another page changes them (spec 0056).
+  const listed = paged.rows.map((m) => m.slug).join(" ");
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
   // Said once, and only when some listed Metric has a target for the colours to speak of.
   const hasTargets = metrics.some((m) => { const t = targetInEffect(m, { latest: (series[m.slug] ?? []).at(-1)?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle); return t.min !== null || t.max !== null; });
@@ -350,7 +353,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
               </TableRow>
             </TableHeader>
             <TableBody className="max-sm:block">
-              {metrics.map((m) => {
+              {paged.rows.map((m) => {
                 const pts = series[m.slug] ?? [];
                 const last = pts[pts.length - 1];
                 const prev = pts[pts.length - 2];
@@ -409,6 +412,13 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             </TableBody>
           </Table>
         </div>
+        {paged.pages > 1 && (
+          <nav aria-label="Pages of the list" className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+            {paged.page > 1 ? <Link href={pageHref(paged.page - 1)} className="inline-flex min-h-11 min-w-11 items-center">Previous</Link> : <span className="min-w-11" />}
+            <span className="text-muted-foreground"><span className="fig">{paged.from}–{paged.to}</span> of <span className="fig">{metrics.length}</span></span>
+            {paged.page < paged.pages ? <Link href={pageHref(paged.page + 1)} className="inline-flex min-h-11 min-w-11 items-center justify-end">Next</Link> : <span className="min-w-11" />}
+          </nav>
+        )}
         {!topBar && bar}
         </>
       )}

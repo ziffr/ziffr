@@ -163,6 +163,11 @@ async function withCheckIn(actor: Parameters<typeof ratingCheckIn>[0], record: R
   return { ...record, checkIn, also: record.also?.map((o) => ({ ...o, checkIn })) };
 }
 
+/** Whom the Question form may offer; read only for the Overview, the one tab that has the form. */
+async function askableOn(tab: string, actor: Parameters<typeof whoCanBeAsked>[0], metricId: number, people: { id: string; contact?: boolean }[]): Promise<string[]> {
+  return tab === "overview" ? whoCanBeAsked(actor, metricId, people.filter((p) => !p.contact).map((p) => p.id)) : [];
+}
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -203,9 +208,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
 
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
-  const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => !p.contact).map((p) => p.id)));
+  // It starts here and is awaited with the reads below.
+  const askableP = askableOn(tab, actor, metric.id, people);
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
-  const teams = await teamsOffered(actor.workspaceId);
   const seriesValuesP = getSeriesValues([metric.id]);
   const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
   const createdNoteP = canEditP.then((ok) => createdNoteFor(sp.created, ok, actor, metric.id));
@@ -217,7 +222,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given, teams, askableList] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
@@ -239,40 +244,48 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     settingsReads(actor, metric.id, tab === "settings"),
     // Read only after the refusal above: forecasts are never asked for on behalf of someone who does not see the Metric.
     getForecasts(slug),
+    teamsOffered(actor.workspaceId),
+    askableP,
   ]));
-  // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
-  const recordOffer = await withCheckIn(actor, record, metric, last, yearStart);
+  const askableIds = new Set(askableList);
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
-  const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));
+  const { targets, projections } = await seriesValuesP;
+  // Which rows were pasted shows in History (spec 0026), which reads its own rows (HistoryTab); only Description asks here whether any exist.
+  const rowsShown = tab === "settings";
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
   // Its rows are read in the Overview's own Suspense (BreakdownAside), after the headline.
-  const { targets, projections } = await seriesValuesP;
-  const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
+  const isOwner = metric.owner_id === viewer;
+  // The second round: what needs an answer of the first, again all started together.
+  const [recordOffer, fillIn, kind, forecastRows, lastRows, checkIns, promote, { offersOn, offerList, offerTargets, anonymousSwitch }, range, calculationStopWordsShown] = await Promise.all([
+    // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
+    withCheckIn(actor, record, metric, last, yearStart),
+    metric.formula || tab !== "settings" ? null : once(() => fillInOffer(actor, metric.id, wfPeriod)),
+    aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets }),
+    rowsShown ? getForecastRows(metric.id) : [],
+    rowsShown ? getLastValues(metric.id, 12) : [],
+    // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
+    // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
+    ratingCheckIns(metric.id, rating, tab),
+    promoteHref("metric", metric.id),
+    // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
+    offersOfMetricPage(actor, metric.id, tab === "settings" && !demo),
+    rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner),
+    // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
+    metric.uses_offered_inputs && actor.role !== "guest" ? calculationStopWords(actor.workspaceId, metric.id) : null,
+  ]);
   const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
-  // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026),
-  // which reads its own rows (HistoryTab); only Description asks here whether any exist.
-  const rowsShown = tab === "settings";
-  const obs = rowsShown ? [...(await getForecastRows(metric.id)), ...(await getLastValues(metric.id, 12)).reverse()] : [];
-  // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
-  // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
-  const checkIns = await ratingCheckIns(metric.id, rating, tab);
+  // Tables on this page read like the chart: oldest on top, newest at the bottom.
+  const obs = [...forecastRows, ...[...lastRows].reverse()];
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
   // the senders of its values, so both say where a value came from.
   const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
-  const isOwner = metric.owner_id === viewer;
-  const promote = await promoteHref("metric", metric.id);
-  // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
-  const { offersOn, offerList, offerTargets, anonymousSwitch } = await offersOfMetricPage(actor, metric.id, tab === "settings" && !demo);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
   const pinned = await pinnedP;
-  const range = await rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner);
-  // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
-  const calculationStopWordsShown = metric.uses_offered_inputs && actor.role !== "guest" ? await calculationStopWords(actor.workspaceId, metric.id) : null;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.

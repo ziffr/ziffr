@@ -28,9 +28,10 @@ export async function registerHierarchyLeadAtStart(): Promise<void> {
   registerHierarchyWhereUsed();
 }
 
-/** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */
+/** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. Not in a
+ * process that only draws pages (docker/compose.yml, `pages`): its code would replace the one in the log people are sent to. */
 export async function announceSetupCode(): Promise<void> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.ZIFFR_PAGES_ONLY) return;
   try {
     await prepareSetupCode({ fresh: true });
   } catch {

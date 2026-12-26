@@ -57,6 +57,16 @@ export async function getMetrics(ws: string): Promise<Metric[]> {
 const allMetricsOnce = memoised("metrics", async (ws: string): Promise<Metric[]> =>
   loadedMetrics(ws, await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).order("id").range(from, to), UNREAD))));
 
+// The same for the Metrics without Hierarchy cells, which most lists, chips and counts of a page start from: the rows as
+// stored, and the finished Metrics where a caller asks for nothing beyond them. What a person may see is not in here.
+const ordinaryRowsOnce = memoised("ordinary-metric-rows", (ws: string) =>
+  allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
+const ordinaryMetricsOnce = memoised("ordinary-metrics", async (ws: string) => loadedMetrics(ws, await ordinaryRowsOnce(ws)));
+// What a formula or a Total names beyond those (a cell, or a slug no Metric has any more) is asked for by every caller of a
+// page alike: the same question is asked once. `wanted` is the sorted list as JSON, so it can be part of the key.
+const namedRowsOnce = memoised("metric-rows-named", async (ws: string, column: string, wanted: string) =>
+  (await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, JSON.parse(wanted)), UNREAD)).data as MetricRow[] | null);
+
 /** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
  * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
 export type CellAsk = { ids?: readonly number[]; slugs?: readonly string[]; submits?: string; owns?: string };
@@ -76,11 +86,13 @@ const UNREAD = "The Metrics could not be read.";
 export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise<Metric[]> {
   const rows = new Map<number, MetricRow>();
   const keep = (found: MetricRow[] | null) => { for (const m of found ?? []) rows.set(m.id, m); };
-  keep(await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
+  keep(await ordinaryRowsOnce(ws));
+  const ordinary = rows.size;
   const add = async (column: "id" | "slug", wanted: readonly (number | string)[]) => {
     const have = new Set([...rows.values()].map((m) => m[column]));
     const missing = [...new Set(wanted)].filter((v) => !have.has(v));
-    for (let i = 0; i < missing.length; i += CHUNK) keep((await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, missing.slice(i, i + CHUNK)), UNREAD)).data as MetricRow[] | null);
+    missing.sort();
+    for (let i = 0; i < missing.length; i += CHUNK) keep(await namedRowsOnce(ws, column, JSON.stringify(missing.slice(i, i + CHUNK))));
   };
   // The person's own links on cells, and those of others that name them as Stand-in: two reads, so no filter is built from a string.
   const linked = async (column: "submitter_id" | "stand_in_id") => ask.submits === undefined ? [] : allRows<{ metric_id: number }>((from, to) =>
@@ -101,6 +113,8 @@ export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise
     }
     await add("slug", loaded.flatMap((m) => (m.formula ? formulaInputs(m.formula) : [])).filter((s) => PLAIN_SLUG.test(s)));
   }
+  // Nothing came on top: the finished Metrics are the same for every such caller, each given rows of its own.
+  if (rows.size === ordinary) return (await ordinaryMetricsOnce(ws)).map((m) => ({ ...m }));
   return loadedMetrics(ws, [...rows.values()].sort((a, b) => a.id - b.id));
 }
 
@@ -145,8 +159,13 @@ async function valuesRead(ws: string, { data, error }: { data: unknown; error: {
     console.error("Values could not be read:", error.message);
     throw new Error("Values could not be read. Try again in a moment.");
   }
-  return openObservations(ws, (data ?? []) as Record<string, unknown>[]);
+  // Each value comes as a list in this order: no name on every value to send and read.
+  const rows = ((data ?? []) as unknown[][]).map((v) => Object.fromEntries(OBSERVATION_COLUMNS.map((c, i) => [c, v[i]])));
+  return openObservations(ws, rows);
 }
+
+// The order latest_observation_rows and recent_observation_rows answer in (migration observation_rows).
+const OBSERVATION_COLUMNS = ["id", "metric_id", "period_start", "value", "value_sealed", "submitter_id", "source", "original_value", "original_value_sealed", "access_key_id", "created_at"] as const;
 
 /** The latest value of each period (what a chart plots), optionally of some Metrics and periods only (period starts,
  * both included), ordered by Metric, then period. One answer from the database, so no row limit cuts it.
@@ -154,13 +173,13 @@ async function valuesRead(ws: string, { data, error }: { data: unknown; error: {
  * Derived Metric, Total, Method, Snapshot, export, API or MCP answer can carry a value nobody has vouched for. `withHeld`
  * is for the few readers that must see it (listed in held-readers.test.ts), each saying why at its call. */
 export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("latest_observations", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
+  return valuesRead(ws, await db().rpc("latest_observation_rows", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
 }
 
 /** The latest value of each of a Metric's last `points` periods, for lists with a trend line. A period waiting for
  * approval or rejected has no number here (see getLatestObservations); `withHeld` is for readers that show no number. */
 export async function getRecentObservations(ws: string, points: number, metricIds?: number[], opts: { withHeld?: boolean } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("recent_observations", { p_workspace: ws, p_points: Math.max(0, Math.trunc(points)), p_metric_ids: metricIds ?? null, p_with_held: opts.withHeld === true }));
+  return valuesRead(ws, await db().rpc("recent_observation_rows", { p_workspace: ws, p_points: Math.max(0, Math.trunc(points)), p_metric_ids: metricIds ?? null, p_with_held: opts.withHeld === true }));
 }
 
 /** One value of a workspace by id, or null. */
@@ -303,15 +322,26 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
 }
 
 /** A workspace's Actions, newest first; who may read them is decided in access.ts. */
-/** One Metric's stored row (sealed columns still sealed), Workspace checked. One query text for every reader, so a page render
- * reads it once. The row is not for a browser: a caller takes only what it may show. */
-export const metricRow = (ws: string, metricId: number) => db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+/** One Metric's stored row (sealed columns still sealed), Workspace checked. A page render reads it once (memoised: never kept
+ * across requests, nor in a server action). The row is not for a browser: a caller takes only what it may show. */
+export async function metricRow(ws: string, metricId: number) {
+  const { data } = await metricRowOnce(ws, String(metricId));
+  return { data: data ? { ...data } : null };
+}
+
+const metricRowOnce = memoised("metric-row", async (ws: string, metricId: string) =>
+  db().from("metrics").select("*").eq("id", Number(metricId)).eq("workspace_id", ws).maybeSingle());
 
 /** Every Action of a Workspace (see below); the newest closed ones only. */
 export async function getActions(ws: string, filter?: { metricId?: number }): Promise<Action[]> {
+  // The frame and the page both list them: read once per render, rows of its own for each caller.
+  return (await actionsOnce(ws, filter?.metricId ? String(filter.metricId) : "")).map((a) => ({ ...a }));
+}
+
+const actionsOnce = memoised("actions", async (ws: string, metricId: string): Promise<Action[]> => {
   const base = () => {
     const q = db().from("actions").select("*").eq("workspace_id", ws);
-    return filter?.metricId ? q.eq("metric_id", filter.metricId) : q;
+    return metricId ? q.eq("metric_id", Number(metricId)) : q;
   };
   // Open and answered ones are what people work on: all of them, page by page, so the row limit drops none. Closed
   // ones are history: the newest CLOSED_ACTIONS_SHOWN, so a long-lived workspace does not read years of them.
@@ -320,7 +350,7 @@ export async function getActions(ws: string, filter?: { metricId?: number }): Pr
     base().eq("status", "closed").order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(CLOSED_ACTIONS_SHOWN),
   ]);
   return (await openRows("actions", ws, [...live, ...((closed ?? []) as Action[])])).map(withoutRound).sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
-}
+});
 
 /** How many closed Actions a list reads at most: the newest ones. */
 export const CLOSED_ACTIONS_SHOWN = 500;
@@ -375,8 +405,16 @@ export const STRICT_WORDS = "What a person sees could not be read.";
 
 /** Every membership of a Workspace. One query text for every reader, so a page render reads it once (spec: speed); each
  * caller still picks out only what its own person may know, and nothing is kept between requests. */
-export function memberRows(ws: string, strict = false) {
-  return allRows<{ user_id: string; role: string; workspace_id: string }>((from, to) => {
+export async function memberRows(ws: string, strict = false): Promise<MemberRow[]> {
+  // Each caller gets rows of its own. A strict read, which decides a write, is never kept.
+  return strict ? readMemberRows(ws, true) : (await memberRowsOnce(ws)).map((m) => ({ ...m }));
+}
+
+type MemberRow = { user_id: string; role: string; workspace_id: string };
+const memberRowsOnce = memoised("member-rows", (ws: string) => readMemberRows(ws, false));
+
+function readMemberRows(ws: string, strict: boolean): Promise<MemberRow[]> {
+  return allRows<MemberRow>((from, to) => {
     const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });
