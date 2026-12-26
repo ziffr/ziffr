@@ -305,12 +305,18 @@ A row can be a **part** of another row of the same Breakdown, such as a city of 
 
 The number joins your [Key numbers](02-getting-started.md#home) on Home. **Unpin from Home** takes it off.
 
+A pinned card on Home has its own **⋯** menu:
+
+- **Show as** changes how that card draws the number. **Automatic**, the usual choice, lets Home pick. The other choices are the views that fit the Metric: a number, a line, bars, a gauge (where the Metric has a target) and **Is it unusual?** (once there is enough history). If your choice stops fitting, for example because the target was removed, the card draws as Automatic. The choice is yours alone, is the same on your phone and computer, and goes when you unpin. A Goal has only its Goal tile, so there is nothing to choose.
+- **Open Metric** opens its page, as a click on the card does.
+- **Unpin** takes the card off your Home. On the card two Goals share, the menu names each one.
+
 Example: pin **Revenue** and it shows on your Home with its trend.
 
 - Home shows up to six cards. You can pin up to seven Metrics per Workspace when two of them are Ratings (the first Rating checked in weekly and the next share a card). With six cards, Ziffr asks you to unpin one first.
 - Pins are yours only and give nobody sight of anything. A Metric you may no longer see leaves your Home.
 - A Rating can be pinned where your plan includes Goals; one pinned earlier stays.
-- No pin button on Archived Metrics, for Guests or in the demo (the demo shows fixed pins).
+- No pin button on Archived Metrics, for Guests or in the demo (the demo shows fixed pins, without the card menu).
 
 ## New metric
 

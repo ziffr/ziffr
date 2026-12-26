@@ -30,11 +30,31 @@ function person(actor: Actor): void {
   if (actor.key || (actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
 }
 
+/** The Views a person may choose for a pinned card: those that read well on it (the database holds the same list). */
+export const PIN_VIEWS = ["number", "line", "bars", "gauge", "control"] as const;
+/** One of them. */
+export type PinView = (typeof PIN_VIEWS)[number];
+
+/** The person's stored pins with the View each one chose (null is Automatic), in order, whether or not they still see them. */
+export async function storedPins(actor: Actor): Promise<{ id: number; view: PinView | null }[]> {
+  person(actor);
+  const { data, error } = await db().from("pinned_metrics").select("metric_id, view").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position").order("metric_id");
+  // A failed read is not "nothing pinned": `pinMetric` deletes what it takes to be out of sight.
+  if (error) throw new Error("The pinned numbers could not be read.");
+  return (data ?? []).map((r) => ({ id: r.metric_id as number, view: r.view as PinView | null }));
+}
+
 /** The person's stored pins, in order. Ids only, whether or not they still see them: the caller filters by sight. */
 export async function storedMetricPins(actor: Actor): Promise<number[]> {
+  return (await storedPins(actor)).map((p) => p.id);
+}
+
+/** Writes the View on the person's own pin; false when there is none. The caller (`setPinView`) has checked sight and fit. */
+export async function storePinView(actor: Actor, metricId: number, view: PinView | null): Promise<boolean> {
   person(actor);
-  const { data } = await db().from("pinned_metrics").select("metric_id").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position").order("metric_id");
-  return (data ?? []).map((r) => r.metric_id as number);
+  const { data, error } = await db().from("pinned_metrics").update({ view }).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("metric_id", metricId).select("metric_id");
+  if (error) throw new Error("The view could not be saved.");
+  return !!data?.length;
 }
 
 /** The Metrics the person may see now and Home can draw: the ones in use, by id, with whether each is a Rating. */

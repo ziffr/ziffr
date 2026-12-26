@@ -1,6 +1,7 @@
 "use client";
 // GLOSSARY: Widget, View Link, Preview. A widget's card and its numbers only: no menus and nothing that calls the
 // server. Kept apart from WidgetFrame's menus so a View Link or a Preview loads none of their code.
+import type { ReactNode } from "react";
 import { WidgetBody, widgetMetrics } from "@/views/widget-body";
 import { noteCardClass } from "@/views/note-view";
 import { templateOf } from "@/views/templates";
@@ -49,7 +50,7 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
 export const NOTE_HEADING = "block whitespace-normal [overflow-wrap:anywhere] line-clamp-3 max-sm:line-clamp-3";
 
 /** A widget's card without menus, as View Links and Previews show it. */
-export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, maximise = false, titleInDialog = false }: { /** The big view already says the title above the card: the card leaves its own title line out (a note keeps its heading, it is its content). */ titleInDialog?: boolean; /** A Maximise button on the card (View Links): off in Previews and deck slides. The big view draws this same card, so it shows what the card shows. */ maximise?: boolean; widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
+export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, maximise = false, titleInDialog = false, action }: { /** One button at the end of the title line, where the caller has one of its own (Home's card menu). */ action?: ReactNode; /** The big view already says the title above the card: the card leaves its own title line out (a note keeps its heading, it is its content). */ titleInDialog?: boolean; /** A Maximise button on the card (View Links): off in Previews and deck slides. The big view draws this same card, so it shows what the card shows. */ maximise?: boolean; widget: FrameWidget; data: CanvasData; className?: string; /** Keep the Takeaway words under the chart: the Playground has no menu to open them from. */ wordsUnder?: boolean }) {
   const ms = widgetMetrics(widget, data);
   const m = ms[0];
   const kind = templateOf(widget).kind;
@@ -62,7 +63,7 @@ export function ReadOnlyFrame({ widget, data, className, wordsUnder = false, max
       title={title}
       titleClass={cn(note && NOTE_HEADING)}
       showHeader={titleInDialog && !note ? false : !!title || !note}
-      action={maximise && <FullScreenButton label="Maximise" name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenButton>}
+      action={action ?? (maximise && <FullScreenButton label="Maximise" name={title || templateOf(widget).label} className="-mr-1.5 max-md:-my-2.5"><ReadOnlyFrame widget={widget} data={data} titleInDialog /></FullScreenButton>)}
       bodyClass={cn(note && !title && "pt-3")}
     >
       {/* A View Link, a Preview and a Snapshot show the chart and its footer line; the Takeaway words are for the signed-in card's ⋯ menu. */}

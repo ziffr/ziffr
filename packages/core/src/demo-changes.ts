@@ -589,6 +589,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pin-actions:reorderPinned",
     "pin-actions:unpinDashboard",
     "metric-pin-actions:pinMetric",
+    "metric-pin-actions:setPinView",
     "metric-pin-actions:unpinMetric",
     "canvas-actions:canvasAdd",
     "canvas-actions:canvasExplain",
