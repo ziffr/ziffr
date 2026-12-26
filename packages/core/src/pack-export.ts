@@ -3,6 +3,11 @@
 // Security: a Pack is shown to whoever gets the file, so it holds only Metric Descriptions of Metrics the person sees
 // (never a value, an owner, a Submitter or a Token), templates, View Designs and Themes of the Workspace, and every
 // text is held to the Pack's plain-text rules: what does not fit is left out, and said so, never sent as it is.
+import { totalParts, type PackRepeat, type PackTotal } from "@ziffr/pack";
+import { PACK_HIERARCHY_LIMITS, type PackHierarchy } from "@ziffr/pack/pack-hierarchies";
+import { PACK_POSITION_LIMITS } from "@ziffr/pack";
+import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
+import { readPlaces } from "./pack-places";
 import { choiceOf } from "./metric-choices";
 import { db } from "./db";
 import { can, Forbidden, type Actor } from "./actor";
@@ -11,7 +16,8 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { readParts } from "./total-parts";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_7, TOTAL_LISTS_SINCE, PACK_FORMAT_6, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
 import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
 import { guideFromText, type PackGuideText } from "./pack-guide-text";
 import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
@@ -42,9 +48,12 @@ import type { FormatCheck } from "./json-check";
 /** Something the person may put into a Pack, as the Export dialog lists it. */
 export type ExportOption = { id: number; name: string; detail: string; /** True for a Theme whose logo may be the Pack's (spec 0039); the picture itself is fetched with `themeLogoForExport` only when picked. */ hasLogo?: boolean };
 /** What the Export dialog offers, by kind. */
-export type ExportOptions = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[] };
+export type ExportOptions = Record<ExportKind, ExportOption[]> & { /** Hierarchies, listed only where the person may use them; their ids are text. */ hierarchies: { id: string; name: string; detail: string }[] };
+/** A kind of thing picked by its number. */
+export type ExportKind = keyof ExportKinds;
+type ExportKinds = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[] };
 /** What the person picked, by kind, as ids. */
-export type ExportChoice = Partial<Record<keyof ExportOptions, number[]>>;
+export type ExportChoice = Partial<Record<ExportKind, number[]>> & { /** Hierarchies, by id. */ hierarchies?: string[] };
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
  * uploaded as a data address. Either is checked again by the server before it goes into the file. */
 export type ExportLogo = { themeId: number } | { data: string };
@@ -86,6 +95,54 @@ function assertMayExport(actor: Actor) {
   if ((actor as { key?: unknown }).key || !can(actor, "create")) throw new Forbidden();
 }
 
+// Said for a Total and never more: which Metrics are missing may be ones the person does not see.
+const NOT_WHOLE = "It adds up Metrics that are not all in the Starter Kit: add them too.";
+
+/** The target limits an entry carries: none for a Total whose targets are its parts' added up. */
+function ownTargets(m: Row, total: PackTotal | undefined): { targetMin?: number; targetMax?: number } {
+  if (total?.targets === "parts") return {};
+  return {
+    ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}),
+    ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
+  };
+}
+
+/** Where an entry's values come from: its formula, its Sources, or for a Total neither. */
+function filledBy(m: Row, formula: string | undefined, total: PackTotal | undefined): Pick<MetricFile, "formula" | "sources"> {
+  if (formula) return { formula };
+  return total ? {} : { sources: m.sources as MetricFile["sources"] };
+}
+
+/** Takes out each Total one of whose parts was dropped on the way (its name or a field did not fit), and returns the
+ * keys of the entries that stay. */
+function dropPartTotals(metrics: Pack["contents"]["metrics"] & object, held: readonly (readonly [number, string])[], picked: Set<string> | Map<string, unknown>, leftOut: { name: string; why: string }[]): Set<string> {
+  const present = () => new Set([...metrics.map((x) => x.key), ...[...held].map(([, key]) => key)]);
+  const kept = present();
+  for (let i = metrics.length - 1; i >= 0; i--) {
+    const t = metrics[i]!.total;
+    if (!t || !totalParts(t).some((k) => !kept.has(k))) continue;
+    leftOut.push({ name: metrics[i]!.metric.name, why: NOT_WHOLE });
+    picked.delete(metrics[i]!.key);
+    metrics.splice(i, 1);
+  }
+  return present();
+}
+
+/** A Total as a kit writes it, or why it is left out. It goes in as the list of the Metrics it counts now, and only
+ * whole, so a kit never holds a smaller sum; which ones are missing is never said: the person may not see them. */
+export function totalEntry(m: Row, src: "metric" | "catalog", lists: Record<number, { part: number; last: string | null }[]>, slugOf: Map<number, string>, keyOfInput: Map<string, string>, overRepeat: (m: Row, of: string) => string | { key: string }): PackTotal | string {
+  const stored = m.total as { of?: string; parts?: string[]; targets?: unknown };
+  const targets = stored.targets === "parts" ? "parts" : "own";
+  const own = src === "metric" ? (lists[Number(m.id)] ?? []).filter((p) => p.last === null).map((p) => slugOf.get(p.part)) : stored.parts;
+  if (!own) {
+    // A Total a kit brought that nobody has set up yet: it goes on naming the entry of its Repeat.
+    const part = stored.of === undefined ? NOT_WHOLE : overRepeat(m, stored.of);
+    return typeof part === "string" ? part : { of: part.key, targets };
+  }
+  // A part the person does not see has no slug: not whole, whatever the other entries are keyed by.
+  if (!own.length || own.some((i) => !i || !keyOfInput.has(i))) return NOT_WHOLE;
+  return { parts: own.map((i) => keyOfInput.get(i!)!), targets };
+}
 /** The Metrics this person sees, by id. */
 export async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
   const all = await getMetrics(actor.workspaceId);
@@ -117,6 +174,7 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
     designs: opt(des.data),
     // Only a flag per Theme goes with the page: the picture comes through `themeLogoForExport` when one is picked.
     looks: (lks.data ?? []).map((r) => ({ id: Number(r.num), name: String(r.name), detail: "" })),
+    hierarchies: (await exportHierarchyOptions(actor)).map((h) => ({ id: h.id, name: h.name, detail: `${h.items} Item${h.items === 1 ? "" : "s"}` })),
     themes: (thm.data ?? []).map((r) => { const has = cleanLogo((r.slides as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES) !== null; return { id: Number(r.id), name: String(r.name), detail: has ? "has a logo" : "", ...(has ? { hasLogo: true } : {}) }; }),
   };
 }
@@ -136,7 +194,7 @@ export async function themeLogoForExport(actor: Actor, themeId: number): Promise
  * `guide` is what they wrote under "Describe your Pack", `comesFrom` where each number comes from, by what was
  * picked (a number it does not name is typed by a person; without it the file says nothing of numbers), and `setUp`
  * what they wrote under "Set-up questions". */
-export type ExportOptionsChosen = { tags?: boolean; guide?: PackGuideText; comesFrom?: ComesFromChoice; setUp?: PackSetUpChoice };
+export type ExportOptionsChosen = { /** False leaves Totals over a Repeat out, where the rest of the kit cannot hold a Repeat. */ repeats?: boolean; tags?: boolean; guide?: PackGuideText; comesFrom?: ComesFromChoice; setUp?: PackSetUpChoice };
 
 // A manifest that passes, so that the checks which need the whole file are reached before the person's own is complete.
 const CHECKED_AS: ExportManifest = { id: "check/set-up", name: "Check", version: "1.0.0", summary: "Check", author: "Check", license: "CC-BY-4.0" };
@@ -161,7 +219,10 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
     const where = PACK_GUIDE_SECTIONS.find((s) => s.key === p.section)?.title;
     throw new Error(`The Starter Kit cannot be made: ${where ? `in “${where}”${p.line ? `, line ${p.line}` : ""}: ` : ""}${p.message}`);
   }
-  const { pack: made, leftOut, picked } = await gatherPack(actor, manifest, choice, chosen);
+  let gathered = await gatherPack(actor, manifest, choice, chosen);
+  // A template may read the entry of a Repeat where one Metric is needed: the Totals over it are left out then, and said.
+  if (gathered.pack.repeats && !checkPack(JSON.stringify(gathered.pack)).ok) gathered = await gatherPack(actor, manifest, choice, { ...chosen, repeats: false });
+  const { pack: made, leftOut, picked } = gathered;
   const said = made.contents.metrics?.some((x) => x.comesFrom) ?? false;
   const asked = withSetUp(made, picked, chosen?.setUp);
   // Each format holds all the one before it holds: the newest one needed wins.
@@ -176,6 +237,64 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
   return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
 }
 
+/** Totals over a Repeat that a kit brought (spec 0058): which entry is made once per line, from the places kept with
+ * that install. Both entries have to be picked. */
+function repeatTotals(entries: { src: "metric" | "catalog"; m: Row; key: string }[], installs: ReadonlyMap<number, { places?: unknown }>, allowed: boolean) {
+  const repeats: PackRepeat[] = [];
+  const byPlace = new Map<string, string>();
+  const perOf = new Map<string, string>();
+  const overRepeat = (total: Row, of: string): string | { key: string } => {
+    if (!allowed) return "Its Total adds up a Repeat, which this Starter Kit cannot hold together with its templates.";
+    const part = entries.find((x) => x.src === "catalog" && x.m.pack_key === of && x.m.pack_install_id === total.pack_install_id);
+    if (!part) return NOT_WHOLE;
+    const places = readPlaces(installs.get(Number(total.pack_install_id))?.places);
+    const per = places?.metrics.find((x) => x.key === of)?.per;
+    const found = places?.repeats.find((r) => r.key === per);
+    const name = found ? plain(found.name, PACK_POSITION_LIMITS.name) : null;
+    if (!found || !name) return "Its Total adds up a Repeat that this Workspace no longer knows.";
+    const place = `${Number(total.pack_install_id)}:${per}`;
+    let key = byPlace.get(place);
+    if (!key) {
+      key = found.key;
+      for (let n = 2; repeats.some((r) => r.key === key); n++) key = `${found.key.slice(0, 36)}-${n}`;
+      const question = found.question ? plain(found.question, 200) : null;
+      repeats.push({ key, name, ...(found.max ? { max: found.max } : {}), ...(question ? { question } : {}) });
+      byPlace.set(place, key);
+    }
+    perOf.set(part.key, key);
+    return { key: part.key };
+  };
+  return { repeats, perOf, overRepeat };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The picked Hierarchies as the kit holds them. One with a name the format does not take is left out whole, and said. */
+async function gatherHierarchies(actor: Actor, choice: ExportChoice, leftOut: ExportResult["leftOut"]): Promise<PackHierarchy[]> {
+  const ids = [...new Set((Array.isArray(choice?.hierarchies) ? choice.hierarchies : []).filter((id) => typeof id === "string" && UUID.test(id)))].slice(0, PACK_HIERARCHY_LIMITS.hierarchies);
+  if (!ids.length) return [];
+  const kit = hierarchyKit();
+  if (!kit) {
+    leftOut.push({ name: "Hierarchies", why: NO_HIERARCHIES });
+    return [];
+  }
+  const read = await kit.read(actor, ids);
+  leftOut.push(...read.leftOut);
+  const fits = (s: string, max: number) => plain(s, max) === s;
+  return read.hierarchies.filter((h) => {
+    const names = [h.name, ...h.items.map((i) => i.name), ...h.numbers.flatMap((n) => [n.name, ...(n.scale ?? []).map((x) => x.label)])];
+    const ok = h.items.length > 0 && names.every((n) => fits(n, PACK_HIERARCHY_LIMITS.name)) && h.numbers.every((n) => !n.unit || fits(n.unit, PACK_HIERARCHY_LIMITS.unit));
+    if (!ok) leftOut.push({ name: h.name, why: "It has no items, or one of its names holds something a Starter Kit may not, such as a web address." });
+    return ok;
+  });
+}
+
+/** The Hierarchies the Export dialog offers: none where they cannot be put in. */
+export async function exportHierarchyOptions(actor: Actor): Promise<{ id: string; name: string; items: number }[]> {
+  assertMayExport(actor);
+  return (await hierarchyKit()?.list(actor)) ?? [];
+}
+
 /** A template a Pack is gathered from, as a row of `team_templates` has it. */
 export type PackTemplateRow = { id: number; kind: "dashboard" | "deck" | "workflow" | "widget"; name: string; description: string; slots: Slot[]; body: unknown; pack_key: string | null; /** For a widget, what it was taken from, as `taken_from` names it. */ source?: "widget" | "saved-widget" };
 /** The `body` of a widget's row: what its Widget Template draws, and its size. */
@@ -188,13 +307,26 @@ export type PackWidgetBody = { view: string; metricSlots: number[]; settings: Wi
  * give a thing, by what was picked. */
 export type PackGatherFrom = { templates?: PackTemplateRow[]; held?: ReadonlyMap<string, string>; taken?: Iterable<string>; designs?: ReadonlyMap<string, string>; preferred?: ReadonlyMap<string, string> };
 
+/** The picked Themes as the kit holds them; a logo of its own stays out unless it is the kit's one logo. */
+function themeFilesOf(themes: { r: Row; key: string }[], logo: string | null, leftOut: ExportResult["leftOut"], sources: Map<string, string>): Pack["contents"]["themes"] {
+  const themeFiles: Pack["contents"]["themes"] = [];
+  for (const { r, key } of themes) {
+    const own = (r.slides as { logo?: unknown } | null)?.logo;
+    const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
+    if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Starter Kit's one logo." });
+    const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
+    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
+  }
+  return themeFiles;
+}
+
 /** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
  * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
  * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
 export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}, from: PackGatherFrom = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string>; sources: Map<string, string> }> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
-  const ids = (k: keyof ExportOptions) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
+  const ids = (k: ExportKind) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
   const leftOut: ExportResult["leftOut"] = [];
   const used = new Set<string>(from.taken);
   const sources = new Map<string, string>();
@@ -214,7 +346,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     return (data ?? []) as unknown as Row[];
   };
   const seen = await seenMetrics(actor);
-  const installs = new Map(((await db().from("pack_installs").select("id, manifest").eq("workspace_id", ws)).data ?? []).map((r) => [Number(r.id), String((r.manifest as { name?: string }).name ?? "")]));
+  const installs = new Map(((await db().from("pack_installs").select("id, manifest").eq("workspace_id", ws)).data ?? []).map((r) => [Number(r.id), (r.manifest ?? {}) as { name?: string; places?: unknown }]));
 
   // The Pack's one logo: a Theme's of this Workspace or an uploaded picture, held to the checks every logo meets.
   let logo: string | null = null;
@@ -247,19 +379,24 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   // The Tags a Metric carries, as this person sees them (only Metrics they see are in the file, so only Tags they see through
   // one of those): never a Tag of a Metric that was not picked, and nothing of a Tag only hidden Metrics carry.
   const seenTags = chosen?.tags === false || !metricRows.length ? new Map<number, string[]>() : (await tagSight(actor)).namesByMetric;
-  const keyOfInput = new Map(entries.map((e) => [e.slugOrKey, e.key]));
+  const keyOfInput = new Map(entries.filter((e) => e.slugOrKey).map((e) => [e.slugOrKey, e.key]));
   // Metrics the Pack has already are named by their keys, as long as the person still sees them.
   const heldMetrics = held("metric").filter(([id]) => usable.has(id));
   for (const [id, key] of heldMetrics) keyOfInput.set(usable.get(id)!.slug, key);
   const metrics: Pack["contents"]["metrics"] = [];
+  const lists = metricRows.some((m) => m.total) ? await readParts(ws) : {};
+  const slugOf = new Map([...seen.values()].map((m) => [m.id, m.slug]));
   const picked = new Map<string, string>();
+  const { repeats, perOf, overRepeat } = repeatTotals(entries, installs, chosen.repeats !== false);
   for (const e of entries) {
     const m = e.m;
     const name = plain(m.name, 120);
     if (!name) { leftOut.push({ name: String(m.name), why: "Its name holds something a Starter Kit may not, such as a web address." }); continue; }
-    if (m.total) { leftOut.push({ name, why: "A Total is not in a Starter Kit yet." }); continue; }
+    const kept = m.total ? totalEntry(m, e.src, lists, slugOf, keyOfInput, overRepeat) : null;
+    if (typeof kept === "string") { leftOut.push({ name, why: kept }); continue; }
+    const total: PackTotal | undefined = kept ?? undefined;
     let formula: string | undefined;
-    if (m.formula) {
+    if (m.formula && !total) {
       const inputs = [...String(m.formula).matchAll(/\{([a-z0-9-]+)\}/g)].map((x) => x[1]);
       const missing = inputs.filter((i) => !keyOfInput.has(i));
       if (missing.length) { leftOut.push({ name, why: "It is computed from Metrics that are not in the Starter Kit: add them too." }); continue; }
@@ -268,7 +405,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const description = plain(m.description, 1000);
     const note = packNote(m.calculation_note, name, leftOut);
     const unit = plain(m.unit, 20);
-    const category = e.src === "catalog" && m.category !== installs.get(Number(m.pack_install_id)) ? plain(m.category, 60) : null;
+    const category = e.src === "catalog" && m.category !== (installs.get(Number(m.pack_install_id))?.name ?? "") ? plain(m.category, 60) : null;
     const tags = chosen?.tags === false ? [] : packTags(e.src === "metric" ? seenTags.get(Number(m.id)) : m.tags, name, leftOut);
     const file: MetricFile = {
       // The newer format only for an entry that says how it is calculated, so an older Ziffr reads every other (spec 0060).
@@ -282,18 +419,22 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       period: m.period as MetricFile["period"], aggregation: m.aggregation as MetricFile["aggregation"], polarity: m.polarity as MetricFile["polarity"],
       ...(unit ? { unit } : {}),
       unitPosition: m.unit_position as MetricFile["unitPosition"], valueFormat: m.format as MetricFile["valueFormat"], decimals: Number(m.decimals), submissionRule: choiceOf(m as { submission_rule: PeriodChoice; in_period_aggregation?: string | null }) as MetricFile["submissionRule"],
-      ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}),
-      ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
+      ...ownTargets(m, total),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method as MetricFile["attainmentMethod"] } : {}),
-      ...(formula ? { formula } : { sources: m.sources as MetricFile["sources"] }),
+      ...filledBy(m, formula, total),
     };
     if (!keep(file, checkMetricFileValue(file), name, leftOut)) continue;
     const ref = `${e.src}:${Number(m.id)}`;
     picked.set(e.key, ref);
     // A computed number's origin is its formula; every other one says where it comes from, when the file says it at all.
-    metrics.push({ key: e.key, metric: file, ...(chosen?.comesFrom !== undefined && !formula ? { comesFrom: comesFromOf(chosen.comesFrom, ref, name) } : {}) });
+    metrics.push({ key: e.key, metric: file, ...(total ? { total } : {}), ...(chosen?.comesFrom !== undefined && !formula && !total ? { comesFrom: comesFromOf(chosen.comesFrom, ref, name) } : {}) });
   }
-  const entryKeys = new Set([...metrics.map((x) => x.key), ...heldMetrics.map(([, key]) => key)]);
+  const entryKeys = dropPartTotals(metrics, heldMetrics, picked, leftOut);
+  // Only what a Total still adds up is made once per line.
+  const overKeys = new Set(metrics.flatMap((x) => (x.total?.of ? [x.total.of] : [])));
+  for (const x of metrics) if (overKeys.has(x.key)) x.per = perOf.get(x.key);
+  const usedRepeats = repeats.filter((r) => metrics.some((x) => x.per === r.key));
+  const hierarchies = await gatherHierarchies(actor, choice, leftOut);
   const suggestFor = (s: Slot) => {
     if (s.suggests && entryKeys.has(s.suggests)) return s.suggests;
     const id = (s.exampleIds ?? []).find((x) => seen.has(x));
@@ -346,14 +487,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   }
   const views: Pack["contents"]["views"] = [];
   for (const d of designs) if (keep(d.r.body, checkViewDesignValue(d.r.body).ok ? { ok: true, value: d.r.body } : { ok: false, problems: [] }, String(d.r.name), leftOut)) views.push({ key: d.key, design: d.r.body as ViewDesign });
-  const themeFiles: Pack["contents"]["themes"] = [];
-  for (const { r, key } of themes) {
-    const own = (r.slides as { logo?: unknown } | null)?.logo;
-    const usesPackLogo = logo !== null && cleanLogo(own, PACK_LOGO_MAX_BYTES) === logo;
-    if (own && !usesPackLogo) leftOut.push({ name: String(r.name), why: "Its own logo stays out unless it is the Starter Kit's one logo." });
-    const file = themeToFile(r.name, r.tokens as ThemeTokens, r.slides as Partial<ThemeSlides> | null, usesPackLogo);
-    if (keep(file, checkThemeFileValue(file, new Map(), logo ? "pack-with-logo" : "pack-without-logo"), file.name, leftOut)) { themeFiles.push({ key, theme: file }); sources.set(key, `theme:${r.id}`); }
-  }
+  const themeFiles = themeFilesOf(themes, logo, leftOut, sources);
 
   const looks = await gatherLooks(ws, ids("looks"), (r) => { const k = keyFor(from.preferred?.get(`look:${r.num}`) ?? r.pack_key, String(r.name)); sources.set(k, `look:${r.num}`); return k; }, leftOut);
 
@@ -365,8 +499,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
     summary: String(manifest?.summary ?? "").replace(/\s+/g, " ").trim(), author: { name: String(manifest?.author ?? "").trim() },
     license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
+    ...(usedRepeats.length ? { repeats: usedRepeats } : {}), ...(hierarchies.length ? { hierarchies } : {}),
     ...(tags.length ? { tags } : {}), ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
+  if (pack.repeats) pack.format = PACK_FORMAT_2;
   holdToContent(pack);
   return { pack, leftOut, picked, sources };
 }
@@ -393,12 +529,21 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
 /** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
  * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
  * Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; contents: { looks?: unknown[]; widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; hierarchies?: unknown[]; contents: { metrics?: { total?: PackTotal }[]; looks?: unknown[]; widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (pack.contents.decks?.some((d) => (d.template as { format?: string } | null)?.format === DECK_TEMPLATE_FORMAT_4)) atLeast(DESCRIBED_DECKS_SINCE);
+  // Hierarchies, and a Total with a list, need the newest format, which holds everything the others do.
+  if (pack.hierarchies?.length || pack.contents.metrics?.some((m) => m.total?.parts)) {
+    pack.format = PACK_FORMAT_7;
+    atLeast(TOTAL_LISTS_SINCE);
+    if (pack.contents.looks?.length) atLeast(LOOKS_SINCE);
+    if (pack.setUp?.next !== undefined) atLeast(NEXT_SINCE);
+    if (pack.contents.widgets?.length) atLeast(WIDGETS_SINCE);
+    return;
+  }
   if (pack.contents.looks?.length) {
     // App Looks need the newest format, which holds everything the others do.
     pack.format = PACK_FORMAT_6;

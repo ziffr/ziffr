@@ -6,6 +6,7 @@
 // Security: only Owners and Admins, only Metrics the set-up made whose targets this person may change (their own, or as
 // Editor), written through saveSeriesRows with its checks. A browser names ids, numbers and "this" or "next", all
 // checked here.
+import { totalParts } from "@ziffr/pack";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
@@ -85,7 +86,7 @@ export async function packNumbers(actor: Actor, installId: number): Promise<Pack
   const asks = new Map<string, PackNumbers["asks"][number]>();
   for (const m of rows) {
     const { ask } = m.entry;
-    const total = a.declarations.metrics.find((x) => x.total?.of === m.key && x.total.targets === "parts");
+    const total = a.declarations.metrics.find((x) => x.total?.targets === "parts" && totalParts(x.total).includes(m.key));
     const one = asks.get(m.key) ?? { metric: m.key, question: ask.question, field: ask.name, total: total?.name ?? null, rows: [] };
     one.rows.push({ id: m.id, label: m.line?.name ?? m.name, unit: { unit: m.metric.unit, unit_position: m.metric.unit_position } });
     asks.set(m.key, one);

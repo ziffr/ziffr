@@ -5,6 +5,7 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
+import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
 import { db } from "./db";
@@ -51,6 +52,8 @@ export type PackPreviewItem =
 
 /** What a person sees of a Pack before installing it: its manifest, every item, and what to know first. */
 export type PackPreview = {
+  /** Why the Pack\'s Hierarchies cannot be set up here, or null when they can; absent when it brings none. */
+  hierarchiesNote?: string | null;
   manifest: Omit<Pack, "contents">;
   items: PackPreviewItem[];
   /** What the Pack brings and where its numbers come from (comes-from.ts), worked out from the checked file. */
@@ -154,7 +157,7 @@ export function storedItems(pack: Pack) {
       // Only an entry that brings Tags has the field, so the hash of every entry installed before Tags existed stays what it was.
       ...(m.tags?.length ? { tags: tagNamesOf(m.tags, TAGS_PER_ENTRY) } : {}),
       // Likewise only a Total has this one. It takes no values, so it has no Sources either.
-      ...(total ? { total: { of: total.of, targets: total.targets }, sources: [] } : {}),
+      ...(total ? { total: total.parts ? { parts: total.parts, targets: total.targets } : { of: total.of, targets: total.targets }, sources: [] } : {}),
       // The same for a Calculation Note (spec 0060): only an entry that brings one has the field.
       ...(m.calculationNote ? { calculation_note: m.calculationNote } : {}),
       // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
@@ -315,7 +318,9 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...(await previewLooks(actor, pack)),
   ];
   const people = previewPeople(pack, stored);
-  return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack) };
+  return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
+    // Said before installing: the Hierarchies stay out where the Workspace cannot have them; the rest installs.
+    ...(pack.hierarchies?.length ? { hierarchiesNote: (hierarchyKit() ? await hierarchyKit()!.refusal(actor) : NO_HIERARCHIES) } : {}) };
 }
 
 /** Why a look that does not fit is left out. */

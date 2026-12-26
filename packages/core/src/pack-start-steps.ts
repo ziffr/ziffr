@@ -4,6 +4,7 @@
 // answers would make.
 // Security: the declarations come from a Pack, which is untrusted: they hold short plain text only, read and bounded by
 // pack-start-declarations.ts. Nothing here reads or writes; the server checks every answer again (pack-start.ts).
+import { totalParts } from "@ziffr/pack";
 import type { PackAsk, PackAskEvery, PackSetUpWords } from "@ziffr/pack/set-up";
 import type { Place } from "./pack-setup-who";
 import type { Period } from "./types";
@@ -227,7 +228,7 @@ export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
   const unplaced = numbers.filter((m) => !m.submitters?.length);
   const asks = d.metrics.flatMap((m) => {
     if (!m.ask || !m.takesValues || !askFits(m.period, m.ask.every)) return [];
-    const total = d.metrics.find((x) => x.total?.of === m.key && x.total.targets === "parts");
+    const total = d.metrics.find((x) => x.total?.targets === "parts" && totalParts(x.total).includes(m.key));
     return [{ metric: m.key, name: m.name, question: m.ask.question, field: m.ask.name, every: m.ask.every, repeat: m.per ?? null, total: total && entries.has(total.key) ? total.name : null }];
   });
   const templates = [...new Set((d.feeds ?? []).filter((f) => f.fills.some((k) => fromSystem.some((m) => m.key === k))).map((f) => f.template))];

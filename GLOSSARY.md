@@ -10,7 +10,7 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
-**Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Owners and Admins see and change it; others see the items they have Item Access on. A Business feature.
+**Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Owners and Admins see and change it; others see the items they have Item Access on. A Business feature. A Starter Kit may bring one as names and settings only, made at Set up on a Business Workspace and left out elsewhere.
 _Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
 
 **Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner (its lead when it has items below) and, in any month, at most one parent item. It is added, moved or ended from a month on.
@@ -708,8 +708,12 @@ What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed
 _Avoid_: Company, tenant, account, team, customer, group
 
 **Partner Code**:
-The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read only by Ziffr Cloud. It gives the partner no role and shows them nothing of the Organisation.
+The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read only by Ziffr Cloud. It gives the partner no role and no access to the Organisation: the partner is told only the day of sign-up and whether it pays (a Partner Lead), never its name.
 _Avoid_: Referral code, affiliate code, promo code, coupon
+
+**Partner Lead**:
+What a partner is told about one Organisation that signed up through its Partner Code: the date and whether it pays, never its name or anything it holds. Ziffr Cloud sends the list; an Organisation Admin of the partner's Organisation reads it.
+_Avoid_: Referral, prospect, customer list
 
 **Organisation Admin**:
 A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. An Organisation Admin may appoint another (the person must already hold a role other than Guest in one of its Workspaces) and step down (not the last one). It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation, where the Organisation Admin is Billing Owner by default and may name another person by that person's consent.
@@ -863,6 +867,10 @@ _Avoid_: Instance, deployment, server, tenant
 **Installation Admin**:
 A person who runs an Installation as a whole: they open its Installation Settings and add or remove other Installation Admins, never the last one. It is not a Workspace Role: an Owner of every Workspace is not one, and being one shows nothing a Workspace holds (no Metric name, value, note, comment, dashboard or Contact) and gives no way to sign in as someone else. They do see its Users and, of each Workspace, its name, Owners, kind, limit and counts. The first one claims the Installation with a one-time setup code that Ziffr writes to its server log while it has none; the server's settings can also name them by address.
 _Avoid_: Superadmin, root, system administrator
+
+**Console Sign-in**:
+Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: an Owner or Admin of a Workspace whose session passed a Second Factor gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
+_Avoid_: single sign-on, SSO, impersonation
 
 **Installation Settings**:
 What an Installation talks to, such as its mail server, set by an Installation Admin on a page of its own instead of in the server's environment. A value set in the environment wins and is shown as set on the server; secret values are sealed and never shown again. The same menu item opens the Installation's panel, whose other pages are Users, Workspaces and Health. Settings of a Workspace are not Installation Settings.
@@ -1098,7 +1106,7 @@ A named part of a Starter Kit that Set up makes once for each entry of a list a 
 _Avoid_: Instance, copy, segment, dimension
 
 **Total**:
-A Derived Metric that adds up a list of Metrics it keeps, its parts, such as the Commit of every salesperson. Parts are added and ended on the Total, never by editing a formula; each counts from a first period and, once ended, up to a last one. A period has a value only when every part counting in it has one, and it is shown only to people who may see all of those parts, unless the Total's owner opens it. A Starter Kit may name one, and cannot open it; Ziffr does not make Totals yet (spec 0058). Not a formula, not an Aggregation (which combines one Metric's own periods) and not a Running total.
+A Derived Metric that adds up a list of Metrics it keeps, its parts, such as the Commit of every salesperson. Parts are added and ended on the Total, never by editing a formula; each counts from a first period and, once ended, up to a last one. A period has a value only when every part counting in it has one, and it is shown only to people who may see all of those parts, unless the Total's owner opens it. A Starter Kit may name one, over the Metrics of a Repeat or a list of its entries, and cannot open it; Ziffr does not make Totals yet (spec 0058). Not a formula, not an Aggregation (which combines one Metric's own periods) and not a Running total.
 _Avoid_: Roll-up, consolidation, group sum
 
 **Starter Kit Guide**:

@@ -11,6 +11,7 @@ import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import type { Slot } from "./types";
 import { safeOverview } from "./installed-pack-guides";
 import type { KeptOverview } from "@ziffr/pack/comes-from";
+import { checkHierarchies, type PackHierarchy } from "@ziffr/pack/pack-hierarchies";
 
 /** A Metric Catalog entry of an install, as stored. */
 export type EntryRow = { id: number; pack_key: string; name: string; description: string; calculation_note: string | null; unit: string; unit_position: string; format: string; decimals: number; period: string; submission_rule: string; polarity: string; target_min: number | null; target_max: number | null; sources: string[]; aggregation: string; formula: string | null; tags: string[] | null; /** What makes it a Total, as stored (pack-setup-totals.ts reads it). */ total?: unknown };
@@ -23,6 +24,8 @@ export type InstalledForSetup = {
   feeds: { template: string; fills: string[] }[];
   /** Its Positions and Repeats, or null for a Pack without them. */
   places: PackPlaces | null;
+  /** The Hierarchies it brings: names and settings only. */
+  hierarchies: PackHierarchy[];
   /** What it brings and where its numbers come from, or null for an install that keeps none. */
   overview: KeptOverview | null;
   entries: Map<string, EntryRow>;
@@ -46,6 +49,18 @@ export function assertSetsUp(actor: Actor): void {
   refuseInDemo(actor);
 }
 
+/** The Hierarchies an install keeps, or none when what is stored no longer passes the format's own check. */
+function keptHierarchies(stored: unknown): PackHierarchy[] {
+  if (!Array.isArray(stored)) return [];
+  let bad = false;
+  try {
+    checkHierarchies({ hierarchies: stored as PackHierarchy[] } as Parameters<typeof checkHierarchies>[0], () => { bad = true; });
+  } catch {
+    return [];
+  }
+  return bad ? [] : (stored as PackHierarchy[]);
+}
+
 /** An install of the actor's Workspace, or Forbidden. */
 export async function installedForSetup(actor: Actor, installId: number): Promise<InstalledForSetup> {
   const ws = actor.workspaceId;
@@ -58,11 +73,12 @@ export async function installedForSetup(actor: Actor, installId: number): Promis
   ]);
   const byKey = <T extends { pack_key: string }>(rows: T[]) => new Map(rows.filter((r) => typeof r.pack_key === "string").map((r) => [r.pack_key, r]));
   const tpl = (templates ?? []) as TemplateRow[];
-  const manifest = install.manifest as { name?: unknown; feeds?: unknown; places?: unknown } | null;
+  const manifest = install.manifest as { name?: unknown; feeds?: unknown; places?: unknown; hierarchies?: unknown } | null;
   return {
     install: { id: Number(install.id), name: String(manifest?.name ?? ""), version: String(install.version) },
     feeds: feedsOf(manifest?.feeds),
     places: readPlaces(manifest?.places),
+    hierarchies: keptHierarchies(manifest?.hierarchies),
     overview: safeOverview(manifest),
     entries: byKey((entries ?? []) as EntryRow[]),
     dashboards: byKey(tpl.filter((t) => t.kind === "dashboard")),

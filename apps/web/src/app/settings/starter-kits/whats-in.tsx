@@ -62,7 +62,7 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
   const [pick, setPick] = useState<PackDraftPick>({});
   const [taken, setTaken] = useState<PackDraftTaken | null>(null);
   const [pending, start] = useTransition();
-  const count = Object.values(pick).reduce((n, ids) => n + (ids?.length ?? 0), 0);
+  const count = Object.values(pick).reduce((n: number, ids) => n + (ids?.length ?? 0), 0);
   const toggle = (kind: PackDraftKind, id: number, on: boolean) => setPick((p) => ({ ...p, [kind]: on ? [...(p[kind] ?? []), id] : (p[kind] ?? []).filter((x) => x !== id) }));
   const save = () => start(async () => {
     try {
@@ -101,6 +101,7 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
             const n = t.kinds.reduce((sum, k) => sum + (pick[k.kind]?.length ?? 0), 0);
             return <TabsTrigger key={t.label} value={t.label} className="h-11 flex-none px-3">{t.label}{n ? ` (${n})` : ""}</TabsTrigger>;
           })}
+          {options.hierarchies.length > 0 && <TabsTrigger value="Hierarchies" className="h-11 flex-none px-3">Hierarchies{pick.hierarchies?.length ? ` (${pick.hierarchies.length})` : ""}</TabsTrigger>}
         </TabsList>
         {TABS.map((t) => (
           <TabsContent key={t.label} value={t.label}>
@@ -123,6 +124,21 @@ export function WhatsIn({ options, draftId, held = [] }: { options: PackDraftOpt
             )}
           </TabsContent>
         ))}
+        {options.hierarchies.length > 0 && (
+          <TabsContent value="Hierarchies">
+            <ul>
+              {options.hierarchies.map((o) => (
+                <li key={o.id}>
+                  <label className="flex min-h-11 items-center gap-3 py-1">
+                    <Checkbox disabled={pending} checked={pick.hierarchies?.includes(o.id) ?? false} onCheckedChange={(on) => setPick((p) => ({ ...p, hierarchies: on === true ? [...(p.hierarchies ?? []), o.id] : (p.hierarchies ?? []).filter((x) => x !== o.id) }))} />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{o.name}</span>
+                    <span className="text-xs text-muted-foreground">{o.detail}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </TabsContent>
+        )}
       </Tabs>
       <p className="text-sm text-muted-foreground">One thing is enough. The Metrics a dashboard, deck or widget shows come along. A Starter Kit holds no values and no people.</p>
       <Button type="submit" className="h-11" disabled={pending || !count || (!draftId && !name.trim())}>{draftId ? "Add to the Starter Kit" : "Save the draft"}</Button>

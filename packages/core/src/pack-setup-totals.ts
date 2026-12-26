@@ -5,6 +5,7 @@
 // used by hand (createTotal, addTotalPart), which check who may; nothing here opens one. The record of a Set up only
 // says where to look: whether a Total is still there, who sees it, who may change it and whether it is open is asked of
 // the Workspace as it is. Only Totals the person sees are named, and the number of its Metrics is never said.
+import { totalParts, type PackTotal } from "@ziffr/pack";
 import type { Actor } from "./actor";
 import { yearStartFor } from "./fiscal-year";
 import { periodLabel, periodStart } from "./periods";
@@ -19,12 +20,14 @@ import { parseISO } from "date-fns";
 import { workspaceToday } from "./workspace-clock";
 
 /** What an entry says to be a Total: the entry of a Repeat it adds up, and where its target comes from. */
-export type EntryTotal = { of: string; targets: "own" | "parts" };
+export type EntryTotal = PackTotal;
 
 /** An entry's Total as stored, or null for an ordinary entry. */
 export function entryTotal(e: Pick<EntryRow, "total">): EntryTotal | null {
-  const t = e.total as { of?: unknown; targets?: unknown } | null | undefined;
-  return t && typeof t.of === "string" ? { of: t.of, targets: t.targets === "parts" ? "parts" : "own" } : null;
+  const t = e.total as { of?: unknown; parts?: unknown; targets?: unknown } | null | undefined;
+  const targets = t?.targets === "parts" ? "parts" : "own";
+  if (t && typeof t.of === "string") return { of: t.of, targets };
+  return t && Array.isArray(t.parts) && t.parts.every((k) => typeof k === "string") ? { parts: t.parts as string[], targets } : null;
 }
 
 /** Whether a Metric made from the entry is computed, so it takes no values: no Source, Submitter or Workflow. */
@@ -33,7 +36,7 @@ export const isComputed = (e: Pick<EntryRow, "formula" | "total">) => Boolean(e.
 /** The entries an entry is computed from, by key: a formula's inputs, or the entry a Total adds up. */
 export const entryInputs = (e: Pick<EntryRow, "formula" | "total">, formulaInputs: (formula: string) => string[]) => {
   const total = entryTotal(e);
-  return total ? [total.of] : e.formula ? formulaInputs(e.formula) : [];
+  return total ? totalParts(total) : e.formula ? formulaInputs(e.formula) : [];
 };
 
 /** The planned Metrics in the order they can be made: a Total after every Metric it adds up, and what is computed from a
@@ -42,7 +45,8 @@ export function orderTotals(metrics: PlannedMetric[], formulaInputs: (formula: s
   const totals = new Set(metrics.filter((m) => entryTotal(m.entry)).map((m) => m.entry.pack_key));
   for (const m of metrics) {
     const total = m.slug === undefined ? entryTotal(m.entry) : null;
-    if (total) m.parts = metrics.filter((x) => x.entry.pack_key === total.of && x.line !== null).map((x) => x.plan);
+    // A list names entries made once; `of` names one made for every line.
+    if (total) m.parts = metrics.filter((x) => totalParts(total).includes(x.entry.pack_key) && (total.parts !== undefined || x.line !== null)).map((x) => x.plan);
   }
   const stage = (m: PlannedMetric) => (entryTotal(m.entry) ? 1 : m.entry.formula && formulaInputs(m.entry.formula).some((k) => totals.has(k)) ? 2 : 0);
   return [...metrics].sort((a, b) => stage(a) - stage(b));

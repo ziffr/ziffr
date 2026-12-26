@@ -164,6 +164,15 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
       <Brings closed={Boolean(use) && !draft} count={preview.items.length}>
         <PackNumbersView overview={preview.overview} />
         {preview.people && <PackPeopleList people={preview.people} />}
+            {!!preview.manifest.hierarchies?.length && (
+              <div>
+                <h4 className="mb-1.5 text-xs font-medium">Hierarchies <span className="fig text-muted-foreground">{preview.manifest.hierarchies.length}</span></h4>
+                <ul className="list-disc pl-5">
+                  {preview.manifest.hierarchies.map((h) => <li key={h.key} className="break-words">{h.name} <span className="text-xs text-muted-foreground">{h.items.length} Item{h.items.length === 1 ? "" : "s"}{h.numbers.length ? `, with ${h.numbers.map((n) => n.name).join(", ")}` : ""}</span></li>)}
+                </ul>
+                <p className="text-xs text-muted-foreground">{preview.hierarchiesNote ? `Left out here. ${preview.hierarchiesNote}` : "Made at Set up, not at install."}</p>
+              </div>
+            )}
         <PackItems items={preview.items} drawn={theirs ? use!.drawn : dashboard?.key} pack={own} viewer={viewer} numberStyle={numberStyle} width={w ? Math.min(ITEM_WIDTH, w - ITEM_FRAME) : ITEM_WIDTH} />
       </Brings>
     </div>

@@ -50,6 +50,8 @@ export type PackSetupInput = {
   feed?: string | null;
   dashboard?: PackDashboardPick | null;
   workflow?: PackWorkflowPick | null;
+  /** The keys of the Pack's Hierarchies to make. */
+  hierarchies?: string[];
   /** A dashboard and a Workflow made once for each line of a Repeat, one of each per Repeat. */
   lineDashboards?: PackDashboardPick[];
   lineWorkflows?: PackWorkflowPick[];
@@ -439,7 +441,7 @@ function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkf
   if (metrics.length > SETUP_METRICS_MAX) f.problems.push(`One Set up makes at most ${SETUP_METRICS_MAX} Metrics; this makes ${metrics.length}. List fewer lines.`);
   for (const m of metrics) {
     const total = entryTotal(m.entry);
-    if (total && (m.line !== null || perOf(total.of) === undefined)) f.problems.push(`${m.name} cannot be made: a Total adds up what is made once for each line of a Repeat.`);
+    if (total?.of !== undefined && (m.line !== null || perOf(total.of) === undefined)) f.problems.push(`${m.name} cannot be made: a Total adds up what is made once for each line of a Repeat.`);
   }
   return { metrics: orderTotals(metrics, formulaInputs), made: (key, line) => byPlace.get(at(key, perOf(key) === undefined ? null : line)) };
 }
@@ -601,7 +603,7 @@ export async function buildSetup(actor: Actor, p: InstalledForSetup, input: Pack
   const toMake = metrics.length - (earlier?.metrics ?? 0);
   const refusal = toMake > 0 && !uncounted ? await roomFor(actor, toMake) : null;
   if (refusal) filling.problems.push(refusal);
-  if (!metrics.length && !dashboards.length && !workflows.length && !filling.problems.length) filling.problems.push("Pick something to set up.");
+  if (!metrics.length && !dashboards.length && !workflows.length && !input.hierarchies?.length && !filling.problems.length) filling.problems.push("Pick something to set up.");
   const ticked = new Set((Array.isArray(input.adding?.ticked) ? input.adding.ticked : []).map(String));
   const additions = to && p.places ? await additionsFor(actor, to, p.places, { entries: p.entries, metrics, ticked, from: input.adding?.from }) : NO_ADDITIONS;
   filling.problems.push(...additions.problems);
