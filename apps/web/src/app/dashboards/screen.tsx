@@ -47,6 +47,7 @@ import { usePin } from "@/components/pinned-dashboards";
 import { useDemoPrefs } from "@/components/demo-visit-prefs";
 import { setHome } from "@/app/home-actions";
 import { MakeDeckDialog } from "@/components/make-deck-dialog";
+import { PrintDashboard, PrintFront } from "@/components/print-sheet";
 import { DashboardReader } from "@/components/dashboard-reader";
 import { FrontPageReading } from "@/components/front-page";
 import type { FrontPage } from "@ziffr/core/front-page";
@@ -101,6 +102,8 @@ type Props = {
   promote?: string | null;
   /** The current dashboard's Snapshots the viewer may open (spec 0013). */
   snapshots?: SnapshotSummary[];
+  /** The Workspace's name, for the heading of the printed page. */
+  workspace?: string;
   /** The way to record a value, for the Metrics on this dashboard that have none yet and that the viewer submits. */
   offers?: Record<number, RecordingOffer>;
   /** The Metrics among the empty ones that wait for the first value from a Pack's Feed. */
@@ -194,7 +197,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, promote, offers = NO_OFFERS, waiting, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, promote, offers = NO_OFFERS, waiting, start: startChoices = null, example = null, workspace }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -280,6 +283,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       {del.dialog}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}
       <div className="min-w-0">
+        <PrintDashboard current={current} front={front} workspace={workspace} date={today} widgets={widgets} data={data} theme={drawn} />
 
         {closed ? (
           <Card className="mx-auto max-w-md items-center px-(--card-spacing) py-8 text-center">
@@ -294,7 +298,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
           <>
             {/* Only while editing: looking at a dashboard is what a phone is good for. "Look at it" leaves Edit mode. */}
             {editing && mayChange && <LargerScreenNote key={current.id} path={`/dashboards/${current.id}`} send={sendLink} look={{ onLook: () => setEditing(false) }} />}
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div data-no-print className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                   <DashboardSwitcher current={current} dashboards={dashboards} homeId={homeShown} ownerName={(id) => people[id]?.name ?? ""} onNew={canCreate ? newDashboard : undefined} />
@@ -349,7 +353,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
             {/* Without a Theme the widgets lie on the page itself: the grid's own padding is taken back, so their edges line up
                 with the header and nothing frames them. A Theme brings its ground, drawn as a canvas with an edge. */}
             <div ref={containerRef} className={cn(!onlyReads && !drawn && "-mx-4 -mt-4")}>
-            {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} widgets={widgets} data={data} header={false} /> : (
+            {front ? <PrintFront workspace={workspace} date={today}><FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} page={front} /></PrintFront> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} widgets={widgets} data={data} header={false} /> : (
             <ThemeScope theme={drawn} className={cn("relative min-h-[60vh] rounded-[var(--radius-card)]", drawn ? "desk" : changing && "outline-1 -outline-offset-8 outline-border outline-dashed")}>
               {widgets.length === 0 && !mayChange && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">This dashboard is empty.</div>
