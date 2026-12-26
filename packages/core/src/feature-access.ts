@@ -30,6 +30,8 @@ export type FeatureDefinition = {
   tier: "free" | "paid";
   /** What the key is with no grant: false or 0 for a paid key; a free key's free value (null: no limit, for a number). */
   default: boolean | number | null;
+  /** Given to one account by an override only: a plan, a License and an Installation without Ziffr Cloud never turn it on. */
+  accountOnly?: true;
 };
 
 /** The version of the free defaults in this code, the free part of the Catalogue (spec 0087). Rises with a change to a default. */
@@ -61,6 +63,10 @@ export const FEATURES = {
   // Promotion (spec 0136): giving a Workspace a Stage and carrying changes into it, checked for the target Workspace. In the
   // Business plan and the Trial (Ziffr Cloud's data). When a plan ends, Stages and what was promoted stay.
   promotion: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Promotion: Stages for Workspaces and carrying changes from one Workspace into another." },
+  // Partner Kits (GLOSSARY: Partner Kit; ee/partner-kits). Which Plans carry `kit_tools` is Ziffr Cloud's data. `partner_edition` is
+  // account-only. A partner feature needs both (assertPartnerFeatures).
+  kit_tools: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Kit Tools: flows and GitHub versions for Partner Kits." },
+  partner_edition: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, accountOnly: true, description: "Partner Edition: the partner library, version overview and demo data. Given to single accounts, never part of a plan." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },
@@ -161,6 +167,7 @@ export function resolveFeature(key: string, inputs: FeatureInputs, now = new Dat
   if (o !== null && liveAt(o.endsAt, now)) return { key: k, kind: def.kind, value: plain(o.value), source: "override", endsAt: o.endsAt, lapsed: false };
   const had = o !== null && o.value !== off;
   const done = (value: boolean | number | null, source: FeatureSource, endsAt: string | null): FeatureAccess => ({ key: k, kind: def.kind, value, source, endsAt, lapsed: had && value === off });
+  if ((def as FeatureDefinition).accountOnly) return done(def.default, "default", null);
   if (inputs.size !== null) return done(plain(inputs.size), "size", null);
   const lic = inputs.license ?? null;
   if (lic !== null && liveAt(lic.endsAt, now)) return done(licenseFloor(def.kind, lic.value, def.default), "license", lic.endsAt);
@@ -170,10 +177,11 @@ export function resolveFeature(key: string, inputs: FeatureInputs, now = new Dat
 }
 
 /** An Installation without Ziffr Cloud. While LICENSING_ENFORCED is false (until spec 0087 ticket 8) every flag is on and every
- * number has no limit, as before; the source is reported as the default. Afterwards it resolves from the free defaults. */
+ * number has no limit, as before; the source is reported as the default. Afterwards it resolves from the free defaults. An
+ * account-only key stays off either way. */
 export function withoutCloud(key: string, now: Date): FeatureAccess {
   const def = featureDefinition(key);
-  if (!LICENSING_ENFORCED) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "default", endsAt: null, lapsed: false };
+  if (!LICENSING_ENFORCED && !(def as FeatureDefinition).accountOnly) return { key: key as FeatureKey, kind: def.kind, value: def.kind === "flag" ? true : null, source: "default", endsAt: null, lapsed: false };
   return resolveFeature(key, { size: null, override: null }, now);
 }
 
@@ -304,6 +312,11 @@ export async function assertFeature(actor: Actor, key: string): Promise<FeatureA
   return a;
 }
 
+/** The one gate for partner features (ee/partner-kits): refuses unless both `kit_tools` and `partner_edition` are on. */
+export async function assertPartnerFeatures(actor: Actor): Promise<void> {
+  await Promise.all([assertFeature(actor, "kit_tools"), assertFeature(actor, "partner_edition")]);
+}
+
 // ---- Ziffr Cloud pushes ----
 
 const KEY_SIZE_MAX = 60;
@@ -330,7 +343,10 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   const catalogue = catalogueVersion(input.catalogue);
   const entries = Object.entries(input.values);
   if (entries.length > MAX_KEYS) throw new Error("Too many keys.");
-  for (const [k, v] of entries) if (!featureValueFits(k, v)) throw new InvalidFeatureInput(`The value of ${k} does not fit.`);
+  for (const [k, v] of entries) {
+    if (!featureValueFits(k, v)) throw new InvalidFeatureInput(`The value of ${k} does not fit.`);
+    if (featureDefinition(k).accountOnly && v === true) throw new InvalidFeatureInput(`${k} is not part of any plan; give it to one account.`);
+  }
   // One transaction (a function in the database): the plan is never left half replaced.
   const { error } = await db().rpc("feature_access_set_size_catalogue", { p_size: size, p_values: input.values, p_catalogue: catalogue });
   if (error) throw new Error("The plan could not be saved.");
@@ -620,7 +636,7 @@ export async function cloudFeatureAccess(_caller: CloudCaller, page: { after?: s
 /** What the Installation Admin screen shows of one key: where it comes from here, the plan values, and the live and ended
  * overrides (with the account's name, which an Installation Admin sees on the Users page too). */
 export type FeatureAccessRow = {
-  key: FeatureKey; kind: FeatureKind; description: string; tier: "free" | "paid"; source: "installation" | "cloud";
+  key: FeatureKey; kind: FeatureKind; description: string; tier: "free" | "paid"; accountOnly: boolean; source: "installation" | "cloud";
   sizes: { size: string; value: boolean | number }[];
   overrides: { person: string; value: boolean | number; reason: string; endsAt: string | null; ended: boolean }[];
 };
@@ -639,7 +655,7 @@ export async function featureAccessOverview(actor: InstallationActor, now = new 
   if (names.error) throw new Error("Feature access could not be read.");
   const nameOf = new Map((names.data ?? []).map((p) => [p.id as string, p.name as string]));
   return (Object.keys(FEATURES) as FeatureKey[]).map((key) => ({
-    key, kind: FEATURES[key].kind, description: FEATURES[key].description, tier: FEATURES[key].tier, source: cloud ? "cloud" : "installation",
+    key, kind: FEATURES[key].kind, description: FEATURES[key].description, tier: FEATURES[key].tier, accountOnly: !!(FEATURES[key] as FeatureDefinition).accountOnly, source: cloud ? "cloud" : "installation",
     sizes: (sizes.data ?? []).filter((s) => s.key === key).map((s) => ({ size: s.size as string, value: s.value as Raw })),
     overrides: (overs.data ?? []).filter((o) => o.key === key).map((o) => ({
       person: nameOf.get(o.person_id as string) ?? "Unknown", value: o.value as Raw, reason: o.reason as string, endsAt: (o.ends_at as string | null) ?? null,

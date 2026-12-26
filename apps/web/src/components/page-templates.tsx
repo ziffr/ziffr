@@ -128,7 +128,7 @@ export function FormPage({ children, wide = false, ...head }: PageTemplateProps 
  * One matter on a Settings page, as a card: its heading, a line saying what it changes, the fields, and the Save button
  * in the footer. A section that saves puts the `<form>` around the whole section.
  */
-export function SettingsSection({ title, description, footer, children, className, ...props }: Omit<React.ComponentProps<"section">, "title"> & { title: string; description?: React.ReactNode; footer?: React.ReactNode }) {
+export function SettingsSection({ title, description, footer, children, className, ...props }: Omit<React.ComponentProps<"section">, "title"> & { title: React.ReactNode; description?: React.ReactNode; footer?: React.ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn("min-w-0", className)} {...props}>
