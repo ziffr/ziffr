@@ -8,17 +8,17 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { InvalidFeatureInput } from "./feature-access";
 
 /** An Organisation's numbers for Ziffr Cloud. `workspace_ids` (at most 500, by creation) is absent in a list. */
-export type CloudOrganisation = { id: string; exists: boolean; name: string | null; implicit: boolean | null; workspaces: number | null; partner_code: string | null; workspace_ids?: string[] };
+export type CloudOrganisation = { id: string; exists: boolean; name: string | null; implicit: boolean | null; workspaces: number | null; partner_code: string | null; partner_code_noted_on: string | null; workspace_ids?: string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** The most Workspace ids one answer lists. */
 export const CLOUD_ORGANISATION_WORKSPACE_IDS_MAX = 500;
 
 /** The Partner Codes of these Organisations, by id; most have none. */
-async function partnerCodes(ids: string[]): Promise<Map<string, string>> {
-  const { data, error } = await db().from("organisation_partner_codes").select("organisation_id, partner_code").in("organisation_id", ids);
+async function partnerCodes(ids: string[]): Promise<Map<string, { code: string; on: string }>> {
+  const { data, error } = await db().from("organisation_partner_codes").select("organisation_id, partner_code, noted_at").in("organisation_id", ids);
   if (error) throw new Error("The Organisations could not be read.");
-  return new Map((data ?? []).map((r) => [r.organisation_id as string, r.partner_code as string]));
+  return new Map((data ?? []).map((r) => [r.organisation_id as string, { code: r.partner_code as string, on: String(r.noted_at).slice(0, 10) }]));
 }
 
 async function workspaceIds(organisationId: string, cap: number): Promise<{ ids: string[]; count: number }> {
@@ -33,13 +33,13 @@ async function workspaceIds(organisationId: string, cap: number): Promise<{ ids:
 /** One Organisation's numbers. One this Installation does not hold, or an id that is not one, says only `exists: false`. */
 export async function cloudOrganisation(_caller: CloudCaller, organisationId: string): Promise<CloudOrganisation> {
   const id = String(organisationId ?? "").toLowerCase();
-  const none: CloudOrganisation = { id, exists: false, name: null, implicit: null, workspaces: null, partner_code: null };
+  const none: CloudOrganisation = { id, exists: false, name: null, implicit: null, workspaces: null, partner_code: null, partner_code_noted_on: null };
   if (!UUID.test(id)) return none;
   const { data, error } = await db().from("organisations").select("id, name, implicit").eq("id", id).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
   if (!data) return none;
   const [{ ids, count }, codes] = await Promise.all([workspaceIds(id, CLOUD_ORGANISATION_WORKSPACE_IDS_MAX), partnerCodes([id])]);
-  return { id, exists: true, name: String(data.name).slice(0, 120), implicit: !!data.implicit, workspaces: count, partner_code: codes.get(id) ?? null, workspace_ids: ids };
+  return { id, exists: true, name: String(data.name).slice(0, 120), implicit: !!data.implicit, workspaces: count, partner_code: codes.get(id)?.code ?? null, partner_code_noted_on: codes.get(id)?.on ?? null, workspace_ids: ids };
 }
 
 /** A page of Organisations by id, with their Workspace counts but not their Workspace ids. */
@@ -56,7 +56,7 @@ export async function cloudOrganisations(_caller: CloudCaller, page: { after?: s
   const codes = await partnerCodes(rows.map((o) => o.id as string));
   const counts = await Promise.all(rows.map((o) => workspaceIds(o.id as string, 1).then((r) => r.count)));
   return {
-    items: rows.map((o, i) => ({ id: o.id as string, exists: true, name: String(o.name).slice(0, 120), implicit: !!o.implicit, workspaces: counts[i], partner_code: codes.get(o.id as string) ?? null })),
+    items: rows.map((o, i) => ({ id: o.id as string, exists: true, name: String(o.name).slice(0, 120), implicit: !!o.implicit, workspaces: counts[i], partner_code: codes.get(o.id as string)?.code ?? null, partner_code_noted_on: codes.get(o.id as string)?.on ?? null })),
     next: (data ?? []).length > size ? (rows[rows.length - 1].id as string) : null,
   };
 }

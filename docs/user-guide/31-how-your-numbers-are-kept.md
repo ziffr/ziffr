@@ -142,7 +142,7 @@ Ziffr counts every value against a daily limit, however it arrives: web form, fo
 
 ## A partner's code
 
-If you signed up through a partner's link on hosted Ziffr, your Organisation keeps the partner's code and the day it was noted. Ziffr Cloud, which handles Plans, reads the code to credit the partner. It holds nothing about you or your numbers, the partner sees neither, and it goes when the Organisation goes.
+If you signed up through a partner's link on hosted Ziffr, your Organisation keeps the partner's code and the day it was noted. Ziffr Cloud, which handles Plans, reads the code to credit the partner. The partner sees the day you signed up and whether you have a paid plan, not your name or your numbers. The code goes when the Organisation goes.
 
 ## Related
 
