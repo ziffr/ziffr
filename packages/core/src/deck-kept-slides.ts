@@ -3,6 +3,7 @@
 // Security: a deck's Share opens nothing here. Each slide asks again, for this person, exactly what opening the Snapshot
 // asks (shownForReader): the dashboard, a shown Snapshot and, of it, every Metric the part draws as they may see it now.
 // Never `asPerson`: files are made from the same answer, so the offered numbers a copy kept are never given.
+import { Refused } from "./actor";
 import type { SlideDescription, SlideOptions } from "@ziffr/pack/deck-description";
 import { DECK_DESCRIPTION_LIMITS, isTypedLine } from "@ziffr/pack/deck-description";
 import type { Actor } from "./actor";
@@ -59,7 +60,13 @@ function sectionIsCut(s: ShownSnapshot, bar: Widget): boolean {
 /** One Section of a Snapshot, from what this person sees of its cards. Words typed about the whole Section stay behind where it is cut. */
 function keptSection(s: ShownSnapshot, bar: Widget): KeptForm | null {
   const group = sectionGroups(drawnOfSnapshot(s)).find((g) => g.bar?.id === bar.id);
-  const options = group ? sectionSlideOptions(group) : null;
+  let options: ReturnType<typeof sectionSlideOptions> = null;
+  // Read, a Section with more cards than a slide takes stays out; adding one refuses (sectionsForDeck).
+  try {
+    options = group ? sectionSlideOptions(group) : null;
+  } catch (e) {
+    if (!(e instanceof Refused)) throw e;
+  }
   if (options?.line && sectionIsCut(s, bar)) options.line = withoutTypedWords(options.line);
   return options && { type: "section", metrics: metricsOfCards(options.cards), options, title: null };
 }

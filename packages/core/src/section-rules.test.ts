@@ -1,6 +1,6 @@
 // Section (GLOSSARY: Section): which cards belong to it, how it moves and folds with them, and what its line says and does not say.
 import { describe, expect, it } from "vitest";
-import { cardsOfSection, canMoveSection, dropSection, foldedCards, foldLayout, moveSection, sectionGroups, sectionLine, sectionPicks, sectionText, unfoldLayout, widgetForReader } from "./section-rules";
+import { cardsOfSection, canMoveSection, dropSection, foldedCards, foldLayout, moveSection, sectionGroups, sectionLine, sectionPicks, sectionText, unfoldLayout, widgetForReader, withoutCutSectionWords } from "./section-rules";
 import type { CanvasData, Metric, WidgetSettings } from "./types";
 
 const card = (id: string, x: number, y: number, w = 4, h = 5) => ({ id, template: "number", x, y, w, h });
@@ -84,4 +84,12 @@ it("keeps two whole ids of whatever is stored, and names no pick a reader does n
   expect(sectionPicks({ sectionMetrics: [3, 3, -1, 1.5, "4", 5, 6] as never })).toEqual([3, 5]);
   expect(widgetForReader({ template: "section", metric_ids: [7], settings: { sectionMetrics: [1, 2] } }, (id) => id === 1)).toMatchObject({ metric_ids: [], settings: { sectionMetrics: [1] } });
   expect(widgetForReader({ template: "number", metric_ids: [2], settings: {} }, (id) => id === 1)).toBeNull();
+});
+
+it("sends no typed words of a Section that lost a card, and keeps those of a whole one", () => {
+  const words = (id: string, y: number) => ({ ...bar(id, y), settings: { sectionLine: "words", sectionWords: "All on track" } as WidgetSettings });
+  const all = [words("A", 0), { ...card("a1", 0, 1), settings: {} }, { ...card("a2", 4, 1), settings: {} }, words("B", 8), { ...card("b1", 0, 9), settings: {} }];
+  const [a, , b] = withoutCutSectionWords(all, all.filter((w) => w.id !== "a2"));
+  expect(a!.settings).toEqual({ sectionLine: "problems" });
+  expect(b!.settings).toEqual({ sectionLine: "words", sectionWords: "All on track" });
 });

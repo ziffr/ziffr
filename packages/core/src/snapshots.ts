@@ -56,7 +56,7 @@ import type { DemoTextKind } from "./demo-text";
 import { demoKindOfWord, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
 import { cleanNoteHeading, cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
 import { withoutLineage } from "./lineage-strip";
-import { sectionGroups, widgetForReader } from "./section-rules";
+import { cutSectionIds, widgetForReader, withoutCutSectionWords } from "./section-rules";
 import { lateForSections } from "./section-late";
 
 /** The words of a widget a Snapshot keeps editable: its title and a Finding's kicker, headline, subline, footnote
@@ -433,7 +433,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // A View Link also keeps to the Metrics agreed when it was made.
   // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
   const visible = new Set([...(allowed ? [...seen].filter((m) => allowed.includes(m)) : seen), ...Object.keys(offered ?? {}).map(Number)]);
-  const shown = widgets.flatMap((w) => widgetForReader(w, (m) => visible.has(m)) ?? []).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
+  const shown = withoutCutSectionWords(widgets, widgets.flatMap((w) => widgetForReader(w, (m) => visible.has(m)) ?? [])).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
   const ids = new Set(data.metrics.map((m) => m.id).filter((m) => visible.has(m)));
   // Quarters are drawn from the workspace's year start now: a Snapshot taken under another keeps its values, and
   // Comparisons are computed, so they follow (spec 0017). Its numbers are written in the Number Style of now, and a
@@ -503,8 +503,7 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...(opts.noGoals ? withoutGoals(seen.data) : seen.data), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
-  const given = new Set(seen.widgets.map((w) => w.id));
-  const cutSections = sectionGroups(frozen.widgets).flatMap((g) => (g.bar && g.cards.some((c) => !given.has(c.id)) ? [Number(g.bar.id)] : []));
+  const cutSections = [...cutSectionIds(frozen.widgets, seen.widgets)].map(Number);
   return { ...summary(row), name: frozen.name, intro: String(words.intro ?? ""), widgets: seen.widgets, kept: frozen.widgets.length, cutSections, data };
 }
 
@@ -574,6 +573,11 @@ export async function editSnapshotWords(actor: Actor, snapshotId: number, words:
   const seen = await forReader(actor, frozen.widgets, frozen.data, frozen.themeId);
   const current = await readWords(actor.workspaceId, row);
   const next = cleanWords(actor, words, new Set(seen.widgets.map((w) => String(w.id))), current);
+  // A writer who lacks a card of a Section is not given its words, so their save keeps them.
+  for (const id of cutSectionIds(frozen.widgets, seen.widgets)) {
+    const kept = current.widgets?.[id]?.sectionWords;
+    if (kept !== undefined && next.widgets?.[id]) next.widgets[id] = { ...next.widgets[id], sectionWords: kept };
+  }
   if (JSON.stringify(next) === JSON.stringify(current)) return;
   await ensureBaseline("snapshot", snapshotId, actor.personId);
   const { error } = await db().from("dashboard_snapshots").update({ words: await sealedWords(actor.workspaceId, snapshotId, next) }).eq("id", snapshotId).eq("workspace_id", actor.workspaceId);

@@ -77,8 +77,8 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
     const m = loaded.metrics.find((x) => x.id === metricId);
     return m ? [{ metricId, periods: (loaded.series[m.slug] ?? []).map((p) => p.period) }] : [];
   }));
-  // What a Section's line needs, cut to this person as the rest is (GLOSSARY: Section). The Front page draws no Section.
-  const { widgets: placed, data } = front ? { widgets: ws, data: { ...withOffered, chartNotes: notes } } : await withSections(actor.workspaceId, ws, { ...withOffered, chartNotes: notes });
+  // What a Section's line needs, cut to this person as the rest is (GLOSSARY: Section). The Front page draws no Section, but its widgets go to the browser too.
+  const { widgets: placed, data } = await withSections(actor.workspaceId, ws, { ...withOffered, chartNotes: notes });
   // Where a Widget has nothing to draw yet, someone who submits its Metric may record the first value there. Not in the
   // Read view, which only reads, nor on the Front page, which offers its own; the core answers only for the viewer's own
   // submitting.

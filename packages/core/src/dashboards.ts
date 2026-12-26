@@ -169,16 +169,20 @@ function freePlaceIn(existing: { x: number; y: number; w: number; h: number; tem
 
 /** A Section's settings as they are kept (GLOSSARY: Section): what its line says, the maker's words for it, the Metrics picked for it and whether it starts folded; nothing else a browser
  * sent. A Metric is picked from the cards of this Dashboard and only by who sees it, so the line can tell nobody of a Metric no card shows them. */
-async function sectionSettings(actor: Actor, dashboardId: number | null, sent: unknown): Promise<WidgetSettings> {
+async function sectionSettings(actor: Actor, dashboardId: number | null, sent: unknown, stored: readonly number[] = []): Promise<WidgetSettings> {
   const s = (sent && typeof sent === "object" ? sent : {}) as WidgetSettings;
   if (s.sectionLine !== undefined && !SECTION_LINES.includes(s.sectionLine)) throw new Refused("Choose what the line beside the heading says: problems, metrics, words or none.");
   const words = String(visitorOptionalText(actor, kept(cleanNoteHeading(s.sectionWords)), "description"));
-  const picks = s.sectionMetrics === undefined || s.sectionMetrics === null ? [] : ids(s.sectionMetrics);
+  let picks = s.sectionMetrics === undefined || s.sectionMetrics === null ? [] : ids(s.sectionMetrics);
   if (picks.length > SECTION_PICK_MAX) throw new Refused("A Section's line shows one or two Metrics.");
   if (picks.length) {
     const drawn = new Set(dashboardId === null ? [] : await metricsDrawnOn(actor, dashboardId));
+    // A pick kept from before that no card draws any more, or that this person does not see, is dropped; only newly sent ones are refused.
+    const stale = new Set<number>();
+    for (const m of picks.filter((x) => stored.includes(x))) if (!drawn.has(m) || !(await assertSeesMetricsOrOffered(actor, [m]).then(() => true, () => false))) stale.add(m);
+    picks = picks.filter((m) => !stale.has(m));
     if (!picks.every((m) => drawn.has(m))) throw new Refused("Pick a Metric that a card on this dashboard shows.");
-    await assertSeesMetricsOrOffered(actor, picks);
+    if (picks.length) await assertSeesMetricsOrOffered(actor, picks);
   }
   return { sectionLine: sectionLineOf(s), ...(words ? { sectionWords: words } : {}), ...(picks.length ? { sectionMetrics: picks } : {}), ...(s.sectionFolded === true ? { sectionFolded: true } : {}) };
 }
@@ -246,6 +250,7 @@ async function fromTeamTemplate(actor: Actor, id: number, fills: number[][] | un
   const t = data as TeamTemplate | null;
   if (!t || t.kind !== "widget" || !fills || !fillsComplete(t.slots, fills)) throw new Forbidden();
   const w = fromTemplate(t as WidgetTemplate, fills);
+  if (w.template === "section") throw new Refused("A Section cannot be made from a Widget Template.");
   // A team template keeps the checked copy of its widget's View Design, also after the design left the Workspace.
   w.settings = visitorSettings(actor, settings(w.settings));
   // A Metric offered to this Workspace may fill a Slot too; placeWidget runs assertOfferedFit on the result (spec 0100 ticket 3).
@@ -481,7 +486,8 @@ async function settleRatingSettings(actor: Actor, template: string, settings: Wi
 }
 
 /** Changes a widget's template, settings, title or Metrics (including Free Layouts and composed stories). */
-export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }, opts: { confirmReveal?: boolean; expectedCount?: number;
+export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[];
+  /** A Section's picks were sent anew: each is checked, none is dropped as a stored one. */ strictPicks?: boolean }, opts: { confirmReveal?: boolean; expectedCount?: number;
   /** Set only by the core (`setWidgetMetrics`), never from a browser: Metrics already on the widget need no sight of the actor's to stay. */ keepUnseen?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
   if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
@@ -568,7 +574,7 @@ async function updateSection(actor: Actor, cur: Widget, patch: Parameters<typeof
   if (patch.metricIds?.length) throw new Refused("A Section draws no Metric itself. Pick the Metrics for its line in its settings.");
   const update: Record<string, unknown> = {};
   if (patch.settings !== undefined) {
-    update.settings = await sectionSettings(actor, cur.dashboard_id, patch.settings);
+    update.settings = await sectionSettings(actor, cur.dashboard_id, patch.settings, patch.strictPicks ? [] : sectionPicks(cur.settings));
     await assertVisitorRoom(actor, cur.dashboard_id, update.settings, cur.id);
   }
   if (patch.title !== undefined) update.title = noteHeading(actor, patch.title);

@@ -224,3 +224,20 @@ export function widgetForReader<T extends { template: string; metric_ids: number
   if (isSection(w)) return { ...w, metric_ids: [], settings: { ...w.settings, ...(w.settings?.sectionMetrics ? { sectionMetrics: sectionPicks(w.settings).filter(sees) } : {}) } };
   return widgetMetricIds(w.metric_ids ?? [], w.settings).every(sees) ? w : null;
 }
+
+/** The ids of the Sections of `all` of which `kept`, what one reader gets of it, lacks a card. */
+export function cutSectionIds(all: readonly Placed[], kept: readonly { id: string | number }[]): Set<string> {
+  const given = new Set(kept.map((w) => String(w.id)));
+  return new Set(sectionGroups(all).flatMap((g) => (g.bar && g.cards.some((c) => !given.has(String(c.id))) ? [String(g.bar.id)] : [])));
+}
+
+/** `kept` with no typed words on a Section that lacks a card of `all`: they were written about the whole of it, so its line says the problems of what is left (as `withoutTypedWords` does for a slide). */
+export function withoutCutSectionWords<T extends { id: string | number; settings: WidgetSettings }>(all: readonly Placed[], kept: readonly T[]): T[] {
+  const cut = cutSectionIds(all, kept);
+  return kept.map((w) => {
+    if (!cut.has(String(w.id))) return w;
+    const settings = { ...w.settings };
+    delete settings.sectionWords;
+    return { ...w, settings: { ...settings, ...(settings.sectionLine === "words" ? { sectionLine: "problems" as const } : {}) } };
+  });
+}

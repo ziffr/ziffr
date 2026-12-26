@@ -446,11 +446,11 @@ The arrow before the heading hides the Section's widgets and moves what is below
 | **My own words** | A fixed text. |
 | **Nothing** | Only the heading. |
 
-Green and red appear only where a Target or the Polarity says what is good, always with a sign. The line counts only the Metrics you may see, so two people can have different lines. A widget that shows "everything you may see" or a Tag instead of chosen Metrics is not counted, and neither is a running total that is not final.
+Green and red appear only where a Target or the Polarity says what is good, always with a sign. The line counts only the Metrics you may see, so two people can have different lines. Where a View Link, a Snapshot or a program leaves out a widget of the Section for a reader, **My own words** are not shown to them, because they were written about all of it; they see the problems instead. A widget that shows "everything you may see" or a Tag instead of chosen Metrics is not counted, and neither is a running total that is not final.
 
 **Example.** Put a Section "Sales" above three sales widgets and "Costs" above the rest. In the morning, fold what says "All on target".
 
-View Links and Snapshots show Sections too, and there they can also be folded. A dashboard template keeps them; a number picked for the line stays only if a widget of the template shows it.
+View Links and Snapshots show Sections too, and there they can also be folded. A View Link never says that values are late. A dashboard template keeps them; a number picked for the line stays only if a widget of the template shows it.
 
 ## Gallery
 

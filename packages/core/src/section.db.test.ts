@@ -147,3 +147,46 @@ describe("a Section's line outside the page", () => {
     await expect(updateWidgetWithKey(key, dash, (await read()).id, { view: "number" })).rejects.toBeInstanceOf(Unusable);
   });
 });
+
+describe("a Section that a reader gets only in part", () => {
+  it("shows no typed words to them, and no View Link says a value is late", async () => {
+    const { as, dash, section, tagged, payroll } = await setup();
+    await removeWidget(as.sara, tagged);
+    const paid = await placeWidget(as.sara, dash, { type: "metric", id: payroll.id }, undefined, { confirmReveal: true });
+    await updateWidget(as.sara, section, { settings: { sectionLine: "words", sectionWords: "All closed" } });
+    const snapshot = await takeSnapshot(as.sara, dash, october);
+    await showSnapshot(as.sara, snapshot);
+    // With its card gone from the dashboard, only Sara still sees Payroll: the others get the Section without that card.
+    await removeWidget(as.sara, paid);
+    expect(at((await openSnapshot(as.sara, snapshot)).widgets, section).settings).toMatchObject({ sectionWords: "All closed" });
+    const kept = await openSnapshot(as.vera, snapshot);
+    expect(at(kept.widgets, section).settings).toMatchObject({ sectionLine: "problems" });
+    expect(JSON.stringify(kept.widgets)).not.toContain("All closed");
+    const { secret } = await createAccessKey(as.vera, { name: "Assistant", scopes: ["dashboards:read"] as Scope[], expiresOn: inAMonth() });
+    const read = await getSnapshotWithKey((await actorForKey(secret)) as KeyActor, snapshot);
+    expect(JSON.stringify(read.widgets)).not.toContain("All closed");
+    for (const frozen of [false, true]) {
+      const view = await openViewLink(await createViewLink(as.sara, "dashboard", dash, { label: `Link ${frozen}`, expires: inAMonth(), frozen }));
+      expect(view!.data!.late, `frozen ${frozen}`).toBeUndefined();
+    }
+  });
+
+  it("drops a stored pick no card draws any more when something else is saved, and still refuses one newly sent", async () => {
+    const { as, dash, section, card, tagged, revenue, payroll } = await setup();
+    await removeWidget(as.sara, tagged);
+    await updateWidget(as.sara, section, { settings: { sectionLine: "metrics", sectionMetrics: [revenue.id] } });
+    await removeWidget(as.sara, card);
+    await updateWidget(as.sara, section, { settings: { sectionLine: "metrics", sectionMetrics: [revenue.id], sectionFolded: true } });
+    expect((await stored(section)).settings).toMatchObject({ sectionFolded: true });
+    expect(((await stored(section)).settings as { sectionMetrics?: number[] }).sectionMetrics ?? []).toEqual([]);
+    await expect(updateWidget(as.sara, section, { settings: { sectionLine: "metrics", sectionMetrics: [payroll.id] } })).rejects.toBeInstanceOf(Refused);
+    expect(dash).toBeTruthy();
+  });
+
+  it("is not made from a Widget Template", async () => {
+    const { w, as, ids, dash } = await setup();
+    const t = await db().from("team_templates").insert({ workspace_id: w.id, owner_id: ids.sara, kind: "widget", name: "Bar", view: "section", slots: [], body: { metricSlots: [], settings: {}, title: null }, w: 12, h: 1 }).select("id").single();
+    expect(t.error).toBeNull();
+    await expect(placeWidget(as.sara, dash, { type: "template", id: t.data!.id as number, fills: [] })).rejects.toBeInstanceOf(Refused);
+  });
+});

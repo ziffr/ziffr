@@ -5,7 +5,7 @@
 // over. A key never shows, deletes or rewrites a Snapshot: that stays with people.
 import type { ApiSection } from "./api-dashboards";
 import type { Widget } from "./types";
-import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader } from "./section-rules";
+import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, withoutCutSectionWords } from "./section-rules";
 import { assertCan, assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { noteOf, Unusable, type ApiNote } from "./api-dashboards";
 import { stillExisting } from "./deleted-metrics";
@@ -62,7 +62,8 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
   const openSlugs = new Set(open.map((m) => m.slug));
   const slugOf = new Map(open.map((m) => [m.id, m.slug]));
   // A Section's line is written from what this program may read alone (GLOSSARY: Section).
-  const readable = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m))).map((w) => widgetForReader(w as Widget, (id) => slugOf.has(id)) ?? (w as Widget));
+  const openWidgets = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m)));
+  const readable = withoutCutSectionWords(s.widgets, openWidgets.map((w) => widgetForReader(w as Widget, (id) => slugOf.has(id)) ?? (w as Widget)));
   const sectionOf = (w: { id: number; template: string }): { section?: ApiSection } => {
     const own = readable.find((x) => x.id === w.id);
     if (!own || !isSection(own)) return {};
@@ -72,7 +73,7 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
       says: line === "words" ? words ?? "" : sectionText(sectionLine(own, readable, { ...s.data, metrics: open })),
     } };
   };
-  const widgets = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m))).map((w) => {
+  const widgets = openWidgets.map((w) => {
     const settings = (w.settings ?? {}) as Record<string, unknown>;
     const words: Record<string, string> = {};
     if (TEMPLATES[w.template]?.kind === "story") for (const k of ["kicker", "headline", "subline", "footnote", "source"]) if (typeof settings[k] === "string" && settings[k]) words[k] = settings[k] as string;

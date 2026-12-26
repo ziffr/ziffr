@@ -56,9 +56,8 @@ import { track } from "./analytics";
 import { frozenOffered, offeredDeckForLink, offeredForLink, offeredPlacedCount } from "./offered-beyond";
 import { keptBeyond } from "./offered-copies";
 import { forOutsiders, insideOnly } from "./outsider-cut";
-import { widgetForReader } from "./section-rules";
-import { isSectionSlide, sectionOptions, slidesFor, widgetsOfSlides } from "./deck-sections";
-import { lateForSections } from "./section-late";
+import { isSection, sectionPicks, widgetForReader, withoutCutSectionWords } from "./section-rules";
+import { isSectionSlide, sectionOptions, slidesFor } from "./deck-sections";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
 export const MAX_DAYS = 90;
@@ -207,6 +206,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // panels, free layouts) can name a Metric, so a widget that draws any left-out Metric stays out whole. Each widget
   // goes out with the fields drawing needs, nothing else.
   if (widgets) {
+    const all = widgets;
     widgets = widgets
       .filter((w) => !allowedWidgets || allowedWidgets.includes(w.id))
       // A widget of "all Metrics tagged X" is never shown to someone outside: a link shows a list its maker chose (spec 0038).
@@ -215,13 +215,12 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
       .filter((w) => !readsAllRatings(w.template, w.settings) && !readsAllSeen(w.template, w.settings))
       .flatMap((w) => widgetForReader(w, (m) => ids.has(m) || offered?.[m] !== undefined) ?? [])
       .map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
+    widgets = withoutCutSectionWords(all, widgets);
   }
   // The deck as this link shows it: only the records it had when the link was made, nothing from other sites.
   const document = type === "deck" ? deckForLink(withoutNestedTagSources(stripOutsideContent(slides)), ids, allowedShapes ?? null) : undefined;
   // A Total's periods go to someone outside only while it is open, or where the link shows every Metric counted.
   const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));
-  // What a Section's line counts as late, among the Metrics that go out only.
-  if (widgets) full.late = await lateForSections(ws, widgets, full.metrics.filter((m) => ids.has(m.id)));
   // A deck made from a Snapshot draws its Metrics as of the period's end: then only that much goes out (spec 0013).
   // Read from the deck this link shows, so a widget added since cannot make a Metric go out whole again.
   const cut = shownData(full, ids, obj.theme_id ?? null, totals);
@@ -259,8 +258,6 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // A Section goes out cut to the cards whose every Metric may go; a link shows no Snapshot, so its Summary counts none.
   const slides = slidesFor(asked, (m) => seen.has(m) || offeredNow.has(m));
   if (!slides.length) return null;
-  const late = await lateForSections(ws, widgetsOfSlides(slides), full.metrics.filter((m) => seen.has(m.id)));
-  if (late) full.late = late;
   // Only the Metrics of the slides that go out, not every one the link was made with.
   const ids = new Set(slides.flatMap((s) => s.metrics));
   const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));
@@ -463,6 +460,11 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
     if (copy.goals) copy.goals = pick(copy.goals, keepIds);
     copy.offered = offered;
+    // A View Link never says a value is late.
+    delete copy.late;
+    // A Section names no picked Metric the link no longer shows.
+    const named = new Set([...keepIds, ...Object.entries(offered ?? {}).filter(([, t]) => t.state === "available").map(([id]) => Number(id))]);
+    const sectionsCut = frozen.widgets?.map((w) => (isSection(w) && w.settings.sectionMetrics ? { ...w, settings: { ...w.settings, sectionMetrics: sectionPicks(w.settings).filter((id) => named.has(id)) } } : w));
     if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
     // Its numbers are written in the workspace's Number Style now, and a Metric kept before units had a side shows
@@ -474,7 +476,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // What rests on a Total is judged again by how the Totals stand now, and what it rested on never goes out.
     const shown = new Set(metrics.map((m) => m.id));
     const gated = gateTotals({ metrics, series: copy.series, targets: copy.targets, pending: copy.pending }, await allowedNow(ws, rests, (m) => shown.has(m)));
-    return { ...frozen, document, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
+    return { ...frozen, widgets: sectionsCut, document, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
   }
   // A link to a Snapshot reads it each time, so a deleted Snapshot ends the link; its words are those kept with it.
   if (link.snapshot_id) {
@@ -512,7 +514,11 @@ function withoutNamers(widgets: Widget[], ids: number[]): { widgets: Widget[]; i
 
 /** What a View Link to a Snapshot shows: its widgets as the reader may see them, with the words kept with it. */
 function snapshotPayload(dashboardId: number, s: NonNullable<Awaited<ReturnType<typeof snapshotForLink>>>, seen: Awaited<ReturnType<typeof forReader>>): ViewPayload {
-  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data: seen.data, widgets: seen.widgets.map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt }, asOf: s.takenAt };
+  // A View Link never says a value is late; the Snapshot itself keeps what it counted.
+  const data = { ...seen.data };
+  delete data.late;
+  // The words of a Section that lost a card on the way to the link (withoutNamers, the link's own list) are not sent either.
+  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data, widgets: withoutCutSectionWords(s.widgets, seen.widgets).map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt }, asOf: s.takenAt };
 }
 
 /** The Totals, and formulas that read one, that a new View Link to this dashboard or deck (or Snapshot) would show

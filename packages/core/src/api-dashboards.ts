@@ -308,7 +308,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
     if (cur.template === "section" || input.view === "section") {
       if (cur.template !== "section" || (input.view && input.view !== "section")) throw new Unusable("A Section stays a Section. Add another widget instead.");
       if (input.metrics?.length || input.settings) throw new Unusable("A Section draws no Metric itself: set its line in “section”.");
-      await updateWidget(creator, cur.id, { ...(input.section ? { settings: keySection(cur.settings ?? {}, input.section, bySlug) } : {}), ...(input.title !== undefined ? { title: input.title } : {}) });
+      await updateWidget(creator, cur.id, { ...(input.section ? { settings: keySection(cur.settings ?? {}, input.section, bySlug), strictPicks: input.section.metrics !== undefined } : {}), ...(input.title !== undefined ? { title: input.title } : {}) });
       return;
     }
     if (input.section) throw new Unusable("“section” is only for the view “section”.");
