@@ -16,3 +16,8 @@ export async function DemoDataBar({ actor }: { actor: Actor }) {
     </p>
   );
 }
+
+/** The line over numbers that are made up, where the banner of every page is not there or may be gone: View Links and Snapshots. */
+export const madeUpLine = (
+  <p role="status" className="shrink-0 border-b border-[var(--border)] bg-[var(--muted)] px-4 py-2 text-center text-sm font-semibold text-[var(--foreground)]">Demo data: some numbers here are made up, not real.</p>
+);

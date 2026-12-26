@@ -5,7 +5,7 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
-import { workspaceSettingsOf } from "./workspace-row";
+import { holdOf } from "./held-sending";
 import { forgetSlackAccountLinks } from "./slack-account-links";
 import { currentForecasts } from "./forecast-values";
 import { closeForSystem } from "./system-closes";
@@ -433,7 +433,7 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
     numberStyleOf(workspaceId),
   ]);
   // While there is Demo Data, Condensed Values may be made of made-up ones, so none is written.
-  const demo = Boolean((await workspaceSettingsOf(workspaceId))?.kit_demo_data_at);
+  const demo = (await holdOf(workspaceId)).demo;
   if (unread) throw new Error(UNREAD);
   // Names are sealed, so the order by name is made here, on the opened rows.
   const all = (await openRows("metrics", workspaceId, sealedRows)).sort((a, b) => String(a.name).localeCompare(String(b.name)));

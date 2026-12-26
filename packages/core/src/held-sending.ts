@@ -23,13 +23,13 @@ const NOT_OUTWARD: ReadonlySet<string> = new Set(["billing", "feedback", "market
 export type HeldReaches = { recipientId?: string; destination?: string; setup?: boolean };
 
 /** Whether a Workspace holds what goes out (`on`), whether an Owner switched that on (`set`; without it Demo Data is why,
- * and there are no testers), and who its testers are. Throws when it cannot be read, so nothing leaves. */
-export async function holdOf(workspaceId: string): Promise<{ on: boolean; set: boolean; testers: string[] }> {
+ * and there are no testers), whether it holds Demo Data (`demo`), and who its testers are. Throws when it cannot be read, so nothing leaves. */
+export async function holdOf(workspaceId: string): Promise<{ on: boolean; set: boolean; demo: boolean; testers: string[] }> {
   const { data, error } = await db().from("workspaces").select("hold_sending, hold_testers, kit_demo_data_at").eq("id", workspaceId).maybeSingle();
   if (error) throw new Error("Whether this Workspace holds what goes out could not be read, so nothing was sent.");
   const set = data?.hold_sending === true;
   const demo = Boolean(data?.kit_demo_data_at);
-  return { on: set || demo, set, testers: demo ? [] : ((data?.hold_testers as string[] | null) ?? []) };
+  return { on: set || demo, set, demo, testers: demo ? [] : ((data?.hold_testers as string[] | null) ?? []) };
 }
 
 /** Those of the testers who are still Members: a tester who left is not one. */

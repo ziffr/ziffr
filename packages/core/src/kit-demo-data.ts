@@ -2,6 +2,8 @@
 // holds it, and removing it. Filling is the paid part (ee/partner-kits); removing never needs a plan.
 // SECURITY: Demo Data never goes into a Workspace with real values: only a Nordwind or Showcase Workspace, or an ordinary
 // one whose values are all made up (or none). Only an Owner signed in as a person fills or removes it.
+import { dropWaiting, queueCalculationsOfTargets } from "./held-sending-settings";
+import { holdOf } from "./held-sending";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -52,7 +54,11 @@ export async function removeDemoData(actor: Actor): Promise<{ values: number; ta
   const comments = await drop("actions");
   const targets = await drop("series_values");
   const values = await drop("observations");
-  await markDemoData(actor.workspaceId, false);
   if (values || targets || comments) await audit(actor, { kind: "workspace.demo_data_removed", object: { type: "workspace", id: actor.workspaceId }, details: { values, targets, comments } });
+  // As when a hold ends: nothing queued about made-up numbers is sent afterwards. If this fails, the mark stays.
+  const held = (await holdOf(actor.workspaceId)).set;
+  if (!held) await dropWaiting(actor.workspaceId);
+  await markDemoData(actor.workspaceId, false);
+  if (!held) await queueCalculationsOfTargets(actor.workspaceId);
   return { values, targets, comments };
 }

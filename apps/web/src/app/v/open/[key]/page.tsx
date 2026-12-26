@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { madeUpLine } from "@/components/demo-data-bar";
 import { snapshotTitle } from "@ziffr/core/snapshot-periods";
 import { cookies } from "next/headers";
 import { openViewLink } from "@/lib/view-links";
@@ -33,11 +34,6 @@ function Words({ title, text }: { title: string; text: string }) {
   );
 }
 
-/** The line above a link's numbers while its Workspace holds Demo Data. */
-const demoLine = (
-  <p role="status" className="shrink-0 border-b border-[var(--border)] bg-[var(--muted)] px-4 py-2 text-center text-sm font-semibold text-[var(--foreground)]">Demo data: some numbers here are made up, not real.</p>
-);
-
 const gone = <Words title="This link does not work any more" text="It may have expired or been revoked. Ask whoever sent it for a new one." />;
 
 /** What an opened View Link shows. Expiry and revocation are asked on every load. */
@@ -48,7 +44,7 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
   if (!token) return <Words title="Open the link again" text="This page opens from the link you were sent, not from its own address. Open that link again; your browser needs to allow cookies." />;
   const view = await openViewLink(token, { count: !(await isNotAnOpen()) });
   if (!view) return gone;
-  const banner = view.demoData ? demoLine : null;
+  const banner = view.demoData ? madeUpLine : null;
   // A Snapshot says which period it keeps (spec 0013); anything else when its numbers are from.
   // The frame says whose numbers these are, in the dashboard's own Theme (ticket #542): its logo and accent, and the Workspace's name.
   // The logo goes as an address on this site, not inline, so the page stays light and the picture is cached.

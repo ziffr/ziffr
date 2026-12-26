@@ -132,7 +132,7 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
 }
 
 /** Drops whatever still waits to be sent, so that nothing held is sent after the hold ends. */
-async function dropWaiting(workspaceId: string): Promise<void> {
+export async function dropWaiting(workspaceId: string): Promise<void> {
   // Export runs first: cancelling one can queue an "export.ready" Webhook send, which must be dropped with the rest.
   const runs = await db().from("export_runs").update({ push_state: "cancelled", push_problem: null }).eq("workspace_id", workspaceId).eq("push_state", "waiting");
   const results = runs.error ? [runs] : await Promise.all([
@@ -144,7 +144,7 @@ async function dropWaiting(workspaceId: string): Promise<void> {
 
 /** The calculated Metrics of other Workspaces that may use this Workspace's Offers are calculated again: they got nothing
  * while it held what goes out. */
-async function queueCalculationsOfTargets(workspaceId: string): Promise<void> {
+export async function queueCalculationsOfTargets(workspaceId: string): Promise<void> {
   const offers = await db().from("offers").select("target_workspace_id").eq("source_workspace_id", workspaceId).is("withdrawn_at", null).eq("allow_calculations", true);
   if (offers.error) throw new Error("The calculations could not be queued.");
   const targets = [...new Set((offers.data ?? []).map((o) => o.target_workspace_id as string))];

@@ -9,6 +9,7 @@
 // as on the live dashboard; until then they are drafts for the dashboard's owner and Editors who see all they kept.
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
+import { holdOf } from "./held-sending";
 import { readsAllRatings, settingsWithoutNamers } from "./rating-widget-guard";
 import { readsAllSeen } from "./what-changed-rank";
 import { track } from "./analytics";
@@ -76,6 +77,8 @@ export type SnapshotWords = { intro?: string; widgets?: Record<string, WidgetWor
  * sealed `data` nor `metricIds`: their Metrics are read from `data.metrics`. `fontSet` is the dashboard's own Font Set,
  * by name, only where it had one; the Themes in `data` keep their own fonts. */
 type Frozen = { name: string; themeId: number | null; fontSet?: string; widgets: Widget[]; data: CanvasData; metricIds?: number[]; includesOffered?: boolean; offered?: Record<number, OfferedTile>;
+  /** Taken while the Workspace held Demo Data: it says for good that numbers are made up. */
+  demoData?: boolean;
   /** What was missing when it was taken, as ids only (missing.ts reads it for each reader). Absent before spec 0139. */
   missing?: KeptMissing };
 
@@ -109,6 +112,8 @@ export type SnapshotSummary = {
 export type OpenSnapshot = SnapshotSummary & { name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; canWrite: boolean; canDelete: boolean;
   /** How many of its widgets the reader does not get, because they draw Metrics the reader may not see now. */
   hiddenParts: number;
+  /** Taken while the Workspace held Demo Data. */
+  demoData?: boolean;
   /** The names of the Metrics it shows the reader that have been deleted since, without the mark. */
   deletedMetrics: string[];
   corrections: Correction[];
@@ -275,7 +280,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   const words: SnapshotWords = { intro: String(dash.intro ?? ""), widgets: Object.fromEntries(kept.map((w) => [String(w.id), wordsOf(w)])) };
   // A key Ziffr does not know is not kept.
   const font = fontSet(dash.font_set)?.key;
-  const frozen: Frozen = { name: dash.name, themeId: dash.theme_id ?? null, ...(font ? { fontSet: font } : {}), widgets: kept.map((w) => ({ ...w, title: null, settings: mapSettingsWords(w.settings, () => undefined) as WidgetSettings })), data, ...(isComplete(missing) ? {} : { missing }) };
+  const frozen: Frozen = { name: dash.name, themeId: dash.theme_id ?? null, ...(font ? { fontSet: font } : {}), widgets: kept.map((w) => ({ ...w, title: null, settings: mapSettingsWords(w.settings, () => undefined) as WidgetSettings })), data, ...(isComplete(missing) ? {} : { missing }), ...((await holdOf(ws)).demo ? { demoData: true } : {}) };
   // The words are bound to their Snapshot, so its id is taken first.
   const [snapshotId] = await reserveIds("dashboard_snapshots", 1);
   // The Breakdown labels it froze are words too: sealed for this Snapshot, at their place in its data.
@@ -488,7 +493,7 @@ export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asP
   const corrections = now ? correctedSince(seen.data, now) : [];
   // The box "What was missing" is read for this reader, by today's rules; a program gets the missing values only, and no name.
   const lines = await readMissing(actor, kept, { metrics: seen.data.metrics, now, valuesOnly: opts.asPerson !== true });
-  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections, missing: kept && lines.length ? { at: kept.at, lines } : null, closingId: row.interim ? await closingOf(actor, row) : null };
+  return { ...summary(row), name: frozen.name, themeId: frozen.themeId, intro: String(words.intro ?? ""), widgets: seen.widgets, data: opts.noGoals ? withoutGoals(seen.data) : seen.data, hiddenParts: seen.hidden, deletedMetrics: seen.deleted, canWrite: writer, canDelete: role === "owner", corrections, missing: kept && lines.length ? { at: kept.at, lines } : null, closingId: row.interim ? await closingOf(actor, row) : null, demoData: frozen.demoData };
 }
 
 /** What was missing in a Snapshot, the lines the actor may read; null when they may not open it. Used where a Snapshot is
@@ -554,7 +559,7 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
  * words written about it, nothing else. Null when it is a draft, deleted or of another dashboard. No Actor: the
  * link's owner chose to show it, as with any View Link (view-links.ts checks the link first). The offered numbers the copy kept are
  * given only to `withOffered` (the link builders, which judge them again: spec 0088 D5, D6); everyone else gets none. */
-export async function snapshotForLink(snapshotId: number, dashboardId: number, keptWords?: SnapshotWords | null, withOffered = false): Promise<{ name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; label: string; takenAt: string; interim: boolean; offered?: Record<number, OfferedTile>; words: SnapshotWords } | null> {
+export async function snapshotForLink(snapshotId: number, dashboardId: number, keptWords?: SnapshotWords | null, withOffered = false): Promise<{ name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; label: string; takenAt: string; interim: boolean; offered?: Record<number, OfferedTile>; demoData?: boolean; words: SnapshotWords } | null> {
   const { data } = await db().from("dashboard_snapshots").select(`${SUMMARY}, workspace_id, frozen, words`).eq("id", snapshotId).eq("dashboard_id", dashboardId).is("deleted_at", null).not("shown_at", "is", null).maybeSingle();
   const row = data as unknown as Row | null;
   if (!row?.frozen) return null;
@@ -565,7 +570,7 @@ export async function snapshotForLink(snapshotId: number, dashboardId: number, k
   const words = keptWords ?? await readWords(String(row.workspace_id), row);
   const widgets = withWords(row.frozen.widgets, words);
   const drawn = await inKeptFonts(String(row.workspace_id), keptDay(row.frozen.data, row), frozen.fontSet);
-  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, interim: Boolean(row.interim), words, ...(withOffered && row.frozen.offered ? { offered: row.frozen.offered } : {}) };
+  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, interim: Boolean(row.interim), words, demoData: row.frozen.demoData, ...(withOffered && row.frozen.offered ? { offered: row.frozen.offered } : {}) };
 }
 
 /** A shown Snapshot as one reader gets it on a deck's slide (spec 0061): what opening it shows them. */
