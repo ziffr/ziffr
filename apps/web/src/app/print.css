@@ -1,0 +1,34 @@
+/* Dashboards and Snapshots on paper (components/print-sheet.tsx). `html[data-printing]` is set only while the browser
+ * prints a page that draws a sheet, so other pages (decks print their own way) are not touched. */
+.print-sheet { position: absolute; left: -10000px; top: 0; width: 760px; color: var(--foreground); }
+.print-heading { margin-bottom: 16px; }
+.print-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.print-card { grid-column: span var(--span); min-width: 0; }
+
+@media print {
+  html[data-printing], html[data-printing] body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: var(--background) !important; }
+  html[data-printing] body { display: block !important; margin: 0; padding: 0; }
+  html[data-printing=""] body > :not(.print-sheet) { display: none !important; }
+  html[data-printing] .print-sheet { position: static; margin-inline: auto; zoom: 0.92; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-sheet .print-block { break-inside: avoid; }
+  .print-sheet .print-block.print-grows { break-inside: auto; }
+  .print-sheet .print-heading { break-after: avoid; }
+  .print-sheet .stock { box-shadow: none; border: 1px solid var(--border); }
+  /* A list or table is shown whole: no scroll box holds any of it back, and its header row comes again on each page. */
+  .print-sheet .print-grows :is(.stock, .stock *) { overflow: visible !important; max-height: none !important; }
+  .print-sheet thead { display: table-header-group; break-inside: avoid; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet button, .print-sheet [role="tooltip"] { display: none !important; }
+
+  /* The Front page keeps its own layout; only the app's frame, banners and buttons are left off. */
+  html[data-printing="front"] :is([data-slot="sidebar"], [data-slot="sidebar-gap"], [data-slot="sidebar-inset"] > div > :not(main), [data-slot="sidebar-wrapper"] > :not([data-slot="sidebar-inset"]), [data-no-print], [data-slot="breadcrumb"], main button) { display: none !important; }
+  html[data-printing="front"] body > :not(:has([data-print-front])) { display: none !important; }
+  /* The lead chart is drawn at the screen's height; its box must not shrink with the paper's width, or it runs over the caption. */
+  html[data-printing="front"] [data-print-front] figure > div:first-child { height: 20rem !important; }
+  html[data-printing="front"] [data-print-front] figure { break-inside: avoid; }
+  html[data-printing="front"] [data-print-front] h2 { break-after: avoid; }
+  html[data-printing="front"] [data-slot="sidebar-inset"], html[data-printing="front"] [data-slot="sidebar-inset"] > div, html[data-printing="front"] main { display: block !important; margin: 0; padding: 0; border: 0; box-shadow: none; }
+}
+@media print and (orientation: landscape) {
+  html[data-printing] .print-sheet { zoom: 1.28; }
+}

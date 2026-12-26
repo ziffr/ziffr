@@ -213,6 +213,10 @@ Choose **Grid** or **Read** in the **⋯** menu.
 
 On a phone the dashboard is always one column, so the menu does not list **Grid** and **Read**. Old story addresses open the dashboard in its Read view, and the old stories list opens the Dashboards list.
 
+## Print a dashboard
+
+Use your browser's Print command (**Ctrl+P**, or **Cmd+P** on a Mac) on a dashboard or on a Snapshot. The paper shows the name, the Workspace, the date and the Widgets in reading order, in light colours, without the menus and buttons. A card is not split across pages. It works for A4 and Letter, upright or sideways, and **Save as PDF** gives you a file.
+
 ## Use a Widget
 
 Every Widget has a **⋯** button (right-click opens the same menu) and a **Maximise** button that opens it over the whole screen (**Escape** or **Close** returns). **Maximise** also works on View Links and is left out of print and Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
