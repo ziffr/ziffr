@@ -820,7 +820,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   const ws = actor.workspaceId;
   // Series: the Target Series first, then Projections, each by period. A Target Series point is one number: the upper
   // end of the range for a Metric where lower is better, the lower end otherwise (compare.ts, targetFor).
-  const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).order("kind").order("period_start").order("id").range(from, to));
+  const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).eq("made_up", false).order("kind").order("period_start").order("id").range(from, to));
   for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
     // A Total that takes its Metrics' targets has none of its own to carry.
     if (m.noTargets && r.kind === "target") continue;

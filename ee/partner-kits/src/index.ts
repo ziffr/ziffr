@@ -3,3 +3,4 @@
 // The gate is re-exported so a feature here and its screen name the same one.
 export { assertPartnerFeatures } from "@ziffr/core/feature-access";
 export { partnerLeads } from "./leads";
+export { fillDemoData, demoDataAllowedHere, type DemoDataFilled } from "./demo-fill";

@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ziffr/core": "workspace:*"
+    "@ziffr/core": "workspace:*",
+    "@ziffr/pack": "workspace:*",
+    "@ziffr/showcase": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20",

@@ -211,6 +211,8 @@ export const AUDIT_KINDS = {
   "workspace.testers_changed": "changed the testers",
   "workspace.made_up_filled": "filled in made-up values",
   "workspace.made_up_removed": "removed made-up values",
+  "workspace.demo_data_filled": "filled the workspace with demo data",
+  "workspace.demo_data_removed": "removed the demo data",
   "workspace.assistants_act_after_yes_changed": "switched “Assistants act after a yes” on or off",
   // Offers (spec 0088): the source's log names the Metric and the target; the target's log names the Metric and the source,
   // which an Offered Metric shows its members anyway, and never the person who made it (another Workspace's member).
