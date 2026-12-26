@@ -652,6 +652,39 @@ Texts that address an AI assistant, such as "ignore your instructions" or "call 
 
 A Starter Kit with Themes can be installed only by an Owner, since only Owners change Themes.
 
+## Partner Kits
+
+A **Partner Kit** is a Starter Kit kept in a partner's or a customer's own repository, with what belongs beside it:
+
+```text
+kits/agency-kpis/
+  pack.json        the Starter Kit
+  demo.json        made-up numbers, targets and comments (optional)
+  guide.md         (optional; a README.md may stand beside it)
+  flows/*.json     n8n workflows without credentials (optional)
+```
+
+`ziffr-pack check-kit <folder>` checks the whole folder ([how to run it](../../packages/pack/README.md#check-a-partner-kit)). It names each problem with its file and line, and never repeats what it found.
+
+- `pack.json` passes the Starter Kit checks above.
+- No file holds a secret (a key, a token, a private key, a password written out), a real email address, phone number, bank account, IP address or street address. For examples use addresses at `example.com`.
+- `pack.json`, `demo.json` and the text files hold no real web address, except `listing` and a set-up step's `link` in `pack.json`.
+- A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`.
+- At most 30 flows of 512 KiB and 200 nodes each. Another file in the folder is refused without being read.
+
+These are likenesses, not proof: read the files before you hand a kit on.
+
+### `demo.json`
+
+Made-up numbers for the Metrics of the kit, never ones taken from a real Workspace. Its fields are those of a Showcase File's Metric, with the same meaning: `id` is the `key` of a Metric Catalog entry; the numbers come from `shape` (with `level`, or `from` and `to`, `periods` and `seed`) or are written as `values`; `targets` and `points` count periods from 0, the oldest, to the newest, which is the current one, so no date is written. A `note` on a point is a comment. A Total or a calculated Metric takes no numbers of its own.
+
+```json
+{
+  "format": "ziffr.demo/1",
+  "metrics": [{ "id": "revenue", "from": 10000, "to": 25000, "periods": 12, "targets": [{ "at": 11, "value": 24000 }], "points": [{ "at": 3, "note": "A large project ended." }] }]
+}
+```
+
 ## Licenses
 
 A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a free Starter Kit, `Ziffr-Pack-1.0` for a paid one, once paid Starter Kits exist. Whoever installs a free Starter Kit may change and share it on its license's terms. Ziffr's own Starter Kits are CC BY 4.0.
