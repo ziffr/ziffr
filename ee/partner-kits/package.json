@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-partner-kits",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Partner Kits: tools for partners who maintain Starter Kits. A paid feature.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}
