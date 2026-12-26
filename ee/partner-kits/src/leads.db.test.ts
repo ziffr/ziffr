@@ -7,11 +7,13 @@ import { hostedInstallation, organisationIdOf, workspace } from "@ziffr/core/tes
 import { partnerLeads } from "./leads";
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
+afterEach(async () => { delete process.env.ZIFFR_CLOUD_KEY; for (const c of cleanups.splice(0).reverse()) await c(); });
 const caller = { cloud: true } as never;
 
 describe("partnerLeads", () => {
   it("is for an accepted partner's Organisation Admin only", async () => {
+    // Paid features are read from what Ziffr Cloud pushed only where Cloud is set up.
+    process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
     cleanups.push(await hostedInstallation());
     const w = await workspace("Partner"); cleanups.push(w.cleanup);
     const owner = await w.person("owner");
