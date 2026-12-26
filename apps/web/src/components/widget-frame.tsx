@@ -120,6 +120,22 @@ function ChangeWindowMenu({ K, widget, change }: { K: typeof CM | typeof DM; wid
   );
 }
 
+/** The look of a Number widget. "With trend" is the default and is stored as no setting at all. */
+function NumberLookMenu({ K, widget, change, setLook }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void; setLook: (v: null) => void }) {
+  const { numberLook, ...rest } = widget.settings;
+  return (
+    <>
+      <K.Separator />
+      {/* Plain items, as for Show notes: a radio group does not fire inside this nested submenu. */}
+      {([["With trend", undefined], ["Calm", "calm"]] as const).map(([text, look]) => (
+        <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => change({ settings: look ? { ...rest, numberLook: look } : rest })} aria-current={numberLook === look ? "true" : undefined}>
+          <Check aria-hidden className={numberLook === look ? "" : "invisible"} /> Look: {text}
+        </K.Item>
+      ))}
+    </>
+  );
+}
+
 /** The period and columns of a Variance table (spec 0126): settings of the widget, so a Deck or Snapshot shows the same table. */
 function VarianceMenu({ K, widget, change }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void }) {
   const back = widget.settings.varianceBack ?? 0;
@@ -248,13 +264,6 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
     delete settings.showNotes;
     change({ settings: mode ? { ...settings, showNotes: mode } : settings });
   };
-  // "With trend" is the default and is stored as no setting at all.
-  const numberLook = (look: WidgetSettings["numberLook"]) => {
-    if (!widget.id) return;
-    const settings = { ...widget.settings };
-    delete settings.numberLook;
-    change({ settings: look ? { ...settings, numberLook: look } : settings });
-  };
   // The list becomes fixed only on a yes: the Metrics shown now are then shown to everyone the dashboard is shared with.
   const stopFollowingTag = async () => {
     if (!(await confirm({ title: "Keep today's Metrics and stop following the Tag?", description: "These Metrics will be shown to everyone this dashboard is shared with.", confirmLabel: "Stop following the Tag", destructive: false }))) return;
@@ -289,17 +298,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                   ))}
                 </>
               )}
-              {widget.template === "number" && (
-                <>
-                  <K.Separator />
-                  {/* Plain items, as for Show notes below: a radio group does not fire inside this nested submenu. */}
-                  {([["With trend", undefined], ["Calm", "calm"]] as const).map(([text, look]) => (
-                    <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => numberLook(look)} aria-current={widget.settings.numberLook === look ? "true" : undefined}>
-                      <Check aria-hidden className={widget.settings.numberLook === look ? "" : "invisible"} /> Look: {text}
-                    </K.Item>
-                  ))}
-                </>
-              )}
+              {widget.template === "number" && widget.id && <NumberLookMenu K={K} widget={widget} change={change} setLook={setLook} />}
               {(widget.template === "line" || widget.template === "bars") && (
                 <>
                   <K.Separator />
