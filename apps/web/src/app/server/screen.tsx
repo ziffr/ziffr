@@ -15,7 +15,7 @@ import { isDemo } from "@/lib/auth";
 import { SECOND_FACTOR_PATH, signedInActor } from "@/lib/installation";
 import { cn } from "@/lib/utils";
 import { askCall, askExport, askRestore, backUpNow, markSystem, restartEngine, saveWindow } from "./actions";
-import { NOTICES, VIEW_NAMES, WINDOW_NAMES } from "./words";
+import { NOTICES, VIA_NAMES, VIEW_NAMES, WINDOW_NAMES } from "./words";
 
 const TITLE = "Server";
 const href = (view: ServerView) => (view === "status" ? "/server" : `/server/${view}`);
@@ -121,6 +121,13 @@ function View({ data, page }: { data: ServerData; page: ServerPage }) {
                         <Input id={`${system.id}-${f.name}`} name={f.name} type={f.secret ? "password" : "text"} required={!f.optional} autoComplete={f.secret ? "new-password" : "off"} />
                       </div>
                     ))}
+                    {system.connected && (
+                      <div className="flex w-full flex-col gap-1">
+                        <Label htmlFor={`${system.id}-code`}>Code from your authenticator app for the server page</Label>
+                        <Input id={`${system.id}-code`} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
+                        <p className="text-sm text-muted-foreground">Replacing a login asks for the code of your account on the server page, not the one of Ziffr.</p>
+                      </div>
+                    )}
                     <Button type="submit" className={tap}>Save</Button>
                   </form>
                 </details>
@@ -195,7 +202,7 @@ function View({ data, page }: { data: ServerData; page: ServerPage }) {
           </SettingsSection>
           <SettingsSection title="What was done on this server">
             <ul className="flex flex-col divide-y text-sm">
-              {data.history.map((h, i) => <li key={i} className="py-2 [overflow-wrap:anywhere]">{h.at} · {h.who} · {h.action}{h.system && ` · ${h.system}`}</li>)}
+              {data.history.map((h, i) => <li key={i} className="py-2 [overflow-wrap:anywhere]">{h.at} · {h.who} · {h.action}{h.system && ` · ${h.system}`}{h.via && ` · ${VIA_NAMES[h.via]}`}</li>)}
             </ul>
           </SettingsSection>
         </>

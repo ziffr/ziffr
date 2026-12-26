@@ -86,6 +86,12 @@ describe("server section", () => {
     expect(await serverAction(me(), "backup-now", {}, env)).toEqual({ notice: "backup_started" });
   });
 
+  it("reads who vouched for each entry of the history, and nothing else", async () => {
+    reply = { status: 200, body: JSON.stringify({ role: "customer", views: ["access"], data: { history: [{ action: "a", via: "ziffr" }, { action: "b", via: "page" }, { action: "c", via: "<b>" }] } }) };
+    const page = await serverPage(me(), "access", undefined, env);
+    expect("data" in page && page.data?.view === "access" && page.data.history.map((h) => h.via)).toEqual(["ziffr", "page", null]);
+  });
+
   it("says when the console refuses or does not answer", async () => {
     reply = { status: 403, body: "{}" };
     expect(await serverPage(me(), "status", undefined, env)).toEqual({ refused: "not_allowed" });

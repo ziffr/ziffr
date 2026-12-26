@@ -18,7 +18,7 @@ export const SERVER_ACTIONS = ["restart-n8n", "backup-now", "restore", "export",
 /** One action of the Server Section. */
 export type ServerAction = (typeof SERVER_ACTIONS)[number];
 /** How a request or action went, as a word; the screen has the sentence. */
-export const SERVER_NOTICES = ["saved", "saved_ok", "saved_refused", "saved_untested", "bad_field", "expired", "failed", "slow_down", "restarted", "requested", "backup_started", "window_saved"] as const;
+export const SERVER_NOTICES = ["saved", "saved_ok", "saved_refused", "saved_untested", "code_wrong", "no_page_account", "bad_field", "expired", "failed", "slow_down", "restarted", "requested", "backup_started", "window_saved"] as const;
 /** One of the notice words. */
 export type ServerNotice = (typeof SERVER_NOTICES)[number];
 
@@ -49,7 +49,7 @@ export type ServerData =
   | { view: "logs"; services: string[]; service: string | null; text: string | null }
   | { view: "backups"; backups: { kind: string; name: string; at: string; mb: number }[] }
   | { view: "settings"; window: string; windows: string[] }
-  | { view: "access"; admin: string; consultants: string[]; history: { at: string; who: string; action: string; system: string }[] };
+  | { view: "access"; admin: string; consultants: string[]; history: { at: string; who: string; action: string; system: string; via: "ziffr" | "page" | null }[] };
 
 /** Why nothing is shown: not set up, the person may not, or the console did not answer. */
 export type ServerRefusal = { refused: "off" | "not_allowed" | "second_factor" | "locked" | "unreachable" };
@@ -84,7 +84,7 @@ function read(view: ServerView, raw: unknown): ServerData | null {
     case "settings":
       return { view, window: text(d.window, 20), windows: words(d.windows, 10) };
     case "access":
-      return { view, admin: text(d.admin, 254), consultants: words(d.consultants, 50), history: list(d.history, 100).map((h) => ({ at: text(h.at, 40), who: text(h.who, 254), action: text(h.action, 120), system: text(h.system, 60) })) };
+      return { view, admin: text(d.admin, 254), consultants: words(d.consultants, 50), history: list(d.history, 100).map((h) => ({ at: text(h.at, 40), who: text(h.who, 254), action: text(h.action, 120), system: text(h.system, 60), via: h.via === "ziffr" || h.via === "page" ? h.via : null })) };
   }
 }
 
