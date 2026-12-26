@@ -279,6 +279,8 @@ Owners see at the end of the page: "Encrypted with a key of its own. Deleting th
 
 With the Partner Edition, an Owner can fill a Workspace with the demo data of a partner kit, to show how it works: open **Settings > Workspace**, under **Demo data** choose the kit's `demo.json` and press **Fill with demo data**. Set up the kit's Metrics first; numbers go to the Metric set up under the same key, or else the one whose name reads as that key ("Open leads" for `open-leads`), and the page names the entries that fit none.
 
+![Picture of Demo data in the Workspace settings: the field for the kit's demo.json file and the button Fill with demo data.](../guides/images/partner-demo-data.webp)
+
 - It only works where no real number is: an empty Workspace, or your Nordwind or a Showcase Workspace.
 - Ended periods that have no value get one. What is there already is never replaced, and nothing is sent.
 - Every made-up number, target and comment is marked. The Metric page says so, and every page shows "This Workspace holds demo data" until it is removed.
