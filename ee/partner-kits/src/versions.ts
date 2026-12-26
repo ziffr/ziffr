@@ -3,6 +3,7 @@
 // Visibility: install facts only. A client shows as its Workspace's name; only Starter Kits that came over a live Kit
 // Connection with the acting Workspace are listed; item names are the kit's own, as offered, never a name read from the
 // client's Workspace; no number, value or content of the client's is read into the answer.
+import { allRows, mustRead } from "@ziffr/core/workspace-data";
 import { type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertPartnerFeatures } from "@ziffr/core/feature-access";
@@ -23,20 +24,20 @@ export type KitInUse = { packId: string; name: string; clients: ClientVersion[] 
 export async function listKitVersions(actor: Actor): Promise<KitInUse[]> {
   assertManages(actor);
   await assertPartnerFeatures(actor);
-  const found = await db().from("kit_connections").select("id, workspace_id, client:workspaces!kit_connections_workspace_id_fkey(name)").eq("partner_workspace_id", actor.workspaceId);
-  if (found.error) throw new Error("The clients could not be read.");
-  const clients = new Map((found.data ?? []).map((c) => [c.id as string, (c.client as unknown as { name: string }).name]));
-  if (!clients.size) return [];
+  const UNREAD = "The clients could not be read.";
+  const found = await allRows((from, to) => mustRead(db().from("kit_connections").select("id, workspace_id, client:workspaces!kit_connections_workspace_id_fkey(name)").eq("partner_workspace_id", actor.workspaceId).order("id").range(from, to), UNREAD));
+  const clients = new Map(found.map((c) => [c.id as string, (c.client as unknown as { name: string }).name]));
   const ids = [...clients.keys()];
-  const [installs, offers] = await Promise.all([
-    db().from("pack_installs").select("id, pack_id, version, kit_connection_id").in("kit_connection_id", ids),
-    db().from("kit_offers").select("connection_id, pack_id, version, name, item_names").in("connection_id", ids).eq("state", "accepted").order("decided_at"),
-  ]);
-  if (installs.error || offers.error) throw new Error("The clients could not be read.");
+  // In groups, so that many clients do not make one query too long; each read whole, page by page.
+  const groups = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
+  const read = await Promise.all(groups.map((some) => Promise.all([
+    allRows((from, to) => mustRead(db().from("pack_installs").select("id, pack_id, version, kit_connection_id").in("kit_connection_id", some).order("id").range(from, to), UNREAD)),
+    allRows((from, to) => mustRead(db().from("kit_offers").select("connection_id, pack_id, version, name, item_names").in("connection_id", some).eq("state", "accepted").order("decided_at").order("id").range(from, to), UNREAD)),
+  ])));
+  const rows = read.flatMap(([installs]) => installs);
   // The last accepted offer of a kit's version over a connection wins: it is what was installed.
   const at = (connection: unknown, pack: unknown, version: unknown) => JSON.stringify([connection, pack, version]);
-  const offered = new Map((offers.data ?? []).map((o) => [at(o.connection_id, o.pack_id, o.version), o]));
-  const rows = installs.data ?? [];
+  const offered = new Map(read.flatMap(([, offers]) => offers).map((o) => [at(o.connection_id, o.pack_id, o.version), o]));
   const kits = new Map<string, KitInUse>();
   for (let i = 0; i < rows.length; i += AT_ONCE) {
     await Promise.all(rows.slice(i, i + AT_ONCE).map(async (r) => {
