@@ -20,7 +20,7 @@ function KeyCard({ r, data, readOnly }: { r: KeyNumber; data: CanvasData; readOn
   const menu = !readOnly && r.pins && <PinMenu pins={r.pins} show={r.show} />;
   // The chat mark sits above the card's link, as the menu does.
   const action = (actions > 0 || notes > 0 || menu) && (
-    <span className="flex shrink-0 items-center gap-1">
+    <span key="action" className="flex shrink-0 items-center gap-1">
       {(actions > 0 || notes > 0) && <span className="relative z-10 flex"><OpenActionsButton slugs={slugs} actions={actions} notes={notes} about={r.name} /></span>}
       {menu}
     </span>
