@@ -234,7 +234,6 @@ describe("listContent: rows and their parts", () => {
     const page = await listContent(o, {});
     expect(page.items.map((i) => i.name)).toEqual(["Sara board"]);
     expect(page.items[0].parts.map((p) => p.kind).sort()).toEqual(["snapshot", "view_link"]);
-    expect(page.items[0].blocks).toEqual([]);
     expect(page.counts).toEqual({ all: 1, dashboard: 1, deck: 0, deck_template: 0 });
     const found = await listContent(o, { kinds: ["dashboard"], query: "january" });
     expect(found.items[0]).toMatchObject({ name: "Sara board", matched: false, partsTotal: 1 });

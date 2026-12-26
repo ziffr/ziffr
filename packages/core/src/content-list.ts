@@ -14,8 +14,6 @@ import type { WidgetSettings } from "./types";
 import { TEMPLATES } from "./widget-templates";
 import { ServerFault } from "./server-fault";
 import { MADE_DECKS_ON } from "./made-decks-on";
-import { allRows } from "./workspace-data";
-import { thumbnailBlocks, type ThumbBlock, type ThumbWidget } from "./dashboard-thumbnail-geometry";
 
 /** The kinds of thing the list holds, in the order of the spec. Anything else from a browser is refused. */
 export const CONTENT_KINDS = ["dashboard", "deck", "view_link", "snapshot", "deck_template", "finding"] as const;
@@ -62,8 +60,6 @@ export type ContentRow = ContentItem & {
   partsTotal: number;
   /** False when the row is there only for a part: it did not match the search, filters or kinds itself. */
   matched: boolean;
-  /** A dashboard's wireframe: places and kinds of widgets only, never a title, a value or a Metric. */
-  blocks?: ThumbBlock[];
 };
 /** Items of one owner that the actor may not see: a number only, never a name, id or title. */
 export type PrivateCount = { ownerId: string; count: number };
@@ -267,12 +263,6 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
   const from = (req.page - 1) * req.pageSize;
   const items = rows.slice(from, from + req.pageSize);
 
-  // The wireframes of this page's dashboards, all of them ones the actor sees: places and templates only, in one read.
-  const drawn = items.filter((i) => i.kind === "dashboard").map((i) => i.id);
-  if (drawn.length) {
-    const widgets = await allRows<ThumbWidget & { dashboard_id: number }>((a, b) => db().from("widgets").select("dashboard_id, template, x, y, w, h").eq("workspace_id", ws).in("dashboard_id", drawn).order("id").range(a, b));
-    for (const i of items) if (i.kind === "dashboard") i.blocks = thumbnailBlocks(widgets.filter((w) => w.dashboard_id === i.id));
-  }
   // The counts of hidden things follow the kinds asked for but not the search or filters, so a row never says less than the whole of what is hidden.
   const privateCounts = [...privateByOwner.entries()].map(([ownerId, count]) => ({ ownerId, count })).sort((a, b) => b.count - a.count || a.ownerId.localeCompare(b.ownerId));
   return { items, counts, privateCounts, total: rows.length, page: req.page, pageSize: req.pageSize, truncated };

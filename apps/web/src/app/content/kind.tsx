@@ -1,0 +1,24 @@
+// Content (GLOSSARY: Content, Dashboard, Deck, Deck Template, Finding, Snapshot, View Link). How a row says its kind: one
+// plain line icon and the kind's name as a small coloured label. Both show the kind only, never a value or a name.
+import { Camera, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, Presentation, type LucideIcon } from "lucide-react";
+import type { ContentKind } from "@ziffr/core/content-list";
+import { KIND_ONE } from "./params";
+
+/** The icon of each kind. */
+const ICONS: Record<ContentKind, LucideIcon> = { dashboard: LayoutDashboard, deck: Presentation, deck_template: LayoutTemplate, finding: Lightbulb, snapshot: Camera, view_link: Link2 };
+/** The colour of each kind's label (kinds.css); never red or green, which mean on or off target. */
+const COLOURS: Record<ContentKind, string> = {
+  dashboard: "text-[var(--kind-dashboard)]", deck: "text-[var(--kind-deck)]", deck_template: "text-[var(--kind-deck-template)]",
+  finding: "text-[var(--kind-finding)]", snapshot: "text-[var(--kind-snapshot)]", view_link: "text-[var(--kind-view-link)]",
+};
+
+/** The kind's icon in its narrow column; decoration only, as the label beside it says the kind. */
+export function KindIcon({ kind }: { kind: ContentKind }) {
+  const Icon = ICONS[kind];
+  return <Icon aria-hidden focusable="false" strokeWidth={1.75} className="size-5 shrink-0 text-muted-foreground" />;
+}
+
+/** The kind's name in its colour, with a thin border of the same colour, on a ground of its own so any Theme reads. */
+export function KindLabel({ kind }: { kind: ContentKind }) {
+  return <span className={`inline-block rounded-md border border-current/40 bg-[var(--kind-ground)] px-1.5 font-medium leading-4 ${COLOURS[kind]}`}>{KIND_ONE[kind]}</span>;
+}
