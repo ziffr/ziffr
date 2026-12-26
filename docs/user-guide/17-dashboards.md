@@ -238,7 +238,7 @@ Every Widget has a **⋯** button (right-click opens the same menu) and a **Maxi
 
 If a Widget draws a Metric you may not see, it says "No access to this metric. Ask its owner to share it."
 
-A speech bubble on the title bar shows how many questions and tasks are open. Click it (or press Enter) to read and answer those you may see. A number or gauge Widget with a Target Range shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
+A speech bubble on the title bar shows how many questions and tasks are open. Click it (or press Enter) to read and answer those you may see. A number or gauge Widget with a target (the period's own planned figure, else the Target Range) shows **On target**, **Too low** or **Too high**. Status-coloured bar charts draw met periods green and missed ones red, in the Theme's (or on Home your App Look's) colours; without a target, bars keep the first chart colour.
 
 Add to a dashboard also works from a Metric's page: **⋯** > **Add to dashboard**, ending with **New dashboard with this Metric** (not Guests).
 
