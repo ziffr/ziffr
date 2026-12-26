@@ -171,7 +171,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 
 #### Signing in to a console on the same server
 
-The console sends the browser to `/console-signin?state=...&code_challenge=...` (PKCE S256). Ziffr sends it back to `ZIFFR_CONSOLE_URL` with `code` and the same `state`. The console then posts `code` and `code_verifier` as a form to `/console-signin/token`, with `Authorization: Bearer <ZIFFR_CONSOLE_SECRET>`, and gets the person's address. A code works once, for one minute. Ziffr never takes the address to return to from the browser. Keep a sign-in of the console's own for when Ziffr is down.
+The console sends the browser to `/console-signin?state=...&code_challenge=...` (PKCE S256). Ziffr sends it back to `ZIFFR_CONSOLE_URL` with `code` and the same `state`. The console then posts `code` and `code_verifier` as a form to `/console-signin/token`, with `Authorization: Bearer <ZIFFR_CONSOLE_SECRET>`, and gets the person's address. A code works once, for one minute. Ziffr never takes the address to return to from the browser. Ziffr vouches for any Owner or Admin of any Workspace on this server who gave a second-factor code in the last 8 hours, so the console must admit only addresses on its own list. Keep a sign-in of the console's own for when Ziffr is down.
 
 ### 4. Build and run
 

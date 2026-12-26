@@ -33,5 +33,6 @@ export async function GET(req: Request) {
       ? page(403, "The server page needs your second factor. Give a code from your authenticator app, then open the server page again.", { href: SECOND_FACTOR_PATH, text: "Give a code" })
       : page(403, "The server page needs a second factor, which only the people who run this server can set up.");
   }
+  if (result.refused === "locked") return page(403, "Too many wrong codes. Wait 15 minutes, then open the server page again.");
   return page(400, "This sign-in request is not complete. Open the server page and start again.");
 }

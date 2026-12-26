@@ -4,11 +4,12 @@
 //
 // The browser carries only a one-time code (256 random bits, stored as a SHA-256 hash, one minute, one use, bound to the
 // console's address and to the console's PKCE S256 challenge). The console trades it server to server with the secret.
-// Vouched for: an Owner or Admin of a Workspace whose session passed a Second Factor. What that lets them do is the
+// Vouched for: an Owner or Admin of a Workspace whose session verified a code recently enough and who is not locked for wrong codes. What that lets them do is the
 // console's to decide: it applies its own list of people to the address it is told.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import type { Assurance } from "./admin-second-factor-rules";
+import { secondFactorLockedUntil } from "./admin-second-factor";
+import { codeIsFresh, type Assurance } from "./admin-second-factor-rules";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How long a code can be traded, in seconds. */
@@ -49,7 +50,7 @@ async function signedInAddress(personId: string): Promise<string | null> {
 }
 
 /** What `issueConsoleCode` answers: where to send the browser, or why not. */
-export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" | "second_factor" };
+export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" | "second_factor" | "locked" };
 
 /** Makes a one-time code for the signed-in person and says where the browser takes it. The actor's assurance comes from
  * the authentication service, never from the browser; `state` is handed back untouched for the console to match. */
@@ -60,7 +61,8 @@ export async function issueConsoleCode(actor: { personId: string; assurance?: As
   if (typeof state !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(state) || typeof codeChallenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) return { refused: "bad_request" };
   const personId = String(actor?.personId ?? "").slice(0, 64);
   if (!personId || !(await runsAWorkspace(personId)) || !(await signedInAddress(personId))) return { refused: "not_allowed" };
-  if (actor.assurance?.level !== "aal2") return { refused: "second_factor" };
+  if (!codeIsFresh(actor.assurance, "required")) return { refused: "second_factor" };
+  if (await secondFactorLockedUntil(personId)) return { refused: "locked" };
   const code = randomBytes(32).toString("base64url");
   // One code at a time per person, and nothing old is kept.
   await db().from("console_signin_codes").delete().lt("expires_at", new Date().toISOString());
@@ -94,6 +96,6 @@ export async function exchangeConsoleCode(request: { secret?: unknown; code?: un
   // Asked again, so a role taken away in between counts.
   const personId = data.person_id as string;
   const email = await signedInAddress(personId);
-  if (!email || !(await runsAWorkspace(personId))) return null;
+  if (!email || !(await runsAWorkspace(personId)) || (await secondFactorLockedUntil(personId))) return null;
   return { email, role: "owner_or_admin", aal: "aal2", audience: settings.url };
 }
