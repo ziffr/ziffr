@@ -1,5 +1,6 @@
 // Interim and Closing Snapshots (spec 0139; GLOSSARY: Interim Snapshot, Closing Snapshot), against the database: which one is
 // taken, what takes the place of what and who may cause it, and who reads what of the box "What was missing".
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { createDashboard, placeWidget, removeWidget } from "./dashboards";
@@ -51,8 +52,8 @@ describe("which Snapshot is taken", () => {
 
 describe("replacing an interim Snapshot", () => {
   it("through an Access Key takes the place only of the person's own untouched draft, the owner's key too", async () => {
-    const { w, sara, dash, owner, ben, live } = await setup();
-    const { data: key } = await db().from("api_keys").insert({ workspace_id: w.id, user_id: sara, name: "k", key_hash: `h-${dash}-${Date.now()}`, prefix: "zfr_t" }).select("id").single();
+    const { w, sara, dash, owner, live } = await setup();
+    const { data: key } = await db().from("access_keys").insert({ workspace_id: w.id, created_by: sara, name: "k", prefix: randomUUID().slice(0, 6), secret_hash: randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, ""), scopes: ["metrics:read"], expires_on: "2099-01-01" }).select("id").single();
     const viaKey = { ...early, accessKeyId: key!.id as number };
     const one = await takeSnapshot(owner, dash, october, viaKey);
     const two = await takeSnapshot(owner, dash, october, viaKey);
@@ -66,9 +67,14 @@ describe("replacing an interim Snapshot", () => {
     expect(await live()).toEqual([[two, true]]);
     const three = await takeSnapshot(owner, dash, october, early);
     expect(await live()).toEqual([[three, true]]);
-    // Nor one somebody else took.
-    await db().from("dashboard_snapshots").update({ taken_by: ben.personId }).eq("id", three);
-    await expect(takeSnapshot(owner, dash, october, viaKey)).rejects.toThrow(/in Ziffr only/);
+    expect(three).not.toBe(two);
+  });
+  it("through an Access Key never takes the place of one somebody else took, the owner's key too", async () => {
+    const { w, sara, dash, owner, ben, live } = await setup();
+    const { data: key } = await db().from("access_keys").insert({ workspace_id: w.id, created_by: sara, name: "k", prefix: randomUUID().slice(0, 6), secret_hash: randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, ""), scopes: ["metrics:read"], expires_on: "2099-01-01" }).select("id").single();
+    const bens = await takeSnapshot(ben, dash, october, early);
+    await expect(takeSnapshot(owner, dash, october, { ...early, accessKeyId: key!.id as number })).rejects.toThrow(/in Ziffr only/);
+    expect(await live()).toEqual([[bens, true]]);
   });
   it("keeps to the rules of deleting one, and writes each down", async () => {
     const { dash, owner, ben, live, deleted } = await setup();

@@ -69,7 +69,7 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
   }
   return (
     <PresentDashboard
-      dashboard={{ id: view.id, name: view.name, owner_id: "", theme_id: view.themeId, role: "viewer", intro: "" }}
+      dashboard={{ id: view.id, name: view.name, theme_id: view.themeId }}
       data={view.data}
       widgets={view.widgets ?? []}
       start={0}
