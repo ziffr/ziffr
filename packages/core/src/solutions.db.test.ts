@@ -2,6 +2,7 @@
 // all or nothing, only for Owners and Admins, a person in a role joins that one Workspace, and removal takes it all.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { proposedSolutionShares } from "./solution-shares";
 import { installSolution, listSolutions, previewSolution, removeSolution } from "./solutions";
 import { workspace } from "./test/db-fixtures";
 
@@ -82,5 +83,20 @@ describe("a Starter Kit that sets up several Workspaces", () => {
     expect((await db().from("workspaces").select("id", { count: "exact", head: true }).in("name", ["Leads", "Broken"])).count).toBe(before);
     expect(await listSolutions(w.actor(owner))).toEqual([]);
     expect((await db().from("solution_installs").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+  });
+
+  it("shares nothing that was not ticked, and only what was proposed", async () => {
+    const { w, owner, cmo } = await setUp();
+    const file = JSON.parse(kit()) as { workspaces: Record<string, unknown>[]; offers?: unknown };
+    delete file.offers;
+    file.workspaces = [{ key: "leads", name: "Leads", positions: [{ key: "cmo", name: "CMO", people: "one" }], contents: { metrics: [{ ...entry("leads", "Leads"), editors: ["cmo"] }, { ...entry("deals", "Deals"), viewers: ["cmo"] }] } }, { key: "sales", name: "Sales", contents: { metrics: [entry("calls", "Calls")] } }];
+    const text = JSON.stringify(file);
+    const preview = await previewSolution(w.actor(owner), text);
+    const people = [{ position: "cmo", people: [cmo] }];
+    const proposed = proposedSolutionShares(preview.workspaces[0]!, people, [], preview.installer);
+    expect(proposed.map((s) => [s.item, s.role, s.showsMore, s.suggested]).sort()).toEqual([["Deals", "viewer", true, false], ["Leads", "editor", true, false]]);
+    const made = await installSolution(w.actor(owner), text, { ...yes, people: { leads: people }, shares: { leads: [proposed.find((s) => s.item === "Deals")!.id] } });
+    const shares = await db().from("shares").select("user_id, role").eq("workspace_id", made.workspaces[0]!.id);
+    expect(shares.data).toEqual([{ user_id: cmo, role: "viewer" }]);
   });
 });

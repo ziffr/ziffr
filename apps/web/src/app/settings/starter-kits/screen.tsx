@@ -17,6 +17,8 @@ import { MyPacks } from "./my-packs";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import type { PackCard } from "@ziffr/core/pack-after-card";
 import { InstalledRow, type ShownPack } from "./installed";
+import { Solutions } from "./solutions";
+import type { InstalledSolution } from "@ziffr/core/solutions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { IncludedPackCard } from "@ziffr/core/included-pack-cards";
 
@@ -26,7 +28,7 @@ export type PacksView = "find" | "installed" | "mine";
 const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
 
 /** The Packs page's views, with what the page found the viewer may see. */
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view }: { installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackCard[]; /** The Marketplace's newest list; null while the connection is off. */ marketplace?: FoundPacks | null; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Starter Kit's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[]; /** The view the address asks for; one the viewer does not have opens the first. */ view?: string }) {
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [] }: { /** Kit Solutions installed from or into this Workspace, for Owners and Admins. */ solutions?: InstalledSolution[]; installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null; /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null; /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean; authorName?: string; offers?: OfferedItem[]; included?: IncludedPackCard[]; /** The Marketplace's newest list; null while the connection is off. */ marketplace?: FoundPacks | null; updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[]; demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle; /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean; /** The ways after a Starter Kit's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[]; /** The view the address asks for; one the viewer does not have opens the first. */ view?: string }) {
   const views: PacksView[] = [...(manages ? ["find" as const] : []), "installed", ...(drafts ? ["mine" as const] : [])];
   const [asked, setAsked] = useState(view);
   const open = views.find((v) => v === asked) ?? views[0]!;
@@ -41,6 +43,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   const installedView = (
     <div className="space-y-8">
       {manages && <Offers offers={offers} />}
+      <Solutions solutions={solutions} />
       {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Starter Kits.</p>
         : !installed.length ? <p className="text-sm text-muted-foreground">No Starter Kit yet.{manages ? " Pick one under Find a Starter Kit, or use Import from file." : ""}</p>
           : (

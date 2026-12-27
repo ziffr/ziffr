@@ -5,6 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { UpdatePlan } from "@ziffr/core/pack-updates";
+import { toast } from "sonner";
+import type { SolutionPreview } from "@ziffr/core/solutions";
+import { SolutionDialog } from "@/app/settings/starter-kits/solution-dialog";
 import { useAfterInstall } from "@/app/settings/starter-kits/after-install";
 import { UpdateDialog } from "@/app/settings/starter-kits/marketplace";
 import { useOpenPackPreview } from "@/app/settings/starter-kits/preview-view";
@@ -22,16 +25,18 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
   const router = useRouter();
   const openPreview = useOpenPackPreview();
   const added = useAfterInstall();
+  const [solution, setSolution] = useState<{ offer: Offer; preview: SolutionPreview } | null>(null);
   const [update, setUpdate] = useState<{ offer: Offer; plan: UpdatePlan } | null>(null);
   if (!offers.length) return <p className="text-sm text-muted-foreground">Nothing is waiting.</p>;
   const look = (offer: Offer) => run(() => previewOffer(offer.id), undefined, (found) => {
     if (found.kind === "update") return setUpdate({ offer, plan: found.plan });
+    if (found.kind === "solution") return setSolution({ offer, preview: found.preview });
     openPreview({
       preview: found.preview, viewer, numberStyle,
       offer: { from: offer.from, with: <OfferFlows flows={offer.flows} /> },
       install: async (confirmed) => {
         const { installId } = unwrap(await acceptOffer(offer.id, { ...confirmed, flows: offer.flows.length > 0 }));
-        added({ id: installId, looksLeftOut: [] }, found.preview);
+        added({ id: installId!, looksLeftOut: [] }, found.preview);
       },
     });
   });
@@ -54,6 +59,14 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
           </li>
         ))}
       </ul>
+      {solution && (
+        <SolutionDialog preview={solution.preview} from={solution.offer.from} onClose={() => setSolution(null)} onInstall={async (choices) => {
+          unwrap(await acceptOffer(solution.offer.id, choices));
+          toast.success(`${solution.preview.workspaces.length} Workspaces created`);
+          setSolution(null);
+          router.refresh();
+        }} />
+      )}
       {update && (
         <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned above={<OfferFlows flows={update.offer.flows} />} pending={pending} onClose={() => setUpdate(null)}
           onUpdate={(confirmed) => run(() => acceptOffer(update.offer.id, { ...confirmed, flows: update.offer.flows.length > 0 }), `${update.offer.name} updated`, () => { setUpdate(null); router.refresh(); })} />

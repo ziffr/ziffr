@@ -15,6 +15,7 @@ import { createWorkspace } from "./page-data";
 import { checkChosenOrganisation } from "./new-workspace-placement";
 import { installationIsHosted, organisationOfWorkspaceId } from "./organisations";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
+import { proposedSolutionShares, type SolutionGrant } from "./solution-shares";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { makeOffer } from "./offers";
 import { setUpFromPack } from "./pack-setup";
@@ -37,6 +38,8 @@ export type SolutionWorkspacePlan = {
   /** Its roles: the Positions people are picked for; `repeat` names the Repeat whose lines each have their own. */
   positions: { key: string; name: string; people: "one" | "several"; repeat: string | null; hint: string }[];
   repeats: { key: string; name: string }[];
+  /** What its set-up would share with whom, by role; see solution-shares.ts. */
+  grants: SolutionGrant[];
 };
 
 /** What installing a Kit Solution would do. */
@@ -47,6 +50,8 @@ export type SolutionPreview = {
   links: { title: string; description: string; host: string; after: "trial" | "unlock" | null }[];
   workspaces: SolutionWorkspacePlan[];
   offers: { from: string; to: string; metric: string }[];
+  /** The person installing, who owns everything and is offered no Share. */
+  installer: string;
   /** The people who can be put into a role: the Members of the Workspace installed from. */
   people: { id: string; name: string }[];
   /** How many more Workspaces the Organisation may hold, or null when there is no limit. */
@@ -64,6 +69,8 @@ export type SolutionChoices = {
   people?: Record<string, { position: string; people: string[] }[]>;
   /** Per Kit Workspace key, the lines of its Repeats, each with the people of its own Positions. */
   lines?: Record<string, { repeat: string; name: string; people?: { position: string; people: string[] }[] }[]>;
+  /** Per Kit Workspace key, the ids of the proposed Shares that were ticked; anything not ticked is not shared. */
+  shares?: Record<string, string[]>;
 };
 
 /** Where a file is from if it is a Kit Solution: the parsed Pack, or an error naming what is wrong. */
@@ -133,7 +140,9 @@ export async function previewSolution(actor: Actor, text: unknown): Promise<Solu
       metrics: w.contents.metrics?.length ?? 0, dashboards: w.contents.dashboards?.length ?? 0, workflows: w.contents.workflows?.length ?? 0,
       positions: (w.positions ?? []).map((p) => ({ key: p.key, name: p.name, people: p.people, repeat: p.per ?? null, hint: p.hint ?? "" })),
       repeats: (w.repeats ?? []).map((r) => ({ key: r.key, name: r.name })),
+      grants: grantsOf(w),
     })),
+    installer: actor.personId,
     offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
     people: people.map((p) => ({ id: p.id, name: p.name })),
     room, unsigned: true, assistantTexts,
@@ -194,6 +203,21 @@ async function undo(personId: string, workspaceId: string) {
   }
 }
 
+/** The viewers and editors a part names, by Position: of its entries, and of the Dashboard Templates its set-up makes. */
+function grantsOf(w: Part): SolutionGrant[] {
+  type Item = { key: string; repeat?: string; per?: string; viewers?: string[]; editors?: string[]; submitters?: string[]; metric?: { name?: unknown }; template?: { name?: unknown } };
+  const numbers = (w as { overview?: { numbers?: { key: string; by?: string }[] } }).overview?.numbers ?? [];
+  const elsewhere = new Set(numbers.filter((n) => n.by === "system" || n.by === "target").map((n) => n.key));
+  const boards = (w.contents.dashboards ?? []) as Item[];
+  // As the set-up picks them: the only one of no Repeat, and the only one of each Repeat.
+  const picked = boards.filter((d) => boards.filter((x) => x.per === d.per).length === 1);
+  const grant = (object: SolutionGrant["object"]) => (x: Item): SolutionGrant => ({
+    object, key: x.key, name: String(x.metric?.name ?? x.template?.name ?? x.key), repeat: x.per ?? null,
+    editors: x.editors ?? [], viewers: x.viewers ?? [], submitters: x.submitters ?? [], typed: !elsewhere.has(x.key),
+  });
+  return [...((w.contents.metrics ?? []) as Item[]).map(grant("metric")), ...picked.map(grant("dashboard"))];
+}
+
 /** Installs a Kit Solution: its Workspaces in the same Organisation, each part installed and set up, the people put into
  * their roles, and the Offers between them. All or nothing. */
 export async function installSolution(actor: Actor, text: unknown, choices: SolutionChoices): Promise<{ solutionId: number; workspaces: { id: string; name: string }[] }> {
@@ -228,7 +252,11 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
       const installed = await installPackReport(there, file, UPLOAD, choices);
       if (input.metrics.length) {
         const plan = await planPackSetup(there, installed.id, input);
-        const result = await setUpFromPack(there, installed.id, { ...input, shares: plan.shares.map((s) => s.id) });
+        // Only what the screen showed and the person ticked: a Share that shows more than the screen said is left out.
+        const ticked = new Set(Array.isArray(choices.shares?.[w.key]) ? choices.shares![w.key]!.map(String) : []);
+        const shown = new Map(proposedSolutionShares({ positions: (w.positions ?? []).map((p) => ({ key: p.key, repeat: p.per ?? null })), grants: grantsOf(w) }, input.people ?? [], input.lines ?? [], actor.personId).map((s) => [s.id, s]));
+        const shares = plan.shares.filter((s) => ticked.has(s.id) && shown.has(s.id) && (!s.showsMore || shown.get(s.id)!.showsMore)).map((s) => s.id);
+        const result = await setUpFromPack(there, installed.id, { ...input, shares });
         entry.metrics = result.metrics.map((m) => ({ key: m.key, id: m.id }));
       }
     }

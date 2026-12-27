@@ -532,3 +532,17 @@ A Starter Kit can carry several App Looks. Its preview shows each one with its c
 - An update replaces the looks you have not changed, except the applied one, which stays as it is so that nobody's screens change unannounced. Uninstalling removes them, except the applied look and looks you changed or renamed.
 
 To put your own saved looks into a Starter Kit, pick them under **App Looks** when you export or create one.
+
+## A Starter Kit with its own Workspaces
+
+Some Starter Kits create several new Workspaces in your Organisation. Owners and Admins install one with **Import from file** or from a Kit Offer. Before anything is made, Ziffr shows:
+
+- how many Workspaces it creates and what each is for;
+- who fills each role. A role you leave empty is yours. A person you pick joins only the Workspace of that role;
+- what would be shared with whom. Only what you tick is shared;
+- the price words and the titles of the links that come with it;
+- which numbers the new Workspaces pass to each other.
+
+You are the Owner of every new Workspace. If one step fails, nothing is added. A Starter Kit of this kind can be installed once.
+
+To remove it, open **Starter Kits**, then **Installed**, choose **Remove** and type the name of each Workspace it made. This deletes those Workspaces and everything in them. The Workspace you installed it from, and people's accounts, are kept. Only an Owner of all of them can remove it.
