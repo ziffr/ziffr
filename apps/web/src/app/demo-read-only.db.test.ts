@@ -427,6 +427,9 @@ const CASES: Record<string, Case> = {
   "home-waiting-actions:giveAllForm": { reads: () => [[]] },
   "metric-actions-actions:metricActions": { reads: () => [["revenue"]] },
   // Reading or fetching a Pack is refused in the demo like a change: it would make work for an anonymous visitor.
+  "pack-actions:readSolutionFile": { blocked: () => [PACK] },
+  "pack-actions:installSolutionFile": { blocked: () => [PACK, { unsigned: true, assistantTexts: true }] },
+  "pack-actions:removeSolutionAction": { blocked: () => [1, []] },
   "pack-actions:readPack": { blocked: () => [PACK] },
   "pack-actions:comparePackDraftFile": { blocked: () => ["00000000-0000-4000-8000-000000000000", "{}"] },
   "pack-actions:downloadPackDraftFile": { blocked: () => ["00000000-0000-4000-8000-000000000000"] },

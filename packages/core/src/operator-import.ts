@@ -4,6 +4,7 @@
 // assistant or Guest). What it does: the Plan check first (operator-plan.ts), then the ordinary import with the CUSTOMER as the importing
 // Owner, so the operator gets no membership and no key and sees counts only. Both sides get an Audit Log entry without content and both
 // are written to by mail. There is no operator export: nothing here reads a customer's content back out.
+import { mailName } from "./mail-links";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { copyFile, chmod, rm } from "node:fs/promises";
@@ -138,7 +139,8 @@ async function announce(operator: InstallationActor, t: Target, kind: "workspace
   const many = workspaceIds.length > 1;
   const subject = many ? "Ziffr moved your Workspaces in" : "Ziffr moved your Workspace in";
   const date = new Date().toISOString().slice(0, 10);
-  const text = `Hello ${t.customerName || "there"},\n\nGood news: on ${date} we moved ${many ? `your ${workspaceIds.length} Workspaces` : "your Workspace"} into Ziffr from the file you gave us.\n\nYou are the Owner ${many ? "of each" : "of it"}. Nobody at Ziffr is a member of ${many ? "them" : "it"} or can see ${many ? "them" : "it"} in Ziffr. You can see this in the Audit Log of ${many ? "each Workspace" : "the Workspace"}. Alerts that came with the file are paused, so nothing sends a message until you switch it on.\n\nIf this was not what you expected, just reply and tell us.`;
+  const customer = mailName(t.customerName);
+  const text = `Hello ${customer || "there"},\n\nGood news: on ${date} we moved ${many ? `your ${workspaceIds.length} Workspaces` : "your Workspace"} into Ziffr from the file you gave us.\n\nYou are the Owner ${many ? "of each" : "of it"}. Nobody at Ziffr is a member of ${many ? "them" : "it"} or can see ${many ? "them" : "it"} in Ziffr. You can see this in the Audit Log of ${many ? "each Workspace" : "the Workspace"}. Alerts that came with the file are paused, so nothing sends a message until you switch it on.\n\nIf this was not what you expected, just reply and tell us.`;
   try {
     await deliverEmailNotice(workspaceIds[0], { recipientId: t.customerId, subject, text, link: null, ref: "operator_import", queue: true });
   } catch (e) {
@@ -147,7 +149,7 @@ async function announce(operator: InstallationActor, t: Target, kind: "workspace
   try {
     const { data } = await db().from("profiles").select("email").eq("id", operator.personId).maybeSingle();
     if (typeof data?.email === "string" && data.email) {
-      await sendMail({ to: data.email, subject: `Copy: ${subject.toLowerCase()} (customer ${t.customerId})`, text: `Done. The file (${digest}) was imported for customer ${t.customerId}: ${summary || "no counts"}.\n\nThe customer is the Owner and has been told by mail. You are not a member and see nothing of the content.` }, null);
+      await sendMail({ to: data.email, subject: `Copy: ${subject.toLowerCase()} (${customer || "a customer"})`, text: `Done. The file was imported for ${customer || "the customer"} (customer id ${t.customerId}): ${summary.replace(/_/g, " ") || "nothing counted"}.\n\nThey are the Owner and have been told by mail. You are not a member and see nothing of the content. The Installation log keeps which file it was.` }, null);
     }
   } catch (e) {
     console.error("Operator import: the operator's copy could not be sent:", (e as Error)?.name);

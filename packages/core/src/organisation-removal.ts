@@ -3,6 +3,7 @@
 // "Remove now": it runs at once through the existing `removeMember`, handing everything to the Workspace's longest-serving other Owner,
 // logged in the Organisation Log and the Workspace's Audit Log, with every Owner told. Removing can never give the Admin access: the
 // synthetic Owner Actor below lives for one call, is never stored and reads nothing. Counts and names only, never content.
+import { mailName } from "./mail-links";
 import { type Actor, Forbidden, Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
@@ -13,7 +14,7 @@ import { assertNotMadeUp } from "./made-up-person";
 import { organisationBlockedPerson } from "./organisation-block-state";
 import { assertOrganisationAdminScreens } from "./organisation-gate";
 import { writeOrganisationLog } from "./organisation-log";
-import { organisationName, personFacts, tell } from "./organisation-people";
+import { personFacts, tell, mailFacts, mailOrganisationName } from "./organisation-people";
 import { MAX_WAITING_PER_ADMIN, MAX_WAITING_PER_WORKSPACE, organisationWorkspaces } from "./organisation-requests";
 import { organisationActor, organisationOfWorkspaceId } from "./organisations";
 
@@ -127,11 +128,13 @@ async function fileWaiting(adminId: string, organisationId: string, person: stri
     throw new Error("The request could not be filed.");
   }
   await writeOrganisationLog({ organisationId, kind: "Removal request filed", actorId: adminId, subjectPersonId: person, details: { workspaces: places.length } });
-  const [by, org] = await Promise.all([personFacts(adminId), organisationName(organisationId)]);
+  const [by, org] = await Promise.all([mailFacts(adminId), mailOrganisationName(organisationId)]);
+  const they = mailName(personName);
   for (const p of places) {
+    const space = mailName(p.name);
     const { total } = await countsOf(p.id, person);
-    const text = `${by.name}, who looks after ${org} on Ziffr, asks you to remove ${personName} from ${p.name}. ${total > 0 ? `${personName} looks after ${things(total, "thing", "things")} there, so you choose who takes them over. ` : ""}Nothing changes until you do.`;
-    await noticeOwners(p.id, `${by.name} asks to remove ${personName} from ${p.name}`, text);
+    const text = `${by.name}, who looks after ${org} on Ziffr, asks you to remove ${they} from ${space}. ${total > 0 ? `${they} looks after ${things(total, "thing", "things")} there, so you choose who takes them over. ` : ""}Nothing changes until you do.`;
+    await noticeOwners(p.id, `${by.name} asks to remove ${they} from ${space}`, text);
   }
   return { state: "waiting", workspaces: places.length };
 }
@@ -144,7 +147,8 @@ async function removeNow(adminId: string, organisationId: string, person: string
   if (claimError) throw new Error("The removal could not be checked, so nothing was removed.");
   if (claim === "admin") throw new Refused("You have removed many people in the last hour. Try again later.");
   if (claim === "workspace") throw new Refused("Many people were removed from one of these Workspaces in the last hour. Try again later.");
-  const [by, org] = await Promise.all([personFacts(adminId), organisationName(organisationId)]);
+  const [by, org] = await Promise.all([mailFacts(adminId), mailOrganisationName(organisationId)]);
+  const they = mailName(personName);
   const { data: req, error } = await db().from("organisation_requests").insert({ organisation_id: organisationId, kind: "removal", requested_by: adminId, subject_person_id: person, remove_now: true }).select("id").single();
   if (error || !req) throw new Error("The removal could not be recorded, so nothing was removed.");
   let done = 0;
@@ -162,10 +166,11 @@ async function removeNow(adminId: string, organisationId: string, person: string
     }
     done++;
     const to = await personFacts(successor);
+    const [space, heir] = [mailName(p.name), mailName(to.name)];
     await writeOrganisationLog({ organisationId, kind: "Removed now", actorId: adminId, subjectPersonId: person, workspaceId: p.id });
     await recordAudit(p.id, adminId, { kind: "member.removed_now", object: { type: "person", id: person, name: personName }, details: { successor_id: successor, successor_name: to.name, handed_over: total, open_tasks: counts.openTasks } });
-    await mailOwners(p.id, `${personName} was removed from ${p.name}`,
-      `${by.name}, who looks after ${org} on Ziffr, has removed ${personName} from ${p.name}. ${personName}'s ${things(counts.metrics, "Metric", "Metrics")}${total > counts.metrics ? ", other things" : ""} and ${things(counts.openTasks, "open Task", "open Tasks")} are now with ${to.name}. You can pass them on.`);
+    await mailOwners(p.id, `${they} was removed from ${space}`,
+      `${by.name}, who looks after ${org} on Ziffr, has removed ${they} from ${space}. ${they}'s ${things(counts.metrics, "Metric", "Metrics")}${total > counts.metrics ? ", other things" : ""} and ${things(counts.openTasks, "open Task", "open Tasks")} are now with ${heir}. You can pass them on.`);
   }
   return { state: "removed", workspaces: done };
 }

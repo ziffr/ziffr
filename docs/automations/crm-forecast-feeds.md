@@ -69,7 +69,7 @@ A Metric's slug is shown on its page under **Settings** as **Name in Feeds and t
 - **Looking back.** The setting `lookback` (1 as shipped) lets a run also fill earlier empty periods, newest first. Older history you type or [paste](../user-guide/11-adding-values.md#paste-values-from-a-spreadsheet).
 - **Won deals** can be asked for any ended period, so they are exact however late the run is.
 - **The pipeline** cannot be read for the past: a CRM only says what it is now. In the first two days after a period ended (the setting `closingDays`) today's figure is filed as usual. Later it is still filed, so the period is not left empty, and the run's report in n8n says it was late.
-- **Value Notes for late figures** depend on the Feed. One you make with **New Feed** updates as State and saves no notes. A Feed made for you by a Starter Kit set-up or by **Fill from n8n** saves a note such as "Approximate: filed 4 days late, read as it stood on 17 Dec" on the period's page.
+- **Value Notes for late figures.** The template sends a note such as "Approximate: filed 4 days late, read as it stood on 17 Dec" with a late figure, and Ziffr keeps it on the period's page. A run that sends the same figure again writes nothing, so it adds no note.
 - Open deals dated before the quarter are in the pipeline when open now. A deal without a close date counts in no closed figure.
 
 ## No value is not 0
@@ -128,7 +128,7 @@ The templates look each figure up in one table. To add one, for example "deals l
 | Template | Where to add it |
 |---|---|
 | HubSpot | In the node **Pick periods**, an entry in the table `FIGURES` (name, `range` or `snapshot`, allowed keys such as `owner` with a pattern of digits). Make sure **Questions** reads what it needs, and add the line in **Figures** that turns the deals into a number. |
-| Salesforce | In **Pick periods**, an entry in `FIGURES` (name in lowercase, `range` or `snapshot`, keys such as `owner` with a pattern of letters and digits). Add the SOQL in **Questions** and the function in **Figures**; **Read totals** runs one request per question. |
+| Salesforce | In **Pick periods**, an entry in `FIGURES` (the name matched exactly, capitals too, `range` or `snapshot`, keys such as `owner` with a pattern of letters and digits). Add the SOQL in **Questions** and the function in **Figures**; **Read totals** runs one request per question. |
 | Zoho CRM | In **Pick periods**, an entry in `FIGURES`, the query in **Questions** and the function in **Figures**. Add a read node only if the query differs from the ones there. |
 | Pipedrive | In `scripts/automation-templates/generate.mjs` an entry in `PIPEDRIVE_FIGURES`; in `code/pipedrive-questions.js` what must be read, and in `code/pipedrive-figures.js` the code that makes the number. Add a read node only for another list. An unknown name must stop the run, never fall back to an empty entry. |
 | Attio | Add the name to `FIGURES` in `code/attio-figures.js` and in `code/attio-period.js` (which checks the Metric's period), and the number to `figuresOf`. **Check my setup** reads the same list (`templateFigureNames`). A figure may be narrowed to one person (`closedWon:owner=<Attio member id>`). Attio rebuilds the running quarter each run, so there is no `range` or `snapshot`. |

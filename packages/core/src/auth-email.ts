@@ -81,23 +81,25 @@ function authAddress(): string {
 
 const TOKEN_HASH = /^[A-Za-z0-9_-]{8,200}$/;
 
-/** Ziffr's words for each kind; the link is the only thing taken from the call. */
-const WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subject: string; lead: string; button: string }> = {
+/** Ziffr's words for each kind; the link is the only thing taken from the call. Auth's own templates carry the same
+ * words (supabase/templates), for a setup where the hook is off. */
+export const AUTH_WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subject: string; lead: string; button: string }> = {
   magiclink: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr:", button: "Sign in to Ziffr" },
   signup: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr for the first time:", button: "Sign in to Ziffr" },
   recovery: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr:", button: "Sign in to Ziffr" },
   invite: { subject: "You are invited to Ziffr", lead: "Open this link to accept and sign in to Ziffr:", button: "Accept and sign in" },
 };
 
-const ENDING = "The link works once, for an hour. If you did not ask for it, ignore this email: nobody signs in without the link.";
+/** The closing line of a sign-in email. */
+export const AUTH_ENDING = "The link works once, for an hour. If you did not ask for it, ignore this email: nobody signs in without the link.";
 
 /** One email: the plain text (always sent, the whole link on a line of its own) and the same words as HTML in Ziffr's
  * own look. A sign-in email goes out before the person has a Workspace, so it carries Ziffr's look with the wordmark
  * and never anything of a Workspace. In the HTML the link is a button. */
 export function authMail(to: string, subject: string, lead: string, button: string, url: string) {
-  const text = `${lead}\n\n<${url}>\n\n${ENDING}`;
+  const text = `${lead}\n\n<${url}>\n\n${AUTH_ENDING}`;
   const action = { label: button, url };
-  const html = ziffrEmailHtml({ text, action, preheader: ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
+  const html = ziffrEmailHtml({ text, action, preheader: AUTH_ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
   return { to, subject, text, html, action };
 }
 
@@ -128,7 +130,7 @@ export async function sendAuthEmail(payload: unknown, transport?: MailTransport)
     mails.push(authMail(fresh, "Confirm your new address for Ziffr", `Open this link to use ${fresh} for Ziffr from now on:`, "Confirm the new address", link(data.token_hash, "email_change")));
     if (data.token_hash_new) mails.push(authMail(email, "Confirm the change of your Ziffr address", `Open this link to confirm that ${fresh} replaces this address for Ziffr:`, "Confirm the change", link(data.token_hash_new, "email_change")));
   } else {
-    const w = WORDS[kind as Exclude<AuthEmailKind, "email_change">];
+    const w = AUTH_WORDS[kind as Exclude<AuthEmailKind, "email_change">];
     mails.push(authMail(email, w.subject, w.lead, w.button, link(data.token_hash, kind as string)));
   }
   for (const m of mails) {

@@ -12,7 +12,7 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`google-sheets-feed.json`](google-sheets-feed.json) | Google Sheets to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the sheet, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
+| [`google-sheets-feed.json`](google-sheets-feed.json) | Google Sheets to Ziffr | Every day at 9 (UTC) as shipped (the file Ziffr makes for a Feed runs at the Feed's own time): asks Ziffr which periods are filled, reads the sheet, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
 
 ## The sheet
 
@@ -46,7 +46,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In n8n choose **Workflows, Import from file** and pick `google-sheets-feed.json`.
-3. Open the **Settings** node and check the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab; fill in what you did not type at download. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
+3. If you gave Ziffr the sheet link and the tab name before downloading, they are already in the **Settings** node; if not, open it and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab (the name on the tab at the bottom of the sheet; a sheet made by File, Import is often called `Untitled`). Check my setup in Ziffr tells you when one of them is still missing. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
 4. Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.
 5. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
 6. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
@@ -65,7 +65,7 @@ On the first run, watch for:
 
 ## What happens to a value
 
-- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, because it may still change. For a Metric whose values add up or are all kept, a row left in the sheet would count again each day: keep only new rows, or use a Metric that takes the latest value.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, because it may still change. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once, and refuses a changed figure for a Metric whose values add up or are all kept: use a Metric that takes the latest value.
 - A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
 - A **past period with no value** is an Import: it is recorded without the Unusual Value check and marked as imported.
 - Running twice records nothing twice.

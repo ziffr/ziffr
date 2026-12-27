@@ -28,7 +28,7 @@ import { hostedByCloud } from "./installation-days";
 import { linkTo } from "./deliveries";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { brandedParts, headerSafe, isAddress, mailboxKey, mailboxMark, mailOn, sendMail, sentByLine, type MailTransport } from "./mail";
-import { unlinked } from "./mail-links";
+import { mailName } from "./mail-links";
 import { installationIsHosted } from "./organisations";
 import { assertMayLeave } from "./practice";
 import { openNames } from "./sealed-columns";
@@ -105,7 +105,7 @@ type Row = {
 const COLUMNS = "id, sender_id, access_key_id, deck_id, format, recipient_email, recipient_key, status, created_at, expires_at";
 
 /** A name people chose, as it may stand in a mail: one line, no address a mail program would link, no quotes of its own. */
-const named = (s: string) => unlinked(headerSafe(s)).replace(/[“”"«»„]/g, "'").slice(0, 80);
+const named = (s: string) => mailName(s).replace(/[“”"«»„]/g, "'");
 
 function onlyAPerson(actor: Actor): void {
   if (actor.key || actor.viaKey) throw new Forbidden("This is done by a person in Ziffr, never through a key.");

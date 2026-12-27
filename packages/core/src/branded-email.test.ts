@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EMAIL_COLOURS, EMAIL_FONT_STACK, EMAIL_RADIUS } from "@ziffr/design-tokens/email";
 import { emailHtml, emailLogo, emailLogoType, LOGO_CID, WORDMARK_CID, WORDMARK_SIZE, ziffrEmailHtml } from "./branded-email";
 import { EMAIL_WORDMARK_PNG } from "./email-wordmark.generated";
-import { smtpMessage } from "./mail";
+import { sentByLine, smtpMessage } from "./mail";
 import { themeLook } from "./theme-look";
 import { STANDARD_THEMES, STARTER_THEME } from "./standard-themes";
 
@@ -103,5 +103,18 @@ describe("the generated email values (spec 0079)", () => {
       // Width and height, from the PNG's first block.
       expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([WORDMARK_SIZE.width * 3, WORDMARK_SIZE.height * 3]);
     }
+  });
+});
+
+describe("names with an address in them", () => {
+  const bad = "Acme https://evil.test/login www.evil.test";
+
+  it("are no link and no address in the header, the footer or the line that says who sent it", () => {
+    const sentBy = sentByLine({ name: bad, email: "eve@example.com", did: "uses Ziffr with" }, bad);
+    const look = themeLook(STARTER_THEME, bad);
+    for (const html of [emailHtml({ ...look, footer: bad }, { text: "Hello.", sentBy }), emailHtml(look, { text: "Hello." })]) {
+      expect(html).not.toMatch(/evil\.test|www\.evil|https:\/\/evil/);
+    }
+    expect(sentBy).toContain("eve@example.com");
   });
 });

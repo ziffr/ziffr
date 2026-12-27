@@ -5,7 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { positiveNumber } from "./config.ts";
 import { dayOf } from "./limits.ts";
-import { logoAttachment } from "./booking-mail.ts";
+import { wordmarkAttachments } from "./mail-layout.ts";
 import { OWNER_MAIL_NAME, mailSender, type MailTransport } from "./lead-digest.ts";
 import { burnAlertHtml } from "./owner-mail-html.ts";
 
@@ -102,7 +102,7 @@ function burnReasons(db: DatabaseSync, s: SpendSettings, nowMs: number): Array<{
   if (left !== null && left < s.lowCreditUsd) out.push({ reason: "low_credit", why: `estimated credits left ${money(left)}, below ${money(s.lowCreditUsd)}` });
   for (const k of ["daily_cap", "kill_switch"] as const)
     if (db.prepare("SELECT 1 FROM alerts WHERE kind = ? AND ts > ?").get(k, nowMs - ALERT_COOLDOWN_MS))
-      out.push({ reason: k, why: k === "daily_cap" ? "the daily cap was reached and the chat stopped answering" : "the kill switch tripped and the chat stopped answering" });
+      out.push({ reason: k, why: k === "daily_cap" ? "the daily cap was reached and the chat stopped answering" : "the emergency stop switched the chat off" });
   return out;
 }
 
@@ -123,7 +123,7 @@ export async function runBurnAlerts(db: DatabaseSync, transport: MailTransport, 
     const last = db.prepare("SELECT last_sent FROM owner_alerts WHERE reason = ?").get(reason) as { last_sent: number } | undefined;
     if (last && nowMs - last.last_sent < ALERT_COOLDOWN_MS) continue;
     const { subject, text, html } = renderBurnAlert(why, s);
-    await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
+    await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: wordmarkAttachments() });
     db.prepare("INSERT INTO owner_alerts (reason, last_sent) VALUES (?, ?) ON CONFLICT(reason) DO UPDATE SET last_sent = excluded.last_sent").run(reason, nowMs);
     sent++;
   }

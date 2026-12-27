@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("createMetric with a Feed", () => {
   it("makes the new Feed, adds it and opens the template's download", async () => {
     expect(await send({ new_feed: " HubSpot ", template: "google-sheets" })).toBe("redirect /metrics/deals-won?created=1&tab=settings&template=google-sheets&feed=feed-1");
-    expect(core.createFeed).toHaveBeenCalledWith({ userId: "u1" }, "HubSpot", "events");
+    expect(core.createFeed).toHaveBeenCalledWith({ userId: "u1" }, "HubSpot", "state");
     expect(core.addFeedToMetric).toHaveBeenCalledWith({ userId: "u1" }, 7, "feed-1");
   });
 

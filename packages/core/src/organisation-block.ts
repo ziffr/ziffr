@@ -2,6 +2,7 @@
 // Admin alone, at once and reversibly: it never touches the account, a sign-in, another Organisation or what the person made. The
 // answer every way of acting asks is `personBlockedIn` (user-block.ts); this file only sets and lifts the block, tells the people it
 // concerns, and writes the Workspaces' Audit Logs and the Organisation Log. Nothing here reads a Metric, a value or a name of one.
+import { mailName } from "./mail-links";
 import { Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
@@ -9,7 +10,7 @@ import { resolveGuestAllowance } from "./guest-allowance";
 import { listOrganisationAdmins, organisationActor } from "./organisations";
 import { assertOrganisationAdminScreens } from "./organisation-gate";
 import { writeOrganisationLog } from "./organisation-log";
-import { organisationName, personFacts, tell } from "./organisation-people";
+import { personFacts, tell, mailFacts, mailOrganisationName } from "./organisation-people";
 import { organisationBlockedPerson } from "./organisation-block-state";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -84,10 +85,12 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   if (result === "none") throw new Refused("This person does not work in the Organisation.");
   if (result.startsWith("last:")) throw new Refused(`${result.slice(5)} would be left without an Owner who is not blocked. Make another Owner there first.`);
   if (result !== "blocked") throw new Error("The block could not be saved.");
-  const [by, they, org] = await Promise.all([personFacts(admin.personId), personFacts(personId), organisationName(admin.organisationId)]);
-  for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_blocked", object: { type: "person", id: personId, name: they.name } });
+  const [by, person, org] = await Promise.all([mailFacts(admin.personId), personFacts(personId), mailOrganisationName(admin.organisationId)]);
+  // The record keeps the name as it is; the emails below carry it cleaned.
+  const they = { name: mailName(person.name), email: person.email };
+  for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_blocked", object: { type: "person", id: personId, name: person.name } });
   await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person blocked", actorId: admin.personId, subjectPersonId: personId, details: { workspaces: places.length, note: reason !== null } });
-  const askNames = admins.map((a) => a.name).slice(0, 3);
+  const askNames = admins.map((a) => mailName(a.name)).slice(0, 3);
   const ask = askNames.length ? ` If you think this is a mistake, ask ${askNames.join(" or ")}, who look after ${org} on Ziffr.` : "";
   await tell(they.email, `${org} has paused your access to its Workspaces`,
     `${org} has paused your access to its Workspaces on Ziffr. Your Ziffr account is fine and your other places are as they were. What you made at ${org} stays where it is.${ask}`);
@@ -95,9 +98,9 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   for (const [ownerId, spaces] of await ownersToTell(places, personId)) {
     const owner = await personFacts(ownerId);
     const lines: string[] = [];
-    for (const s of spaces) lines.push(`${s.workspaceName}: ${await metricsOwnedIn(s.workspaceId, personId)} Metrics owned by ${they.name}`);
+    for (const s of spaces) lines.push(`${mailName(s.workspaceName)}: ${await metricsOwnedIn(s.workspaceId, personId)} Metrics owned by ${they.name}`);
     await tell(owner.email, `${they.name} was blocked in ${org}`,
-      `${by.name} blocked ${they.name} for all of ${org}'s Workspaces on ${when}.${reason ? ` The reason given: ${reason}` : ""}\n\n${lines.join("\n")}\n\nWhat ${they.name} made stays where it is, and nothing is handed over. Only ${org}'s Organisation Admins can lift the block.`);
+      `${by.name} blocked ${they.name} for all of ${org}'s Workspaces on ${when}.${reason ? `\n\nThe reason given:\n> ${mailName(reason, BLOCK_NOTE_MAX * 2)}` : ""}\n\n${lines.join("\n")}\n\nWhat ${they.name} made stays where it is, and nothing is handed over. Only ${org}'s Organisation Admins can lift the block.`);
   }
 }
 
@@ -124,8 +127,9 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   }
   if (lifted !== true) return; // lifted at the same moment by another Admin: nothing more to write or tell
   const places = await placesOf(admin.organisationId, personId);
-  const [by, they, org] = await Promise.all([personFacts(admin.personId), personFacts(personId), organisationName(admin.organisationId)]);
-  for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_unblocked", object: { type: "person", id: personId, name: they.name } });
+  const [by, person, org] = await Promise.all([mailFacts(admin.personId), personFacts(personId), mailOrganisationName(admin.organisationId)]);
+  const they = { name: mailName(person.name), email: person.email };
+  for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_unblocked", object: { type: "person", id: personId, name: person.name } });
   await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person unblocked", actorId: admin.personId, subjectPersonId: personId, details: { workspaces: places.length } });
   await tell(they.email, `Your access to ${org} is back`, `Your access to ${org}'s Workspaces is back.`);
   for (const [ownerId] of await ownersToTell(places, personId)) {
@@ -146,7 +150,7 @@ export async function askAdminsToLookAgain(person: { personId: string }, organis
     .eq("organisation_id", org).eq("person_id", person.personId).or(`last_asked_at.is.null,last_asked_at.lt.${since}`).select("person_id");
   if (error) throw new Error("Your message could not be sent. Try again in a moment.");
   if (!won?.length) throw new Refused("You asked already today. The Organisation Admins have your message.");
-  const [they, name] = await Promise.all([personFacts(person.personId), organisationName(org)]);
+  const [they, name] = await Promise.all([mailFacts(person.personId), mailOrganisationName(org)]);
   const { data: admins } = await db().from("organisation_admins").select("person_id").eq("organisation_id", org);
   for (const a of admins ?? []) {
     const other = await personFacts(a.person_id as string);

@@ -5,6 +5,7 @@
 // closing Workspace gets at once, and what the app shows them meanwhile.
 // Security: an Installation Admin sees counts, never a name of a Metric, a value or a note; the mail names only the
 // Workspace to people who belong to it and never the reason or the person; nothing here changes billing.
+import { mailName } from "./mail-links";
 import { practiceWorkspaceIdOf } from "./practice-workspace";
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
@@ -143,7 +144,7 @@ export async function tellOthers(personId: string, workspaces: OwnedWorkspace[],
   const site = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
   let failed = 0;
   for (const { address, names } of (await othersOf(personId, workspaces)).values()) {
-    const list = names.map((n) => `"${n}"`).join(", ");
+    const list = names.map((n) => `"${mailName(n)}"`).join(", ");
     const text = "cancelled" in when && when.deletedSoFar
       ? `The Workspace${names.length > 1 ? "s" : ""} ${list} ${names.length > 1 ? "were" : "was"} not deleted and ${names.length > 1 ? "stay" : "stays"}. You do not need to do anything.`
       : "cancelled" in when

@@ -27,7 +27,6 @@ import { asVisitor, attemptAsVisitor } from "@/lib/demo-write";
 import { isActionError, type ActionError } from "@/lib/action-error";
 import { LimitReached } from "@ziffr/core/workspace-limits";
 import * as feeds from "@ziffr/core/feeds";
-import { templateFeedMode } from "@ziffr/core/feed-template-slots";
 import type { SourceId } from "@ziffr/core/types";
 
 // Thin calls into the core, which checks who acts and in which Workspace. Demo Mode's "view as" lives here: it only
@@ -75,7 +74,7 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
   if (newFeed && "id" in made) {
     try {
       const by = await currentActor();
-      feedId = (await feeds.createFeed(by, newFeed, template ? templateFeedMode(template) : "state")).id;
+      feedId = (await feeds.createFeed(by, newFeed, "state")).id;
       await feeds.addFeedToMetric(by, made.id, feedId);
     } catch {
       partly = true;

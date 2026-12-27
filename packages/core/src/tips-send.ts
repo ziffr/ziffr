@@ -8,8 +8,8 @@
 // loaded.
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
-import { headerSafe, isAddress, mailEnabled, sendMail, smtpTransport, type MailTransport, type OutgoingMail } from "./mail";
-import { unlinked } from "./mail-links";
+import { isAddress, mailEnabled, sendMail, smtpTransport, type MailTransport, type OutgoingMail } from "./mail";
+import { mailName } from "./mail-links";
 import { neverRouted } from "./practice";
 import { settingsInEffectFresh, type Settings } from "./settings-in-effect";
 import { nextTip, startDefaultTips, tipsOn } from "./tips";
@@ -22,7 +22,7 @@ import { signTipsStopToken, tipsStopAvailable } from "./tips-stop";
 export function tipMail(i: { tip: Tip; to: string; name: string | null; site: string; stopToken: string; byDefault?: boolean }): OutgoingMail {
   const site = i.site.replace(/\/+$/, "");
   // Only people with a sign-in get Tips, and their names are stored as written (only Contacts' are sealed).
-  const name = i.name ? unlinked(headerSafe(i.name)) : "";
+  const name = i.name ? mailName(i.name) : "";
   const action = { url: `${site}${i.tip.path}`, label: i.tip.button };
   const more = [...(i.tip.film ? [{ url: i.tip.film, label: "Watch the video on YouTube", video: true }] : []), ...(i.tip.more ? [i.tip.more] : [])];
   const stop = `${site}/api/unsubscribe/tips/${i.stopToken}`;

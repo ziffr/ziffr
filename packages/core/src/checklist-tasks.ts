@@ -7,6 +7,7 @@
 // while the Assignee is Away, once (a unique row per item and period) and never to a Webhook (spec 0034 names a Metric).
 // Security (AGENTS.md rule 3): the item's words are the Task's question, sealed as every Action's is; a message about it
 // names the Workflow and the period, never a Metric.
+import { mailName } from "./mail-links";
 import { db } from "./db";
 import { insertSealed, openNames } from "./sealed-columns";
 import { deliver, deliverNotice } from "./deliveries";
@@ -79,7 +80,7 @@ export async function giveChecklistTasks(ws: string, wf: Workflow, period: strin
     await deliver({ kind: "task", actionId: row.id, senderId: wf.owner_id, recipientId: to, queue: true, source: { type: "workflow" } });
     if (away && !standIn) {
       const [person] = await openNames(ws, (await db().from("profiles").select("*").eq("id", item.assignee)).data);
-      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: a checklist task waits for someone who is away`, text: `${(person?.name as string | undefined) ?? "The Assignee"} is away and has no stand-in for a checklist item of ${wf.name}, ${label}. The task is theirs and waits.`, link: `/actions/${row.id}`, quiet: true });
+      await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: a checklist task waits for someone who is away`, text: `${mailName((person?.name as string | undefined) ?? "The Assignee")} is away and has no stand-in for a checklist item of ${wf.name}, ${label}. The task is theirs and waits.`, link: `/actions/${row.id}`, quiet: true });
     }
     log.push(`${wf.name}, ${label}: gave a checklist task to ${to}${standIn ? " (stand-in)" : ""}`);
   }

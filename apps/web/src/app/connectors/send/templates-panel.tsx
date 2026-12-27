@@ -21,6 +21,7 @@ import { AutomationHere, type Made } from "@/components/fill-from-n8n";
 import { StarterSheetLinks } from "@/components/starter-sheet-links";
 import { save } from "@/lib/save-file";
 import { TemplatePicker } from "@/components/template-picker";
+import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 import type { FeedTemplateInfo } from "@ziffr/core/feed-template-download";
 import type { MakeTemplateInfo } from "@ziffr/core/make-blueprint";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
@@ -80,7 +81,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   // A Feed with all the Metrics it has: the one handed in, or one a download here made.
   const [known, setKnown] = useState(knownFeed);
   const [figures, setFigures] = useState<Record<number, string>>({});
-  const [sheet, setSheet] = useState({ id: "", tab: "" });
+  const [sheet, setSheet] = useState(NO_SHEET);
   // The Next steps sit under the Download buttons, and are brought into view when a download is done (they were off screen above the list).
   const stepsRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (done) stepsRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }, [done]);
@@ -181,13 +182,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
                             </NativeSelect>
                           </label>
                         ))}
-                        {t.sheet && (
-                          <>
-                            <label className="grid gap-1"><span className="text-xs font-medium">{t.id === "excel" ? "Workbook id (optional)" : "Sheet link or id (optional)"}</span><Input value={sheet.id} onChange={(e) => setSheet({ ...sheet, id: e.target.value })} maxLength={500} className={FIELD} /></label>
-                            <label className="grid gap-1"><span className="text-xs font-medium">Tab name (optional)</span><Input value={sheet.tab} onChange={(e) => setSheet({ ...sheet, tab: e.target.value })} maxLength={100} className={FIELD} /></label>
-                            <p className="text-xs text-muted-foreground">The tab name is written on the tab at the bottom of the sheet. Left empty, you fill both in n8n.</p>
-                          </>
-                        )}
+                        {t.sheet && <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} />}
                         {(not ?? blocker) && <p className="text-xs text-muted-foreground" role="status">{not ?? blocker}</p>}
                         <Button size="sm" className="w-full max-md:h-11" disabled={pending || blocker !== null || not !== null || unchosen} onClick={() => download(t)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
                       </div>
@@ -205,6 +200,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             <p className="font-medium">Downloaded <code className="break-all">{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
             <AutomationHere url={done.automationUrl} />
             {done.login && <p>Still to add in n8n: the other system&rsquo;s own login ({done.login}). Ziffr never sees it.</p>}
+            <SheetStillOpen missing={done.whereMissing} />
             {done.rows && done.startSheet && <StarterSheetLinks startSheet={done.startSheet} slugs={done.metrics.map((m) => m.slug)} />}
             <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id, keyInFile: !!done.key }} />
             {done.tool === "n8n" && done.credential && (

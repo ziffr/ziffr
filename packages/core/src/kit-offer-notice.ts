@@ -3,8 +3,7 @@
 // own Workspace, never anything of the kit's contents.
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { headerSafe } from "./mail";
-import { unlinked } from "./mail-links";
+import { mailName } from "./mail-links";
 import { isPracticeOrShowcase } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
@@ -32,7 +31,7 @@ export async function tellManagersOfKitOffer(offer: KitOfferNotice): Promise<voi
       db().from("workspaces").select("name").eq("id", ws).single().throwOnError(),
     ]);
     const out = new Set((stopped.data ?? []).map((r) => r.person_id as string));
-    const said = (s: string) => unlinked(headerSafe(s));
+    const said = (s: string) => mailName(s);
     // A Workspace's name may hold no web address, not even a bare domain: mail and chat would make it a link.
     const workspaceSaid = (s: unknown, none: string) => {
       const value = workspaceNameValue(s);

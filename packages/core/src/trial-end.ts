@@ -5,6 +5,7 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
+import { mailName } from "./mail-links";
 import { forgetSlackAccountLinks } from "./slack-account-links";
 import { currentForecasts } from "./forecast-values";
 import { closeForSystem } from "./system-closes";
@@ -306,7 +307,8 @@ async function deleteDueTrials(now: Date): Promise<{ deleted: number; failed: nu
  * Workspace; a Guest is given none (deliverNotice hides names from Guests as well). Nothing else about the Workspace. */
 async function tellMembersWhoWouldGo(workspaceId: string, deletedAt: string): Promise<void> {
   const { data: members } = await db().from("memberships").select("user_id, role").eq("workspace_id", workspaceId).neq("role", "owner");
-  const owner = await ownerName(workspaceId);
+  const named = await ownerName(workspaceId);
+  const owner = named ? mailName(named) : null;
   for (const m of members ?? []) {
     const id = m.user_id as string;
     const [{ count }, { data: admin }] = await Promise.all([

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
+import { listSolutions } from "@ziffr/core/solutions";
 import { findPacks, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { exportOptions } from "@ziffr/core/pack-export";
 import { listPackDrafts, mayHavePackDrafts } from "@ziffr/core/pack-drafts";
@@ -29,6 +30,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   if (actor.role === "guest") redirect("/metrics");
   const [installed, demo, numberStyle, people, offers] = await Promise.all([listInstalledPacks(actor), isDemo(), numberStyleOf(actor.workspaceId), getProfileMap(), offeredItems(actor)]);
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
+  // Kit Solutions are managed by Owners and Admins only; the core checks that again.
+  const solutions = manages ? await listSolutions(actor) : [];
   // What this person may put into a Pack: names only, of what they see. Nothing for a Guest.
   const options = can(actor, "create") ? await exportOptions(actor) : null;
   // The Marketplace only for those who install, and only when the Installation turned the connection on.
@@ -78,6 +81,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         viewer={actor.personId}
         numberStyle={numberStyle}
         practice={practice}
+        solutions={solutions}
         after={after}
         view={typeof view === "string" ? view : undefined}
       />

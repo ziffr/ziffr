@@ -9,6 +9,7 @@
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
 // Security: the typed name is compared on the server with an attempt cap per person; ids are validated; nothing here
 // reads a Metric, value or note.
+import { mailName } from "./mail-links";
 import { settlePaidPlanOfWorkspace, planDayStillComing } from "./paid-plan";
 import { ziffrEmailHtml } from "./branded-email";
 import { mailOn, sendMail, type MailTransport } from "./mail";
@@ -86,7 +87,7 @@ async function nameAttempts(personId: string, workspaceId: string, typed: unknow
 
 /** The Owners' words: the day, how to take the Workspace Export, how to cancel. Names only the Workspace, to its own Owners. */
 const wordsFor = (name: string, runAt: string, reminder: boolean) =>
-  `${reminder ? `Tomorrow, ${day(runAt)},` : `On ${day(runAt)}`} the Workspace "${name}" will be deleted with all its Metrics, values, dashboards and decks, and its key destroyed, so nothing of it can be read again. ` +
+  `${reminder ? `Tomorrow, ${day(runAt)},` : `On ${day(runAt)}`} the Workspace "${mailName(name)}" will be deleted with all its Metrics, values, dashboards and decks, and its key destroyed, so nothing of it can be read again. ` +
   "To keep a copy, open Workspace settings and take the Workspace Export before that day. If this is a mistake, any Owner can open Workspace settings and choose Cancel deletion; nothing is deleted then. An Owner can also choose Delete now there and delete it before that day.";
 
 /** Emails every Owner of the Workspace. A failure for one never keeps the others from being told. Returns how many were told. */
@@ -112,7 +113,7 @@ async function tellOwners(workspaceId: string, name: string, runAt: string, remi
 export async function tellOwnersCancelledByAdmin(workspaceId: string, name: string): Promise<boolean> {
   try {
     return (await emailOwners(workspaceId, "Your Ziffr Workspace will not be deleted",
-      `An Installation Admin cancelled the request to delete the Workspace "${name}". The Workspace stays and nothing was deleted. If you still want it deleted, an Owner can ask again in Workspace settings.`)) > 0;
+      `An Installation Admin cancelled the request to delete the Workspace "${mailName(name)}". The Workspace stays and nothing was deleted. If you still want it deleted, an Owner can ask again in Workspace settings.`)) > 0;
   } catch {
     console.error("Workspace deletion: the cancellation email was not sent");
     return false;
@@ -176,7 +177,7 @@ async function otherOwnerAddresses(workspaceId: string, except: string): Promise
 async function mailDeletedNow(addresses: string[], name: string, transport?: MailTransport): Promise<void> {
   if (!addresses.length || !(await mailOn().catch(() => false))) return;
   const text = [
-    `An Owner of the Workspace "${name}" has just deleted it, with all its Metrics, values, dashboards and decks. Its key is destroyed, so nothing of it can be read again.`,
+    `An Owner of the Workspace "${mailName(name)}" has just deleted it, with all its Metrics, values, dashboards and decks. Its key is destroyed, so nothing of it can be read again.`,
     "Your Ziffr account stays, and there is nothing you need to do.",
   ].join("\n\n");
   const html = ziffrEmailHtml({ text, preheader: text.slice(0, 120), sentBy: "Sent by Ziffr because you were an Owner of this Workspace." });
@@ -218,7 +219,7 @@ export async function deleteWorkspaceNow(actor: Actor, typedName: unknown, trans
 export async function tellOwnersKeptForPlan(workspaceId: string, name: string): Promise<void> {
   try {
     await emailOwners(workspaceId, "Your Ziffr Workspace will not be deleted",
-      `The Workspace "${name}" is the last one of a running plan, so it was not deleted and the request to delete it has ended. To delete it, the Billing Owner cancels the plan first, under Settings, Plan and billing; as soon as it is cancelled, an Owner can ask again in Workspace settings.`);
+      `The Workspace "${mailName(name)}" is the last one of a running plan, so it was not deleted and the request to delete it has ended. To delete it, the Billing Owner cancels the plan first, under Settings, Plan and billing; as soon as it is cancelled, an Owner can ask again in Workspace settings.`);
   } catch {
     console.error("Workspace deletion: the Owners could not be told it stays");
   }

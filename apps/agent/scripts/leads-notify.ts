@@ -3,6 +3,7 @@
 // Also the burn alert: DAILY_CAP_USD, ALERT_HOURLY_USD, ALERT_DAY_FRACTION, ALERT_LOW_CREDIT_USD, CREDIT_BALANCE_USD, CREDIT_BALANCE_AS_OF (see README).
 // Logs hold no address and no message text, only counts and an error code. SIGTERM ends it cleanly.
 import nodemailer from "nodemailer";
+import { inZiffrsLayout } from "../src/mail-layout.ts";
 import { openDb } from "../src/db.ts";
 import { DigestConfigError, loadDigestConfig } from "../src/lead-digest.ts";
 import { createNotifier, nextDelayMs } from "../src/lead-notify.ts";
@@ -16,7 +17,7 @@ try { cfg = loadDigestConfig(process.env); } catch (e) {
 const num = (v: string | undefined, d: number, min: number): number => { const n = Number(v); return Number.isFinite(n) && n >= min ? n : d; };
 const intervalMs = num(process.env.NOTIFY_INTERVAL_SECONDS, 20, 5) * 1000;
 const maxPerHour = Math.floor(num(process.env.NOTIFY_MAX_PER_HOUR, 20, 1));
-const db = openDb(loadConfigDbPath()), transport = nodemailer.createTransport(cfg.smtpUrl);
+const db = openDb(loadConfigDbPath()), transport = inZiffrsLayout(nodemailer.createTransport(cfg.smtpUrl));
 const notifier = createNotifier(db, transport, { from: cfg.from, fromName: cfg.fromName, to: cfg.to, salesTo: process.env.AGENT_SALES_TO?.trim() || "sales@ziffr.net", maxPerHour, spend: cfg.spend });
 // Booking mail for the intro call: on only with CALENDLY_TOKEN (spec 0099, "Booking mail"); never crashes the loop.
 const calSettings = loadCalendlySettings(process.env);

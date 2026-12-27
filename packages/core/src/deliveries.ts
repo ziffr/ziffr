@@ -22,7 +22,7 @@ import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { firstName } from "./metric-list-words";
 import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
-import { appendedLink, unlinked } from "./mail-links";
+import { appendedLink, unlinked, mailName } from "./mail-links";
 import { viaOf } from "./plain-words";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
@@ -398,7 +398,7 @@ async function keepNotSent(n: { metric: { id: number; name: string; slug: string
   const told = String(last?.[0]?.last_error ?? "").startsWith(NOT_SENT);
   await insertSealed("deliveries", ws, [{ connector, recipient_id: n.person.id, sender_id: null, kind: "prompt", prompt_id: null, subject: `${n.metric.name}: not sent`, body: n.question, mail_state: "outbox", form_token_id: n.tokenId, last_error: n.reason }]);
   const tell = n.tell ?? ((notice: Parameters<typeof deliverNotice>[1]) => deliverNotice(ws, notice));
-  if (!told) await tell({ recipientId: n.metric.ownerId, senderId: null, subject: `${n.person.name} was not asked for ${n.metric.name}`, text: `${n.person.name} was not asked for ${n.metric.name}, and the request waits in the Outbox. ${n.reason}`, link: `/metrics/${n.metric.slug}` });
+  if (!told) await tell({ recipientId: n.metric.ownerId, senderId: null, subject: `${mailName(n.person.name)} was not asked for ${n.metric.name}`, text: `${mailName(n.person.name)} was not asked for ${n.metric.name}, and the request waits in the Outbox. ${n.reason}`, link: `/metrics/${n.metric.slug}` });
   return { connector, chosen: false, state: "outbox", notSent: n.reason };
 }
 

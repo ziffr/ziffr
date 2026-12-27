@@ -4,7 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { MAX_NOTE_CHARS, validEmail } from "./leads.ts";
 import { dayOf, type AlertKind } from "./limits.ts";
-import { logoAttachment } from "./booking-mail.ts";
+import { wordmarkAttachments } from "./mail-layout.ts";
 import { digestHtml, type LeadView } from "./owner-mail-html.ts";
 import { costFigures, costLines, loadSpendSettings, type CostFigures, type SpendSettings } from "./spend.ts";
 
@@ -86,7 +86,7 @@ export function renderDigest(rows: Row[], total: number, kinds: { business: numb
   if (spend) out.push(...spendLines(spend), "");
   rows.forEach((r, i) => {
     const kind = r.email_kind === "business" ? "business address" : r.email_kind === "free_mail" ? "free mail address" : "address type unknown";
-    const why = r.purpose === "business" ? "asked about a paid plan (sent to sales)" : r.purpose === "stay_in_touch" ? `agreed to stay in touch (consent sentence ${oneLine(r.consent_id, 60) || "unknown"})` : "asked for a follow-up";
+    const why = r.purpose === "business" ? "asked about a paid plan (sent to sales)" : r.purpose === "stay_in_touch" ? "agreed to stay in touch" : "asked for a follow-up";
     out.push(`${i + 1}. ${stamp(r.ts, "UTC")} UTC / ${stamp(r.ts, "Europe/Berlin")} Europe/Berlin`,
       `   Address: ${oneLine(r.email, 254)} (${kind})`, `   Why: ${why}`);
     const note = oneLine(r.note, MAX_NOTE_CHARS);
@@ -98,7 +98,7 @@ export function renderDigest(rows: Row[], total: number, kinds: { business: numb
     "To delete everything about one address: pnpm --filter @ziffr/agent leads:forget <email>", "",
     "This mail was sent by the Ziffr Sales Agent service. It never writes to visitors itself.");
   const intro = total === 0 ? "No new leads since the last summary, but there is something about the chat's spend." : total === 1 ? "One person left their address in the Ziffr chat since the last summary." : `${total} people left their address in the Ziffr chat since the last summary.`;
-  const leads: LeadView[] = rows.map((r) => ({ ts: r.ts, purpose: r.purpose, email: oneLine(r.email, 254), kind: r.email_kind, consentId: oneLine(r.consent_id, 60) || null, note: oneLine(r.note, MAX_NOTE_CHARS), language: null, when: `${stamp(r.ts, "Europe/Berlin")} Berlin time` }));
+  const leads: LeadView[] = rows.map((r) => ({ ts: r.ts, purpose: r.purpose, email: oneLine(r.email, 254), kind: r.email_kind, note: oneLine(r.note, MAX_NOTE_CHARS), language: null, when: `${stamp(r.ts, "Europe/Berlin")} Berlin time` }));
   const html = digestHtml({ title: total > 0 ? `Ziffr chat: ${total} new ${total === 1 ? "lead" : "leads"}` : "Ziffr chat: spend alert", intro: total > 0 ? `${intro} Business addresses: ${kinds.business}. Free mail addresses: ${kinds.free}.` : intro, leads, more: Math.max(0, total - rows.length),
     spend: spend && { spentYesterday: spend.spentUsd, capUsd: spend.capUsd, figures: spend.figures, alerts: spend.alerts.map((a) => ({ text: `${ALERT_TEXT[a.kind]} at ${stamp(a.ts, "Europe/Berlin")} Berlin time.`, stopped: a.kind === "daily_cap" || a.kind === "kill_switch" })) } });
   return { subject, text: out.join("\n") + "\n", html };
@@ -122,7 +122,7 @@ export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg:
   const count = (kind: string): number => Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NULL AND email_kind IS ?").get(kind) as { n: number }).n);
   const business = count("business"), free = count("free_mail");
   const { subject, text, html } = renderDigest(rows, total, { business, free }, spend);
-  await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
+  await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: wordmarkAttachments() });
   const mark = db.prepare("UPDATE leads SET notified_at = ? WHERE id = ? AND notified_at IS NULL");
   const markAlert = db.prepare("UPDATE alerts SET reported_at = ? WHERE kind = ? AND day = ? AND reported_at IS NULL");
   db.exec("BEGIN");
