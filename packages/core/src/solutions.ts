@@ -152,9 +152,10 @@ export async function previewSolution(actor: Actor, text: unknown): Promise<Solu
 
 /** The file of one Kit Workspace on its own: what the file says of the whole, with that Workspace's part. */
 function partFile(raw: Record<string, unknown>, key: string): string {
-  const { workspaces, offers: _o, partner_links: _l, price: _p, price_description: _d, trial_days: _t, ...whole } = raw;
-  const part = (workspaces as Record<string, unknown>[]).find((w) => w.key === key)!;
-  const { key: _k, name: _n, summary: _s, ...own } = part;
+  const without = (from: Record<string, unknown>, keys: string[]) => Object.fromEntries(Object.entries(from).filter(([k]) => !keys.includes(k)));
+  const part = (raw.workspaces as Record<string, unknown>[]).find((w) => w.key === key)!;
+  const whole = without(raw, ["workspaces", "offers", "partner_links", "price", "price_description", "trial_days"]);
+  const own = without(part, ["key", "name", "summary"]);
   return JSON.stringify({ ...whole, ...own });
 }
 
