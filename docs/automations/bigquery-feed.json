@@ -84,6 +84,11 @@
               "neverError": true,
               "responseFormat": "json"
             }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
           }
         }
       },
@@ -182,7 +187,12 @@
               "responseFormat": "json"
             }
           },
-          "timeout": 60000
+          "timeout": 60000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
       "id": "5c196bfe-596c-5269-b946-46830ee131fc",
@@ -362,7 +372,12 @@
               "responseFormat": "json"
             }
           },
-          "timeout": 30000
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
       "id": "2baf1498-3d42-5641-96c2-e3e192bee723",

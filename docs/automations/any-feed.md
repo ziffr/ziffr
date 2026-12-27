@@ -22,7 +22,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 
 <!-- steps:start n8n/any (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. Make the Metrics (`metric-slug`) and let them take values from the Feed.
 3. In n8n choose **Workflows, Import from file** and pick `any-feed.json`.
 4. Open the **Settings** node: the slug of the Metric (`metric-slug`). Add a line for each further Metric if you want to use it in your own code.

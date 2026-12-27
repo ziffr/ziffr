@@ -2,7 +2,7 @@
 
 This n8n workflow reads your Shopify shop once a month and records orders, total sales and new customers in Ziffr. Use it when your shop runs on Shopify and you want those figures next to your other numbers.
 
-It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Shopify access token. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Shopify access token. It sends through a [Feed](../guides/feeds.md), with a Feed Key that you keep in an n8n credential (a file downloaded in Ziffr with a new key holds the key itself, so do not share that file).
 
 **Ziffr keeps a record of numbers; it does not calculate them.** The workflow does not read your orders, does not remove test or cancelled orders, does not add up revenue and does not check currencies. It asks Shopify for figures Shopify has already worked out and sends them as they are.
 
@@ -50,7 +50,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 <!-- steps:start n8n/shopify (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Shopify open **Settings, Apps and sales channels, Develop apps** (the shop owner may have to allow custom app development first): create an app, and under **Configuration, Admin API integration** give it the scopes **read_reports** and **read_customers** and nothing else. Install it and copy the **Admin API access token**: it is shown once.
-2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 3. Make the Metrics (monthly, any names). This file fills `metric-slug`.
 4. In n8n choose **Workflows, Import from file** and pick `shopify-feed.json`.
 5. Open the **Settings** node: your shop's name (the part of `your-shop.myshopify.com` before `.myshopify.com`, not the address you show customers), and the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it).

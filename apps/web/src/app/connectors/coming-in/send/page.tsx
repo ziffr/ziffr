@@ -29,7 +29,7 @@ export default async function SendPage({ searchParams }: { searchParams: Promise
   ];
   return (
     <SubPage tab="coming-in" also={canKey ? { href: "/settings/keys", label: "Your Access Keys" } : undefined}>
-      <SendValues address={SITE_URL} automationAddress={N8N_REACHES_ZIFFR} metrics={metrics} keys={keys} feeds={feeds.map((f) => ({ id: f.id, name: f.name }))} templates={canFeed ? feedTemplates() : []} makeTemplates={canFeed ? makeTemplates() : []} canFeed={canFeed} demo={demo} initialFeedId={typeof feedParam === "string" ? feedParam : undefined} />
+      <SendValues address={SITE_URL} automationAddress={N8N_REACHES_ZIFFR} metrics={metrics} keys={keys} feeds={feeds.map((f) => ({ id: f.id, name: f.name, metricCount: f.metrics.length }))} templates={canFeed ? feedTemplates() : []} makeTemplates={canFeed ? makeTemplates() : []} canFeed={canFeed} demo={demo} initialFeedId={typeof feedParam === "string" ? feedParam : undefined} />
       {canKey && <p className="text-sm text-muted-foreground">Rather ask an AI assistant to record a number? <Link href="/settings/assistants" className="underline underline-offset-4">Connected assistants</Link> shows how.</p>}
     </SubPage>
   );

@@ -64,7 +64,8 @@ class WF {
     return this.add("Settings", "n8n-nodes-base.set", { assignments: { assignments }, includeOtherFields: true, options: { includeBinary: true } }, x, y, 3.4);
   }
   note(text, height = 300) { return this.add("Read me", "n8n-nodes-base.stickyNote", { content: text, width: 460, height }, -60, -60); }
-  file() { return { name: this.name, nodes: this.nodes, connections: this.conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
+  // A node that sends the Feed Key follows no redirect, so the key is never carried on to another address.
+  file() { for (const n of this.nodes) if (n.credentials?.httpHeaderAuth?.name === "Ziffr Feed Key") n.parameters.options = { ...n.parameters.options, redirect: { redirect: { followRedirects: false } } }; return { name: this.name, nodes: this.nodes, connections: this.conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
 }
 
 /** The task-list workflows also name whose list this is: they take only that person's Tasks (a Webhook is sent every Action of the Workspace). */
@@ -1086,6 +1087,15 @@ export function generateFixtures() { return { "fixtures/period-test-flow.json": 
 
 const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, FORMS, ANY];
 
+/** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
+const GROUPS = {
+  "google-sheets": "Spreadsheets and tables", excel: "Spreadsheets and tables", airtable: "Spreadsheets and tables", notion: "Spreadsheets and tables", "google-forms": "Spreadsheets and tables",
+  hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
+  stripe: "Shop and billing", shopify: "Shop and billing",
+  bigquery: "Data warehouse", snowflake: "Data warehouse",
+  any: "Anything else",
+};
+
 /** Fetching a Scheduled Export when it is ready (spec 0132): verify, list the runs with an `exports:read` key, fetch and check each file. */
 function exportsFrom() {
   const w = new WF("exports-from", "Fetch a Ziffr Scheduled Export");
@@ -1126,7 +1136,7 @@ export function generate() {
   const { trials } = JSON.parse(readFileSync(new URL("trials.json", here), "utf8"));
   const hashOf = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
   const index = {
-    templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}), hash: hashOf(texts[file]), tried: trials[`n8n/${id}`] ?? null })),
+    templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, group: GROUPS[id], file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}), hash: hashOf(texts[file]), tried: trials[`n8n/${id}`] ?? null })),
     // The templates that are no file in this folder: the Make blueprint a download starts from, and the Zapier copy blocks (no file, so no trial can be recorded for them yet).
     others: {
       "make/send-values": { hash: hashOf(JSON.stringify(makeFeedBlueprint({ siteUrl: "https://your-ziffr.example", metricSlugs: ["metric-slug"] }))), tried: trials["make/send-values"] ?? null },

@@ -68,11 +68,18 @@ export const HIERARCHIES_FIELD: Schema = {
 /** Names as Ziffr compares them: without case and outer or repeated spaces. */
 const same = (s: string) => s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
+/** What Hierarchies take as the stored manifest writes them. */
+export const hierarchyBytes = (list: PackHierarchy[]): number => new TextEncoder().encode(JSON.stringify(list)).length;
+
+/** Said of Hierarchies over `PACK_HIERARCHY_LIMITS.bytes`. */
+export const TOO_LARGE = "too large for one Starter Kit.";
+
 /** What the schema cannot say: unique keys and names, parents that exist and do not circle, numbers that can be added up,
  * and a size the stored manifest holds. */
 export function checkHierarchies(p: Pack, at: (path: string, message: string) => void): void {
   const list = p.hierarchies ?? [];
-  if (new TextEncoder().encode(JSON.stringify(list)).length > PACK_HIERARCHY_LIMITS.bytes) at("hierarchies", "are too large for one Starter Kit.");
+  // A file too large is refused at once: nothing more is worked through.
+  if (hierarchyBytes(list) > PACK_HIERARCHY_LIMITS.bytes) return at("hierarchies", `are ${TOO_LARGE}`);
   const keys = new Set<string>();
   const names = new Set<string>();
   list.forEach((h, i) => {
@@ -86,14 +93,17 @@ export function checkHierarchies(p: Pack, at: (path: string, message: string) =>
       if (parents.has(same(x.name))) at(`${here}.items[${j}].name`, `“${x.name}” is used twice.`);
       parents.set(same(x.name), x.parent === undefined ? undefined : same(x.parent));
     });
+    // Names whose way up is known to end, so no chain is walked twice.
+    const ends = new Set<string>();
     h.items.forEach((x, j) => {
       if (x.parent === undefined) return;
       if (!parents.has(same(x.parent))) return at(`${here}.items[${j}].parent`, `names “${x.parent}”, which is not an item of this Hierarchy.`);
       const seen = new Set([same(x.name)]);
-      for (let above: string | undefined = same(x.parent); above !== undefined; above = parents.get(above)) {
+      for (let above: string | undefined = same(x.parent); above !== undefined && !ends.has(above); above = parents.get(above)) {
         if (seen.has(above)) return at(`${here}.items[${j}].parent`, "goes in a circle.");
         seen.add(above);
       }
+      for (const name of seen) ends.add(name);
     });
     const numberNames = new Set<string>();
     h.numbers.forEach((n, j) => {

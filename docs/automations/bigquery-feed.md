@@ -2,7 +2,7 @@
 
 This n8n workflow runs a query you write in BigQuery once a month and records the rows it returns as the values of your Metrics. Use it when your numbers can be worked out from tables in your warehouse.
 
-It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your warehouse and never holds your Google login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential. If you do not use n8n, see the [SQL Feed package](../../packages/feed-sql/README.md).
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your warehouse and never holds your Google login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that you keep in an n8n credential (a file downloaded in Ziffr with a new key holds the key itself, so do not share that file). If you do not use n8n, see the [SQL Feed package](../../packages/feed-sql/README.md).
 
 <!-- tried:start n8n/bigquery (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -44,7 +44,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 <!-- steps:start n8n/bigquery (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Google Cloud make a **service account** that has the roles **BigQuery Job User** (to run queries) and **BigQuery Data Viewer** on the datasets the query reads, and no others. Make a key for it, or use n8n's Google login.
-2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 3. Make the Metrics (monthly). This file fills `metric-slug`.
 4. In n8n choose **Workflows, Import from file** and pick `bigquery-feed.json`.
 5. Open **Your query**: choose the project and write your query. It returns a column `metric` (one of `metric-slug`) and a column `value` and a column `period` (the period's first day).

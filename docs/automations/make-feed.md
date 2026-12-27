@@ -2,7 +2,7 @@
 
 With this Make blueprint you send a number from Make into a Ziffr Metric. Use it when your numbers already pass through Make.
 
-A blueprint is a file you import into your own Make. It sends through a [Feed](../guides/feeds.md) with an HTTP module. Ziffr never runs it, and the Feed Key is not in the file.
+A blueprint is a file you import into your own Make. It sends through a [Feed](../guides/feeds.md) with an HTTP module. Ziffr never runs it. The file in this guide holds no Feed Key; one downloaded in Ziffr with a new key holds it.
 
 <!-- tried:start make/send-values (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -20,7 +20,7 @@ Northwind example: a scenario reads the number of open support tickets from the 
 
 <!-- steps:start make/send-values (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In Make create a scenario, open the three dots menu and choose **Import Blueprint**, then pick `ziffr-make-send-values.blueprint.json`.
 3. Add the module that reads your system in front of the **HTTP** module. The file sends to `https://your-ziffr.example`.
 4. In the **HTTP** module put your Feed Key after `Bearer ` in the Authorization header (or keep it in a Make keychain, never in a shared scenario).

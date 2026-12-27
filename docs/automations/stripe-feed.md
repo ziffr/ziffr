@@ -2,7 +2,7 @@
 
 This n8n workflow reads your Stripe subscriptions once a month and records monthly recurring revenue, subscribing customers and cancelled customers in Ziffr. Use it when your subscriptions are billed through Stripe.
 
-It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Stripe key. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Stripe key. It sends through a [Feed](../guides/feeds.md), with a Feed Key that you keep in an n8n credential (a file downloaded in Ziffr with a new key holds the key itself, so do not share that file).
 
 <!-- tried:start n8n/stripe (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -35,7 +35,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 <!-- steps:start n8n/stripe (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Stripe open **Developers, API keys, Create restricted key**: give it **read** access to **Subscriptions** and nothing else. Never use a secret key with write access.
-2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 3. Make the Metrics (monthly, any names). This file fills `metric-slug`.
 4. In n8n choose **Workflows, Import from file** and pick `stripe-feed.json`.
 5. Open the **Settings** node: the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.

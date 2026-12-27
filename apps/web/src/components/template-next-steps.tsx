@@ -28,7 +28,7 @@ function marked(text: string): ReactNode[] {
 }
 
 /** What the email needs to name: the tool and template, the Metrics and the Feed the person downloaded for. */
-export type StepsFor = { tool: "n8n" | "make" | "zapier"; template: string; metrics: number[]; feedId: string };
+export type StepsFor = { tool: "n8n" | "make" | "zapier"; template: string; metrics: number[]; feedId: string; /** The downloaded file already holds its Feed Key. */ keyInFile?: boolean };
 
 /** The steps, the link to make a Feed Key, the first-run list and the "Email me these steps" button. */
 export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: StepsFor }) {

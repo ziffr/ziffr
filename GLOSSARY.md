@@ -1021,6 +1021,18 @@ _Avoid_: Billing service, SaaS, hosted edition
 A file of things to add to a Workspace, with no code (the file format, its extension `pack.json` and the package `@ziffr/pack` keep the name Pack; not a **Starter**, a ready-made request of the MCP Server): Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates, Themes and App Looks (which are added to the saved looks and never applied by installing), with its name, version, author, license and optionally a logo. Installing one copies each thing into the Workspace, marked with the Starter Kit and version; it makes no Metric until a person sets it up. New versions are offered, never applied by themselves, and uninstalling removes what nobody changed. Setting up from it keeps a record of what was made and who fills its Positions, which decides nothing and goes when the Starter Kit is uninstalled. Ziffr's own Starter Kits (the fourteen of the `packs` folder) come with each release and are installed from the Starter Kits page by an Owner or Admin with no download and no Marketplace; they are recorded as installed from Ziffr's own Starter Kits. While the Marketplace connection is on, they are not offered there: Starter Kits come from the Marketplace or a file, and those installed from Ziffr's own Starter Kits take their new versions from the Marketplace. It may say whom it is for (its Starter Kit Audience), which ranks it in the Setup Guide. It may declare what its set-up shows and asks, in short plain text only: a line, what happens and what is needed, a question for each Position and Repeat, and numbers to be written as targets. It brings no screen, markup or code for it. Its author writes these when exporting it, as its set-up questions, and may try the set-up with made-up people, which writes nothing. **Use this Starter Kit** installs it where needed and sets it up one question at a time (the guided set-up), with nothing sent; **Add to my Workspace** installs a Starter Kit with no Dashboard, Deck or Workflow Template; **Choose parts yourself** picks each part by hand.
 _Avoid_: Pack (in anything people read), template (for the whole), plugin, add-on, integration, app, bundle
 
+**Kit Workspace**:
+One of the Workspaces a Starter Kit of several sets up (`workspaces` in a `ziffr.pack/8` file): its name, its things and its Positions, which are the roles people fill. An item of it names only items of the same one; what joins two is an **Offer** of a Metric. Ziffr checks such a file and does not yet install it.
+_Avoid_: Sub-kit, module, bundle
+
+**Kit Price**:
+What a Starter Kit's publisher says it costs: an amount with a currency, once or per month or year, or on request, with a few words explaining it and the days of trial (30 unless stated). A Starter Kit without one is free. Shown to people; Ziffr never charges it.
+_Avoid_: Fee, license fee, subscription (for the price)
+
+**Partner Link**:
+A link a Starter Kit carries to something of its publisher's own, such as a course: a title, one line, an https address and whether it opens in the trial or only after unlock. Ziffr never fetches it.
+_Avoid_: Upsell, ad
+
 **Kit Folder**:
 A Starter Kit kept in a repository of its own with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. A flow of a kit is an n8n workflow without credentials (not a Ziffr Workflow). It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
 _Avoid_: Bundle
@@ -1174,7 +1186,7 @@ The optional automation tool of the Docker self-install, switched on beside Ziff
 _Avoid_: Workflow engine, n8n (as the name of the Ziffr service)
 
 **Automation Template**:
-An importable file for an automation tool such as n8n or Make that joins Ziffr to another system, in one direction or the other: out, from a Webhook to Microsoft To Do, Google Tasks, Slack, Asana or Todoist; or in, from a system such as Google Sheets, Stripe or HubSpot through a Feed, to fill Metrics. It lives in the repository; Ziffr never runs it or holds the other system's credentials. A person may download one from Ziffr with their Ziffr's address and their Metrics already in it.
+An importable file for an automation tool such as n8n or Make that joins Ziffr to another system, in one direction or the other: out, from a Webhook to Microsoft To Do, Google Tasks, Slack, Asana or Todoist; or in, from a system such as Google Sheets, Stripe or HubSpot through a Feed, to fill Metrics. It lives in the repository; Ziffr never runs it or holds the other system's credentials. A person may download one from Ziffr with their Ziffr's address and their Metrics already in it, and with a new Feed Key when they ask for one (on by default): whoever has that file can send values until the key is revoked.
 _Avoid_: Recipe (that is an Analysis Recipe), plugin, integration, flow
 
 **Workspace Key**:
