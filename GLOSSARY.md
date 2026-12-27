@@ -1022,8 +1022,12 @@ A file of things to add to a Workspace, with no code (the file format, its exten
 _Avoid_: Pack (in anything people read), template (for the whole), plugin, add-on, integration, app, bundle
 
 **Kit Workspace**:
-One of the Workspaces a Starter Kit of several sets up (`workspaces` in a `ziffr.pack/8` file): its name, its things and its Positions, which are the roles people fill. An item of it names only items of the same one; what joins two is an **Offer** of a Metric. Ziffr checks such a file and does not yet install it.
+One of the Workspaces a Starter Kit of several sets up (`workspaces` in a `ziffr.pack/8` file): its name, its things and its Positions, which are the roles people fill. An item of it names only items of the same one; what joins two is an **Offer** of a Metric. Ziffr installs such a file as a **Kit Solution**.
 _Avoid_: Sub-kit, module, bundle
+
+**Kit Solution**:
+A Starter Kit of several Workspaces once installed: the Workspaces it created in the Organisation, recorded together with the Workspace it was installed from. It installs all or nothing and is removed as a whole, by an Owner of all of them. A person put into a role joins only that role's Workspace.
+_Avoid_: Bundle, package, suite, instance
 
 **Kit Price**:
 What a Starter Kit's publisher says it costs: an amount with a currency, once or per month or year, or on request, with a few words explaining it and the days of trial (30 unless stated). A Starter Kit without one is free. Shown to people; Ziffr never charges it.

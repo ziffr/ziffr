@@ -1,6 +1,7 @@
 // Kit Offers (GLOSSARY: Kit Offer, Access Key, Starter Kit): a Workspace's own repository offers a Starter Kit file
 // (kit-offers-by-key.ts), and its Owner or Admin previews it and accepts or declines. Nothing applies itself: accepting runs the
 // ordinary install or update of a Starter Kit, with its checks and confirmations.
+import { installSolution, isSolutionFile, previewSolution, type SolutionChoices, type SolutionPreview } from "./solutions";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -44,7 +45,7 @@ export async function listKitOffers(actor: Actor): Promise<(KitOfferFacts & { ke
 }
 
 /** What accepting would do: an install's Preview, or for a kit installed already the plan of its update. Nothing is written. */
-export type KitOfferPreview = { kind: "install"; preview: PackPreview } | { kind: "update"; installId: number; plan: UpdatePlan };
+export type KitOfferPreview = { kind: "solution"; preview: SolutionPreview } | { kind: "install"; preview: PackPreview } | { kind: "update"; installId: number; plan: UpdatePlan };
 
 /** The waiting offer of this Workspace with its file, or Forbidden; the install of the same kit, if there is one, and whether an offer may update it. */
 async function waiting(actor: Actor, offerId: unknown) {
@@ -71,6 +72,7 @@ export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<K
   const { offer, installId, elsewhere } = await waiting(actor, offerId);
   assertSameOrigin(elsewhere);
   const cannot = (p: { path: string; message: string }) => new Error(`The Starter Kit cannot be read: ${p.path ? `${p.path} ` : ""}${p.message}`);
+  if (installId === null && isSolutionFile(offer.file)) return { kind: "solution", preview: await previewSolution(actor, offer.file) };
   if (installId === null) {
     const read = await previewPack(actor, offer.file, UPLOAD);
     if (!read.ok) throw cannot(read.problems[0]);
@@ -82,7 +84,7 @@ export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<K
 }
 
 /** The Workspace accepts: the kit is installed, or the installed one updated, keeping what was changed here. Confirmations as for any uploaded file. */
-export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean; flows?: boolean }): Promise<{ installId: number }> {
+export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean; flows?: boolean } & Pick<SolutionChoices, "people" | "lines" | "shares" | "templates">): Promise<{ installId: number | null }> {
   const { offer, installId, elsewhere } = await waiting(actor, offerId);
   assertSameOrigin(elsewhere);
   // Flows are accepted with the kit, so whoever accepts says they saw them (waitingOfferFlows).
@@ -91,7 +93,9 @@ export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: 
   await decide(offer.id, "accepted", { keepFile: true });
   let id = installId;
   try {
-    if (id === null) id = (await installPackReport(actor, offer.file, UPLOAD, confirmed)).id;
+    // A Kit Solution is installed as Workspaces of its own, with no install in this one.
+    if (id === null && isSolutionFile(offer.file)) await installSolution(actor, offer.file, confirmed);
+    else if (id === null) id = (await installPackReport(actor, offer.file, UPLOAD, confirmed)).id;
     else await updatePack(actor, id, offer.file, UPLOAD, confirmed, { ownRepository: true });
   } catch (e) {
     // Fails only where a newer offer of this kit waits by now; then this one stays taken back.

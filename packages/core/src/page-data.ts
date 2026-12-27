@@ -603,7 +603,7 @@ async function checkInStepsOf(metric: Metric, workspaceId: string): Promise<{ la
 }
 
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
-export async function createWorkspace(personId: string, name: string, organisationId?: string, write?: WorkspaceWrite): Promise<string> {
+export async function createWorkspace(personId: string, name: string, organisationId?: string, write?: WorkspaceWrite, onMade?: (workspaceId: string) => Promise<void>): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();
   const title = String(name ?? "").trim().slice(0, 80);
@@ -617,6 +617,8 @@ export async function createWorkspace(personId: string, name: string, organisati
   const paid = joins ? await organisationHasPaidPlan(joins) : false;
   const trial = paid ? null : trials;
   const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen, write) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid, write);
+  // For a caller that notes what it made (a Kit Solution install), before the slower steps below.
+  await onMade?.(ws.id);
   // The plan may have become paid while the trial was being made.
   if (trial) await settlePaidPlanOfWorkspace(ws.id);
   // Hosted Ziffr counts started trials in its own statistics (never awaited: it must not slow or fail making a Workspace).

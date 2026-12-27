@@ -31,6 +31,13 @@ export function checkPack(textIn: string, ziffr: string = PACK_ZIFFR_VERSION): P
   return asSwitched(check(textIn, ziffr));
 }
 
+/** Checks a file as `checkPack` does, but lets one that sets up several Workspaces through. Only the solution operations
+ * (solutions.ts) and the intake of a Kit Offer use it: everything else would read only the empty `contents` of such a file. */
+export function checkSolutionOrPack(textIn: string, ziffr: string = PACK_ZIFFR_VERSION): PackCheck {
+  const res = check(textIn, ziffr);
+  return res.ok && res.pack.workspaces ? res : asSwitched(res);
+}
+
 /** Checks a Pack already read from JSON, for this Ziffr (`ziffr`, by default what this build is held to). */
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr: string = PACK_ZIFFR_VERSION): PackCheck {
   return asSwitched(checkValue(value, lines, ziffr));

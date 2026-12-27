@@ -6,6 +6,7 @@ import { purgeExpiredKeptMessages } from "@ziffr/core/kept-messages";
 import { setupReminderMailJob } from "@ziffr/core/onboarding-reminders";
 import { runPracticeAnswers } from "@ziffr/core/practice-responsive";
 import { sendAllWaiting } from "@ziffr/core/outbound";
+import { healStaleSolutions } from "@ziffr/core/solutions";
 import { trialSummaryJob } from "@ziffr/core/trial-summary";
 import { welcomeMailJob } from "@ziffr/core/welcome-mail";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
@@ -25,5 +26,7 @@ export async function POST(req: Request) {
   await setupReminderMailJob().catch((e) => console.error(`Setup reminder emails: ${(e as Error).message}`));
   // Once a day, the Trial Summary to the Installation Admins, where it is on.
   await trialSummaryJob().catch((e) => console.error(`Trial summary: ${(e as Error).message}`));
+  // And Kit Solution installs that stopped half way are removed.
+  await healStaleSolutions().catch((e) => console.error(`Unfinished Starter Kits: ${(e as Error).message}`));
   return Response.json(await sendAllWaiting(), { headers: { "cache-control": "no-store" } });
 }

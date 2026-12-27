@@ -12,7 +12,7 @@ const PURE = new Set([
   "channel-test-words", "approval-question", "undo-groups", "demo-words", "sealed-labels", "retention-rules", "retention-words", "alert-rules", "alert-limits", "asking-schedule", "schedule-calendar", "quiet-rules", "prompt-route",
   "connectors/index", "connectors/types", "connectors/email", "connectors/slack", "connectors/tickets", "connectors/whatsapp", "whatsapp-cost-notice",
   "feedback-rules", "offered-export-words", "workspace-import-selection","demo-reset-line", "announcement-rules", "activating-words",
-  "desktop-screens", "first-steps-screens", "calculation-note", "other-names", "ask-note", "total-rules", "pack-start-steps", "pack-start-plan", "pack-setup-who", "dashboard-pack-limits",
+  "desktop-screens", "first-steps-screens", "calculation-note", "other-names", "ask-note", "total-rules", "pack-start-steps", "pack-start-plan", "pack-setup-who", "solution-shares", "dashboard-pack-limits",
   "canvas-roles", "chart-stretch", "free-place", "note-widget", "method-picker-names", "polar-marks", "progress-bars", "bullet-bars", "stacked-marks", "pareto", "slope-chart", "running-total", "bump-marks", "heatmap-grid", "control-words", "funnel-figures", "funnel-words", "cohort-figures", "cohort-words", "methods/control-chart", "histogram-figures", "formula-tree", "breakdown-tree",
   "deck-drawing/chart", "deck-drawing/designs", "deck-drawing/draw-deck", "deck-drawing/fonts", "deck-drawing/measure", "deck-drawing/objects", "deck-drawing/slide-type", "deck-drawing/slides/index", "deck-drawing/theme",
   "deck-template-from-deck", "takeaways/standing-words", "offered-limits", "offered-overlay", "analyses-list", "pinned-analysis", "offered-saved-analysis", "offered-labels",
