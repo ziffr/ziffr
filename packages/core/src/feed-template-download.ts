@@ -37,7 +37,7 @@ import { editableMetric } from "./metrics";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
 import { feedCheckLink } from "./template-steps";
 import type { TemplateSteps } from "./template-steps";
-import { figuresOf, sheetFieldsOf, sheetId, tabName, templatePeriod, type TemplateFigure } from "./feed-template-slots";
+import { checkedSheet, figuresOf, missingSheet, sheetFieldsOf, templatePeriod, type TemplateFigure, type TemplateSheet } from "./feed-template-slots";
 import type { Period } from "./types";
 import { db } from "./db";
 import { feedScheduleOf } from "./feed-schedule";
@@ -169,8 +169,8 @@ export type TemplateDownloadInput = {
   makeKey: boolean;
   /** For a template that asks about figures: each Metric id and the Settings field it fills. Left out, the Settings stay as shipped. */
   figures?: Record<string, string>;
-  /** For a template that reads a sheet: its id (or Google link) and its tab, when the person typed them. */
-  sheet?: { id?: string; tab?: string };
+  /** For a template that reads a sheet: its id (or Google link), its tab and for Excel the table, when the person typed them; a line left empty keeps what the Feed already holds. n8n only. */
+  sheet?: TemplateSheet;
 };
 
 /** What was made. `key` is the secret, shown once, or null. */
@@ -182,6 +182,8 @@ export type TemplateDownload = {
   startSheet: string | null;
   feed: { id: string; name: string };
   key: { secret: string; expiresOn: string } | null;
+  /** What a sheet template still has no answer for (labels), so the file holds a REPLACE-WITH for each; empty when all is filled in. */
+  whereMissing: string[];
   metrics: { slug: string; name: string }[];
   /** What to do next with this file, in order, with this Feed's and these Metrics' own values in it, and what to watch on the first run. Holds no key. */
   next: TemplateSteps;
@@ -208,6 +210,9 @@ function setSchedule(file: Workflow, s: FeedScheduleSetting) {
     delete file.connections[old];
   }
   file.settings = { ...(file.settings ?? {}), timezone: s.timeZone };
+  // The "Read me" note says when the flow runs as shipped; it says it as the Feed has it after this.
+  const readMe = file.nodes.find((n) => n.name === "Read me");
+  if (readMe && typeof readMe.parameters.content === "string") readMe.parameters.content = readMe.parameters.content.replace("it runs every day at 9 (UTC).", `it runs ${scheduleSentence(s.schedule).toLowerCase()}, ${s.timeZone}.`);
 }
 
 /** Whether `address` is an address a workflow may send to: http or https, no spaces, quotes or end slash. */
@@ -277,6 +282,41 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
 
   await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id), templateId);
   return { metrics, feed, key };
+}
+
+/** What a Feed has stored about where its templates read from, by template id. */
+async function storedSheets(actor: Actor, feedId: string): Promise<Record<string, unknown>> {
+  const { data } = await db().from("feeds").select("template_settings").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).maybeSingle().throwOnError();
+  return (data?.template_settings ?? {}) as Record<string, unknown>;
+}
+
+/** Stored text goes through the same rules as typed text, so a row written by anything else puts no odd value into a file. */
+function readStored(templateId: string, stored: unknown): Required<TemplateSheet> {
+  try { return checkedSheet(templateId, stored); } catch { return { id: "", tab: "", table: "" }; }
+}
+
+/** Saves what a person just gave for where a template reads from, over what the Feed already holds for it, and returns the lot.
+ * Kept with the Feed (the caller has checked that the person manages Feeds; the text was checked by `checkedSheet`), never in an audit event. */
+async function rememberSheet(actor: Actor, feedId: string, templateId: string, typed: Required<TemplateSheet>): Promise<Required<TemplateSheet>> {
+  if (!sheetFieldsOf(templateId)) return typed;
+  const all = await storedSheets(actor, feedId);
+  const have = readStored(templateId, all[templateId]);
+  const merged = { id: typed.id || have.id, tab: typed.tab || have.tab, table: typed.table || have.table };
+  if (typed.id || typed.tab || typed.table) {
+    await db().from("feeds").update({ template_settings: { ...all, [templateId]: merged } }).eq("workspace_id", actor.workspaceId).eq("person_id", feedId).throwOnError();
+  }
+  return merged;
+}
+
+/** What a Feed holds for where a template reads from; all empty when nothing. For "Check my setup": Owners and Admins only. */
+export async function templateSheetOf(actor: Actor, feedId: string, templateId: string): Promise<Required<TemplateSheet>> {
+  await assertManagesFeeds(actor);
+  return readStored(templateId, (await storedSheets(actor, feedId))[templateId]);
+}
+
+/** Whether a shipped template follows its Feed's schedule (false for one that runs on its own timing, and for an id that is not one). */
+export function templateUsesFeedSchedule(templateId: string): boolean {
+  return TEMPLATES.find((t) => t.id === templateId)?.usesFeedSchedule === true;
 }
 
 /** Keeps, on the server only, the Metrics this Feed was meant to fill when its latest download was made (spec 0130: what
@@ -357,7 +397,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name, key !== null), key: key?.secret });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
     const fileName = downloadFileName("make", t.id);
-    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: null, credential: null };
+    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: null, credential: null, whereMissing: [] };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -368,8 +408,9 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const info = feedTemplates().find((t) => t.id === template.id)!;
   const slotOf = await matchedFigures(actor, info, input.figures, checked);
   const fields = sheetFieldsOf(template.id);
-  const typed = { id: fields ? sheetId(template.id, input.sheet?.id) : "", tab: fields ? tabName(input.sheet?.tab) : "" };
+  const typed = checkedSheet(template.id, input.sheet);
   const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id, checked);
+  const where = await rememberSheet(actor, feed.id, template.id, typed);
 
   // The file: the template as shipped, with this Ziffr's address and the checked values in its Settings node, and, when
   // a key was just made, that key on the nodes that call Ziffr.
@@ -387,8 +428,9 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (slotOf) for (const f of info.figures) set(f.setting, slotOf.get(f.setting) ?? "");
   // The template for your own system names one Metric.
   if (template.id === "any") set("metric", metrics[0].slug);
-  if (fields && typed.id) set(fields.id, typed.id);
-  if (fields && typed.tab) set(fields.tab, typed.tab);
+  if (fields && where.id) set(fields.id, where.id);
+  if (fields && where.tab) set(fields.tab, where.tab);
+  if (fields?.table && where.table) set(fields.table, where.table);
   // The credential slot: a named, empty one on each node that talks to Ziffr (id null: n8n asks the person to create it).
   // The Metric list is not in the file: the flow asks Ziffr which Metrics the Feed fills.
   const credential = feedCredentialName(feed.name);
@@ -411,7 +453,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
   const fileName = downloadFileName("n8n", template.id);
-  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential };
+  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: missingSheet(template.id, where) };
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */

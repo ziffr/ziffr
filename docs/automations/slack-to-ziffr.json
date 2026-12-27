@@ -259,6 +259,17 @@
         1760,
         300
       ]
+    },
+    {
+      "parameters": {},
+      "id": "83cc0f3b-e437-549a-8f48-8cc8908c655b",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        440
+      ]
     }
   ],
   "connections": {
@@ -344,6 +355,17 @@
         [
           {
             "node": "Remember what Ziffr took",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

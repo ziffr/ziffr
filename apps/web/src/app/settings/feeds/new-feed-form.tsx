@@ -24,10 +24,11 @@ import type { FeedSetupResult } from "@ziffr/core/feed-setup";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
 import { AutomationHere } from "@/components/fill-from-n8n";
+import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 
 /** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
 export type FeedKind = "tool" | "program";
-type TemplateInfo = { id: string; label: string; reads: string };
+type TemplateInfo = { id: string; label: string; reads: string; sheet?: boolean };
 
 const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6]] as const;
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -120,6 +121,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [expires, setExpires] = useState(inDays(90));
   const [result, setResult] = useState<{ made: FeedSetupResult; kind: FeedKind } | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
+  // The sheet template whose fields are open, what was typed, and what the file downloaded last still asks for.
+  const [asking, setAsking] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(NO_SHEET);
+  const [missing, setMissing] = useState<string[]>([]);
   // What to do next with the file just downloaded, and what the "Email me these steps" button needs; they hold no key.
   const [steps, setSteps] = useState<{ automationUrl?: string | null; next: TemplateSteps; mail: StepsFor } | null>(null);
   const ids = Object.keys(ticked).map(Number);
@@ -144,9 +149,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const download = (template: string, tool: "n8n" | "make") => start(async () => {
     if (!result) return;
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false })) as { fileName: string; workflow: string; next: TemplateSteps; automationUrl?: string | null };
+      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false, ...(tool === "n8n" && asking === template ? { sheet } : {}) })) as { fileName: string; workflow: string; next: TemplateSteps; automationUrl?: string | null; whereMissing?: string[] };
       save(r.fileName, r.workflow, "application/json");
       setDownloaded(r.fileName);
+      setMissing(r.whereMissing ?? []);
       setSteps({ automationUrl: r.automationUrl, next: r.next, mail: { tool, template, metrics: result.made.metricIds, feedId: result.made.feedId } });
     } catch (err) { toast.error("Nothing was made", { description: shown(err) }); }
   });
@@ -173,15 +179,28 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             <p className="font-medium">Download the file for your tool</p>
             {made.metricIds.length === 0 ? <p className="text-muted-foreground">Choose a Metric on the Feed first: a file is made for the Metrics a Feed fills.</p> : (
               <ul className="divide-y divide-border">
-                {list.map((t) => (
-                  <li key={`${t.tool}-${t.id}`} className="flex items-center gap-3 py-2">
-                    <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
-                    <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
-                  </li>
-                ))}
+                {list.map((t) => {
+                  // A template that reads a sheet first asks where it is; its fields open under its row.
+                  const asks = t.tool === "n8n" && t.sheet === true;
+                  return (
+                    <li key={`${t.tool}-${t.id}`} className="py-2">
+                      <div className="flex items-center gap-3">
+                        <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
+                        {!(asks && asking === t.id) && <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => { if (asks) { setAsking(t.id); setSheet(NO_SHEET); } else download(t.id, t.tool); }} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>}
+                      </div>
+                      {asks && asking === t.id && (
+                        <div className="mt-2 space-y-2">
+                          <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} />
+                          <Button size="sm" className="w-full max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note, or these.</p>}
+            <SheetStillOpen missing={missing} />
             {steps && <><AutomationHere url={steps.automationUrl} /><TemplateNextSteps next={steps.next} mail={steps.mail} /></>}
             <p className="text-muted-foreground">Zapier takes text to copy instead of a file: <Link className="underline underline-offset-4" href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`}>open Templates for this Feed</Link>.</p>
           </div>
