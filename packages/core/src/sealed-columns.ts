@@ -3,6 +3,7 @@
 // taken first, so the sealed value is bound to that row; a row is read opened, plain rows written before passing
 // through as they are until the re-encryption job (#247) seals them. Security: callers never write one of these
 // columns by hand, and a Workspace whose key cannot be unwrapped or is gone is refused, never written in clear.
+import { lockedKitThings } from "./kit-lock";
 import { db } from "./db";
 import { mapSettingsWords, opening, sealing } from "./sealed-words";
 import { isSealed, workspaceCipher, type SealedAt, type WorkspaceCipher } from "./workspace-keys";
@@ -349,10 +350,36 @@ export async function openOne<T extends Row>(table: SealedTable, workspaceId: st
 }
 
 /** Rows of one Workspace read from a table, their sealed columns opened, with one key lookup. */
-export async function openRows<T extends Row>(table: OpenedTable, workspaceId: string, rows: T[] | null | undefined): Promise<T[]> {
+export async function openRows<T extends Row, N extends OpenedTable>(table: N, workspaceId: string, rows: T[] | null | undefined, ...[read]: N extends ValueTable ? [read: ValueRead] : [read?: undefined]): Promise<T[]> {
   if (!rows?.length) return rows ?? [];
+  const shown = read === "display" ? await unlockedRows(table, workspaceId, rows) : rows;
   const cipher = await workspaceCipher(workspaceId);
-  return rows.map((r) => openRow(cipher, table, r));
+  return shown.map((r) => openRow(cipher, table, r));
+}
+
+/** The tables whose rows are a Metric's numbers. */
+type ValueTable = "observations" | "observation_history" | "series_values" | "condensed_values" | "forecasts";
+/** What a read of numbers is for, said by every caller. "display": shown, sent or answered to someone, so a Locked Kit's are
+ * left out. "complete": an export, backup, move, promotion, deletion record, recomputation or retention, which loses data
+ * if a row is missing. */
+export type ValueRead = "display" | "complete";
+
+/** The rows without those of a locked Metric. Rows read without their Metric are asked for it by id, only while a lock exists. */
+async function unlockedRows<T extends Row>(table: string, workspaceId: string, rows: T[]): Promise<T[]> {
+  const locked = (await lockedKitThings(workspaceId)).metric;
+  if (!locked.size) return rows;
+  const unknown = rows.filter((r) => r.metric_id === undefined).map((r) => Number(r.id));
+  const found = new Map<number, number>();
+  for (let from = 0; from < unknown.length; from += 500) {
+    const { data, error } = await db().from(table).select("id, metric_id").eq("workspace_id", workspaceId).in("id", unknown.slice(from, from + 500));
+    if (error) throw new Error("The Starter Kits' terms could not be read.");
+    for (const r of data ?? []) found.set(Number(r.id), Number(r.metric_id));
+  }
+  // A row whose Metric cannot be told is left out too.
+  return rows.filter((r) => {
+    const metric = r.metric_id === undefined ? found.get(Number(r.id)) : Number(r.metric_id);
+    return metric !== undefined && !locked.has(metric);
+  });
 }
 
 /** What a Contact's name reads as when it does not open (changed in the database, or under a destroyed key). */

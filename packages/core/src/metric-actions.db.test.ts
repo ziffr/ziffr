@@ -12,7 +12,7 @@ import { countNotesOfMetrics, currentValueNotes, writeValueNote } from "./value-
 const { opened, broken } = vi.hoisted(() => ({ opened: [] as string[], broken: { on: false } }));
 vi.mock("./sealed-columns", async (original) => {
   const real = await original<typeof import("./sealed-columns")>();
-  return { ...real, openRows: (...args: Parameters<typeof real.openRows>) => { opened.push(args[0]); return real.openRows(...args); } };
+  return { ...real, openRows: (...args: Parameters<typeof real.openRows>) => { opened.push(args[0]); return (real.openRows as (...a: unknown[]) => ReturnType<typeof real.openRows>)(...args); } };
 });
 vi.mock("./value-note-store", async (original) => {
   const real = await original<typeof import("./value-note-store")>();

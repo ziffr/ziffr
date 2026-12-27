@@ -229,7 +229,7 @@ export async function activityView(actor: Actor) {
     dashboards,
     versions: shown,
     // Replaced values are sealed with the Workspace Key; one that does not open is left out, never shown as ciphertext.
-    superseded: (await openRows("observation_history", ws, superseded)).filter((x) => visible.has(x.metric_id) && typeof x.value === "number"),
+    superseded: (await openRows("observation_history", ws, superseded, "display")).filter((x) => visible.has(x.metric_id) && typeof x.value === "number"),
     decks: decks ?? [],
     // Only the titles of widgets the person may see are opened (spec 0028).
     widgets: await openRows("widgets", ws, (widgets ?? []).filter((w) => widgetIds.has(w.id))),
@@ -510,7 +510,7 @@ async function lateForOwner(ws: string, metric: { id: number; submission_rule: M
   const followUp = (m: ThreadMessage) => m !== earlier && m.correction_value !== null && !m.correction_apply && lateFollowUp(choice, action);
   const open = thread.filter((m) => m.correction_apply || m === earlier || followUp(m));
   if (!open.length) return null;
-  const latest = await latestOfPeriod(ws, metric.id, action.period_start);
+  const latest = await latestOfPeriod(ws, metric.id, action.period_start, "display");
   const accepting = Object.fromEntries(open.filter((m) => m.correction_status === "proposed").map((m) => {
     if (m === earlier) return [m.id, { refused: lateBeforeWords(choice), change: null }];
     const apply = (m.correction_apply ?? "one_more") as LateApply;
@@ -571,7 +571,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
   const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
-  const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
+  const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[], "display");
   // On a Hierarchy cell the link's holder is told only that a value is there, unless they sent it or see the number (spec 0131).
   const currentHidden = typeof existing?.value === "number" && (await cellValueHidden(String(token.workspace_id), metric, token.submitter_id as string));
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);
@@ -579,7 +579,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   // value is held back (waiting for Approval, locked) is left out, and a value that cannot be opened is no answer: the link holder never learns more than they sent.
   const lastRows = metric.kind === "rating" ? (await db().from("observations").select("id, value, value_sealed, period_start").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("submitter_id", token.submitter_id as string).lt("period_start", period).order("period_start", { ascending: false }).order("created_at", { ascending: false }).limit(12)).data : null;
   const held = lastRows?.length ? await heldPeriods(String(token.workspace_id), metric.id) : new Set<string>();
-  const lastRow = lastRows ? (await openRows("observations", String(token.workspace_id), lastRows as Record<string, unknown>[])).find((r) => !held.has(String(r.period_start)) && typeof r.value === "number") : undefined;
+  const lastRow = lastRows ? (await openRows("observations", String(token.workspace_id), lastRows as Record<string, unknown>[], "display")).find((r) => !held.has(String(r.period_start)) && typeof r.value === "number") : undefined;
   // The note of that check-in (ownLastCheckInNote checks, one by one, that it is the holder's own, not held, not erased and opened; null otherwise).
   const lastNote = lastRow ? await ownLastCheckInNote(token, metric.id, { id: Number(lastRow.id), period_start: String(lastRow.period_start) }) : null;
   const last = lastRow ? { period: String(lastRow.period_start), value: lastRow.value as number, note: lastNote } : null;

@@ -45,7 +45,8 @@ import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { assertCanEditDashboard } from "./dashboards";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { kitRecords } from "./workspace-export-kits";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -242,14 +243,14 @@ type Ctx = {
 
 /** The dashboards the file is made of: those the actor sees, or every one. */
 async function dashboardsOf(c: Ctx) {
-  if (!c.everything) return visibleDashboards(c.ws, c.actor.personId);
+  if (!c.everything) return visibleDashboards(c.ws, c.actor.personId, undefined, false, true);
   const { data } = await db().from("dashboards").select("*").eq("workspace_id", c.ws).order("id");
   return (await openRows("dashboards", c.ws, data)) as Awaited<ReturnType<typeof visibleDashboards>>;
 }
 
 /** The decks the file is made of: those the actor sees, or every one. */
 async function decksOf(c: Ctx): Promise<{ id: number }[]> {
-  if (!c.everything) return visibleDecks(c.ws, c.actor.personId);
+  if (!c.everything) return visibleDecks(c.ws, c.actor.personId, undefined, false, true);
   const { data } = await db().from("decks").select("id").eq("workspace_id", c.ws).order("id");
   return (data ?? []).map((d) => ({ id: d.id as number }));
 }
@@ -758,6 +759,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   await deckRecords(c);
   await workflowRecords(c);
   await shareRecords(c);
+  // Never for the demo, which installs no priced kit.
+  if (!everything) records.push(...(await kitRecords(ws, { metrics: metricLabel, ...c.labelOf })));
   records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
   // Version 4 (spec 0111): never read for the demo, whose people are made up and whose copy is made from the records above.
@@ -782,6 +785,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => "lineage" in r)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LINEAGE_FORMAT;
   // And saved App Looks only by a Ziffr that keeps a list of them.
   if (records.some((r) => r.kind === "app_look")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LOOKS_FORMAT;
+  // And priced kits only by a Ziffr that keeps their lock: an older one would leave it open.
+  if (records.some((r) => r.kind === "kit")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_KITS_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }
@@ -821,7 +826,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   // Series: the Target Series first, then Projections, each by period. A Target Series point is one number: the upper
   // end of the range for a Metric where lower is better, the lower end otherwise (compare.ts, targetFor).
   const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).order("kind").order("period_start").order("id").range(from, to));
-  for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
+  for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })), "complete")) as unknown as { kind: string; period_start: string; value: unknown }[]) {
     // A Total that takes its Metrics' targets has none of its own to carry.
     if (m.noTargets && r.kind === "target") continue;
     if (typeof r.value !== "number") { tally.leftOut++; continue; }
@@ -833,7 +838,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   }
   if (m.derived) return;
   // Forecasts (spec 0131), asked for by name: written as values marked `forecast`, which an import puts back into their own place.
-  const given = await currentForecasts(ws, [m.id], {}, { held: true });
+  const given = await currentForecasts(ws, [m.id], {}, { held: true, keepLocked: true });
   const givenBy = await names([...new Set(given.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy]).filter((x): x is string => typeof x === "string"))]);
   for (const f of given) {
     if (typeof f.value !== "number" || !Number.isFinite(f.value)) { tally.leftOut++; continue; }
@@ -850,7 +855,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
     const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).eq("made_up", false).gt("id", after).order("id").limit(BATCH);
     if (!data?.length) return;
     after = data[data.length - 1].id as number;
-    const rows = await openRows("observations", ws, data);
+    const rows = await openRows("observations", ws, data, "complete");
     const ids = rows.map((r) => r.id as number);
     const parts = new Map<number, { id: number; parent: number | null; label: string; value: number }[]>();
     for (let i = 0; i < ids.length; i += 200) {

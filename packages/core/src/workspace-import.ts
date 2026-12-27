@@ -56,13 +56,14 @@ import { workflowTemplateFromFile } from "./workflow-template-file";
 import { fromWorkflowTemplate } from "./team-templates";
 import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { restoreKits } from "./workspace-export-kits";
 import { writeFormula } from "./pack-setup";
 import { withSlugs } from "./pack-setup-build";
 import { emptyPlan, holdInvitation, type ImportPlan } from "./workspace-import-people";
 import { reserveIds } from "./sealed-columns";
 import { planRows, written } from "./record-value";
 import { restoreTotal } from "./total-changes";
-import type { WorkspaceExportReaderLimits, WorkspaceExportRecord, HeaderRecord, MetricRecord, ValueRecord } from "@ziffr/pack/workspace-export";
+import type { WorkspaceExportReaderLimits, WorkspaceExportRecord, HeaderRecord, KitRecord, MetricRecord, ValueRecord } from "@ziffr/pack/workspace-export";
 import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
@@ -290,6 +291,12 @@ export async function beginImport(personId: string, job: string, path: string, o
     throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
   }
   return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, lineageSalt: options.lineageSalt, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit, selection: options.selection }) };
+}
+
+/** The Workspace a finished import made, or null. */
+export async function importedWorkspaceId(job: string): Promise<string | null> {
+  const { data } = await db().from("workspace_imports").select("workspace_id").eq("id", job).eq("status", "done").maybeSingle().throwOnError();
+  return (data?.workspace_id as string | undefined) ?? null;
 }
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
@@ -806,7 +813,7 @@ async function verifyImport(workspaceId: string, written: Written, report: Impor
     for (let after = 0; ; ) {
       const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", f.id).gt("id", after).order("id").limit(1000);
       if (!data?.length) break;
-      for (const o of await openRows("observations", workspaceId, data as Record<string, unknown>[])) sum += Number(o.value);
+      for (const o of await openRows("observations", workspaceId, data as Record<string, unknown>[], "complete")) sum += Number(o.value);
       count += data.length;
       after = Number(data[data.length - 1]!.id);
     }
@@ -912,6 +919,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       case "end":
         return;
       // Offers are made again by the people who may make them: a file never makes one (spec 0088).
+      case "kit": // Kept aside above, written at the end.
       case "offer":
         return;
       // Version 4 (spec 0111 ticket 4): notes, locks, the Owner's own Alerts (paused) and Contacts are written, after the values they belong to.
@@ -1133,7 +1141,13 @@ export async function writeInto(personId: string, workspaceId: string, header: H
 
   let done = 0;
   let savedMark = source.resume?.mark ?? 0;
+  // Priced kits take effect at the end, so that their lock cannot refuse what the import itself writes.
+  const kits: KitRecord[] = [];
   for await (const { record, line } of source.records) {
+    if (record.kind === "kit") {
+      kits.push(record);
+      continue;
+    }
     if (line <= resumeLine) {
       replay(record);
       continue;
@@ -1181,13 +1195,14 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
+  await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() }, actor.personId);
   for (const [k, n] of Object.entries(tally)) if (n) counts[k as keyof ImportCounts] = n;
   return { figures, counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };
 }
 
 /** The words of the step a kind of record belongs to, for the progress page. */
 const stepOf = (kind: WorkspaceExportRecord["kind"]): string =>
-  ({ header: "Reading the file", group: "Groups", theme: "Themes", app_look: "App Looks", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", note: "Notes", lock: "Locks", approval: "Approvals", decision: "Decisions", thread: "Threads", snapshot: "Snapshots", alert: "Alerts", retention: "Retentions", contact: "Contacts", standin: "Stand-ins", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
+  ({ header: "Reading the file", group: "Groups", theme: "Themes", app_look: "App Looks", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", kit: "Starter Kits", offer: "Offers", note: "Notes", lock: "Locks", approval: "Approvals", decision: "Decisions", thread: "Threads", snapshot: "Snapshots", alert: "Alerts", retention: "Retentions", contact: "Contacts", standin: "Stand-ins", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
 
 /** Target Series or Projection points of one Metric, held until a call can take them, in rising order as the file lists them. */
 class SeriesBuffer {

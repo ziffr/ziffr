@@ -652,7 +652,7 @@ export async function retentionValuesCsv(actor: Actor, metricId: number, rawSett
     allRows<{ period_start: string; value: unknown }>((a, b) => db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).eq("kind", "target").gte("period_start", first).lte("period_start", last).order("period_start").order("id").range(a, b)),
   ]);
   // Values are sealed with the Workspace Key (spec 0028): opened here; one that does not open is left out of the copy.
-  const [values, earlier, targets] = await Promise.all([openRows("observations", ws, valuesRead), openRows("observation_history", ws, earlierRead), openRows("series_values", ws, targetsRead)]) as unknown as [
+  const [values, earlier, targets] = await Promise.all([openRows("observations", ws, valuesRead, "complete"), openRows("observation_history", ws, earlierRead, "complete"), openRows("series_values", ws, targetsRead, "complete")]) as unknown as [
     { id: number; period_start: string; value: unknown; source: string | null; created_at: string }[], { observation_id: number; period_start: string; value: unknown; source: string | null; recorded_at: string }[], { period_start: string; value: unknown }[]];
   const inPeriods = <T extends { period_start: string; value: unknown }>(rows: T[]) => rows.filter((x) => periods.has(x.period_start) && typeof x.value === "number");
   const lines: unknown[][] = [];

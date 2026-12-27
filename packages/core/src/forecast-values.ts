@@ -3,6 +3,7 @@
 // a Metric and period is the forecast; earlier rows are what an Undo brings back. A period with an actual value has no
 // forecast anywhere: the actual has taken its place.
 // SECURITY (AGENTS.md rule 3): these functions take Metric ids the caller has already checked the person may see.
+import { withoutLocked } from "./kit-lock";
 import { randomUUID } from "node:crypto";
 import { changeActionState } from "./action-state";
 import { judgeAgainstRange, rangeWords } from "./allowed-range";
@@ -96,7 +97,8 @@ async function storedRows(ws: string, metricIds: number[], window: { from?: stri
     out.push(...((data ?? []) as Row[]));
     if ((data?.length ?? 0) < PAGE) break;
   }
-  return (await openRows("forecasts", ws, out)).map((r, i) => toForecast(r, out[i]!));
+  // Every forecast, a locked Metric's too: the caller leaves those out unless it exports (currentForecasts).
+  return (await openRows("forecasts", ws, out, "complete")).map((r, i) => toForecast(r, out[i]!));
 }
 
 /** Every stored forecast of one Metric, replaced ones included, oldest first: for its Metric Record only. */
@@ -120,9 +122,10 @@ async function withActual(ws: string, forecasts: Forecast[]): Promise<Set<string
 
 /** The forecasts that stand for these Metrics: the latest per period, only for periods with no actual value yet. One that
  * waits for Approval is left out unless `held` asks for it (the period page and history only). */
-export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean; unreadable?: boolean } = {}): Promise<Forecast[]> {
+export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean; unreadable?: boolean; keepLocked?: boolean } = {}): Promise<Forecast[]> {
   const latest = new Map<string, Forecast>();
-  for (const f of await storedRows(ws, metricIds, window)) latest.set(`${f.metricId} ${f.period}`, f);
+  const stored = await storedRows(ws, metricIds, window);
+  for (const f of more.keepLocked ? stored : await withoutLocked(ws, stored, (r) => r.metricId)) latest.set(`${f.metricId} ${f.period}`, f);
   // One whose value does not open is no number to show, send or ask about; `unreadable` asks for it (to count or remove).
   const all = [...latest.values()].filter((f) => (more.held || !f.held) && (more.unreadable || !f.unreadable.value));
   const actual = await withActual(ws, all);
@@ -277,7 +280,8 @@ export const previewForecast = (note: string | null = null): Recording => foreca
 export async function forecastOfTask(ws: string, actionId: number): Promise<Forecast | null> {
   const { data, error } = await db().from("forecasts").select("*").eq("workspace_id", ws).eq("approval_action_id", actionId).maybeSingle();
   if (error) throw new Error(UNREAD);
-  return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]!, data as Row) : null;
+  const [open] = data ? ((await openRows("forecasts", ws, [data as Row], "display")) as Row[]) : [];
+  return open ? toForecast(open, data as Row) : null;
 }
 
 /** The held forecast that still waits at this very Approval task (not replaced, no actual value since), or null: what a
@@ -370,7 +374,7 @@ export async function deleteForecasts(ws: string, metricId: number): Promise<voi
   const { data, error: unread } = await db().from("forecasts").select("approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).not("approval_action_id", "is", null);
   if (unread) throw new Error("The forecasts could not be deleted. Try again in a moment.");
   for (const r of data ?? []) await closeTask(ws, Number(r.approval_action_id));
-  const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId);
+  const { error } = await db().rpc("kit_delete_rows", { p_workspace: ws, p_metric: metricId, p_table: "forecasts" });
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
 }
 

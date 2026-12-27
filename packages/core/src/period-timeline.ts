@@ -305,7 +305,7 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
   stepRuns.sort((a, b) => String(a.ran_at).localeCompare(String(b.ran_at)));
 
   // Values are sealed with the Workspace Key: one that does not open still counts as in, but is not shown.
-  const values = (await openRows("observations", ws, valueRows)) as Row[];
+  const values = (await openRows("observations", ws, valueRows, "display")) as Row[];
   const promptIds = prompts.map((p) => p.id as number);
   const deliveries = await byIds(promptIds, (some, from, to) => db().from("deliveries").select("id, prompt_id, connector").eq("workspace_id", ws).in("prompt_id", some).order("id").range(from, to));
   // A Prompt sent with others (GLOSSARY: Combined Prompt) has its way on the Delivery that lists it.

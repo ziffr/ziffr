@@ -4,6 +4,7 @@
 // see is counted per owner ("Private items of Ben: 3"), never named. A Member gets their own things; a Guest nothing.
 // A row is a dashboard, deck or Deck Template with its Findings, Snapshots and View Links as parts. The grouping is done
 // only among the items the actor may already see, so it says nothing of a parent or part they may not see.
+import { lockedKitThings } from "./kit-lock";
 import { format } from "date-fns";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
@@ -50,6 +51,8 @@ export type ContentItem = {
   sharedWith: number;
   /** Whether a live View Link of its dashboard or deck exists (for the kinds that can have one). */
   hasViewLink: boolean;
+  /** Held by a locked Starter Kit: a dashboard or deck itself, or one of its parts. Named, never opened. */
+  locked?: boolean;
   /** Where it lives: a Snapshot's, a Finding's or a View Link's dashboard or deck. */
   parent?: { type: "dashboard" | "deck"; id: number };
   /** A View Link's end date, whether it was revoked, and whether it is frozen. */
@@ -118,10 +121,11 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     if (d.length >= READ_MAX) truncated = true;
     return d;
   };
-  const [shares, dashRows, deckRows] = await Promise.all([
+  const [shares, dashRows, deckRows, kitLocked] = await Promise.all([
     getBoardShares(ws),
     db().from("dashboards").select("id, name, owner_id, kind, created_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX),
     db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX),
+    lockedKitThings(ws),
   ]);
   const dashboards = rowsOf<{ id: number; name: string; owner_id: string; kind: string; created_at: string; workspace_id: string }>(dashRows as never);
   const decks = rowsOf<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>(deckRows as never);
@@ -192,7 +196,7 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
       const s = w.settings ?? {};
       // Only a composed Finding draws a kicker and a footnote.
       const words = w.template === "story" ? [s.headline, s.kicker, s.subline, s.footnote, s.source] : [s.headline, s.subline, s.source];
-      return [w.id, writtenName([w.title, ...words])];
+      return [w.id, kitLocked.dashboard.has(w.dashboard_id) ? w.title ?? "" : writtenName([w.title, ...words])];
     }));
     for (const w of rows) {
       const dash = dashById.get(w.dashboard_id);
@@ -232,7 +236,8 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
       (req.filters.hasViewLink === undefined || hasViewLink === req.filters.hasViewLink);
     // A parent the actor may not see is not named, not even by its id (a View Link they made on it stays a row of its own).
     const parent = r.parent && (r.parent.type === "dashboard" ? dashSeen(r.parent.id) : deckSeen(r.parent.id)) ? r.parent : undefined;
-    visible.push({ match, item: { kind: r.kind, id: r.id, name: r.name, ownerId: r.ownerId, changedAt: r.changedAt, sharedWith: shared, hasViewLink, ...(r.createdOnly ? { createdOnly: true } : {}), ...(parent ? { parent } : {}), ...(r.link ? { link: r.link } : {}) } });
+    const locked = base ? kitLocked[base.type].has(base.id) : false;
+    visible.push({ match, item: { kind: r.kind, id: r.id, name: r.name, ownerId: r.ownerId, changedAt: r.changedAt, sharedWith: shared, hasViewLink, ...(r.createdOnly ? { createdOnly: true } : {}), ...(parent ? { parent } : {}), ...(r.link ? { link: r.link } : {}), ...(locked ? { locked: true } : {}) } });
   }
 
   // Newest change first; ties by kind then id, so a page is the same every time.

@@ -5,6 +5,7 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
+import { kitTermsOf } from "./kit-lock";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
@@ -290,7 +291,10 @@ export type PackOrigin = { source: "upload" | "marketplace" | "included"; signed
 
 /** installManifest, with whether a moderator looked, which only the app adds, from a Signed Statement (a file with a
  * field of that name is refused by the checks). */
-export const keptManifest = (p: Pack, origin: PackOrigin, stored?: ReturnType<typeof storedItems>) => ({ ...installManifest(p, stored), ...(origin.reviewed === true ? { reviewed: true } : {}) });
+export const keptManifest = (p: Pack, origin: PackOrigin, stored?: ReturnType<typeof storedItems>) => {
+  const terms = kitTermsOf(p);
+  return { ...installManifest(p, stored), ...(origin.reviewed === true ? { reviewed: true } : {}), ...(terms ? { kit_terms: terms } : {}) };
+};
 
 const UPLOAD: PackOrigin = { source: "upload", signed: false };
 

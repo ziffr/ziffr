@@ -59,7 +59,7 @@ describe("the Tell step of a Practice Workspace", () => {
     const usual = async (slug: string) => {
       const { data: m } = await db().from("metrics").select("id, target_min, target_max").eq("workspace_id", actor.workspaceId).eq("slug", slug).single();
       const { data: rows } = await db().from("series_values").select("*").eq("metric_id", m!.id).eq("kind", "target").eq("period_start", month);
-      const [target] = await openRows("series_values", actor.workspaceId, rows ?? []);
+      const [target] = await openRows("series_values", actor.workspaceId, rows ?? [], "complete");
       return { id: m!.id as number, value: Number(target?.value ?? m!.target_min ?? m!.target_max) };
     };
     // Revenue and Orders take the Web form (the person's own form link); Cost takes the reply to its request.

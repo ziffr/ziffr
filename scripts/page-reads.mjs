@@ -12,7 +12,7 @@ const PAGES = [
   { name: "Metric page", path: "/metrics/gross-margin", limit: 93 },
   { name: "Metric page, History", path: "/metrics/gross-margin?tab=history", limit: 92 },
   { name: "Dashboards", path: "/dashboards?all=1", limit: 48 },
-  { name: "Dashboard", on: "/dashboards?all=1", link: /href="(\/dashboards\/\d+)"/, limit: 62 },
+  { name: "Dashboard", on: "/dashboards?all=1", link: /href="(\/dashboards\/\d+)"/, limit: 63 }, // one of them asks whether a Locked Kit holds the Dashboard (spec 0006)
 ];
 
 const file = process.env.ZIFFR_PAGE_READS_FILE;

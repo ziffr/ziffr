@@ -2,6 +2,7 @@
 // Workspace, Run workflows by hand, Ask for missing values or one Set up from a Pack. It collects what it would ask, and
 // at its end sends one message per person and way; a reminder lists everything still missing. With the switch off
 // (combined-switch.ts) there is no run, and every figure is sent at once in a message of its own.
+import { lockedKitThings } from "./kit-lock";
 import { db } from "./db";
 import { periodStillAsked } from "./period-still-asked";
 import { combinedPromptsOn } from "./combined-switch";
@@ -184,7 +185,8 @@ async function workflowsOf(ws: string, metricIds: number[]) {
     db().from("workflows").select("id, owner_id, config").eq("workspace_id", ws),
   ]);
   const flows = await openWorkflowRows(ws, sealed);
-  return new Map((metrics ?? []).flatMap((m) => {
+  const locked = (await lockedKitThings(ws)).metric;
+  return new Map((metrics ?? []).filter((m) => !locked.has(Number(m.id))).flatMap((m) => {
     const flow = flows.find((w) => w.id === m.workflow_id);
     return flow && !m.formula && !m.archived_at ? [[m.id as number, { period: m.period as Period, ownerId: flow.owner_id as string, config: flow.config as WorkflowConfig }] as const] : [];
   }));

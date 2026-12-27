@@ -4,6 +4,7 @@
 // deletes the originals after checking the numbers) comes in later tickets. Security: its numbers are sealed with the
 // Workspace Key (spec 0028); the loader answers only the Metrics it is asked about, so the caller (access.ts) asks for
 // the ones the viewer sees; writing is for the Metric's owner and Owners and Admins, never a key, never the demo.
+import type { ValueRead } from "./sealed-columns";
 import { randomUUID } from "node:crypto";
 import { format } from "date-fns";
 import { type CondensedPoint, type CondensedSpan, type TargetPart } from "./condensed-parts";
@@ -94,7 +95,7 @@ function pointFrom(row: Record<string, unknown>): CondensedPoint | null {
 /** The Condensed Values of some Metrics of a Workspace, per Metric id, oldest span first, with their numbers opened.
  * It answers for the Metrics named and does not check who may see them: the caller asks only about those the viewer
  * sees (access.ts), as it does for the series. */
-export async function condensedFor(ws: string, metricIds: readonly number[], unread?: string): Promise<Record<number, CondensedPoint[]>> {
+export async function condensedFor(ws: string, metricIds: readonly number[], read: ValueRead, unread?: string): Promise<Record<number, CondensedPoint[]>> {
   const out: Record<number, CondensedPoint[]> = {};
   for (let i = 0; i < metricIds.length; i += AT_A_TIME) {
     const ids = metricIds.slice(i, i + AT_A_TIME);
@@ -102,7 +103,7 @@ export async function condensedFor(ws: string, metricIds: readonly number[], unr
       const page = db().from("condensed_values").select("id, metric_id, period_start, period_end, span, held, of, locked, payload, condensed_on").eq("workspace_id", ws).in("metric_id", ids).order("metric_id").order("period_start").range(from, to);
       return unread ? mustRead<Record<string, unknown>>(page, unread) : page;
     });
-    for (const row of await openRows("condensed_values", ws, rows)) {
+    for (const row of await openRows("condensed_values", ws, rows, read)) {
       const point = pointFrom(row);
       if (point) (out[Number(row.metric_id)] ??= []).push(point);
     }
@@ -145,8 +146,8 @@ export async function storeCondensedFor(ws: string, metric: Metric, input: Conde
   if ((values ?? []).some((r) => r.made_up)) throw new NotCondensed("That span holds made-up values. Remove them first.");
   // Values are sealed with the Workspace Key. Condensing keeps only sums, so a value or Target that does not open
   // refuses it: it must never be left out of a sum.
-  const valueRows = await openRows("observations", ws, (values ?? []) as Record<string, unknown>[]);
-  const targetRows = await openRows("series_values", ws, (targets ?? []) as Record<string, unknown>[]);
+  const valueRows = await openRows("observations", ws, (values ?? []) as Record<string, unknown>[], "complete");
+  const targetRows = await openRows("series_values", ws, (targets ?? []) as Record<string, unknown>[], "complete");
   if ([...valueRows, ...targetRows].some((r) => typeof r.value !== "number")) throw new NotCondensed("Some values in that span could not be read, so they cannot be condensed.");
   const held = valueRows.map((r) => ({ period: String(r.period_start), value: r.value as number }));
   const locked = new Set((locks ?? []).filter((r) => r.state === "locked").map((r) => String(r.period_start)));
@@ -174,7 +175,7 @@ export async function storeCondensedFor(ws: string, metric: Metric, input: Conde
 export async function condensedPointById(ws: string, id: string): Promise<CondensedPoint | null> {
   const { data } = await db().from("condensed_values").select("id, metric_id, period_start, period_end, span, held, of, locked, payload, condensed_on").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (!data) return null;
-  const [row] = await openRows("condensed_values", ws, [data as Record<string, unknown>]);
+  const [row] = await openRows("condensed_values", ws, [data as Record<string, unknown>], "complete");
   return pointFrom(row);
 }
 
@@ -192,5 +193,5 @@ export async function discardCondensed(ws: string, id: string): Promise<boolean>
 export async function condensedBetween(ws: string, metricId: number, from: string, to: string): Promise<CondensedPoint[]> {
   const rows = await allRows<Record<string, unknown>>((a, b) =>
     db().from("condensed_values").select("id, metric_id, period_start, period_end, span, held, of, locked, payload, condensed_on").eq("workspace_id", ws).eq("metric_id", metricId).lte("period_start", to).gte("period_end", from).order("period_start").range(a, b));
-  return (await openRows("condensed_values", ws, rows)).flatMap((r) => pointFrom(r) ?? []);
+  return (await openRows("condensed_values", ws, rows, "complete")).flatMap((r) => pointFrom(r) ?? []);
 }

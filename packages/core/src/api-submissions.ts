@@ -2,6 +2,7 @@
 // submits through its creator's own Token and the same submitValue as a form or Slack, so a program meets every rule a
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
+import { KIT_LOCKED } from "./kit-lock";
 import { createHash, randomUUID } from "node:crypto";
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
@@ -149,7 +150,7 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   if (!result.ok) return { ok: false, reason: result.outcome === "rejected_no_token" ? "not_submitter" : "refused", detail: reads || result.outcome === "rejected_breakdown" ? result.detail : REFUSED[result.outcome] ?? "The Metric's rules refused the value." };
   const { data: state } = await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
   const { data: latestRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", actor.workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
-  const [latest] = await openRows("observations", actor.workspaceId, (latestRows ?? []) as Record<string, unknown>[]);
+  const [latest] = await openRows("observations", actor.workspaceId, (latestRows ?? []) as Record<string, unknown>[], "display");
   const status = state?.state === "approval" ? "awaiting_approval" : "recorded";
   if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval.", ...noted };
   // A warning, never a refusal: the value is in (or waits for Approval); a key that reads learns why it looks unusual.
@@ -212,6 +213,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
       untouched = false;
       if (e instanceof Forbidden) results.push({ metric, status: "refused", code: "not_found", detail: "Not found." });
       // Nothing of it was recorded; the call asked for room first, so this is a value that crossed the limit in a race.
+      else if (e instanceof Refused && e.message === KIT_LOCKED) results.push({ metric, status: "refused", code: "unprocessable", detail: e.message });
       else if (e instanceof ValuesLimited) results.push({ metric, status: "refused", code: "unprocessable", detail: e.message });
       else {
         console.error("A value of a call with several could not be handled.", e);

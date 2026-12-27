@@ -6,6 +6,7 @@
 // Organisation gets anything. A person put into a role becomes a Member of that one Workspace and of no other. Partner Links'
 // addresses never go to the browser before installing, only their titles and host names. If any step fails, every Workspace
 // made so far is deleted again; if the server stops in the middle, healStaleSolutions removes the half-install later.
+import { priceText, startKitTrial } from "./kit-lock";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -133,14 +134,6 @@ async function members(actor: Actor) {
 }
 
 /** The price as words; the file's amount counts the currency's smallest unit. */
-function priceText(price: Pack["price"]): string | null {
-  if (!price) return null;
-  if (price === "on_request") return "Price on request";
-  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: price.currency });
-  const amount = money.format(price.amount / 10 ** money.resolvedOptions().maximumFractionDigits!);
-  return price.per === "once" ? `${amount} once` : `${amount} per ${price.per}`;
-}
-
 const words = (places: ReadonlySet<keyof typeof PLACE_WORDS> | undefined) => [...(places ?? [])].map((p) => PLACE_WORDS[p]);
 
 /** The places a part's Positions name, read off its file. */
@@ -391,6 +384,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
         await makeOffer({ personId: actor.personId, workspaceId: from.id, role: "owner" }, { metricId: m.id, targetWorkspaceId: made.get(offer.to)!.id });
       }
     }
+    await startKitTrial([...made.values()].map((w) => w.id), pack);
     const done = await db().from("solution_installs").update({ state: "installed" }).eq("id", solutionId).eq("state", "installing").select("id");
     if (done.error || !done.data.length) throw new Error("The Starter Kit could not be installed.");
   } catch (e) {

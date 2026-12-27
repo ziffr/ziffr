@@ -3,6 +3,7 @@
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
 import { mailName } from "./mail-links";
+import { assertKitOpen, lockedKitThings } from "./kit-lock";
 import { rollUpAtLock } from "./raw-roll-up";
 import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";
@@ -182,7 +183,7 @@ async function whoToAsk(metricId: number, day: string) {
 async function latestValue(ws: string, metricId: number, period: string) {
   const { data } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   // The value is sealed with the Workspace Key; one that does not open counts as no value, never as 0.
-  const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
+  const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[], "display");
   return row && typeof row.value === "number" ? (row as { id: number; value: number; submitter_id: string | null; /** Who entered it, when it is a Filled-in Value (spec 0046). */ entered_by: string | null }) : null;
 }
 
@@ -224,7 +225,9 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     // The workspace's Workflows once, not again for each Metric.
     db().from("workflows").select("*").eq("workspace_id", workspaceId),
   ]);
-  const rows = await openRows("metrics", workspaceId, sealedRows);
+  // A locked Starter Kit's Metrics are not asked for or run (kit-lock.ts).
+  const locked = (await lockedKitThings(workspaceId)).metric;
+  const rows = (await openRows("metrics", workspaceId, sealedRows)).filter((r) => !locked.has(Number(r.id)));
   const flows = await openWorkflowRows(workspaceId, sealedFlows);
   const workflows = new Map((flows ?? []).map((w) => [w.id as number, w as Workflow]));
   const [yearStart, numberStyle, timeZone] = await Promise.all([yearStartOf(workspaceId), numberStyleOf(workspaceId), timeZoneOf(workspaceId)]);
@@ -609,6 +612,8 @@ async function stepHolder(ws: string, task: { assignee_id: string; moved_from_ac
 
 /** Someone who no longer sees a Hierarchy cell decides nothing about its value (spec 0131). */
 async function assertStillSeesCell(ws: string, metricId: number, by: string): Promise<void> {
+  // Every decision on a task passes here: a Locked Kit takes none, and says why.
+  await assertKitOpen(ws, "metric", metricId);
   if (!(await cellsAmong(ws, [metricId])).size) return;
   if (!(await visibleMetricIdsStrict(ws, by, await getMetrics(ws))).has(metricId)) throw new Error("You do not see this number any more. Ask for access on its item of the Hierarchy.");
 }
@@ -816,7 +821,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     const before = shiftPeriod(period, ctx.m.period, -1);
     const prev = await latestValue(ctx.ws, metricId, before);
     const { data: targetRows } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ctx.ws).eq("metric_id", metricId).eq("kind", "target");
-    const targets = (await openRows("series_values", ctx.ws, targetRows)) as { period_start: string; value: number | null }[];
+    const targets = (await openRows("series_values", ctx.ws, targetRows, "display")) as { period_start: string; value: number | null }[];
     const t = targetFor(ctx.m, period, targets.filter((x) => typeof x.value === "number").map((x) => ({ period: x.period_start, value: x.value as number })));
     reasons = unusualReasons(ctx.m, Number(value.value), prev ? Number(prev.value) : undefined, before, check, ctx.yearStart, ctx.numberStyle, t);
   }
@@ -1150,12 +1155,15 @@ async function waitingApproval(ws: string, actionId: number) {
   return { a, state, ctx };
 }
 
+/** A Locked Kit's Approval waits where it is: nobody may be offered it or take it until the kit is unlocked. */
+const kitHolds = async (ws: string, metricId: number, lockedMetrics?: ReadonlySet<number>) => (lockedMetrics ?? (await lockedKitThings(ws)).metric).has(metricId);
+
 /** Who a waiting Approval is with and who owns its Workflow, or null. For callers that then check the acting person.
  * `holdersOwn` is false for someone it was moved to who is not the step's own Approver: they decide it, and cannot hand
  * it on (spec 0094). */
 export async function approvalHolder(ws: string, actionId: number): Promise<{ approverId: string; workflowOwnerId: string; holdersOwn: boolean } | null> {
   const w = await waitingApproval(ws, actionId);
-  if (!w) return null;
+  if (!w || await kitHolds(ws, w.ctx.m.id)) return null;
   const approverId = w.a.assignee_id as string;
   let holdersOwn = !w.a.moved_from;
   if (!holdersOwn) {
@@ -1166,9 +1174,9 @@ export async function approvalHolder(ws: string, actionId: number): Promise<{ ap
 }
 
 /** Which of these people may take a waiting Approval (spec 0094), in the order given. */
-export async function approvalTakersAmong(ws: string, actionId: number, personIds: string[]): Promise<string[]> {
+export async function approvalTakersAmong(ws: string, actionId: number, personIds: string[], lockedMetrics?: ReadonlySet<number>): Promise<string[]> {
   const w = await waitingApproval(ws, actionId);
-  if (!w) return [];
+  if (!w || await kitHolds(ws, w.ctx.m.id, lockedMetrics)) return [];
   const { round } = await roundOf(w.ctx, w.state, w.a);
   const may: string[] = [];
   for (const p of personIds) if (p !== w.a.assignee_id && !(await takerRefusal(round, p))) may.push(p);
@@ -1178,7 +1186,7 @@ export async function approvalTakersAmong(ws: string, actionId: number, personId
 /** For a waiting Approval whose Approver is Away on `day` (spec 0094): who takes it, the first of their Stand-in, the
  * Metric's owner and the Workflow's owner who may and is not Away, or nobody. Null when no Approval waits there or its
  * Approver is not Away. Stand-ins never chain: only a task that is the holder's own has one, never a task Ziffr moved. */
-export async function awayApproval(ws: string, actionId: number, day: string): Promise<{ approverId: string; to: string | null } | null> {
+export async function awayApproval(ws: string, actionId: number, day: string, lockedMetrics?: ReadonlySet<number>): Promise<{ approverId: string; to: string | null } | null> {
   const w = await waitingApproval(ws, actionId);
   if (!w) return null;
   const approverId = w.a.assignee_id as string;
@@ -1188,16 +1196,16 @@ export async function awayApproval(ws: string, actionId: number, day: string): P
   // `moved_by`) gets no Stand-in even when it reached the step's own Approver, or one move would lead to the next.
   const own = !w.a.moved_from || (Boolean(w.a.moved_by) && round.named[round.index] === approverId);
   const order = [own ? round.step?.standIns?.[approverId] : undefined, w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
-  const may = await approvalTakersAmong(ws, actionId, [...new Set(order)]);
+  const may = await approvalTakersAmong(ws, actionId, [...new Set(order)], lockedMetrics);
   const away = may.length ? await awayAmong(ws, may, day) : new Map<string, string>();
   return { approverId, to: may.find((p) => !away.has(p)) ?? null };
 }
 
 /** Moves a waiting Approval on from an Away Approver, if somebody may take it. Returns who has it then, else null. It never
  * fails its caller: what did not move stays with the Approver, and the next run tries again. */
-async function moveIfAway(ws: string, actionId: number, day: string): Promise<string | null> {
+async function moveIfAway(ws: string, actionId: number, day: string, lockedMetrics?: ReadonlySet<number>): Promise<string | null> {
   try {
-    const found = await awayApproval(ws, actionId, day);
+    const found = await awayApproval(ws, actionId, day, lockedMetrics);
     if (!found?.to) return null;
     await moveApproval(ws, actionId, found.to, { kind: "away" });
     return found.to;
@@ -1234,8 +1242,9 @@ async function moveAwayApprovals(ws: string, day: string, metrics: Metric[], yea
   if (unread) throw new Error("The waiting Approvals could not be read.", { cause: unread });
   const away = await awayAmong(ws, [...new Set((tasks ?? []).map((t) => t.assignee_id as string))], day);
   const log: string[] = [];
+  const locked = (await lockedKitThings(ws)).metric;
   for (const task of tasks ?? []) {
-    if (!away.has(task.assignee_id as string) || !(await moveIfAway(ws, task.id as number, day))) continue;
+    if (!away.has(task.assignee_id as string) || !(await moveIfAway(ws, task.id as number, day, locked))) continue;
     const state = states.find((s) => s.approval_action_id === task.id)!;
     const m = metrics.find((x) => x.id === state.metric_id)!;
     log.push(`${m.name}, ${periodLabel(state.period_start as string, m.period, yearStart)}: approval moved, its Approver is Away`);
@@ -1258,6 +1267,7 @@ export async function moveApproval(ws: string, actionId: number, to: string, why
   const w = await waitingApproval(ws, actionId);
   if (!w) throw new Error(NOT_WAITING);
   const { a, state, ctx } = w;
+  await assertKitOpen(ws, "metric", ctx.m.id);
   const previous = a.assignee_id as string;
   const by = why.kind === "handed_over" ? why.by : null;
   if (why.kind === "handed_over" && why.holder !== previous) throw new Error(NOT_WAITING);
@@ -1514,7 +1524,7 @@ export async function unusualWarning(metricId: number, period: string, of?: numb
   const before = shiftPeriod(period, m.period, -1);
   const prev = await latestValue(ws, metricId, before);
   const { data: targetRows } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("kind", "target");
-  const targets = (await openRows("series_values", ws, targetRows)) as { period_start: string; value: number | null }[];
+  const targets = (await openRows("series_values", ws, targetRows, "display")) as { period_start: string; value: number | null }[];
   const t = targetFor(m, period, targets.filter((x) => typeof x.value === "number").map((x) => ({ period: x.period_start, value: x.value as number })));
   const style = await numberStyleOf(ws);
   const yearStart = await yearStartFor(ws, m.period);

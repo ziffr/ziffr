@@ -131,7 +131,7 @@ async function sightsOfMany(actor: Actor, asks: readonly { metricId: unknown; pe
     ? await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).or("state.eq.approval,rejected.eq.true").order("metric_id").order("period_start").range(from, to), "The periods could not be read. Try again in a moment."))
     : [];
   const hidden = new Set(held.map((r) => noteKey(Number(r.metric_id), String(r.period_start))));
-  for (const o of drawn ? rows : ((await openRows("observations", ws, rows)) as Record<string, unknown>[])) {
+  for (const o of drawn ? rows : ((await openRows("observations", ws, rows, "display")) as Record<string, unknown>[])) {
     const x = sent.get(Number(o.metric_id));
     const period = String(o.period_start);
     if (!x || !x.asked.has(period) || (!drawn && typeof o.value !== "number") || hidden.has(noteKey(x.metric.id, period))) continue;

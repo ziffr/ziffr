@@ -741,7 +741,7 @@ export async function metricHistory(actor: Actor, metricId: number) {
     db().from("observation_history").select("*").eq("metric_id", metricId).eq("workspace_id", ws).order("superseded_at", { ascending: false }).limit(100),
   ]);
   // Values are sealed with the Workspace Key; one that does not open is left out, never shown as ciphertext.
-  const opened = (rows: Record<string, unknown>[] | null, table: "observations" | "observation_history") => openRows(table, ws, rows).then((r) => r.filter((x) => typeof x.value === "number").map(({ submitted_by_name: _name, entered_by_name: _enteredName, ...rest }) => rest)); // eslint-disable-line @typescript-eslint/no-unused-vars
+  const opened = (rows: Record<string, unknown>[] | null, table: "observations" | "observation_history") => openRows(table, ws, rows, "display").then((r) => r.filter((x) => typeof x.value === "number").map(({ submitted_by_name: _name, entered_by_name: _enteredName, ...rest }) => rest)); // eslint-disable-line @typescript-eslint/no-unused-vars
   const [openedObs, openedHistory] = await Promise.all([opened(obs, "observations"), opened(superseded, "observation_history")]);
   // A Guest is never shown a value nobody has vouched for (AGENTS.md rule 3, spec 0107): the values of a period waiting for
   // approval or rejected, and their superseded values, stay out of what is sent to them. Members see the whole record.

@@ -69,7 +69,7 @@ describe("Showcase File widening A", () => {
     const api = obs.find((o) => o.value === 99)!;
     expect(api.source).toBe("api");
     // The name of who sent it is sealed for its row: read it opened.
-    const named = await openRows("observations", ws[0]!.id, (await must(db().from("observations").select("id, submitted_by_name").eq("id", api.id))) as Record<string, unknown>[]);
+    const named = await openRows("observations", ws[0]!.id, (await must(db().from("observations").select("id, submitted_by_name").eq("id", api.id))) as Record<string, unknown>[], "complete");
     expect(named[0]!.submitted_by_name).toBe("Outside Partner");
     expect(obs.filter((o) => o.imported).length).toBe(1);
     // Recorded a few days after the period's end, some later.
@@ -89,7 +89,7 @@ describe("Showcase File widening A", () => {
     const sales = (await getMetrics(ws.id)).find((m) => m.name === "Sales")!;
     const obs = (await getObservations(ws.id, [sales.id])).find((o) => o.source === "slack" && !o.imported)!;
     await must(db().from("observations").update({ source: "telegram" }).eq("id", obs.id));
-    const series = (await openRows("series_values", ws.id, ((await must(db().from("series_values").select("id, metric_id, kind, period_start, value, value_sealed").eq("metric_id", sales.id).eq("kind", "target"))) as { id: number }[]).map((s) => ({ ...s, metric_id: sales.id }))))[0] as unknown as { id: number; period_start: string; value: number };
+    const series = (await openRows("series_values", ws.id, ((await must(db().from("series_values").select("id, metric_id, kind, period_start, value, value_sealed").eq("metric_id", sales.id).eq("kind", "target"))) as { id: number }[]).map((s) => ({ ...s, metric_id: sales.id })), "complete"))[0] as unknown as { id: number; period_start: string; value: number };
     const sealed = await sealRow("series_values", ws.id, { metric_id: sales.id, kind: "target", period_start: series.period_start, value: series.value + 1 });
     await must(db().from("series_values").update({ value: sealed.value, value_sealed: sealed.value_sealed }).eq("id", series.id));
 

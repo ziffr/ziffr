@@ -63,6 +63,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `group` | A Group's name. | |
 | `theme` | A Theme, as a `ziffr.theme/1`, `/2` or `/3` document. | |
 | `app_look` | A saved App Look of the Workspace: its `name`, the look document (`look`) and `applied` on the one the Workspace wears. An import validates the look again. People's own choices are not carried. Version 7. | |
+| `kit` | A priced Starter Kit: its name, price and Partner Links, the last day of its trial (`trialLastDay`), its Unlock Number and Unlock Code (`unlockNumber`, `unlockCode`), when it has them, and which Metrics, Dashboards, Decks and Workflows of the file it made. Version 8. | `metric`, `dashboard`, `deck`, `workflow` |
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |
 | `metric` | A Metric's `ziffr.metric/1` document (`ziffr.metric/2` when it has a Calculation Note), its `key` (how a Derived Metric's formula names it), its Other Names (`otherNames`, only when it has some), Tags, owner and Submitters. | `person` |
 | `total` | What makes a Metric of the file a **Total**: whether its target is its own or its Metrics' added up (`targets`), whether its owner had opened it (`open`), and the Metrics it adds up (`parts`), each with the first period it counts in (`first`) and, once it has left, the last (`last`). The Total's `metric` record then has no formula and no Sources. | `metric` |
@@ -105,6 +106,8 @@ Findings and people's Delivery Preferences are not carried. Each new kind of rec
 **Version 6** adds `lineage` to the `theme`, `metric`, `dashboard`, `deck` and `workflow` records: a label of 32 hex digits for a part that has a counterpart in another Workspace of the Organisation. Equal labels mark parts that belong together, so that the pair survives an Organisation's move. The label is not an id: an import gives equal labels one new lineage id of its own, the same across the files of one Organisation import, so nothing in a file can pair with a Workspace that already exists. A file without pairs is written as an older version.
 
 **Version 7** adds the `app_look` record: the Workspace's saved App Looks, at most 20, with the applied one marked. It comes with the Groups and Themes (step 1). A file is written as version 7 only when the Workspace has a saved look, and an older Ziffr refuses it by its format name. An import adds each look to the new Workspace and applies the marked one; a look this Ziffr does not accept refuses the whole file before anything is written.
+
+**Version 8** adds the `kit` record: the priced Starter Kits of the Workspace and what each made, at most 100 (step 5). A file is written as version 8 only when the Workspace has one, and an older Ziffr refuses it by its format name. An import keeps the trial and the lock: after the day it names, nothing the kit made can be changed until an unlock code is entered. An Organisation that had the trial of a kit before keeps the earlier last day.
 
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 

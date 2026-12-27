@@ -132,7 +132,7 @@ describe("a made-up sales forecast and its Workflow", () => {
     const today = await workspaceToday(w.id);
     const weeks = madeUpPeriods("week", today, JANUARY);
     const asked = workingPeriod(today, "week", JANUARY);
-    const targetsOf = async (name: string) => openRows("series_values", w.id, (await db().from("series_values").select("id, metric_id, kind, period_start, value, value_sealed").eq("metric_id", metric(name).id).eq("kind", "target")).data);
+    const targetsOf = async (name: string) => openRows("series_values", w.id, (await db().from("series_values").select("id, metric_id, kind, period_start, value, value_sealed").eq("metric_id", metric(name).id).eq("kind", "target")).data, "complete");
     for (const name of ["Anna", "Ben"]) {
       const [commit, best, closed, pipeline] = ["Commit", "Best case", "Closed this quarter", "Pipeline value"].map((what) => series(`${what}, ${name}`));
       expect([...commit!.keys()].sort()).toEqual(weeks);

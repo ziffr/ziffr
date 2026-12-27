@@ -11,6 +11,7 @@
 //  - touch a period open work holds back, the demo, a Metric without a cap, or run twice for a day: the day is claimed in
 //    retention_runs before work starts, and a run that stopped is taken over once its lease has run out.
 // It acts for no person (the route is the job secret's); everything it reads is of the Workspace the Metric belongs to.
+import { lockedKitThings } from "./kit-lock";
 import { deleteEndedForecasts } from "./forecast-values";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -125,7 +126,7 @@ async function sameAsBefore(ws: string, metric: Metric, point: CondensedPoint, y
   ]);
   // Values are sealed with the Workspace Key (spec 0028). One that does not open cannot be shown to equal itself: the
   // span is not the same as before, and nothing of it is removed.
-  const [values, targets] = await Promise.all([openRows("observations", ws, valuesRead), openRows("series_values", ws, targetsRead)]) as [{ period_start: string; value: unknown }[], { period_start: string; value: unknown }[]];
+  const [values, targets] = await Promise.all([openRows("observations", ws, valuesRead, "complete"), openRows("series_values", ws, targetsRead, "complete")]) as [{ period_start: string; value: unknown }[], { period_start: string; value: unknown }[]];
   if ([...values, ...targets].some((r) => typeof r.value !== "number")) return { same: false, originals: 0 };
   const toPoint = (r: { period_start: string; value: unknown }): Point => ({ period: String(r.period_start), value: Number(r.value) });
   const series = values.map(toPoint);
@@ -363,11 +364,13 @@ export async function retentionJob(now = new Date(), only?: { workspaceId: strin
   for (const [ws, ids] of byWorkspace) {
     try {
       const [today, ys, metrics] = await Promise.all([workspaceToday(ws, now), yearStartOf(ws), getMetrics(ws)]);
+      // Nothing of a locked Starter Kit is removed or condensed (kit-lock.ts).
+      const locked = (await lockedKitThings(ws)).metric;
       for (const id of ids) {
         // What is not reached today is reached by the next call: the day of a Metric is claimed only when it is worked on.
         if (Date.now() - began > MAX_CALL_MS) return out;
         const metric = metrics.find((m) => m.id === id);
-        if (!metric || metric.formula) continue;
+        if (!metric || metric.formula || locked.has(id)) continue;
         try {
           await runMetric(ws, metric, { today, ys, metrics, maxValues }, out);
         } catch (e) {

@@ -19,22 +19,24 @@ import { widgetMetricIds } from "./widget-metrics";
  * Any failed read or write throws `fail()`. */
 export async function trimObject(ws: string, t: { type: "dashboard" | "deck"; id: number }, gone: ReadonlySet<number>, by: string | null, fail: () => Error): Promise<void> {
   await ensureBaseline(t.type, t.id, by);
+  // Written through kit_trim, so that taking Metrics off works on a locked Starter Kit too.
   if (t.type === "dashboard") {
     const { data: widgets, error } = await db().from("widgets").select("id, template, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", t.id);
     if (error) throw fail();
+    const off: { id: number; metric_ids: number[] | null }[] = [];
     for (const w of (widgets ?? []) as { id: number; template: Parameters<typeof listWithout>[0]["template"]; metric_ids: number[]; settings: Parameters<typeof widgetMetricIds>[1] }[]) {
       if (!widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => gone.has(m))) continue;
       const rest = listWithout({ template: w.template, metric_ids: w.metric_ids ?? [], settings: w.settings ?? {} } as Parameters<typeof listWithout>[0], gone);
-      const res = rest ? await db().from("widgets").update({ metric_ids: rest }).eq("id", w.id).eq("workspace_id", ws) : await db().from("widgets").delete().eq("id", w.id).eq("workspace_id", ws);
-      if (res.error) throw fail();
+      off.push({ id: w.id, metric_ids: rest ?? null });
     }
+    if (off.length && (await db().rpc("kit_trim", { p_workspace: ws, p_widgets: off, p_deck: null, p_document: null })).error) throw fail();
     return;
   }
   const { data: d, error } = await db().from("decks").select("document, made").eq("id", t.id).eq("workspace_id", ws).maybeSingle();
   if (error || !d) throw fail();
   // A made deck is stored only as it passes the checks of every other write (descriptionAfterDeletion), as in deck-write.ts.
   const trimmed = deckWithout(d.document, gone, d.made, true).document;
-  const { error: writeError } = await db().from("decks").update({ document: d.made ? descriptionAfterDeletion(trimmed) : trimmed }).eq("id", t.id).eq("workspace_id", ws);
+  const { error: writeError } = await db().rpc("kit_trim", { p_workspace: ws, p_widgets: null, p_deck: t.id, p_document: d.made ? descriptionAfterDeletion(trimmed) : trimmed });
   if (writeError) throw fail();
 }
 

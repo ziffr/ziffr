@@ -50,11 +50,11 @@ describe("storing a Condensed Value", () => {
     await hold(w, m.id, ben, [{ period: "2024-04-01", value: 1 }], []);
     await w.lock(m.id, "2024-04-01");
     const id = await storeCondensed(w.actor(ben, "member"), { metricId: m.id, into: "quarter", span: "2024-01-01" });
-    expect(await condensedFor(w.id, [m.id])).toEqual({ [m.id]: [{ period: "2024-01-01", periodEnd: "2024-03-31", into: "quarter", held: 3, of: 3, sum: "60.5", last: null, target: { held: 3, sum: "36", last: { value: "12", day: "2024-03-01" } }, locked: false, condensedOn: new Date().toISOString().slice(0, 10) }] });
+    expect(await condensedFor(w.id, [m.id], "complete")).toEqual({ [m.id]: [{ period: "2024-01-01", periodEnd: "2024-03-31", into: "quarter", held: 3, of: 3, sum: "60.5", last: null, target: { held: 3, sum: "36", last: { value: "12", day: "2024-03-01" } }, locked: false, condensedOn: new Date().toISOString().slice(0, 10) }] });
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     // An Owner may too, for any Metric of the Workspace.
     await storeCondensed(w.actor(sara), { metricId: m.id, into: "quarter", span: "2024-04-01" });
-    expect((await condensedFor(w.id, [m.id]))[m.id].map((c) => [c.period, c.locked])).toEqual([["2024-01-01", false], ["2024-04-01", true]]);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id].map((c) => [c.period, c.locked])).toEqual([["2024-01-01", false], ["2024-04-01", true]]);
   });
 
   it("seals the numbers: the database holds no readable sum", async () => {
@@ -65,7 +65,7 @@ describe("storing a Condensed Value", () => {
     expect(data).toMatchObject({ held: 1, period_start: "2024-01-01", period_end: "2024-03-31", span: "quarter" });
     // Without ZIFFR_SECRETS_KEY nothing is sealed (the sealed-column tests cover that): it reads back either way.
     if (process.env.ZIFFR_SECRETS_KEY) expect(data!.payload).not.toContain("123456");
-    expect((await condensedFor(w.id, [m.id]))[m.id][0].sum).toBe("123456.789");
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id][0].sum).toBe("123456.789");
   });
 
 
@@ -193,14 +193,14 @@ describe("what is read back", () => {
     const { data: rows } = await db().from("condensed_values").select("id, period_start").eq("workspace_id", w.id).order("period_start");
     const spoil = async (id: unknown, payload: string) => { await db().from("condensed_values").update({ payload }).eq("id", id); };
     await spoil(rows![0].id, "null");
-    expect((await condensedFor(w.id, [m.id]))[m.id].map((c) => c.period)).toEqual(["2024-04-01"]);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id].map((c) => c.period)).toEqual(["2024-04-01"]);
     for (const bad of ["[]", "not json", JSON.stringify({ sum: "<b>", last: null, target: null }), JSON.stringify({ sum: "1", last: { value: "1", day: "2024-01-01" }, target: null }), JSON.stringify({ sum: null, last: null, target: null })]) {
       await spoil(rows![1].id, bad);
-      expect(await condensedFor(w.id, [m.id]), bad).toEqual({});
+      expect(await condensedFor(w.id, [m.id], "complete"), bad).toEqual({});
     }
     // A target of the wrong shape is dropped, the value stays.
     await spoil(rows![1].id, JSON.stringify({ sum: "7", last: null, target: { held: -1 } }));
-    expect((await condensedFor(w.id, [m.id]))[m.id]).toMatchObject([{ period: "2024-04-01", sum: "7", target: null }]);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id]).toMatchObject([{ period: "2024-04-01", sum: "7", target: null }]);
   });
   it("refuses to move a value out of a condensed period, too", async () => {
     const { w, ben, m } = await setup();

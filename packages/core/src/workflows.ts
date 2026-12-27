@@ -1,6 +1,7 @@
 // Workflows (GLOSSARY: Workflow, Stand-in, Away, Approval, Self-check, Lock): defining them, giving a Metric one,
 // running them, approving or sending back values, checking one's own, locking periods, stand-ins and away dates. Every function takes the Actor first
 // and works only inside the actor's Workspace.
+import { assertKitOpen, markKitCopy } from "./kit-lock";
 import { cleanWhen, MAX_SEND_ANYWAY } from "./missing-rules";
 import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
 import { DEMO_METRIC_WORDS } from "./demo-words";
@@ -235,6 +236,7 @@ async function ownWorkflow(actor: Actor, id: number): Promise<WorkflowConfig | n
 export async function saveWorkflow(actor: Actor, id: number | null, name: string, config: WorkflowConfig, opts: { message?: string; keepPeople?: boolean; keepWebhooks?: boolean } = {}): Promise<number> {
   let stored: WorkflowConfig | null = null;
   if (id) stored = await ownWorkflow(actor, id);
+  if (id) await assertKitOpen(actor.workspaceId, "workflow", id);
   const row = { name: String(name ?? "").trim().slice(0, 80) || "Untitled workflow", config: await cleanConfig(actor, config, stored, opts.keepWebhooks, id), updated_at: new Date().toISOString() };
   if (id) await refuseUnseeingApprovers(actor.workspaceId, await metricIdsOn(actor.workspaceId, id), row.config);
   // What is stored carries its numbers sealed for the Workflow (spec 0028); everything above works on the opened config.
@@ -311,13 +313,16 @@ export async function duplicateWorkflow(actor: Actor, id: number): Promise<numbe
   assertCan(actor, "create");
   const { data } = await db().from("workflows").select("name").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!stored || !data) throw new Forbidden();
+  await assertKitOpen(actor.workspaceId, "workflow", id);
   const steps: WorkflowStep[] = [];
   for (const s of stored.steps) {
     if (s.type === "send_snapshot") steps.push({ ...s, id: randomUUID(), dashboardId: s.dashboardId && (await mayTakeSnapshot(actor, s.dashboardId)) ? s.dashboardId : 0 });
     else if (s.type === "tell" || s.type === "checklist") steps.push({ ...s, id: randomUUID() });
     else steps.push(s);
   }
-  return saveWorkflow(actor, null, copyName(String(data.name)), { ...stored, steps }, { message: `Duplicated from “${data.name}”` });
+  const copy = await saveWorkflow(actor, null, copyName(String(data.name)), { ...stored, steps }, { message: `Duplicated from “${data.name}”` });
+  await markKitCopy("workflow", id, copy);
+  return copy;
 }
 
 /** Records a change of a Workflow's Checklist Items in the Audit Log (spec 0045): ids and counts only, never the words. */
@@ -423,6 +428,8 @@ export async function setMetricWorkflow(actor: Actor, metricId: number, workflow
   const wf = workflowId === null ? null : (await db().from("workflows").select("id, name, config").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
   if (wf) await refuseUnseeingApprovers(actor.workspaceId, [metricId], (await openWorkflowRow(actor.workspaceId, wf))?.config as WorkflowConfig | undefined);
+  await assertKitOpen(actor.workspaceId, "metric", metricId);
+  if (workflowId !== null) await assertKitOpen(actor.workspaceId, "workflow", workflowId);
   // Every check is done: a preview (metric-bulk) stops here and writes nothing.
   if (opts.dryRun) return;
   const had = (m.workflow_id as number | null) ?? null;

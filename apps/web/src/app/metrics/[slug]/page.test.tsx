@@ -35,6 +35,8 @@ vi.mock("@/lib/access", () => ({
 }));
 vi.mock("@/lib/viewer", () => ({ viewerId: async () => "v", currentActor: async () => ({ personId: "v", workspaceId: "w", role: "member" }) }));
 vi.mock("@/lib/auth", () => ({ isDemo: async () => false }));
+// No Starter Kit is locked here; the lock has its own database tests.
+vi.mock("@ziffr/core/kit-lock", () => ({ KIT_LOCKED: "", lockedKitThings: async () => ({ metric: new Set(), dashboard: new Set(), deck: new Set(), workflow: new Set() }) }));
 vi.mock("@/lib/demo-visit-action", () => ({ visitorsMayChangeDemo: async () => false }));
 vi.mock("@/lib/count-view", () => ({ countView: async () => undefined }));
 vi.mock("@ziffr/core/page-data", () => ({ metricExtras: async () => ({ tokens: [], workflows: [], workflowId: null, state: null, period: "2026-03-01", pending: [] }) }));

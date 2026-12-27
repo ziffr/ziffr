@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { MessageSquare } from "lucide-react";
 import { format } from "date-fns";
 import { currentActor } from "@/lib/viewer";
+import { lockedMetricPage } from "@/components/locked-kit";
 import { getNumberStyle, getYearStart } from "@/lib/data";
 import { periodRecord, type PeriodStep } from "@ziffr/core/period-record";
 import { forecastLines, periodValueNotes } from "@ziffr/core/value-notes";
@@ -60,6 +61,8 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
   const [record, yearStart, numberStyle] = await Promise.all([periodRecord(actor, slug, asked), getYearStart(), getNumberStyle()]);
   // Not shared with this person is the same as not there: nothing is said of a Metric they may not see.
   if (!record) notFound();
+  const locked = await lockedMetricPage(actor, record.metric, record.metric.slug);
+  if (locked) return locked;
   const { metric: m } = record;
   // A forecast's note, and one that waits for Approval (spec 0131); the core decides who reads either.
   const forecast = (await forecastLines(actor, m.id)).find((f) => f.period === record.period);

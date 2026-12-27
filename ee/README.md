@@ -10,4 +10,4 @@ and the gate that says who may use them (Feature Access, `packages/core/src/feat
 - `analyses/`: the run code of the twelve paid questions of the Method picker (spec 0116), registered with the open core at start; the open core keeps the list, the gate and the picker entries.
 - `goals/`: Ratings and Goals (spec 0122): making a Rating Metric with its Scale and copying one with a different Scale; the check-in and the Goal tile follow.
 - `peer-standing/`: the Analysis "Where does each stand?" across peer Metrics (spec 0097). Free up to 3 peers, more with a grant (`peer_standing_peers`).
-- `kit-unlock/`: the Unlock Number of an installed partner solution and the offline check of its Unlock Code (spec 0006). No lock and no screen yet.
+- `kit-unlock/`: the Unlock Number of an installed partner solution and the offline check of its Unlock Code (spec 0006). A valid code lifts the kit's lock (the lock itself is in the open core, `packages/core/src/kit-lock.ts`). No screen yet.

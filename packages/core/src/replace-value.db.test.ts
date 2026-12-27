@@ -42,7 +42,7 @@ vi.mock("./sealed-columns", async (original) => {
     openRows: async (...args: Parameters<typeof real.openRows>) => {
       const run = args[0] === "thread_messages" ? meanwhile.beforeRead : null;
       if (run) { meanwhile.beforeRead = null; await run(); }
-      return real.openRows(...args);
+      return (real.openRows as (...a: unknown[]) => ReturnType<typeof real.openRows>)(...args);
     },
     sealRow: async (...args: Parameters<typeof real.sealRow>) => {
       const sealed = await real.sealRow(...args);
@@ -280,7 +280,7 @@ describe("a value corrected in a Self-check", () => {
     meanwhile.run = async () => { await db().from("observations").update({ value: 6, value_sealed: null }).eq("id", c.observation); };
     await expect(c.correct()).rejects.toThrow(CHANGED);
     expect(await c.correct()).toBe("corrected and confirmed by the submitter; published");
-    const [row] = await openRows("observations", c.w.id, [(await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed").eq("id", c.observation).single()).data!]);
+    const [row] = await openRows("observations", c.w.id, [(await db().from("observations").select("id, value, value_sealed, original_value, original_value_sealed").eq("id", c.observation).single()).data!], "complete");
     expect({ value: Number(row!.value), original: Number(row!.original_value) }).toEqual({ value: 8, original: 6 });
     expect(await status(c.actionId)).toBe("closed");
     expect(meanwhile.told).toContain("action.done");

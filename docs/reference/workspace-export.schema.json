@@ -20,7 +20,8 @@
             "ziffr.workspace-export/4",
             "ziffr.workspace-export/5",
             "ziffr.workspace-export/6",
-            "ziffr.workspace-export/7"
+            "ziffr.workspace-export/7",
+            "ziffr.workspace-export/8"
           ],
           "description": "The format and its version: version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
         },
@@ -209,6 +210,124 @@
         "id",
         "name",
         "look"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A priced Starter Kit: what it made of this file, and the last day of its trial. An import locks it after that day unless the Unlock Code in it verifies again.",
+      "properties": {
+        "kind": {
+          "const": "kit",
+          "description": "Which record this line is."
+        },
+        "pack": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "price": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "priceDescription": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https?://"
+              },
+              "opens": {
+                "enum": [
+                  "trial",
+                  "unlock"
+                ]
+              }
+            },
+            "required": [
+              "title",
+              "url",
+              "opens"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "trialLastDay": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "unlockNumber": {
+          "type": "string",
+          "pattern": "^ZF(-[2-9A-HJKMNP-TV-Z]{4}){4}$"
+        },
+        "unlockCode": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "metrics": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "one of the file's metrics: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+          }
+        },
+        "dashboards": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "one of the file's dashboards: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+          }
+        },
+        "decks": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "one of the file's decks: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+          }
+        },
+        "workflows": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "one of the file's workflows: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "pack",
+        "name",
+        "price",
+        "trialLastDay"
       ],
       "additionalProperties": false
     },
@@ -1672,6 +1791,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 100000
+            },
+            "kit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
             },
             "offer": {
               "type": "integer",

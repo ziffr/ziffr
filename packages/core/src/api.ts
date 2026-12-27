@@ -251,7 +251,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const totals = seen ? await totalParts(ws, metrics, { sees: (id) => seen.has(id) }) : undefined;
   const inRange = (p: { period: string }) => (!range.from || p.period >= range.from) && (!range.to || p.period <= range.to) && (!range.after || p.period > range.after);
   // The Condensed Values of a Metric the key's creator sees stand among its values as the span they were made for.
-  const spans = metric.formula ? [] : ((await condensedFor(ws, [metric.id]))[metric.id] ?? []);
+  const spans = metric.formula ? [] : ((await condensedFor(ws, [metric.id], "display"))[metric.id] ?? []);
   const condensed = spans.flatMap((c) => {
     const value = valueOfParts(metric.aggregation, [partOfCondensed(c)], c.of);
     return value === undefined ? [] : [{ period: c.period, value, condensed: c }];

@@ -47,7 +47,7 @@ async function sees(ws: string, personId: string, metrics: Metric[], metricId: n
 async function standsOut(ws: string, metric: Metric, at: NumberOnly): Promise<boolean> {
   const { data, error } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).eq("kind", "target").eq("period_start", at.period);
   if (error) throw new Error("The targets could not be read.");
-  const targets = (await openRows("series_values", ws, (data ?? []) as Record<string, unknown>[])) as { period_start: string; value: number | null }[];
+  const targets = (await openRows("series_values", ws, (data ?? []) as Record<string, unknown>[], "display")) as { period_start: string; value: number | null }[];
   const t = targetFor(metric, at.period, targets.flatMap((x) => (typeof x.value === "number" ? [{ period: x.period_start, value: x.value }] : [])));
   if ((t.min !== null && at.value < Number(t.min)) || (t.max !== null && at.value > Number(t.max))) return true;
   return Boolean(await unusualWarning(metric.id, at.period, at.value));
@@ -244,7 +244,7 @@ async function saveAnswer(q: Question, metric: Metric, words: string): Promise<N
     const { data } = await db().from("observation_history").select("id, observation_id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", q.metric_id).eq("observation_id", Number(q.observation_id)).gte("superseded_at", q.created_at).order("superseded_at").order("id").limit(1);
     if (data?.[0]) { row = data[0] as Record<string, unknown>; table = "observation_history"; }
   }
-  const [opened] = row ? await openRows(table, ws, [row]) : [];
+  const [opened] = row ? await openRows(table, ws, [row], "display") : [];
   if (typeof opened?.value !== "number") return { saved: false, reason: "The note could not be saved." };
   const saved = await addReplyNote(ws, {
     metricId: q.metric_id, period: q.period_start, authorId: q.person_id, source: "web_form", observationId: Number(q.observation_id), saidOf: opened.value, replaced,

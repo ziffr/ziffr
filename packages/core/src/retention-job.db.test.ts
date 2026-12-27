@@ -69,7 +69,7 @@ async function shownBy(w: World["w"], metricId: number, display: DisplayPeriod) 
   const shown = shownSeries(metric, {
     metrics: [metric], series: { [metric.slug]: (obs ?? []).map((o) => ({ period: String(o.period_start), value: Number(o.value) })) },
     targets: { [metricId]: (targets ?? []).map((t) => ({ period: String(t.period_start), value: Number(t.value) })) },
-    yearStart: 1, today: TODAY, condensed: await condensedFor(w.id, [metricId]),
+    yearStart: 1, today: TODAY, condensed: await condensedFor(w.id, [metricId], "complete"),
   }, display);
   return { points: shown.points.map((p) => [p.period, p.value, p.held, p.length, p.through]), targets: shown.targets ? [shown.targets.at, shown.targets.line] : null, combined: shown.combined };
 }
@@ -99,7 +99,7 @@ describe("condensing", () => {
     expect((await db().from("breakdown_rows").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count).toBe(0);
     expect(await count("observations", m.id)).toBe(2);
     // Three Condensed Values, locked only where every period was: January had one Lock among many.
-    const condensed = (await condensedFor(w.id, [m.id]))[m.id];
+    const condensed = (await condensedFor(w.id, [m.id], "complete"))[m.id];
     expect(condensed.map((c) => [c.period, c.locked])).toEqual([["2022-01-01", false], ["2022-02-01", false], ["2022-03-01", false]]);
     // The invariant: by every Display Period at or above the Condensed Value's, exactly what it was.
     const after = await Promise.all(SPANS.map((d) => shownBy(w, m.id, d)));
@@ -117,7 +117,7 @@ describe("condensing", () => {
     expect(a.condensed + b.condensed).toBe(3);
     expect(a.claimedElsewhere + b.claimedElsewhere).toBe(1);
     expect((await db().from("retention_runs").select("id").eq("metric_id", m.id)).data).toHaveLength(1);
-    expect((await condensedFor(w.id, [m.id]))[m.id]).toHaveLength(3);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id]).toHaveLength(3);
     // A third call the same day finds the day claimed and done.
     expect(await job(w)).toMatchObject({ condensed: 0, claimedElsewhere: 1 });
   });
@@ -163,12 +163,12 @@ describe("condensing", () => {
     const out = await job(w);
     expect(out).toMatchObject({ condensed: 0, mismatches: 1 });
     expect(await count("observations", m.id)).toBe(31);
-    expect((await condensedFor(w.id, [m.id]))[m.id]).toBeUndefined();
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id]).toBeUndefined();
     expect(await auditRowsOf(w.id, "retention.mismatch")).toHaveLength(1);
     expect((await retentionFor(actor, m.id)).status).toMatchObject({ stopped: false, note: expect.stringContaining("left as it is") });
     // The wrong one is gone: the next day condenses it from the originals.
     expect(await job(w, new Date(Date.now() + 86_400_000))).toMatchObject({ condensed: 1, mismatches: 0 });
-    expect((await condensedFor(w.id, [m.id]))[m.id][0]).toMatchObject({ sum: expect.not.stringMatching(/^999$/) });
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id][0]).toMatchObject({ sum: expect.not.stringMatching(/^999$/) });
     expect((await retentionFor(actor, m.id)).status).toBeNull();
   });
 
@@ -179,7 +179,7 @@ describe("condensing", () => {
     const { cap } = await turnOn(w, actor, m.id, CONDENSE);
     expect(cap).toMatchObject({ periods: 62, held_back_periods: 28 });
     expect(await job(w)).toMatchObject({ condensed: 2 });
-    expect((await condensedFor(w.id, [m.id]))[m.id].map((c) => c.period)).toEqual(["2022-01-01", "2022-03-01"]);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id].map((c) => c.period)).toEqual(["2022-01-01", "2022-03-01"]);
     expect(await count("observations", m.id)).toBe(28);
     await changeActionState(w.id, action, { to: "closed" });
     // Freed, it is within what was confirmed (the confirmation said it was held back).
@@ -195,7 +195,7 @@ describe("condensing", () => {
     // January stands alone now: the database does not take it back, whoever asks and whatever they saw of the answer.
     const [january] = (await db().from("condensed_values").select("id").eq("metric_id", m.id).eq("period_start", "2022-01-01")).data!;
     expect(await discardCondensed(w.id, january.id)).toBe(false);
-    expect((await condensedFor(w.id, [m.id]))[m.id].map((c) => c.period)).toEqual(["2022-01-01", "2022-03-01"]);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id].map((c) => c.period)).toEqual(["2022-01-01", "2022-03-01"]);
     // One made and not gone on with (February's originals are all there) is taken back.
     const february = await storeCondensed(w.actor(ben, "member"), { metricId: m.id, into: "month", span: "2022-02-01" });
     expect(await discardCondensed(w.id, february)).toBe(true);
@@ -205,7 +205,7 @@ describe("condensing", () => {
     await turnOn(w, actor, m.id, { keep_months: 25, then: "condense", into: "quarter" });
     const out = await job(w, new Date(Date.now() + 86_400_000));
     expect(out).toMatchObject({ condensed: 0, mismatches: 1 });
-    expect((await condensedFor(w.id, [m.id]))[m.id].map((c) => [c.period, c.into])).toEqual([["2022-01-01", "month"], ["2022-03-01", "month"]]);
+    expect((await condensedFor(w.id, [m.id], "complete"))[m.id].map((c) => [c.period, c.into])).toEqual([["2022-01-01", "month"], ["2022-03-01", "month"]]);
     expect(await count("observations", m.id)).toBe(28);
     expect((await retentionFor(actor, m.id)).status?.note).toMatch(/another period/);
   });
@@ -219,7 +219,7 @@ describe("made-up values", () => {
     await storeCondensed(actor, { metricId: m.id, into: "month", span: "2022-01-01" });
     await db().from("observations").update({ made_up: true }).eq("metric_id", m.id).eq("period_start", "2022-01-05").throwOnError();
     expect(await job(w)).toMatchObject({ condensed: 0, values: 0, mismatches: 1 });
-    expect(await condensedFor(w.id, [m.id])).toEqual({});
+    expect(await condensedFor(w.id, [m.id], "complete")).toEqual({});
     expect(await count("observations", m.id)).toBe(31);
   });
 });

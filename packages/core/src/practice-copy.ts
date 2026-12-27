@@ -294,7 +294,7 @@ async function copyValueNotes(actor: Actor, maps: CopyMaps): Promise<void> {
   if (wanted.length) {
     const { data: values } = await db().from("observations").select("id, metric_id, period_start, value, value_sealed").eq("workspace_id", ws).in("metric_id", [...new Set(wanted.map((w) => w.metric))]).in("period_start", [...new Set(wanted.map((w) => String(w.n.period_start)))]).order("created_at").order("id");
     // The newest value of each Metric and period wins.
-    const newest = new Map((await openRows("observations", ws, values ?? [])).map((o) => [`${o.metric_id}|${o.period_start}`, o]));
+    const newest = new Map((await openRows("observations", ws, values ?? [], "complete")).map((o) => [`${o.metric_id}|${o.period_start}`, o]));
     const rows = wanted.flatMap(({ n, metric, author }) => {
       const value = newest.get(`${metric}|${n.period_start}`);
       return value ? [{ metric_id: metric, period_start: n.period_start, kind: "written", observation_id: value.id, words: n.words, said_of: value.value === null ? null : Number(value.value), author_id: author, source: n.source, added_later: false, created_at: n.created_at }] : [];

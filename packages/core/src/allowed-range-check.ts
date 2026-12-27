@@ -42,6 +42,6 @@ export async function assertRangeFitsTargets(ws: string, metric: { id: unknown; 
   if (own.some((v) => v !== null && expectedOutside(range, v))) throw new Refused("The Target Range lies outside that allowed range. Change the target first.");
   const { data, error } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id as number).eq("kind", "target");
   if (error) throw new Error("The change could not be checked. Try again in a moment.");
-  const opened = await openRows("series_values", ws, (data ?? []) as Record<string, unknown>[]);
+  const opened = await openRows("series_values", ws, (data ?? []) as Record<string, unknown>[], "complete");
   if (opened.some((r) => typeof r.value === "number" && expectedOutside(range, r.value))) throw new Refused("Some targets by period lie outside that allowed range. Change them first.");
 }

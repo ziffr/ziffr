@@ -17,6 +17,7 @@ import { getProfileMap } from "@/lib/data";
 import { ListPage } from "@/components/page-templates";
 import { listIncludedPackCards } from "@ziffr/core/included-pack-cards";
 import { PacksScreen } from "./screen";
+import { KitTerms } from "./kit-terms";
 import { ImportFromFile } from "./import-file";
 import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
@@ -58,6 +59,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
     <ListPage title="Starter Kits" sub="Ready-made for your kind of work."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
       <DesktopOnly path="/settings/starter-kits" />
+      {!demo && <KitTerms actor={actor} manages={manages} />}
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.
         installed={installed.map((p) => ({ ...p, installedBy: p.installedBy ? people[p.installedBy]?.name ?? null : null }))}

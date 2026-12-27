@@ -19,12 +19,14 @@ export async function stopWaiting(metricIds: number[], period?: string): Promise
  * follows them any more: a value of a Metric with no Workflow is published as it comes. Internal to the core: its
  * caller has checked that the Metrics are of its Workspace. */
 export async function releaseRunningTotals(metricIds: number[], period?: string): Promise<void> {
-  if (!metricIds.length) return;
-  // Running totals only, so no value that waits for Approval or was sent back is published by this.
-  let write = db().from("period_states").update({ state: "published", so_far: false, updated_at: new Date().toISOString() }).in("metric_id", metricIds).eq("so_far", true).eq("state", "submitted");
-  if (period) write = write.eq("period_start", period);
-  const { error } = await write;
-  if (error) throw new Error("The running totals could not be released.", { cause: error });
+  // One Metric at a time: a Locked Kit's refuses (ZF423) and stays as it is, without holding up the others.
+  for (const metricId of metricIds) {
+    // Running totals only, so no value that waits for Approval or was sent back is published by this.
+    let write = db().from("period_states").update({ state: "published", so_far: false, updated_at: new Date().toISOString() }).eq("metric_id", metricId).eq("so_far", true).eq("state", "submitted");
+    if (period) write = write.eq("period_start", period);
+    const { error } = await write;
+    if (error && error.code !== "ZF423") throw new Error("The running totals could not be released.", { cause: error });
+  }
 }
 
 /** Whether releaseRunningTotals would publish something of this Metric. Internal to the core, like it. */

@@ -100,7 +100,7 @@ export async function ownChecks(actor: Actor, a: PackAfter): Promise<PackCheck[]
   if (!data.length) return [];
   const { data: rows, error: unread } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).in("id", data.flatMap((t) => (t.observation_id === null ? [] : [Number(t.observation_id)])));
   if (unread) throw new Error("What waits for your check could not be read.");
-  const values = new Map((await openRows("observations", ws, rows as Record<string, unknown>[])).map((o) => [Number(o.id), o.value]));
+  const values = new Map((await openRows("observations", ws, rows as Record<string, unknown>[], "display")).map((o) => [Number(o.id), o.value]));
   const style = await numberStyleOf(ws);
   return Promise.all(data.flatMap((t) => {
     const m = a.metrics.find((x) => x.id === Number(t.metric_id));

@@ -144,7 +144,7 @@ async function valueIn(ws: string, person: string, prompt: PromptRow, metric: Me
   if (error) throw new Error("The values could not be read.");
   const rows = data ?? [];
   const open = async (table: "observations" | "observation_history", row: Record<string, unknown>) => {
-    const [o] = await openRows(table, ws, [row]);
+    const [o] = await openRows(table, ws, [row], "display");
     return typeof o?.value === "number" ? o.value : Number.NaN;
   };
   const mine = rows.find(theirs);

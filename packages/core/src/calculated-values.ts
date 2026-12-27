@@ -6,6 +6,7 @@
 // one (the database refuses every other write, trigger observations_not_calculated). What is stored stays when the Offer ends: history is
 // kept, nothing new is written. It acts for no person (the route is the job secret's); the owner of the Metric is only the one whose view of
 // the offered numbers is read, and when they are no longer a member the job writes nothing.
+import { lockedKitThings } from "./kit-lock";
 import { type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { markCalculationStopped, targetServesOffers, tellStoppedCalculations } from "./calculated-stop";
@@ -60,6 +61,7 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
 
   const columns = new Map<string, Map<string, number>>();
   for (const id of ids) columns.set(offeredKey(id), new Map(read[id]!.series.map((p) => [p.period, p.value])));
+  if ((await lockedKitThings(ws)).metric.has(m.id)) return notLive();
   const all = await getMetrics(ws);
   const own = formulaInputs(m.formula).filter((s) => !columns.has(s)).map((s) => all.find((x) => x.slug === s));
   if (own.some((x) => !x || x.formula || x.total)) return notReady();

@@ -43,22 +43,24 @@ export const WORKSPACE_EXPORT_ROOMY_FORMAT = "ziffr.workspace-export/5";
 export const WORKSPACE_EXPORT_LINEAGE_FORMAT = "ziffr.workspace-export/6";
 /** Version 7: a file that holds saved App Looks (`app_look` records, spec 0121). */
 export const WORKSPACE_EXPORT_LOOKS_FORMAT = "ziffr.workspace-export/7";
+/** Version 8: a file that says which of its parts a priced Starter Kit made, with that kit's trial and lock (`kit` records, spec 0006). */
+export const WORKSPACE_EXPORT_KITS_FORMAT = "ziffr.workspace-export/8";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
 
 /** The records of a file, in the order they must come: a record may name only records of an earlier or the same step,
  * and a file never goes back a step. This is what lets a reader check references while it streams. */
-export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "app_look", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin", "end"] as const;
+export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "app_look", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "kit", "offer", "target", "projection", "value", "note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin", "end"] as const;
 /** One of WORKSPACE_EXPORT_KINDS. */
 export type WorkspaceExportKind = (typeof WORKSPACE_EXPORT_KINDS)[number];
-const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, app_look: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, offer: 5, target: 6, projection: 6, value: 6, note: 7, lock: 7, approval: 7, decision: 7, thread: 7, snapshot: 7, alert: 7, retention: 7, contact: 7, standin: 7, end: 8 };
+const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, app_look: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, kit: 5, offer: 5, target: 6, projection: 6, value: 6, note: 7, lock: 7, approval: 7, decision: 7, thread: 7, snapshot: 7, alert: 7, retention: 7, contact: 7, standin: 7, end: 8 };
 /** The kinds only a version 4 file holds: they come after the numbers, so a lock is written after its values. */
 export const WORKSPACE_EXPORT_AFTER_KINDS = ["note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin"] as const;
 /** The kinds an end record declares only where the file holds one, so a file without any is read by an older Ziffr too. */
-export const WORKSPACE_EXPORT_OPTIONAL_COUNTS = ["app_look", "total", "offer", ...WORKSPACE_EXPORT_AFTER_KINDS] as const;
+export const WORKSPACE_EXPORT_OPTIONAL_COUNTS = ["app_look", "total", "kit", "offer", ...WORKSPACE_EXPORT_AFTER_KINDS] as const;
 
 /** The exact limits a file is held to. The two byte limits are the reader's (an Installation setting may lower or
  * raise them); the rest belong to the format. A Workspace Limit of the destination is checked by the import, not here. */
@@ -69,7 +71,7 @@ export const WORKSPACE_EXPORT_LIMITS = {
   lineBytes: 640 * 1024,
   depth: 20,
   records: 10_000_000,
-  perKind: { group: 1_000, theme: 200, app_look: 20, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000, note: 1_000_000, lock: 1_000_000, approval: 100_000, decision: 1_000_000, thread: 100_000, snapshot: 20_000, alert: 100_000, retention: 10_001, contact: 5_000, standin: 100_000 },
+  perKind: { group: 1_000, theme: 200, app_look: 20, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, kit: 100, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000, note: 1_000_000, lock: 1_000_000, approval: 100_000, decision: 1_000_000, thread: 100_000, snapshot: 20_000, alert: 100_000, retention: 10_001, contact: 5_000, standin: 100_000 },
   /** What a record of version 4 holds at most. */
   noteText: 1000,
   threadText: 2000,
@@ -145,6 +147,8 @@ export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FO
 export type GroupRecord = { kind: "group"; id: string; name: string };
 /** A Theme of the Workspace, as the Theme file format. */
 export type ThemeRecord = { kind: "theme"; id: string; theme: ThemeFile; lineage?: string };
+/** A priced Starter Kit (GLOSSARY: Locked Kit): its words, the last day of its trial, its Unlock Number and Unlock Code (checked again by an import) and which records of this file it made. */
+export type KitRecord = { kind: "kit"; pack: string; name: string; price: string; priceDescription?: string; links?: { title: string; description?: string; url: string; opens: "trial" | "unlock" }[]; trialLastDay: string; unlockNumber?: string; unlockCode?: string; metrics?: string[]; dashboards?: string[]; decks?: string[]; workflows?: string[] };
 /** A saved App Look (GLOSSARY: App Look); `applied` marks the one the Workspace wears, at most one. An import validates `look` again. Version 7. */
 export type AppLookRecord = { kind: "app_look"; id: string; name: string; look: Record<string, unknown>; applied?: boolean };
 /** A person, as an invitation: name, address, Workspace Role and Groups. Never an id, key or sign-in of the old Workspace. */
@@ -207,7 +211,7 @@ export type StandinRecord = { kind: "standin"; metric: string; submitter: string
 /** The last line: how many records of each kind the file holds, so a cut-off file is noticed. */
 export type EndRecord = { kind: "end"; counts: Counts };
 /** One line of a Workspace Export. */
-export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | AppLookRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | NoteRecord | LockRecord | ApprovalRecord | DecisionRecord | ThreadRecord | SnapshotRecord | AlertRecord | RetentionRecord | ContactRecord | StandinRecord | EndRecord;
+export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | AppLookRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | KitRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | NoteRecord | LockRecord | ApprovalRecord | DecisionRecord | ThreadRecord | SnapshotRecord | AlertRecord | RetentionRecord | ContactRecord | StandinRecord | EndRecord;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The schema.
@@ -329,6 +333,17 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("group", "A Group of people.", { id: id("this Group"), name: { ...appText(80), minLength: 1 } }, ["id", "name"]),
     record("theme", "A Theme of the Workspace, as a Theme file (ziffr.theme/1 to /3).", { id: id("this Theme"), lineage: LINEAGE, theme: { type: "object", description: "A ziffr.theme/1, /2 or /3 document, checked by its own schema." } }, ["id", "theme"]),
     record("app_look", "A saved App Look of the Workspace: the colours, fonts and corners of Ziffr's own screens.", { id: id("this App Look"), name: { ...appText(60), minLength: 1 }, look: { type: "object", description: "An App Look document, checked again by the importing Ziffr." }, applied: { type: "boolean", description: "The Workspace wears this look. At most one of a file does." } }, ["id", "name", "look"]),
+    record("kit", "A priced Starter Kit: what it made of this file, and the last day of its trial. An import locks it after that day unless the Unlock Code in it verifies again.", {
+      pack: { type: "string", minLength: 3, maxLength: 100 },
+      name: { type: "string", minLength: 1, maxLength: 200 },
+      price: { type: "string", maxLength: 200 },
+      priceDescription: { type: "string", maxLength: 1000 },
+      links: { type: "array", maxItems: 20, items: obj({ title: { type: "string", maxLength: 200 }, description: { type: "string", maxLength: 1000 }, url: { type: "string", maxLength: 2000, pattern: "^https?://" }, opens: { enum: ["trial", "unlock"] } }, ["title", "url", "opens"]) },
+      trialLastDay: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      unlockNumber: { type: "string", pattern: "^ZF(-[2-9A-HJKMNP-TV-Z]{4}){4}$" },
+      unlockCode: { type: "string", maxLength: 600 },
+      ...Object.fromEntries(["metrics", "dashboards", "decks", "workflows"].map((k) => [k, { type: "array", maxItems: 10_000, items: id(`one of the file's ${k}`) } satisfies Schema])),
+    }, ["pack", "name", "price", "trialLastDay"]),
     record("person", "A person, as an invitation the new Owner chooses to send. Nothing of their account travels.", {
       id: id("this person"),
       name: { ...appText(L.name), minLength: 1 },
@@ -519,7 +534,7 @@ export class WorkspaceExportChecker {
   private readonly metricEntries = new Map<string, { entry: FormulaEntry; formula?: string; line: number }>();
   private readonly emails = new Set<string>();
   private readonly shares = new Set<string>();
-  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, app_look: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, offer: 0, target: 0, projection: 0, value: 0, note: 0, lock: 0, approval: 0, decision: 0, thread: 0, snapshot: 0, alert: 0, retention: 0, contact: 0, standin: 0 };
+  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, app_look: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, kit: 0, offer: 0, target: 0, projection: 0, value: 0, note: 0, lock: 0, approval: 0, decision: 0, thread: 0, snapshot: 0, alert: 0, retention: 0, contact: 0, standin: 0 };
   /** The last target and projection read, as `metric period`: each kind is listed in strictly rising order, so a repeat is seen with no memory. */
   private last = { target: "", projection: "" };
   private declared: Counts | undefined;
@@ -631,6 +646,11 @@ export class WorkspaceExportChecker {
     if (r.workspace.timeZone !== undefined && !zoneOk(r.workspace.timeZone)) at("workspace.timeZone", `“${r.workspace.timeZone}” is not a time zone this Ziffr knows.`);
   }
 
+  private kit(r: KitRecord, at: (path: string, message: string) => void) {
+    if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_KITS_FORMAT)) at("kind", `A file with a “kit” record is ${WORKSPACE_EXPORT_KITS_FORMAT}, and its header says so.`);
+    if (Number.isNaN(Date.parse(r.trialLastDay)) || new Date(r.trialLastDay).toISOString().slice(0, 10) !== r.trialLastDay) at("trialLastDay", "is no day of the calendar.");
+  }
+
   /** A saved App Look: its format, its size, and that only one is worn. */
   private appLook(r: AppLookRecord, at: (path: string, message: string) => void) {
     if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_LOOKS_FORMAT)) at("kind", `A file with an “app_look” record is ${WORKSPACE_EXPORT_LOOKS_FORMAT}, and its header says so.`);
@@ -672,6 +692,8 @@ export class WorkspaceExportChecker {
         if (doc("theme", "Theme", THEME_FILE_LIMITS.bytes, r.theme)) merge("theme", checkThemeFileValue(r.theme, new Map(), "standalone", EXPORT_THEME_SCHEMAS));
         return;
       }
+      case "kit":
+        return this.kit(r, at);
       case "app_look":
         fresh("app_look", r.id);
         return this.appLook(r, at);

@@ -170,7 +170,7 @@ function ownReason(connector: ConnectorId, lastError: string | null): string | n
 async function arrivedValue(actor: Actor, metricId: number, since: string): Promise<{ arrived: ArrivedValue; metricName: string } | null> {
   const { data: o } = await db().from("observations").select("id, value, value_sealed, period_start, source, created_at").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).eq("submitter_id", actor.personId).in("source", [...IN_SOURCES]).gte("created_at", since).order("id", { ascending: false }).limit(1).maybeSingle();
   if (!o) return null;
-  const [opened] = await openRows("observations", actor.workspaceId, [o as Record<string, unknown>]);
+  const [opened] = await openRows("observations", actor.workspaceId, [o as Record<string, unknown>], "display");
   // A value that does not open reads as none yet, never as 0.
   if (typeof opened?.value !== "number") return null;
   const { data: mrow } = await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle();

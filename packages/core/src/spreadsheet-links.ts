@@ -187,7 +187,7 @@ async function spreadsheetCsv(workspaceId: string, personId: string, picked: num
   if (ids.length) {
     // A Total is worked out for what this person sees; only the series of the shown Metrics go into the file.
     const series = await getSeriesOf(workspaceId, metrics, ids, {}, { sees: (id) => visible.has(id) });
-    const condensed = await condensedFor(workspaceId, ids, UNREAD);
+    const condensed = await condensedFor(workspaceId, ids, "display", UNREAD);
     const unapproved = await unapprovedTotals(workspaceId, shown.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
     for (const m of shown) {
       // Read after the values, so a value that arrived while they were read is not written as final.

@@ -57,12 +57,12 @@ async function holdingsOf(ws: string, metricId: number) {
   const unanswered = new Set<string>(submitted ? [] : states.filter((r) => r.state === "asked").map((r) => String(r.period_start)));
   const values = new Map<string, number>();
   const taken = new Set<string>(states.map((r) => String(r.period_start)).filter((p) => !unanswered.has(p)));
-  for (const r of await openRows("observations", ws, rows)) {
+  for (const r of await openRows("observations", ws, rows, "complete")) {
     taken.add(String(r.period_start));
     if (typeof r.value === "number") values.set(String(r.period_start), r.value);
   }
   const targets = new Map<string, number>();
-  for (const r of await openRows("series_values", ws, targetRows)) if (typeof r.value === "number") targets.set(String(r.period_start), r.value);
+  for (const r of await openRows("series_values", ws, targetRows, "complete")) if (typeof r.value === "number") targets.set(String(r.period_start), r.value);
   return { values, taken, targets, submitted, unanswered };
 }
 

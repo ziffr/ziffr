@@ -6,7 +6,7 @@
 import { addUp } from "./adding-up";
 import { db } from "./db";
 import type { BreakdownInput } from "./record-value";
-import { openRows } from "./sealed-columns";
+import { openRows, type ValueRead } from "./sealed-columns";
 import { FIGURE_WORDS } from "./metric-choices";
 import type { Action, PeriodChoice } from "./types";
 
@@ -73,10 +73,10 @@ export function readKeptRows(stored: unknown): BreakdownInput[] | null {
 export type LatestValue = { id: number; value: number | null; entered_by: string | null; submitter_id: string | null };
 
 /** The latest value of one Metric's period, opened, or null when it has none. Callers check who may be told it. */
-export async function latestOfPeriod(ws: string, metricId: number, period: string): Promise<LatestValue | null> {
+export async function latestOfPeriod(ws: string, metricId: number, period: string, read: ValueRead): Promise<LatestValue | null> {
   const { data, error } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
   if (error) throw new Error("The value could not be read. Try again in a moment.");
-  const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
+  const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[], read);
   if (!row) return null;
   return { id: Number(row.id), value: typeof row.value === "number" ? row.value : null, entered_by: (row.entered_by as string | null) ?? null, submitter_id: (row.submitter_id as string | null) ?? null };
 }

@@ -7,6 +7,7 @@
 // may gain the right given here.
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
+import { lockedKitThings } from "./kit-lock";
 import { getBoardShares } from "./access";
 import { objectRoles } from "./visibility";
 import { refuseInDemo } from "./demo";
@@ -21,6 +22,8 @@ const UNREAD = "The View Links could not be read. Try again.";
 export type WorkspaceViewLink = {
   id: number; kind: "dashboard" | "deck"; name: string | null; label: string | null;
   maker: string; createdAt: string; expiresAt: string; mayRevoke: boolean;
+  /** A locked Starter Kit holds what it points at: the link shows nothing. */
+  locked?: boolean;
 };
 
 type Link = { id: number; object_type: "dashboard" | "deck"; object_id: number; created_by: string; label: string | null; expires_at: string; created_at: string; dashboard_snapshots: { deleted_at: string | null } | null };
@@ -53,7 +56,7 @@ export async function listWorkspaceViewLinks(actor: Actor): Promise<WorkspaceVie
     // A link to a deleted Snapshot no longer opens anything.
     .filter((l) => !l.dashboard_snapshots?.deleted_at);
   if (!links.length) return [];
-  const shares = await getBoardShares(ws);
+  const [shares, kitLocked] = await Promise.all([getBoardShares(ws), lockedKitThings(ws)]);
   const objects = new Map<string, Item>();
   const seen = new Set<string>();
   for (const type of ["dashboard", "deck"] as const) {
@@ -82,6 +85,7 @@ export async function listWorkspaceViewLinks(actor: Actor): Promise<WorkspaceVie
       createdAt: l.created_at,
       expiresAt: l.expires_at,
       mayRevoke: holderOf(l) === me || actor.role === "owner" || !owners.has(holderOf(l)),
+      ...(kitLocked[l.object_type].has(l.object_id) ? { locked: true } : {}),
     };
   });
 }

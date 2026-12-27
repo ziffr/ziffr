@@ -119,7 +119,7 @@ describe("a sound file", () => {
     expect(obs).toHaveLength(2);
     expect(obs!.every((o) => o.imported && o.submitter_id === null)).toBe(true);
     if (cipher.sealing) expect(obs!.every((o) => o.value === null && typeof o.value_sealed === "string")).toBe(true);
-    const opened = await openRows("observations", ws, obs!);
+    const opened = await openRows("observations", ws, obs!, "complete");
     expect(opened.map((o) => o.value)).toEqual([14, 21.25]);
     // Who sent it stays as a name, sealed for its row (opened only with this Workspace's key); a value without one has none.
     expect(opened.map((o) => o.submitted_by_name)).toEqual(["Ada", null]);
@@ -127,10 +127,10 @@ describe("a sound file", () => {
     expect(opened.map((o) => o.entered_by_name)).toEqual(["Ben", null]);
     if (cipher.sealing) {
       expect(obs![0].submitted_by_name).not.toBe("Ada");
-      expect((await openRows("observations", w.id, obs!)).map((o) => o.submitted_by_name)).toEqual([null, null]);
+      expect((await openRows("observations", w.id, obs!, "complete")).map((o) => o.submitted_by_name)).toEqual([null, null]);
     }
     // Sealed under this Workspace's own key: another Workspace's key (the importer's own) opens none of it.
-    if (cipher.sealing) expect((await openRows("observations", w.id, obs!)).map((o) => o.value)).toEqual([null, null]);
+    if (cipher.sealing) expect((await openRows("observations", w.id, obs!, "complete")).map((o) => o.value)).toEqual([null, null]);
     expect(new Date(obs![0].created_at as string).toISOString()).toBe("2026-05-01T08:00:00.000Z");
     const { data: parts } = await db().from("breakdown_rows").select("id, parent_id, label, label_index, value, value_sealed").eq("workspace_id", ws).order("position");
     const rows = await openRows("breakdown_rows", ws, parts!);
