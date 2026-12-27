@@ -4,7 +4,6 @@
 // every run with no person's rights, the maker's least of all. What may no longer be seen is deleted: at once by the database
 // (export or Metric deleted or Archived, Share or Offer removed, Workspace closed) and by the job's sweep for the rest; every
 // read judges again. Anything that cannot be checked refuses. Refusals name nothing; no value or name is written to a log.
-import { holdOf } from "./held-sending";
 import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit, auditOrRefuse } from "./audit-log";
@@ -126,10 +125,8 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
   const ids = shown.map((m) => m.id);
   const inputs = withInputs(all, ids);
   const series = await getSeriesOf(ws, all, ids, {}, { sees: (id) => seen.has(id) });
-  // While there is Demo Data, Condensed Values may be made of made-up ones, so none is written.
-  const demo = (await holdOf(ws)).demo;
   const [condensed, unapproved, breakdowns, changed] = await Promise.all([
-    demo ? ({} as Awaited<ReturnType<typeof condensedFor>>) : condensedFor(ws, ids, UNREAD),
+    condensedFor(ws, ids, UNREAD),
     unapprovedTotals(ws, shown.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
     getBreakdowns(ws, shown.filter((m) => !m.formula).map((m) => m.id)),
     lastChanged(ws, inputs),
@@ -151,7 +148,8 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
   const out: ValueRow[] = [];
   for (const m of shown) {
     const used = withInputs(all, [m.id]);
-    if (demo && m.formula && used.some((id) => invented.has(id))) continue;
+    const madeUpUsed = used.some((id) => invented.has(id));
+    if (m.formula && madeUpUsed) continue;
     const open = new Set(unapproved[m.id] ?? []);
     const spans = condensed[m.id] ?? [];
     const base = { metric: m.slug, unit: m.unit ?? "" };

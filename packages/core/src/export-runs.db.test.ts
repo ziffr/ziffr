@@ -8,7 +8,7 @@ import { listExportRuns, openExportRunFile, readExportRunFile, runDueExports, ru
 import { createDerivedMetric } from "./derived-metrics";
 import { deleteMetric } from "./metrics";
 import { setOfferBeyondMembers } from "./offers";
-import { createScheduledExport, deleteScheduledExport, type ScheduledExportInput } from "./scheduled-exports";
+import { createScheduledExport, deleteScheduledExport, updateScheduledExport, type ScheduledExportInput } from "./scheduled-exports";
 import { workspace } from "./test/db-fixtures";
 import { must, offeredSetup } from "./test/offered-fixtures";
 import { createTotal } from "./total-changes";
@@ -127,6 +127,25 @@ describe("what a run holds", () => {
     expect(next).toMatchObject({ metrics: 0, rows: 0, leftOut: 1 });
     expect(await text(s.target, next, "manifest.json")).not.toContain("Zebra");
   }, 120_000);
+});
+
+describe("made-up values", () => {
+  it("never go into a file, nor does a formula calculated from them", async () => {
+    const { w, owner, a, metric, id } = await setup();
+    const real = await w.metric(owner, { name: "Real", slug: "real-numbers" });
+    await w.value(real.id, "2026-03-01", 7);
+    await must(db().from("observations").insert({ workspace_id: w.id, metric_id: metric.id, period_start: "2026-03-01", value: 4711, submitter_id: a.personId, source: "web_form", made_up: true }));
+    const derived = await createDerivedMetric(a, { name: "Twice", formula: `{${metric.slug}} * 2`, period: "month" });
+    await forEveryone(w.id, real.id);
+    await forEveryone(w.id, derived.id);
+    await updateScheduledExport(a, id, input({ metricIds: [metric.id, real.id, derived.id] }));
+    const values = (await text(w.id, await runScheduledExportNow(a, id), "values.csv"))!;
+    expect(values).toContain(`"${real.slug}","2026-03-01"`);
+    expect(values).toContain(`"${metric.slug}","2026-01-01"`);
+    expect(values).not.toContain("4711");
+    expect(values).not.toContain("9422");
+    expect(values).not.toContain(`"${derived.slug}"`);
+  });
 });
 
 describe("who and how long", () => {

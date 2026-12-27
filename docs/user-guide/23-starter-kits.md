@@ -324,7 +324,7 @@ A Marketplace can withdraw a Starter Kit, for example if it copied someone's wor
 
 ## Updating a Starter Kit
 
-A newer version a partner offers you is accepted under [Developer](33-partner-kits.md#accept-or-decline-an-offer).
+A newer version that is offered to you is accepted under [Kit offers](33-kit-offers.md#accept-or-decline-an-offer).
 
 Owners and Admins (an Owner, if it holds Themes) update from a newer file:
 
@@ -514,7 +514,7 @@ This needs Kit Tools. If your Starter Kit lives in a repository of your own (on 
 1. As an Owner or Admin, open [Access Keys](app:/settings/keys), tick **Offer Starter Kits to this Workspace** and create the key. It goes with no other permission. The box shows only when the Workspace has Kit Tools.
 2. Store the key as a secret of the repository; the [API guide](../guides/api.md#offering-a-starter-kit-from-a-repository) has the call.
 
-The repository can only offer kits and ask what became of its offers: it reads nothing else. Nothing is installed or updated until an Owner or Admin accepts the offer under [Developer](33-partner-kits.md#accept-or-decline-an-offer), where it is named after the key. **Look at it** says the offer was sent by your Access Key and shows its flows with their warnings; **Cancel** leaves it waiting. Revoke the key to stop it.
+The repository can only offer kits and ask what became of its offers: it reads nothing else. Nothing is installed or updated until an Owner or Admin accepts the offer under [Kit offers](33-kit-offers.md#accept-or-decline-an-offer), where it is named after the key. **Look at it** says the offer was sent by your Access Key and shows its flows with their warnings; **Cancel** leaves it waiting. Revoke the key to stop it.
 
 ## Related
 

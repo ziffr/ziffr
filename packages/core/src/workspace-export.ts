@@ -723,7 +723,7 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   };
   const [wsName, yearStart, attainment, clock, groupsAll, rawShares, allMetrics, teamRow, stage] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws), db().from("workspaces").select("font_set").eq("id", ws).maybeSingle(), workspaceStage(actor)]);
   const headerName = fitsLabel(wsName, 80) ?? "Workspace";
-  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set), ...(stage ? { stage } : {}), ...((await holdOf(ws)).set ? { holdSending: true } : {}) } });
+  records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set), ...(stage ? { stage } : {}), ...((await holdOf(ws)).on ? { holdSending: true } : {}) } });
   if (headerName !== wsName) skip("Workspace", wsName, "Its name is saved in the file as \u201cWorkspace\u201d, as it has line breaks or is too long for the file.");
   const metricLabel = new Map<number, string>();
   const metrics: Plan["metrics"] = [];
@@ -820,7 +820,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   const ws = actor.workspaceId;
   // Series: the Target Series first, then Projections, each by period. A Target Series point is one number: the upper
   // end of the range for a Metric where lower is better, the lower end otherwise (compare.ts, targetFor).
-  const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).eq("made_up", false).order("kind").order("period_start").order("id").range(from, to));
+  const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).order("kind").order("period_start").order("id").range(from, to));
   for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
     // A Total that takes its Metrics' targets has none of its own to carry.
     if (m.noTargets && r.kind === "target") continue;

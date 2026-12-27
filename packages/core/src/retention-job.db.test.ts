@@ -211,13 +211,15 @@ describe("condensing", () => {
   });
 });
 
-describe("Demo Data", () => {
-  it("is not condensed: the made-up values stay as they are until removed", async () => {
+describe("made-up values", () => {
+  it("takes back a stored Condensed Value whose originals hold one, instead of deleting them", async () => {
     const { w, ben, m, actor } = await setup();
-    await bulk(w, m.id, ben, valuesFor(daysFrom("2022-01-01", 31)));
+    await bulk(w, m.id, ben, valuesFor(Array.from({ length: 31 }, (_, i) => `2022-01-${String(i + 1).padStart(2, "0")}`)));
     await turnOn(w, actor, m.id, CONDENSE);
-    await db().from("workspaces").update({ kit_demo_data_at: new Date().toISOString() }).eq("id", w.id).throwOnError();
-    expect(await job(w)).toMatchObject({ condensed: 0, failed: 0 });
+    await storeCondensed(actor, { metricId: m.id, into: "month", span: "2022-01-01" });
+    await db().from("observations").update({ made_up: true }).eq("metric_id", m.id).eq("period_start", "2022-01-05").throwOnError();
+    expect(await job(w)).toMatchObject({ condensed: 0, values: 0, mismatches: 1 });
+    expect(await condensedFor(w.id, [m.id])).toEqual({});
     expect(await count("observations", m.id)).toBe(31);
   });
 });

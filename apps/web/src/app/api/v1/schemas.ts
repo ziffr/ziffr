@@ -1838,36 +1838,6 @@ export const SetupCheckAnswer = z.object({
   left_for_you: z.array(z.object({ path: z.string(), step: z.string(), link: z.string() })),
 });
 
-// Partner Kits: the Partner Library and Kit Offers. Names, versions and states only, never what a Starter Kit holds.
-
-/** One offer as either side lists it. */
-export const PartnerKitOffer = z.object({
-  id: z.string(),
-  kit: z.string().describe("The Starter Kit's own id."),
-  name: z.string(),
-  version: z.string(),
-  state: z.enum(["open", "accepted", "declined", "withdrawn"]).describe("`open`: it waits for the client."),
-  offered_at: z.string(),
-  decided_at: z.string().nullable(),
-});
-
-/** GET /partner-library answers this. */
-export const PartnerLibrary = z.object({
-  kits: z.array(z.object({ kit: z.string(), name: z.string(), versions: z.array(z.object({ id: z.string().describe("Give it as `version_id` to offer this version."), version: z.string(), added_at: z.string() })) })),
-  clients: z.array(z.object({ id: z.string().describe("Give it as `client_id`."), name: z.string(), address: z.string().optional().describe("Only for a client on another Installation: the address of its Ziffr."), offers: z.array(PartnerKitOffer) })),
-});
-
-/** POST /partner-library/offers takes this. */
-export const OfferLibraryKit = z.object({
-  version_id: z.string().max(64).describe("A version of the library, from GET /partner-library."),
-  client_id: z.string().max(64).describe("A client, from GET /partner-library."),
-}).strict();
-
-/** GET /kit-offers/waiting answers this. */
-export const WaitingKitOffers = z.object({
-  offers: z.array(z.object({ id: z.string(), kit: z.string(), name: z.string(), version: z.string(), from: z.string().describe("Who offers it."), offered_at: z.string() })),
-});
-
 /** POST /api/v1/kit-offers takes this: a Starter Kit's pack.json. */
 export const OfferKit = z.object({
   pack: z.union([z.record(z.string(), z.unknown()), z.string()]).describe("The kit's pack.json, as an object or as its text; at most 1 MiB."),

@@ -11,7 +11,6 @@
 //  - touch a period open work holds back, the demo, a Metric without a cap, or run twice for a day: the day is claimed in
 //    retention_runs before work starts, and a run that stopped is taken over once its lease has run out.
 // It acts for no person (the route is the job secret's); everything it reads is of the Workspace the Metric belongs to.
-import { holdOf } from "./held-sending";
 import { deleteEndedForecasts } from "./forecast-values";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -27,7 +26,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { isPracticeWorkspace } from "./practice";
 import type { CondensedPoint } from "./condensed-parts";
 import type { Metric, Point } from "./types";
-import { allRows, getMetrics } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { daysNow } from "./keep-days";
 import { workspaceToday } from "./workspace-clock";
 import { workspaceClosed } from "./workspace-closed";
@@ -178,9 +177,15 @@ async function condenseSpan(r: Run, span: string, into: Extract<Retention, { the
   const { data: beside } = await db().from("condensed_values").select("id, period_start, period_end, span").eq("workspace_id", ws).eq("metric_id", metric.id).lte("period_start", end).gte("period_end", span);
   const same = (beside ?? []).filter((c) => c.period_start === span && c.period_end === end && c.span === into);
   if ((beside ?? []).length > same.length) { r.tally.mismatches++; r.tally.note = `The span starting ${span} overlaps values condensed into another period before, so it was left as it is.`; return; }
+  // A stored one whose span holds made-up values is taken back, not reused: storing it again is then refused.
+  let reuse = same.length ? String(same[0].id) : null;
+  if (reuse) {
+    const invented = await mustRead(db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", span).lte("period_start", end).eq("made_up", true).limit(1), "The values could not be read.");
+    if (invented.data?.length) { await discardCondensed(ws, reuse); reuse = null; }
+  }
   let id: string;
   try {
-    id = same.length ? String(same[0].id) : await storeCondensedFor(ws, metric, { metricId: metric.id, into, span });
+    id = reuse ?? await storeCondensedFor(ws, metric, { metricId: metric.id, into, span });
   } catch (e) {
     // A span that cannot be condensed (it is too recent, it has no values) stays as it is.
     if (e instanceof NotCondensed) { r.tally.mismatches++; r.tally.note = `The span starting ${span} could not be condensed: ${e.message}`; return; }
@@ -272,8 +277,6 @@ async function work(r: Run, cap: RetentionCap): Promise<void> {
   if (backlog.periods + taken.periods > cap.periods + cap.held_back_periods || backlog.values + taken.values > cap.values + cap.held_back_values) { r.tally.needsConfirmation = true; r.tally.note = NEEDS_CONFIRMATION; return; }
   const valuesOf = new Map(plan.held.map((h) => [h.period_start, h.values_held]));
   if (setting.then === "delete") await deletePeriods(r, plan.plan.delete, plan.held);
-  // Demo Data is never condensed: a Condensed Value made of it would stay after the Demo Data is removed.
-  else if ((await holdOf(ws)).demo) r.tally.note = "Nothing is condensed while this Workspace holds Demo Data.";
   else {
     for (const c of plan.plan.condense) {
       const n = c.periods.reduce((sum, p) => sum + (valuesOf.get(p) ?? 0), 0);

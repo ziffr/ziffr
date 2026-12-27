@@ -1,7 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
-import { holdOf, holdsBack } from "./held-sending";
+import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
@@ -81,8 +81,6 @@ export type ViewPayload = {
   asOf: string;
   /** The Workspace's name, for the frame of the page a View Link opens on (ticket #542); set only by openViewLink. */
   workspaceName?: string;
-  /** The Workspace holds Demo Data, or held it when this frozen copy was made: the page says the numbers are made up. */
-  demoData?: boolean;
   /** The Workspace, for the address of its logo (brand-logo.ts); set only by openViewLink, and never sent to a browser. */
   workspaceId?: string;
 };
@@ -412,7 +410,7 @@ export async function openViewLink(token: string, opts: { count?: boolean } = {}
   const { data: link } = await db().from("view_links").select("workspace_id, show_names, workspaces(name)").eq("token_hash", hashToken(token)).maybeSingle();
   if (!link) return null;
   const named = await viewForLink(view, String(link.workspace_id), Boolean(link.show_names));
-  return { ...named, workspaceName: (link.workspaces as unknown as { name: string } | null)?.name ?? undefined, workspaceId: link.workspace_id as string, demoData: Boolean(named.demoData) || (await holdOf(String(link.workspace_id))).demo };
+  return { ...named, workspaceName: (link.workspaces as unknown as { name: string } | null)?.name ?? undefined, workspaceId: link.workspace_id as string };
 }
 
 async function openLinkContent(token: string, opts: { count?: boolean }): Promise<ViewPayload | null> {
@@ -525,7 +523,7 @@ function snapshotPayload(dashboardId: number, s: NonNullable<Awaited<ReturnType<
   const data = { ...seen.data };
   delete data.late;
   // The words of a Section that lost a card on the way to the link (withoutNamers, the link's own list) are not sent either.
-  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data, widgets: withoutCutSectionWords(s.widgets, seen.widgets).map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, demoData: s.demoData, snapshot: { label: s.label, takenAt: s.takenAt, interim: s.interim }, asOf: s.takenAt };
+  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data, widgets: withoutCutSectionWords(s.widgets, seen.widgets).map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt, interim: s.interim }, asOf: s.takenAt };
 }
 
 /** The Totals, and formulas that read one, that a new View Link to this dashboard or deck (or Snapshot) would show
@@ -684,9 +682,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const [linkId] = await reserveIds("view_links", 1);
   const cipher = await workspaceCipher(actor.workspaceId);
   // A frozen copy keeps what its Totals rested on, so closing one takes effect on it too.
-  const copy = input?.frozen ? frozenCopy(view, await restsNow(actor.workspaceId, view.data)) : view;
-  // A frozen copy keeps the mark: it still shows the made-up numbers after they are removed.
-  const kept = input?.frozen && (await holdOf(actor.workspaceId)).demo ? { ...copy, demoData: true } : copy;
+  const kept = input?.frozen ? frozenCopy(view, await restsNow(actor.workspaceId, view.data)) : view;
   const frozen = input?.frozen ? sealFrozenData(cipher, "view_links", linkId, mapViewWords(kept, sealing(cipher, "view_links", linkId))) : null;
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, metric_ids: [...view.data.metrics.map((m) => m.id), ...Object.keys(view.data.offered ?? {}).map(Number)], widget_ids: view.widgets?.map((w) => w.id) ?? null,
     // Every record the deck has now, not only shapes, or the slides of a made deck: anything added later stays out of

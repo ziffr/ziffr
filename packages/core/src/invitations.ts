@@ -412,7 +412,7 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
 
 /** Refuses a new way in while the Workspace holds what goes out (spec 0136): joining would show the joiner what is held. */
 async function assertLetsIn(workspaceId: string): Promise<void> {
-  if ((await holdOf(workspaceId)).set) throw new Error("This Workspace lets nobody new in at the moment: it is holding what goes out. Ask its Owner.");
+  if ((await holdOf(workspaceId)).on) throw new Error("This Workspace lets nobody new in at the moment: it is holding what goes out. Ask its Owner.");
 }
 
 /** The signed-in person accepts an invitation and becomes a member with its role (one already a member keeps their

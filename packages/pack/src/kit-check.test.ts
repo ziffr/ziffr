@@ -1,4 +1,4 @@
-// The kit check of a Partner Kit (spec 0005): what passes, and that secrets, real addresses and credentials do not.
+// The kit check of a Starter Kit (spec 0005): what passes, and that secrets, real addresses and credentials do not.
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

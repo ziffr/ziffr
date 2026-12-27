@@ -9,7 +9,6 @@ import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { assertNotMadeUp } from "./made-up-person";
-import { assertPartnerFeatures } from "./feature-access";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
@@ -92,27 +91,6 @@ async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
     }
   }
   return out;
-}
-
-/** For a partner's overview (spec 0005): which items of one install in a client's Workspace differ from what was installed.
- * Only for the partner's Owners and Admins with the partner features, and only for an install that came over a live Kit
- * Connection with the acting Workspace. Visibility: it returns the kit's item keys and whether each is gone, never a name,
- * a content or anything else the client holds. */
-export async function changedKitItems(partner: Actor, installId: number): Promise<{ key: string; removed: boolean }[]> {
-  assertManages(partner);
-  await assertPartnerFeatures(partner);
-  if (!Number.isInteger(installId)) throw new Forbidden();
-  const { data, error } = await db().from("pack_installs").select("workspace_id, item_keys, kit_connections!inner(partner_workspace_id)")
-    .eq("id", installId).eq("kit_connections.partner_workspace_id", partner.workspaceId).maybeSingle();
-  if (error) throw new Error("The Starter Kit could not be read.");
-  if (!data) throw new Forbidden();
-  const client = { ...partner, workspaceId: data.workspace_id as string };
-  const copies = await copiesOf(client, installId);
-  const here = new Set(copies.map((c) => c.key));
-  return [
-    ...copies.filter((c) => c.currentHash !== c.installedHash).map((c) => ({ key: c.key, removed: false })),
-    ...((data.item_keys as string[] | null) ?? []).filter((k) => !here.has(k)).map((key) => ({ key, removed: true })),
-  ];
 }
 
 /** The Themes of the Workspace something uses: a dashboard's, a deck's, or the default. */
@@ -305,9 +283,9 @@ export async function updatePackFile(actor: Actor, installId: number, text: stri
 }
 
 /** Updates an installed Pack from a newer file from `origin`: an unsigned one only after the person confirmed it. For a Kit
- * Offer, `kit` names the sender and only an install that sender may update is changed, checked in the same database step: a
- * Kit Connection's id, or the Workspace's own repository (never a partner's install). */
-export async function updatePack(actor: Actor, installId: number, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }, kit?: string | { ownRepository: true }): Promise<UpdatePlan> {
+ * Offer, `kit` says the file comes from the Workspace's own repository, and then only an install that came from a file is
+ * changed, checked in the same database step. */
+export async function updatePack(actor: Actor, installId: number, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }, kit?: { ownRepository: true }): Promise<UpdatePlan> {
   const res = await planUpdate(actor, Number(installId), text);
   if (!res.ok) throw new Error(`The Starter Kit cannot be updated: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   if (res.plan.blocked) throw new Forbidden(res.plan.blocked);
@@ -320,13 +298,12 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   const was = cleanLogo((before.data?.manifest as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES);
   const now = packLogoOf(res.pack);
   const logoChange = was === now ? "same" : !was ? "added" : !now ? "removed" : "changed";
-  const { error } = await db().rpc(typeof kit === "string" ? "update_pack_from_kit" : kit ? "update_pack_from_repository" : "update_pack_with_looks", {
-    ...(typeof kit === "string" ? { p_connection: kit } : {}),
+  const { error } = await db().rpc(kit ? "update_pack_from_repository" : "update_pack_with_looks", {
     p_workspace: actor.workspaceId, p_install: Number(installId), p_by: actor.personId,
     p_install_row: { version: res.pack.version, license: res.pack.license, manifest: keptManifest(res.pack, origin, res.stored), item_keys: [...itemKeys(res.stored), ...res.keptKeys], source: origin.source, signed: origin.signed },
     p_ops: res.ops,
   });
-  if (error?.code === "ZF4K1") throw new Forbidden(typeof kit === "string" ? "This Starter Kit is no longer installed from this partner; nothing was changed." : "This Starter Kit did not come from a file; nothing was changed.");
+  if (error?.code === "ZF4K1") throw new Forbidden("This Starter Kit did not come from a file; nothing was changed.");
   if (error?.code === "40001") throw new Error("Something of this Starter Kit changed meanwhile; choose the file again to see what an update does now.");
   // Only which constraint failed chooses the words; the database's own text never reaches a person.
   const sameName = error?.code === "23505" && /catalog_metrics_workspace_name_key/.test(error.message ?? "");

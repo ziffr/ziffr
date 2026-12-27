@@ -493,28 +493,18 @@ Errors are `{ "error": { "code": "...", "message": "..." } }`.
 | An AI assistant | [`@ziffr/mcp`](../../packages/mcp/README.md), a local MCP server for Claude Desktop, Claude Code and others; it reads Metrics and submits values with an Access Key and sees no more than the key |
 | A CRM or warehouse that should keep running | A [Feed](feeds.md), not a person's key: it belongs to the Workspace, keeps working when its creator leaves, shows values under its own name, can only record, and takes up to 500 at a time |
 
-## Partner Kits
-
-For [Partner Kits](../user-guide/33-partner-kits.md). The key acts as its creator, who must be an Owner or Admin.
-
-- `GET /api/v1/partner-library` (scope `partner-kits:read`): your Starter Kits with their versions, and your clients with what each was offered.
-- `POST /api/v1/partner-library/offers` with `{ "version_id": "…", "client_id": "…" }` (scope `partner-kits:send`, only a program's own key): offers that version to that client, who is told that it waits.
-- `GET /api/v1/kit-offers/waiting` (scope `partner-kits:read`): the offers that wait in the key's Workspace.
-
-No call accepts or declines an offer. Accepting installs content, so an Owner or Admin does it in Ziffr after looking at the Preview. An assistant may read and can [propose an offer](mcp.md), which gives the page where you send it.
-
 ## Offering a Starter Kit from a repository
 
-A repository that holds a Starter Kit can send each new version to the Workspace that uses it. It needs an Access Key with **Offer Starter Kits to this Workspace** (`kits:offer`). Only an Owner or Admin makes such a key, only in a Workspace with Kit Tools, it holds no other scope, assistants never get it, and it stops working when its creator is no longer an Owner or Admin.
+A repository that holds a Starter Kit can send each new version to the Workspace that uses it. It needs an Access Key with **Offer Starter Kits to this Workspace** (`kits:offer`). Only an Owner or Admin makes such a key, it holds no other scope, assistants never get it, and it stops working when its creator is no longer an Owner or Admin.
 
 ```bash
 curl -X POST "$ZIFFR_URL/api/v1/kit-offers" -H "Authorization: Bearer $ZIFFR_KEY" \
   -H "Content-Type: application/json" --data-binary "{\"pack\": $(cat pack.json)}"
 ```
 
-The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits, and the Owners and Admins get a short notice under the key's name. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace, and at most 100 are taken in 24 hours. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace or from a partner. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
+The body is `{"pack": …}`: the kit's `pack.json`, as an object or as its text, at most 1 MiB, and nothing else (a guide is part of `pack.json`). The answer is a **Kit Offer** that waits, and the Owners and Admins get a short notice under the key's name. Nothing is installed or updated until an Owner or Admin accepts it in Ziffr. A newer offer of the same kit replaces the waiting one; at most 20 offers from keys wait in a Workspace, and at most 100 are taken in 24 hours. An offer can only update a kit that was installed from a file or from an earlier offer of a key, never one from the Marketplace. `GET /api/v1/kit-offers` lists what became of the offers this key sent (`open`, `accepted`, `declined`, `withdrawn`). Revoking the key drops its waiting offers.
 
-A kit's flows go along as `flows`, an object keyed by file name: `{"pack": …, "flows": {"weekly.json": …}}`, each flow as an object or as its text. `GET /api/v1/kit-offers/flows?pack=…&version=…` (the kit's id and version) says what became of this key's offer of that version and, once accepted, gives each flow's file name and hash, and the workflow id and hash reported as installed. `POST /api/v1/kit-offers/flows` with `{"pack", "version", "installed": [{"file", "result", "workflowId", "hash"}]}` reports what was installed. Of what is in your n8n, Ziffr keeps only that report: the workflow id, a hash and the result. [`ziffr-pack install-flows`](packs.md#flows) does all of this.
+A kit's flows go along as `flows`, an object keyed by file name: `{"pack": …, "flows": {"weekly.json": …}}`, each flow as an object or as its text. `GET /api/v1/kit-offers/flows?pack=…&version=…` (the kit's id and version) says what became of this key's offer of that version and, once accepted, gives each flow's file name and hash, and the workflow id and hash reported as installed. `POST /api/v1/kit-offers/flows` with `{"pack", "version", "installed": [{"file", "result", "workflowId", "hash"}]}` reports what was installed. Of what is in your n8n, Ziffr keeps only that report: the workflow id, a hash and the result. [`ziffr-pack install-flows`](packs.md#flows) does all of this. Offering needs no paid feature; reading and reporting flows needs Kit Tools.
 
 ## Endpoints
 
@@ -560,8 +550,6 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
 | `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 | `workspace:write` | Change Workspace settings | keys and assistants | no |
-| `partner-kits:read` | Read the Partner Library and Kit Offers | keys and assistants | no |
-| `partner-kits:send` | Offer Starter Kits to clients | programs' Access Keys only | no |
 | `kits:offer` | Offer Starter Kits to this Workspace | programs' Access Keys only | no |
 <!-- /generated:scopes -->
 

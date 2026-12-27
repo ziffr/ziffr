@@ -35,7 +35,7 @@ export async function metricsToMakeUp(actor: Actor): Promise<{ id: number; name:
 export async function fillMadeUpValues(actor: Actor, metricIds: unknown, now = new Date()): Promise<number> {
   await assertHoldOwner(actor);
   await assertFeature(actor, "promotion");
-  if (!(await holdOf(actor.workspaceId)).set) throw new Error("Made-up values are for a Workspace that holds what goes out.");
+  if (!(await holdOf(actor.workspaceId)).on) throw new Error("Made-up values are for a Workspace that holds what goes out.");
   if (!Array.isArray(metricIds) || !metricIds.length || metricIds.length > MADE_UP_METRICS_MAX || metricIds.some((m) => !Number.isSafeInteger(m))) throw new Error(`Choose 1 to ${MADE_UP_METRICS_MAX} Metrics.`);
   const chosen = [...(await seenMetrics(actor)).values()].filter((m) => (metricIds as number[]).includes(m.id) && canMakeUp(m));
   if (chosen.length !== new Set(metricIds).size) throw new Error("Values cannot be made up for one of these Metrics.");

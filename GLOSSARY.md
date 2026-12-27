@@ -450,7 +450,7 @@ _Avoid_: Thumbnail, mock-up
 
 **Sample Data**:
 Made-up metrics and values that a template's Preview draws, because a template has no metrics of its own; in a Starter Kit's Preview, its Dashboard Templates are drawn under the Starter Kit's own Metric names. The same for everyone and never a workspace's data.
-_Avoid_: Dummy data, fake data
+_Avoid_: Dummy data, fake data, demo data
 
 **Dashboard**:
 A canvas of widgets that a user arranges and can share, to watch numbers as they come in. It has a name and may have an introduction, and reads two ways: *Grid*, as arranged, and *Read*, the introduction and then its widgets one below the other in reading order, for a phone or to explain what happened. Dashboards opens on a person's Main dashboard, which they choose.
@@ -707,17 +707,9 @@ _Avoid_: Tenant, account, company
 What owns Workspaces: every Workspace belongs to exactly one Organisation, fixed for its life (a Workspace is never moved to another). One person with one Workspace is the normal case; nothing marks it as "personal". On a hosted Installation an Organisation is made on the spot with the first Workspace of someone who has none, and goes with its last one. It is a roster and a rule-setter, never a reader: it holds no Metric, value, note, comment, dashboard or Thread, and no content is shared across its Workspaces except an Offered Metric, which one Workspace offers another by an Offer and which stays in its source. It has its Organisation Admins. A self-hosted Installation has one implicit Organisation for everything, and its operator (an Installation Admin) is that Organisation's Admin. An Organisation Admin renames it (a new one is called "<person>'s Organisation", and while nobody has renamed it, it becomes "Your Organisation" when that person is no longer its Admin or is erased); the implicit one is renamed on a self-hosted Installation only. Which Admin renamed it last is shown to its Organisation Admins only. Not a Microsoft Teams organisation (a tenant of that system), and not a company or a customer: the word names the grouping of Workspaces in Ziffr, nothing about who the people are.
 _Avoid_: Company, tenant, account, team, customer, group
 
-**Partner Kit**:
-A Starter Kit kept in a partner's or a customer's own repository with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. A flow of a kit is an n8n workflow without credentials; a Kit Offer can carry the flows, whoever accepts it sees each one's name, node types and web hosts, and only accepted flows are installed, switched off, into the client's own n8n (not a Ziffr Workflow). It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
-_Avoid_: Partner pack, bundle
-
 **Partner Code**:
-The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read on that Organisation only by Ziffr Cloud. A partner's own code is sent to its Organisation with its Partner Leads, so its Organisation Admins can share the link. It gives the partner no role and no access to the Organisation: the partner is told only the day of sign-up and whether it pays (a Partner Lead), never its name.
-_Avoid_: Referral code, affiliate code, promo code, coupon
-
-**Partner Lead**:
-What a partner is told about one Organisation that signed up through its Partner Code: the date and whether it pays, never its name or anything it holds. Ziffr Cloud sends the list, with the partner's own Partner Code; an Organisation Admin of the partner's Organisation reads both in the Developer area.
-_Avoid_: Referral, prospect, customer list
+The code in a sign-up link that credits a partner for a new Organisation (`?partner=CODE`, 4 to 40 letters, digits and hyphens). Hosted Ziffr only. It is shown to the person at sign-up, noted once on a new Organisation (under a week old, with one Workspace) as its Workspace is made, never changed, and read on that Organisation only by Ziffr Cloud. It gives the partner no role and no access to the Organisation.
+_Avoid_: Referral code, affiliate link
 
 **Organisation Admin**:
 A person who administers an Organisation, above its Workspaces and not in them: being one makes nobody an Owner, Admin or Member of a Workspace and shows no Metric, value, note, comment, dashboard or Thread in any of them. There can be several; on a hosted Installation the first is whoever made the Organisation (the first Owner of its first Workspace), and the last one cannot leave. A Workspace Owner is not thereby an Organisation Admin. An Organisation Admin may appoint another (the person must already hold a role other than Guest in one of its Workspaces) and step down (not the last one). It is not the Billing Owner, which is still recorded per Workspace until billing moves to the Organisation, where the Organisation Admin is Billing Owner by default and may name another person by that person's consent.
@@ -1029,33 +1021,13 @@ _Avoid_: Billing service, SaaS, hosted edition
 A file of things to add to a Workspace, with no code (the file format, its extension `pack.json` and the package `@ziffr/pack` keep the name Pack; not a **Starter**, a ready-made request of the MCP Server): Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates, Themes and App Looks (which are added to the saved looks and never applied by installing), with its name, version, author, license and optionally a logo. Installing one copies each thing into the Workspace, marked with the Starter Kit and version; it makes no Metric until a person sets it up. New versions are offered, never applied by themselves, and uninstalling removes what nobody changed. Setting up from it keeps a record of what was made and who fills its Positions, which decides nothing and goes when the Starter Kit is uninstalled. Ziffr's own Starter Kits (the fourteen of the `packs` folder) come with each release and are installed from the Starter Kits page by an Owner or Admin with no download and no Marketplace; they are recorded as installed from Ziffr's own Starter Kits. While the Marketplace connection is on, they are not offered there: Starter Kits come from the Marketplace or a file, and those installed from Ziffr's own Starter Kits take their new versions from the Marketplace. It may say whom it is for (its Starter Kit Audience), which ranks it in the Setup Guide. It may declare what its set-up shows and asks, in short plain text only: a line, what happens and what is needed, a question for each Position and Repeat, and numbers to be written as targets. It brings no screen, markup or code for it. Its author writes these when exporting it, as its set-up questions, and may try the set-up with made-up people, which writes nothing. **Use this Starter Kit** installs it where needed and sets it up one question at a time (the guided set-up), with nothing sent; **Add to my Workspace** installs a Starter Kit with no Dashboard, Deck or Workflow Template; **Choose parts yourself** picks each part by hand.
 _Avoid_: Pack (in anything people read), template (for the whole), plugin, add-on, integration, app, bundle
 
-**Partner Kit**:
-A Starter Kit that a consultant or agency maintains for its customers. Its tools sit behind two Feature Access keys: **Kit Tools** (flows and versions kept on GitHub) and the **Partner Edition** (partner library, version overview, demo data), which is given to single accounts and never part of a Plan. A partner feature needs both. Not a Showcase Partner, who runs Showcases.
-_Avoid_: Reseller pack, partner package
-
-**Kit Connection**:
-The link by which a client Workspace lets a partner's Workspace offer it Starter Kits: the client's Owner or Admin adds the partner by its **Kit Code**. It is no membership, and either side may end it; what was installed stays. While it stands, the partner sees **who has which version**: the client's Workspace name, the version of each Partner Kit it accepted, and which of the kit's items differ from what was installed, never its numbers or content. A Practice or Showcase Workspace has none.
-_Avoid_: Partner link, subscription, partnership
-
-**Kit Code**:
-The code a partner Workspace gives its clients, so that they can add it as a Kit Connection. It only lets the named partner offer; a new one stops the old from working. Not a Partner Code, which credits a partner for a sign-up.
-_Avoid_: Invite code, library code
+**Kit Folder**:
+A Starter Kit kept in a repository of its own with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. A flow of a kit is an n8n workflow without credentials (not a Ziffr Workflow). It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
+_Avoid_: Bundle
 
 **Kit Offer**:
-One Starter Kit file offered to a Workspace: by a partner to a client over a Kit Connection, or by the Workspace's own repository with an Access Key that only offers kits. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it came from that same Kit Connection (a key's offer updates only a kit installed from a file or a key's offer; never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it; the partner may withdraw it. It may carry the kit's flows, which are accepted together with it; Ziffr keeps them and the hashes of what was installed, never a key to the client's n8n. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives. A program may list offers, and a partner's program or a repository's key may make one; none accepts one.
+One Starter Kit file offered to a Workspace by a repository, with an Access Key that only offers kits (`kits:offer`). Sending one needs no paid feature. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it was installed from a file or a key's offer (never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it. It may carry the kit's flows, which are accepted together with it: whoever accepts sees each one's name, node types and web hosts, and only accepted flows are installed, switched off, into the Workspace's own n8n. Installing them from a release job needs the Feature Access key **Kit Tools**. Ziffr keeps the hashes of what was installed, never a key to that n8n. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives and find offers under **Kit offers**. A program may list its key's offers; none accepts one.
 _Avoid_: Push, deployment, proposal
-
-**Partner Library**:
-The Starter Kit files a partner Workspace keeps to offer to its clients, each with its versions. A version may keep the kit's flows, which a client downloads and imports by hand. Adding a version writes nothing into the Workspace; offering one makes a Kit Offer. Its Owners and Admins hold it, with the partner features. Not the Library of View Designs, and not the Marketplace.
-_Avoid_: catalogue, repository, kit store
-
-**Remote Client**:
-A partner's client whose Workspace is on another Installation: the partner Workspace keeps its name, its address and an Access Key of the scope `kits:offer` that the client gave. With it the partner sends Kit Offers and learns what became of them, nothing else. The client ends it by revoking the key. It is no Kit Connection, and it lets nobody into the client's Workspace.
-_Avoid_: External client, remote connection, linked server
-
-**Developer area**:
-The place under `/developer` where a Workspace's Owners and Admins handle Kit Offers and partners and download accepted flows, and a partner keeps its Partner Library, lists its clients and Remote Clients and reads its Partner Code and Partner Leads.
-_Avoid_: Developer portal, console, partner portal
 
 **Set-up File**:
 One file that says everything about setting up a Workspace (format `ziffr.setup/1`, JSON, at most 1 MiB, an unknown field refused): Workspace settings, one Starter Kit, unchanged, and what a Starter Kit cannot hold, since it names people: who is invited or added as a Contact, who holds each Position and submits what, Groups, Shares, past values and targets. An Owner or Admin, or their assistant, can check it; checking changes nothing. It cannot be run yet. Not a Starter Kit, which names no person, and not a Workspace Export.
@@ -1510,12 +1482,8 @@ A Workspace setting, on screen **Hold what goes out**, that an Owner turns on wh
 _Avoid_: Sandbox mode, test mode, mute
 **Tester**:
 A Member an Owner picks to keep receiving messages while the Workspace holds what goes out.
-**Demo Data**:
-The made-up numbers, targets and comments a Partner Kit ships in `demo.json`, filled into a Workspace with no real value (or a Nordwind or Showcase Workspace) to show how it works. Every one is marked as made up, the Workspace says so on every page, and an Owner removes them at any time; what a person changed or replied to stays. While it is there nothing made up leaves the Workspace: it holds what goes out, serves no Offered Metric, leaves made-up values out of files, and its View Links say that numbers are made up. Part of the Partner Edition. Not Sample Data (a file offered for trying the import) and not the public demo.
-_Avoid_: Test data, dummy data
-
 **Made-up Value**:
-A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried, or that comes from Demo Data. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
+A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
 _Avoid_: Fake data, dummy value
 
 **Outbox**:
