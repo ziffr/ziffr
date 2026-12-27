@@ -8,12 +8,12 @@ A partner can sell a [Starter Kit](23-starter-kits.md) they built: ready-made Me
 
 - Owners and Admins add Starter Kits, from the [Marketplace](23-starter-kits.md#from-the-marketplace), from a [file](23-starter-kits.md#installing-from-a-file) or from a [Kit offer](33-kit-offers.md) a partner sends to your Workspace.
 - A kit with a price has a free trial, 30 days unless the partner set another length. Your Organisation gets the trial of one kit once.
-- Some solutions create [several Workspaces](23-starter-kits.md#a-starter-kit-with-its-own-workspaces). Check that your plan has room for them.
+- Some solutions create [several Workspaces](23-starter-kits.md#a-starter-kit-with-its-own-workspaces).
 - Kits and flows from a partner are the partner's work. Read the preview and the warnings before you accept. See [flows that come with a kit](33-kit-offers.md#flows-that-come-with-a-kit).
 
 ## During the trial
 
-Set it up and use it as usual. Under **Starter Kits** you see the days left, the price in the seller's words and the seller's links.
+Set it up and use it as usual. Under **Starter Kits** you see the days left, the price in the partner's words and the partner's links.
 
 ## Unlock it
 
@@ -25,4 +25,4 @@ Set it up and use it as usual. Under **Starter Kits** you see the days left, the
 
 When the trial or the last day of your code is over, the kit is locked. Your numbers are kept and can be exported, and what you made yourself stays. [A Starter Kit with a price](23-starter-kits.md#a-starter-kit-with-a-price) says exactly what is closed. To leave, export what you need and remove the kit. Removing a solution that created its own Workspaces [deletes those Workspaces](23-starter-kits.md#a-starter-kit-with-its-own-workspaces).
 
-A code entered later opens the kit again, with nothing lost.
+An unlock code you enter later opens the kit again.
