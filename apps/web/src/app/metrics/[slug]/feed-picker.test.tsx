@@ -35,7 +35,7 @@ describe("values from a Feed", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { button("Create and add").click(); await new Promise((r) => setTimeout(r, 5)); });
-    expect(actions.createFeed).toHaveBeenCalledWith("HubSpot", undefined);
+    expect(actions.createFeed).toHaveBeenCalledWith("HubSpot");
     expect(actions.addFeedToMetric).toHaveBeenCalledWith(7, "feed-1");
   });
 
@@ -105,7 +105,7 @@ describe("the figure of a Feed", () => {
     await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure={null} canNarrow />);
     const input = document.querySelector<HTMLInputElement>("input")!;
     await typeInto(input, "Closed; drop");
-    expect(host.textContent).toContain("Small letters, digits and : = . _ - only");
+    expect(host.textContent).toContain("Letters, digits and : = . _ - only");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(button("Save").disabled).toBe(true);
     expect(actions.setFeedFigure).not.toHaveBeenCalled();

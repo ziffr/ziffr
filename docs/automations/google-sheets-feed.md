@@ -65,7 +65,7 @@ On the first run, watch for:
 
 ## What happens to a value
 
-- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, because it may still change. For a Metric whose values add up or are all kept, a row left in the sheet would count again each day: keep only new rows, or use a Metric that takes the latest value.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, because it may still change. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once, and refuses a changed figure for a Metric whose values add up or are all kept: use a Metric that takes the latest value.
 - A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
 - A **past period with no value** is an Import: it is recorded without the Unusual Value check and marked as imported.
 - Running twice records nothing twice.

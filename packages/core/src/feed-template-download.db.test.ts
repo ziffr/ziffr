@@ -6,7 +6,7 @@ import { actorForSecret } from "./access-keys";
 import { Forbidden, type FeedActor } from "./actor";
 import { db } from "./db";
 import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
-import { createFeed, listFeeds } from "./feeds";
+import { createFeed, listFeeds, submitFeedObservations } from "./feeds";
 import { setFeedSchedule } from "./feed-schedule";
 import stripeShipped from "../../../docs/automations/stripe-feed.json";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -457,8 +457,21 @@ describe("what the download fills in from the screen", () => {
     const values = settingsOf(r.workflow).map((x) => x.value);
     expect(values).toContain(id);
     expect(values).toContain("Numbers 2026");
-    // Without a template that needs a period of its own, the new Feed keeps each period's notes.
-    expect((await db().from("feeds").select("update_mode").eq("person_id", r.feed.id).single()).data!.update_mode).toBe("events");
+    // A Feed made with a template updates as State, like one made with New Feed.
+    expect((await db().from("feeds").select("update_mode").eq("person_id", r.feed.id).single()).data!.update_mode).toBe("state");
+  });
+
+  it("makes a State Feed that keeps a late note, counts a rerun once and refuses a changed figure of a Metric that adds up", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Signups", submission_rule: "add" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "Signup sheet" }, makeKey: true });
+    const feed = (await actorForSecret(r.key!.secret)) as FeedActor;
+    const send = async (value: number) => (await submitFeedObservations(feed, [{ metric: r.metrics[0].slug, value, note: "Approximate: filed 3 days late" }]))[0];
+    expect(await send(5)).toMatchObject({ status: "recorded", note: { saved: true } });
+    expect(await send(5)).toMatchObject({ status: "unchanged", note: { saved: false } });
+    expect(await send(6)).toMatchObject({ status: "refused", code: "not_replaceable" });
+    const { data } = await db().from("observations").select("id, value, value_sealed").eq("metric_id", a.id);
+    expect((await opened("observations", w.id, data)).map((x) => Number(x.value))).toEqual([5]);
   });
 
   it("does not offer a monthly template for a Metric of another period", async () => {

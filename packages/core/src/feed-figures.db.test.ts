@@ -41,10 +41,10 @@ describe("setting a Feed figure", () => {
     expect(await figureOf(feed)).toEqual([null]);
   });
 
-  it("refuses a text that is empty of meaning, too long or outside a-z 0-9 : = . _ - , and never touches the stored figure", async () => {
+  it("refuses a text that is empty of meaning, too long or outside a-z A-Z 0-9 : = . _ - , and never touches the stored figure", async () => {
     const { w, sara, m, feedId } = await withFeed();
     await setFeedFigure(w.actor(sara), m.id, feedId, "closed");
-    for (const bad of ["Closed", "a b", "closed;drop", "it's", 'a"b', "a,b", "ö", "closed\nx", "a".repeat(81), "%", "a/b"]) {
+    for (const bad of ["Closed Won", "a b", "closed;drop", "it's", 'a"b', "a,b", "ö", "closed\nx", "a".repeat(81), "%", "a/b"]) {
       await expect(setFeedFigure(w.actor(sara), m.id, feedId, bad), bad).rejects.toThrow(/figure is 1 to 80/);
     }
     await expect(setFeedFigure(w.actor(sara), m.id, feedId, 5 as never)).rejects.toThrow();
@@ -53,6 +53,15 @@ describe("setting a Feed figure", () => {
     // The table itself refuses what the core would let through.
     const { error } = await db().from("feed_metric_figures").insert({ workspace_id: w.id, feed_id: feedId, metric_id: m.id + 1, figure: "Bad Text" });
     expect(error).not.toBeNull();
+  });
+
+  it("accepts capitals, as the CRM templates name figures (closedWon), keeps them as written and the table accepts them too", async () => {
+    const { w, sara, m, feedId } = await withFeed();
+    expect(await setFeedFigure(w.actor(sara), m.id, feedId, "closedWon")).toBe("closedWon");
+    expect(await rows(feedId)).toEqual([{ metric_id: m.id, figure: "closedWon" }]);
+    expect(await setFeedFigure(w.actor(sara), m.id, feedId, "closedWon:owner=Ab-1")).toBe("closedWon:owner=Ab-1");
+    const { error } = await db().from("feed_metric_figures").upsert({ workspace_id: w.id, feed_id: feedId, metric_id: m.id, figure: "yearWon" }, { onConflict: "feed_id,metric_id" });
+    expect(error).toBeNull();
   });
 
   it("is for whoever may change the Metric's Submitters, never another person, a key, another Workspace or the demo", async () => {

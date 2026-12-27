@@ -111,7 +111,7 @@ If nobody is left to add, Owners and Admins see **Invite someone…**, which ope
 
 Owners and Admins make Feeds (see [Feeds](06-connecting.md#feeds-numbers-from-other-systems)). In **Values from a Feed**, pick one and choose **Add**. The **API and Feeds** way is switched on for you. With none left, an Owner or Admin can choose **Create a Feed…**: it is added at once, and you make its key under **Connections**, **Coming in**, **Feeds**. A Feed is never sent requests. **Remove** ends its right to send; the values stay.
 
-Under a Feed, the owner and Editors can save a **Figure**: a short text (1 to 80 small letters, digits and `: = . _ -`) that the Feed reads with its list of Metrics, so one Feed can tell its figures apart. A figure with a part such as `owner=…` needs an Owner or Admin. Empty it and save to clear it.
+Under a Feed, the owner and Editors can save a **Figure**: a short text (1 to 80 letters, digits and `: = . _ -`) that the Feed reads with its list of Metrics, so one Feed can tell its figures apart. A figure with a part such as `owner=…` needs an Owner or Admin. Empty it and save to clear it.
 
 For n8n or Zapier, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](23-starter-kits.md#set-up-with-positions). They make the Feed and its key.
 

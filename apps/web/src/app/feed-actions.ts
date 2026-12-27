@@ -4,14 +4,13 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as feeds from "@ziffr/core/feeds";
-import { templateFeedMode } from "@ziffr/core/feed-template-slots";
 import * as feedSchedule from "@ziffr/core/feed-schedule";
 import * as feedSetup from "@ziffr/core/feed-setup";
 
-/** Creates a Feed (Owners and Admins). One made for an Automation Template gets the mode that template needs (#3572). */
-export async function createFeed(name: string, template?: string) {
+/** Creates a Feed (Owners and Admins), one that updates as State. */
+export async function createFeed(name: string) {
   return attempt(async () => {
-    const r = await feeds.createFeed(await currentActor(), String(name ?? ""), template ? templateFeedMode(String(template)) : "state");
+    const r = await feeds.createFeed(await currentActor(), String(name ?? ""), "state");
     revalidatePath("/connectors/coming-in/feeds");
     // The id lets the screen go straight on to making this Feed's key.
     return r.id;
