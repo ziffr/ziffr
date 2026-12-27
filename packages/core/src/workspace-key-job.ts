@@ -13,7 +13,7 @@ import { ALL_SEALED_COLUMNS, numberPlace, ROW_KEY, SEALED_NUMBERS, sealDetails, 
 import { resealThing, SEALED_THINGS, type SealedThing } from "./sealed-things";
 import { openSecretRotating, secretsKey, slackBotContext } from "./secrets";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { activateWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, isSealed, KEY_SETTLE_SECONDS, keyVersions, rewrapInstallationKeys, sealedVersion, takeRewrapFailures, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
+import { activateWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, isSealed, KEY_SETTLE_SECONDS, METRIC_BATCH_KEPT_MS, keyVersions, rewrapInstallationKeys, sealedVersion, takeRewrapFailures, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 
 /** Rows sealed per batch (spec 0028). */
 export const SEAL_BATCH = 500;
@@ -185,6 +185,15 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }
+  // Assistant Proposals are too long to compare in the request's address: the database compares both as it writes.
+  if (table === "assistant_proposals") {
+    const result = typeof row.result === "string" ? row.result : null;
+    const { data, error } = await db().rpc("seal_assistant_proposal", {
+      p_workspace: workspaceId, p_id: key, p_args_was: String(row.args), p_args: set.args ?? String(row.args), p_result_was: result, p_result: set.result ?? result,
+    });
+    if (error) return "error";
+    return data === true ? (plainRow ? "sealed" : "moved") : "changed";
+  }
   if (table === "pack_drafts") {
     const document = String(row.document);
     const read = (column: string) => (typeof row[column] === "string" ? (row[column] as string) : null);
@@ -301,12 +310,40 @@ async function verifyColumn(cipher: WorkspaceCipher, workspaceId: string, table:
 }
 
 /** The columns besides its id that a history or series number's place needs (see numberPlace). */
-const EXTRA_PLACE_COLUMNS: Partial<Record<OpenedTable, string[]>> = { observation_history: ["observation_id"], breakdown_history: ["row_id"], series_values: ["metric_id", "kind", "period_start"], raw_records: ["observation_id"] };
+const EXTRA_PLACE_COLUMNS: Partial<Record<OpenedTable, string[]>> = { observation_history: ["observation_id"], breakdown_history: ["row_id"], series_values: ["metric_id", "kind", "period_start"], hierarchy_sums: ["item_id", "number_id", "period_start"], raw_records: ["observation_id"] };
 
 type Count = { table_name: string; column_name: string; total: number; plain: number; old_version: number };
 
 /** The longest one Workspace holds the job in a turn, so a big one cannot keep the others waiting. */
 const WORKSPACE_SECONDS = 20;
+
+/** Deletes the offers without a note ("Did you mean 42?") whose number is not sealed under the current key version.
+ * Such a sealed number is the one thing in reply_offers that needs the key, and an offer is short-lived, so it is
+ * dropped and not re-sealed; the person writes the number again. Offers with a note hold only a hash. False when the
+ * database refused. */
+async function dropStaleOffers(workspaceId: string, current: number): Promise<boolean> {
+  const { data, error } = await db().from("reply_offers").select("delivery_id, value_mark").eq("workspace_id", workspaceId).is("note_id", null);
+  if (error) return false;
+  for (const r of data ?? []) {
+    if (sealedVersion(r.value_mark as string) === current) continue;
+    const gone = await db().from("reply_offers").delete().eq("workspace_id", workspaceId).eq("delivery_id", r.delivery_id).eq("value_mark", r.value_mark);
+    if (gone.error) return false;
+  }
+  return true;
+}
+
+/** Deletes the Undo records of bulk Metric changes (spec 0138) that are not sealed under the current key version: they
+ * are short-lived, so they are dropped and not re-sealed. False when the database refused. */
+async function dropStaleBatches(workspaceId: string, current: number): Promise<boolean> {
+  const { data, error } = await db().from("metric_change_batches").select("person_id, batch, record").eq("workspace_id", workspaceId);
+  if (error) return false;
+  for (const r of data ?? []) {
+    if (sealedVersion(r.record as string) === current) continue;
+    const gone = await db().from("metric_change_batches").delete().eq("workspace_id", workspaceId).eq("person_id", r.person_id).eq("batch", r.batch);
+    if (gone.error) return false;
+  }
+  return true;
+}
 
 /** One Workspace: its key made if it has none, then its tables sealed until none is left or the time is up. */
 async function passWorkspace(id: string, globalDeadline: number, batch: number, out: KeyJobResult): Promise<void> {
@@ -326,6 +363,10 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
     // Per "table.column": rows the pass held back (on the table's first column) and ones that would not open.
     const held: Record<string, number> = {};
     const unopenableSeen: Record<string, number> = {};
+    const offersGone = await dropStaleOffers(id, cipher.version);
+    if (!offersGone) out.errors += 1;
+    const batchesGone = await dropStaleBatches(id, cipher.version);
+    if (!batchesGone) out.errors += 1;
     for (const table of TABLES) {
       const limit = Math.min(batch, ROWS_AT_ONCE[table] ?? batch);
       const skip: string[] = [];
@@ -392,7 +433,7 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
       if (!scanDue(was, cipher.version, versions, now)) continue;
       if (!(await scanThing(cipher, id, thing, deadline, was, now, out))) unfinished = true;
     }
-    full = !unfinished;
+    full = !unfinished && offersGone && batchesGone;
     if (full) out.keysDestroyed += await destroySettledKeys(id, cipher.version, versions, now);
   } catch {
     // Nothing logged: the message could only name a Workspace's key trouble; the page shows which Workspaces wait.
@@ -549,6 +590,9 @@ async function dueWorkspaces(limit: number): Promise<string[]> {
 /** Runs the job for up to `seconds`: the scheduler calls it every few minutes and what is left waits for the next call. */
 export async function reencryptionJob(options: { seconds?: number; batch?: number; only?: string[] } = {}): Promise<KeyJobResult> {
   const out = empty();
+  // Undo records of bulk Metric changes go after a day, with or without a key.
+  const old = await db().from("metric_change_batches").delete().lt("created_at", new Date(Date.now() - METRIC_BATCH_KEPT_MS).toISOString());
+  if (old.error) out.errors += 1;
   // Without ZIFFR_SECRETS_KEY nothing can be wrapped or sealed: the Installation works as before and the job waits.
   if (!secretsKey()) return { ...out, waiting: true };
   const deadline = Date.now() + (options.seconds ?? 45) * 1000;

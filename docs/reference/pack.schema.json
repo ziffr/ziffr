@@ -256,6 +256,7 @@
               "pipedrive-forecast",
               "attio-forecast",
               "zoho-forecast",
+              "google-forms",
               "any"
             ],
             "description": "the id of one of the templates Ziffr ships, such as “google-sheets”"

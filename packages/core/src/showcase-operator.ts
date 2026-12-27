@@ -6,11 +6,10 @@
 // field can stand for one. Every function checks it. A key is made as the PERSON it is for, through the same gate as that person's
 // own call (so a person with no role in the Partner gets none, and a key makes no key); the secret is returned once to the route
 // and kept nowhere. Every change leaves a line in the Installation's audit as the service "Showcase operator", never a secret; listings change nothing and leave none.
-import { randomUUID } from "node:crypto";
 import { Refused } from "./actor";
 import { db } from "./db";
 import { recordServiceEvent } from "./installation-admins";
-import { isAddress } from "./mail";
+import { personByAddress } from "./person-by-address";
 import { allPartners, insertPartner, partnersAreHosted, setKpiRecording, setPartnerSuspended, type ShowcasePartner } from "./showcase-service";
 import { endKey, keysOf, makeShowcaseKey, type ShowcaseKeyInfo } from "./showcase-keys";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
@@ -39,20 +38,6 @@ async function partnerBySlug(slug: unknown): Promise<{ id: string; slug: string 
   const { data } = await db().from("showcase_partners").select("id, slug").eq("slug", slug).maybeSingle();
   if (!data) throw new Refused("No such Partner.");
   return data as { id: string; slug: string };
-}
-
-/** The person with this address, made if there is none: an ordinary profile with the address and no sign-in (a Showcase-only Installation
- * has none; where there is one, a person who later proves the address takes the profile over, as for any profile without a sign-in). */
-async function personByAddress(address: unknown, make: boolean): Promise<string> {
-  const email = typeof address === "string" ? address.trim().toLowerCase() : "";
-  if (!isAddress(email)) throw new Refused("That is not an email address.");
-  const { data } = await db().from("profiles").select("id").eq("email", email).is("made_up_in", null).is("contact_workspace", null).limit(1);
-  if (data?.[0]) return data[0].id as string;
-  if (!make) throw new Refused("No person has that address here.");
-  const id = randomUUID();
-  const { error } = await db().from("profiles").insert({ id, name: email.split("@")[0].slice(0, 60), role: "", color: "#6B7280", email });
-  if (error) throw new Error("The person could not be made.");
-  return id;
 }
 
 /** Makes a Partner and, if an address is given, its first Showcase Admin (the person made when new). */

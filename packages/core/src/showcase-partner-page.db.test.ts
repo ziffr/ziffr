@@ -4,8 +4,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { makeShowcaseKey } from "./showcase-keys";
+import { listShowcaseKeys, makeShowcaseKey } from "./showcase-keys";
 import { partnerPage, partnerSeatsOf, partnerShowcaseDetail } from "./showcase-partner-page";
+import { partnerSessionActor } from "./showcase-partner-signin";
 import { ShowcaseNotFound, addPartnerPerson, createPartner, createShowcase, type ShowcaseServiceActor } from "./showcase-service";
 
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
@@ -77,5 +78,20 @@ describe("the Partner's screen reads only the Partner's own", () => {
     expect((await partnerSeatsOf({ personId: ben })).map((s) => [s.partner.name, s.isAdmin])).toEqual([["Firm A", false]]);
     expect((await partnerSeatsOf({ personId: ann })).map((s) => s.isAdmin)).toEqual([true]);
     expect(await partnerSeatsOf({ personId: dee })).toEqual([]);
+  });
+
+  it("shows the screen to a sign-in link's session with no keys and no people, and names an Admin an Admin", async () => {
+    const session = (personId: string) => partnerSessionActor({ personId, partnerId: A.id, expiresAt: new Date(Date.now() + 3_600_000).toISOString() });
+    const a = await partnerPage(session(ann));
+    expect(a.isAdmin).toBe(true);
+    expect(a.keys).toEqual([]);
+    expect(a.people).toBeNull();
+    expect(a.showcases.map((s) => s.name)).toEqual(["fund"]);
+    const b = await partnerPage(session(ben));
+    expect(b.isAdmin).toBe(false);
+    expect([b.keys, b.people]).toEqual([[], null]);
+    expect((await partnerShowcaseDetail(session(ben), "fund")).words).toEqual([]);
+    await expect(listShowcaseKeys(session(ann))).rejects.toThrow("A key lists no keys.");
+    await expect(partnerPage(session(dee))).rejects.toThrow();
   });
 });

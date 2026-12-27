@@ -92,3 +92,17 @@ describe("the check-in shows the Scale (spec 0122)", () => {
   });
 });
 
+describe("standing in for several people", () => {
+  it("has one button each, and sends the value for the person of the button pressed", async () => {
+    await mount({ ...base, forWhom: { token: 11, name: "Sara" }, also: [{ ...base, forWhom: { token: 12, name: "Uma" } }] });
+    const buttons = [...document.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Record for Sara", "Record for Uma"]);
+    await act(async () => { buttons[1].click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect(document.body.textContent).toContain("standing in for Uma");
+    const input = document.querySelector('input[name="value"]') as HTMLInputElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "9"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { input.form!.requestSubmit(); await new Promise((r) => setTimeout(r, 5)); });
+    expect(actions.recordValue).toHaveBeenCalledWith(7, expect.objectContaining({ value: "9", forToken: 12 }));
+  });
+});

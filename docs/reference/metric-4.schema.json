@@ -178,9 +178,12 @@
         "reject",
         "overwrite",
         "add",
-        "keep_both"
+        "keep_both",
+        "average",
+        "min",
+        "max"
       ],
-      "description": "What a second value for the same period does; left out, overwrite."
+      "description": "How a period's value is made from several values: reject keeps the first, overwrite and keep_both the last, add sums, average, min and max take all of them; left out, overwrite."
     },
     "targetMin": {
       "type": "number",

@@ -94,7 +94,7 @@ export const teamsConnectedWords = (workspaceName: string) =>
 async function connect(request: TeamsRequest, { conversationId, tenantId, userId, code }: { conversationId: string; tenantId: string; userId: string | null; code: string }): Promise<void> {
   const result = await redeemTeamsCode(code, tenantId);
   // Asked before anything is sent about a Workspace: a Practice Workspace and the demo send nothing.
-  if (result.workspaceId && (await heldBack(result.workspaceId, "teams"))) return;
+  if (result.workspaceId && (await heldBack(result.workspaceId, "teams", { recipientId: result.outcome === "connected" ? result.personId : undefined }))) return;
   if (result.outcome !== "connected") return say(request, conversationId, TEAMS_CODE_REFUSED);
   // Connected whatever comes of the link: the person can still link under Connections.
   const set = userId ? await linkTeamsConnector(result.workspaceId, result.personId, { serviceUrl: request.serviceUrl, tenantId, conversationId, userId })

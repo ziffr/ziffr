@@ -4,10 +4,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { runWorkspaceIfDue } from "./scheduled-runs";
+import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { localTime } from "./workspace-clock";
-import { runTodayNow, runWorkflowsAsOf, workflowSchedule } from "./workflows";
+import { runTodayNow, runWorkflowsAsOf, workflowRunHistory, workflowSchedule } from "./workflows";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -48,5 +49,19 @@ describe("running today's steps now", () => {
     expect(behind.todayRan).toBe(true);
     expect(await runTodayNow(w.actor(sara))).toBeNull();
     expect(await runWorkspaceIfDue({ id: w.id, time_zone: "Etc/GMT+12", run_hour: 0 }, new Date())).toBe("already_ran");
+  });
+});
+
+describe("a Workflow's run history", () => {
+  it("lists the runs for members, and nothing for a Guest or another Workspace", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const gus = await w.person("guest");
+    const other = await ws(); const eve = await other.person("owner");
+    const flow = await db().from("workflows").insert({ workspace_id: w.id, name: "Monthly", owner_id: sara, config: { dueWorkingDays: 3, steps: [] } }).select("id").single();
+    expect(flow.error).toBeNull();
+    const id = flow.data!.id as number;
+    await runTodayNow(w.actor(sara));
+    expect((await workflowRunHistory(w.actor(sara), id)).map((r) => r.trigger)).toEqual(["manual"]);
+    expect(await workflowRunHistory(w.actor(gus, "guest"), id)).toEqual([]);
+    expect(await workflowRunHistory(other.actor(eve), id)).toEqual([]);
   });
 });

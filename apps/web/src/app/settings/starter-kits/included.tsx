@@ -21,7 +21,7 @@ import { packSetUpPath, setsUp } from "@/app/use-pack/paths";
 
 const KIND: Record<IncludedPackCard["brings"][number]["kind"], [string, string]> = {
   metric: ["Metric", "Metrics"], dashboard: ["dashboard", "dashboards"], deck: ["deck", "decks"], workflow: ["Workflow", "Workflows"],
-  widget: ["widget", "widgets"], view: ["View Design", "View Designs"], recipe: ["Analysis Recipe", "Analysis Recipes"], theme: ["Theme", "Themes"],
+  widget: ["widget", "widgets"], view: ["View Design", "View Designs"], recipe: ["Analysis Recipe", "Analysis Recipes"], theme: ["Theme", "Themes"], look: ["App Look", "App Looks"],
 };
 /** The kinds a card counts with an icon; the others are told under "What's inside". */
 const COUNT_ICONS = { metric: Hash, dashboard: LayoutDashboard, deck: Presentation, workflow: Workflow } as const;

@@ -1,6 +1,9 @@
 // Workflows (GLOSSARY: Workflow, Stand-in, Away, Approval, Self-check, Lock): defining them, giving a Metric one,
 // running them, approving or sending back values, checking one's own, locking periods, stand-ins and away dates. Every function takes the Actor first
 // and works only inside the actor's Workspace.
+import { cleanWhen, MAX_SEND_ANYWAY } from "./missing-rules";
+import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
+import { DEMO_METRIC_WORDS } from "./demo-words";
 import { arrivalKind } from "./workflow-rules";
 import { openOne } from "./sealed-columns";
 import { openWorkflowRow, sealedWorkflowConfig } from "./workflow-rows";
@@ -46,7 +49,7 @@ const day = (v: unknown) => {
 
 /** Steps as they may be stored: known types, sane numbers, approvers who are members, at most one check, approval and
  * publish, and publishing last. */
-async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false, workflowId: number | null = null): Promise<WorkflowConfig> {
+export async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false, workflowId: number | null = null): Promise<WorkflowConfig> {
   const { data: people } = await db().from("memberships").select("user_id, role").eq("workspace_id", actor.workspaceId);
   const ids = new Set((people ?? []).map((p) => p.user_id as string));
   const roles = new Map((people ?? []).map((p) => [p.user_id as string, p.role as string]));
@@ -200,8 +203,12 @@ async function cleanSendSnapshot(actor: Actor, s: SendSnapshot, idOk: (id: unkno
   const was = (known.stored?.steps ?? []).find((x): x is SendSnapshot => x.type === "send_snapshot" && x.id === id);
   const dashboardId = Number.isInteger(Number(s.dashboardId)) && Number(s.dashboardId) > 0 ? Number(s.dashboardId) : 0;
   if (dashboardId && dashboardId !== was?.dashboardId && !(await mayTakeSnapshot(actor, dashboardId))) throw new Error("Pick a dashboard you own or edit and see every Metric of: its Snapshot is taken in your name.");
+  // Outside input: a day, an hour and a number in their bounds, or the setting is left out (it then keeps waiting, spec 0139).
+  const when = cleanWhen(s.when);
+  const sendAnyway = Number.isInteger(s.sendAnyway) && Number(s.sendAnyway) >= 1 && Number(s.sendAnyway) <= MAX_SEND_ANYWAY ? Number(s.sendAnyway) : null;
   return {
     type: "send_snapshot", id, dashboardId,
+    ...(when ? { when } : {}), ...(sendAnyway ? { sendAnyway, anywaySince: (was?.sendAnyway && was.anywaySince) || known.today } : {}), ...(s.opens === "slides" ? { opens: "slides" as const } : {}),
     people: known.list(s.people, (x): x is string => typeof x === "string" && known.ids.has(x), TELL_PEOPLE_PER_STEP),
     groups: known.list(s.groups, (x): x is number => typeof x === "number" && known.groupIds.has(x), TELL_GROUPS_PER_STEP),
     // The day it was first saved, kept from the stored step: a period that finished before it is not sent.
@@ -333,8 +340,10 @@ async function auditSendSnapshot(actor: Actor, id: number, name: string, before:
   const diff = (a: string[], b: string[]) => ({ added: b.filter((x) => !a.includes(x)), removed: a.filter((x) => !b.includes(x)) });
   const people = diff(was?.people ?? [], now?.people ?? []);
   const groups = diff((was?.groups ?? []).map(String), (now?.groups ?? []).map(String));
-  if (was?.dashboardId === now?.dashboardId && !people.added.length && !people.removed.length && !groups.added.length && !groups.removed.length) return;
-  await audit(actor, { kind: "workflow.send_snapshot_set", object: { type: "workflow", id, name }, details: { dashboard_id: now?.dashboardId ?? null, was_dashboard_id: was?.dashboardId ?? null, removed: !now, people_added: people.added, people_removed: people.removed, groups_added: groups.added, groups_removed: groups.removed } });
+  const how = (x: SendSnapshot | null) => ({ when: x?.when ? `${x.when.weekday} ${x.when.time}` : null, send_anyway: x?.sendAnyway ?? null, opens: x?.opens ?? "snapshot" });
+  const same = JSON.stringify(how(was)) === JSON.stringify(how(now));
+  if (same && was?.dashboardId === now?.dashboardId && !people.added.length && !people.removed.length && !groups.added.length && !groups.removed.length) return;
+  await audit(actor, { kind: "workflow.send_snapshot_set", object: { type: "workflow", id, name }, details: { dashboard_id: now?.dashboardId ?? null, was_dashboard_id: was?.dashboardId ?? null, removed: !now, ...how(now), people_added: people.added, people_removed: people.removed, groups_added: groups.added, groups_removed: groups.removed } });
 }
 
 /** Changes only the check step of a Workflow the actor owns (GLOSSARY: Unusual Value): when a value is unusual. The
@@ -391,7 +400,7 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
 
 /** A Hierarchy cell takes no Workflow whose named Approvers cannot see it: the Approval task would show them its value
  * (spec 0131). Asked when the Workflow is attached and when it is saved; every send checks again (workflow-engine). */
-async function refuseUnseeingApprovers(ws: string, metricIds: number[], config: WorkflowConfig | undefined) {
+export async function refuseUnseeingApprovers(ws: string, metricIds: number[], config: WorkflowConfig | undefined) {
   const approvers = config?.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve")?.approvers ?? [];
   if (!approvers.length || !metricIds.length) return;
   const cells = [...(await cellsAmong(ws, metricIds))];
@@ -406,12 +415,16 @@ async function refuseUnseeingApprovers(ws: string, metricIds: number[], config: 
 }
 
 /** A Metric's owner decides which Workflow its values take (none for Derived Metrics). */
-export async function setMetricWorkflow(actor: Actor, metricId: number, workflowId: number | null, opts: { from?: number | null } = {}) {
+export async function setMetricWorkflow(actor: Actor, metricId: number, workflowId: number | null, opts: { from?: number | null; dryRun?: boolean } = {}) {
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, owner_id, formula, workflow_id").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId || m.formula) throw new Forbidden();
+  // A demo visit adds no Metric to a Workflow (spec 0051), whichever way it asks.
+  if (inDemoVisit(actor)) throw new DemoTextRefused(DEMO_METRIC_WORDS.workflow);
   const wf = workflowId === null ? null : (await db().from("workflows").select("id, name, config").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
   if (wf) await refuseUnseeingApprovers(actor.workspaceId, [metricId], (await openWorkflowRow(actor.workspaceId, wf))?.config as WorkflowConfig | undefined);
+  // Every check is done: a preview (metric-bulk) stops here and writes nothing.
+  if (opts.dryRun) return;
   const had = (m.workflow_id as number | null) ?? null;
   // A period that waits for its Lock never passes to another Workflow. Before the write, so a failure locks nothing.
   if (had !== workflowId && (opts.from === undefined || opts.from === had)) await stopWaiting([metricId]);
@@ -451,7 +464,7 @@ async function showcaseWorkflowIds(): Promise<Set<number>> {
 export type RunInfo = { day: string; trigger: "schedule" | "manual"; state: "running" | "done" | "failed"; startedAt: string; counts: RunCounts };
 
 /** When Workflows run in the actor's workspace, the last run, and whether today has run (spec 0005). */
-export async function workflowSchedule(actor: Actor): Promise<{ timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean }> {
+export async function workflowSchedule(actor: Actor): Promise<{ timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean; runsHidden?: true }> {
   const clock = await workspaceClock(actor);
   const { day: today, hour } = localTime(new Date(), clock.timeZone);
   const [{ data: last }, { count: scheduled }] = await Promise.all([
@@ -461,7 +474,9 @@ export async function workflowSchedule(actor: Actor): Promise<{ timeZone: string
   return {
     // A day at or after today was claimed (also before a change of time zone): today will not run again.
     ...clock, today, hour, todayRan: Boolean(last && last.day >= today), scheduled: (scheduled ?? 0) > 0,
-    lastRun: last ? { day: last.day, trigger: last.trigger, state: last.state, startedAt: last.started_at, counts: { prompts: last.prompts, reminders: last.reminders, escalations: last.escalations } } : null,
+    // A run counts every Workflow's requests, so a Guest is told none of it.
+    ...(actor.role === "guest" ? { runsHidden: true as const } : {}),
+    lastRun: last && actor.role !== "guest" ? { day: last.day, trigger: last.trigger, state: last.state, startedAt: last.started_at, counts: { prompts: last.prompts, reminders: last.reminders, escalations: last.escalations } } : null,
   };
 }
 
@@ -497,7 +512,8 @@ export async function runTodayNow(actor: Actor, workflowId?: number): Promise<Ru
 export async function workflowAskingRun(actor: Actor, workflowId: number): Promise<RunInfo | null> {
   // A Guest learns of no Workflow beyond those of the Metrics shared with them.
   const guestSees = await guestWorkflowIds(actor);
-  if (guestSees && !guestSees.has(Number(workflowId))) return null;
+  // The counts cover every Metric of the Workflow, also ones a Guest does not see.
+  if (guestSees) return null;
   const { data } = await db().from("workflow_asking_runs").select("day, trigger, state, started_at, prompts, reminders, escalations").eq("workspace_id", actor.workspaceId).eq("workflow_id", Number(workflowId)).neq("state", "skipped").order("day", { ascending: false }).limit(1).maybeSingle();
   return data ? { day: data.day, trigger: data.trigger === "manual" ? "manual" : "schedule", state: data.state, startedAt: data.started_at, counts: { prompts: data.prompts, reminders: data.reminders, escalations: data.escalations } } : null;
 }
@@ -590,4 +606,22 @@ export async function setAway(actor: Actor, personId: string, starts: string | n
   }
   // Dates only, never a reason. In the Workspace the actor acts in.
   await audit(actor, { kind: starts && ends ? "away.set" : "away.cleared", object: { type: "person", id: personId }, details: starts && ends ? { from: starts, to: ends } : {} });
+}
+
+/** The last runs of a Workflow, newest first: those of its own Asking Schedule, or the Workspace's daily run when it has
+ * none. A Guest is told no run at all. */
+export async function workflowRunHistory(actor: Actor, workflowId: number, limit = 10): Promise<RunInfo[]> {
+  const ws = actor.workspaceId;
+  const guestSees = await guestWorkflowIds(actor);
+  // Run counts cover every Metric asked, also ones a Guest does not see: a Guest is told none of them.
+  if (guestSees) return [];
+  const wf = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", Number(workflowId)).eq("workspace_id", ws).maybeSingle()).data);
+  if (!wf) return [];
+  const own = Boolean((wf.config as WorkflowConfig).asking);
+  const cols = "day, trigger, state, started_at, prompts, reminders, escalations";
+  const most = Math.max(1, Math.min(30, Math.floor(limit)));
+  const { data } = own
+    ? await db().from("workflow_asking_runs").select(cols).eq("workspace_id", ws).eq("workflow_id", wf.id as number).neq("state", "skipped").order("day", { ascending: false }).limit(most)
+    : await db().from("workflow_runs").select(cols).eq("workspace_id", ws).order("day", { ascending: false }).limit(most);
+  return (data ?? []).map((r) => ({ day: r.day, trigger: r.trigger === "manual" ? "manual" : "schedule", state: r.state, startedAt: r.started_at, counts: { prompts: r.prompts, reminders: r.reminders, escalations: r.escalations } }));
 }

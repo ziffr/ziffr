@@ -44,6 +44,13 @@ describe("while earlier periods wait", () => {
     expect(periodOffer({ ...base, asked, named: { start: "2026-09-01", label: "September 2026", has: null } }).choices).toHaveLength(3);
   });
 
+  it("starts at an asked period the address names, also where the link's own submission records it", () => {
+    expect(periodOffer({ ...base, asked, address: "2026-09-01" }).preselected).toBe("2026-09-01");
+    // An address that names nothing waiting changes nothing.
+    expect(periodOffer({ ...base, asked, address: "2026-05-01" }).preselected).toBe("2026-10-01");
+    expect(periodOffer({ ...base, asked, address: ["2026-09-01"] }).preselected).toBe("2026-10-01");
+  });
+
   it("gives each period the last value before it", () => {
     const recent = [{ start: "2026-11-01", value: "5", periodLabel: "November 2026" }, { start: "2026-08-01", value: "1", periodLabel: "August 2026" }];
     const offer = periodOffer({ ...base, asked, recent });

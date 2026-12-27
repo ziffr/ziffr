@@ -38,9 +38,13 @@ export type Problem = { path: string; line: number | null; message: string };
 export type Parsed = { ok: true; value: unknown; lines: Map<string, number> } | { ok: false; problems: Problem[] };
 
 /** The limits a text is held to before it is checked. */
-export type TextLimits = { maxBytes: number; maxDepth: number };
+export type TextLimits = { maxBytes: number; maxDepth: number; /** False: no line is noted, for a caller that names none. */ lines?: boolean };
 
-const key = (parent: string, k: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? (parent ? `${parent}.${k}` : k) : `${parent}[${JSON.stringify(k)}]`);
+/** The longest field name a file may use: no format needs more, and long names would make every path long. */
+export const MAX_KEY = 200;
+
+/** The path of a field below `parent`; a name that is no identifier stands quoted in brackets. */
+export const key = (parent: string, k: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? (parent ? `${parent}.${k}` : k) : `${parent}[${JSON.stringify(k)}]`);
 
 /** Reads a JSON text, refusing it when it is larger or nested deeper than `limits`, and notes every value's line. */
 export function parseJson(text: string, limits: TextLimits): Parsed {
@@ -95,6 +99,7 @@ export function parseJson(text: string, limits: TextLimits): Parsed {
         if (text[i] !== '"') fail("Expected a field name in double quotes.");
         const at = line;
         const k = string();
+        if (k.length > MAX_KEY) fail(`A field name is longer than ${MAX_KEY} characters.`);
         if (Object.prototype.hasOwnProperty.call(out, k)) fail(`The field “${k}” is given twice.`);
         space();
         if (text[i] !== ":") fail(`Expected “:” after “${k}”.`);
@@ -131,7 +136,7 @@ export function parseJson(text: string, limits: TextLimits): Parsed {
     return JSON.parse(lit[0]);
   };
   try {
-    const v = value("", 1);
+    const v = value(limits.lines === false ? null : "", 1);
     space();
     if (i < text.length) fail("There is more after the end of the file’s object.");
     return { ok: true, value: v, lines };

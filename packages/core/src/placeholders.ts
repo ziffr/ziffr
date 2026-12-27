@@ -21,6 +21,40 @@ export const PLACEHOLDERS = [
 
 const PATTERN = /\{(metrics|metric|period|latest|change yoy|change prev|top row|target|calculation note)(?:\s+(\d+))?\}/gi;
 
+/** The longest name taken from a Finding's words. */
+export const WRITTEN_NAME_MAX = 60;
+
+/** The first written words among the texts, to name a Finding that has no title, at most `WRITTEN_NAME_MAX` characters
+ * and ending with "…" when cut. Nothing is filled in, so no value and no Metric's name can come out: each text stops at
+ * its first Placeholder. Only when no text has words before one are the Placeholders left out instead. "" when none has a word. */
+export function writtenName(texts: unknown[]): string {
+  const written = texts.filter((t): t is string => typeof t === "string");
+  const word = /[\p{L}\p{N}]/u;
+  const tidy = (t: string) => t.replace(/\s+/g, " ").trim();
+  const cut = (t: string, more: boolean) => {
+    const chars = [...t];
+    let out = t;
+    if (chars.length > WRITTEN_NAME_MAX) {
+      const head = chars.slice(0, WRITTEN_NAME_MAX).join("");
+      // At a word's end where that keeps most of the text, else in the word.
+      const at = head.lastIndexOf(" ");
+      out = at > WRITTEN_NAME_MAX / 2 ? head.slice(0, at) : head;
+      more = true;
+    }
+    return more ? `${out.replace(/[\s\p{P}]+$/u, "")}…` : out;
+  };
+  for (const t of written) {
+    const at = t.search(PATTERN);
+    const lead = tidy(at < 0 ? t : t.slice(0, at));
+    if (word.test(lead)) return cut(lead, at >= 0);
+  }
+  for (const t of written) {
+    const rest = tidy(t.replace(PATTERN, " ")).replace(/^[\s\p{P}]+/u, "");
+    if (word.test(rest)) return cut(rest, rest !== tidy(t));
+  }
+  return "";
+}
+
 /** The widget's metrics in slot order: its own metrics first, then each panel's. {metric 2} is the second. */
 export function metricsInOrder(widget: Pick<Widget, "metric_ids" | "settings">, metrics: Pick<Metric, "id">[]) {
   const ids = [...widget.metric_ids, ...(widget.settings.panels ?? []).flatMap((p) => p.metricIds)];

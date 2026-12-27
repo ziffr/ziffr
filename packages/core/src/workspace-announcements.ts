@@ -96,6 +96,7 @@ export async function workspaceAnnouncements(actor: Actor): Promise<WorkspaceAnn
 export async function createWorkspaceAnnouncement(actor: Actor, input: unknown): Promise<string> {
   assertAdmin(actor);
   const f = workspaceAnnouncementFields(input);
+  if (actor.checkOnly) return "";
   const { data, error } = await db().from("workspace_announcements").insert({ ...stored(f), workspace_id: actor.workspaceId, created_by: actor.personId, updated_by: actor.personId }).select("id").single();
   if (error || !data) fail(error);
   await record(actor, "announcement.created", f.text);
@@ -109,6 +110,7 @@ export async function updateWorkspaceAnnouncement(actor: Actor, id: string, inpu
   const { data: before } = await db().from("workspace_announcements").select("active").eq("id", key).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!before) throw new Forbidden("That Announcement does not exist.");
   const f = workspaceAnnouncementFields(keepingSwitch(input, before.active === true));
+  if (actor.checkOnly) return;
   const { data, error } = await db().from("workspace_announcements").update({ ...stored(f), updated_by: actor.personId }).eq("id", key).eq("workspace_id", actor.workspaceId).select("id");
   if (error) fail(error);
   if (!data?.length) throw new Forbidden("That Announcement does not exist.");
@@ -120,6 +122,11 @@ export async function updateWorkspaceAnnouncement(actor: Actor, id: string, inpu
 export async function setWorkspaceAnnouncementActive(actor: Actor, id: string, active: boolean): Promise<void> {
   assertAdmin(actor);
   const key = announcementId(id);
+  if (actor.checkOnly) {
+    const { data: there } = await db().from("workspace_announcements").select("id").eq("id", key).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (!there) throw new Forbidden("That Announcement does not exist.");
+    return;
+  }
   const { data, error } = await db().from("workspace_announcements").update({ active: active === true, updated_by: actor.personId }).eq("id", key).eq("workspace_id", actor.workspaceId).select("text");
   if (error) fail(error);
   if (!data?.length) throw new Forbidden("That Announcement does not exist.");
@@ -130,6 +137,11 @@ export async function setWorkspaceAnnouncementActive(actor: Actor, id: string, a
 export async function deleteWorkspaceAnnouncement(actor: Actor, id: string): Promise<void> {
   assertAdmin(actor);
   const key = announcementId(id);
+  if (actor.checkOnly) {
+    const { data: there } = await db().from("workspace_announcements").select("id").eq("id", key).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (!there) throw new Forbidden("That Announcement does not exist.");
+    return;
+  }
   const { data, error } = await db().from("workspace_announcements").delete().eq("id", key).eq("workspace_id", actor.workspaceId).select("text");
   if (error) fail(error);
   if (!data?.length) throw new Forbidden("That Announcement does not exist.");

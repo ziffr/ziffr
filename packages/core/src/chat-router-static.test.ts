@@ -25,7 +25,7 @@ describe("chat adapters leave the order to the router", () => {
   it("the shared router answers help, greetings and my Metrics without a model, and a model answer of nothing falls back to the fixed words", () => {
     const route = read("chat-route.ts");
     expect(route).toMatch(/command === "help" \|\| routed\.command === "greeting"\) return plain\(helpText/);
-    expect(route).toMatch(/command === "my_metrics"\) return myMetricsAnswer/);
+    expect(route).toMatch(/command === "my_metrics"\) \{\s+const list = await myMetricsAnswer/);
     expect(read("ask-chat.ts")).toMatch(/isOnlyUnchecked\(result\.text\)/);
   });
   it.each(ADAPTERS)("%s has no word lists or command readers of its own", (file) => {

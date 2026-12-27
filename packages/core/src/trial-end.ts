@@ -5,6 +5,7 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
+import { forgetSlackAccountLinks } from "./slack-account-links";
 import { currentForecasts } from "./forecast-values";
 import { closeForSystem } from "./system-closes";
 import { sendWebhooksNow } from "./webhook-send";
@@ -142,7 +143,11 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
   // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
-  if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) {
+    const { data: ended } = await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null).select("team_id, organisation_id");
+    // Logged, not thrown: the rest of the cut-off must still happen.
+    for (const e of ended ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string).catch(() => console.error("Slack: an ended trial's account links could not be removed"));
+  }
   // A hosted install this Workspace holds moves to another open Workspace of its Organisation, or ends with a revoked token.
   // Logged, not thrown, and only the error's name and message (never the token or row values): the rest of the cut-off must still happen.
   else {
@@ -436,7 +441,7 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state"].map(cell).join(sep)];
   const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), UNREAD);
   for (const m of metrics) {
-    const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
+    const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).eq("made_up", false).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.
     const states = await allRows<{ period_start: string; state: string; so_far: boolean; rejected: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far, rejected").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
     const stateOf = new Map(states.map((s) => [s.period_start, s.state]));

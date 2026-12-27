@@ -155,7 +155,7 @@ describe("the Organisation as Ziffr Cloud sees it", () => {
     const seen = await cloudOrganisation(caller, org);
     expect(seen).toMatchObject({ id: org, exists: true, implicit: false, workspaces: 2 });
     expect(seen.workspace_ids?.sort()).toEqual([a.id, b.id].sort());
-    expect(Object.keys(seen).sort()).toEqual(["exists", "id", "implicit", "name", "workspace_ids", "workspaces"]);
+    expect(Object.keys(seen).sort()).toEqual(["exists", "id", "implicit", "name", "partner_code", "partner_code_noted_on", "workspace_ids", "workspaces"]);
     const text = JSON.stringify(seen) + JSON.stringify(await cloudOrganisations(caller, { limit: 100 }));
     for (const secret of ["Secret Beta", "Secret Metric Name", owner]) expect(text).not.toContain(secret);
   });

@@ -1,0 +1,136 @@
+// The kit check (spec 0005; GLOSSARY: Starter Kit, Pack): what a Starter Kit's folder must pass before it is pushed to
+// Ziffr: the Starter Kit's own checks, the demo file's schema, the shape of each n8n flow, and in every file no secret,
+// no person's own data and no real address. Pure: it is given the files' texts, so a program can run it anywhere.
+// Security: every file is untrusted. Size, depth and counts are limited before anything is walked, nothing is run, and
+// no message repeats what was found.
+import { checkDemoFile, DEMO_FILE_LIMITS, type DemoFile } from "./demo-file.js";
+import { key, parseJson, type Problem } from "./json-check.js";
+import { printedFile, printedMessage, printedPath, refusedIn, type TextPlace } from "./kit-secrets.js";
+import { checkPack, PACK_LIMITS, type Pack } from "./pack.js";
+
+/** The limits a kit folder is held to. */
+export const KIT_LIMITS = { files: 40, flows: 30, flowBytes: 524_288, flowDepth: 40, nodes: 200, textBytes: 131_072, problems: 100 } as const;
+
+/** A problem of one file of the kit. */
+export type KitProblem = Problem & { file: string };
+/** What checking a kit gives. */
+export type KitCheck = { ok: true; pack: Pack; demo: DemoFile | null; flows: string[] } | { ok: false; problems: KitProblem[] };
+
+const FLOW = /^flows\/[A-Za-z0-9][A-Za-z0-9._ -]{0,79}\.json$/;
+const TEXTS = ["guide.md", "README.md"];
+
+/** The most bytes a file of a kit may have, or null when the kit holds no file of that name. */
+export function kitFileLimit(name: string): number | null {
+  if (name === "pack.json") return PACK_LIMITS.bytes;
+  if (name === "demo.json") return DEMO_FILE_LIMITS.bytes;
+  if (TEXTS.includes(name)) return KIT_LIMITS.textBytes;
+  return FLOW.test(name) ? KIT_LIMITS.flowBytes : null;
+}
+
+// The fields of a Starter Kit that are a web address by their nature, held to their own rules by the Pack check.
+const ADDRESS_FIELD = /^(?:listing\.|(?:workspaces\[\d+\]\.)?setUp\.next\[\d+\]\.link$|partner_links\[\d+\]\.url$)/;
+
+type Add = (file: string, message: string, path?: string, line?: number | null) => void;
+
+// Settings of a node whose value is a credential when written out: n8n keeps those in its own store, never in a flow.
+const SECRET_FIELD = /(?:password|passwd|passphrase|secret|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
+// A reference to a value held elsewhere ($env.TOKEN, $('Sign in').item.json.token), with no literal of its own.
+const REF = String.raw`\$(?:env|vars|secrets|json|binary|input|node|credentials|workflow|execution|\(\s*(?:'[^'{}]{1,80}'|"[^"{}]{1,80}")\s*\))(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\]){1,12}`;
+// A value filled in when the flow runs, with nothing of its own written beside it, or an empty or plainly unfilled one
+// ("Bearer zk_your_feed_key").
+const FILLED_IN = new RegExp(
+  String.raw`^(?:=?\s*(?:(?:Bearer|Basic|Token)\s+)?\{\{\s*${REF}\s*\}\}|<[A-Za-z _-]{0,60}>|\$\{[A-Za-z_][\w.]{0,60}\}|(?:(?:Bearer|Basic|Token)\s+)?(?:[a-z]{1,6}_)?(?:your[_-][a-z_-]+|x{3,}|\.{3})|)$`,
+  "i",
+);
+
+type Visit = (path: string, text: string, secret: boolean, isNumber: boolean) => void;
+
+/** Reads every text, number and field name of a JSON value, each with its path; `secret` holds for all below a
+ * secret-named field. */
+function walk(value: unknown, path: string, visit: Visit, field = "", secret = false) {
+  const below = secret || SECRET_FIELD.test(field);
+  if (typeof value === "string" || typeof value === "number") visit(path, String(value), below, typeof value === "number");
+  else if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${path}[${i}]`, visit, field, below));
+  else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    for (const [k, v] of Object.entries(o)) {
+      const p = key(path, k);
+      visit(p, k, false, false);
+      // n8n writes headers and parameters as pairs: { name: "Authorization", value: "…" }.
+      // Only the tail: the pattern is end-anchored, and a huge name over many values would stall the check.
+      walk(v, p, visit, (k === "value" && typeof o.name === "string" ? o.name : k).slice(-64), below);
+    }
+  }
+}
+
+/** Scans the texts of a JSON file; `place` says what each path may hold. */
+function scan(file: string, value: unknown, lines: Map<string, number>, place: (path: string) => TextPlace, add: Add) {
+  walk(value, "", (path, text, _secret, isNumber) => {
+    if (!isNumber) for (const why of refusedIn(text, place(path))) add(file, `${why}.`, path, lines.get(path) ?? null);
+  });
+}
+
+/** An n8n flow: the shape of an export, bounded, with no credential, pinned data or remembered state in it. */
+function checkFlow(file: string, text: string, add: Add) {
+  const parsed = parseJson(text, { maxBytes: KIT_LIMITS.flowBytes, maxDepth: KIT_LIMITS.flowDepth });
+  if (!parsed.ok) return parsed.problems.forEach((p) => add(file, p.message, p.path, p.line));
+  const line = (path: string) => parsed.lines.get(path) ?? null;
+  const flow = parsed.value as { nodes?: unknown; connections?: unknown; pinData?: unknown; staticData?: unknown } | null;
+  if (!flow || typeof flow !== "object" || !Array.isArray(flow.nodes) || !flow.connections || typeof flow.connections !== "object")
+    return add(file, "is not an n8n workflow: it needs “nodes” and “connections”.");
+  if (flow.nodes.length > KIT_LIMITS.nodes) return add(file, `has ${flow.nodes.length} nodes; at most ${KIT_LIMITS.nodes} are allowed.`, "nodes", line("nodes"));
+  flow.nodes.forEach((node, i) => {
+    if (node && typeof node === "object" && "credentials" in node) add(file, "names a credential: remove “credentials”; logins go in on the customer's side.", `nodes[${i}].credentials`, line(`nodes[${i}].credentials`));
+  });
+  if (flow.pinData && Object.keys(flow.pinData).length) add(file, "holds pinned data, which is data of a real run: remove it.", "pinData", line("pinData"));
+  if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));
+  walk(flow, "", (path, value, secret) => {
+    if (secret && !FILLED_IN.test(value)) add(file, "has a credential written into it.", path, line(path));
+  });
+  scan(file, flow, parsed.lines, () => "flow", add);
+}
+
+/** Checks a kit folder, given as each file's path in the folder and its text. `ziffr` also checks the Ziffr needed. */
+export function checkKit(files: Record<string, string>, ziffr?: string): KitCheck {
+  const problems: KitProblem[] = [];
+  // Every problem passes here, so that no name or value from a file is printed as it stands.
+  const add: Add = (file, message, path = "", line = null) =>
+    void (problems.length < KIT_LIMITS.problems && problems.push({ file: printedFile(file), path: printedPath(path), line, message: printedMessage(message) }));
+  const names = Object.keys(files).sort();
+  if (names.length > KIT_LIMITS.files) return { ok: false, problems: [{ file: "", path: "", line: null, message: `The kit holds ${names.length} files; at most ${KIT_LIMITS.files} are allowed.` }] };
+  const flows = names.filter((n) => FLOW.test(n));
+  if (flows.length > KIT_LIMITS.flows) add("flows", `holds ${flows.length} flows; at most ${KIT_LIMITS.flows} are allowed.`);
+
+  let pack: Pack | null = null;
+  if (!Object.hasOwn(files, "pack.json")) add("pack.json", "is missing: a kit is a Starter Kit.");
+  else {
+    const res = checkPack(files["pack.json"], ziffr);
+    if (res.ok) {
+      pack = res.pack;
+      // Scanned as written, with its lines; the logo is a picture, not words, and held to its own checks.
+      const parsed = parseJson(files["pack.json"], { maxBytes: PACK_LIMITS.bytes, maxDepth: PACK_LIMITS.depth });
+      if (parsed.ok) {
+        const words = Object.fromEntries(Object.entries(parsed.value as Record<string, unknown>).filter(([k]) => k !== "logo"));
+        scan("pack.json", words, parsed.lines, (path) => (ADDRESS_FIELD.test(path) ? "listing" : "words"), add);
+      }
+    } else res.problems.forEach((p) => add("pack.json", p.message, p.path, p.line));
+  }
+
+  let demo: DemoFile | null = null;
+  for (const name of names) {
+    const text = files[name];
+    const limit = kitFileLimit(name);
+    if (name === "pack.json") continue;
+    if (limit === null) add(name, "is not a file of a kit: it holds pack.json, demo.json, guide.md, README.md and flows/*.json.");
+    else if (text.length > limit || new TextEncoder().encode(text).length > limit) add(name, `is larger than ${limit.toLocaleString("en")} bytes.`);
+    else if (name === "demo.json") {
+      const res = checkDemoFile(text, pack ?? undefined);
+      if (res.ok) {
+        demo = res.value;
+        scan(name, res.value, new Map(), () => "words", add);
+      } else res.problems.forEach((p) => add(name, p.message, p.path, p.line));
+    } else if (FLOW.test(name)) checkFlow(name, text, add);
+    else text.split("\n").forEach((l, i) => refusedIn(l, "words").forEach((why) => add(name, `${why}.`, "", i + 1)));
+  }
+  return problems.length || !pack ? { ok: false, problems } : { ok: true, pack, demo, flows };
+}

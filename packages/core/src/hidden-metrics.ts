@@ -50,7 +50,7 @@ async function inTheWay(ws: string, metricId: number): Promise<string[]> {
  * Owners may, and only for a Metric they see; everyone else is refused like for a missing one. Switching on is refused
  * while the Metric is shared, drawn on a dashboard or deck, or offered (HideRefused names each); switching off always
  * works. Returns whether anything changed. `origin.accessKeyId` names the key a program did it with. */
-export async function setMetricHidden(actor: Actor, metricId: number, on: boolean, origin: { accessKeyId?: number } = {}): Promise<{ changed: boolean }> {
+export async function setMetricHidden(actor: Actor, metricId: number, on: boolean, origin: { accessKeyId?: number; dryRun?: boolean } = {}): Promise<{ changed: boolean }> {
   if (actor.key || !Number.isInteger(metricId) || typeof on !== "boolean") throw new Forbidden();
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, owner_id, hidden_from_lists").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m || !(await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId))).has(m.id)) throw new Forbidden();
@@ -62,6 +62,8 @@ export async function setMetricHidden(actor: Actor, metricId: number, on: boolea
     const why = await inTheWay(actor.workspaceId, m.id);
     if (why.length) throw new HideRefused(`This Metric cannot be hidden yet: ${why.join("; ")}.`);
   }
+  // A preview (spec 0138) has run every check and writes nothing.
+  if (origin.dryRun) return { changed: true };
   // Only while the switch still has the other value, so two presses at once change (and record) it once.
   const { data, error } = await db().from("metrics").update({ hidden_from_lists: on })
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("hidden_from_lists", !on).select("id");

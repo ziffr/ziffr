@@ -1,8 +1,9 @@
 // A Make scenario that sends values to a Feed (GLOSSARY: Feed, Feed Key, Automation Template; docs/guides/feeds.md):
 // one HTTP "Make a request" module posting to /api/v1/feed/observations, in the blueprint format Make's "Import
-// Blueprint" reads (a name, a flow of modules and metadata). Pure and without secrets: the Feed Key is never in the
-// file, the header holds a placeholder the person replaces in Make (or a Make keychain). Like the Zapier blocks, the
-// body is not valid JSON until each value is filled in, so a scenario run before that records nothing.
+// Blueprint" reads (a name, a flow of modules and metadata). Pure. The Authorization header holds the Feed Key only
+// when the caller passes one just made (the file is then a secret); otherwise a placeholder the person replaces in Make
+// (or a Make keychain). Redirects are not followed, so the header goes to this address only. Like the Zapier blocks,
+// the body is not valid JSON until each value is filled in, so a scenario run before that records nothing.
 
 /** What the list of Make templates shows of one; the same shape as an n8n template's. */
 export type MakeTemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
@@ -24,7 +25,7 @@ export const MAKE_KEY_PLACEHOLDER = "Bearer REPLACE-WITH-YOUR-FEED-KEY";
 export const MAKE_VALUE_PLACEHOLDER = "REPLACE-WITH-NUMBER";
 
 /** The blueprint for these Metric slugs (the caller has checked them against the slug rule and the address). */
-export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [] }: { siteUrl: string; metricSlugs: string[]; steps?: string[] }) {
+export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [], key }: { siteUrl: string; metricSlugs: string[]; steps?: string[]; /** A Feed Key made for this very download; left out, the placeholder stands. */ key?: string }) {
   const items = metricSlugs.map((slug) => `{"metric":${JSON.stringify(slug)},"value":${MAKE_VALUE_PLACEHOLDER}}`);
   return {
     name: "Send values to Ziffr",
@@ -38,13 +39,13 @@ export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [] }: { siteUr
           url: `${siteUrl.replace(/\/+$/, "")}/api/v1/feed/observations`,
           method: "post",
           qs: [],
-          headers: [{ name: "Authorization", value: MAKE_KEY_PLACEHOLDER }],
+          headers: [{ name: "Authorization", value: key ? `Bearer ${key}` : MAKE_KEY_PLACEHOLDER }],
           authUser: "",
           authPass: "",
           timeout: "",
           shareCookies: false,
           rejectUnauthorized: true,
-          followRedirect: true,
+          followRedirect: false,
           useQuerystring: false,
           gzip: true,
           bodyType: "raw",

@@ -37,7 +37,8 @@ export function FeedCheckPanel({ feedId, feedName }: { feedId: string; feedName:
   const [pasted, setPasted] = useState("");
   const [result, setResult] = useState<FeedCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const trimmed = pasted.trim();
+  // A leading "Bearer " is dropped: people copy the whole header value from n8n.
+  const trimmed = pasted.trim().replace(/^Bearer\s+/i, "").trim();
   const shapeWrong = trimmed !== "" && !FEED_KEY_SHAPE_IN_BROWSER.test(trimmed);
   const run = (withKey: boolean) => {
     const key = withKey ? trimmed : undefined;
@@ -116,7 +117,7 @@ export function FeedCheckPanel({ feedId, feedName }: { feedId: string; feedName:
                 <FieldLabel htmlFor={`feed-check-key-${feedId}`}>Is a key right? Paste it here (optional)</FieldLabel>
                 <Input id={`feed-check-key-${feedId}`} type="password" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} className="font-mono text-base" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="zk_…" aria-invalid={shapeWrong} />
               </Field>
-              {shapeWrong && <p className="text-destructive" role="alert">That does not look like a Feed Key. It starts with zk_ and has no spaces.</p>}
+              {shapeWrong && <p className="text-destructive" role="alert">That does not look like a Feed Key. It starts with zk_ (a leading \u201cBearer \u201d is fine).</p>}
               <p className="text-xs text-muted-foreground">The key is compared once and then forgotten: it is not saved, logged or shown again.</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" className="max-md:h-11" disabled={pending || !trimmed || shapeWrong}>Check this key</Button>

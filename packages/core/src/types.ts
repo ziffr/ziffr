@@ -10,6 +10,9 @@ export type Period = "day" | "week" | "month" | "quarter" | "year";
 export type YearStart = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 /** What a second value for the same period does (GLOSSARY: In-period Aggregation). */
 export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both";
+/** How a period's value is made, as a person or program chooses it (GLOSSARY: In-period Aggregation): the four stored
+ * rules, and Average, Min and Max. */
+export type PeriodChoice = SubmissionRule | "average" | "min" | "max";
 /** Whether higher, lower or a range of values is good. */
 export type Polarity = "higher" | "lower" | "target";
 /** What kind of number a metric counts: `percent` values are stored as 12.5, not 0.125; `currency` picks the money
@@ -59,6 +62,8 @@ export type MetricDescription = {
   decimals: number;
   period: Period;
   submission_rule: SubmissionRule;
+  /** Read it with `submission_rule` through `choiceOf`; absent where only the choice is carried. */
+  in_period_aggregation?: "last" | "first" | "sum" | "average" | "min" | "max";
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
@@ -116,7 +121,9 @@ export type Metric = MetricDescription & {
 
 /** A predefined metric description to copy from (GLOSSARY: Metric Catalog). */
 // The catalog has no Attainment method of its own: a Metric made from it follows the Workspace.
-export type CatalogMetric = Omit<MetricDescription, "attainment_method"> & {
+export type CatalogMetric = Omit<MetricDescription, "attainment_method" | "submission_rule"> & {
+  /** The choice, as a Pack carries it. */
+  submission_rule: PeriodChoice;
   id: number;
   category: string;
   /** Kinds of business it suits, as lowercase keys such as "saas" or "manufacturing"; null means any. */
@@ -227,7 +234,7 @@ export type ThreadMessage = {
   /** A line saying who changed the Action's state, not a reply. */
   status_line?: boolean;
   /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
-  correction_apply?: "add" | "keep_both" | null;
+  correction_apply?: "add" | "keep_both" | "one_more" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;
@@ -246,7 +253,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed" | "streak" | "variance-table" | "overdue-board";
+export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed" | "streak" | "variance-table" | "overdue-board" | "section";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -301,6 +308,8 @@ export type WidgetSettings = {
   scaleAs?: "bar" | "gauge";
   showTarget?: boolean;
   showForecast?: boolean;
+  /** The look of a Number + sparkline widget: "calm" is the value and one line, no trend or period; absent means With trend. */
+  numberLook?: "calm";
   /** Value Notes on a line or columns chart (GLOSSARY: Value Note): short labels and numbers on the chart, or none. Absent
    * means a mark on the point whose words show on hover or tap. */
   showNotes?: "chart" | "off";
@@ -328,6 +337,15 @@ export type WidgetSettings = {
   note?: string;
   /** Whether a Note Widget is drawn highlighted, as a callout. */
   noteHighlight?: boolean;
+  /** What the line beside a Section's heading says (GLOSSARY: Section): absent means its problems. Its heading is the widget's title. */
+  sectionLine?: import("./section-rules").SectionLineKind;
+  /** The one or two Metrics picked for that line. Kept here and never in `metric_ids`: a Section draws no Metric, so a pick opens none to anyone (no Share, no View Link), and it counts
+   * only for a reader who sees the Metric on a card of the Section. */
+  sectionMetrics?: number[];
+  /** The maker's own words for that line: plain text, one line, drawn as text only. */
+  sectionWords?: string;
+  /** Whether a Section starts folded for whoever opens the Dashboard. What a reader folds or opens is never kept. */
+  sectionFolded?: boolean;
   /** Free layout: an old-editor document with its artboard, and the latest period per metric when it was drawn. */
   canvas?: { document: unknown; stamp: Record<string, string> } | null;
   /** Draws only the Metric periods complete by this day (yyyy-mm-dd): a deck made from a Snapshot (spec 0013). */
@@ -392,6 +410,9 @@ export type CanvasData = {
   series: Record<string, Point[]>;
   people: Profile[];
   openActions: Record<number, number>;
+  /** How many standing Value Notes this viewer reads, by Metric id (of each Metric's newest periods). Only on a Dashboard,
+   * presenting and Home; missing elsewhere and when it could not be counted. */
+  openNotes?: Record<number, number>;
   /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
   teamsOffered?: boolean;
   /** Set only in the demo: its one-off messages may still go to the made-up ticket system. */
@@ -437,6 +458,9 @@ export type CanvasData = {
   /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: In-period Aggregation):
    * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
   soFar?: Record<number, string[]>;
+  /** The Metrics here with a value past its Due Date (GLOSSARY: Due Date), by id: what the line of a Section counts as late. Set only where a Section says so; a Snapshot and a frozen
+   * View Link keep what was late when they were made. Only Metrics that are in `metrics`, never one left out. */
+  late?: number[];
   /** The month the workspace's year starts in (GLOSSARY: Fiscal Year): where every quarter, half-year and year that
    * is drawn or compared begins. Always the workspace's own now, also for a Snapshot taken under another. */
   yearStart: YearStart;
@@ -614,7 +638,15 @@ export type WorkflowStep =
   // Takes and sends the period's Snapshot of a dashboard once the period is finished (GLOSSARY: Send Snapshot; ticket #793).
   // `dashboardId` 0 is a dashboard not picked yet (a template's); `addedOn` (yyyy-mm-dd) is the day it was first saved: a
   // period that finished before it is not sent.
-  | { type: "send_snapshot"; id: string; dashboardId: number; people: string[]; groups: number[]; addedOn?: string };
+  | { type: "send_snapshot"; id: string; dashboardId: number; people: string[]; groups: number[]; addedOn?: string;
+      /** A set weekday (1 Monday to 7) and hour ("HH:00") it goes out at; absent: as soon as everything is in. */
+      when?: { weekday: number; time: string };
+      /** The working day after the period ends it is sent on though something is missing; absent: it keeps waiting. */
+      sendAnyway?: number;
+      /** The day `sendAnyway` was turned on (set by the server): a period whose day was before that keeps waiting. */
+      anywaySince?: string;
+      /** The link opens the Snapshot as slides; absent: the Snapshot. */
+      opens?: "slides" };
 /** A Checklist Item as stored: for information, or to tick off. */
 /** `addedOn` (yyyy-mm-dd) is the day the item was first saved: an item sends no period whose day came before it. */
 export type ChecklistItem = { type: "checklist"; id: string; text: string; readGroup?: number; addedOn?: string } & (

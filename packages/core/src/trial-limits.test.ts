@@ -46,7 +46,7 @@ describe("the ranges", () => {
 
 describe("the documents", () => {
   const selfHosting = doc("docs/guides/self-hosting.md");
-  const userGuide = doc("docs/user-guide/18-installation-settings.md");
+  const userGuide = doc("docs/user-guide/29-installation-settings.md");
   const cloudApi = doc("docs/reference/cloud-api.md");
   for (const l of TRIAL_LIMITS) {
     it(`${l.key} is in the self-hosting reference, the user guide and the Cloud API reference`, () => {

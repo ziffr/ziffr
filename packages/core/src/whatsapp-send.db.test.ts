@@ -213,6 +213,19 @@ describe("sending by WhatsApp", () => {
     expect(await sendWhatsAppDelivery(three.id)).toBe("sent");
   });
 
+  it("sends no confirmation to a person the Workspace holds back", async () => {
+    const x = await setup();
+    await db().from("workspaces").update({ hold_sending: true }).eq("id", x.w.id).throwOnError();
+    await db().from("whatsapp_links").update({ confirmation_owed_at: new Date().toISOString() }).eq("workspace_id", x.w.id);
+    await sendWaitingWhatsApp(50);
+    expect(meta.sent.filter((m) => m.to === x.waId)).toHaveLength(0);
+    // Owed no longer, so it takes no place in later runs and is not sent once the hold ends.
+    expect((await db().from("whatsapp_links").select("confirmation_owed_at").eq("workspace_id", x.w.id).single()).data!.confirmation_owed_at).toBeNull();
+    await db().from("workspaces").update({ hold_sending: false }).eq("id", x.w.id).throwOnError();
+    await sendWaitingWhatsApp(50);
+    expect(meta.sent.filter((m) => m.to === x.waId)).toHaveLength(0);
+  });
+
   it("sends the confirmation after linking and counts it", async () => {
     const x = await setup();
     await db().from("whatsapp_links").update({ confirmation_owed_at: new Date().toISOString() }).eq("workspace_id", x.w.id);

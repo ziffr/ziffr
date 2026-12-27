@@ -110,6 +110,14 @@ describe("Ask Ziffr by WhatsApp", () => {
     expect(meta.sent.length).toBe(before);
   });
 
+  it("tells an account that is not linked nothing while the Workspace holds what goes out", async () => {
+    const x = await setup();
+    await db().from("workspaces").update({ hold_sending: true }).eq("id", x.w.id).throwOnError();
+    const stranger = phone();
+    await inbound(x, stranger, { type: "text", text: { body: "how are we doing?" } });
+    expect(meta.sent.filter((s) => s.to === stranger)).toHaveLength(0);
+  });
+
   it("gives an account that is not linked the one plain line, once, with no names, and takes no value from it", async () => {
     const x = await setup();
     const stranger = phone();

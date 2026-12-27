@@ -7,7 +7,7 @@ import * as feeds from "@ziffr/core/feeds";
 import * as feedSchedule from "@ziffr/core/feed-schedule";
 import * as feedSetup from "@ziffr/core/feed-setup";
 
-/** Creates a Feed (Owners and Admins). */
+/** Creates a Feed (Owners and Admins), one that updates as State. */
 export async function createFeed(name: string) {
   return attempt(async () => {
     const r = await feeds.createFeed(await currentActor(), String(name ?? ""), "state");

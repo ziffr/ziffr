@@ -36,11 +36,14 @@ let from = Infinity;
 let before = -Infinity;
 let needWon = false;
 let needOpen = false;
+// A quarter-to-date figure takes only the open deals that close by its quarter's end: the instant the day after it begins.
+const limits = {};
 for (const j of picked.jobs) {
   // Fail closed: a figure this table does not know would read nothing and file a wrong number.
   const need = READS[j.figure.name];
   if (!need) throw new Error('The figure ' + String(j.figure.name).slice(0, 40) + ' is not one this template reads. No search was made.');
   if (need.open) needOpen = true;
+  if (need.open && j.until) limits[j.until] = startOfDay(dayMs(j.until) + DAY_MS);
   if (!need.won) continue;
   needWon = true;
   const w = [startOfDay(dayMs(j.from)), startOfDay(dayMs(j.to) + DAY_MS)];
@@ -55,6 +58,7 @@ const todayMs = startOfDay(dayMs(picked.today));
 const idle = closing(todayMs, todayMs + DAY_MS);
 return [{ json: {
   windows,
+  limits,
   needWon,
   needOpen,
   won: search([is('hs_is_closed_won', 'true'), ...(needWon ? closing(from, before) : idle)]),

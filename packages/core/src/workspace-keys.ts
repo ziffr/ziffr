@@ -66,6 +66,9 @@ export function sealedVersion(stored: string | null | undefined): number | null 
   return m ? Number(m[1]) : null;
 }
 
+/** How long the Undo record of a bulk change to Metrics is kept (spec 0138); the Workspace Key job deletes older ones. */
+export const METRIC_BATCH_KEPT_MS = 86_400_000;
+
 /** A key derived from another under a label, 32 bytes (HKDF-SHA256, no salt: the input is already a random key). */
 function derive(key: Buffer, label: string, length = 32): Buffer {
   return Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), label, length));
@@ -343,7 +346,9 @@ async function rewrap(workspaceId: string, row: KeyRow, wrapper: KeyWrapper, key
 }
 
 async function keyRows(workspaceId: string): Promise<KeyRow[]> {
-  const { data, error } = await db().from("workspace_keys").select("version, wrapped, wrapper, retired_at, pending_until").eq("workspace_id", workspaceId).order("version");
+  // Next answers the same GET twice in one render from memory: a page that makes a Workspace's first key would read
+  // the empty answer again, hold no key and show its new values as empty. A read with a signal of its own is always sent.
+  const { data, error } = await db().from("workspace_keys").select("version, wrapped, wrapper, retired_at, pending_until").eq("workspace_id", workspaceId).order("version").abortSignal(new AbortController().signal);
   if (error) throw new ServerFault("The Workspace Key could not be read.");
   return (data ?? []) as KeyRow[];
 }

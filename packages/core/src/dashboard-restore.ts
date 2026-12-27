@@ -4,6 +4,7 @@
 import { db } from "./db";
 import { insertSealed, sealedPatch } from "./sealed-columns";
 import { ServerFault } from "./server-fault";
+import { withoutLineage } from "./lineage-strip";
 
 type Row = Record<string, unknown>;
 
@@ -41,12 +42,19 @@ export async function replaceDashboard(ws: string, dashboardId: number, words: R
   const oldIds = old.data.map((w) => w.id as number);
   // Sealed before anything is written, so a Workspace Key that cannot be used stops the restore with nothing changed.
   const patch = await sealedPatch("dashboards", ws, dashboardId, words);
-  const added = (await insertSealed("widgets", ws, widgets)).map((w) => w.id as number);
+  // A lineage id is unique in the Workspace and the old widgets still hold theirs, so the new ones take them last (spec 0136).
+  const added = (await insertSealed("widgets", ws, widgets.map(withoutLineage))).map((w) => w.id as number);
+  const keepPairs = async () => {
+    // One already held elsewhere is refused by the database and stays there; the restore stands either way.
+    for (const [i, w] of widgets.entries()) {
+      if (typeof w.lineage_id === "string") await takeBack(() => db().from("widgets").update({ lineage_id: w.lineage_id }).eq("id", added[i]).eq("workspace_id", ws));
+    }
+  };
   let removing = false;
   try {
     const written = await db().from("dashboards").update(patch).eq("id", dashboardId).eq("workspace_id", ws);
     if (written.error) throw failed();
-    if (!oldIds.length) return;
+    if (!oldIds.length) return await keepPairs();
     removing = true;
     const removed = await db().from("widgets").delete().eq("workspace_id", ws).in("id", oldIds);
     if (removed.error) throw failed();
@@ -55,7 +63,7 @@ export async function replaceDashboard(ws: string, dashboardId: number, words: R
       // The answer to a delete can be lost after it was done. The new widgets are taken away only once the old ones are
       // seen to be there still.
       const left = await widgetsLeft(ws, oldIds);
-      if (left === 0) return;
+      if (left === 0) return await keepPairs();
       if (left === null) throw e;
     }
     // As they were stored: the words are still sealed for this dashboard.
@@ -63,4 +71,5 @@ export async function replaceDashboard(ws: string, dashboardId: number, words: R
     if (added.length) await takeBack(() => db().from("widgets").delete().eq("workspace_id", ws).in("id", added));
     throw e;
   }
+  await keepPairs();
 }

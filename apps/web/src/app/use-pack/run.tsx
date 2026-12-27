@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScreenHeading } from "@/app/first-steps/parts";
 import { PHONE_ACTIONS, PHONE_BUTTON } from "@/app/setup/phone";
+import { noticeLooks } from "@/components/looks-notice";
 import { Button } from "@/components/ui/button";
 import { isActionError, shown, type ActionError } from "@/lib/action-error";
 import type { SetupRun } from "@ziffr/core/pack-setup";
@@ -36,6 +37,7 @@ export function SettingUp({ takeStep, onDone, onChange }: Props) {
       while (here.current) {
         const answered: PackStartStep | ActionError = await takeStep(run);
         if (isActionError(answered)) { setStopped(answered.error); break; }
+        noticeLooks(answered.looksLeftOut);
         if (answered.done) { onDone(answered.result); break; }
         run = answered.run;
         setProgress({ made: answered.made, of: answered.of });

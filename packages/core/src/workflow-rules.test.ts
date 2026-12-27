@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addWorkingDays, arrivalKind, dueDate, STEP_TITLE, stepLabel, unusualReasons, workingPeriod } from "./workflow-rules";
+import { addWorkingDays, arrivalKind, defaultDueWorkingDays, dueDate, STEP_TITLE, stepLabel, unusualReasons, workingPeriod } from "./workflow-rules";
 import { metric } from "./test/fixtures";
 import { JANUARY, periodEnd } from "./periods";
+import { addDaysTo } from "./asking-schedule";
 
 describe("workflow rules", () => {
   it("skips weekends when counting working days", () => {
@@ -98,9 +99,13 @@ describe("a Workflow step in words", () => {
     expect(stepLabel({ ...item, kind: "tick", assignee: "sara", dueWorkingDays: 1 }, people)).toBe("1 working day after the period: Sara ticks off “Invoices must be in by Friday.”");
     expect(stepLabel({ ...item, kind: "tick", assignee: null, dueWorkingDays: 3 }, people)).toBe("3 working days after the period: nobody yet ticks off “Invoices must be in by Friday.”");
     expect(stepLabel({ ...item, kind: "tick", assignee: "sara", dueWorkingDays: 0 }, people)).toBe("At the end of the period: Sara ticks off “Invoices must be in by Friday.”");
-    expect(stepLabel({ type: "send_snapshot", id: "snap-one-aaaa", dashboardId: 1, people: [], groups: [] }, people)).toBe("When the period is finished, send its Snapshot of a dashboard to nobody yet");
+    expect(stepLabel({ type: "send_snapshot", id: "snap-one-aaaa", dashboardId: 1, people: [], groups: [] }, people)).toBe("When everything is in, send the period's Closing Snapshot of a dashboard to nobody yet");
     const send = { type: "send_snapshot" as const, id: "snap-one-aaaa", dashboardId: 7, people: ["ben", "gone"], groups: [2, 9] };
-    expect(stepLabel(send, people, [{ id: 2, name: "Board" }], [{ id: 7, name: "Board KPIs" }])).toBe("When the period is finished, send its Snapshot of Board KPIs to Ben, someone, Board, a Group");
+    expect(stepLabel(send, people, [{ id: 2, name: "Board" }], [{ id: 7, name: "Board KPIs" }])).toBe("When everything is in, send the period's Closing Snapshot of Board KPIs to Ben, someone, Board, a Group");
+    expect(stepLabel({ ...send, people: ["ben"], groups: [], when: { weekday: 1, time: "08:00" }, sendAnyway: 5 }, people)).toBe("On Monday at 08:00, once everything is in, send the period's Closing Snapshot of a dashboard to Ben; with something missing, on working day 5 after the period");
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    days.forEach((day, i) => expect(stepLabel({ ...send, when: { weekday: i + 1, time: "08:00" } }, people)).toContain(`On ${day} at 08:00,`));
+    expect(stepLabel(send, people, [], [{ id: 1, name: "Other" }, { id: 7, name: "Board KPIs" }])).toContain("Snapshot of Board KPIs to");
     expect(Object.keys(STEP_TITLE)).toEqual(["remind", "escalate", "check", "approve", "tell", "publish", "checklist", "send_snapshot"]);
   });
   it("adds no working days for none", () => {
@@ -126,5 +131,30 @@ describe("a Rating and the Unusual Value check (spec 0122)", () => {
     const check = { type: "check" as const, changePct: 10, outsideTarget: true };
     expect(unusualReasons(rating, -1, 3, "2027-01-04", check, JANUARY, { decimal: ".", thousands: "," } as never, { min: 2, max: null })).toEqual([]);
     expect(unusualReasons(metric({ period: "week" }), -1, 3, "2027-01-04", check, JANUARY, { decimal: ".", thousands: "," } as never, { min: 2, max: null })).not.toEqual([]);
+  });
+});
+
+describe("the default Due Date of a new Workflow", () => {
+  const on = (day: number) => ({ hour: 13, days: { kind: "chosen_weekdays" as const, days: [day] } });
+  it("is after the first ask that follows the period, whatever weekday that is", () => {
+    expect(defaultDueWorkingDays(on(1), "week")).toBe(2);
+    // A week ends on Sunday: asked on Tuesday, due on Wednesday.
+    expect(defaultDueWorkingDays(on(2), "week")).toBe(3);
+    expect(defaultDueWorkingDays(on(5), "week")).toBe(6);
+  });
+  it("covers every weekday a month can end on, and no schedule asks every day", () => {
+    expect(defaultDueWorkingDays(on(2), "month")).toBe(6);
+    expect(defaultDueWorkingDays(undefined, "day")).toBe(2);
+  });
+  it("counts an every-n-days schedule from its own start, and gives none for a schedule that never asks", () => {
+    expect(defaultDueWorkingDays({ hour: 13, days: { kind: "every_n_days", n: 3, from: "2026-01-05" } }, "week")).toBeGreaterThan(0);
+    expect(defaultDueWorkingDays({ hour: 13, days: { kind: "chosen_weekdays", days: [] } }, "week")).toBe(0);
+  });
+  it("never puts a Due Date before the ask, for each of the coming weeks", () => {
+    for (let day = 1; day <= 7; day++) {
+      const n = defaultDueWorkingDays(on(day), "week");
+      const end = "2026-12-27";
+      expect(addWorkingDays(end, n) > addDaysTo(end, day)).toBe(true);
+    }
   });
 });

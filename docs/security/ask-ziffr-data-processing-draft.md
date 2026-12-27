@@ -15,4 +15,4 @@ What this changes: the provider receives the same kinds of data as with reading,
 ## Same sentences elsewhere
 
 - Workspace settings, Ask Ziffr: the box before **Save key** (see `apps/web/src/app/settings/workspace/ask-ziffr.tsx`) says where the questions go and that the provider's terms apply.
-- User guide: `docs/user-guide/16-workspace-settings.md`, section Ask Ziffr, "What goes to your provider"; for Chat writes `docs/user-guide/04-connecting.md`, "Doing things by chat".
+- User guide: `docs/user-guide/25-workspace-settings.md`, section Ask Ziffr, "What goes to your provider"; for Chat writes `docs/user-guide/06-connecting.md`, "Doing things by chat".

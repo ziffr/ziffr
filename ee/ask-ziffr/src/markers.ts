@@ -6,7 +6,7 @@
 // final text; `neutraliseBraces` is what the loop applies to everything else that reaches the model (question, history, tool results), so a Metric
 // called `{{figure:revenue:latest}}` is data and expands nothing. Kept from the Writer's rules (`compose.ts`): links, images, markup, mentions and
 // invisible characters are stripped, and a cause is never stated. Pure but for the writer it is handed: no database, no network.
-import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, UNCHECKED_DE, hasLink, plain, stripMarkup, type Writer } from "./compose";
+import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, UNCHECKED_DE, hasLink, plain, stripMarkup, lineSentences, type Writer } from "./compose";
 import type { Facts, MetricFact } from "./tools";
 
 export { UNCHECKED_DE };
@@ -22,7 +22,7 @@ const MAX_SENTENCE_CHARS = 1_500;
 /** What a tool returned for one Metric in this turn, with the optional extras the checks use: Other Names, Targets and Attainments by period start. */
 export type MarkerMetric = MetricFact & { otherNames?: string[]; targets?: Map<string, number>; attainments?: Map<string, number> };
 /** Everything read in this turn (never remembered turns): the Metrics, with their values, and the Takeaways noted. */
-export type MarkerFacts = { metrics: Map<string, MarkerMetric>; takeaways: Facts["takeaways"] };
+export type MarkerFacts = { metrics: Map<string, MarkerMetric>; takeaways: Facts["takeaways"]; hierarchy?: boolean };
 /** The Writer of `compose.ts` plus the period code the checks need: the period before one, and the period starts a sentence names (optional; without it only names the Writer writes, or ISO dates, are recognised). */
 export type MarkerWriter = Writer & { previous(f: MetricFact, start: string): Promise<string | null>; periodsIn?(f: MetricFact, sentence: string): string[] | Promise<string[]> };
 /** What Ziffr showed as a figure: a marker it expanded or a typed number it matched, for the "figures shown" line. */
@@ -34,7 +34,7 @@ export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: bool
 export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number } & ({ strictTyped?: true; knownNames: string[] } | { strictTyped: false; knownNames?: string[] });
 
 // A period marker names a date for Ziffr to write as the Workspace's own period label ("November 2026"), so the model never types a year or day: `{{period:2026-11-01}}` or `{{period:SLUG:2026-11-01}}`.
-const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3})|period:(?:([a-z0-9-]{1,120}):)?(\d{4}-\d{2}-\d{2}))\}\}/g;
+const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120})(?::(\d{4}-\d{2}-\d{2}|latest))?|takeaway:(t\d{1,3})|period:(?:([a-z0-9-]{1,120}):)?(\d{4}-\d{2}-\d{2}))\}\}/g;
 /** Whether text is a real calendar date from 1990 to 2100. */
 const realDate = (d: string): boolean => { const [y, m, day] = d.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, day)); return y >= 1990 && y <= 2100 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
 // Brace look-alikes that NFKC does not fold to `{` or `}`; the ASCII braces and these are never allowed to stay in a sentence.
@@ -324,6 +324,7 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
     const t = facts.takeaways.get(slug);
     if (!t || !t.text) return null;
     shown.push({ kind: "takeaway", slug: null, period: null, text: slug });
+    if (t.plain && lang === "de" && t.de) return t.de;
     return `${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
   }
   if (kind === "period") {
@@ -342,6 +343,13 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
   }
   const f = facts.metrics.get(slug);
   if (!f?.fetched) return null;
+  // A marker without a period means something only for a Hierarchy figure read for one period: there is just the one.
+  if (!period && !(kind === "figure" && f.shown?.size === 1 && !f.values.size)) return null;
+  if (f.shown && kind === "figure") {
+    const at = !period || period === "latest" ? ([...f.shown.keys()].sort().pop() ?? null) : await w.resolve(f, period);
+    const row = at ? f.shown.get(at) : undefined;
+    if (at && row) { const text = row.figure[lang]; shown.push({ kind: "figure", slug, period: at, text }); return text; }
+  }
   const p = period === "latest" ? latestOf(f) : await w.resolve(f, period);
   const none = lang === "de" ? "kein Wert erfasst" : "no value recorded";
   if (!p) return period === "latest" && f.ranges.length && kind === "figure" ? none : null;
@@ -378,20 +386,23 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
   let text = plain(raw.slice(0, MAX_INPUT_CHARS)).replace(SENTINELS, " ").replace(/[\uE000-\uF8FF]/g, " ");
   const datas = [...facts.metrics.values()].flatMap((f) => [f.name, ...(f.otherNames ?? [])]).concat([...facts.takeaways.values()].flatMap((t) => [t.text, t.footer ?? ""]));
   for (const d of datas) if (d && BRACES.test(d.normalize("NFKC")) && text.includes(d.normalize("NFKC"))) text = text.split(d.normalize("NFKC")).join(neutraliseBraces(d));
-  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
-  const out: string[] = [];
+  const sentences = lineSentences(text);
+  let reply = "", lastLine = -1;
   const shown: ShownFigure[] = [];
   let failed = 0, good = 0, markers = 0, chars = 0, lineAt = -1;
+  // What was dropped: a sentence with a marker or a digit may have carried part of the answer.
+  let lostMarker = false, lostDigit = false;
+  const lost = (x: string) => { if (BRACES.test(x)) lostMarker = true; if (/\p{N}/u.test(x)) lostDigit = true; };
   // The line is reserved when the first sentence fails but written last, after the content: never the first words of an answer that has other content.
   const fail = () => { failed++; if (lineAt < 0) { lineAt = 0; chars += line.length; } };
-  for (const sentence of sentences) {
-    if (sentence.length > MAX_SENTENCE_CHARS) { fail(); continue; }
+  for (const { sentence, line: at, gap, bullet } of sentences) {
+    if (sentence.length > MAX_SENTENCE_CHARS) { lost(sentence); fail(); continue; }
     const found: { kind: string; slug: string; period: string }[] = [];
     let ok = true;
     let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string, pslug?: string, pdate?: string) => {
       if (markers >= MAX_MARKERS || found.length >= MAX_MARKERS) { ok = false; return " "; }
       markers++;
-      found.push(kind ? { kind, slug: slug!, period: period! } : pdate ? { kind: "period", slug: pslug ?? "", period: pdate } : { kind: "takeaway", slug: ref!, period: "" });
+      found.push(kind ? { kind, slug: slug!, period: period ?? "" } : pdate ? { kind: "period", slug: pslug ?? "", period: pdate } : { kind: "takeaway", slug: ref!, period: "" });
       return ` ${sentinel(found.length - 1)} `;
     });
     // Spacing is settled before any check, so the checks see what the reader will see.
@@ -423,11 +434,14 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
       final = model.replace(SENTINELS, (c) => expanded[c.charCodeAt(0) - SENTINEL_BASE] ?? "").replace(/ {2,}/g, " ").trim();
       if (!final) ok = false;
     }
-    if (ok && chars + final.length + (out.length ? 1 : 0) > maxChars) { fail(); break; }
-    if (!ok) { fail(); continue; }
-    good++; chars += final.length + 1; out.push(final); shown.push(...mine);
+    const piece = at === lastLine ? ` ${final}` : `${reply ? gap : ""}${bullet}${final}`;
+    if (ok && chars + piece.length > maxChars) { lost(sentence); fail(); break; }
+    if (!ok) { lost(sentence); fail(); continue; }
+    good++; chars += piece.length; reply += piece; lastLine = at; shown.push(...mine);
   }
-  if (sentences.length && raw.length > MAX_INPUT_CHARS) fail();
-  if (failed > 0) out.push(line);
-  return { text: out.join(" "), shown, unchecked: failed > 0, allUnchecked: failed > 0 && good === 0, markers };
+  if (sentences.length && raw.length > MAX_INPUT_CHARS) { lostMarker = true; fail(); }
+  // An answer about a Hierarchy whose figures Ziffr wrote and are all there does not warn about a dropped remark of the model's own.
+  const quiet = Boolean(facts.hierarchy) && good > 0 && !lostMarker && (!lostDigit || shown.some((x) => x.kind === "figure" || x.kind === "takeaway"));
+  if (failed > 0 && !quiet) reply += `${reply ? (reply.includes("\n") ? "\n" : " ") : ""}${line}`;
+  return { text: reply, shown, unchecked: failed > 0 && !quiet, allUnchecked: failed > 0 && good === 0, markers };
 }

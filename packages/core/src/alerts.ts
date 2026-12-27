@@ -101,7 +101,7 @@ async function seen(actor: Actor, metricId: unknown): Promise<Metric> {
 
 /** Refuses a condition the Metric cannot give: a malformed one, a share of target without a target, "not in by its Due
  * Date" without a Workflow. Plain Errors in Ziffr's words, so a person reads why. */
-async function checkPossible(actor: Actor, metric: Metric, c: AlertCondition): Promise<void> {
+export async function checkPossible(actor: Actor, metric: Metric, c: AlertCondition): Promise<void> {
   if (!validCondition(c)) throw new AlertRefused("That is not a condition an Alert can wait for.");
   if (c.kind === "share_of_target") {
     const range = { min: metric.target_min ?? null, max: metric.target_max ?? null };
@@ -125,7 +125,7 @@ function checkOptions(delivery: unknown, include: unknown): { delivery: AlertDel
 }
 
 /** A way of delivery the person can be reached on here, or refused in plain words. A way an Alert already has is kept as it is. */
-async function checkReachable(actor: Actor, delivery: AlertDelivery, stored?: string | null): Promise<void> {
+export async function checkReachable(actor: Actor, delivery: AlertDelivery, stored?: string | null): Promise<void> {
   if (delivery === "usual" || delivery === "email" || delivery === stored) return;
   if (!(await alertDeliveriesFor(actor)).includes(delivery)) throw new AlertRefused(`You are not connected to ${DELIVERY_NAME[delivery]} in this Workspace, so an Alert cannot tell you there. Connect it under Your channels first.`);
 }
@@ -184,9 +184,8 @@ const limitWords = (perPerson: number): Record<string, string> => ({
   metric_limit: `You already hold ${ALERTS_PER_METRIC} Alerts on this Metric. Change or delete one to make another.`,
 });
 
-/** Makes an Alert for the acting person on a Metric they may see; returns its id. The limits are checked in the
- * database under a lock, so Alerts made at once cannot pass them together. Never in the demo. */
-export async function createAlert(actor: Actor, input: AlertInput): Promise<number> {
+/** Everything createAlert refuses before it writes: asked on its own before a new Metric is shared (new-metric-settings.ts). */
+export async function checkAlert(actor: Actor, input: AlertInput) {
   refuseInDemo(actor);
   if (typeof input !== "object" || input === null) throw new AlertRefused("That is not an Alert.");
   const metric = await seen(actor, input.metricId);
@@ -201,6 +200,13 @@ export async function createAlert(actor: Actor, input: AlertInput): Promise<numb
   const { kind, level } = split(input.condition);
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
   if (webhookIds.length && kind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
+  return { metric, delivery, include, kind, level, webhookIds };
+}
+
+/** Makes an Alert for the acting person on a Metric they may see; returns its id. The limits are checked in the
+ * database under a lock, so Alerts made at once cannot pass them together. Never in the demo. */
+export async function createAlert(actor: Actor, input: AlertInput): Promise<number> {
+  const { metric, delivery, include, kind, level, webhookIds } = await checkAlert(actor, input);
   const [id] = await reserveIds("alerts", 1);
   const row = await sealRow("alerts", actor.workspaceId, { id, level });
   const [perWorkspace, perPerson] = await Promise.all([sendingLimit("alertsPerWorkspace"), effectiveLimit("alertsPerPerson", actor.workspaceId)]);

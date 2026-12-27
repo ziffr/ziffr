@@ -3,9 +3,10 @@
   "shared": {
     "steps": {
       "feedKey": {
-        "text": "In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for {feed}, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.",
+        "text": "In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for {feed}, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.",
         "link": "feeds"
       },
+      "keyInFile": "The file already holds your new Feed Key on the nodes that talk to Ziffr, so there is nothing to paste. Do not share the file: whoever has it can send values for {feed}'s Metrics until you revoke the key in Ziffr.",
       "headerAuth": "In n8n open the credential {credential}, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.",
       "import": "In n8n choose **Workflows, Import from file** and pick `{file}`.",
       "runDaily": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow: it runs every day at 9 (UTC).",
@@ -13,7 +14,7 @@
       "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.",
       "crmRun": "Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.",
       "crmOwners": "For salespeople with their own Metrics, fill in the **Owners** node.",
-      "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
+      "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed-qtd` or `pipeline`. For **Closed this quarter** take `closed-qtd` (won since the quarter began); `closed` is the Metric's own period only. For **Pipeline value** take `pipeline-qtd` (what can still close this quarter); where the CRM has commit and best case, they take their `-qtd` figures too. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
       "check": {
         "text": "In Ziffr press **Check my setup** under {feed}, or open {checkLink}. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).",
         "link": "check"
@@ -44,7 +45,7 @@
       "steps": [
         "@feedKey",
         "@import",
-        "Open the **Settings** node and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put {slugs} in the column `metric`.",
+        "Open the **Settings** node and check the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab; fill in what you did not type at download. The sheet needs the columns `metric`, `value` and, if you like, `period`: put {slugs} in the column `metric`.",
         "Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.",
         "@headerAuth",
         "@runDaily",
@@ -59,7 +60,7 @@
       "steps": [
         "@feedKey",
         "@import",
-        "Open the **Settings** node and fill in the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of {slugs}.",
+        "Open the **Settings** node and check (fill in what you did not type at download) the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of {slugs}.",
         "Add the credential **Microsoft Excel OAuth2 API** in n8n and choose it in **Read the table**. n8n's credential needs an app registration in Microsoft Entra (a client id and secret); n8n's Microsoft credentials guide says how. Ask for the least access you can: the template only reads, so grant read access to files if n8n lets you choose.",
         "@headerAuth",
         "@runDaily",
@@ -197,7 +198,7 @@
         "@feedKey",
         "@import",
         "Open the **Settings** node: your time zone.",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.",
         "Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.",
         "@headerAuth",
         "@crmRun",
@@ -216,7 +217,7 @@
         "@feedKey",
         "@import",
         "Open the **Settings** node: your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.",
         "Choose the Salesforce credential in **Read totals**.",
         "@headerAuth",
         "@crmRun",
@@ -236,7 +237,7 @@
         "Open the **Settings** node: your deals' currency (such as `EUR`) and your time zone.",
         "In n8n add a credential of the type **Header Auth** named `Pipedrive API Token`: name `x-api-token`, value the token. Choose it in **Read won deals** and **Read open deals**. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter `api.pipedrive.com`.",
         "@headerAuth",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their Pipedrive user id>`.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their Pipedrive user id>`.",
         "@crmRun",
         "@check"
       ],
@@ -256,7 +257,7 @@
         "Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.",
         "In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.",
         "@headerAuth",
-        "@crmFigures",
+        "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closedWon` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
         "Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.",
         "@check"
       ],
@@ -278,7 +279,7 @@
         "In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read totals**.",
         "Open the **Settings** node: `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.",
         "@headerAuth",
-        "@crmFigures For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.",
+        "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.",
         "@crmRun",
         "@check"
       ],
@@ -288,6 +289,27 @@
         "Compare the totals in Ziffr with Zoho's own report: they come from the queries `SUM(Amount)` and `COUNT(Amount)` per Owner, so a difference usually means a different time zone, a currency, or deals the Zoho user cannot see.",
         "The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's Zoho user id.",
         "An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric."
+      ]
+    },
+    "n8n/google-forms": {
+      "steps": [
+        "In Google Forms open your form, choose **Responses**, then **Link to Sheets**: Google keeps every answer as a row in that sheet (the tab is usually called `Form Responses 1`, the first row holds the questions, and the first column `Timestamp` is when the answer came). If the form has no sheet yet, this makes one.",
+        "In Ziffr make a Metric for each figure you want, of the period you want to see (day, week, month, quarter or year), and let the Feed fill it.",
+        "@feedKey",
+        "@import",
+        "In n8n add a credential **Google Sheets OAuth2 API** named `Google Sheets account` and choose it in **Read the form answers**. The Google account needs to read the response sheet.",
+        "Open the **Settings** node and fill in what you did not type at download: your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`), the tab name (`Form Responses 1` unless you renamed it), your time zone, and only if they differ from the defaults `periodColumn` (the question that holds the period, `Timestamp` unless a question asks the person to type one), `numberFormat` (`auto`, `us` for 1,234.5 or `european` for 1.234,5) and `dateOrder` (`month-first` for 12/05/2026 as 5 December, or `day-first`).",
+        "@headerAuth",
+        "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): `count` (how many answered), `count:<question>`, `avg:<question>`, `sum:<question>`, `min:<question>`, `max:<question>` or `share:<question>=<answer>` (the percent who gave that answer). Write the question as its header in small letters with hyphens: **Satisfaction score** is `satisfaction-score`. A figure with `=` can only be set by an Owner or Admin. The guide has a table.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure. A run with nothing new ends green and sends nothing.",
+        "If the run stops with a list of headers, the `periodColumn` in **Settings** is not one of them: copy it from that list.",
+        "A line in the output of **Figures** such as \"3 answers skipped, not a period\" names the rows whose period could not be read. They are left out of every figure.",
+        "A period in which nobody answered gets no value, not 0. An answer 401 means the Feed Key is wrong, ended or revoked."
       ]
     },
     "n8n/any": {

@@ -64,6 +64,7 @@ export async function setWorkspaceQuietHours(actor: Actor, input: unknown): Prom
   await refuseInDemo(actor);
   const rule = input === null ? null : checkRule(input, knownTimeZone);
   if (typeof rule === "string") throw new Error(rule);
+  if (actor.checkOnly) return;
   // The default is read in the Workspace's zone: a zone of its own would not mean the same to everyone.
   const clean = rule && { ...rule, timeZone: null };
   const before = (await quietHours(actor)).workspace;

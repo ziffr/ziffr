@@ -60,7 +60,7 @@ describe("the note on a Held Reply's page (spec 0064)", () => {
     expect(await heldReplyView(token!)).toMatchObject({ question: "Anything behind it?", notes: [{ position: 1, asks: true }] });
     const before = (await rowsOf("deliveries", { workspace_id: w.id })).length;
     const done = await confirmHeldReply(token!, undefined, { 1: "Two visits moved.", 2: "Nobody's" });
-    expect(done).toMatchObject({ ok: true, detail: expect.stringContaining("Your note was saved.") });
+    expect(done).toMatchObject({ ok: true, detail: expect.stringContaining("Your note was saved: “Two visits moved.”") });
     expect(done!.detail).not.toContain("Anything behind");
     expect((await rowsOf("deliveries", { workspace_id: w.id })).length).toBe(before);
     expect(await rowsOf("value_notes", { metric_id: m.id })).toHaveLength(1);
@@ -77,6 +77,23 @@ describe("the note on a Held Reply's page (spec 0064)", () => {
     expect(plain!.notes).toEqual([expect.objectContaining({ position: 1, asks: false })]);
     expect(plain).not.toHaveProperty("question");
     expect(await heldReplyView(second!)).not.toHaveProperty("notes");
+  });
+});
+
+describe("an offer and a Held Reply", () => {
+  it("shows a correction in words as its one button, and takes a yes only for the offer it was sent to", async () => {
+    const s = await promptFor();
+    const send = async (text: string) => {
+      const before = await linksTo(s.annMail);
+      await receive({ from: s.annMail, token: s.d.reply_token, text });
+      return (await linksTo(s.annMail)).find((t) => !before.includes(t));
+    };
+    await confirmHeldReply((await send("45"))!);
+    const correction = (await send("correction: it's 47, not 45."))!;
+    expect(await heldReplyView(correction)).toMatchObject({ offerOnly: true, offer: { label: expect.stringContaining("47") } });
+    const stale = (await send("yes"))!;
+    await confirmHeldReply(stale);
+    expect((await valuesOf(s.m.id)).map((v) => v.value)).toEqual([45]);
   });
 });
 

@@ -249,7 +249,7 @@ export const smtpTransport: MailTransport = async (mail) => smtpTransportWith(aw
  * address must be one plain address and the subject is put on one line; returns the provider's Message-ID. */
 export async function sendMail(mail: OutgoingMail, workspaceId: string | null, transport: MailTransport = smtpTransport): Promise<string> {
   // A Practice Workspace sends none of these, whatever the address: only its Deliveries to its own person may go.
-  if (workspaceId !== null) await assertMayLeave(workspaceId, "email");
+  if (workspaceId !== null) await assertMayLeave(workspaceId, "email", { destination: mail.to });
   if (neverRouted(mail.to)) throw new Error("That address cannot be mailed.");
   const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
@@ -363,7 +363,7 @@ async function signsIn(workspaceId: string, personId: string): Promise<boolean> 
 /** Sends one queued Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendDelivery(id: number, transport: MailTransport = smtpTransport): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, subject, body, attempts, reply_token, unsubscribe_token, form_token_id, prompt_id, action_id, alert_metric_id, alert_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined, tell_arrivals, external_ref")
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, subject, body, attempts, reply_token, unsubscribe_token, form_token_id, prompt_id, action_id, alert_metric_id, alert_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined, tell_arrivals, figures_metrics, external_ref")
     // Email only: a queued Slack Delivery is sent by slack-send.ts, never as an email.
     .eq("id", id).eq("connector", "email").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
   if (!found) return "skipped";

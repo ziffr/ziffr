@@ -37,7 +37,7 @@ function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => stri
       <span className="text-xs text-muted-foreground">{s.at ? format(new Date(s.at), "d MMM yyyy") : ""}</span>
       <span>
         <span className="font-medium">{words[s.kind]}</span>
-        {s.kind === "undone" && s.value === null && <> addition</>}
+        {s.kind === "undone" && s.value === null && <> value</>}
         {s.value !== null && <> <span className={s.superseded ? "fig text-muted-foreground line-through" : "fig"}>{text(s.value)}</span></>}
         <span className="text-muted-foreground">
           {/* A Filled-in Value says whose it is and who typed it (GLOSSARY: Filled-in Value): never one without the other. */}

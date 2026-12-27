@@ -18,6 +18,9 @@ describe("packVoucher", () => {
     expect(v.lines[1]).toContain("northwind/saas");
     expect(v.lines).toHaveLength(2);
   });
+  it("names the sender of a Kit Offer instead of calling it an uploaded file", () => {
+    expect(packVoucher({ id: "northwind/saas", signed: false, fromMarketplace: false, hasLogo: false, sentBy: "Fabrikam" }).lines[0]).toBe("Sent by Fabrikam. The Marketplace did not check it. Its name is what the file says about itself.");
+  });
   it("says an unsigned file that claims to be from Ziffr is not", () => {
     const v = packVoucher({ id: "ziffr/saas-metrics", signed: false, fromMarketplace: false, hasLogo: false });
     expect(v.lines.at(-1)).toBe("This file says it is from Ziffr. It is not signed by the Marketplace.");

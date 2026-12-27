@@ -94,7 +94,7 @@ No new term. **Automation Template** (GLOSSARY) already means an importable file
 ## Decisions (proposed 2026-11-22)
 
 1. **n8n templates are the main way, assistants are the side way.** A template is deterministic and scheduled; an assistant is neither, and its numbers are not verified (spec 0022).
-2. **The key is not in the file unless asked.** A file travels: it gets emailed, committed and pasted into chats.
+2. **The key is not in the file unless asked.** A file travels: it gets emailed, committed and pasted into chats. **Changed 2026-12-27 (owner, issue #3782):** a key made at download is written into the n8n workflow and the Make blueprint, "Make a new Feed Key" is ticked by default and the screen says what the file can do. Templates are offered on New metric, Who submits and Send values with a Feed; the download fills in slug, figure, sheet id and tab.
 3. **Only Ziffr's own list of templates can be named by a Pack.** Everything that ends up in someone's n8n was reviewed here.
 4. **Three templates to start**, chosen for how many teams already hold the numbers there: a sheet, billing, a CRM.
 5. **No new glossary term**: Automation Template covers both directions.

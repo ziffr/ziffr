@@ -2,16 +2,21 @@
 // The numbers on a Hierarchy and Item Access (spec 0131; GLOSSARY: Hierarchy Number, Item Access). The core decides who
 // may add a number or give access; this only offers the forms.
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { addNumber, bringBackNumber, changeItemAccess, changeNumber, dropNumber } from "@/app/hierarchy-actions";
+import { addNumber, bringBackNumber, changeItemAccess, changeNumber, changeTellLeads, dropNumber } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
-import { isActionError } from "@/lib/action-error";
+import { isActionError, type ActionError } from "@/lib/action-error";
+import type { YearStart } from "@ziffr/core/periods";
+import { RollUpSetting } from "./rollup";
 
-type Num = { id: string; name: string; rule: "added_up" | "own"; kind: "number" | "rating"; period: string; unit: string };
+type Num = { id: string; name: string; rule: "added_up" | "own"; kind: "number" | "rating"; period: string; unit: string; tellLeads: boolean };
+type Rolls = { changes: Record<string, { fromPeriod: string; ownCounts: boolean }[]>; today: string; yearStart: YearStart };
 type Grant = { itemId: string; personId: string | null; groupId: number | null };
 
 const RULES = { added_up: "Added up from the items below", own: "Each item's own value only" } as const;
@@ -19,7 +24,7 @@ const PERIODS = { day: "Day", week: "Week", month: "Month", quarter: "Quarter", 
 const OVER_TIME = { sum: "Add them up", average: "Take the average", last: "Take the latest", none: "Never sum them" } as const;
 
 /** One labelled choice from a list of values and words. */
-function Choice({ id, label, value, set, options }: { id: string; label: string; value: string; set: (v: string) => void; options: [string, string][] }) {
+export function Choice({ id, label, value, set, options }: { id: string; label: string; value: string; set: (v: string) => void; options: [string, string][] }) {
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
@@ -30,21 +35,21 @@ function Choice({ id, label, value, set, options }: { id: string; label: string;
   );
 }
 
-/** Runs one change and keeps its refusal to show. */
-function useChange() {
+/** Runs one change, confirms it, and keeps its refusal to show. */
+export function useChange() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (change: () => Promise<unknown>, done?: () => void) => start(async () => {
+  const run = <T,>(said: string | ((answer: T) => string), change: () => Promise<T | ActionError>, done?: () => void) => start(async () => {
     setError(null);
     const answer = await change();
     if (isActionError(answer)) setError(answer.error);
-    else done?.();
+    else { toast.success(typeof said === "function" ? said(answer) : said); done?.(); }
   });
   return { error, pending, run };
 }
 
 /** One attached number, with its change form and the question before it is removed. */
-function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string; number: Num; canChange: boolean }) {
+function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: string; number: Num; canChange: boolean; rolls: Rolls }) {
   const [open, setOpen] = useState<"change" | "remove" | null>(null);
   const [name, setName] = useState(n.name);
   const [rule, setRule] = useState<string>(n.rule);
@@ -63,6 +68,14 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
           <Button type="button" variant="outline" className={PHONE_BUTTON_SM} aria-label={`Remove ${n.name}`} onClick={() => show(open === "remove" ? null : "remove")}>Remove</Button>
         </span>
       </div>
+      {n.rule === "added_up" && <RollUpSetting hierarchyId={hierarchyId} number={n} changes={rolls.changes[n.id] ?? []} today={rolls.today} yearStart={rolls.yearStart} canChange={canChange} />}
+      {n.rule === "added_up" && (
+        <label className="flex min-h-11 items-start gap-3 py-1">
+          <Checkbox className="mt-0.5" checked={n.tellLeads} disabled={pending || (!canChange && !n.tellLeads)} onCheckedChange={(v) => run(v === true ? "Leads will be told." : "Leads will not be told.", () => changeTellLeads({ hierarchyId, numberId: n.id, on: v === true }))} />
+          <span>Tell each lead when everything below their item is in</span>
+        </label>
+      )}
+      {!open && error && <p role="alert" className="text-destructive">{error}</p>}
       {open === "change" && (
         <div className="space-y-3">
           <div className="space-y-1">
@@ -75,11 +88,11 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
               <Input id={`unit-${n.id}`} value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
             </div>
           )}
-          <Choice id={`rule-${n.id}`} label="Up the tree" value={rule} set={setRule} options={Object.entries(RULES)} />
+          <Choice id={`rule-${n.id}`} label="On the items above" value={rule} set={setRule} options={Object.entries(RULES)} />
           <Choice id={`period-${n.id}`} label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
           <p className="text-muted-foreground">The period can only change while nothing is recorded for this number.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
+          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run("Number changed.", () => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
         </div>
       )}
       {open === "remove" && (
@@ -87,7 +100,7 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
           <p>Remove {n.name} from every item? Its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. You can bring it back later.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
+            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run("Number removed.", () => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
             <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => show(null)}>Keep it</Button>
           </div>
         </div>
@@ -107,7 +120,7 @@ function Removed({ hierarchyId, removed, canRestore }: { hierarchyId: string; re
         {removed.map((n) => (
           <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="min-w-0 break-words">{n.name}</span>
-            {canRestore && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} aria-label={`Bring back ${n.name}`} onClick={() => run(() => bringBackNumber({ hierarchyId, numberId: n.id }))}>Bring back</Button>}
+            {canRestore && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} aria-label={`Bring back ${n.name}`} onClick={() => run("Number brought back.", () => bringBackNumber({ hierarchyId, numberId: n.id }))}>Bring back</Button>}
           </li>
         ))}
       </ul>
@@ -117,7 +130,7 @@ function Removed({ hierarchyId, removed, canRestore }: { hierarchyId: string; re
 }
 
 /** The numbers attached to the Hierarchy, and the form for another one. */
-export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarchyId: string; numbers: Num[]; removed: { id: string; name: string }[]; canAdd: boolean }) {
+export function NumbersCard({ hierarchyId, numbers, removed, canAdd, rolls }: { hierarchyId: string; numbers: Num[]; removed: { id: string; name: string }[]; canAdd: boolean; rolls: Rolls }) {
   const [name, setName] = useState("");
   const [rule, setRule] = useState<string>("added_up");
   const [period, setPeriod] = useState<string>("month");
@@ -132,7 +145,7 @@ export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarc
           ? <p className="text-sm text-muted-foreground">No numbers yet. Every item gets one of each number you add.</p>
           : (
             <ul className="divide-y text-sm">
-              {numbers.map((n) => <NumberRow key={n.id} hierarchyId={hierarchyId} number={n} canChange={canAdd} />)}
+              {numbers.map((n) => <NumberRow key={n.id} hierarchyId={hierarchyId} number={n} canChange={canAdd} rolls={rolls} />)}
             </ul>
           )}
         <Removed hierarchyId={hierarchyId} removed={removed} canRestore={canAdd && numbers.length < 10} />
@@ -146,11 +159,11 @@ export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarc
               <Label htmlFor="number-unit">Unit (optional)</Label>
               <Input id="number-unit" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
             </div>
-            <Choice id="number-rule" label="Up the tree" value={rule} set={setRule} options={Object.entries(RULES)} />
+            <Choice id="number-rule" label="On the items above" value={rule} set={setRule} options={Object.entries(RULES)} />
             <Choice id="number-period" label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
             <Choice id="number-time" label="Over several periods" value={aggregation} set={setAggregation} options={Object.entries(OVER_TIME)} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => addNumber({ hierarchyId, name, rule, period, aggregation, unit }), () => { setName(""); setUnit(""); })}>Add the number</Button>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run("Number added.", () => addNumber({ hierarchyId, name, rule, period, aggregation, unit }), () => { setName(""); setUnit(""); })}>Add the number</Button>
           </>
         )}
       </CardContent>
@@ -176,7 +189,7 @@ export function AccessCard({ hierarchyId, items, grants, people, groups, canGive
             {grants.map((g) => (
               <li key={`${g.itemId} ${g.personId ?? g.groupId}`} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-words"><span className="font-medium">{nameOf(g)}</span> <span className="text-muted-foreground">{itemName.get(g.itemId)}</span></span>
-                <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => changeItemAccess({ hierarchyId, itemId: g.itemId, ...(g.personId ? { personId: g.personId } : { groupId: g.groupId! }), remove: true }))}>Remove</Button>
+                <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run("Access removed.", () => changeItemAccess({ hierarchyId, itemId: g.itemId, ...(g.personId ? { personId: g.personId } : { groupId: g.groupId! }), remove: true }))}>Remove</Button>
               </li>
             ))}
           </ul>
@@ -186,7 +199,7 @@ export function AccessCard({ hierarchyId, items, grants, people, groups, canGive
             <Choice id="access-who" label="Person or Group" value={who} set={setWho} options={[["", "Choose"], ...people.map((p): [string, string] => [`p:${p.id}`, p.name]), ...groups.map((g): [string, string] => [`g:${g.id}`, `Group ${g.name}`])]} />
             <Choice id="access-item" label="Item" value={itemId} set={setItemId} options={items.map((i) => [i.id, i.name])} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="button" className={PHONE_BUTTON} disabled={pending || !who || !itemId} onClick={() => run(() => changeItemAccess({ hierarchyId, itemId, ...grantee(who) }), () => setWho(""))}>Give access</Button>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending || !who || !itemId} onClick={() => run("Access given.", () => changeItemAccess({ hierarchyId, itemId, ...grantee(who) }), () => setWho(""))}>Give access</Button>
           </>
         )}
       </CardContent>

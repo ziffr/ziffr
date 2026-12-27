@@ -17,6 +17,7 @@ pnpm test
 
 step "Code health: nothing unused, duplication and complexity under their ceilings"
 pnpm health
+pnpm check:published
 
 step "Calculations against the reference, full strength (when a calculation path changed)"
 # The paths are listed once, in .github/calculation-paths.txt; CI's `numbers` job reads the same file.

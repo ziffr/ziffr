@@ -147,6 +147,14 @@ export function targetFor(metric: Pick<Metric, "polarity" | "target_min" | "targ
   return { min: metric.target_min, max: metric.target_max, fromSeries: false, value: metric.polarity === "lower" ? metric.target_max : metric.target_min };
 }
 
+/** The Metric as one period's value is judged (GLOSSARY: Target Series, Target Range): with that period's target
+ * (targetFor) as its bounds, so a status chip, a tone and the words about a value say the same as Attainment does. A
+ * period's own target is stated as it is, also on a Total whose targets are added up. */
+export function judgedAgainst<M extends Pick<Metric, "polarity" | "target_min" | "target_max" | "total">>(metric: M, period: string, targets?: readonly Point[]): M {
+  const t = targetFor(metric, period, targets);
+  return { ...metric, target_min: t.min, target_max: t.max, total: t.fromSeries ? undefined : metric.total };
+}
+
 /** Attainment in %, higher always better (GLOSSARY: Attainment), computed by the Metric's own method or, without
  * one, by `workspaceMethod`, the Workspace's default. Required, so a caller that forgets it does not compile. Null
  * where the method has no percentage that means anything (`targetGap` gives the difference instead), without a

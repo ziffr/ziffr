@@ -1,6 +1,7 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
+import type { SlideDescription } from "@ziffr/pack/deck-description";
 import { assertGoalShapes, assertNoRatingOnWidget, becomesAllInSet, becomesAllRatings, holdsRating, withoutGoalShapes } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
@@ -8,13 +9,15 @@ import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
 import { db } from "./db";
 import { can, Forbidden, Refused, type Actor } from "./actor";
 import { ratingChangeRefusal } from "./rating-scale";
+import { storedChoice } from "./metric-choices";
+import type { PeriodChoice } from "./types";
 import { checkedFormula } from "./derived-metrics";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { deckMetricIds, deckMetricIdsAdded } from "./visibility";
 import { snapshotPartProblem } from "./snapshot-parts";
 import { describedDeck, isDescribed, madeRestoreProblem, partKey } from "./deck-form";
-import { readKeptSlides } from "./deck-kept-slides";
+import { partIsCut, readKeptSlides } from "./deck-kept-slides";
 import { widgetMetricIds } from "./widget-metrics";
 import { withoutUnaskedMetrics } from "./slide-text";
 import { isDashboardView, isView } from "./widget-templates";
@@ -170,6 +173,17 @@ async function assertDeckRestoreRatings(ws: string, nowDeck: { document?: unknow
   await assertGoalShapes(ws, back, now);
 }
 
+/** Writes a Version's kept choice into the two columns a Metric row holds it in. */
+function storeKeptChoice(patch: Record<string, unknown>): void {
+  if ("submission_rule" in patch) Object.assign(patch, storedChoice(patch.submission_rule as PeriodChoice));
+}
+
+/** The keys of the Snapshot Parts on these slides that the actor is sent, and sent whole: a Section they see only a part of is not among them. */
+async function partsSentWhole(actor: Actor, slides: readonly SlideDescription[]): Promise<Set<string>> {
+  const sent = await readKeptSlides(actor, slides);
+  return new Set(slides.flatMap((s) => (s.type === "snapshot" && sent.has(s.id) && !partIsCut(sent.get(s.id)) ? [partKey(s.snapshot)] : [])));
+}
+
 /** Writes an old state back and records it as a new version: history only ever grows. A restore places widgets
  * like a drop does (only known templates, only Metrics the restorer sees, including those named in settings), so an
  * old version cannot bring back a Metric that was taken off a shared dashboard. */
@@ -214,12 +228,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     await assertRevealConfirmed(actor, { type: "deck", id }, deckMetricIdsAdded(cur?.document, s.document, deckMade), opts.confirmReveal);
     // A made deck, or a form no reader knows, is held to more (spec 0069).
     // Its Snapshot Parts too: a restore puts their headlines back, so the restorer is one who is sent each of them.
-    const parts = new Set<string>();
-    for (const document of [cur?.document, s.document]) {
-      const slides = describedDeck(document, deckMade)?.slides ?? [];
-      const sent = await readKeptSlides(actor, slides);
-      for (const slide of slides) if (slide.type === "snapshot" && sent.has(slide.id)) parts.add(partKey(slide.snapshot));
-    }
+    const parts = await partsSentWhole(actor, [cur?.document, s.document].flatMap((d) => describedDeck(d, deckMade)?.slides ?? []));
     const refused = isDescribed(cur?.document) || isDescribed(s.document) ? madeRestoreProblem(cur?.document, s.document, deckMade, seen, parts) : null;
     if (refused === "hidden") throw new Error(HIDDEN);
     if (refused) throw new Refused("Ziffr cannot read the slides of this Version, so it is not restored.");
@@ -278,6 +287,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A Version without a Font Set had none picked, so the pick is cleared; only a key Ziffr knows is written back.
       await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), font_set: fontSet(s.font_set)?.key ?? null, ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({
         template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
+      // The widget it was, so its pair holds (spec 0136). Versions from before lineage ids name none.
+      ...((w as { lineage_id?: unknown }).lineage_id ? { lineage_id: (w as { lineage_id?: unknown }).lineage_id } : {}),
         owner_id: d?.owner_id ?? actor.personId, dashboard_id: id, saved: false,
       })));
       break;
@@ -305,7 +316,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A restore never turns a Derived Metric into a plain one or back: the kind stays what it is now, with its Sources.
       // A formula it brings back goes through the checks of changing one, so an old formula cannot reach what a change
       // would be refused (an input the Editor or the owner may not share, a Metric that is Derived since, itself).
-      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, kind, scale, aggregation, unit, unit_position, format, decimals, submission_rule, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
+      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, kind, scale, aggregation, unit, unit_position, format, decimals, submission_rule, in_period_aggregation, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
       const patch = Object.fromEntries(fields.filter((f) => f in kept).map((f) => [f, kept[f]]));
       // A Version without a Calculation Note had none, so a restore takes today's away (spec 0060).
       patch.calculation_note = calculationNoteFrom(kept.calculation_note);
@@ -331,6 +342,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       await keepAllowedRange(actor, id, now, patch);
       // A Rating's Scale is fixed and so is what goes with it: a Version brings back only what keeps the Steps' meaning (spec 0122).
       // Opened first, with its id (a sealed number is bound to its row): where targets are sealed the raw row holds none, and the check must see today's.
+      // A Version keeps the choice; the row keeps it in two columns.
+      storeKeptChoice(patch);
       if (now?.kind === "rating") { delete patch.allowed_min; delete patch.allowed_max; const why = ratingChangeRefusal((await openOne("metrics", ws, { ...now, id }))!, patch); if (why) throw new Refused(`This version cannot be restored: ${why}`); }
       mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.

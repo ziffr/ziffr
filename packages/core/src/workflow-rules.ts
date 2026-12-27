@@ -1,13 +1,14 @@
 // Workflow rules (GLOSSARY: Workflow, Due Date, Unusual Value). Pure: the editor, the metric page and the
 // engine compute due dates and checks the same way.
-import { addDays, format, isWeekend, parseISO } from "date-fns";
+import { addDays, isWeekend, parseISO } from "date-fns";
 import { periodEnd, periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
-import type { Metric, Period, Profile, WorkflowConfig, WorkflowStep } from "./types";
+import type { AskingSchedule, Metric, Period, Profile, WorkflowConfig, WorkflowStep } from "./types";
 import { formatChange } from "./format";
 import { changeBeyond, changePct } from "./exact";
+import { addDaysTo, nextAskingDay } from "./asking-schedule";
 import type { NumberStyle } from "./number-style";
+import { isoDay } from "./iso-day";
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 
 /** A date n working days later, skipping Saturdays and Sundays. */
 export function addWorkingDays(date: string, n: number) {
@@ -17,7 +18,26 @@ export function addWorkingDays(date: string, n: number) {
     d = addDays(d, 1);
     if (!isWeekend(d)) left--;
   }
-  return iso(d);
+  return isoDay(d);
+}
+
+/** The Due Date offset of a new Workflow when none is given: the fewest working days after a period ends that puts the
+ * Due Date after the first ask that follows that end, so a value is never due before Ziffr asks for it. The largest of
+ * the next periods' offsets (period ends fall on changing weekdays), at most 30. No Asking Schedule asks every day. */
+export function defaultDueWorkingDays(asking: AskingSchedule | null | undefined, period: Period): number {
+  const days = asking?.days ?? { kind: "every_day" };
+  let most = 0;
+  // Which day this starts counting from changes nothing but for an every-n-days schedule, which has its own start.
+  let start = periodStart(days.kind === "every_n_days" ? days.from : "2026-01-05", period, 1);
+  for (let i = 0; i < 28; i++, start = shiftPeriod(start, period, 1)) {
+    const end = periodEnd(start, period);
+    const ask = nextAskingDay(days, addDaysTo(end, 1));
+    if (!ask) continue;
+    let n = 1;
+    while (n < 30 && addWorkingDays(end, n) <= ask) n++;
+    most = Math.max(most, n);
+  }
+  return most;
 }
 
 /** When a period's value must be in (GLOSSARY: Due Date). */
@@ -74,7 +94,9 @@ export function stepLabel(s: WorkflowStep, people: Profile[], groups: { id: numb
     case "send_snapshot": {
       // The dashboard is named only when the viewer may open it (the page is given those); otherwise it is "a dashboard".
       const who = [...s.people.map(name), ...s.groups.map((g) => groups.find((x) => x.id === g)?.name ?? "a Group")];
-      return `When the period is finished, send its Snapshot of ${dashboards.find((d) => d.id === s.dashboardId)?.name ?? "a dashboard"} to ${who.length ? who.join(", ") : "nobody yet"}`;
+      const day = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(s.when?.weekday ?? 0) - 1];
+      const missing = s.sendAnyway ? `; with something missing, on working day ${s.sendAnyway} after the period` : "";
+      return `${day ? `On ${day} at ${s.when!.time}, once everything is in,` : "When everything is in,"} send the period's Closing Snapshot of ${dashboards.find((d) => d.id === s.dashboardId)?.name ?? "a dashboard"} to ${who.length ? who.join(", ") : "nobody yet"}${missing}`;
     }
   }
 }

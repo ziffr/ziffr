@@ -1,11 +1,18 @@
 // A small picture of Ziffr's own screens in an App Look (GLOSSARY: App Look): a side bar, a card with a figure, a button and
 // a good and a bad value, drawn with the look's variables only. Used on the Appearance page and in the Theme editor.
-import { appLookVars, type AppLook } from "@ziffr/core/app-look";
+import { DEFAULT_APP_LOOK, appLookVars, type AppLook } from "@ziffr/core/app-look";
 import { cn } from "@/lib/utils";
+
+// Ziffr's own look written out in full, so its card does not inherit the look the person wears.
+const ZIFFR: AppLook = { light: { ...DEFAULT_APP_LOOK.light, "--font-sans": "inter", "--font-heading": "inter" }, dark: DEFAULT_APP_LOOK.dark };
 
 /** The look as it would be drawn, light or dark. `look` must have passed `validateAppLook` (only checked forms are written out; null is Ziffr's own). */
 export function AppLookPreview({ look, mode, className }: { look: AppLook | null; mode: "light" | "dark"; className?: string }) {
-  const { vars, fonts } = look ? appLookVars(look) : { vars: {}, fonts: [] };
+  const base = appLookVars(ZIFFR);
+  const own = look ? appLookVars(look) : null;
+  // What a look leaves out is Ziffr's, not whatever the page around it wears.
+  const vars = { ...base.vars, ...own?.vars };
+  const fonts = [...new Set([...base.fonts, ...(own?.fonts ?? [])])];
   return (
     <div
       aria-hidden

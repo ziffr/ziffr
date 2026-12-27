@@ -3,9 +3,12 @@
 // corpus (corpus.ts) allows only files that have a page here, so the agent never answers from a file the site does not publish.
 
 /** Sections of the user guide chapters (by chapter number) that sync.mjs files under "getting-started". */
-const GETTING_STARTED = [1, 2, 3, 7];
+const GETTING_STARTED = [1, 2, 3, 4, 5];
 /** docs/guides/<name>.md -> [section, slug] (the `guides` table of sync.mjs). */
 export const GUIDE_PAGES: Readonly<Record<string, readonly [string, string]>> = {
+  "integration-guide": ["integration", "guide"], "admin-guide": ["admin", "guide"], "marketplace-guide": ["marketplace", "guide"],
+  "reading-a-takeaway": ["user-guide", "reading-a-takeaway"], methods: ["reference", "methods"], "pack-creators": ["packs-and-themes", "pack-creators"],
+  "showcase-service": ["packs-and-themes", "showcase-service"], "showcase-self-hosted": ["packs-and-themes", "showcase-self-hosted"],
   "self-hosting": ["self-hosting", "self-hosting"], email: ["self-hosting", "email"], jobs: ["self-hosting", "jobs"],
   usage: ["self-hosting", "usage"],
   api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], "github-feed": ["feeds", "github-feed"], zapier: ["feeds", "zapier"],

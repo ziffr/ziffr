@@ -20,6 +20,7 @@ const FROM_THE_CLOCK = [
   /\btoday\s*(?:[:=]|\?\?)\s*new Date\(\)(?!\.)/g,
   // The clock's calendar day, written out.
   new RegExp(String.raw`format\(\s*${NOW}\s*,\s*["']yyyy-MM-dd["']\s*\)`, "g"),
+  new RegExp(String.raw`\bisoDay\(\s*${NOW}\s*\)`, "g"),
   new RegExp(String.raw`${NOW}\.toISOString\(\)\.(?:slice\(0,\s*10\)|substring\(0,\s*10\)|split\(["']T["']\)\[0\])`, "g"),
 ];
 
@@ -27,13 +28,15 @@ const FROM_THE_CLOCK = [
  * demo's own pretend days, and what only previews or filters on screen. */
 const ALLOWED: Record<string, [places: number, why: string]> = {
   "apps/web/src/app/oauth/authorize/page.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
-  "apps/web/src/app/settings/feeds/feeds.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
+  "apps/web/src/app/settings/feeds/feed-panel.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/feeds/new-feed-form.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/keys/keys.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/starter-kits/try-it.tsx": [1, "Made-up sample numbers in a preview."],
   "apps/web/src/app/team/team-tabs.tsx": [1, "Only which Away entries the list shows."],
   "apps/web/src/app/workflows/asking-fields.tsx": [1, "Only where the server sent no clock: the demo."],
+  "apps/web/src/app/workflows/[id]/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
   "apps/web/src/app/workflows/page.tsx": [1, "Only the demo reads this day; a real Workspace's comes from its clock."],
+  "apps/web/src/components/quick-look-timeline.tsx": [1, "The earliest Due Date the field offers; no Period is chosen by it."],
   "apps/web/src/components/view-links.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/components/widget-frame.tsx": [1, "The earliest Due Date the field offers; no Period is chosen by it."],
   "apps/web/src/views/design-cumulative.tsx": [1, "As in display-periods.ts: only when no day comes with the data."],
@@ -42,7 +45,9 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/alert-message-claim.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/api-view-links.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/assistant-connections.ts": [4, "The last day a key, link or token works: an expiry, not a day of a Period."],
+  "packages/core/src/assistant-workspace.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/audit-log.ts": [1, "A date in a file name."],
+  "packages/core/src/automation-setup.ts": [2, "The last day a key works: an expiry, not a day of a Period."],
   "packages/core/src/calendar-links.ts": [1, "The stamp in a calendar file; its entries take the Workspace's day."],
   "packages/core/src/checklist.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/content-bulk.ts": [1, "The last day a new View Link works: an expiry, not a day of a Period."],
@@ -57,6 +62,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/feed-template-download.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/feeds.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/installation-usage.ts": [1, "The Installation's usage is counted in UTC days across Workspaces."],
+  "packages/core/src/held-sending-settings.ts": [1, "Which View Links still work: an expiry, counted in UTC as in view-links.ts."],
   "packages/core/src/metric-delete.ts": [1, "Which View Links still work: an expiry."],
   "packages/core/src/metrics.ts": [1, "Which View Links still work: an expiry."],
   "packages/core/src/pack-set-up-next.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
@@ -99,6 +105,7 @@ describe("today is the Workspace's day, not the server's (#1518)", () => {
       "workingPeriod(now, period)",
       "readAnswer(text, { today: new Date() })",
       'format(new Date(), "yyyy-MM-dd")',
+      "isoDay(new Date())",
       "new Date().toISOString().slice(0, 10)",
       "now.toISOString().substring(0, 10)",
       'new Date(Date.now() - 86_400_000).toISOString().split("T")[0]',

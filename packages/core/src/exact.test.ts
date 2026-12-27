@@ -47,3 +47,25 @@ describe("exact arithmetic", () => {
     expect(changePct(5, -10)).toBe(150);
   });
 });
+
+describe("lowestTerms", () => {
+  // The plain way, step by step: what the quicker one must agree with to the last digit.
+  const plain = (num: bigint, den: bigint) => {
+    let [x, y] = [num < BigInt(0) ? -num : num, den];
+    while (y) [x, y] = [y, x % y];
+    return { num: num / x, den: den / x };
+  };
+
+  it("gives the same fraction as Euclid's steps, for wide decimals and for anything else", () => {
+    // A generator with a fixed start, so a failure can be repeated.
+    let seed = 7;
+    const below = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const wide = (parts: number) => Array.from({ length: parts }, () => BigInt(below(2 ** 30))).reduce((a, b) => (a << BigInt(30)) | b, BigInt(0));
+    const [two, five] = [BigInt(2), BigInt(5)];
+    for (let i = 0; i < 4000; i++) {
+      const den = two ** BigInt(below(90)) * five ** BigInt(below(200)) * (below(2) ? BigInt(1) : BigInt(below(1000) + 1)) * (below(10) ? BigInt(1) : wide(6) + BigInt(1));
+      const num = wide(below(16)) * (below(2) ? five ** BigInt(below(150)) * two ** BigInt(below(60)) : BigInt(1)) * (below(3) ? BigInt(1) : BigInt(-1));
+      expect(lowestTerms({ num, den })).toEqual(plain(num, den));
+    }
+  });
+});

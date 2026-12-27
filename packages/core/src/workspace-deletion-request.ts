@@ -52,7 +52,7 @@ async function holdsPaidPlan(workspaceId: string, waitingLeaves: boolean): Promi
  * already waiting as gone. */
 async function whyNot(workspaceId: string, { person = true, asking = false } = {}): Promise<string | null> {
   if (workspaceId === DEMO_WORKSPACE_ID) return "The demo cannot be deleted.";
-  if (await isPracticeWorkspace(workspaceId)) return "A Practice Workspace is deleted with Start over, not here.";
+  if (await isPracticeWorkspace(workspaceId)) return "A Nordwind Workspace is deleted with Start over, not here.";
   // A Showcase is removed by its Runner (`pnpm showcase teardown`), never by a visitor acting as a made-up Owner.
   if (await isShowcaseWorkspace(workspaceId)) return "A Showcase Workspace is removed with the Showcase command, not here.";
   const { data, error } = await db().from("workspace_limits").select("set_by").eq("workspace_id", workspaceId).maybeSingle();

@@ -3,6 +3,8 @@
 // way a value can come in for someone else (fill-in-check.ts), so the app, a Prompt's answer and a form link never
 // disagree. It refuses in words that say what to do instead.
 
+import type { PeriodChoice } from "./types";
+
 /** The three who may fill in: the submitter's Stand-in, answering the Prompt Ziffr sent them in the submitter's place, the
  * Metric's owner and the owner of the Metric's Workflow. Recorded in the Audit Log as `as`. */
 export type FillInRole = "stand_in" | "metric_owner" | "workflow_owner";
@@ -23,7 +25,8 @@ export type FillInFacts = {
   submitterId: string;
   /** The submitter is a Feed, a program. */
   submitterIsFeed: boolean;
-  metric: { ownerId: string; derived: boolean; archived: boolean; rule: "add" | "reject" | "overwrite" | "keep_both" };
+  metric: { ownerId: string; derived: boolean; archived: boolean; /** The choice how a period's value is made (`choiceOf`), not the stored Submission Rule. */
+    rule: PeriodChoice };
   /** The Metric's Workflow: its owner, and the Due Date of the period; null for a Metric without one. */
   workflow: { ownerId: string; dueDate: string } | null;
   /** `by` is the submitter's Stand-in now. */
@@ -60,7 +63,7 @@ export function mayFillIn(f: FillInFacts): FillInVerdict {
   if (f.metric.derived) return no("A Derived Metric is computed, never filled in.");
   if (f.metric.archived) return no("An Archived Metric takes no values.");
   // Several people's values are combined in one period and do not keep whose part is whose.
-  if (f.metric.rule !== "reject" && f.metric.rule !== "overwrite") return no("This Metric adds up or keeps the values of several people, so nobody can fill in for someone else.");
+  if (f.metric.rule !== "reject" && f.metric.rule !== "overwrite") return no("This Metric makes its value from several people's values or keeps them all, so nobody can fill in for someone else.");
   if (f.periodCondensed) return no("This period was condensed and takes no more values.");
   if (f.periodLocked) return no("This period is locked: a late value is proposed as a Correction.");
   if (f.periodHasValue) return no("This period already has a value: a Correction changes it.");

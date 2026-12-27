@@ -27,6 +27,7 @@
       "result": "worked with changes",
       "note": "The first run failed on the query syntax and was fixed; then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace)."
     },
+    "n8n/google-forms": null,
     "n8n/any": null,
     "make/send-values": null,
     "zapier/custom-request": null

@@ -5,4 +5,4 @@
 import { closeChatWaysOfPracticeWorkspaces } from "../packages/core/src/practice-workspace.ts";
 
 const n = await closeChatWaysOfPracticeWorkspaces();
-console.log(`Closed the chat ways of ${n} Practice Workspace(s).`);
+console.log(`Closed the chat ways of ${n} Nordwind Workspace(s).`);

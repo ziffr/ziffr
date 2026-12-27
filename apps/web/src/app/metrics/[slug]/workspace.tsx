@@ -7,7 +7,8 @@ import { MessageSquarePlus, MousePointerClick, X } from "lucide-react";
 import { LazyMetricChart } from "@/components/lazy-metric-chart";
 import { JudgementLine } from "@/components/judgement-line";
 import { createAction } from "@/app/actions";
-import { formatValue } from "@ziffr/core/format";
+import { judgedAgainst } from "@ziffr/core/compare";
+import { formatValue, health } from "@ziffr/core/format";
 import type { ForecastPoint } from "@ziffr/core/forecast";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { Metric, Point, Profile } from "@ziffr/core/types";
@@ -21,6 +22,7 @@ import { periodRecordUrl } from "@/lib/period-record-url";
 export function MetricWorkspace({
   metric,
   points,
+  targets,
   forecast,
   forecastNote,
   planned,
@@ -44,6 +46,8 @@ export function MetricWorkspace({
   numberStyle: NumberStyle;
   metric: Metric;
   points: Point[];
+  /** The Target Series the values are judged against, period by period. */
+  targets?: Point[];
   forecast: ForecastPoint[] | null;
   /** Why there is no forecast yet, such as for a yearly Metric with fewer than four years of values. */
   forecastNote?: string | null;
@@ -83,7 +87,7 @@ export function MetricWorkspace({
     setSelected(period);
     const v = points.find((p) => p.period === period)?.value;
     const bad = metric.polarity === "lower" ? "high" : "low";
-    const off = (metric.target_max !== null && v! > metric.target_max) || (metric.target_min !== null && v! < metric.target_min);
+    const off = health(judgedAgainst(metric, period, targets), v) === "bad";
     setQuestion(off ? `Why is ${metric.name.toLowerCase()} so ${bad} in ${periodLabel(period, metric.period, yearStart)}?` : `What happened with ${metric.name.toLowerCase()} in ${periodLabel(period, metric.period, yearStart)}?`);
   };
 

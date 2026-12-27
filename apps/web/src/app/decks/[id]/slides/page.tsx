@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { promoteHref } from "@/lib/promote";
 import { can, Forbidden, Refused } from "@ziffr/core/actor";
 import { deckMetricsToShare, readDeck } from "@ziffr/core/deck-read";
 import { listDeckTemplates } from "@ziffr/core/deck-templates";
@@ -43,5 +44,5 @@ export default async function MadeDeckSlidesPage({ params, searchParams }: { par
   // Which Breakdown charts each slide can be switched to: from the numbers this person was sent, Offered ones included.
   const held = { metrics: [...read.data.metrics, ...(read.offered?.metrics ?? [])], breakdowns: { ...read.data.breakdowns, ...read.offered?.breakdowns } };
   const partForms = Object.fromEntries(read.deck.description.slides.map((s) => [s.id, partFormsFor(s, held)]));
-  return <MadeDeckPage partForms={partForms} startSlide={typeof slide === "string" ? slide : undefined} asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} tooMany={read.tooMany} sharing={sharing} />;
+  return <MadeDeckPage promote={await promoteHref("deck", id)} partForms={partForms} startSlide={typeof slide === "string" ? slide : undefined} asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} tooMany={read.tooMany} sharing={sharing} />;
 }

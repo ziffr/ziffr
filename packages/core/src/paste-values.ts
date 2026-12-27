@@ -3,6 +3,7 @@
 // submitValue, on the web form, through a Token they hold. Only Metrics they may see are read, so one they cannot
 // see is never named; only Metrics they submit for are recorded. "Record as history" makes a paste an Import, only
 // for its Metric Owner or an Owner or Admin who submits for it, and only for past periods without a value.
+import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { Forbidden, type Actor } from "./actor";
 import { condensedRefusal, condensedSpans } from "./condensed-values";
 import { visibleMetricIds } from "./access";
@@ -14,12 +15,13 @@ import { yearStartOf } from "./fiscal-year";
 import { formatValue } from "./format";
 import { periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { PASTE_LIMITS, pasteProblemText, pasteReadingText, readPaste, type PasteLayout, type PasteMetric, type PasteValue } from "./paste-reader";
+import { aggregationOf } from "./record-value";
 import { openRows } from "./sealed-columns";
 import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { tokenValid, type TokenRow } from "./tokens";
-import type { Metric, SourceId } from "./types";
+import { oneToken, tokenValid, type TokenRow } from "./tokens";
+import type { Metric, Observation, SourceId } from "./types";
 import { valueOutlook, type ValueOutlook } from "./workflow-engine";
 import { unusualReasons } from "./workflow-rules";
 import { getLatestObservations, getMetrics } from "./workspace-data";
@@ -44,10 +46,10 @@ const dailyLimit = async (actor: Actor) => (actor.workspaceId === DEMO_WORKSPACE
 
 /** What a value of a paste does, or did: recorded as it stands, recorded as history (an Import), replacing, added to
  * or kept beside the value there, a proposed Correction for a Locked period, refused by the In-period Aggregation or for
- * being in the paste twice, or refused for another reason. Whether it asks for Approval is said beside it. */
-export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "locked" | "duplicate" | "refused";
+ * being in the paste twice, skipped as a total, or refused for another reason. Whether it asks for Approval is said beside it. */
+export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "unchanged" | "locked" | "duplicate" | "skipped" | "refused";
 
-const OUTCOMES: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked", "duplicate", "refused"];
+const OUTCOMES: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "unchanged", "locked", "duplicate", "skipped", "refused"];
 
 /** One value of a paste and what it does. Metric, period and earlier value are named only for a Metric the person
  * may see; for any other the row holds the cell's place and text and nothing more. */
@@ -173,9 +175,10 @@ async function settingFor(actor: Actor): Promise<Setting> {
     : { data: [] };
   const all = [...held, ...((others ?? []) as TokenRow[])];
   const tokens = new Map<number, string>();
-  // Their own Token first: a Stand-in's is used only for a Metric they hold no Token of their own for.
-  for (const t of [...held].sort((a, b) => Number(Boolean(a.stands_in_for)) - Number(Boolean(b.stands_in_for)))) {
-    if (!tokens.has(t.metric_id) && tokenValid(t, all)) tokens.set(t.metric_id, t.code);
+  // Their own Token first: a Stand-in's is used only for a Metric they hold no Token of their own for, and stand in on for one person.
+  for (const id of new Set(held.map((t) => t.metric_id))) {
+    const token = oneToken(held.filter((t) => t.metric_id === id && tokenValid(t, all)));
+    if (token) tokens.set(id, token.code);
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));
@@ -228,10 +231,13 @@ function refusalOf(v: PasteValue, s: Setting): string | null {
   return takesPaste(m);
 }
 
+/** How the refusal for someone not named as a Submitter begins, for a caller that says more about where to add them. */
+export const NOT_NAMED = "You are not named to send values for";
+
 /** The sentence for a Metric the person sees but is not named to send values for. With takesPaste, the one source of
  * the words, for the refusal of a value and for pasteReasons, so they never differ. */
 const notSender = (m: Metric, mayEdit: boolean) =>
-  `You are not named to send values for ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
+  `${NOT_NAMED} ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
 
 /** Whether the person may add themselves under Who submits: an Owner or Admin, or the Metric's own owner (the same
  * people the paste's "record as history" already trusts). Decides only which hint they read; nothing about the Metric
@@ -254,6 +260,9 @@ function takesPaste(m: Metric): string | null {
   return null;
 }
 
+/** The outcome of a value refused before its Metric's rules are asked. */
+const refusedOutcome = (v: PasteValue): PasteOutcome => (v.problem?.reason === "duplicate" ? "duplicate" : v.problem?.reason === "total" ? "skipped" : "refused");
+
 /** The values to judge, in the order they are recorded: per Metric, oldest period first, so the Unusual Value check
  * compares each with the one before as it stands by then. */
 function inRecordingOrder(values: PasteValue[]): PasteValue[] {
@@ -271,6 +280,30 @@ export async function previewValues(actor: Actor, input: PasteInput): Promise<Pa
   return report(s, read, rows);
 }
 
+/** The stored values a paste of the same number need not write again: the person's own, sent by the web form or a paste, of a
+ * Metric where a new value replaces the old one and the period's figure is its Last value. Writing it again would change
+ * nothing and only take the Undo of the first recording away. Never another person's, another way in's or a Filled-in
+ * Value (spec 0046): theirs would be left without a recording, and the earlier Undo would take the number with it. */
+async function repeatable(s: Setting, latest: Observation[]): Promise<Set<number>> {
+  const mine = latest.filter((o) => o.submitter_id === s.actorId && o.source === "web_form" && !o.access_key_id && s.visible.get(o.metric_id)?.submission_rule === "overwrite");
+  const metricIds = [...new Set(mine.map((o) => o.metric_id))];
+  const last = new Set((await Promise.all(metricIds.map(async (id) => ((await aggregationOf(id)) === "last" ? id : null)))).filter((id) => id !== null));
+  const ids = mine.filter((o) => last.has(o.metric_id)).map((o) => o.id);
+  const own = new Set<number>();
+  // In parts, so that the list of ids stays short enough to ask for. A part that cannot be read skips nothing.
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db().from("observations").select("id").eq("workspace_id", s.ws).in("id", ids.slice(i, i + 200)).is("entered_by", null);
+    for (const r of data ?? []) own.add(Number(r.id));
+  }
+  return own;
+}
+
+/** Whether a pasted value is such a repeat: one sent back may be sent again. */
+function sameAsThere(own: Set<number>, value: number, there: Observation | undefined, sentBack: boolean): boolean {
+  return there !== undefined && own.has(there.id) && !sentBack && Number(there.value) === value;
+}
+const unchangedWords = (there: string): string => `Already ${there}: nothing to record.`;
+
 /** What each value would do, simulated in recording order against the values there now. */
 async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<PasteRow[]> {
   const byPlace = new Map<string, PasteRow>();
@@ -278,7 +311,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
   for (const v of values) {
     const leftOut = c.leaveOut.has(v.place);
     const why = refusalOf(v, s);
-    if (why) byPlace.set(v.place, refusedRow(v, s, why, leftOut, v.problem?.reason === "duplicate" ? "duplicate" : "refused"));
+    if (why) byPlace.set(v.place, refusedRow(v, s, why, leftOut, refusedOutcome(v)));
     else if (leftOut) byPlace.set(v.place, refusedRow(v, s, "Left out.", true));
     else go.push(v);
   }
@@ -286,7 +319,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
   if (ids.length) {
     const [latest, { data: states }, { data: targetRows }, outlooks, spans] = await Promise.all([
       getLatestObservations(s.ws, { metricIds: ids, withHeld: !s.guest }),
-      db().from("period_states").select("metric_id, period_start, state").eq("workspace_id", s.ws).in("metric_id", ids).eq("state", "locked"),
+      db().from("period_states").select("metric_id, period_start, state, rejected").eq("workspace_id", s.ws).in("metric_id", ids).or("state.eq.locked,rejected.eq.true"),
       db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", s.ws).in("metric_id", ids).eq("kind", "target"),
       // Values are recorded under the person pasting, also through a Token they hold as a Stand-in.
       Promise.all(ids.map(async (id) => [id, await valueOutlook(id, s.actorId)] as const)),
@@ -297,8 +330,12 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
     const targets = (await openRows("series_values", s.ws, (targetRows ?? []) as Record<string, unknown>[])).filter((t) => typeof t.value === "number") as { metric_id: number; period_start: string; value: number }[];
     // The values as they will stand while the paste is recorded, period by period.
     const now = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
-    const locked = new Set((states ?? []).map((x) => `${x.metric_id} ${x.period_start}`));
+    const stored = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, o]));
+    const where = (is: (x: { state: string; rejected: boolean }) => boolean) => new Set((states ?? []).filter(is).map((x) => `${x.metric_id} ${x.period_start}`));
+    const locked = where((x) => x.state === "locked");
+    const sentBack = where((x) => x.rejected);
     const outlook = new Map(outlooks);
+    const own = await repeatable(s, latest);
     for (const v of inRecordingOrder(go)) {
       const m = s.visible.get(v.metricId!)!;
       const ys = metricYearStart(m, s);
@@ -309,6 +346,10 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
       const condensed = spans.find((c) => c.metric_id === m.id && v.period! >= c.period_start && v.period! <= c.period_end);
       if (condensed) {
         byPlace.set(v.place, { ...row, outcome: "refused", detail: condensedRefusal(condensed.condensed_on) });
+        continue;
+      }
+      if (sameAsThere(own, v.value!, stored.get(key), sentBack.has(key))) {
+        byPlace.set(v.place, { ...row, outcome: "unchanged", before: fv(there!), detail: unchangedWords(fv(there!)) });
         continue;
       }
       if (locked.has(key)) {
@@ -322,11 +363,14 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
         Object.assign(row, history ? { outcome: "history", detail: "Will be recorded as history: imported, without the Unusual Value check." } : { outcome: "recorded", detail: "Will be recorded." });
       } else {
         row.before = fv(there);
-        switch (m.submission_rule) {
+        switch (choiceOf(m)) {
           case "reject":
             byPlace.set(v.place, { ...row, outcome: "duplicate", detail: `${row.periodLabel} already has ${fv(there)}, and the Metric's rule rejects a second value.` });
             continue;
           case "overwrite": Object.assign(row, { outcome: "replaces", detail: `Replaces ${fv(there)}.` }); break;
+          // Another value of an Average, Min or Max counts with the others; an average's new figure is not worked out here.
+          case "average": case "min": case "max": if (m.in_period_aggregation !== "average") after = m.in_period_aggregation === "min" ? Math.min(there, v.value!) : Math.max(there, v.value!);
+            Object.assign(row, { outcome: "replaces", detail: `Counts towards ${FIGURE_WORDS[choiceOf(m)]} (now ${fv(there)}).` }); break;
           case "add": after = Math.round((there + v.value!) * 1e6) / 1e6; Object.assign(row, { outcome: "adds_up", detail: `Adds up: ${fv(there)} + ${fv(v.value!)} = ${fv(after)}.` }); break;
           default: Object.assign(row, { outcome: "kept_beside", detail: `Kept beside ${fv(there)}.` });
         }
@@ -385,13 +429,34 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
   const read = readFor(s, c);
   if (!read.ok) return { ok: false, reason: read.reason, detail: pasteReadingText(read) };
   const rows = new Map<string, PasteRow>();
-  const go: PasteValue[] = [];
+  let go: PasteValue[] = [];
   for (const v of read.values) {
     const leftOut = c.leaveOut.has(v.place);
     const why = leftOut ? "Left out." : refusalOf(v, s);
-    if (why) rows.set(v.place, refusedRow(v, s, why, leftOut, !leftOut && v.problem?.reason === "duplicate" ? "duplicate" : "refused"));
+    if (why) rows.set(v.place, refusedRow(v, s, why, leftOut, leftOut ? "refused" : refusedOutcome(v)));
     else go.push(v);
   }
+  // The values there now, kept up to date while recording, so a row names the value it replaced or added to.
+  const ids = [...new Set(go.map((v) => v.metricId!))];
+  const [latest, { data: back }] = ids.length
+    ? await Promise.all([
+        getLatestObservations(s.ws, { metricIds: ids, withHeld: !s.guest }),
+        db().from("period_states").select("metric_id, period_start").eq("workspace_id", s.ws).in("metric_id", ids).eq("rejected", true),
+      ])
+    : [[], { data: [] }];
+  const stored = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, o]));
+  const sentBack = new Set((back ?? []).map((x) => `${x.metric_id} ${x.period_start}`));
+  const own = await repeatable(s, latest);
+  // What is there already is not written again: it takes nothing of the day's limit.
+  go = go.filter((v) => {
+    const m = s.visible.get(v.metricId!)!;
+    const key = `${m.id} ${v.period}`;
+    const there = stored.get(key);
+    if (!sameAsThere(own, v.value!, there, sentBack.has(key))) return true;
+    const words = formatValue(m, Number(there!.value), s.style);
+    rows.set(v.place, { ...refusedRow(v, s, unchangedWords(words), false, "unchanged"), before: words, ...(c.expected.has(v.place) && c.expected.get(v.place) !== "unchanged" ? { changed: true } : {}) });
+    return false;
+  });
   // A visitor of the demo pastes at most 100 values at a time (spec 0051), refused whole before anything is claimed or recorded.
   if (visitHeaders() && go.length > DEMO_VALUE_LIMITS.pasteRows) return { ok: false, reason: "demo_rows", detail: `${DEMO_VALUE_WORDS.paste} Nothing was recorded.` };
   // A visit's pastes are held by the demo's write budget (counted by the values), and never claim the person's day: the demo's people are
@@ -411,9 +476,7 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
     const left = (-1 - claimed).toLocaleString("en");
     return { ok: false, reason: "daily_limit", detail: `You may paste ${(await dailyLimit(actor)).toLocaleString("en")} values a day; ${left} are left today, and this paste holds ${go.length.toLocaleString("en")}. Nothing was recorded.` };
   }
-  // The values there now, kept up to date while recording, so a row names the value it replaced or added to.
-  const ids = [...new Set(go.map((v) => v.metricId!))];
-  const now = new Map((ids.length ? await getLatestObservations(s.ws, { metricIds: ids, withHeld: !s.guest }) : []).map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
+  const now = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
   for (const v of inRecordingOrder(go)) {
     const m = s.visible.get(v.metricId!)!;
     const key = `${m.id} ${v.period}`;

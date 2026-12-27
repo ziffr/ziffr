@@ -9,7 +9,7 @@ const sync = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../d
 describe("docs.ziffr.net addresses", () => {
   it("maps real corpus files the way the docs sync files them", () => {
     expect(docsUrl("docs/user-guide/01-what-ziffr-is.md")).toBe("https://docs.ziffr.net/getting-started/what-ziffr-is/");
-    expect(docsUrl("docs/user-guide/07-getting-started.md")).toBe("https://docs.ziffr.net/getting-started/getting-started/");
+    expect(docsUrl("docs/user-guide/02-getting-started.md")).toBe("https://docs.ziffr.net/getting-started/getting-started/");
     expect(docsUrl("docs/user-guide/10-metrics.md")).toBe("https://docs.ziffr.net/user-guide/metrics/");
     expect(docsUrl("docs/guides/self-hosting.md")).toBe("https://docs.ziffr.net/self-hosting/self-hosting/");
     expect(docsUrl("docs/guides/slack.md")).toBe("https://docs.ziffr.net/connect/slack/");
@@ -38,6 +38,6 @@ describe("docs.ziffr.net addresses", () => {
     for (const [name, [section, slug]] of Object.entries(GUIDE_PAGES)) expect(sync).toContain(`${/^[a-z]+$/.test(name) ? name : JSON.stringify(name)}: ["${section}", "${slug}"]`);
     for (const [name, [section, slug]] of Object.entries(PACKAGE_PAGES)) expect(sync).toContain(`["${name}", "${section}", "${slug}"]`);
     expect(Object.keys(GUIDE_PAGES).length).toBe((/const guides = \{([\s\S]*?)\n\};/.exec(sync)?.[1].match(/"?[\w-]+"?: \[/g) ?? []).length);
-    expect(sync).toContain('[1, 2, 3, 7].includes(n) ? "getting-started" : "user-guide"');
+    expect(sync).toContain('[1, 2, 3, 4, 5].includes(n) ? "getting-started" : "user-guide"');
   });
 });

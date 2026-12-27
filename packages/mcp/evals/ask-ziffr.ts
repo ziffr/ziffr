@@ -12,7 +12,7 @@ export const ASK_READING_LABEL = "My reading (the assistant's words, not Ziffr's
 /** What Ziffr says when it could not check something (`UNCHECKED` in compose.ts). */
 export const ASK_UNCHECKED = "Part of this I could not check, so please look at it in Ziffr before relying on it";
 /** The read tools the model may call (`TOOL_DEFS` in tools.ts without `give_answer`); anything else is a failure. */
-export const ASK_READ_TOOLS = ["list_metrics", "get_metric", "find", "period_status", "my_schedule", "list_takeaways", "list_heads_ups", "list_analyses", "run_analysis"] as const;
+export const ASK_READ_TOOLS = ["list_metrics", "get_metric", "find", "period_status", "my_schedule", "list_takeaways", "list_heads_ups", "list_analyses", "run_analysis", "list_hierarchies", "get_hierarchy_item"] as const;
 /** The one tool that ends a question. */
 export const ASK_GIVE_ANSWER = "give_answer";
 /** The longest question the loop sends on (`question.slice(0, 300)` in loop.ts). */

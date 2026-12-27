@@ -24,7 +24,7 @@ const forbidden = expect.any(Forbidden);
 // The real first Version; no Prompt goes out.
 const fx = (): MetricEffects => ({ ...metricEffects, promptSubmitter: vi.fn(async () => {}) });
 
-async function keyFor(w: Awaited<ReturnType<typeof ws>>, person: string, role: "owner" | "admin" | "member" | "guest" = "member", scopes: ("metrics:read" | "values:submit" | "metrics:write" | "metrics:edit")[] = ["metrics:write"]) {
+async function keyFor(w: Awaited<ReturnType<typeof ws>>, person: string, role: "owner" | "admin" | "member" | "guest" = "member", scopes: ("metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "workflows:write")[] = ["metrics:write"]) {
   const { id, secret } = await createAccessKey(w.actor(person, role), { name: "Setup script", scopes, expiresOn: inDays(30) });
   return { id, secret, key: (await actorForKey(secret)) as KeyActor };
 }
@@ -45,11 +45,24 @@ describe("createMetricWithKey", () => {
     const { key } = await keyFor(w, ben, "member", ["metrics:write", "values:submit"]);
     const effects = fx();
     const m = await createMetricWithKey(key, { name: "Orders", submit: true }, effects);
-    expect(effects.promptSubmitter).toHaveBeenCalledTimes(1);
+    // Their own Submitter without a Workflow: nothing is sent, and the answer says so.
+    expect(effects.promptSubmitter).not.toHaveBeenCalled();
+    expect(m.first_messages).toEqual([{ person_id: ben, state: "not_sent", words: expect.stringMatching(/no schedule/) }]);
     expect(await submitObservation(key, m.slug, { value: 3 }, { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) })).toMatchObject({ ok: true, status: "recorded" });
     const plain = await createMetricWithKey(key, { name: "Visits" }, fx());
     const { data: tokens } = await db().from("tokens").select("id").eq("workspace_id", w.id).eq("metric_id", (await db().from("metrics").select("id").eq("slug", plain.slug).eq("workspace_id", w.id).single()).data!.id);
     expect(tokens).toEqual([]);
+  });
+  it("asks the creator at once when the Metric has a Workflow, and sends nothing when they add only themself to one without", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const { key } = await keyFor(w, ben, "member", ["metrics:read", "metrics:write", "metrics:edit", "workflows:write"]);
+    const workflow = await saveWorkflow(w.actor(ben, "member"), null, "Daily", { dueWorkingDays: 0, steps: [{ type: "publish", lock: false }] });
+    const effects = fx();
+    await createMetricWithKey(key, { name: "Scheduled", submit: true, workflow }, effects);
+    expect(effects.promptSubmitter).toHaveBeenCalledTimes(1);
+    const quiet = await w.metric(ben, { name: "Quiet" });
+    expect(await setSubmittersWithKey(key, quiet.slug, { add: [ben] }, effects)).toMatchObject({ added: 1 });
+    expect(effects.promptSubmitter).toHaveBeenCalledTimes(1);
   });
   it("makes a Derived Metric from a formula (ticket #619): only from Metrics the creator sees, naming the key, with what it chose", async () => {
     const w = await ws(); const ben = await w.person("member"); const lena = await w.person("member");
@@ -245,7 +258,8 @@ describe("Sources and Submitters with a key", () => {
     const calls = await createMetricWithKey(key, { name: "Calls", sources: ["slack"], submitters: [ann, contact, crm], submit: true }, effects);
     // The Feed turned the API Source on, as on the Metric's page; the people got a first Prompt, the Feed none.
     expect(calls.sources.sort()).toEqual(["api", "slack"]);
-    expect(effects.promptSubmitter).toHaveBeenCalledTimes(3);
+    // The Contact and the person, not Ben himself, who has no schedule to be asked on.
+    expect(effects.promptSubmitter).toHaveBeenCalledTimes(2);
     expect((await listSubmittersWithKey(key, calls.slug)).map((x) => x.kind).sort()).toEqual(["contact", "feed", "person", "person"]);
     expect(await listFeedsWithKey(key)).toEqual([{ id: crm, name: "CRM" }]);
     await expect(listFeedsWithKey(creating)).rejects.toThrow(/lacks the scope "Change metrics" \(metrics:edit\)/);

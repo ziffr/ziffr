@@ -6,13 +6,14 @@
 // Metric's own is set by its Metric Owner, an Owner or an Admin. A program never sets one (the API and the MCP Server
 // only read it). The preview holds counts and the names of Snapshots the person may open, never a value; the setting
 // itself is not part of the Metric rows that reach browsers, View Links and Snapshots (`retentionFor` reads it).
+import { countEndedForecasts } from "./forecast-values";
 import { metricRow } from "./workspace-data";
 import { noteEntries, noteThreads, wordsShown } from "./value-note-store";
 import { createHash, randomUUID } from "node:crypto";
 import { db } from "./db";
 import { keptIds } from "./snapshots";
 import { openOne, openRows } from "./sealed-columns";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { csvLine } from "./audit-kinds";
 import { refuseInDemo } from "./demo";
@@ -58,6 +59,8 @@ export type RetentionPreview = {
   targets: number;
   /** Projections of past periods older than the Retention: deleted in both modes. */
   projections: number;
+  /** Forecasts of past periods that go, in both modes. */
+  forecasts: number;
   lockedPeriods: number;
   /** Older periods left alone because open work holds them, and the values they hold (kept in the confirmation: freed
    * later, they are what the person was told about). Not part of the fingerprint: the count of periods is. */
@@ -87,7 +90,7 @@ export type WorkspaceRetentionPreview = {
   /** How many Metrics get it, and how many are left alone, with the reasons of the commonest. */
   applies: number;
   skipped: { count: number; reasons: string[] };
-  totals: Pick<RetentionPreview, "periods" | "values" | "condensedValues" | "breakdownRows" | "supersededValues" | "targets" | "projections" | "lockedPeriods" | "heldBack" | "snapshots" | "viewLinks">;
+  totals: Pick<RetentionPreview, "periods" | "values" | "condensedValues" | "breakdownRows" | "supersededValues" | "targets" | "projections" | "forecasts" | "lockedPeriods" | "heldBack" | "snapshots" | "viewLinks">;
   fingerprint: string;
 };
 
@@ -138,7 +141,7 @@ function parsed(raw: unknown): Retention | null {
  * make of it. The preview and the daily job both ask here, so what a person was shown is what the job works from.
  * Reads only. */
 export async function planRetention(ws: string, m: Pick<Row, "id" | "slug" | "period" | "aggregation" | "formula" | "kind">, setting: Retention, today: string, ys: YearStart, metrics: Metric[]) {
-  const none = { problem: null as string | null, derivedReaders: 0, cutoff: keptFrom(today, setting.keep_months), held: [] as PeriodCount[], plan: null as unknown as RetentionPlan, targetRows: [] as { period_start: string }[], projectionRows: [] as { period_start: string }[] };
+  const none = { problem: null as string | null, derivedReaders: 0, cutoff: keptFrom(today, setting.keep_months), held: [] as PeriodCount[], plan: null as unknown as RetentionPlan, targetRows: [] as { period_start: string }[], projectionRows: [] as { period_start: string }[], open: new Set<string>() };
   const metric: RetentionMetric = { period: m.period as Period, aggregation: m.aggregation, formula: m.formula, kind: m.kind };
   const problem = retentionProblem(setting, metric);
   if (problem) return { ...none, problem };
@@ -162,15 +165,15 @@ export async function planRetention(ws: string, m: Pick<Row, "id" | "slug" | "pe
   const lockedSet = new Set(locked.map((l) => l.period_start));
   const open = new Set([...openStates, ...openActions].map((h) => h.period_start));
   const plan = retentionPlan(setting, metric, held.map((h) => ({ period: h.period_start, locked: lockedSet.has(h.period_start), heldBack: open.has(h.period_start) })), today, ys);
-  return { ...none, held, plan, targetRows, projectionRows };
+  return { ...none, held, plan, targetRows, projectionRows, open };
 }
 
 /** What a Retention does to one Metric on `today`, in counts. Reads only; `m` is a Metric the actor may set. The counts
  * come from the database per period, so a Metric with years of values is one call, not one per value. */
 async function previewMetric(actor: Actor, m: Row, setting: Retention, today: string, ys: YearStart, ctx: { metrics: Metric[]; visible: Set<number>; dashboards: Map<number, string> }): Promise<RetentionPreview> {
   const ws = actor.workspaceId;
-  const empty: Omit<RetentionPreview, "fingerprint"> = { metricId: m.id, name: m.name, setting, keptFrom: keptFrom(today, setting.keep_months), firstPeriod: null, lastPeriod: null, periods: 0, values: 0, condensedValues: 0, breakdownRows: 0, supersededValues: 0, valueNotes: 0, targets: 0, projections: 0, lockedPeriods: 0, heldBack: 0, heldBackValues: 0, uneven: 0, derivedReaders: 0, snapshots: 0, viewLinks: 0, snapshotNames: [], problem: null };
-  const finish = (p: Omit<RetentionPreview, "fingerprint">): RetentionPreview => ({ ...p, fingerprint: fingerprintOf([p.setting, p.keptFrom, p.firstPeriod, p.lastPeriod, p.periods, p.values, p.condensedValues, p.breakdownRows, p.supersededValues, p.valueNotes, p.targets, p.projections, p.lockedPeriods, p.heldBack, p.uneven, p.derivedReaders, p.snapshots, p.viewLinks, p.problem]) });
+  const empty: Omit<RetentionPreview, "fingerprint"> = { metricId: m.id, name: m.name, setting, keptFrom: keptFrom(today, setting.keep_months), firstPeriod: null, lastPeriod: null, periods: 0, values: 0, condensedValues: 0, breakdownRows: 0, supersededValues: 0, valueNotes: 0, targets: 0, projections: 0, forecasts: 0, lockedPeriods: 0, heldBack: 0, heldBackValues: 0, uneven: 0, derivedReaders: 0, snapshots: 0, viewLinks: 0, snapshotNames: [], problem: null };
+  const finish = (p: Omit<RetentionPreview, "fingerprint">): RetentionPreview => ({ ...p, fingerprint: fingerprintOf([p.setting, p.keptFrom, p.firstPeriod, p.lastPeriod, p.periods, p.values, p.condensedValues, p.breakdownRows, p.supersededValues, p.valueNotes, p.targets, p.projections, p.forecasts, p.lockedPeriods, p.heldBack, p.uneven, p.derivedReaders, p.snapshots, p.viewLinks, p.problem]) });
   const r = await planRetention(ws, m, setting, today, ys, ctx.metrics);
   empty.derivedReaders = r.derivedReaders;
   if (r.problem) return finish({ ...empty, problem: r.problem });
@@ -188,12 +191,14 @@ async function previewMetric(actor: Actor, m: Row, setting: Retention, today: st
   const projections = projectionRows.filter((p) => periodEnd(p.period_start, m.period as Period) < cutoff).length;
 
   const { snapshots, names } = sorted.length ? await snapshotsHolding(actor, m.id, sorted[0], ctx) : { snapshots: 0, names: [] };
+  // The same forecasts the job deletes: of periods that are over and past the keep time, unless open work holds them.
+  const forecasts = await countEndedForecasts(ws, m.id, cutoff, (p) => !r.open.has(p) && !heldBack.has(p) && periodEnd(p, m.period as Period) < cutoff);
   const viewLinks = sorted.length ? await frozenViewLinks(ws, m.id, today) : 0;
   return finish({
     ...empty, firstPeriod: sorted[0] ?? null, lastPeriod: sorted[sorted.length - 1] ?? null,
     periods: affected.size, values: sum("values_held"), condensedValues: plan.condense.length, breakdownRows: sum("breakdown_rows"), supersededValues: sum("superseded"),
     valueNotes: noteThreads((await noteEntries(ws, m.id)).filter((e) => affected.has(e.period_start))).length,
-    targets, projections, lockedPeriods: setting.then === "delete" ? plan.deletedLocked : plan.condense.filter((c) => c.locked).length,
+    targets, projections, forecasts, lockedPeriods: setting.then === "delete" ? plan.deletedLocked : plan.condense.filter((c) => c.locked).length,
     heldBack: plan.heldBack.length, heldBackValues: held.filter((h) => heldBack.has(h.period_start)).reduce((n, h) => n + h.values_held, 0), uneven: plan.uneven.length, snapshots, viewLinks, snapshotNames: names,
   });
 }
@@ -284,14 +289,16 @@ export async function retentionPreviewAll(actor: Actor, rawSetting: unknown): Pr
   const { setting, usable, reasons, fingerprint } = await previewEverything(actor, rawSetting);
   const previews = usable.map((u) => u.preview);
   const sum = (key: keyof WorkspaceRetentionPreview["totals"]) => previews.reduce((n, p) => n + p[key], 0);
-  const totals = { periods: sum("periods"), values: sum("values"), condensedValues: sum("condensedValues"), breakdownRows: sum("breakdownRows"), supersededValues: sum("supersededValues"), targets: sum("targets"), projections: sum("projections"), lockedPeriods: sum("lockedPeriods"), heldBack: sum("heldBack"), snapshots: sum("snapshots"), viewLinks: sum("viewLinks") };
+  const totals = { periods: sum("periods"), values: sum("values"), condensedValues: sum("condensedValues"), breakdownRows: sum("breakdownRows"), supersededValues: sum("supersededValues"), targets: sum("targets"), projections: sum("projections"), forecasts: sum("forecasts"), lockedPeriods: sum("lockedPeriods"), heldBack: sum("heldBack"), snapshots: sum("snapshots"), viewLinks: sum("viewLinks") };
   const skipped = { count: [...reasons.values()].reduce((a, b) => a + b, 0), reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([why, n]) => `${n}: ${why}`) };
   return { setting, metrics: previews.slice(0, MAX_ROWS), applies: previews.length, skipped, totals, fingerprint };
 }
 
 /** Tells people about Metrics, each only about those they still see: a notice goes to a recipient who is still a member
- * and sees the Metric, never to anyone else. Names only, never a value. `link` is where the notice leads. */
-async function tell(ws: string, metrics: Pick<Row, "id" | "slug" | "name">[], recipients: string[], subject: string, text: (seen: Pick<Row, "id" | "slug" | "name">[]) => string): Promise<void> {
+ * and sees the Metric, never to anyone else. Names only, never a value. `link` is where the notice leads. False when one
+ * could not be written. */
+async function tell(ws: string, metrics: Pick<Row, "id" | "slug" | "name">[], recipients: string[], subject: string, text: (seen: Pick<Row, "id" | "slug" | "name">[]) => string | string[]): Promise<boolean> {
+  let written = true;
   const ids = [...new Set(recipients)];
   const { data: members } = await db().from("memberships").select("user_id").eq("workspace_id", ws).in("user_id", ids);
   const all = await getMetrics(ws);
@@ -300,12 +307,14 @@ async function tell(ws: string, metrics: Pick<Row, "id" | "slug" | "name">[], re
     const mine = metrics.filter((m) => seen.has(m.id));
     if (!mine.length) continue;
     try {
-      await deliverNotice(ws, { recipientId, senderId: null, subject, text: text(mine), link: mine.length === 1 ? `/metrics/${mine[0].slug}` : "/metrics" });
+      for (const words of [text(mine)].flat()) await deliverNotice(ws, { recipientId, senderId: null, subject, text: words, link: mine.length === 1 ? `/metrics/${mine[0].slug}` : "/metrics" });
     } catch {
       // A message that cannot go must not undo a setting that was saved: the Metric page says it all the same.
       console.error("Retention: a notice could not be written");
+      written = false;
     }
   }
+  return written;
 }
 
 const summary = (r: Retention | null) => (r ? retentionWords(r) : "none").slice(0, 120);
@@ -316,8 +325,8 @@ function scheduledText(m: Pick<Row, "name">, p: PendingRetention): string {
 }
 
 /** A confirmation, as stored: when it starts at the earliest, and what the person was shown. */
-function newPending(setting: Retention, who: string, today: string, counted: Counted): PendingRetention {
-  return { id: randomUUID(), retention: setting, starts_on: firstRunDay(today), starts_after: new Date(Date.now() + CANCEL_DAYS * 86_400_000).toISOString(), confirmed_on: today, set_by: who, counted, told: true, reminded: false };
+function newPending(setting: Retention, who: string, today: string, counted: Counted, told = true): PendingRetention {
+  return { id: randomUUID(), retention: setting, starts_on: firstRunDay(today), starts_after: new Date(Date.now() + CANCEL_DAYS * 86_400_000).toISOString(), confirmed_on: today, set_by: who, counted, told, reminded: false };
 }
 
 /** Whether a waiting Retention's first day has come: the day, and at least 7 days since it was confirmed, whatever the
@@ -326,7 +335,7 @@ const started = (p: PendingRetention, today: string, now: Date) => p.starts_on <
 
 /** What a confirmation of a delete asks the person to type, besides having seen the counts. */
 function assertTyped(setting: Retention, expected: string, typed: unknown): void {
-  if (setting.then === "delete" && String(typed ?? "").trim() !== expected) throw new Error(`Type "${expected}" to confirm deleting.`);
+  if (setting.then === "delete" && String(typed ?? "").trim() !== expected) throw new Refused(`Type "${expected}" to confirm deleting.`);
 }
 
 /** Writes a confirmed Retention as waiting, or in force when it needs no confirmation, and records it. A change that
@@ -349,7 +358,7 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
     return { pending: null, changed: true };
   }
   const problem = retentionProblem(setting, { period: m.period as Period, aggregation: m.aggregation, formula: m.formula, kind: m.kind });
-  if (problem) throw new Error(problem);
+  if (problem) throw new Refused(problem);
   // The same setting again, with the counts shown: how a Retention the job holds back or stopped is confirmed anew.
   const again = Boolean(active) && JSON.stringify(active) === JSON.stringify(setting) && !waiting && confirm.shown !== null;
   if (!needsConfirmation(active, setting) && !again) {
@@ -361,10 +370,11 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
   }
   // A setting that deletes or condenses more must come with the counts the person was shown, and they must still hold.
   const preview = await previewMetric(actor, m, setting, when.today, when.ys, when.ctx);
-  if (preview.problem) throw new Error(preview.problem);
-  if (confirm.shown !== preview.fingerprint) throw new Error(NUMBERS_CHANGED);
+  if (preview.problem) throw new Refused(preview.problem);
+  if (confirm.shown !== preview.fingerprint) throw new Refused(NUMBERS_CHANGED);
   if (!how.applied) assertTyped(setting, m.name, confirm.typed);
-  const pending = newPending(setting, actor.personId, when.today, { periods: preview.periods, values: preview.values, held_back_periods: preview.heldBack, held_back_values: preview.heldBackValues });
+  // Quietly means the notice is still owed: `tellOnceEach` marks it once written.
+  const pending = newPending(setting, actor.personId, when.today, { periods: preview.periods, values: preview.values, held_back_periods: preview.heldBack, held_back_values: preview.heldBackValues }, !how.quiet);
   if (!(await update({ retention_pending: pending }))) return { pending: null, changed: false };
   await audit(actor, { kind: "metric.retention_set", object: { type: "metric", id: m.id, name: m.name }, details: { from: summary(active), to: summary(setting), starts_on: pending.starts_on, ...(how.applied ? { applied_to_all: true } : {}) } });
   if (!how.quiet) await tell(actor.workspaceId, [m], [m.owner_id, actor.personId], `Retention of ${m.name}`, () => scheduledText(m, pending));
@@ -376,20 +386,33 @@ async function store(actor: Actor, m: Row, setting: Retention | null, confirm: {
  * what it would do has changed since, it is refused: "The numbers changed; look again."), and for a delete `typed`, the
  * Metric's name; the Retention then waits 7 days to be cancelled in. Making it longer, softer, or turning it off takes
  * effect at once. For the Metric's owner, an Owner or an Admin; never from a program. */
-export async function setRetention(actor: Actor, metricId: number, rawSetting: unknown, shown?: unknown, typed?: unknown): Promise<{ starts_on: string | null }> {
+export async function setRetention(actor: Actor, metricId: number, rawSetting: unknown, shown?: unknown, typed?: unknown, how: { /** The caller tells people once for many Metrics (announceRetentions). */ quiet?: boolean } = {}): Promise<{ starts_on: string | null; /** Names this confirmation, for cancelRetention. */ pending_id?: string }> {
   const m = await settableMetric(actor, Number(metricId));
   const setting = parsed(rawSetting);
   const [ys, today, ctx] = await Promise.all([yearStartOf(actor.workspaceId), workspaceToday(actor.workspaceId), context(actor)]);
-  const r = await store(actor, m, setting, { shown: typeof shown === "string" ? shown : null, typed }, { today, ys, ctx });
-  return { starts_on: r.pending?.starts_on ?? null };
+  const r = await store(actor, m, setting, { shown: typeof shown === "string" ? shown : null, typed }, { today, ys, ctx }, { quiet: how.quiet });
+  return { starts_on: r.pending?.starts_on ?? null, ...(r.pending ? { pending_id: r.pending.id } : {}) };
+}
+
+/** setRetention for a Metric made a moment ago (new-metric-settings.ts): it holds no values, so the counts a person
+ * would be shown are read here. A Retention that deletes still needs the typed name. Nobody is told yet: the caller passes the
+ * returned confirmation to `announceRetentions` once the Metric is sure to stay. */
+export async function setRetentionOnNew(actor: Actor, metricId: number, rawSetting: unknown, typed?: unknown): Promise<string | null> {
+  const m = await settableMetric(actor, Number(metricId));
+  const setting = parsed(rawSetting);
+  if (!setting) return null;
+  const [ys, today, ctx] = await Promise.all([yearStartOf(actor.workspaceId), workspaceToday(actor.workspaceId), context(actor)]);
+  const preview = await previewMetric(actor, m, setting, today, ys, ctx);
+  const r = await store(actor, m, setting, { shown: preview.fingerprint, typed }, { today, ys, ctx }, { quiet: true });
+  return r.pending?.id ?? null;
 }
 
 /** Cancels a confirmed Retention that has not started: nothing was condensed or deleted. Anyone who may set it may
  * cancel it, until its first day. */
-export async function cancelRetention(actor: Actor, metricId: number): Promise<{ cancelled: boolean }> {
+export async function cancelRetention(actor: Actor, metricId: number, /** Cancel only this confirmation. */ only?: string): Promise<{ cancelled: boolean }> {
   const m = await settableMetric(actor, Number(metricId));
   const waiting = storedPending(m.retention_pending);
-  if (!waiting) return { cancelled: false };
+  if (!waiting || (only !== undefined && waiting.id !== only)) return { cancelled: false };
   if (started(waiting, await workspaceToday(actor.workspaceId), new Date())) throw new Error(`It started on ${dayWords(waiting.starts_on)} and can no longer be cancelled. Turn it off instead; what it has done stays done.`);
   // Only the confirmation that was read: a newer one confirmed in between is not cancelled by this.
   const { data, error } = await db().from("metrics").update({ retention_pending: null }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("retention_pending->>id", waiting.id).select("id");
@@ -413,6 +436,7 @@ export async function setDefaultRetention(actor: Actor, rawSetting: unknown): Pr
   refuseInDemo(actor);
   if (actor.key || actor.role !== "owner") throw new Forbidden("Only Owners set the Workspace's default Retention.");
   const setting = parsed(rawSetting);
+  if (actor.checkOnly) return;
   const before = await defaultRetention(actor);
   if (JSON.stringify(before) === JSON.stringify(setting)) return;
   const { error } = await db().from("workspaces").update({ default_retention: setting }).eq("id", actor.workspaceId);
@@ -441,15 +465,82 @@ export async function applyRetentionToExisting(actor: Actor, rawSetting: unknown
       changed++;
     }
   }
-  // One notice for each owner, and one for the person who applied it, naming what they own (or see).
-  const metrics = done.map((d) => d.row);
-  const by = new Map<string, typeof metrics>();
-  for (const m of metrics) by.set(m.owner_id, [...(by.get(m.owner_id) ?? []), m]);
-  const starts = done[0]?.pending.starts_on;
-  for (const [owner, own] of [...by, [actor.personId, metrics] as const]) {
-    await tell(actor.workspaceId, own, [owner], "Retention set for your Metrics", (seen) => `A Retention was set: ${retentionWords(all.setting)}. It starts on ${dayWords(starts!)}, for ${seen.slice(0, 10).map((s) => s.name).join(", ")}${seen.length > 10 ? ` and ${seen.length - 10} more` : ""}. Until then each can be cancelled on its Metric page; nothing is condensed or deleted before.`);
-  }
+  await tellOnceEach(actor.workspaceId, actor.personId, done);
   return { applied: done.length, changed };
+}
+
+type Scheduled = { row: Pick<Row, "id" | "slug" | "name" | "owner_id">; pending: PendingRetention };
+/** Room for names in one notice: the shortest message a Connector takes is about 4000 characters. */
+const NAMES_PER_NOTICE = 3000;
+
+/** The names in pieces that each fit one notice; every name is in one of them. */
+function namePieces(names: string[]): string[] {
+  const pieces: string[] = [];
+  for (const name of names) {
+    const last = pieces.length - 1;
+    if (last >= 0 && pieces[last].length + name.length + 2 <= NAMES_PER_NOTICE) pieces[last] += `, ${name}`;
+    else pieces.push(name);
+  }
+  return pieces;
+}
+
+/** For each owner and for the person who set them, one notice per setting and first day, naming every Metric: nobody is
+ * told twice. A confirmation whose notices were all written is then marked `told`; the daily job sends the others. */
+async function tellOnceEach(ws: string, setBy: string, done: Scheduled[]): Promise<void> {
+  const groups = new Map<string, Scheduled[]>();
+  for (const d of done) {
+    const key = `${d.pending.starts_on} ${retentionWords(d.pending.retention)}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  const failed = new Set<number>();
+  for (const group of groups.values()) {
+    const { retention, starts_on } = group[0].pending;
+    const by = new Map<string, Scheduled["row"][]>();
+    for (const { row } of group) by.set(row.owner_id, [...(by.get(row.owner_id) ?? []), row]);
+    by.set(setBy, group.map((d) => d.row));
+    for (const [recipient, own] of by) {
+      const written = await tell(ws, own, [recipient], "Retention set for your Metrics", (seen) => namePieces(seen.map((s) => s.name)).map((names) => `A Retention was set: ${retentionWords(retention)}. It starts on ${dayWords(starts_on)}, for ${names}. Until then each can be cancelled on its Metric page; nothing is condensed or deleted before.`));
+      if (!written) for (const m of own) failed.add(m.id);
+    }
+  }
+  for (const { row, pending } of done) {
+    if (failed.has(row.id)) continue;
+    pending.told = true;
+    // Only the confirmation that was told: a newer one keeps its own mark.
+    await db().from("metrics").update({ retention_pending: pending }).eq("id", row.id).eq("workspace_id", ws).eq("retention_pending->>id", pending.id);
+  }
+}
+
+/** Tells owners and the actor, once each, about the confirmations the actor made quietly (a bulk change): exactly those
+ * named by `pendingId`, and none that replaced them or was told already. */
+export async function announceRetentions(actor: Actor, made: { metricId: number; pendingId: string }[]): Promise<void> {
+  if (!made.length) return;
+  const ids = new Map(made.map((m) => [m.metricId, m.pendingId]));
+  const { data, error } = await db().from("metrics").select(COLUMNS).eq("workspace_id", actor.workspaceId).in("id", [...ids.keys()]).not("retention_pending", "is", null);
+  if (error) throw new Error("The Metrics could not be read.");
+  const rows = (await openRows("metrics", actor.workspaceId, data as Record<string, unknown>[] | null)) as unknown as Row[];
+  const done = rows.flatMap((row) => {
+    const pending = storedPending(row.retention_pending);
+    return pending && !pending.told && pending.set_by === actor.personId && pending.id === ids.get(row.id) ? [{ row, pending }] : [];
+  });
+  await tellOnceEach(actor.workspaceId, actor.personId, done);
+}
+
+/** How long a quiet confirmation is left to the change that made it before the daily job tells of it. */
+const UNTOLD_AFTER_MS = 15 * 60_000;
+
+/** Sends the notices a cut-off bulk change never did. */
+async function tellUntold(waiting: (Row & { workspace_id: string })[], pendings: Map<number, PendingRetention>, now: Date): Promise<void> {
+  const by = new Map<string, { ws: string; setBy: string; done: Scheduled[] }>();
+  for (const row of waiting) {
+    const pending = pendings.get(row.id);
+    if (!pending || pending.told || Date.parse(pending.starts_after) - CANCEL_DAYS * 86_400_000 > now.getTime() - UNTOLD_AFTER_MS || Date.parse(pending.starts_after) <= now.getTime()) continue;
+    const key = `${row.workspace_id} ${pending.set_by}`;
+    const group = by.get(key) ?? { ws: row.workspace_id, setBy: pending.set_by, done: [] };
+    group.done.push({ row, pending });
+    by.set(key, group);
+  }
+  for (const g of by.values()) await tellOnceEach(g.ws, g.setBy, g.done);
 }
 
 /** The Retention a Metric made now would start with: the Workspace default when it fits the Metric, waiting 7 days like
@@ -475,7 +566,7 @@ export async function announceDefaultRetention(actor: Actor, m: Pick<Row, "id" |
 export function assertRetentionFits(m: { retention?: unknown; retention_pending?: unknown; formula?: string | null; kind?: string | null }, next: { period: Period; aggregation: Metric["aggregation"] }): void {
   for (const r of [storedRetention(m.retention), storedPending(m.retention_pending)?.retention ?? null]) {
     const problem = r ? retentionProblem(r, { ...next, formula: m.formula, kind: m.kind }) : null;
-    if (problem) throw new Error(`Its Retention would no longer fit: ${problem} Turn the Retention off first.`);
+    if (problem) throw new Refused(`Its Retention would no longer fit: ${problem} Turn the Retention off first.`);
   }
 }
 
@@ -494,8 +585,10 @@ export async function settleRetentions(now = new Date(), only?: { workspaceId: s
   const zones = new Map<string, string>();
   let begun = 0;
   let reminded = 0;
+  const pendings = new Map(rows.flatMap((m) => { const p = storedPending(m.retention_pending); return p ? [[m.id, p] as const] : []; }));
+  await tellUntold(rows, pendings, now);
   for (const m of rows) {
-    const p = storedPending(m.retention_pending);
+    const p = pendings.get(m.id);
     if (!p) continue;
     if (!zones.has(m.workspace_id)) zones.set(m.workspace_id, await workspaceToday(m.workspace_id, now));
     const today = zones.get(m.workspace_id)!;

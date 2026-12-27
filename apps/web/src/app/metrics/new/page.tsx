@@ -1,9 +1,12 @@
 import { NativeSelect } from "@/components/ui/native-select";
 import { FoldGroup } from "@/components/fold-group";
 import { WhoSendsIt } from "./who-sends-it";
+import { PeriodField, PeriodProvider } from "./period";
 import { feedChoices } from "@ziffr/core/feeds";
+import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { metricCatalog } from "@ziffr/core/page-data";
@@ -22,16 +25,22 @@ import { isArchived } from "@ziffr/core/metric-row";
 import { mayAddPack } from "@ziffr/core/packs";
 import { packMetricChoices } from "@ziffr/core/pack-pick";
 import { createMetric } from "@/app/actions";
+import { CreateForm } from "./create-form";
+import { ExtraDetails } from "./extra-details";
+import { extraChoices } from "./extra-choices";
+import { ExtraSettings } from "./extra-settings";
 import { newMetricRefusal } from "@ziffr/core/workspace-limits";
 import { metricsOfLimit, nearLimitNote } from "@ziffr/core/workspace-usage";
 import { PageHeader } from "@/components/page-header";
 import { FormPage } from "@/components/page-templates";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { POLARITY_LABEL, RULE_LABEL } from "@ziffr/core/format";
-import type { CatalogMetric, MetricDescription, Polarity, SourceId, SubmissionRule } from "@ziffr/core/types";
+import type { CatalogMetric, MetricDescription, PeriodChoice, Polarity, SourceId } from "@ziffr/core/types";
+import { PERIOD_CHOICES } from "@ziffr/core/metric-choices";
 import { SOURCES } from "@/sources";
 import { isDemo } from "@/lib/auth";
 import { NameField } from "../name-field";
@@ -47,7 +56,6 @@ import { CalculatedTabs } from "./calculated-tabs";
 import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
-import { PeriodOptions } from "@/components/period-options";
 import { teamsOffered } from "@ziffr/core/teams-api";
 import { AggregationSelect } from "./aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
@@ -55,14 +63,20 @@ import { featureAccess } from "@ziffr/core/feature-access";
 import { RatingForm } from "./rating/rating-form";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 
-const RULE_HINT: Record<SubmissionRule, string> = {
+const RULE_HINT: Record<PeriodChoice, string> = {
   reject: "The first value is final, for numbers that must not change once given.",
   overwrite: "Good for figures reported again in full: the latest report wins.",
   add: "Good for counts reported in pieces (“3 deals”, then “2 more”).",
   keep_both: "Every value is stored; the period shows the newest. Nothing is added or averaged.",
+  average: "For levels read several times, such as a temperature or a score.",
+  min: "For the low point, such as the smallest stock level.",
+  max: "For the peak, such as the highest number of visitors at once.",
 };
 
-const BLANK: MetricDescription = {
+/** What the form starts from: a description whose rule is one of the choices. */
+type Start = Omit<MetricDescription, "submission_rule"> & { submission_rule: PeriodChoice };
+
+const BLANK: Start = {
   name: "",
   aggregation: "sum",
   description: "",
@@ -101,10 +115,11 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.derived && !picked && !copy) {
     const calcActor = await currentActor();
     const [formulas, totals, refusal, yearStart, today] = await Promise.all([formulaChoices(calcActor), totalChoices(calcActor), newMetricRefusal(calcActor), getYearStart(), getToday()]);
+    const choices = await extraChoices(calcActor);
     return (
       <FormPage title="New calculated metric" sub="Worked out from other Metrics. Nobody is asked for its values.">
         <LimitNotes refusal={refusal} note={note} />
-        <CalculatedTabs initial={sp.add ? "total" : "formula"} formula={<DerivedForm choices={formulas} />} total={<TotalForm choices={totals} yearStart={yearStart} today={today} />} />
+        <CalculatedTabs initial={sp.add ? "total" : "formula"} formula={<DerivedForm choices={formulas} once={randomUUID()} extra={<ExtraDetails kind="calculated" choices={choices} />} />} total={<TotalForm choices={totals} yearStart={yearStart} today={today} extra={<ExtraDetails kind="total" choices={choices} />} />} />
       </FormPage>
     );
   }
@@ -112,11 +127,12 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   if (sp.rating && !picked && !copy) {
     const ratingActor = await currentActor();
     const [access, refusal, profiles, viewer] = await Promise.all([featureAccess(ratingActor, "goals_ratings"), newMetricRefusal(ratingActor), getProfiles(), viewerId()]);
+    const choices = await extraChoices(ratingActor);
     return (
       <>
         <PageHeader title="New metric" sub="Name it and say how often it is reported. You can change everything afterwards." />
         <LimitNotes refusal={refusal} note={note} />
-        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} people={profiles.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color }))} viewer={viewer} />
+        <RatingForm available={access.value !== false && access.value !== 0} defaultName={String(sp.name ?? "").slice(0, 120)} people={profiles.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color }))} viewer={viewer} extra={<ExtraDetails kind="rating" choices={choices} />} />
       </>
     );
   }
@@ -124,6 +140,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   // them; a duplicate keeps its original's. The owner can narrow it here or later on the Metric's Description tab.
   const actor = await currentActor();
   const [people, viewer, demo, profile, numberStyle, attainmentMethod, refusal, allMetrics, feeds] = await Promise.all([getProfiles(), viewerId(), isDemo(), workspaceProfile(actor), getNumberStyle(), getAttainmentMethod(), newMetricRefusal(actor), getMetrics(), feedChoices(actor)]);
+  const choices = await extraChoices(actor);
   // The suggestions while typing: Metrics the person sees (the same visibility as their Metrics list), the entries of
   // Packs added to the Workspace (only for those who may add a Pack; the core decides again) and the catalog. Only
   // names, slugs and the few fields a suggestion shows go to the browser.
@@ -133,7 +150,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
   // A new money Metric starts with the unit of the Workspace Profile's currency (spec 0022), one from the catalog too.
   const money = moneyUnit(profile.currency);
-  const d: MetricDescription = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null } : BLANK);
+  const d: Start = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null } : BLANK);
   return (
     <>
       <PageHeader
@@ -146,18 +163,21 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       {!copy && mayUseMetricFile(actor) && !demo && <p className="mb-4 text-sm text-muted-foreground">Many at once? <Link href="/metrics/new/from-file" className="inline-flex min-h-11 items-center underline sm:min-h-0">Create them from a file</Link></p>}
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
-      <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="space-y-6">
+      <CreateForm key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="space-y-6">
+        {/* One press, one Metric (lib/once). */}
+        <input type="hidden" name="once" value={randomUUID()} />
         <input type="hidden" name="from_catalog_id" value={copy ? "" : picked?.id ?? ""} />
         <input type="hidden" name="duplicate_of" value={copy?.duplicateOf ?? ""} />
         {/* The one place for the actions, as on the Calculated page: the Owner is a line under it, not a second column. */}
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="max-sm:min-h-11">{copy ? "Create duplicate" : "Create metric"}</Button>
+            <PendingButton className="max-sm:min-h-11">{copy ? "Create duplicate" : "Create metric"}</PendingButton>
             <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">Owner: you ({people.find((p) => p.id === viewer)?.name}). The owner keeps the description up to date and accepts corrections to its values.</p>
         </div>
         <UnitProvider format={d.format} unit={d.unit} unitPosition={d.unit_position} decimals={d.decimals} money={money} numberStyle={numberStyle} maxDecimals={4} idPrefix="new">
+        <PeriodProvider initial={d.period}>
         <div className="space-y-4">
           <Section title="What do you want to follow?">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -170,9 +190,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <UnitInput />
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />
               <F label="How often" hint="One value per period.">
-                <NativeSelect name="period" defaultValue={d.period} className="w-full">
-                  <PeriodOptions />
-                </NativeSelect>
+                <PeriodField />
               </F>
               <F label="Which way is good">
                 <NativeSelect name="polarity" defaultValue={d.polarity} className="w-full">
@@ -189,7 +207,8 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             initial={people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => p.id)}
             viewer={viewer}
             feeds={feeds}
-            mayCreateFeeds={actor.role === "owner" || actor.role === "admin"}
+            mayCreateFeeds={!demo && (actor.role === "owner" || actor.role === "admin")}
+            templates={!demo && (actor.role === "owner" || actor.role === "admin") ? feedTemplates().map(({ id, label, reads, needs, group, period, figures }) => ({ id, label, reads, needs, group, period, figures })) : []}
           >
             {copy?.workflow && (
               <F label="Workflow" hint="The path its values take each period, as for the original.">
@@ -219,7 +238,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <UnitDecimals />
               <F label={PERIOD_VALUE_LABEL} hint={`${PERIOD_VALUE_HELP} ${FOLDING_NOTE}`}>
                 <NativeSelect name="submission_rule" defaultValue={d.submission_rule} className="w-full">
-                  {(Object.keys(RULE_LABEL) as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}. {RULE_HINT[r]}</option>)}
+                  {PERIOD_CHOICES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}. {RULE_HINT[r]}</option>)}
                 </NativeSelect>
               </F>
               <F label={PERIODS_ADD_UP_LABEL} className="sm:col-span-2">
@@ -249,6 +268,9 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <AttainmentMethodField id="new-attainment" value={d.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
               <AskNoteField id="new-ask-note" value={d.ask_note} className="sm:col-span-2" />
             </div>
+            <div className="mt-4 border-t border-[var(--border)] pt-4">
+              <ExtraSettings kind="metric" choices={choices} copiedWorkflow={Boolean(copy?.workflow)} />
+            </div>
           </MoreOptions>
 
           {/* The same switch and words as under "Calculated" (spec 0119); a copy starts shown, whatever its original is. */}
@@ -260,8 +282,9 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             <p id="new-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>
           </Section>
         </div>
+        </PeriodProvider>
         </UnitProvider>
-      </form>
+      </CreateForm>
     </>
   );
 }

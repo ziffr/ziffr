@@ -93,6 +93,9 @@ export const SAMPLE_SLIDES: SlideSource[] = [
       { question: "What do we do before the next review?", text: "Price the support bundle and offer it to the ten largest accounts.", writtenOn: NOW },
     ],
   }),
+  slide("section-summary", []),
+  slide("section", [1, 3], { name: "Money", line: { show: "problems" }, cards: [{ x: 0, y: 0, w: 4, h: 4, metrics: [1], form: "number" }, { x: 4, y: 0, w: 8, h: 4, metrics: [3], form: "chart" }] }),
+  slide("section", [5], { name: "Customers", line: { show: "problems" }, cards: [{ x: 0, y: 0, w: 6, h: 4, metrics: [5], form: "number" }] }, { id: "sl_customers" }),
   slide("definitions", [1, 3, 4]),
   slide("about", []),
 ];

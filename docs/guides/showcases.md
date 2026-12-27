@@ -1,87 +1,143 @@
 # Writing a Showcase File
 
-A **Showcase File** describes one made-up Organisation: its Workspaces, people, Metrics with generated numbers, Dashboards, Decks, Offers, Themes and the history of how its work went. It is a folder with no code. The **Showcase Runner** reads it and builds the whole thing in one Installation, so a sales person, a consultant or a documentation writer can show a business that looks lived in, with no real data anywhere.
+A **Showcase File** describes one made-up Organisation: its Workspaces, people, Metrics with generated numbers, Dashboards, Decks, Offers, Themes and the history of its work. Write one when you want to show a business that looks lived in, to a prospect or in documentation, with no real data anywhere.
 
-This guide is for people and for language models that write such files. Given this guide, `packages/showcase/schema/showcase.schema.json` and one of the four examples, you can write a valid file.
+The file is a folder with no code. The **Showcase Runner** builds it into one Ziffr Installation. You can write it with a language model: this guide, `packages/showcase/schema/showcase.schema.json` and one example are enough.
 
-To build a file on a Showcase service with a Showcase Key, and hand a prospect an Access Word, read [Running Showcases with a Showcase Key](showcase-service.md). To run such a service on your own Installation, read [Running a Showcase service yourself](showcase-self-hosted.md).
+The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** Keep them in a private repository and state your licence in the `meta` block.
 
-The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
+`pnpm showcase` below is the command in the Ziffr repository. Elsewhere it is `npx @ziffr/showcase`. Writing and checking a file needs no server and no key. Building it does: see [Running Showcases with a Showcase Key](showcase-service.md).
+
+## Start a new folder
+
+1. Make a folder from an example:
+
+   ```bash
+   pnpm showcase new northwind --from fund
+   ```
+
+   `--from` takes `fund` (the default), `kestrel-precision`, `boreal-chemicals` or `alpenflug-rescue`.
+2. You get `brief.md`, `showcase.json`, `logo/` and a `.gitignore` that keeps keys and Access Words out of git. The command answers: `Made northwind from “fund”: brief.md, showcase.json, .gitignore and logo/.`
+3. Check it:
+
+   ```bash
+   pnpm showcase check northwind
+   ```
+
+   You see `northwind/showcase.json is a valid Showcase File.` Otherwise you get every mistake at once, each with its line and a way to fix it.
+
+| In the folder | What it is |
+| --- | --- |
+| `showcase.json` | The file. JSON, comments allowed. No code, no secrets. Every email address ends in `.invalid`, so nothing can be sent to it. |
+| `brief.md` | What the Showcase must show, in plain words. Write it first and check the file against it. |
+| `logo/` | PNG or JPEG logos that Themes name, at most 150 KB each. |
 
 ## Start with the interview
 
-Most people have no finished brief, and that is fine. Start with questions instead: 15 topics (the business, the key numbers, numbers worked out from others, who reports them, how and when each number arrives, who sees what, reminders, alerts, approvals, dashboards, the story, the look, the connections), asked one question at a time, with "topic 3 of 15" to show where you are. A vague answer gets at most three follow-ups (another angle, an easier choice, then the exits: not decided, postponed, waiting on someone, or a default for now); it never becomes a long loop. Each has a suggested answer for a fund, a manufacturer, a regulated plant or a small rescue service, so the answer can be "yes".
+If you have no brief yet, answer questions instead. The interview has 15 topics, asked one at a time ("topic 3 of 15"): the business, the key numbers, numbers worked out from others, who reports them, how and when each arrives, who sees what, reminders, alerts, approvals, Dashboards, the story, the look and the connections. Each has a suggested answer, so you can often say "yes". A vague answer gets at most three follow-ups; then you choose "not decided", "postponed", "waiting on someone" or "use a default".
 
-- With Claude: say "interview me" and open the folder. Claude goes through 15 topics and proposes an answer for each as a short card, which you accept or correct (in Claude Code with buttons), pushes back on a vague answer ("what range is normal for OEE, and what would a bad month look like?"), and reads pasted research text (a website, call notes) to fill in what it can. It plays the brief back in about ten lines and writes `brief.md` only after you confirm. The file `showcase.json` comes after that.
-- Away from the keyboard: at any point say "give me the rest as a file". Claude makes one HTML file, the Interview Form, with what is agreed and the open questions. Open it in a browser (no internet needed) or print it, answer, press "Save my answers" and send that text file back, in the same chat or a new one. What you leave blank stays open, and nothing is built before you confirm the read-back. In Claude Code the file comes from `pnpm showcase interview-form <data.json>`.
-- Without Claude: `pnpm showcase new my-showcase --interview` adds `brief-interview.md`, the same questions as a checklist to answer by hand. `pnpm showcase questions` prints them (`--json` for a program).
+- **With Claude:** open the folder and say "interview me". Claude proposes an answer for each topic, pushes back on a vague one, reads research text you paste (a website, call notes), plays the brief back in about ten lines and writes `brief.md` only after you confirm. Then it writes `showcase.json`.
+- **Away from the keyboard:** say "give me the rest as a file". You get one HTML file, the Interview Form. Open it in a browser (no internet needed) or print it, answer, press Save my answers and send the saved file back. What you leave blank stays open. In Claude Code, the file comes from `pnpm showcase interview-form <data.json> [--out <file.html>]`; `--template` prints a blank form.
+- **Without Claude:** `pnpm showcase new northwind --interview` adds `brief-interview.md`, a checklist to answer by hand. `pnpm showcase questions` prints the questions (`--json` for a program).
 
-The brief ends as numbered requirements (R1, R2, each must, should or nice, read back and confirmed) and numbered open questions (O1, O2, each with a reason, an owner, an optional date and the assumption the file uses meanwhile, marked as a guess). The file repeats them in its `brief` block with a coverage map: each requirement points at the place in the file that builds it, or names a gap the format cannot express. `check` fails for a requirement with no result and never for an open question; in a file with a `brief` it warns about a Metric whose arrival (channel and schedule) is not stated. It does not compare a plain ratio's values with its inputs, so make margins, rates and totals Derived or Total Metrics.
+The finished brief has numbered requirements (R1, R2: must, should or nice) and numbered open questions (O1, O2: with a reason, an owner, an optional date and the assumption used meanwhile). The file repeats them in its `brief` block, with a coverage map: each requirement points to what builds it, or names a gap the format cannot express. `check` fails for a requirement with no result, never for an open question. In a file with a `brief`, it warns about a Metric whose arrival (channel and schedule) is not stated. It does not compare a ratio's values with its inputs, so make margins, rates and totals Derived or Total Metrics.
 
-For the look, Claude looks up the company's own site (the tools never fetch anything), shows the colours, fonts and logo it found, builds only after you agree, and saves the logo into the folder. A Showcase that carries a real company's trademark stays private behind its Access Word.
+For the look, Claude looks up the company's site, shows you the colours, fonts and logo, and builds only after you agree. A Showcase with a real company's trademark stays private behind its Access Word. Everything else stays made up.
 
-Everything stays made up: no real people, companies or figures, and every address ends in `.invalid`.
+## Write the file
 
-## The folder
+Work from the outside in. Run `pnpm showcase check <folder>` after each step.
 
-```text
-my-showcase/
-  showcase.json   the file (JSON; comments are allowed)
-  brief.md        what the Showcase must show, in plain words, written first
-  logo/           PNG or JPEG logos that Themes name (each at most 150 KB)
-```
-
-- `showcase.json` holds no code and no secrets. Every email address ends in `.invalid`, so nothing can ever be sent to it.
-- `brief.md` is for people. It says who the company is, who its people are, what the numbers show and what the story is. Write it before the file and check the file against it.
-- The folder is made to live in a git repository and to be changed again and again. Running it again rebuilds only a Workspace whose content changed; `verify` names every difference between the folder and what is built.
-
-### Comments and the `meta` block
-
-A `//` line comment and a `/* */` block comment are ignored, wherever whitespace may stand. A comment sign inside a text stays text. Trailing commas are not allowed. Line numbers in mistakes stay true after comments.
-
-The optional `meta` block names the file for people and is ignored by the Runner:
-
-```json
-"meta": { "name": "Alder Group", "version": "1.2", "author": "Example Consulting", "licence": "Proprietary", "note": "Used in the March pitch." }
-```
-
-`pnpm showcase explain` and `pnpm showcase run` print its name, version and licence.
-
-Comments carry the reasons. Every choice that is not obvious has a one-line "why" comment tied to the brief: a workaround for a limit of the format (`// WhatsApp is not a stored channel yet; Telegram stands in`), a story hook (`// brief: the moulding plant is the problem child`), a number choice (seed, range, seasonality, the bad month and the question it came from), a structure choice (why an Offer exists, why a person is a Guest, why an Approver has a Stand-in), and, at the top of each Workspace, a pointer to the brief section it implements. Comments never change what the file means; the four examples carry them.
-
-### The handover document
-
-The file and its comments are internal. The customer gets a second document, rendered from the checked file:
-
-```
-pnpm showcase handover my-showcase
-```
-
-It writes `my-showcase/handover.md`: what the customer is looking at (a made-up company in their sector, with a note on every section that everything is invented), how to look around (each person with their role and what they see; a guided tour of 5 to 8 steps when the file has a `meta.tour` list, written for the customer), where each Metric's value would come from in their own company, what setting up the real Ziffr involves, next steps, and the author and licence from `meta`. It reads only the file, never `brief.md`; it never prints a seed, a comment, `meta.note` or the workarounds, so read it once before it goes out. The sign-in links are not in it: a person makes them with `pnpm showcase run` and sends them with the document.
-
-For the page to print or send as a PDF, `pnpm showcase handover my-showcase --html --base https://showcase.ziffr.net > summary.html` writes one standalone page in the customer's Theme. Each "Change this" link opens a real screen on the address you give (it must be an https address with no path; without `--base` the links point to a placeholder that opens nothing). The charts use the file's own numbers, built the same way as the Showcase. Open the page in a browser and choose Print, Save as PDF.
-
-## The order to write a file in
-
-Work from the outside in. Run `pnpm showcase check <folder>` after each step; it lists every mistake at once with its line and a way to fix it.
-
-1. **The brief.** Who they are, the Workspaces, the people, the numbers that matter, the story, the look, the connections.
-2. **The Organisation and its Theme.** `organisation.name`, a `themes` entry with a colour, a font set and a logo.
+1. **The brief.** Who they are, the Workspaces, people, numbers that matter, story, look, connections.
+2. **The Organisation and its Theme.** `organisation.name`, and a `themes` entry with a colour, a font set and a logo.
 3. **One Workspace.** `slug`, `name`, `industry`, `country`, `currency`, `timeZone`, `theme`.
-4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. An address belongs to one person in one Workspace: a person who is in several Workspaces gets an address for each, such as `ceo.fund@name.invalid` and `ceo.ops@name.invalid`. Say how they answer with `source` or a `mix`.
-5. **Metrics.** Take names from the Metric Catalog when one fits (`key`); otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
-6. **Dashboards and Decks** from a template of a Pack or from declared widgets.
-7. **Sharing.** Say nothing and every person sees what is theirs; write `shares` only for the exceptions.
-8. **Offers** between Workspaces, when one Workspace shows another's numbers.
-9. **Work and history:** Workflows, Stand-ins, Alerts, and `history` (Prompts, Approvals, comment threads).
+4. **People.** Each has an `id` used everywhere else, a made-up name, an `.invalid` address and a `role`. An address belongs to one person in one Workspace, so a person in two Workspaces needs two, such as `ceo.fund@name.invalid` and `ceo.ops@name.invalid`. Say how they answer with `source` or `mix`.
+5. **Metrics.** Use a Metric Catalog `key` when one fits. Otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
+6. **Dashboards and Decks**, from a Starter Kit template or declared widgets.
+7. **Sharing.** Say nothing and everyone sees what is theirs. Write `shares` only for exceptions.
+8. **Offers**, when one Workspace shows another's numbers.
+9. **Work and history:** Workflows, Stand-ins, Alerts and `history`.
 10. **More Workspaces** with a `forEach` loop when they share one shape.
 11. **Connections** a person must make by hand, written as intent.
 
-`pnpm showcase vocabulary` prints every closed list (shapes, units, roles, Pack names, templates, channels, fonts, colours of the standard Themes and more). Copy a word from there; do not invent one.
+Copy words for closed lists (shapes, units, roles, templates, font sets and more) from `pnpm showcase vocabulary`. Do not invent them.
+
+### Comments and the `meta` block
+
+`//` and `/* */` comments are ignored wherever a space may stand. Trailing commas are not allowed. Line numbers in mistakes stay right.
+
+The optional `meta` block names the file for people. The Runner ignores it:
+
+```json
+"meta": { "name": "Northwind Trading", "version": "1.2", "author": "Example Consulting", "licence": "Proprietary", "note": "Used in the March pitch." }
+```
+
+Use comments for the reasons: why a number looks like it does (the bad month and the question it came from), why a workaround (`// WhatsApp is not a stored channel yet; Telegram stands in`), why an Offer, a Guest or a Stand-in exists, and at the top of each Workspace which part of the brief it covers.
+
+## See what the file builds
+
+```bash
+pnpm showcase explain northwind
+```
+
+You see the name, version and licence, the Workspaces, people, Metrics, Dashboards, Decks, Offers and Themes, and each connection only a person can make (`--json` for a program). `pnpm showcase diff <folder> <folder>` says in plain words what two folders build differently, for example `No difference: the two files build the same.`
+
+## Make the handover document
+
+The file and its comments are yours. The customer gets a second document made from the checked file.
+
+1. Run `pnpm showcase handover northwind`.
+2. It writes `northwind/handover.md`: what they are looking at (made up, noted on every section), how to look around (people, roles, and a tour when `meta.tour` lists 5 to 8 steps), where each number would come from in their company, what setting up the real Ziffr involves, next steps, and the author and licence.
+3. Read it before it goes out. It never holds the brief, a seed, a comment or `meta.note`, and no sign-in links.
+
+For a page to print or save as PDF:
+
+```bash
+pnpm showcase handover northwind --html --base https://showcase.ziffr.net > summary.html
+```
+
+The page takes the customer's Theme, and each "Change this" link opens a screen at `--base`. The address must be `https` with no path; without `--base` the links open nothing.
+
+## Build and test it
+
+With a Showcase Key, use `pnpm showcase run <folder>` as described in [Running Showcases with a Showcase Key](showcase-service.md#from-key-to-link-in-five-minutes).
+
+On an Installation whose database you can reach from your machine, build as an admin instead. It needs an Installation Admin and Showcases switched on; widgets that show offered numbers also need Offers on. `--as` (or `--local`) picks this mode in the Ziffr repository; `gate`, `signin`, `word`, `words` and `revoke-word` are always local.
+
+```bash
+pnpm showcase doctor --local --as <admin email>              # facts: switches, database, admin, built app; changes nothing
+pnpm showcase run northwind --as <admin email>               # draft loop: check, build, read back, a sign-in link for each made-up person
+pnpm showcase gate northwind --as <admin email>              # before sharing: run, then a browser check of the built app
+pnpm showcase verify northwind --as <admin email>            # name every difference; changes nothing
+pnpm showcase teardown northwind --as <admin email>          # delete only what this Showcase made
+```
+
+- Sign-in links open once. Do not share them; give a prospect an Access Word.
+- `--id <id>` names the Showcase. The default is the folder's name.
+- Running again rebuilds only a Workspace whose content changed. `apply` builds and `reset` tears down and builds again.
+- `signin <folder> <person> --as <admin email>` prints one more link. `word <folder> <person> --label <name> --as <admin email>` makes an Access Word (`--days`, default 30); `words` lists them and `revoke-word <folder> <word id>` ends one.
+- `gate` rebuilds the app when the code changed (`REBUILD=1` forces it). It needs Playwright's browsers and port 3000 free. With `CONFORMANCE_WORKDIR` set to your Supabase folder it builds, starts and stops the app itself. `run --conformance` does the same. It ends with 1 on any difference.
+
+A language model can write and check a file. A person runs it.
+
+## Keep Showcases in git
+
+Put a `ziffr-showcase.yml` at the repository root to name which folder is which Showcase:
+
+```yaml
+version: 1
+showcases:
+  - folder: northwind
+    id: northwind
+```
+
+Run `pnpm showcase repo check`. You see `ziffr-showcase.yml is valid: 1 Showcase.` or each mistake with its fix (`--json` or `--format github` for a program). Each `id` is at most 20 characters, and there are at most 50 entries.
+
+To apply from a CI job, and for Versions, rollback and holds, see [Running Showcases with a Showcase Key](showcase-service.md).
 
 ## Field reference
 
-Every field of the file, generated from the schema. A test fails when this block drifts from the code. A field's description is the schema's own; the full lists of words are in `pnpm showcase vocabulary`.
+Every field of the file, generated from the schema. A field's description is the schema's own; the full lists of words are in `pnpm showcase vocabulary`.
 
 <!-- generated:showcase-fields -->
 #### The file
@@ -545,89 +601,83 @@ What happened before, as records.
 
 ## What the file can build
 
-### Channels, and how they look in the app
+### Channels
 
-A person answers by a channel: `slack`, `mail`, `web_form`, `api`, `telegram` or `teams`. `source` gives one channel to a person; `mix` splits their answers across up to seven, such as 60 percent Slack and 40 percent web form. A value's `source` says how that single value arrived. In the app, the channel shows beside each value in the history of a Metric and in the Prompts list, and a mix makes a Workspace look like one where people use more than one tool.
+A person answers by `slack`, `mail`, `web_form`, `api`, `telegram` or `teams`. `source` gives a person one channel; `mix` splits their answers across up to seven, such as 60 percent Slack and 40 percent web form. A value's own `source` says how that one value arrived. The channel shows beside each value in a Metric's history and in the Prompts list.
 
-Nothing is sent. A Slack channel, a Teams team or a Telegram chat needs a real connection, which a person makes by hand: `connectors` states the intent and `explain` lists each step for a person.
+Nothing is sent. A Slack channel, Teams team or Telegram chat needs a real connection made by hand: `connectors` states the intent and `explain` lists the steps.
 
 ### History
 
-`history` writes what happened before as records: Prompts that were asked and answered (or are still waiting, with reminders already gone out), Approvals (approved, sent back, or stuck waiting) and comment threads with replies, questions or To-dos. A period is named as `periodsAgo` (0 is the newest) and times as days after the period ended. The same file gives the same history every time, and nothing in it is sent.
+`history` writes what happened before: Prompts answered or still waiting (with reminders gone out), Approvals (approved, sent back or stuck) and comment threads with replies, questions or To-dos. A period is `periodsAgo` (0 is the newest); times are days after the period ended. The same file gives the same history every time.
 
-Workflows are declared with a ready-made `template` (`reminders`, `approval`, `monthly-close`) or with `steps`. They are intent only: nothing starts, and no Approval or message is created by them.
+Workflows use a `template` (`reminders`, `approval`, `monthly-close`) or `steps`. They are intent only: nothing starts, and no Approval or message is made.
 
-### Dashboards, Decks, Packs and Feeds
+### Dashboards, Decks, Starter Kits and Feeds
 
-- A Dashboard or Deck takes a `template` from a Pack, or declared `widgets`, each showing one of the Workspace's Metrics in a view from the vocabulary.
-- `packs` installs Packs of Ziffr's own, as a person would from the Packs page.
-- `feeds` configures simulated Feeds. A Feed has **no key**, and nothing can post to it: the file never holds, makes or prints a key.
+- A Dashboard or Deck takes a Starter Kit `template`, or declared `widgets`, each showing one of the Workspace's Metrics in a view from the vocabulary.
+- `packs` installs Ziffr's own Starter Kits, as the Starter Kits page would.
+- `feeds` sets up simulated Feeds. A Feed has no key, so nothing can post to it.
 
 ### Owners and Shares
 
-A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A Workspace may list `shares` (to a person or a Group, as viewer or editor). When the file says nothing, the first Owner or Admin of the Workspace owns everything and everything is shared as viewer with every other person of the file, Guests included, so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. A Dashboard or Deck goes to its `owner`. An owner who is a member or guest must see the Metrics it shows (by owning them, submitting them or a Share); `check` refuses it otherwise. Made-up history of a percentage stays between 0 and 100 unless the file itself goes past that; `allowedMin` and `allowedMax` of a Metric are kept.
+- A Metric, Dashboard or Deck may name an `owner`. A Workspace may list `shares` to a person or a Group, as viewer or editor.
+- When the file says nothing, the first Owner or Admin owns everything, and everything is shared as viewer with every other person of the file, Guests included.
+- `shares: []` shares nothing.
+- `check` refuses an unknown person or Group, a second owner, a Share to the owner, and a member or guest `owner` of a Dashboard or Deck who cannot see its Metrics (by owning them, submitting them or a Share).
+- Made-up history of a percentage stays between 0 and 100 unless the file goes past that. A Metric's `allowedMin` and `allowedMax` are kept.
 
-### Offers and offered references
+### Offers and offered numbers
 
-An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
+- An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`.
+- A Dashboard widget may show an offered number (see the fund example). Decks and analyses over offered Metrics are not described in the file: make them in the built Workspace.
+- `allowCalculations: true` on an Offer (default false) lets the receiving Workspace calculate with it. A formula names it as `{<workspace-slug>/<metric-id>}`, such as `{alder-software/arr} / {alder-software/headcount}`. The Runner builds it as the made-up person who owns it.
+- `check` refuses: a number whose Offer does not allow calculations; offering a calculated Metric on; an Alert on it; and using it on a Dashboard, Deck, Share, Connection, Feed, Total or Workflow.
+- At most 10 offered numbers go into one Metric, and at most 200 such Metrics into a Workspace. `verify` lists calculated values under "not compared".
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. An Offer may carry `allowCalculations: true` (default false), the switch that lets the receiving Workspace use the offered number in a calculation. A Metric of the receiving Workspace may then have a `formula` that names an offered number as `{<workspace-slug>/<metric-id>}`, for example `{alder-software/arr} / {alder-software/headcount}` for "ARR per head" (see the Fund example). The Runner builds it after the Offers, through the same operation the app uses, as the made-up person who owns it, and works its values out at once. `check` refuses, with the path and a plain sentence: an offered number whose Offer does not allow calculations, a calculated Metric that is itself offered on (no chains), an Alert on a calculated Metric, and a calculated Metric used on a Dashboard, Deck, Share, Connection, Feed, Total or Workflow (not built yet). At most 10 offered numbers go into one Metric and at most 200 such Metrics into one Workspace. `verify` does not compare the calculated values and lists them under "not compared".
+## Limits
 
-## Known limits
+| What | Limit |
+| --- | --- |
+| The file | 1,000,000 bytes |
+| A logo | 150 KB |
+| Workspaces | 50 |
+| Metrics in all | 5,000 |
 
-- The file is at most 1,000,000 bytes, a logo 150 KB, at most 50 Workspaces and 5,000 Metrics in all.
-- Numbers are generated from a `shape` and a seed, or written as literal `values`; the same file always gives the same numbers.
-- Workflows, connectors and Feed settings are intent: nothing runs, sends or connects.
-- Offered Metrics in Decks and analysis are not built.
-- A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`. A name or a slip is refused with a did-you-mean.
-- The check also refuses what the build would stop on: an address used in more than one Workspace, an Alert whose `by` person cannot see the Metric (make its owner, a submitter or a person it is shared with the `by`, or share the Metric), and a Derived Metric whose formula uses another Derived Metric (write it from plain Metrics or Totals).
-- Real names, addresses, figures, keys and secrets must never appear: the check refuses anything that looks like a secret, and every address must end in `.invalid`.
+- Numbers come from a `shape` and a seed, or literal `values`. The same file always gives the same numbers.
+- Workflows, connectors and Feed settings are intent only.
+- A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`, and not another Derived Metric.
+- `check` also refuses what the build would stop on, such as an address used in two Workspaces or an Alert whose `by` person cannot see the Metric.
+- No real names, addresses, figures, keys or secrets. `check` refuses anything that looks like a secret.
 
-## The four examples as models
+## The four examples
 
-Copy one with `pnpm showcase new <folder> --from <example>`; it makes the brief and file with a header comment, a `meta` block and a placeholder name.
-
-| Example | Folder | What to learn from it |
-| --- | --- | --- |
-| `fund` | `docs/guides/examples/showcases/fund` | Six Workspaces from one loop; Offers to a fund that accepts them; a Theme with a logo; history, Workflows, a Stand-in and an Alert. |
-| `kestrel-precision` | `docs/guides/examples/showcases/kestrel-precision` | A manufacturer with five Workspaces (a headquarters, three plants and a supplier-quality Workspace with outside partners) and 87 declared Metrics. |
-| `boreal-chemicals` | `docs/guides/examples/showcases/boreal-chemicals` | A regulated process-industry company with four Workspaces, a plant, a laboratory and outside partners; the model for sector-specific Metrics. |
-| `alpenflug-rescue` | `docs/guides/examples/showcases/alpenflug-rescue` | A small, internal-only service: one Workspace, plain sharing, and history. |
-
-## The run loop
-
-```bash
-pnpm showcase new my-showcase --from fund      # a folder to start from
-pnpm showcase check my-showcase                # every mistake at once; repeat until clean
-pnpm showcase explain my-showcase              # what it builds, and what a person must connect
-pnpm showcase run my-showcase --as <admin email>    # the drafting loop: check, build, read back; no browser
-pnpm showcase gate my-showcase --as <admin email>   # the last step: run, then the browser check of the built app
-pnpm showcase doctor                           # why a run does not start: facts only, never a key
-```
-
-`run` is for a person: it needs an Installation Admin's address and an Installation with Showcases switched on (`ZIFFR_SHOWCASES`). It checks, builds, reads the build back against the file, and prints a visit link for each made-up person. Each link opens once and must not be shared. `--id` names the Showcase (default: the folder's name).
-
-Draft with `run`, as often as you change the file: it takes seconds and needs no browser. Finish with `gate` before you share a Showcase. `gate` does a `run`, then opens the built app in a real browser, signs in as every made-up person, and compares what each screen shows with the file. It prints a short report and ends with 1 on any difference. It needs the app built from the code you have now: `gate` rebuilds the app when the web app, the core or the Showcase kit changed since the last build (it says "rebuilding the app (core changed)"; `REBUILD=1` forces a build), and it needs Playwright's browsers and port 3000 free. Set `CONFORMANCE_WORKDIR` to your local Supabase work directory and `gate` builds, starts and stops the app itself. `run --conformance` is the same as `gate`. `doctor` says whether the built app is stale and whether the browsers and the port are ready.
-
-Change the file and run again: only a Workspace whose content changed is rebuilt. `pnpm showcase verify my-showcase --as <admin email>` names any difference, and `teardown` deletes only what carries this Showcase's mark.
-
-Against a Showcase service, `showcase apply --dry-run <name> [<folder>]` says what an apply would do before you do it: which Workspaces would be built, rebuilt or left as they are, which would be taken down, and what differs from the live Version. It writes nothing, takes no place in the queue and stores no Version; it counts as a read, so a key that may only read can use it. Without a folder it looks at the stored file. `--expect-live <n>` (or `none` when there is no Version yet) makes an apply refuse, and change nothing, unless Version `n` is the live one; use it in a pipeline so that two builds that started from the same Version cannot overwrite each other. `--source <owner/name>@<commit>` says which repository and commit the file comes from; it is kept on the Version as "stated", because a key cannot prove it. A Showcase linked to a repository takes a file only from that repository.
-
-Against a Showcase service, `showcase rollback <name> <version>` applies the stored file of an older Version again, as a new Version that says which one it was restored from; the old Version stays as it was. It is refused in words, and changes nothing, when that file is no longer kept (only the newest ten and the pinned ones are) or this server no longer accepts its format. `showcase pin <name> <version>` keeps a Version's file past the newest ten and holds the Showcase; at most three Versions are pinned at once. While a Showcase is held, an apply is refused and a pushed file is checked and kept as one held Version (a newer push replaces it), not built, so a nightly reset still builds what is live. `showcase unpin <name> [<version>]` takes one pin (or all) away; when none is left the hold ends. `showcase hold <name>` holds without a pin; `showcase unhold <name>` ends the hold and every pin and applies the held Version once through an ordinary apply. A Showcase linked to a repository still allows rollback, pin, hold and unhold. A Showcase Key needs the build scope for all of these (a Key cannot be an admin Key). The routes are `POST /api/showcase/v1/showcases/{name}/rollback`, `pin`, `unpin`, `hold` and `unhold`.
-
-Against a Showcase service, every apply is a numbered Version and the commands show where each came from. `showcase versions <name>` lists them, newest first, each with one line such as "Applied from orion-studio/showcases commit 9f3c2ab (main) by anna-k, 12 Mar 14:02 UTC, Version 14 'Orion fund, second round', check passed, verified"; `showcase status <name>` and `showcase list` print the same line for the live Version, and add "Live is Version 12; the repository is at Version 14" when a rollback or a hold keeps the newest from being live. "Stated by the pipeline, not verified" stands in place of "verified" when the Version was pushed with a key: a key can state any repository, only a GitHub token (`--oidc`) proves it. `showcase diff <name> <a> <b>` says in plain words what two sides build differently, where each side is a Version number, `live`, `previous` or a folder; it compares the stored plans, so it needs no stored file and works after the file is gone. `showcase diff <folder> <folder>` needs no server at all.
-
-`showcase apply-from-git <name> <folder>` is the one command for a CI job on the main branch (spec 0102 decisions 7, 9 and 10). It reads the repository, commit, branch, run and actor from the standard variables of GitHub Actions or GitLab CI (or from `--source-repository`, `--source-commit`, `--source-ref`, `--source-run` and `--source-actor`), checks the folder, and then refuses an older run: the live Version's commit must be an ancestor of the checked-out commit (`git merge-base --is-ancestor`), or it says "The live Showcase is already at a newer commit (9f3c2ab). To go back, use showcase rollback." Check out the whole history (`fetch-depth: 0`), because a commit the checkout does not hold cannot be put in order and is refused too. It stores the file with where it came from, applies it expecting the Version it saw live (a race with another merge ends in a refusal, not in a mix), waits, reads the Showcase back and prints the new Version. A first apply is reported; a live Version applied by hand or from another repository is reported and replaced; a live Version that is a rollback is refused, so a bad merge does not come back by itself. `--dry-run` says what it would do and changes nothing. Inside GitHub Actions with `id-token: write` and no key, it uses the job's own token for a key that lasts 15 minutes (a Trust is needed). The file is data: nothing in the folder runs. `--format github` turns any result into annotations (a failure) or lines safe for a job summary, with every `::` and mention neutralised.
-
-A language model writes and checks the file (`new`, `check`, `explain`) and hands the folder to a person for `run`.
+| Example (`--from`) | What to learn from it |
+| --- | --- |
+| [`fund`](examples/showcases/fund/) | Six Workspaces from one loop, Offers to a fund that accepts them, a Theme with a logo, history, Workflows, a Stand-in and an Alert. |
+| [`kestrel-precision`](examples/showcases/kestrel-precision/) | A manufacturer with five Workspaces, including outside partners, and 87 declared Metrics. |
+| [`boreal-chemicals`](examples/showcases/boreal-chemicals/) | A regulated process-industry company with a plant, a laboratory and outside partners. |
+| [`alpenflug-rescue`](examples/showcases/alpenflug-rescue/) | A small internal service: one Workspace, plain sharing and history. |
 
 ## The skill and the MCP check tool
 
-Two things let a language model write a file and check it without a server, a key or a network.
+Both let a language model write and check a file with no server, key or network.
 
-- **The skill `showcase-file`** tells a model how to turn a brief into a file: the interview, the order to write in, the words a file may use, the limits, and to repeat `check` until it is clean. Claude Code in this repository finds it at `.claude/skills/showcase-file/SKILL.md`. Elsewhere, copy the folder `skill/showcase-file` of the `@ziffr/showcase` package into your own `.claude/skills/` (or `~/.claude/skills/`). For claude.ai or Claude Desktop, `showcase skill zip` writes `showcase-file-skill.zip` (the skill and the blank Interview Form) from the public text; upload it yourself under Customize, Skills, with code execution on. An uploaded skill does not update itself: make and upload the ZIP again after an update. It is generated from the format, the vocabulary and the interview questions, so it never says something `check` refuses; a test fails when it drifts.
-- **The MCP tool `ziffr-showcase-mcp`** has three tools: `showcase_check` (the text of a `showcase.json` in, every mistake out, in the words of `check`), `showcase_vocabulary` and `showcase_explain`. It runs offline: it needs no key, makes no network call, reads no folder (so logo files are not looked for; `check <folder>` does that) and builds nothing. A model writes and checks; a person runs the folder. Add it to your assistant's settings:
+**The skill `showcase-file`** tells a model how to turn a brief into a file and to repeat `check` until it is clean.
+
+- Claude Code in this repository finds it at `.claude/skills/showcase-file/SKILL.md`.
+- Elsewhere, `showcase skill install` writes a small skill to `.claude/skills/showcase-file` (`--user` for your home folder; `--force` replaces a file there). It runs `showcase skill print`, so it never needs installing again.
+- For claude.ai or Claude Desktop, `showcase skill zip` writes `showcase-file-skill.zip`. Upload it under Customize, Skills, with code execution on. Make and upload it again after an update.
+- `showcase skill version` shows which text is in use. With a Showcase Key, the text comes from the Showcase server; otherwise the packaged copy is used.
+
+**The MCP tool `ziffr-showcase-mcp`** has `showcase_check`, `showcase_vocabulary` and `showcase_explain`. It reads no folder (so it does not look for logo files) and builds nothing. Add it to your assistant:
 
 ```json
 { "mcpServers": { "ziffr-showcase": { "command": "npx", "args": ["-y", "-p", "@ziffr/showcase", "ziffr-showcase-mcp"] } } }
 ```
+
+## Related
+
+- [Running Showcases with a Showcase Key](showcase-service.md)
+- [Running a Showcase service yourself](showcase-self-hosted.md)
+- [Showcases in Ziffr](../user-guide/24-showcases.md)

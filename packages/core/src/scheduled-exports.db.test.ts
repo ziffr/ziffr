@@ -100,7 +100,7 @@ describe("who may not", () => {
     const me = await w.person("owner", { id: w.practiceFor! });
     const metric = await w.metric(me);
     await forEveryone(w, metric.id);
-    await expect(createScheduledExport(w.actor(me), input({ metricIds: [metric.id] }))).rejects.toThrow(/Practice Workspace/);
+    await expect(createScheduledExport(w.actor(me), input({ metricIds: [metric.id] }))).rejects.toThrow(/Nordwind Workspace/);
   });
 
   it("answers another Workspace's ids like missing ones", async () => {

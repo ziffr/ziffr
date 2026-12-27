@@ -11,9 +11,9 @@ const money = (n: number): string => `$${n.toFixed(2)}`;
 const pct = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 /** A mailto link for a plain-looking address, else null. */
-function replyHref(email: string): string | null {
+function replyHref(email: string, subject = "Re: your message in the Ziffr chat"): string | null {
   if (!/^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) return null;
-  return `mailto:${email}?subject=${encodeURIComponent("Re: your message in the Ziffr chat")}`;
+  return `mailto:${encodeURIComponent(email).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}`;
 }
 
 /** One lead as a compact card: who, what they asked, consent, time, Reply. The caller has already cut every text to a single bounded line. */
@@ -21,13 +21,24 @@ function leadCard(l: LeadView): string {
   const domain = l.email.split("@").pop() ?? "";
   const title = l.kind === "business" && domain ? domain : l.kind === "free_mail" ? "Private address" : "New lead";
   const kind = l.kind === "business" ? "business address" : l.kind === "free_mail" ? "free mail address" : "address type unknown";
-  const ask = l.purpose === "stay_in_touch" ? "Agreed to stay in touch" : "Asked for a follow-up";
+  const ask = l.purpose === "business" ? "Asked about a paid plan" : l.purpose === "stay_in_touch" ? "Agreed to stay in touch" : "Asked for a follow-up";
   const consent = l.purpose === "stay_in_touch" ? `Yes${l.consentId ? ` (sentence ${esc(l.consentId)})` : ""}` : "No, follow-up only";
   const href = replyHref(l.email);
   const rows: Array<[string, string]> = [["Address", `${esc(l.email)} <span class="muted" style="color:#625f55;font-weight:400">(${kind})</span>`], ["Asked", esc(ask)], ["Consent", consent], ["Time", esc(l.when)]];
   if (l.language) rows.push(["Language", esc(l.language)]);
   if (l.note) rows.push(["Message", esc(l.note)]);
   return card(`<p class="ink" style="margin:0 0 6px;font-size:17px;font-weight:700;color:#1c1b18">${esc(title)}</p>${figureTable(rows)}${href ? button(href, "Reply") : ""}`);
+}
+
+/** The mail to sales for one contact-form message. The caller has already cut every text to a single bounded line. */
+export function contactHtml(c: { name: string; company: string; email: string; people: string; plan: string; message: string; when: string }): string {
+  const rows: Array<[string, string]> = [["Name", esc(c.name)], ["Company", esc(c.company)], ["Email", esc(c.email)]];
+  if (c.plan) rows.push(["Plan", esc(c.plan)]);
+  if (c.people) rows.push(["People", esc(c.people)]);
+  rows.push(["Time", esc(c.when)]);
+  if (c.message) rows.push(["Message", esc(c.message)]);
+  const href = replyHref(c.email, c.plan ? `Ziffr ${c.plan}` : "Ziffr plans");
+  return ownerMailPage("A plan enquiry", para(`Someone asked about ${c.plan ? `the ${esc(c.plan)} plan` : "a plan"} on ziffr.net.`) + card(figureTable(rows) + (href ? button(href, "Reply") : "")), "Sent by the Ziffr Sales Agent notify service. It never writes to visitors.");
 }
 
 /** The spend table; `credits` shows only when a balance is set. */

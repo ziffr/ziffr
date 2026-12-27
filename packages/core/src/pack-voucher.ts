@@ -7,7 +7,7 @@
  * Marketplace signed it, Ziffr ships it, or it is an uploaded file that says only what it says about itself. `id` is the
  * Pack's id as the file writes it; `signed`, `fromMarketplace` and `included` are the origin the server decided, never
  * anything the file says. */
-export function packVoucher(p: { id: string; author?: string; signed: boolean; fromMarketplace: boolean; hasLogo: boolean; included?: boolean; reviewed?: boolean }): { vouched: boolean; /** Ziffr's own mark, the file's logo, or nothing. */ picture: "ziffr" | "file" | "none"; lines: string[] } {
+export function packVoucher(p: { id: string; author?: string; signed: boolean; fromMarketplace: boolean; hasLogo: boolean; included?: boolean; reviewed?: boolean; /** Who sent the file, when it came as a Kit Offer and not as an upload. */ sentBy?: string }): { vouched: boolean; /** Ziffr's own mark, the file's logo, or nothing. */ picture: "ziffr" | "file" | "none"; lines: string[] } {
   const handle = p.id.split("/")[0];
   // One of Ziffr's own Packs comes with this release and is checked like its code; only the app sets this, never a file.
   if (p.signed && p.included === true) return { vouched: true, picture: "ziffr", lines: ["From Ziffr."] };
@@ -20,7 +20,8 @@ export function packVoucher(p: { id: string; author?: string; signed: boolean; f
     // The words for a checked-by-program version, unless the Signed Statement says a moderator looked (spec 0059).
     return { vouched: true, picture, lines: [p.reviewed === true ? `Published through the Marketplace as @${handle}. Checked by program.` : `Published directly by @${handle} and checked automatically.`] };
   }
-  const lines = [`Uploaded file. The Marketplace did not check it. Its ${picture === "file" ? "name and logo are" : "name is"} what the file says about itself.`, `Its id is ${p.id}, as the file writes it; only the Marketplace can prove a handle.`];
+  const came = p.sentBy ? `Sent by ${p.sentBy}.` : "Uploaded file.";
+  const lines = [`${came} The Marketplace did not check it. Its ${picture === "file" ? "name and logo are" : "name is"} what the file says about itself.`, `Its id is ${p.id}, as the file writes it; only the Marketplace can prove a handle.`];
   if (handle === "ziffr") lines.push("This file says it is from Ziffr. It is not signed by the Marketplace.");
   return { vouched: false, picture, lines };
 }

@@ -20,7 +20,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { can } from "@ziffr/core/actor";
 import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
-import { mayUseHierarchies } from "@ziffr/ee-hierarchies";
+import { hasItemsToOpen, mayUseHierarchies } from "@ziffr/ee-hierarchies";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { Change, COLOUR_LEGEND, TargetChip } from "@/components/target-chip";
@@ -31,6 +31,8 @@ import { inUse, isArchived } from "@ziffr/core/metric-row";
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { cn } from "@/lib/utils";
 import { MetricExportBar, MetricTick, SelectAllMetrics } from "@/components/metric-export-bar";
+import { MetricChanges } from "@/components/metric-changes";
+import { METRIC_BULK_MAX } from "@ziffr/core/metric-bulk";
 import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
 import { SPREADSHEET_METRICS, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { QuickLookButton } from "@/components/metric-quick-look";
@@ -39,7 +41,7 @@ import { metricIdsWithTags, ordinaryTagSight } from "@ziffr/core/tag-sight";
 import { MetricSortSelect } from "@/components/metric-sort-select";
 import { DEFAULT_SORT, reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
 import { FilterMenu, FiltersSheet, Hint } from "@/components/metric-list-controls";
-import { kindFromParam, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, RECENCY_LABEL, recencyFromParam, recencyMatches, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters, type Recency } from "@/lib/tag-filter";
+import { kindFromParam, listPage, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, RECENCY_LABEL, recencyFromParam, recencyMatches, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters, type Recency } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
@@ -82,7 +84,7 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; updated?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; updated?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string; page?: string | string[] }> }) {
   const sp = await searchParams;
   const showHidden = sp.hidden === "1";
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
@@ -95,19 +97,21 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
   const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
   // One round for everything that needs only the person or the Metrics already read: they do not wait for each other.
-  const [teams, offeredToMe, spreadsheet, sight, origins, tagged, visible] = await Promise.all([
+  const [teams, offeredToMe, spreadsheet, sight, origins, tagged, visible, ownItems] = await Promise.all([
     teamsOffered(actor.workspaceId),
     // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer. The archived view lists only this Workspace's own Metrics.
     demo || sp.show === "archived" ? null : listOfferedForPicker(actor).catch(() => null),
     // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
     demo ? false : spreadsheetLinksOn(actor),
     ordinaryTagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
+    // Only offers the link to Hierarchies to someone with access on an item; the pages decide again.
+    demo || mayUseHierarchies(actor) ? false : hasItemsToOpen(actor).catch(() => false),
   ]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
   // Creating many Metrics from a file is for an Owner or Admin; the page and its core decide again (spec 0115). Not offered in the shared demo.
   const fromFile = mayUseMetricFile(actor) && !demo;
-  const hierarchies = mayUseHierarchies(actor) && !demo;
+  const hierarchies = (mayUseHierarchies(actor) || ownItems) && !demo;
   const seen = all.filter((m) => visible.has(m.id));
   // Archived Metrics (GLOSSARY: Archived Metric) are listed only under their own filter.
   const showArchived = sp.show === "archived";
@@ -179,8 +183,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // A person who is not told the owners (a Guest) gets no empty Owner column.
   const showOwner = metrics.some((m) => people[m.owner_id]);
   const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind) || Boolean(updated) || Boolean(q);
-  // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
-  const listed = metrics.map((m) => m.slug).join(" ");
+  // Counts, filters and the order are over the whole list; only one page of rows is drawn. A filter or another order starts at the first page.
+  const paged = listPage(metrics, sp.page);
+  const pageHref = (page: number) => tagFilterHref(picked, showArchived, { origin, kind, updated, sort, reverse, q, page });
+  // Which rows are shown, so the ticks are counted again when a filter or another page changes them (spec 0056).
+  const listed = paged.rows.map((m) => m.slug).join(" ");
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
   // Said once, and only when some listed Metric has a target for the colours to speak of.
   const hasTargets = metrics.some((m) => { const t = targetInEffect(m, { latest: (series[m.slug] ?? []).at(-1)?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle); return t.min !== null || t.max !== null; });
@@ -223,35 +230,42 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
     ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
   ];
   const hasFilters = offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || updatedChoices.length > 0;
-  return (
-      <ListPage
-      wide
-      title="Metrics"
-      actions={creates ? (
-        // Three ways to make a Metric, each its own page; under 640 px only the icons show.
+  // Three ways to make a Metric, each its own page; where there is little room only the icons show.
+  const createMetric = creates ? (
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Create metric</span>
+          <span className="text-sm text-muted-foreground md:@max-[52rem]:sr-only">Create metric</span>
           <ButtonGroup aria-label="Create metric">
-            <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-              <CircleDot aria-hidden /> <span className="max-sm:sr-only">Singular</span>
+            <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+              <CircleDot aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Singular</span>
             </PhoneAwareLink>
-            <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-              <Sigma aria-hidden /> <span className="max-sm:sr-only">Calculated</span>
+            <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+              <Sigma aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Calculated</span>
             </PhoneAwareLink>
             {hierarchies && (
-              <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-                <Network aria-hidden /> <span className="max-sm:sr-only">Hierarchies</span>
+              <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+                <Network aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Hierarchies</span>
               </PhoneAwareLink>
             )}
             {fromFile && (
-              <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-                <FileUp aria-hidden /> <span className="max-sm:sr-only">Import</span>
+              <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+                <FileUp aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Import</span>
               </PhoneAwareLink>
             )}
           </ButtonGroup>
         </div>
-      ) : undefined}
+  ) : null;
+  // The demo does not offer the download (spec 0056), so it has no bar. A Guest's bar stays at the foot of the screen.
+  const topBar = !demo && actor.role !== "guest" && metrics.length > 0;
+  const bar = !demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} change={actor.role === "guest" ? null : { max: METRIC_BULK_MAX, archived: showArchived }} top={topBar} create={createMetric} />;
+  return (
+      <ListPage
+      wide
+      title="Metrics"
+      actions={createMetric ? <div className={cn(topBar && "md:hidden")}>{createMetric}</div> : undefined}
     >
+      {/* From 768 px the one bar: the create buttons, or what to do with the ticked Metrics. A direct child, so it sticks. */}
+      {topBar && bar}
+
       {/* The company's own look at an anonymous view its fund published to it (spec 0097 Part B); nothing for anyone without one. */}
       {!demo && <Suspense fallback={null}><AnonymousStandingCards /></Suspense>}
 
@@ -339,7 +353,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
               </TableRow>
             </TableHeader>
             <TableBody className="max-sm:block">
-              {metrics.map((m) => {
+              {paged.rows.map((m) => {
                 const pts = series[m.slug] ?? [];
                 const last = pts[pts.length - 1];
                 const prev = pts[pts.length - 2];
@@ -398,10 +412,17 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             </TableBody>
           </Table>
         </div>
-        {/* The demo does not offer the download (spec 0056). */}
-        {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} />}
+        {paged.pages > 1 && (
+          <nav aria-label="Pages of the list" className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+            {paged.page > 1 ? <Link href={pageHref(paged.page - 1)} className="inline-flex min-h-11 min-w-11 items-center">Previous</Link> : <span className="min-w-11" />}
+            <span className="text-muted-foreground"><span className="fig">{paged.from}–{paged.to}</span> of <span className="fig">{metrics.length}</span></span>
+            {paged.page < paged.pages ? <Link href={pageHref(paged.page + 1)} className="inline-flex min-h-11 min-w-11 items-center justify-end">Next</Link> : <span className="min-w-11" />}
+          </nav>
+        )}
+        {!topBar && bar}
         </>
       )}
+      {!demo && actor.role !== "guest" && <MetricChanges />}
       {hiddenMetrics.length > 0 && (
         // Closed until opened; each row opens the Metric's page, where the switch is turned off again.
         <details id="hidden-metrics" open={showHidden} className="stock rounded-[var(--radius-card)] scroll-mt-20">

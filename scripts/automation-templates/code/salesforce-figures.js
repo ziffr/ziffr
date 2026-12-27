@@ -3,6 +3,7 @@
 //  - closed: the amounts of opportunities won whose close date is in the period;  pipeline: the amounts open now (a snapshot);
 //  - commit: closed plus the open amounts in the forecast category Commit;  bestcase: closed plus the open amounts in Commit, Best case and
 //    Most likely (the open part is a snapshot of now, filed late with a Value Note);
+//  - a quarter-to-date figure ("pipeline-qtd", "commit-qtd", "bestcase-qtd") takes only the open ones that close by the quarter's end;
 //  - the team's figure adds up every owner; a figure of one salesperson ("closed:owner=<Salesforce user id>") takes that owner's group only;
 //  - 0 is sent when Salesforce showed opportunities and this figure's own add up to nothing. When Salesforce showed no group at all (for the
 //    team, or for that owner), nothing is sent: that is more often a missing right or a wrong id than a real nothing, and a wrong 0 would stay.
@@ -24,31 +25,33 @@ const groupsOf = (answer, key) => {
     const amount = r.amountSum === null || r.amountSum === undefined ? 0 : Number(r.amountSum);
     if (!Number.isFinite(amount)) throw new Error('Salesforce gave a total that is not a number. No figure was sent.');
     const c = r.ForecastCategory;
-    if (key === 'open' && c !== null && c !== undefined && !KNOWN.includes(c)) throw new Error('Salesforce named a forecast category this template does not know: ' + String(c).slice(0, 40) + '. No figure was sent.');
+    if (key.startsWith('open') && c !== null && c !== undefined && !KNOWN.includes(c)) throw new Error('Salesforce named a forecast category this template does not know: ' + String(c).slice(0, 40) + '. No figure was sent.');
     const unpriced = Math.max(0, Number(r.dealCount || 0) - Number(r.pricedCount || 0));
-    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key === 'open' ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
+    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key.startsWith('open') ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
   });
 };
 const byKey = new Map();
 asked.forEach((q, i) => { if (!q.idle) byKey.set(q.key, groupsOf(answers[i], q.key)); });
 const CATEGORIES = { commit: ['commit'], bestcase: ['commit', 'upside'] };
+// A figure with nothing in it is a true 0 when the login sees opportunities elsewhere in this run (any, or one of that owner).
+const seen = [...byKey.values()].flat();
 const rows = [];
 const mine = [];
 for (const j of picked.jobs) {
   const name = j.figure.name;
   const won = name === 'pipeline' ? [] : byKey.get('won|' + j.from + '|' + j.to) ?? [];
-  const open = (byKey.get('open') ?? []).filter((g) => name === 'pipeline' || (CATEGORIES[name] ?? []).includes(g.category));
+  const open = (byKey.get(j.until ? 'open|' + j.until : 'open') ?? []).filter((g) => name === 'pipeline' || (CATEGORIES[name] ?? []).includes(g.category));
   const owner = j.figure.args.owner;
   const same = (g) => g.owner === owner;
   const groups = [...won, ...open];
   const own = owner === undefined ? groups : groups.filter(same);
   // One id must name one owner: if the answers hold two different ids that read alike, nothing is sent rather than the wrong total.
   if (owner !== undefined && new Set(own.map((g) => g.raw)).size > 1) {
-    mine.push({ metric: j.metric, why: 'The owner id in this figure fits more than one owner in the answers: nothing is sent. Use the 18-character id.' });
+    mine.push({ metric: j.metric, period: j.period, why: 'The owner id in this figure fits more than one owner in the answers: nothing is sent. Use the 18-character id.' });
     continue;
   }
-  if (own.length === 0) {
-    mine.push({ metric: j.metric, why: owner === undefined ? 'Salesforce showed no opportunity at all for this figure: nothing is sent for the team (not 0). Check that the login may see the opportunities.' : 'Salesforce showed no opportunity of that owner for this figure: nothing is sent for them (not 0). Check the owner id of its figure.' });
+  if (own.length === 0 && (owner === undefined ? seen.length === 0 : !seen.some(same))) {
+    mine.push({ metric: j.metric, period: j.period, why: owner === undefined ? 'Salesforce showed no opportunity at all in this run, so nothing is sent for the team (not 0): either there is none, or the login may not see the opportunities.' : 'Salesforce showed no opportunity of that owner in this run, so nothing is sent for them (not 0). Check the owner id of its figure.' });
     continue;
   }
   const value = Math.round(own.reduce((t, g) => t + g.amount, 0) * 100) / 100;
@@ -57,5 +60,5 @@ for (const j of picked.jobs) {
   rows.push({ metric: j.metric, period: j.period, value, ...(note ? { note } : {}) });
 }
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);
-if (rows.length === 0 && mine.length === 0) return [];
+if (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }
 return [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];

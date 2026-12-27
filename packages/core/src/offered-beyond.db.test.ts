@@ -164,6 +164,19 @@ describe("an Access Key reading the dashboard", () => {
     await s.flip(true);
     carries(s, await getDashboardWithKey(key, s.board), false);
   });
+
+  it("answers a story widget over a Metric closed to programs without its title and typed words", async () => {
+    const s = await setup();
+    const typed = { kicker: "Walrus kicker", headline: "Walrus headline", subline: "Walrus subline", footnote: "Walrus footnote", source: "Walrus source" };
+    const id = await placeWidget(s.mine, s.board, { type: "spec", template: "story", metricIds: [s.metric.id], settings: typed });
+    await must(db().from("widgets").update({ title: "Walrus title" }).eq("id", id));
+    const secret = (await createAccessKey(s.mine, { name: "P", scopes: ["dashboards:read"], expiresOn: inDays(5) })).secret;
+    const read = await getDashboardWithKey((await actorForSecret(secret)) as KeyActor, s.board);
+    const w = read.widgets.find((x) => x.id === id)!;
+    expect(w).toMatchObject({ view: "story", title: null, metrics: [] });
+    expect(w.words).toBeUndefined();
+    expect(JSON.stringify(read)).not.toContain("Walrus");
+  });
 });
 
 describe("who may switch, and both Audit Logs", () => {

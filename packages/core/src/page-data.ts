@@ -29,7 +29,8 @@ import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
 import { isPast, noteEntries, noteThreads } from "./value-note-store";
 import { getObservation, getSeriesOf, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
-import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
+import { afterAdding, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply, lateBeforeWords, lateFollowUp } from "./late-values";
+import { choiceOf } from "./metric-choices";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -39,9 +40,10 @@ import { normalizeMetric } from "./metric-row";
 import { tokenValid } from "./tokens";
 import { workingPeriod } from "./workflow-rules";
 import { STARTER_THEME } from "./standard-themes";
+import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { workspaceLook } from "./workspace-look";
 import { publicLook } from "./brand-logo";
-import { assertMayStart, createTrialWorkspace, trialSettingsInEffect } from "./trials";
+import { assertMayStart, createTrialWorkspace, trialSettingsInEffect, type WorkspaceWrite } from "./trials";
 import { countTrialStarted } from "./trial-count";
 import { organisationHasPaidPlan, settlePaidPlanOfWorkspace } from "./paid-plan";
 import { assertMayOwnDefault } from "./workspace-limits";
@@ -64,6 +66,7 @@ import { checkChosenOrganisation } from "./new-workspace-placement";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
+import { withoutLineage } from "./lineage-strip";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -71,7 +74,7 @@ const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role ===
 /** The latest 80 Deliveries the person may be shown, taken per person first (their own, those they sent, those about a
  * thread), so other people's messages, such as Alerts, can never push theirs out of the 80; in the demo, anyone's. */
 async function recentDeliveries(actor: Actor) {
-  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, tell_arrivals, alert_metric_id, heads_up_metric_a, heads_up_metric_b, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id)";
+  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, tell_arrivals, alert_metric_id, heads_up_metric_a, heads_up_metric_b, figures_metrics, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id, stands_in_for)";
   const base = () => db().from("deliveries").select(columns).eq("workspace_id", actor.workspaceId).order("id", { ascending: false }).limit(80);
   if (inDemo(actor)) return base();
   const [mine, sent, threads] = await Promise.all([base().eq("recipient_id", actor.personId), base().eq("sender_id", actor.personId), base().not("action_id", "is", null)]);
@@ -97,7 +100,7 @@ export async function connectorsView(actor: Actor) {
     // Named columns only: a Delivery's reply token answers as its recipient, and its Message-ID is for the provider's
     // logs; neither may reach a browser.
     recentDeliveries(actor),
-    db().from("tokens").select("code, metric_id, submitter_id").eq("workspace_id", ws),
+    db().from("tokens").select("code, metric_id, submitter_id, stands_in_for").eq("workspace_id", ws),
     readableActions(ws, actor.personId),
   ]);
   const can = new Set(readable.map((a) => a.id));
@@ -106,7 +109,10 @@ export async function connectorsView(actor: Actor) {
   const opened = await openRows("deliveries", ws, deliveries);
   // An Alert message (GLOSSARY: Alert) about a Metric the person can no longer see disappears from the Outbox too:
   // its subject, its text and a "not sent" reason would each confirm the Metric (AGENTS.md rule 3).
-  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getOrdinaryMetrics(ws, { ids: opened.flatMap((d) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b]).filter((id): id is number => typeof id === "number") }) : [];
+  // A Figures Message (GLOSSARY) holds values in its words, so every Metric in it is judged here too.
+  const quoted = opened.flatMap((d) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b, ...((d.figures_metrics as number[] | null) ?? [])]).filter((id): id is number => typeof id === "number");
+  // Judging what a figures message quotes of a Total takes every Metric: its parts, and which Totals are open.
+  const about = !quoted.length ? [] : opened.some((d) => d.figures_metrics && d.total_rests) ? await getMetrics(ws) : await getOrdinaryMetrics(ws, { ids: quoted });
   const alertMetrics = about.length ? await visibleMetricIds(ws, actor.personId, about) : new Set<number>();
   // A message that quotes a Total stays listed only while they may still read what it quotes (mayReadMessage).
   const mayRead = (d: (typeof opened)[number]) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b].every((id) => {
@@ -115,13 +121,19 @@ export async function connectorsView(actor: Actor) {
   });
   // A message that lists several arrived values (#3510) stays listed only while they see every Metric it may name.
   const unseen = await arrivalsNaming(ws, actor.personId, opened.filter((d) => d.tell_arrivals).map((d) => d.id as number));
+  // Listed only while every Metric in it is still there, seen by the reader, and readable as far as it quotes a Total.
+  const figuresRead = (d: (typeof opened)[number]) => !d.figures_metrics || (d.figures_metrics as number[]).every((id) => {
+    const m = about.find((x) => x.id === id);
+    return !!m && alertMetrics.has(m.id) && mayReadMessage(about, m, d.total_rests, (x) => alertMetrics.has(x));
+  });
   const visible = opened
     .filter((d) => inDemo(actor) || !unseen.has(d.id as number))
+    .filter((d) => inDemo(actor) || figuresRead(d))
     .filter((d) => !d.alert_metric_id || inDemo(actor) || alertMetrics.has(d.alert_metric_id as number))
     // A Heads-up message is listed only while the person sees both Metrics it is about, for the same reason.
     .filter((d) => !d.heads_up_metric_a || inDemo(actor) || [d.heads_up_metric_a, d.heads_up_metric_b].every((id) => id === null || alertMetrics.has(id as number)))
     .filter((d) => inDemo(actor) || mayRead(d))
-    .map((d) => ({ ...d, tell_arrivals: undefined, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, total_rests: undefined }))
+    .map((d) => ({ ...d, tell_arrivals: undefined, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, figures_metrics: undefined, total_rests: undefined }))
     .filter((d) => (d.action_id ? can.has(d.action_id) : inDemo(actor) || d.recipient_id === actor.personId || d.sender_id === actor.personId));
   // A Token code opens someone's submission form: only their own go to the browser, also in the demo (the demo refuses
   // the submission, but must teach the real rule for the person viewed as, ticket #609).
@@ -248,7 +260,9 @@ export async function workflowsView(actor: Actor) {
   const workflows = await openWorkflowRows(ws, guestSees ? (sealedWorkflows ?? []).filter((w) => guestSees.has(w.id as number)) : sealedWorkflows);
   const ids = [...(await visibleMetricIds(ws, actor.personId, all))];
   const [{ data: states }, { data: tokens }] = await Promise.all([
-    db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids).then(async (r) => ({ data: (await openRows("period_states", ws, r.data)).map((state) => { const { row_key, lock_waits, finishing_since, ...rest } = state as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown; finishing_since?: unknown }; return void [row_key, lock_waits, finishing_since], rest as typeof state; }) })),
+    db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids)
+      // Newest first: a long history must not cut the current periods off the answer (the overview counts them).
+      .order("period_start", { ascending: false }).then(async (r) => ({ data: (await openRows("period_states", ws, r.data)).map((state) => { const { row_key, lock_waits, finishing_since, ...rest } = state as Record<string, unknown> & { row_key?: unknown; lock_waits?: unknown; finishing_since?: unknown }; return void [row_key, lock_waits, finishing_since], rest as typeof state; }) })),
     db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null),
   ]);
   const metrics = seenOnly(all, new Set(ids));
@@ -261,7 +275,7 @@ export async function workflowsView(actor: Actor) {
   const feeds = (feedRows ?? []).map((f) => ({ id: f.person_id as string, name: f.name as string }));
   // Webhook ids in a Tell step are for those who manage Webhooks; the rest of the Workspace gets the step without them (rule 3).
   const shown = await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, workflows ?? [])));
-  return { workflows: shown, states: states ?? [], tokens: tokens ?? [], feeds, metrics, assigned: metrics.map((m) => ({ id: m.id, workflow_id: (m as Metric & { workflow_id?: number | null }).workflow_id ?? null })) };
+  return { workflows: shown.map(withoutLineage), states: states ?? [], tokens: tokens ?? [], feeds, metrics, assigned: metrics.map((m) => ({ id: m.id, workflow_id: (m as Metric & { workflow_id?: number | null }).workflow_id ?? null })) };
 }
 
 /** The Metric Catalog as this Workspace has it: the entries every Workspace has, and its own part, from the Packs it
@@ -304,13 +318,13 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
   const pending = [...(waiting ?? []).filter((p) => p.state === "approval").map((p) => p.period_start as string), ...soFar];
   // A Guest is shown only the Workflows of Metrics shared with them, not every Workflow's steps and people (rule 3).
   const guestSees = await guestWorkflowIds(actor);
-  return { tokens: shown, workflows: await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number))))), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
+  return { tokens: shown, workflows: (await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number)))))).map(withoutLineage), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
 }
 
 /** The actor's saved widgets (their Pool). */
 export async function savedWidgets(actor: Actor): Promise<Widget[]> {
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("saved", true).order("id");
-  return resolveTagWidgets(actor, await withoutOutsideFor(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]), true);
+  return resolveTagWidgets(actor, await withoutOutsideFor(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(withoutLineage)), true);
 }
 
 /** The widgets as they may be shown to `actor`: nothing from other sites, and a pinned analysis's saved result only to the person who saved it,
@@ -351,7 +365,7 @@ export async function deckView(actor: Actor, id: number) {
     return { role: null, ownerFirstName: (owner?.name as string | undefined)?.split(" ")[0] ?? "the owner", deck: null };
   }
   // Saved before content from other sites was refused, a deck still loads nothing from them (spec 0009).
-  return { role, ownerFirstName: null, deck: { ...deck, document: editorDocument(deck.document) } };
+  return { role, ownerFirstName: null, deck: { ...withoutLineage(deck), document: editorDocument(deck.document) } };
 }
 
 /** The documents of the decks the actor sees, for the decks list, each with whether Ziffr makes its slides. */
@@ -369,7 +383,7 @@ export async function dashboardWidgets(actor: Actor, dashboardId: number, known?
   if (!dash) throw new Forbidden();
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).order("y").order("x");
   // A widget of "all Metrics tagged X" draws what this viewer sees on their own, not what the dashboard's Share opens (spec 0038).
-  return resolveTagWidgets(actor, await withoutOutsideFor(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]), dash.role === "owner" || dash.role === "editor");
+  return resolveTagWidgets(actor, await withoutOutsideFor(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(withoutLineage)), dash.role === "owner" || dash.role === "editor");
 }
 
 /** For a dashboard of the workspace that is not shared with the actor: whom to ask. Null when there is none here. */
@@ -488,17 +502,19 @@ function withoutKeptRows<T extends object>(messages: T[]): T[] {
 
 // What the Metric Owner is shown on a Thread with a late addition: the period's value now, and for each one still open
 // what accepting it makes of that value, or why it cannot be accepted.
-async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"] }, action: Action, messages: object[]) {
+async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"]; in_period_aggregation?: Metric["in_period_aggregation"] }, action: Action, messages: object[]) {
+  const choice = choiceOf(metric);
   const thread = messages as ThreadMessage[];
   const first = thread.reduce<ThreadMessage | null>((f, m) => (f === null || m.id < f.id ? m : f), null);
-  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(metric.submission_rule, action, first) ? first : null;
-  const open = thread.filter((m) => m.correction_apply || m === earlier);
+  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(choice, action, first) ? first : null;
+  const followUp = (m: ThreadMessage) => m !== earlier && m.correction_value !== null && !m.correction_apply && lateFollowUp(choice, action);
+  const open = thread.filter((m) => m.correction_apply || m === earlier || followUp(m));
   if (!open.length) return null;
   const latest = await latestOfPeriod(ws, metric.id, action.period_start);
   const accepting = Object.fromEntries(open.filter((m) => m.correction_status === "proposed").map((m) => {
-    if (m === earlier) return [m.id, { refused: LATE_BEFORE_ADDING, change: null }];
-    const apply = m.correction_apply as LateApply;
-    const refused = lateApplyOf(metric.submission_rule) === apply ? null : lateRuleChanged(apply);
+    if (m === earlier) return [m.id, { refused: lateBeforeWords(choice), change: null }];
+    const apply = (m.correction_apply ?? "one_more") as LateApply;
+    const refused = lateApplyOf(choice) === apply ? null : lateRuleChanged(apply);
     return [m.id, { refused, change: apply === "add" ? afterAdding(latest, Number(m.correction_value), m.author_id) : null }];
   }));
   // Where all values are kept, a figure proposed in this Thread replaces none of them, so none is shown beside it.
@@ -587,7 +603,7 @@ async function checkInStepsOf(metric: Metric, workspaceId: string): Promise<{ la
 }
 
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
-export async function createWorkspace(personId: string, name: string, organisationId?: string): Promise<string> {
+export async function createWorkspace(personId: string, name: string, organisationId?: string, write?: WorkspaceWrite): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();
   const title = String(name ?? "").trim().slice(0, 80);
@@ -600,7 +616,7 @@ export async function createWorkspace(personId: string, name: string, organisati
   const joins = trials ? (chosen ?? (await organisationOfNewWorkspace(personId))) : null;
   const paid = joins ? await organisationHasPaidPlan(joins) : false;
   const trial = paid ? null : trials;
-  const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid);
+  const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen, write) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid, write);
   // The plan may have become paid while the trial was being made.
   if (trial) await settlePaidPlanOfWorkspace(ws.id);
   // Hosted Ziffr counts started trials in its own statistics (never awaited: it must not slow or fail making a Workspace).
@@ -629,8 +645,36 @@ export async function createWorkspace(personId: string, name: string, organisati
   return ws.id as string;
 }
 
+/** Makes the Installation Admin's own Workspace for Ziffr operations (GLOSSARY: Operations Workspace). It carries the mark
+ * that keeps it out of the Workspace Allowance, set here and nowhere else, so the Installation Admin check is here too and
+ * no caller can leave it out. Never a Trial Workspace: it is the operator's, on an Installation that offers trials as well. */
+export async function createOperationsWorkspace(admin: InstallationActor, title: string): Promise<string> {
+  refuseNewWorkspaceInDemoOnly();
+  refuseNewWorkspaceInShowcaseOnly();
+  await assertInstallationAdmin(admin);
+  const name = String(title ?? "").trim().slice(0, 80);
+  if (!name) throw new Error("Give the workspace a name.");
+  const org = await organisationOfNewWorkspace(admin.personId);
+  if (org) await assertPeopleRoom(org, { personId: admin.personId });
+  const { data: ws, error } = await db().from("workspaces").insert({ name, operations_workspace: true, ...(org ? { organisation_id: org } : {}) }).select("id").single();
+  if (error || !ws) throw new Error("The workspace could not be created.");
+  const joined = await db().from("memberships").insert({ workspace_id: ws.id, user_id: admin.personId, role: "owner" });
+  if (joined.error) {
+    await db().from("workspaces").delete().eq("id", ws.id);
+    throw new Error("The workspace could not be created. Try again.");
+  }
+  try {
+    await ensureWorkspaceKey(ws.id as string);
+  } catch (e) {
+    console.error("The Workspace Key could not be made yet:", (e as Error).message);
+  }
+  await db().from("themes").insert({ ...STARTER_THEME, owner_id: admin.personId, is_default: true, workspace_id: ws.id });
+  track({ personId: admin.personId, workspaceId: ws.id as string }, "workspace_created");
+  return ws.id as string;
+}
+
 /** An ordinary workspace with its Owner. */
-async function plainWorkspace(personId: string, title: string, chosen?: string, paid = false): Promise<{ id: string }> {
+async function plainWorkspace(personId: string, title: string, chosen?: string, paid = false, write?: WorkspaceWrite): Promise<{ id: string }> {
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
   // by create_trial_workspace, which keeps a trial's own limit of three. A paid plan has the Workspace Allowance instead.
   if (!paid) await assertMayOwnDefault(personId);
@@ -638,11 +682,19 @@ async function plainWorkspace(personId: string, title: string, chosen?: string, 
   const org = chosen ?? (await organisationOfNewWorkspace(personId));
   // Where trials are kept, a running trial's place counts too.
   if (org && !paid) await assertMayStart(org);
-  const insert = () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
+  const insert = write
+    ? async () => {
+        const made = await write({ name: title, org: org ?? null, trial: null, allowance: null });
+        return { data: typeof made.data === "string" && made.data.startsWith("ok:") ? { id: made.data.slice(3) } : null, error: made.error };
+      }
+    : () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
   // The People Allowance (spec 0087 D9): the Owner is counted only if new to the Organisation; checked before the Workspace is made.
   if (org) await assertPeopleRoom(org, { personId });
   const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
+  // With a write of its own the Owner is in it already, and a refusal at the last moment left nothing behind.
+  if (write && error?.code === PEOPLE_ALLOWANCE_CODE) await assertPeopleRoom(org as string, { personId });
   if (error || !ws) throw new Error("The workspace could not be created.");
+  if (write) return { id: ws.id as string };
   const joined = await db().from("memberships").insert({ workspace_id: ws.id, user_id: personId, role: "owner" });
   // Refused by the database at the last moment (someone else took the place): the empty Workspace goes, as at an import.
   if (joined.error?.code === PEOPLE_ALLOWANCE_CODE) {

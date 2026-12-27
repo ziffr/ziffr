@@ -9,7 +9,7 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
-import { isInstallationAdmin, serverAdminAddresses } from "./installation-admins";
+import { isInstallationAdmin, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
 import { erasePerson } from "./erase-person";
 import { practiceWorkspaceIdOf, removePracticeWorkspaceForErasure } from "./practice-workspace";
 import { removeMember } from "./handover";
@@ -404,6 +404,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     const notice = await keepAddressForLastEmail(personId);
     // The scan for unmatched intake can be long: each page renews the lease, and a lost lease stops the run.
     await erasePerson({ personId }, { stillMine: async () => { if (!(await stillConfirmed(personId, lease))) throw new ServerFault(FAILED); } });
+    // Their Installation Admin role went with them.
+    await endOperationsExemptions();
     await noticeErased(notice).catch(() => {}); // the person is erased already: a failed last note is not a failed run
   } catch {
     return await stop("failed", false);

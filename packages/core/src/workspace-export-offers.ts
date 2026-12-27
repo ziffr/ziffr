@@ -65,7 +65,7 @@ export async function offerRecords(actor: Actor, ws: string, everything: boolean
   const received = await db().from("offers").select("metric_id, source_workspace_id, created_at").eq("target_workspace_id", ws).is("withdrawn_at", null).order("created_at", { ascending: false });
   if (made.error || received.error) throw new Error(FAILED);
   const other = [...new Set([...(made.data ?? []).map((o) => o.target_workspace_id as string), ...(received.data ?? []).map((o) => o.source_workspace_id as string)])];
-  const w = other.length ? await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").in("id", [...other, ws]) : { data: [] as Row[], error: null };
+  const w = other.length ? await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at, hold_sending").in("id", [...other, ws]) : { data: [] as Row[], error: null };
   if (w.error) throw new Error(FAILED);
   const workspaceNames = new Map((w.data ?? []).map((r) => [r.id as string, r.name as string]));
   const rows = new Map((w.data ?? []).map((r) => [r.id as string, r as Row]));

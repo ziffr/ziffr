@@ -2,6 +2,8 @@
 // Totals (GLOSSARY: Total; spec 0058, "Team totals"): thin calls into the core (@ziffr/core/total-changes and
 // total-opening). The core checks who may make, change, open and close a Total, what a browser sends, what was
 // confirmed, and refuses the demo and programs.
+import { parseNewMetricSettings } from "@ziffr/core/new-metric-settings";
+import { getNumberStyle } from "@/lib/data";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
@@ -12,9 +14,9 @@ import * as opening from "@ziffr/core/total-opening";
 const refresh = () => revalidatePath("/", "layout");
 
 /** Makes a Total from the "Add up Metrics" form. */
-export async function createTotal(input: changes.TotalInput) {
+export async function createTotal(input: Omit<changes.TotalInput, "settings" | "numberStyle"> & { settings?: string }) {
   return attempt(async () => {
-    const made = await changes.createTotal(await currentActor(), { ...input });
+    const made = await changes.createTotal(await currentActor(), { ...input, settings: parseNewMetricSettings(input.settings), numberStyle: await getNumberStyle() });
     refresh();
     return made;
   });

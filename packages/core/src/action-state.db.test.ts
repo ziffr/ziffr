@@ -166,7 +166,7 @@ describe("the system's closes and a Webhook's own change", () => {
     await reply(c.annActor, answered, "Because.", null);
     const doneTask = await c.task();
     await markTaskDone(c.annActor, doneTask);
-    expect(await archiveMetric(c.a, c.m.id)).toEqual({ archived: true });
+    expect(await archiveMetric(c.a, c.m.id)).toMatchObject({ archived: true });
     for (const id of [openTask, openQuestion, answered]) expect(ofType(await sends(id), "action.done", c.all)).toEqual([expect.objectContaining({ reason: "metric_archived", source_type: "system" })]);
     // A Task that was done is not told again.
     expect(ofType(await sends(doneTask), "action.done")).toEqual([expect.objectContaining({ reason: "done" })]);

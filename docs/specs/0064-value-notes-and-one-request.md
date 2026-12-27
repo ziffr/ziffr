@@ -197,7 +197,7 @@ The words say who will read it: "Anything behind it? Reply with a few words, or 
 
 | Way | Where the question goes | How it is answered |
 | --- | --- | --- |
-| Email, vouched | In the "Recorded" email, which now carries the reply address | Reply with words. A saved note sends **no** email back, except when it holds a number ("Saved as your note. To change the value, send the number alone"), could not be saved, or must ask which figure |
+| Email, vouched | In the "Recorded" email, which now carries the reply address | Reply with words. A saved note is confirmed by a short email that quotes it ("Saved as your note: “…”.") and names the Metric and period; it carries no reply address unless it asks for a further reply |
 | Email, Held Reply | No email. The confirmation page shows the value and any note, with an optional note field above **Confirm** | In that field. A later reply is held like any reply |
 | Slack | In the thread confirmation, with **Add a note** and **No note** | Reply in the thread, or the window the button opens (a field for each figure) |
 | Telegram | In the confirmation, which opens the reply box ("What is behind it?"). Ziffr keeps its message id | Reply to it, or to the request |
@@ -217,7 +217,7 @@ One pure function reads every text reply, for single and Combined Prompts.
 
 **Cleaning, email only.** Quoted text and what follows a "-- " line are removed, as today. A note also ends at the first empty line after it starts (one between number and note is allowed). It ends at a closing line ("Best regards", "Viele Grüße", from a fixed list per Answer Language), at "Sent from my …", or at a line that is only the sender's name. A greeting line at the top is skipped. Chat messages are taken whole.
 
-**The first reply, one figure.** The value line is the first line that still holds a number once period words are taken out. It is read as today, and the lines after it are the note. Period words may stand on it or alone above it. Several numbers on that line, or a later line that is only a number, record nothing and ask back, as today. Words on the value line are not turned into a note, so the question follows. With no number anywhere, nothing is recorded.
+**The first reply, one figure.** The value line is the first line that still holds a number once period words are taken out. It is read as today, and the lines after it are the note. Period words may stand on it or alone above it. Several numbers on that line, or a later line that is only a number, record nothing and ask back, as today. Words on the value line are not turned into a note, so the question follows, unless they are labelled as one ("42. Note: includes one big order"). A telephone extension, a duration ("in 2 weeks") and the date in a sentence such as `Out of office until 5 January.` are no value and are not offered. With no number anywhere, nothing is recorded.
 
 - A reply is a **Breakdown** when its first value line is a labelled row and there are at least two rows, or when a lone number is followed only by at least two rows that add up to it. Lines after the rows are the note. Otherwise lines under a lone number are the note.
 

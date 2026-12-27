@@ -217,12 +217,39 @@ describe("a finished period", () => {
 describe("which Snapshot is sent", () => {
   it("uses a shown Snapshot of the period as it is", async () => {
     const { w, sara, ann, dash, lockAll } = await setup({ people: (p) => [p.ann] });
-    const id = await takeSnapshot(w.actor(sara), dash, { kind: "month", start: LAST });
+    const id = await takeSnapshot(w.actor(sara), dash, { kind: "month", start: LAST }, { close: true });
     await editSnapshotWords(w.actor(sara), id, { intro: "Our own words." });
     await showSnapshot(w.actor(sara), id);
     await lockAll();
     expect((await snapshotsOf(dash)).map((s) => s.id)).toEqual([id]);
     expect((await messages(w, ann))[0].body).toContain(`/snapshots/${id}`);
+  });
+
+  // The day after the period ended: nothing Locked and the closing day not passed, so one taken by hand is an interim one.
+  const DAY1 = format(startOfMonth(new Date()), "yyyy-MM-dd");
+  it.each([["shown", true], ["draft", false]] as const)("never sends an interim Snapshot: a %s one alone gives a Closing one of its own", async (_, shown) => {
+    const { w, sara, ann, dash, flow, lockAll } = await setup({ people: (p) => [p.ann] });
+    const interim = await takeSnapshot(w.actor(sara), dash, { kind: "month", start: LAST }, { today: DAY1 });
+    if (shown) await showSnapshot(w.actor(sara), interim);
+    await lockAll();
+    const [run] = await runsOf(flow, "send_snapshot");
+    expect(run.snapshot_id).not.toBe(interim);
+    // One that was shown stays beside the Closing one; a draft goes.
+    expect((await snapshotsOf(dash)).map((s) => s.id)).toEqual(shown ? [interim, run.snapshot_id] : [run.snapshot_id]);
+    expect((await messages(w, ann)).map((m) => m.body).join()).toContain(`/snapshots/${run.snapshot_id}`);
+  });
+
+  it("sends the Closing Snapshot when a shown interim one is beside it", async () => {
+    const { w, sara, ann, dash, lockAll } = await setup({ people: (p) => [p.ann] });
+    const interim = await takeSnapshot(w.actor(sara), dash, { kind: "month", start: LAST }, { today: DAY1 });
+    await showSnapshot(w.actor(sara), interim);
+    const closing = await takeSnapshot(w.actor(sara), dash, { kind: "month", start: LAST }, { close: true });
+    await showSnapshot(w.actor(sara), closing);
+    await lockAll();
+    expect((await snapshotsOf(dash)).map((s) => s.id)).toEqual([interim, closing]);
+    const sent = await messages(w, ann);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toContain(`/snapshots/${closing}`);
   });
 
   it("shows an automatic draft nobody has written in, and sends it", async () => {

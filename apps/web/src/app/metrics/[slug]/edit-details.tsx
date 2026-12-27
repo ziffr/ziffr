@@ -5,7 +5,7 @@
 // the core's one reader, and a number it cannot read is refused rather than dropped.
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { AggregationSelect } from "../new/aggregation-field";
-import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
+import { FOLDING_NOTE, PERIOD_CHANGE_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, Refused, shown as shownError, UNEXPECTED } from "@/lib/action-error";
 import { useTransition, type ReactNode } from "react";
@@ -20,7 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { POLARITY_LABEL, RULE_LABEL } from "@ziffr/core/format";
-import type { Metric, Polarity, SubmissionRule, UnitPosition } from "@ziffr/core/types";
+import type { Metric, Polarity, UnitPosition } from "@ziffr/core/types";
+import { choiceOf, PERIOD_CHOICES } from "@ziffr/core/metric-choices";
 import { NameField } from "../name-field";
 import { UnitFields } from "../unit-fields";
 import { CalculationNoteField } from "../calculation-note-field";
@@ -37,7 +38,7 @@ import { EDIT_PANEL } from "./edit-panel";
 /** The rules of a Rating: one check-in per period, replaced or refused (the core's RATING_SUBMISSION_RULES; it refuses the others). */
 const RATING_RULES = ["overwrite", "reject"] as const;
 
-type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note" | "accepts_future"> & { allowed_min?: number | null; allowed_max?: number | null };
+type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note" | "accepts_future" | "in_period_aggregation"> & { allowed_min?: number | null; allowed_max?: number | null };
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
@@ -162,10 +163,11 @@ export function EditDetails({ rating = false, metric, otherNames, fixed, money, 
           {!metric.formula && (
             <div className="sm:col-span-2">
               <Label htmlFor="ed-rule">{PERIOD_VALUE_LABEL}</Label>
-              <NativeSelect id="ed-rule" name="submission_rule" defaultValue={metric.submission_rule} className="w-full">
-                {((rating ? RATING_RULES : ["overwrite", "reject", "add", "keep_both"]) as readonly SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
+              <NativeSelect id="ed-rule" name="submission_rule" defaultValue={choiceOf(metric)} className="w-full">
+                {(rating ? RATING_RULES : PERIOD_CHOICES).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
               </NativeSelect>
               <p className="mt-1 text-xs text-muted-foreground">{PERIOD_VALUE_HELP} {FOLDING_NOTE}</p>
+              {fixed === "values" && <p className="mt-1 text-xs text-muted-foreground">{PERIOD_CHANGE_NOTE}</p>}
             </div>
           )}
           {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}

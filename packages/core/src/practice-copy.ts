@@ -187,7 +187,7 @@ async function copyWorkflowPeople(actor: Actor, maps: CopyMaps): Promise<void> {
       await saveWorkflow(actor, id, String(w.name), mappedWorkflow(w.config as WorkflowConfig, maps), { message: "Copied from the demo" });
     } catch (e) {
       // The Workflow stays as the import made it.
-      console.error("Practice Workspace: a Workflow kept the import's people:", (e as Error).message);
+      console.error("Nordwind Workspace: a Workflow kept the import's people:", (e as Error).message);
     }
   }
 }
@@ -213,6 +213,12 @@ async function seededRows(...tables: string[]): Promise<(table: string, id: unkn
   return (table, id) => keys.has(`${table} ${String(id)}`);
 }
 
+/** A Section's picked cards (GLOSSARY: Section) as the new Workspace's Metrics; one that was not copied is left out. */
+function ownPicks(settings: unknown, maps: CopyMaps): unknown {
+  const s = (settings ?? {}) as { sectionMetrics?: number[] };
+  return Array.isArray(s.sectionMetrics) ? { ...s, sectionMetrics: s.sectionMetrics.flatMap((id) => maps.metric.get(Number(id)) ?? []) } : settings;
+}
+
 /** The demo's dashboards that hold Goals widgets (a Goal tile, the Goals overview and the like), which the Workspace Export's
  * dashboard format does not carry, so the import leaves them out: made again here from the demo's own rows. The Rating Metrics
  * they draw were carried by the import (maps.metric). Only the demo is read; every write is to the new Workspace. */
@@ -229,7 +235,7 @@ async function copyGoals(actor: Actor, maps: CopyMaps): Promise<void> {
     const id = await createDashboard(actor, String(d.name));
     maps.dashboard.set(Number(d.id), id);
     await insertSealed("widgets", actor.workspaceId, mine.map((w) => ({
-      title: w.title, template: w.template, settings: w.settings, x: w.x, y: w.y, w: w.w, h: w.h,
+      title: w.title, template: w.template, settings: ownPicks(w.settings, maps), x: w.x, y: w.y, w: w.w, h: w.h,
       // A Metric with no counterpart is left out, never kept as the demo's.
       metric_ids: ((w.metric_ids as number[] | null) ?? []).flatMap((m) => maps.metric.get(Number(m)) ?? []),
       owner_id: actor.personId, dashboard_id: id, saved: false,
@@ -348,7 +354,7 @@ async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
     try {
       await showSnapshot(actor, await takeSnapshot(actor, dashboard, { kind: s.kind, start: s.period_start }));
     } catch (e) {
-      console.error("Practice Workspace: no Snapshot of a period:", (e as Error).message);
+      console.error("Nordwind Workspace: no Snapshot of a period:", (e as Error).message);
     }
   }
 }
@@ -358,7 +364,7 @@ async function extra(what: string, run: () => Promise<unknown>): Promise<void> {
   try {
     await run();
   } catch (e) {
-    console.error(`Practice Workspace: ${what}:`, (e as Error).message);
+    console.error(`Nordwind Workspace: ${what}:`, (e as Error).message);
   }
 }
 

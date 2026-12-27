@@ -24,7 +24,7 @@ const TOO_MANY = `A Hierarchy takes at most ${HIERARCHY_LIMITS.numbers} numbers.
 /** How a number rolls up the tree: added up from the items below, or each item's own value only. */
 export type RollUp = "added_up" | "own";
 /** A number attached to a Hierarchy, as the screens read it. */
-export type HierarchyNumber = { id: string; name: string; rule: RollUp; kind: "number" | "rating"; period: string; aggregation: string; unit: string };
+export type HierarchyNumber = { id: string; name: string; rule: RollUp; kind: "number" | "rating"; period: string; aggregation: string; unit: string; /** Whether each upper item's lead is told when everything below is in. */ tellLeads: boolean };
 /** Who was given access on an item: a person or a Group. */
 export type ItemAccess = { itemId: string; personId: string | null; groupId: number | null };
 
@@ -39,8 +39,9 @@ async function assertHierarchy(actor: Actor, id: unknown): Promise<string> {
 }
 
 async function numberRows(workspaceId: string, hierarchyId: string) {
-  const { data } = await db().from("hierarchy_numbers").select("id, name, rule, kind, period, aggregation, unit").eq("workspace_id", workspaceId).eq("hierarchy_id", hierarchyId).is("removed_at", null).order("created_at").throwOnError();
-  return (await openRows("hierarchy_numbers", workspaceId, data)) as HierarchyNumber[];
+  const { data } = await db().from("hierarchy_numbers").select("id, name, rule, kind, period, aggregation, unit, tell_leads").eq("workspace_id", workspaceId).eq("hierarchy_id", hierarchyId).is("removed_at", null).order("created_at").throwOnError();
+  const rows = (await openRows("hierarchy_numbers", workspaceId, data)) as (Omit<HierarchyNumber, "tellLeads"> & { tell_leads: boolean })[];
+  return rows.map(({ tell_leads, ...n }) => ({ ...n, tellLeads: tell_leads }));
 }
 
 /** The numbers attached to a Hierarchy. Owners and Admins only. */
@@ -83,8 +84,8 @@ export async function attachNumber(actor: Actor, input: { hierarchyId: unknown; 
   return { id };
 }
 
-/** The number of this Workspace's Hierarchy, or "not found". */
-async function assertNumber(actor: Actor, hierarchyId: unknown, numberId: unknown): Promise<{ hierarchyId: string; number: HierarchyNumber; numbers: HierarchyNumber[] }> {
+/** The number of this Workspace's Hierarchy, or "not found". Owners and Admins only. */
+export async function assertNumber(actor: Actor, hierarchyId: unknown, numberId: unknown): Promise<{ hierarchyId: string; number: HierarchyNumber; numbers: HierarchyNumber[] }> {
   const id = await assertHierarchy(actor, hierarchyId);
   const numbers = await numberRows(actor.workspaceId, id);
   const number = numbers.find((n) => n.id === numberId);
@@ -112,6 +113,17 @@ export async function editNumber(actor: Actor, input: { hierarchyId: unknown; nu
   await record(actor, "hierarchy.number_changed", { hierarchy: hierarchyId, number: number.id });
   await rewriteCells(actor, number.id, { name, unit, period });
   await createMissingCells(actor, hierarchyId);
+}
+
+/** Turns the message to each upper item's lead, that everything below is in, on or off for an added-up number. Owners
+ * and Admins only; turning it off is not held back by the plan. */
+export async function setTellLeads(actor: Actor, input: { hierarchyId: unknown; numberId: unknown; on: unknown }): Promise<void> {
+  const { hierarchyId, number } = await assertNumber(actor, input.hierarchyId, input.numberId);
+  const on = input.on === true;
+  if (on) await assertFeature(actor, "hierarchies");
+  if (on && number.rule !== "added_up") throw new Refused("Only an added-up number has something below to wait for.");
+  await db().from("hierarchy_numbers").update({ tell_leads: on }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
+  await record(actor, "hierarchy.number_changed", { hierarchy: hierarchyId, number: number.id });
 }
 
 /** Takes a number off a Hierarchy. Its cells are archived, not deleted: every recorded value is kept. Not held back by

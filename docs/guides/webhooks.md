@@ -1,8 +1,32 @@
 # Webhooks
 
-A Webhook sends signed messages out of Ziffr when something happens, such as a task given or done, and takes status back, so a small program can keep another system in step: Microsoft To Do, Google Tasks, Slack, Asana, Todoist, or anything an automation tool such as n8n can reach ([spec 0034](../specs/0034-webhooks-and-automation-templates.md)). This guide is for the person who builds that receiving side. The person who adds the Webhook in Ziffr (an Owner or Admin) is covered in the [user guide](../user-guide/16-workspace-settings.md#webhooks).
+With a Webhook, Ziffr sends a signed message to another system when something happens, such as a Task given or done, and takes status back. Use it to keep a to-do app, a chat or an automation tool such as n8n in step with Ziffr.
 
-Ziffr does not support the other system. A recipe that breaks because that system changed is fixed by a pull request, like any other file in this repository.
+## Add a Webhook
+
+You need to be an Owner or Admin. Example: Northwind's n8n automation hears about new Tasks.
+
+1. Open [Connections → Going out → Webhooks](https://app.ziffr.net/settings/webhooks) and press **New Webhook**.
+2. Enter a **Name** ("n8n") and the **Address (https)** of your receiver.
+3. Tick the **Events it gets**, for example **A task or question is given**, and press **Add Webhook**.
+4. Copy the signing secret into your receiver; it is shown once.
+5. Press **Send test event**: your receiver gets a `ping`, and the log shows its answer.
+
+| Ziffr says | Do this |
+|---|---|
+| "The address has to start with https://." | Use https. |
+| "That address is inside this server's own network." | Use a public address, or ask the person who runs your Ziffr. |
+| "That address's name could not be found." | Check the spelling of the host name. |
+
+More about this screen is in the [user guide](../user-guide/27-connections-and-data.md#webhooks).
+
+## Add a Webhook of your own
+
+1. An Owner or Admin switches on **People may add their own Webhooks** on the Webhooks page. Switching it off later asks to confirm and pauses every Personal Webhook.
+2. Open [Your settings → Webhooks](https://app.ziffr.net/settings/your-webhooks).
+3. Enter the **Address (https)**, tick the **Events it gets** and press **Add Webhook**.
+
+What it may receive is under [Personal Webhooks](#personal-webhooks).
 
 ## What you get
 
@@ -28,10 +52,11 @@ Each Webhook chooses its events; none by default.
 | `action.updated` | The text, assignee or Due Date changed, a reply came into the Thread, or a Task was reopened. `status` says which state it is in now. | [action-updated-reply.json](../automations/fixtures/action-updated-reply.json) |
 | `action.answered` | A Question was answered, before it is closed. | [action-answered.json](../automations/fixtures/action-answered.json) |
 | `action.done` | A Task is done or a Question is closed, for whatever reason (`data.reason`). | [action-done.json](../automations/fixtures/action-done.json) |
-| `value.recorded` | A value counted for a Metric, after Approval where one is needed. Never for an Import or a Derived Metric. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
+| `value.recorded` | A value counted for a Metric, after Approval where one is needed. Never for an Import or a Derived Metric. Only a [Personal Webhook](#personal-webhooks) gets it: a Workspace Webhook is never sent this event. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
 | `value.unusual` | A value waits for Approval because it is an Unusual Value. It carries no value. | [value-unusual.json](../automations/fixtures/value-unusual.json) |
 | `export.ready` | A run of a [Scheduled Export](scheduled-exports.md) is written, and sent to the storage where one is set. Only the Webhook chosen on that export. | [export-ready.json](../automations/fixtures/export-ready.json) |
 | `export.failed` | A run could not be written or could not be sent to the storage. Only the Webhook chosen on that export. | [export-failed.json](../automations/fixtures/export-failed.json) |
+| `alert.fired` | A **Tell** step of a Workflow fires. Only a Webhook that is chosen on that step and has **A Tell step fires** ticked. | [schema](../reference/webhook-events.schema.json) |
 | `ping` | The **Send test event** button. No `workspace`; `data.webhook.name` only. | [ping.json](../automations/fixtures/ping.json) |
 
 An Action is a Task or a Question, so there are no separate question events: read `data.kind`.
@@ -63,11 +88,11 @@ The Webhook must have the event ticked **and** be chosen on the Scheduled Export
 | `history` | Up to three periods before it, newest first: `period`, `label`, `value` and `target` (may be `null`). |
 | `comment` | The latest message in the Thread: `author` (the name only) and `text`, cut to 500 characters. |
 | `reply` | On a reply or an answer: `text`, cut to 1,000 characters. |
-
-A number is only there once it is final: a value that waits for Approval or a Self-check, was rejected or is an Unusual Value still open is left out, as are the numbers of an archived Metric. A Task that asks someone to approve or check a value carries no comment. A proposed Correction is never carried as the comment.
 | `reason` | On `action.done` only: `done`, `answered`, `closed`, `metric_archived`, `metric_deleted`, `assignee_left` or `workspace_closing`. The last four are Ziffr closing the Action itself, so no external task lingers. |
 | `source` | Where the change came from: `app`, `api`, `mcp`, `email`, `slack`, `telegram`, `whatsapp`, `web_form`, `ticket_system`, `workflow`, `system` or `webhook`. For `webhook`, `webhook_id` is the id of the Webhook that reported it. Nothing about the person. |
 | `external_ids` | The external tasks **this** Webhook linked to the Action (see `link` under [Status back into Ziffr](#status-back-into-ziffr)): `system`, `external_id` and `url`. Use them to find the task to update or close. Never another Webhook's. |
+
+A number is only there once it is final: a value that waits for Approval or a Self-check, was rejected or is an Unusual Value still open is left out, as are the numbers of an archived Metric. A Task that asks someone to approve or check a value carries no comment. A proposed Correction is never carried as the comment.
 
 Metric and value events carry `metric` (`id`, `name`), `period` and `link`; `value.recorded` adds `value` and `target` as text (`target` may be `null`).
 
@@ -84,7 +109,7 @@ The numbers (`value`, `target`, `figures`, `history`) are left out where a calcu
 
 ### What is never sent
 
-Breakdowns, Contacts, dashboards, Share lists, the names of people other than the assignee and (in a full message) the asker and the latest comment's author, the Thread's messages before the latest one, and the value of an Unusual Value. A Personal Webhook (spec 0037) is the exception to the words and the value: it acts as its person and gets a message in full for what that person may see when it is sent, and for an Unusual Value the number only where they may see a value waiting for Approval; it is never sent another person's email address. Personal Alerts never go to a Workspace Webhook. A change that came in from a Webhook is not sent back to that Webhook.
+Breakdowns, Contacts, dashboards, Share lists, the names of people other than the assignee and (in a full message) the asker and the latest comment's author, the Thread's messages before the latest one, and the value of an Unusual Value. A Personal Webhook is the exception to the words and the value: it acts as its person and gets a message in full for what that person may see when it is sent, and for an Unusual Value the number only where they may see a value waiting for Approval; it is never sent another person's email address. Personal Alerts never go to a Workspace Webhook. A change that came in from a Webhook is not sent back to that Webhook.
 
 Messages go out in **clear text over TLS**. Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption.
 
@@ -177,7 +202,7 @@ At least once is the promise, in no particular order. So:
 - **Dedupe on the message `id` in the signed body** (`X-Ziffr-Delivery` carries the same value, but only the body is signed). Keep the ids you have handled for a day and skip a repeat.
 - **Apply the newest.** Compare `updated_at` with the last one you saw for that `ref` and ignore what is older.
 - **Check before you change.** Closing an external task that is closed is a no-op; creating one that exists is a lookup. Find the task by `external_ids`, and for a first event by the `ref` in its notes.
-- **Ignore your own echo:** an event whose `source.webhook_id` is this Webhook's own id.
+- **No echo:** Ziffr does not send a change back to the Webhook that reported it. Other Webhooks get it, with `source.type: "webhook"`.
 
 A Task given to someone who also gets it in Slack is one Action: an answer in Slack sends `action.done` with `source.type: "slack"` to your Webhook, so your recipe closes the external task.
 
@@ -229,7 +254,7 @@ Every call that is understood answers `200` with the result, so any call may be 
 
 ## Personal Webhooks
 
-A **Personal Webhook** is a Webhook that one person adds for themselves, under **You → Your Webhooks**, once an Owner or Admin has switched on **People may add their own Webhooks** on **Connections → Going out → Webhooks** ([spec 0037](../specs/0037-personal-webhooks.md)). Everything above applies to it, the signing, the secret, the retries, the log and the status back, except what it hears and who it acts as. The person who adds it is covered in the [user guide](../user-guide/17-your-settings.md#your-webhooks); this section is for the program that receives.
+A **Personal Webhook** is a Webhook that one person adds for themselves, under **Your settings → Webhooks**, once an Owner or Admin has ticked **People may add their own Webhooks** on **Connections → Going out → Webhooks**. Everything above applies to it, the signing, the secret, the retries, the log and the status back, except what it hears and who it acts as. The person who adds it is covered in the [user guide](../user-guide/28-your-settings.md#your-webhooks); this section is for the program that receives.
 
 **What it hears.** A Personal Webhook acts as its person. When a message is about to go out, Ziffr asks, with the same rules that decide what that person sees in the app, whether they may see it now: their role, Shares, Groups and Thread limits as they are at that moment, not as they were when the thing happened. If they may, the message is sent **in full**; if not, it is **not sent**, and nothing in the log hints at it. There is no redacted form, so `data.redacted` never appears. Which events:
 
@@ -272,12 +297,18 @@ None is chosen by default. A picked Metric the person has lost sight of is skipp
 
 Self-hosting: the gate counts per network address only when `ZIFFR_PROXY_HOPS` is set. Without it no sender can be known or admitted as new, so a flood of failed requests past 600 a minute locks out the real sender until it stops.
 
-Webhooks are available at every Plan. The demo has none. A trial may have 2 and send 200 a day, to public addresses only (the operator's `ZIFFR_WEBHOOK_PRIVATE_HOSTS` never applies to a trial); the operator can switch Webhooks off for trials with `ZIFFR_TRIAL_WEBHOOKS=false` or **Installation settings → Trials → Webhooks in trials** (spec 0037).
+Webhooks are available at every Plan. The demo has none. A trial may have 2 and send 200 a day, to public addresses only (the operator's `ZIFFR_WEBHOOK_PRIVATE_HOSTS` never applies to a trial); the operator can switch Webhooks off for trials with `ZIFFR_TRIAL_WEBHOOKS=false` or **Installation settings → Trials → Webhooks in trials**.
 
 ## Templates
 
 Ready-made n8n workflows, both directions, are in [`docs/automations/`](../automations/): [Microsoft To Do](../automations/microsoft-todo.md), [Google Tasks](../automations/google-tasks.md), [Planner](../automations/planner.md), [Asana](../automations/asana.md), [Todoist](../automations/todoist.md) and [Slack](../automations/slack.md). A Webhook is sent every Action of the Workspace, so the task-list workflows take only the Tasks of the person whose address you put in their `assigneeEmail` setting. Import them, fill in the Settings node and they do what this guide describes: verify, dedupe, link and report back. Ziffr does not support the other system.
 
-## Trying it
+## Test a receiver without Ziffr
 
 Add a Webhook on **Connections → Going out → Webhooks** with your address, choose events and use **Send test event**: it sends a `ping`, signed like the rest, and the log shows the answer. To test a receiver without Ziffr, post a fixture with the headers from `signing-example.json`.
+
+## Related
+
+- [Feeds](feeds.md): numbers coming in
+- [Scheduled Exports](scheduled-exports.md)
+- [Webhook message schema](../reference/webhook-events.schema.json)

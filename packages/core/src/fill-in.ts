@@ -64,5 +64,5 @@ export async function fillInValue(actor: Actor, input: FillInInput, effects: Sub
     source: "web_form", sender: code, workspaceId: actor.workspaceId, text: typed || String(value), typed: true, filledIn: { by: actor.personId },
     value: { value, ...(bd ? { breakdown: bd.rows } : {}) }, period, ...formNote(input.note),
   }, effects);
-  return askedAfter(withNoteWords(result), actor.workspaceId, { personId: actor.personId });
+  return askedAfter(withNoteWords(result, formNote(input.note).valueNote), actor.workspaceId, { personId: actor.personId });
 }

@@ -1,6 +1,6 @@
 // The periods a Snapshot is taken for (spec 0013, ticket #175).
 import { describe, expect, it } from "vitest";
-import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, withoutGoals, withoutNoteId, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod } from "./snapshot-periods";
+import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, withoutGoals, withoutNoteId, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod, snapshotTitle } from "./snapshot-periods";
 import { JANUARY } from "./periods";
 
 describe("Snapshot periods", () => {
@@ -256,5 +256,20 @@ describe("which periods a Snapshot would hold values in", () => {
     const entry = { note: "Words.", period: "2026-01-01", noteId: 7 };
     expect(withoutNoteId(entry)).toEqual({ note: "Words.", period: "2026-01-01" });
     expect(entry.noteId).toBe(7);
+  });
+});
+
+describe("taken Snapshots", () => {
+  it("gives a period its Closing Snapshot's id and its interim one's apart", () => {
+    const taken = [{ id: 3, kind: "month" as const, start: "2026-10-01", interim: true }, { id: 4, kind: "month" as const, start: "2026-10-01" }];
+    expect(snapshotChoicesFor(undefined, "2026-11-27", JANUARY, taken).month.periods[0]).toMatchObject({ takenId: 4, interimId: 3 });
+  });
+});
+
+describe("snapshotTitle", () => {
+  it("says which kind a Snapshot is, and its day", () => {
+    const day = (d: string) => d.slice(0, 10);
+    expect(snapshotTitle({ label: "October 2026", interim: true, takenAt: "2026-11-02T09:00:00Z" }, day)).toMatch(/interim, as of 2026-11-02/i);
+    expect(snapshotTitle({ label: "October 2026", interim: false, takenAt: "2026-11-06T09:00:00Z" }, day)).toBe("October 2026, closed 2026-11-06");
   });
 });

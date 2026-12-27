@@ -1,5 +1,6 @@
 // What one person reads of a deck Ziffr made (GLOSSARY: Deck, Deck Description, Share; spec 0069). The viewer, the PDF
 // and the downloads are made from this answer and nothing else, so what is not in it reaches no screen and no file.
+import type { MissingShown } from "./missing-rules";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { withWorkspaceDay } from "./workspace-clock";
 import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
@@ -7,7 +8,10 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
 import { describedDeck, describedMetricIds } from "./deck-form";
-import { readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
+import { slidesForRecipient } from "./deck-mail-recipient";
+import { cutSlide, isSectionSlide, lateAmong, SECTION_SUMMARY_SLIDE, slidesFor, widgetsOfSlides, withoutLoneSummary } from "./deck-sections";
+import { lateForSections } from "./section-late";
+import { partIsCut, partIsSection, readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
 import { fontSet, inFontSet, withFontSet } from "./font-sets";
 import { themeFor } from "./themes";
 import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
@@ -31,6 +35,8 @@ export type ReadDeck = {
   /** The Offered Metrics the drawn slides list, kept apart from `data` (spec 0100 decision 3); only `drawMadeDeck` lays it over. */
   offered?: { metrics: Metric[]; series: CanvasData["series"]; breakdowns: CanvasData["breakdowns"] };
   leftOut: number;
+  /** How many of the left-out slides are left out only because of who a Deck Mail goes to (deck-mail-recipient.ts). */
+  keptFromRecipient?: number;
   /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
   offeredGone: number;
   /** How many of the left-out slides list more Offered Metrics than a Deck may hold (20): a Deck saved over the cap before shows its first 20 and says so. */
@@ -71,6 +77,8 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     // A Snapshot's data is dated the day after its period ended.
     ...(full.today ? { today: full.today } : {}),
     locked: pick(full.locked, ids),
+    // Which of the shown Metrics have a value late, for the line of a Section.
+    ...lateAmong(full, (id) => ids.has(id)),
     ...(lists.length ? { totalLists: Object.fromEntries(lists) } : {}),
     themes: full.themes.filter((t) => t.id === themeId || t.is_default).map((t) => ({ ...t, owner_id: "" })),
     people: [],
@@ -107,13 +115,21 @@ const UNREAD = "The deck could not be read.";
  * the error tells nobody that a deck exists. */
 const roleOn = async (actor: Actor, id: number) => (await visibleDecks(actor.workspaceId, actor.personId, undefined, true)).find((d) => d.id === id)?.role;
 
+/** What was missing of the Metrics on one slide, and nothing else of the box: a deck is sent only what its slide draws, without
+ * who was asked. Nothing at all in a file mailed to an address (the caller leaves it out): what was missing is not for outsiders. */
+function missingOn(missing: MissingShown | null, metrics: readonly number[]): MissingShown | null {
+  const lines = (missing?.lines ?? []).flatMap((l) => (l.kind === "value" && metrics.includes(l.metricId) ? [{ ...l, people: [], since: [] }] : []));
+  return missing && lines.length ? { at: missing.at, lines } : null;
+}
+
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
  * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read.
  * `forFile`: the answer a PDF or PowerPoint is made from. A file leaves Ziffr, so an Offered Metric is read as `beyond` (the Offer's
  * beyond-members switch must be on), whoever asks, and carries only what an Offer carries: where it is off, a slide that lists it is
- * left out whole and counted, exactly as for a View Link (owner decision 2026-12-10). The screen's own read never sets it. */
-export async function readDeck(actor: Actor, id: number, opts: { forFile?: boolean } = {}): Promise<ReadDeck> {
+ * left out whole and counted, exactly as for a View Link (owner decision 2026-12-10). The screen's own read never sets it.
+ * `mailTo`: the address a Deck Mail's file goes to; what that address may not be given of a closed Total is left out too. */
+export async function readDeck(actor: Actor, id: number, opts: { forFile?: boolean; mailTo?: string } = {}): Promise<ReadDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
@@ -122,7 +138,8 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
-  const sent = description.slides.filter((s) => role !== "viewer" || !s.hidden);
+  // A file for a recipient is drawn without hidden slides, so they neither count nor vouch for anything.
+  const sent = description.slides.filter((s) => (role !== "viewer" && opts.mailTo === undefined) || !s.hidden);
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { cells: [...listed], seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
   const seen = new Set(full.metrics.map((m) => m.id));
@@ -134,13 +151,26 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
   // A Snapshot Part is asked for by the rules of opening its Snapshot: the deck's role opens nothing of it (spec 0061).
   const parts = await readKeptSlides(actor, sent);
-  const slides = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
+  // A Section goes out cut to the cards whose every Metric they see: nothing says that there were others.
+  const asPart = (s: DeckDescription["slides"][number]) => isSectionSlide(s) || (s.type === "snapshot" && partIsSection(parts.get(s.id)));
+  const readable = slidesFor(sent.filter((s) => s.type !== "snapshot" || parts.has(s.id)).map((s) => (partIsCut(parts.get(s.id)) ? cutSlide(s) : s)), (m) => seen.has(m) || offeredNow.has(m), asPart);
+  const slides = opts.mailTo === undefined ? readable : withoutLoneSummary(await slidesForRecipient(actor.workspaceId, opts.mailTo, readable, full, parts), asPart);
+  // What a Section's line counts as late, for the person reading: among the Metrics they see and the slides show. Who has not answered is the team's: a file or a mail
+  // leaves Ziffr, so it gets none, neither of today nor from a Snapshot.
+  const outsiders = opts.forFile === true || opts.mailTo !== undefined;
+  const late = outsiders ? undefined : await lateForSections(actor.workspaceId, widgetsOfSlides(slides), full.metrics);
+  if (late) full.late = late;
+  else if (outsiders) delete full.late;
+  // The Summary holds nothing of its own, so it is never counted as left out.
+  const given = new Set(slides.map((s) => s.id));
+  const missing = sent.filter((s) => !given.has(s.id) && s.type !== SECTION_SUMMARY_SLIDE);
+  const withheld = readable.filter((s) => !given.has(s.id) && s.type !== SECTION_SUMMARY_SLIDE).length;
   const kept = { ...description, slides };
   const offered = offeredBlock(off, new Set(describedMetricIds(kept)), outward);
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
-    ...p.form, data: cutTo(p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt,
+    ...p.form, data: cutTo(outsiders ? { ...p.snapshot.data, late: undefined } : p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
@@ -148,10 +178,11 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
     data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
     ...(offered ? { offered } : {}),
-    leftOut: sent.length - slides.length,
-    offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
+    leftOut: missing.length,
+    ...(withheld ? { keptFromRecipient: withheld } : {}),
+    offeredGone: missing.filter((s) => s.metrics.some((m) => off?.gone.has(m))).length,
     // Over the cap of 20 distinct Offered Metrics every slide that lists one is left out whole (all go dark, with this count), as one gone is.
-    tooMany: sent.filter((s) => !slides.includes(s) && !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
+    tooMany: missing.filter((s) => !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
     // A file never names the Workspace an offered number comes from (owner decision 2026-12-10): empty for a file read, whoever draws it.
     offeredBy: opts.forFile === true ? {} : Object.fromEntries(slides.flatMap((s) => {
       const names = [...new Set(s.metrics.flatMap((m) => { const t = off?.tiles[m]; return t?.state === "available" ? [t.metric.source_workspace_name] : []; }))];

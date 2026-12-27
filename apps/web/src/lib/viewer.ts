@@ -2,6 +2,7 @@ import "server-only";
 // Who is looking, and in which Workspace (GLOSSARY: Workspace, Workspace Role, Demo Mode). Signed in: the person
 // behind the session, in the workspace they chose among their memberships. In Demo Mode: the "view as" cookie, in
 // the demo workspace, as one of its made-up people (ADR 0005).
+import type { Stage } from "@ziffr/core/stage";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -43,13 +44,13 @@ export const myWorkspaces = cache(async (personId: string) => {
   // The demo is visited, never joined: it is not one of anyone's own workspaces.
   // A Workspace still being filled by an import (spec 0040) is nobody's yet: its Owner reaches it when the job is done.
   // A Workspace an Installation Admin closed is none of theirs either, for as long as it is closed: nobody signs in to it.
-  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at, practice_for)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
+  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at, practice_for, stage)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
   // An Organisation Block (spec 0114) takes the Organisation's Workspaces out of this list: nothing else in the app can then open one.
   const { data: paused, error: pausedError } = await db.rpc("organisation_blocks_of", { p_person: personId });
   if (pausedError) throw new Error("Ziffr could not check this account. Try again in a moment."); // fail closed: an unread block never means "not blocked"
   const pausedBy = new Set(((paused ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
   return (data ?? []).filter((m) => !pausedBy.has((m.workspaces as unknown as { organisation_id: string }).organisation_id))
-    .map((m) => { const w = m.workspaces as unknown as { id: string; name: string; practice_for: string | null }; return { ...w, practice: w.practice_for !== null, role: m.role as WorkspaceRoleName }; });
+    .map((m) => { const w = m.workspaces as unknown as { id: string; name: string; practice_for: string | null; stage: Stage | null }; return { ...w, practice: w.practice_for !== null, role: m.role as WorkspaceRoleName }; });
 });
 
 /** The person's own Practice Workspace: its id, whether it is ready and whether a half-made one may be started over; null when

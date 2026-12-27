@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./actor";
+import { saveToPool } from "./dashboards";
 import { db } from "./db";
 import { boundFlow, collapseUnseen, FLOW_PER_MINUTE, metricFlow, metricFlowStructure, metricFlowWithKey, mayAskStructure, type CutNode, type FlowNode, type MetricFlow } from "./metric-flow";
 import { FLOW_GATHERED, FLOW_STEPS, FLOW_WALK, gatherFlow } from "./metric-flow-gather";
@@ -249,9 +250,30 @@ describe("where the numbers come from", () => {
     await must(db().from("observations").insert({ metric_id: s.centre.id, period_start: "2026-02-01", value: 2, source: "api", access_key_id: key, workspace_id: s.src.id }));
     const flow = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
     expect(flow.nodes.filter((n) => n.column === 1).map((n) => [n.kind, n.name]).sort()).toEqual([["access-key", "Sender key"], ["asked", "People are asked"], ["feed", "Secret feed"], ["import", "Imported"]]);
+    expect(of(flow, "asked")[0].note).toBe("No answer yet");
     expect(of(flow, "feed")[0].link).toEqual({ id: feed });
     const mine = await metricFlow(s.actor(s.member, "member"), s.centre.id);
     expect(of(mine, "feed")[0].link).toBeUndefined();
+  });
+
+  it("gives each way a value came through its own box, and an imported value only the Import's", async () => {
+    const s = await setup();
+    const asked = await s.src.person("member");
+    await s.src.token(s.centre.id, asked);
+    await must(db().from("observations").delete().eq("metric_id", s.centre.id));
+    const add = (period: string, row: Record<string, unknown>) => must(db().from("observations").insert({ metric_id: s.centre.id, period_start: period, value: 1, workspace_id: s.src.id, ...row }));
+    await add("2025-01-01", { source: "web_form", imported: true });
+    await add("2025-02-01", { source: "slack", imported: true });
+    const column = async () => (await metricFlow(s.actor(s.owner, "owner"), s.centre.id)).nodes.filter((n) => n.column === 1).map((n) => [n.kind, n.name, n.assistant ?? false]).sort();
+    expect(await column()).toEqual([["asked", "People are asked", false], ["import", "Imported", false]]);
+    const client = `zc_${randomUUID().replaceAll("-", "").slice(0, 22)}`;
+    await must(db().from("oauth_clients").insert({ id: client, name: "Claude", redirect_uris: ["http://localhost/cb"] }));
+    const assistant = await insert("access_keys", { oauth_client_id: client, workspace_id: s.src.id, created_by: s.owner, name: "Claude", kind: "assistant", prefix: randomUUID().slice(0, 12), secret_hash: "x", scopes: ["values:write"], expires_on: "2099-01-01" });
+    await add("2025-03-01", { source: "web_form" });
+    await add("2025-04-01", { source: "mail" });
+    await add("2025-05-01", { source: "api" });
+    await add("2025-06-01", { source: "api", access_key_id: assistant });
+    expect(await column()).toEqual([["access-key", "Claude", true], ["connection", "API", false], ["connection", "Mail", false], ["connection", "Web form", false], ["import", "Imported", false]]);
   });
 
   it("names an offered input and its Workspace to a member of the target, and nothing else of that Workspace", async () => {
@@ -288,6 +310,32 @@ describe("what is one person's own", () => {
     const theirs = await metricFlow(s.actor(s.member, "member"), s.centre.id);
     expect(of(theirs, "alert")).toEqual([]);
     expect(of(theirs, "analysis-canvas")).toEqual([]);
+  });
+
+  it("shows a saved analysis in My Widgets to its owner alone, of every analysis kind", async () => {
+    const s = await setup();
+    await saveToPool(s.actor(s.owner, "owner"), { type: "spec", template: "forecast", metricIds: [s.centre.id] }, "My forecast");
+    const keep = (template: string, over: Record<string, unknown> = {}) => insert("widgets", { owner_id: s.owner, workspace_id: s.src.id, dashboard_id: null, saved: true, template, metric_ids: [s.calculated.id], title: `Kept ${template}`, ...over });
+    for (const template of ["correlation", "drivers", "matrix"]) await keep(template);
+    await keep("analysis", { title: null, settings: { analysis: { entry: "x", slots: {}, settings: {} } } });
+    // A saved chart is no analysis, and one kept elsewhere would say where an Offer went.
+    await keep("line");
+    await insert("widgets", { owner_id: s.owner, workspace_id: s.target, dashboard_id: null, saved: true, template: "forecast", metric_ids: [s.centre.id], title: "Kept there" });
+    const saved = (f: MetricFlow) => [...f.nodes, ...f.left].filter((n) => n.kind === "analysis" && !n.link);
+    const mine = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(saved(mine).map((n) => n.name).sort()).toEqual(["Kept correlation", "Kept drivers", "Kept matrix", "My forecast", "Saved analysis"]);
+    expect(saved(mine).every((n) => n.column === 4 && !n.unseen && mine.edges.some((e) => e.to === n.id))).toBe(true);
+    // Another person gets no box, no count and no line for them: only the pinned analysis on the Dashboard stays.
+    const theirs = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    expect([...theirs.nodes, ...theirs.left].filter((n) => n.kind === "analysis").reduce((sum, n) => sum + n.count, 0)).toBe(1);
+    expect(JSON.stringify(theirs)).not.toMatch(/Kept|My forecast/);
+    const names = async (scopes: Scope[]) => {
+      const { secret } = await createAccessKey(s.actor(s.owner, "owner"), { name: "Flow", scopes, expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+      const flow = await metricFlowWithKey((await actorForSecret(secret)) as KeyActor, s.centre.slug);
+      return JSON.stringify(flow);
+    };
+    expect(await names(["metrics:read", "dashboards:read"])).toContain("My forecast");
+    expect(await names(["metrics:read"])).not.toMatch(/Kept|My forecast/);
   });
 
   it("leaves out the reader's own Alerts in another Workspace", async () => {

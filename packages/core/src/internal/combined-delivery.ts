@@ -164,7 +164,8 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
         // nested place cannot re-form).
         metric: withoutLinkPlace(m.name, LINK_PLACE), period: periodLabel(p.period_start as string, m.period as Period, await yearStartFor(ws, m.period as Period)),
         due: r.due_date as string | null, stillMissing: Boolean(r.still_missing), replyHere, form,
-        forName: p.stands_in_for ? (readsNames && nameOf(p.stands_in_for as string)) || "a colleague" : null,
+        // A Guest's answer is recorded as their own, so nobody is named for them.
+        forName: p.stands_in_for && member?.role !== "guest" ? (readsNames && nameOf(p.stands_in_for as string)) || "a colleague" : null,
       },
     });
   }

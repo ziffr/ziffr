@@ -30,7 +30,7 @@ export type SampleResult = { state: "inbox" | "limited"; note: string | null };
 /** The way every message of a Practice Workspace is made: as an email, which is only kept (practice.ts) and read in the Inbox. */
 export const INBOX_WAY = "email" as const;
 type ChatWay = typeof INBOX_WAY;
-const ONLY_HERE = "Sample messages are only for your own Practice Workspace.";
+const ONLY_HERE = "Sample messages are only for your own Nordwind Workspace.";
 const NOTHING_TO_ASK = "All your numbers for this period are in, so there is nothing to ask for.";
 const FAILED = "The sample could not be made. Try again in a moment.";
 

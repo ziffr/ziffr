@@ -4,8 +4,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { keyNumbers } from "./home-key-numbers";
-import { pinMetric } from "./pinned-metrics";
+import { keyNumbers, setPinView } from "./home-key-numbers";
+import { pinMetric, unpinMetric, type PinView } from "./pinned-metrics";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -112,5 +112,69 @@ describe("Home's Key numbers", () => {
     const k = await keyNumbers(w.actor(sara));
     expect(k.rows[0]).toMatchObject({ hasValue: false });
     await expect(keyNumbers({ ...w.actor(sara), feed: true } as never)).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("Show as on a pinned card", () => {
+  async function pinned() {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Visits" });
+    await w.value(m.id, "2026-01-01", 5, sara);
+    const as = w.actor(sara);
+    await pinMetric(as, m.id);
+    return { w, sara, m, as };
+  }
+  const card = async (a: ReturnType<W["actor"]>) => (await keyNumbers(a)).rows[0];
+
+  it("offers only the Views that fit, draws the chosen one and goes back to Automatic", async () => {
+    const { m, as } = await pinned();
+    const before = await card(as);
+    expect(before.show).toMatchObject({ chosen: null });
+    // No Target, so no gauge; one value, so no usual range.
+    expect(before.show!.views.map((v) => v.id)).toEqual(["number", "line", "bars"]);
+    await setPinView(as, m.id, "number");
+    const after = await card(as);
+    expect(after.widget.template).toBe("number");
+    expect(after.show!.chosen).toBe("number");
+    expect(after.pins).toEqual([{ metricId: m.id, name: "Visits", slug: m.slug }]);
+    await setPinView(as, m.id, null);
+    expect((await card(as)).widget.template).toBe(before.widget.template);
+  });
+
+  it("is dropped with the pin", async () => {
+    const { m, as } = await pinned();
+    await setPinView(as, m.id, "bars");
+    await unpinMetric(as, m.id);
+    await pinMetric(as, m.id);
+    expect((await card(as)).show!.chosen).toBeNull();
+  });
+
+  it("refuses a View that does not fit, one that does not exist, an unpinned Metric and a key", async () => {
+    const { w, sara, m, as } = await pinned();
+    await expect(setPinView(as, m.id, "gauge")).rejects.toThrow(Forbidden);
+    await expect(setPinView(as, m.id, "table" as PinView)).rejects.toThrow(Forbidden);
+    await expect(setPinView(as, 1.5, "line")).rejects.toThrow(Forbidden);
+    const other = await w.metric(sara, { name: "Other" });
+    await expect(setPinView(as, other.id, "line")).rejects.toThrow(Forbidden);
+    await expect(setPinView({ ...as, key: { id: 1 } } as never, m.id, "line")).rejects.toThrow(Forbidden);
+  });
+
+  it("refuses a Metric the person may no longer see, and keeps each person's choice their own", async () => {
+    const { w, m, as } = await pinned();
+    const ann = await w.person("member");
+    await expect(setPinView(w.actor(ann, "member"), m.id, "line")).rejects.toThrow(Forbidden);
+    await w.share(m.id, ann);
+    await pinMetric(w.actor(ann, "member"), m.id);
+    await setPinView(w.actor(ann, "member"), m.id, "bars");
+    expect((await card(as)).show!.chosen).toBeNull();
+    await w.unshare(m.id, ann);
+    await expect(setPinView(w.actor(ann, "member"), m.id, "line")).rejects.toThrow(Forbidden);
+  });
+
+  it("has no menu without pins", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    await w.metric(sara, { name: "Mine" });
+    const r = (await keyNumbers(w.actor(sara))).rows[0];
+    expect([r.pins, r.show]).toEqual([undefined, undefined]);
   });
 });

@@ -414,7 +414,7 @@ function versionProblems(v: VersionAnswer, keys: MarketplaceKeys | undefined, at
   if (Buffer.byteLength(v.file) > PACK_LIMITS.bytes) at("file", `is more than ${PACK_LIMITS.bytes.toLocaleString("en")} bytes.`);
   const pack = checkPack(v.file);
   if (!pack.ok) at("file", `is not a Starter Kit Ziffr installs: ${pack.problems[0].path} ${pack.problems[0].message}`.trim());
-  else if (!FREE_LICENSES.includes(pack.pack.license)) at("file", "is a paid Starter Kit; only free ones are offered.");
+  else if (!FREE_LICENSES.includes(pack.pack.license) || pack.pack.price) at("file", "is a paid Starter Kit; only free ones are offered.");
   const read = readSigned<PackStatement>(v.statement, MARKETPLACE_SCHEMAS.statement);
   if (!read.ok) return read.problems.forEach((p) => at(under("statement", p).path, p.message));
   const s = read.value;

@@ -33,7 +33,8 @@ describe("/api/unsubscribe/digest/{token}", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner");
     const good = signDigestToken(sara)!;
-    const bad = [`${good.slice(0, -2)}AA`, "nonsense", "x".repeat(300)];
+    // The changed character is the last but one: it always differs from the signed one, so the token can never stay valid by chance.
+    const bad = [`${good.slice(0, -2)}${good.at(-2) === "A" ? "B" : "A"}${good.at(-1)}`, "nonsense", "x".repeat(300)];
     const pages: string[] = [];
     for (const t of bad) {
       const g = await GET(req("GET"), ctx(t)); const p = await POST(req("POST"), ctx(t));

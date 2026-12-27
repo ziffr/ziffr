@@ -6,7 +6,7 @@ import { SCREEN_LINK_SUBJECT, screenLinkLimitWords, screenLinkText } from "./scr
 
 describe("desktopScreen", () => {
   it.each([
-    "/dashboards/12", "/workflows", "/workflows?id=4", "/connectors/who-gets-what",
+    "/dashboards/12", "/workflows", "/workflows?id=4", "/workflows/4", "/connectors/who-gets-what",
     "/settings/starter-kits", "/settings/starter-kits/new", "/settings/starter-kits/drafts/0f8fad5b-d9cb-469f-a165-70867728950e", "/settings/library/playground", "/installation", "/installation/feedback", "/installation/users", "/installation/security/keys", "/paste-values", "/analyze",
     "/welcome/import", "/welcome/import/0f8fad5b-d9cb-469f-a165-70867728950e",
     "/decks/own-powerpoint", "/decks/own-powerpoint/0f8fad5b-d9cb-469f-a165-70867728950e",

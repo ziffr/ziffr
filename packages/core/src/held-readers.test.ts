@@ -78,6 +78,7 @@ const TABLE: Record<string, string> = {
 const HISTORY: Record<string, string> = {
   "packages/core/src/metrics.ts": "reads ids and deletes a Metric's history, no number shown",
   "packages/core/src/workspace-import.ts": "writes a restored Workspace, no number shown",
+  "ee/promotion/src/undo.ts": "asks only whether a Metric a Promotion made has any earlier value (metric_id, one row), so Undo archives it instead of deleting; no value is read or shown",
 };
 const TABLES = ["observation_history", "breakdown_rows"];
 describe("who reads held values", () => {
@@ -101,7 +102,7 @@ describe("who reads held values", () => {
     }
   });
   it("the latest and recent readers are only called through workspace-data", () => {
-    expect(hits(/rpc\("(latest|recent)_observations"/)).toEqual(["packages/core/src/workspace-data.ts"]);
+    expect(hits(/rpc\("(latest|recent)_observation(s|_rows)"/)).toEqual(["packages/core/src/workspace-data.ts"]);
     expect(hits(/rpc\("latest_breakdowns"/)).toEqual(["packages/core/src/workspace-data.ts"]);
   });
 });

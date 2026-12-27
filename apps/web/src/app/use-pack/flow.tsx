@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useConfirm } from "@/components/confirm-dialog";
+import { showKeptLooksNotice } from "@/components/looks-notice";
 import { FRAME_TAP } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, isActionError, type ActionError } from "@/lib/action-error";
@@ -89,6 +90,7 @@ const never = () => () => {};
 
 /** The guided set-up. Drawn in the browser only: what shows depends on what this tab has kept. */
 export function PackFlow(props: Props) {
+  useEffect(showKeptLooksNotice, []);
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   return inBrowser ? <Flow {...props} /> : null;
 }

@@ -10,6 +10,7 @@ import { createServer } from "../src/server.js";
 // get_deck_file only reads too: the file is written down in the Audit Log as an export.
 // delete_metric only answers what deleting would remove (the person deletes in Ziffr); run_analysis saves nothing.
 const PINNED: string[] = [
+  "check_setup",
   "delete_metric",
   "find", "get_away",
   "get_dashboard",
@@ -29,11 +30,17 @@ const PINNED: string[] = [
   "list_decks",
   "list_feeds",
   "list_heads_ups",
+  "list_invitations",
   "list_metrics",
   "list_people",
   "list_projections",
+  "list_promotions",
+  "preview_metric_changes",
+  "preview_promotion",
   "list_snapshots",
   "list_submitters",
+  "list_hierarchies",
+  "get_hierarchy_item",
   "list_tags",
   "list_takeaways",
   "list_target_series",

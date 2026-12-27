@@ -53,8 +53,8 @@ export async function pressProposal(senders: Actor[], press: ProposalPress, bind
 
 /** What Ziffr says when a proposal is too long to show whole: it is never cut, as a Yes to a cut summary would confirm more than was read. */
 export const proposalTooLong = (language: SummaryLanguage): string => language === "de"
-  ? "Das sind zu viele Werte für eine Nachricht, ich habe nichts eingetragen. Schick mir bitte weniger Werte auf einmal."
-  : "That is too many values for one message, so I recorded nothing. Please send fewer values at once.";
+  ? "Das ist zu viel für eine Nachricht, ich habe nichts getan. Schick mir bitte weniger auf einmal oder mach es in Ziffr."
+  : "That is too much for one message, so I did nothing. Please ask for fewer at once, or do it in Ziffr.";
 
 /** What Ziffr says when a chat app would change the proposal's words (WhatsApp drops marks and web-address-like words): it is not shown. */
 export const proposalWouldChange = (language: SummaryLanguage): string => language === "de"

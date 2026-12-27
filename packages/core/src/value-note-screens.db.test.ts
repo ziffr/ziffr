@@ -11,7 +11,7 @@ import { withApprovalNote } from "./internal/approval-note";
 import { sendDelivery, type MailTransport } from "./mail";
 import { openRows } from "./sealed-columns";
 import { periodTimeline } from "./period-timeline";
-import { metricQuickLook } from "./quick-look";
+import { quickLookTimeline } from "./quick-look-timeline";
 import { submitValue } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
@@ -44,6 +44,10 @@ async function setup(over: Record<string, unknown> = {}) {
   return { w, sara, ann, ben, cleo, gus, m, as, send };
 }
 
+/** The words of the notes a quick look's Timeline gives, period by period, newest first. */
+const lookNotes = async (actor: Parameters<typeof quickLookTimeline>[0], slug: string) =>
+  (await quickLookTimeline(actor, slug)).periods.map((p) => p.entries.flatMap((e) => (e.type === "note" ? [e.note.words] : [])));
+
 describe("notes in lists", () => {
   it("gives the current notes of the asked periods to who sees them, and says who may write", async () => {
     const s = await setup();
@@ -63,7 +67,7 @@ describe("notes in lists", () => {
     const alone = (await periodValueNotes(s.as(s.ben), s.m.id, P, { currentOnly: true }))!;
     expect([alone.current.map((n) => n.words), alone.history]).toEqual([["Two fairs."], []]);
 
-    expect((await metricQuickLook(s.as(s.ben), s.m.slug)).notes.map((n) => n.words)).toEqual(["Two fairs."]);
+    expect((await lookNotes(s.as(s.ben), s.m.slug))[0]).toEqual(["Two fairs."]);
     expect((await metricHistory(s.as(s.ben), s.m.id)).notes[BEFORE]!.map((n) => n.words)).toEqual(["February was quiet."]);
 
     const may = async (p: string) => (await periodValueNotes(s.as(p), s.m.id, P))!.mayWrite;
@@ -103,7 +107,7 @@ describe("notes in lists", () => {
     const of = [{ metricId: total.id, period: P }];
     expect(await currentValueNotes(s.as(s.ben), total.id, [P])).toEqual({});
     expect((await periodsWithNotes(s.as(s.ben), of)).size).toBe(0);
-    expect((await metricQuickLook(s.as(s.ben), total.slug)).notes).toEqual([]);
+    expect((await lookNotes(s.as(s.ben), total.slug)).flat()).toEqual([]);
     expect((await metricHistory(s.as(s.ben), total.id)).notes).toEqual({});
     await s.w.share(eva.id, s.ben);
     expect([...(await periodsWithNotes(s.as(s.ben), of))]).toEqual([noteKey(total.id, P)]);

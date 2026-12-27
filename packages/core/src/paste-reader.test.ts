@@ -415,7 +415,7 @@ describe("pasteProblemText", () => {
     [{ reason: "no_metric" }, "No Metric is named for this value."],
     [{ reason: "not_visible", text: "Secret" }, "“Secret” is not a Metric you can see here."],
     [{ reason: "ambiguous", text: "Calls", slugs: ["a", "b"] }, "“Calls” names more than one Metric: write “a” or “b” instead."],
-    [{ reason: "not_a_period", text: "soon" }, "“soon” is not a period Ziffr can read."],
+    [{ reason: "not_a_period", text: "soon", at: "Row 4" }, "Row 4: “soon” is not a period Ziffr can read."],
     [{ reason: "future_period", text: "Dec 2026" }, "“Dec 2026” has not begun yet."],
     [{ reason: "not_a_number", text: "n/a" }, "“n/a” is not a number."],
     [{ reason: "spreadsheet_error", text: "#N/A" }, "The cell shows the spreadsheet error #N/A."],
@@ -433,5 +433,70 @@ describe("pasteProblemText", () => {
     expect(pasteReadingText({ ok: false, reason: "not_cells" })).toBe("Copy the cells from the spreadsheet itself.");
     expect(pasteReadingText({ ok: false, reason: "too_many_cells", count: 9000 })).toMatch(/^That paste spans 9,000 cells/);
     expect(pasteReadingText({ ok: false, reason: "too_many_values", count: 2400 })).toBe("That is 2,400 values; a paste may hold at most 2,000. Paste fewer at a time.");
+  });
+});
+
+describe("rows that cannot be read, totals and two-digit years", () => {
+  const monthly = { ...CTX, metricId: METRICS.find((m) => m.period === "month")!.id };
+  const read = (text: string, ctx: PasteContext = monthly) => {
+    const r = readPaste(text, ctx);
+    if (!r.ok) throw new Error(pasteReadingText(r));
+    return r;
+  };
+
+  it("skips a totals row and keeps the rest", () => {
+    const r = read("Month\tValue\nAug 2026\t1\nSep 2026\t2\nSumme\t3");
+    expect(r.periods).toBe(2);
+    expect(r.values.map((v) => [v.period, v.problem?.reason ?? null])).toEqual([["2026-08-01", null], ["2026-09-01", null], [null, "total"]]);
+    expect(pasteProblemText(r.values[2].problem!)).toBe("Row 4: “Summe” is a total, so it is skipped.");
+  });
+
+  it("names the row and text of a period it cannot read", () => {
+    const r = read("Aug 2026\t1\nOkt 2o25\t2\nSep 2026\t3");
+    expect(r.values.map((v) => (v.problem ? pasteProblemText(v.problem) : v.period))).toEqual(["2026-08-01", "Row 2: “Okt 2o25” is not a period Ziffr can read.", "2026-09-01"]);
+  });
+
+  it("keeps rows of a Metric, a period and a value as such when one period cannot be read", () => {
+    const name = METRICS.find((m) => m.period === "month")!.name;
+    const r = read(`${name}\t2026-08\t10\n${name}\tsoon\t11\n${name}\t2026-09\t12\nSumme\t\t33`, CTX);
+    expect(r.layout).toBe("long");
+    expect(r.values.map((v) => v.problem?.reason ?? null)).toEqual([null, "not_a_period", null, "total"]);
+  });
+
+  it("takes a totals column and a totals row in wide layouts", () => {
+    const name = METRICS.find((m) => m.period === "month")!.name;
+    const across = read(`\tAug 2026\tSep 2026\tTotal\n${name}\t1\t2\t3`, CTX);
+    expect(across.values.map((v) => v.problem?.reason ?? null)).toEqual([null, null, "total"]);
+    const down = read(`Month\t${name}\nAug 2026\t1\nTotal 2026\t1`, CTX);
+    expect(down.values.map((v) => v.problem?.reason ?? null)).toEqual([null, "total"]);
+  });
+
+  it("names the first unreadable row when no layout fits", () => {
+    const r = readPaste("Aug 2026\t1\nsoon\t2\nlater\t3\nnever\t4", monthly);
+    expect(r.ok).toBe(false);
+    expect(pasteReadingText(r as Extract<typeof r, { ok: false }>)).toMatch(/^Row 2 \(“soon”\) could not be read\. /);
+  });
+
+  it.each(["Dez 24", "Dec 24", "dez. 24"])("reads %s as a month", (cell) => {
+    expect(read(`${cell}\t1`, { ...monthly, languages: ["en", "de"] }).values[0].period).toBe("2024-12-01");
+  });
+
+  it("reads Jan 25 and Okt 25 as months of a monthly Metric", () => {
+    expect(read("Jan 25\t1\nOkt 25\t2").values.map((v) => v.period)).toEqual(["2025-01-01", "2025-10-01"]);
+  });
+
+  it("never guesses whether Jan 25 is a day", () => {
+    for (const period of ["day", "week"] as const) {
+      const m = { ...METRICS[0], period };
+      const r = read("Jan 25\t1", { ...CTX, metrics: [m], metricId: m.id });
+      expect(pasteProblemText(r.values[0].problem!)).toBe("Row 1: “Jan 25” could be 25 January or January 2025. Write the full date, with its year.");
+    }
+  });
+});
+
+describe("a huge cell is not copied into every row's error", () => {
+  it("cuts the words of a problem", () => {
+    const said = pasteProblemText({ reason: "not_visible", text: "x".repeat(200_000) });
+    expect(said.length).toBeLessThan(200);
   });
 });

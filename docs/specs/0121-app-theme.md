@@ -32,9 +32,25 @@ An **App Look** is a set of Tailwind theme variables (`--color-*`, `--font-*`, `
 ## Where it lives and who sets it
 
 - **A Workspace's App Look**: extends what the Workspace brand reads today. Owners and Admins set it on the Themes screen under a heading "Ziffr's own screens" (words checked against the glossary). Everyone in the Workspace sees it.
-- **In a Pack or Starter Kit**: an optional field next to the Theme, validated by `@ziffr/pack` like the Theme (shape, size, allowed names). Importing it sets the Workspace's App Look; it is shown before it is applied and can be undone.
+- **In a Pack or Starter Kit**: a list of looks next to the Themes (format `ziffr.pack/6`), validated by `@ziffr/pack` for shape and size and by the core for names and contrast. Installing adds them to the saved looks and applies none; they are shown before installing, and uninstalling removes them except an applied or changed one.
 - **A person's Appearance stays theirs.** It still chooses light, dark or high contrast; the App Look supplies the colours of whichever is chosen.
 - A file form (`.css` with only an `@theme` block, or JSON) can be downloaded and uploaded, read back through the same validation.
+
+### Saved looks (decided with ticket #3704)
+
+A Workspace holding one App Look meant that loading another one replaced it. It now keeps a list.
+
+- At most 20 **saved looks** per Workspace, each with a name. **Load a look file** adds to the list and replaces nothing. A look can be applied, edited, renamed, downloaded and deleted.
+- One look is **applied**, or none (Ziffr's own). Loading or editing a look that is not applied changes nothing for anyone until **Apply**. Saving the applied one changes what people see.
+- Owners and Admins manage the list; Access Keys cannot.
+- The look a Workspace had becomes the first saved look and stays applied.
+- The applied look cannot be deleted: apply another or go back to Ziffr's first.
+- On the User tab each person chooses, per Workspace, the applied look, Ziffr's or any saved look. A choice whose look is deleted falls back to the applied one.
+- Every look is validated on write and on read.
+- A Workspace Export carries the saved looks and which one is applied (format version 7); people's choices stay behind.
+- A Starter Kit that carries several looks adds them to this list and applies none (ticket #3230).
+
+The screens read a copy of the applied look kept on the Workspace, so no page needs a further query.
 
 ## Safe by construction
 
@@ -45,7 +61,7 @@ Only validated variables reach the browser, as inline custom properties on the b
 1. Glossary: **App Look** (new term; "Theme" keeps meaning content), and a sentence on Workspace brand folding into it. Core: the allowed-variable list, validation, contrast checks, dark values; `frameBrandOf` generalised. DB test and unit tests. (Careful work: validation of outside input. Sonnet, then a security review.)
 2. Replace the 21 fixed hex colours with variables, and the side bar's fixed "Ziffr" subtitle with the Workspace's own words. (Mechanical: suited to Haiku, one pass, then typecheck and lint.)
 3. The settings screen with a live preview, reset to Ziffr's look, and the download/upload.
-4. The Pack/Starter Kit field and its import step.
+4. The Pack/Starter Kit list of looks: install, update, uninstall and export (done, ticket #3230).
 
 Slice 2 is the Haiku job: a list of known files and known replacements. Slices 1, 3 and 4 touch validation or what people can see and change, so they go to Sonnet with a security review of slice 1 and 4.
 

@@ -290,3 +290,18 @@ describe.skipIf(!minio)("against a real MinIO", () => {
     }
   }, 120_000);
 });
+
+describe.skipIf(!hasOpenssl)("a Workspace that holds what goes out", () => {
+  it("pushes no run to storage, and does not push it later", async () => {
+    const { w, a, id } = await setup();
+    await setExportDestination(a, id, destination());
+    await must(db().from("workspaces").update({ hold_sending: true }).eq("id", w.id).select("id"));
+    await runScheduledExportNow(a, id);
+    await runDueExports();
+    storage.seen.splice(0);
+    await pushExportRuns(later(60_000));
+    expect(storage.seen).toEqual([]);
+    const run = (await must(db().from("export_runs").select("push_state").eq("export_id", id).single()))!;
+    expect(run.push_state).toBe("cancelled");
+  });
+});

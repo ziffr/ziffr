@@ -75,9 +75,10 @@ export async function readPack(text: string) {
 /** Installs an uploaded Pack file after its warnings were confirmed; returns the install's id. */
 export async function installPack(text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }) {
   return attempt(async () => {
-    const id = await installPackFile(await currentActor(), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true });
+    let looksLeftOut: { name: string; reason: string }[] = [];
+    const id = await installPackFile(await currentActor(), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
-    return id;
+    return { id, looksLeftOut };
   });
 }
 
@@ -161,9 +162,10 @@ export async function readFromMarketplace(packId: string, version: string) {
 /** Installs a Pack from the Marketplace, its signature checked. */
 export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean }) {
   return attempt(async () => {
-    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true });
+    let looksLeftOut: { name: string; reason: string }[] = [];
+    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
-    return id;
+    return { id, looksLeftOut };
   });
 }
 
@@ -189,9 +191,10 @@ export async function readIncludedPackFile(packId: string) {
 /** Installs one of Ziffr's own Packs, named by its id, by a person's click. */
 export async function installIncludedPackFile(packId: string, confirmed: { assistantTexts: boolean }) {
   return attempt(async () => {
-    const id = await installIncludedPack(await currentActor(), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true });
+    let looksLeftOut: { name: string; reason: string }[] = [];
+    const id = await installIncludedPack(await currentActor(), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
-    return id;
+    return { id, looksLeftOut };
   });
 }
 

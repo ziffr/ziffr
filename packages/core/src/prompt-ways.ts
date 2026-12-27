@@ -16,6 +16,7 @@ import { isPracticeWorkspace } from "./practice";
 import { combinedAsItStands, combinedListing, withCombinedLink } from "./internal/combined-delivery";
 import { enterAllButton } from "./slack-buttons";
 import { replaceTeamsCard, type SentTeamsCard } from "./teams-replace";
+import { sendingHeldBack } from "./user-block";
 
 /** What a reply on this Delivery may answer: the Source it was offered on, or `web_form` when only a form link answers.
  * Deliveries made before several ways existed hold none and answer where their Prompt does. */
@@ -62,6 +63,8 @@ async function markCombined(ws: string, deliveryId: number, tell: (answeredOn: (
     if (!now) return;
     if (now.allAnswered) await db().from("deliveries").update({ status: "answered" }).eq("id", d.id).eq("workspace_id", ws).eq("status", "sent");
     if (d.mail_state !== "sent" || !tell(now.answeredOn, CONNECTORS[d.connector as keyof typeof CONNECTORS].sourceId)) return;
+    // An edit is a message too: none to a person who is held back.
+    if (await sendingHeldBack(ws, d.recipient_id as string)) return;
     // An edited chat message keeps a way to its form. The earlier code is not kept, so it gets a further one with the same end.
     const linked = () => withCombinedLink(now.text, { id: d.id as number, workspace_id: ws, sent_at: d.sent_at as string | null }, String(process.env.ZIFFR_SITE_URL ?? ""));
     // **Enter all** stays while a figure is still open.
@@ -105,12 +108,12 @@ export async function closeOpenPrompts(ws: string, metricId: number, personId: s
  * second: never dropped without a word (returned to append to what the sender is told, empty when nothing is to add). A
  * value typed on the form link names no Prompt and answers the Submitter's open ones for that Metric and period, and so
  * does one sent without being asked (`captured`, spec 0077), by whichever way: only the sender's own are closed. */
-export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; captured?: boolean; period: string; said: string }): Promise<string> {
+export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; captured?: boolean; period: string; said: string; second: string }): Promise<string> {
   let note = "";
   if (i.prompt) {
     if (!(await closePrompt(i.ws, i.prompt.id, i.source, i.said))) {
       const where = i.prompt.answered_source && i.prompt.answered_source in SOURCE_LABEL ? ` on ${SOURCE_LABEL[i.prompt.answered_source as SourceId]}` : "";
-      note = ` The request was already answered${where}; the Metric’s rule decided what this value did.`;
+      note = ` This request was already answered${where}: ${i.second}`;
     }
   } else if (i.senderId && (i.source === "web_form" || i.captured)) await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
   // A number is in, from anyone (a Feed's included): nobody is asked for it any more, so every Prompt still open for this Metric
@@ -119,11 +122,13 @@ export async function settlePrompts(i: { ws: string; prompt: { id: number; answe
   return note;
 }
 
-type SentDelivery = { connector: string; slack_channel: string | null; slack_ts: string | null; telegram_chat_id: number | string | null; telegram_message_id: number | string | null };
+type SentDelivery = { connector: string; recipient_id: string; slack_channel: string | null; slack_ts: string | null; telegram_chat_id: number | string | null; telegram_message_id: number | string | null };
 
 /** Edits the message of one sent Delivery to `text`, on its own chat. An edit that fails changes nothing: the old message stays. */
 async function editSentMessage(ws: string, d: SentDelivery, text: string): Promise<void> {
   try {
+    // An edit is a message too: none to a person who is held back.
+    if (await sendingHeldBack(ws, d.recipient_id)) return;
     if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
     else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
     else if (d.connector === "teams") await replaceTeamsCard(ws, d as unknown as SentTeamsCard, text);

@@ -8,7 +8,8 @@
 import type { Actor } from "./actor";
 import { askAvailableFor, askWithOwnKey, type AskOwnKeyResult, type AskSource } from "./ask-ziffr-hook";
 import type { CaptureChat, CaptureReply } from "./capture-chat";
-import { CHAT_QUESTION_CHARS, cannotAnswerHere, languageOf } from "./chat-router";
+import { CHAT_QUESTION_CHARS, languageOf } from "./chat-router";
+import { cannotAnswerFor } from "./chat-say-for";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { markChatProposalNotShown } from "./chat-proposals";
@@ -76,7 +77,7 @@ async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: st
     if (result === "slow") return askSlow(language);
     // A prepared Chat Proposal is shown by the chat app's own function (with its Yes and No); nothing else is sent for it.
     if (result.kind === "proposal") {
-      if (!proposal) return cannotAnswerHere(language);
+      if (!proposal) return cannotAnswerFor(actor, chat, question, language);
       // Asked again BEFORE showing: the person may have been blocked while the model worked. A proposal that is not shown ends as "not shown", so its reservation is given back.
       if ((await sendingHeldBack(actor.workspaceId, actor.personId)) !== null) {
         await markChatProposalNotShown(actor, result.proposalId).catch(() => false);
@@ -86,7 +87,7 @@ async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: st
       return null;
     }
     // Only the "could not check" line is no answer: the fixed words say what does work (never a cause is stated).
-    return result.kind === "answered" && !isOnlyUnchecked(result.text) ? result.text : cannotAnswerHere(language);
+    return result.kind === "answered" && !isOnlyUnchecked(result.text) ? result.text : cannotAnswerFor(actor, chat, question, language);
   } catch {
     // Nothing of the error is kept: it could repeat a key's start or a request id.
     return askSlow(language);

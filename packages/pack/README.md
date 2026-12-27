@@ -30,8 +30,28 @@ saas.pack.json:64: contents.dashboards[0].template.slots[1].suggests names “cu
 - A Starter Kit may say whom it is for in `audience` (industries, segments, Business Functions, employee bands, revenue bands, countries, each from a fixed list that `@ziffr/pack` exports: `INDUSTRIES`, `SEGMENTS`, `BUSINESS_FUNCTIONS`, `EMPLOYEE_BANDS`, `REVENUE_BANDS`, `COUNTRIES`). Unknown keys, repeats, empty parts and an audience without a `ziffr` minimum are refused, and a problem names the part.
 - A Starter Kit in the format `ziffr.pack/2` may name **Positions** and **Repeats** (who does what when it is set up), add a Repeat up in a **Total**, credit other Starter Kits in `basedOn`, say where each number **comes from** (`comesFrom`; `packOverview`, `comesFromGroups` and `includedAndNeeded` work out what a page shows) and carry a **Starter Kit Guide**: plain headings, paragraphs and lists with bold words, which `guideRuns` splits for drawing. `/1` files are read as ever, and a `/2` Workflow Template belongs in a `/2` or `/3` Starter Kit.
 - A Starter Kit in the format `ziffr.pack/3` holds everything `/2` holds and may declare what its set-up shows and asks: `setUp` (the words of its preview), a `question` for each Position and Repeat, a `hint` for a Position, and `ask` on a Metric Catalog entry, a number written as that Metric's target. Short plain text only, held to the limits in `PACK_SET_UP_LIMITS`; see [What the set-up asks](../../docs/guides/packs.md#what-the-set-up-asks-ziffrpack3). An older `@ziffr/pack` refuses a `/3` file, saying which formats it reads.
+- A Starter Kit in the format `ziffr.pack/7` holds everything `/6` holds, a Total may list the entries it adds up (`total.parts`), and the kit may bring `hierarchies` (names and settings only). It states a `ziffr` minimum of `>=0.52`.
+- A Starter Kit in the format `ziffr.pack/8` may also name a price and trial (`price`, `price_description`, `trial_days`), list `partner_links`, and hold several `workspaces` with the `offers` between them. It states a `ziffr` minimum of `>=0.53`. Ziffr checks such a file but does not install one with several Workspaces yet.
 - A Starter Kit in the format `ziffr.pack/4` holds everything `/3` holds and may list single widgets in `contents.widgets`, each a Widget Template (`ziffr.widget-template/1`: Slots, words and one widget with its size). It states a `ziffr` minimum of 0.22 or later; see [Widgets](../../docs/guides/packs.md#widgets-ziffrpack4). An older `@ziffr/pack` refuses a `/4` file, saying which formats it reads.
 - Texts that read like instructions to an AI assistant are listed, without failing the check: Ziffr shows them to whoever installs the Starter Kit.
+
+## Check a Kit Folder
+
+A Starter Kit is a folder: `pack.json`, and beside it, if wanted, `demo.json`, `guide.md`, `README.md` and `flows/*.json` (n8n workflows). `check-kit` runs the Starter Kit's checks, holds `demo.json` to its schema, and refuses in every file secrets, real email addresses, phone numbers, bank accounts, IP and street addresses and web addresses; in flows also credentials, pinned data and remembered state. What it takes and refuses: [Starter Kits](../../docs/guides/packs.md#kit-folders).
+
+```sh skip="needs a copy of Ziffr's code and a kit folder of your own"
+node packages/pack/dist/cli.js check-kit kits/agency-kpis --ziffr 0.52.0
+```
+
+It ends with 1 when something is refused, so a repository's check can run it. A program calls `checkKit` with each file's path and text, or `readKitFolder` from `@ziffr/pack/kit-folder` first; `checkDemoFile` and `DEMO_FILE_SCHEMA` are exported too.
+
+## Install a kit's flows
+
+```bash
+ZIFFR_URL=… ZIFFR_KIT_KEY=… N8N_URL=… N8N_API_KEY=… node packages/pack/dist/cli.js install-flows kits/agency-kpis
+```
+
+Puts the flows that were accepted in Ziffr into your n8n, switched off. A flow somebody changed or switched on is skipped and named. [How it works](../../docs/guides/packs.md#flows).
 
 ## Check a Marketplace's answers
 
@@ -46,7 +66,9 @@ const res = checkPack(text);
 if (!res.ok) for (const p of res.problems) console.log(p.line, p.path, p.message);
 ```
 
-Each format has its own check and JSON Schema as well: `checkMetricFile`, `checkDashboardTemplateFile`, `checkWidgetTemplateFile`, `checkDeckTemplateFile`, `checkWorkflowTemplateFile`, `checkThemeFile`, `checkViewDesign`, `checkAnalysisRecipe`, and `PACK_SCHEMA`, `PACK_2_SCHEMA`, `PACK_3_SCHEMA`, `PACK_4_SCHEMA`, `PACK_5_SCHEMA`, `WIDGET_TEMPLATE_SCHEMA`, `METRIC_FILE_SCHEMA` and the others.
+Each format has its own check and JSON Schema as well: `checkMetricFile`, `checkDashboardTemplateFile`, `checkWidgetTemplateFile`, `checkDeckTemplateFile`, `checkWorkflowTemplateFile`, `checkThemeFile`, `checkViewDesign`, `checkAnalysisRecipe`, and `PACK_SCHEMA`, `PACK_2_SCHEMA`, `PACK_3_SCHEMA`, `PACK_4_SCHEMA`, `PACK_5_SCHEMA`, `PACK_6_SCHEMA`, `PACK_7_SCHEMA`, `PACK_8_SCHEMA`, `WIDGET_TEMPLATE_SCHEMA`, `METRIC_FILE_SCHEMA` and the others.
+
+`parseSetupFile` from `@ziffr/pack/setup-file` (with `SETUP_SCHEMA`) reads a Set-up File, `ziffr.setup/1`: a whole Workspace set-up in one file, of which a Starter Kit is one part.
 
 `checkDeckDescription` (with `DECK_DESCRIPTION_SCHEMA`) checks a deck description, `ziffr.deck/1`: what a deck that Ziffr makes stores of itself. It takes a value already read from JSON, not a file's text, and answers with a copy of it; use that copy.
 

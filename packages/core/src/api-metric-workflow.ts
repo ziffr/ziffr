@@ -7,7 +7,7 @@
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
-import { periodStart, shiftPeriod } from "./periods";
+import { periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { WorkflowRefused } from "./workflows";
 import { dueDate, workingPeriod } from "./workflow-rules";
@@ -43,9 +43,9 @@ const hasPeopleStep = (c: WorkflowConfig) => (c?.steps ?? []).some((s) => s.type
 async function ownWorkflow(creator: Actor, ref: WorkflowRef): Promise<{ id: number; name: string; config: WorkflowConfig }> {
   const rows = (await db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", creator.workspaceId).eq("owner_id", creator.personId)).data ?? [];
   const mine = await openWorkflowRows(creator.workspaceId, rows);
-  const found = typeof ref === "number"
-    ? mine.filter((w) => w.id === ref)
-    : mine.filter((w) => String(w.name).trim().toLowerCase() === String(ref).trim().toLowerCase());
+  const named = typeof ref === "string" ? mine.filter((w) => String(w.name).trim().toLowerCase() === ref.trim().toLowerCase()) : [];
+  // A name first, then the id: assistants send ids as text too (ticket #3637).
+  const found = named.length ? named : mine.filter((w) => String(w.id) === String(ref).trim());
   if (found.length > 1) throw new WorkflowChoiceRefused(`You own more than one Workflow called "${String(ref)}"; name it by its id (list_workflows).`);
   if (!found.length) throw new WorkflowChoiceRefused("You own no such Workflow. Name one of yours by its id or exact name (list_workflows), or null for none.");
   const w = found[0];
@@ -62,15 +62,16 @@ async function mayChoosePeople(actor: Actor | KeyActor): Promise<boolean> {
 
 /** Checks everything about giving the Metric this Workflow (or none) before anything is written; a refusal changes
  * nothing. Returns the Workflow's id (null for none) and the one the Metric has now, which the write insists on. */
-export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Actor, metric: Pick<Metric, "id" | "owner_id" | "formula">, ref: WorkflowRef | null): Promise<{ id: number | null; from: number | null }> {
+export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Actor, metric: Pick<Metric, "id" | "owner_id" | "formula">, ref: WorkflowRef | null, opts: { noPeopleSteps?: boolean } = {}): Promise<{ id: number | null; from: number | null }> {
   assertScope(actor, "metrics:edit");
   if (metric.formula) throw new WorkflowChoiceRefused("A Derived Metric is computed; it has no Workflow.");
   if (metric.owner_id !== creator.personId) throw new Forbidden("Only the Metric's owner sets its Workflow.");
-  const people = await mayChoosePeople(actor);
+  // A yes in chat (spec 0138) never starts or ends Approvals or telling: the list there cannot show what that does.
+  const people = !opts.noPeopleSteps && (await mayChoosePeople(actor));
   let target: number | null = null;
   if (ref !== null) {
     const w = await ownWorkflow(creator, ref);
-    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused("This key cannot put a Metric into a Workflow that has an Approve or Tell step: that decides who sees its values. Do it in Ziffr.");
+    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its new Workflow has an Approve or Tell step, which decides who sees its values. Do it in Ziffr." : "This key cannot put a Metric into a Workflow that has an Approve or Tell step: that decides who sees its values. Do it in Ziffr.");
     target = w.id;
   }
   // Leaving such a Workflow (for none or another) would drop its Approvals, so it is the same decision.
@@ -78,17 +79,38 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   const current = (row?.workflow_id as number | null | undefined) ?? null;
   if (current !== null && current !== target && !people) {
     const w = await openWorkflowRow(creator.workspaceId, (await db().from("workflows").select("id, config").eq("id", current).eq("workspace_id", creator.workspaceId).maybeSingle()).data);
-    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused("This key cannot take a Metric out of a Workflow that has an Approve or Tell step: that would drop its Approvals. Do it in Ziffr.");
+    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its Workflow has an Approve or Tell step, so leaving it would drop its Approvals. Do it in Ziffr." : "This key cannot take a Metric out of a Workflow that has an Approve or Tell step: that would drop its Approvals. Do it in Ziffr.");
   }
   return { id: target, from: current };
 }
 
+/** The first period, from the last one that ended, whose Due Date is today or later and that a Schedule would list
+ * (schedule.ts): no value is in, and it ended on or after the day the Metric and the actor's own Token existed, or
+ * somebody was asked for it. An earlier one Ziffr may never ask for, so it is never called due. Reads periods only. */
+async function nextDue(ws: string, personId: string, metric: Pick<Metric, "id" | "period">, cfg: WorkflowConfig, clock: { today: string; timeZone: string; made: string; yearStart: YearStart }): Promise<ApiNextDue | null> {
+  const { today, timeZone, made, yearStart } = clock;
+  const [{ data: tokens }, { data: prompts }] = await Promise.all([
+    db().from("tokens").select("created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("submitter_id", personId).is("stands_in_for", null),
+    db().from("prompts").select("period_start").eq("workspace_id", ws).eq("metric_id", metric.id).is("answered_at", null).order("period_start", { ascending: false }).limit(500),
+  ]);
+  const since = [made, tokens?.[0]?.created_at as string | undefined].flatMap((at) => (at ? [localTime(new Date(at), timeZone).day] : [])).sort().at(-1)!;
+  const asked = new Set((prompts ?? []).map((p) => String(p.period_start)));
+  let start = workingPeriod(today, metric.period, yearStart);
+  // Far enough for the longest Due Date (30 working days) of a daily Metric.
+  for (let i = 0; i < 60; i++, start = periodStart(shiftPeriod(start, metric.period, 1), metric.period, yearStart)) {
+    const date = dueDate(start, metric.period, cfg);
+    if (date < today || (periodEnd(start, metric.period) < since && !asked.has(start))) continue;
+    const { data: values } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", start).limit(1);
+    if (!values?.length) return { date, period: start };
+  }
+  return null;
+}
+
 /** A Metric's Workflow and its next Due Date for the Metric page's answer to a program: both null without a Workflow,
- * for a Derived or an Archived Metric (nothing is asked for). The next Due Date is the one of the period a Workflow
- * asks for now (the last one that ended) while that is today or later, else the one of the period after. */
+ * for a Derived or an Archived Metric (nothing is asked for). The next Due Date is nextDue's. */
 export async function workflowFacts(actor: Actor | KeyActor, metric: Pick<Metric, "id" | "period" | "formula" | "archived_at">, now = new Date()): Promise<{ workflow: ApiMetricWorkflow | null; next_due: ApiNextDue | null; next_asked: ApiNextAsked | null }> {
   const ws = actor.workspaceId;
-  const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", ws).single();
+  const { data: row } = await db().from("metrics").select("workflow_id, created_at").eq("id", metric.id).eq("workspace_id", ws).single();
   const id = (row?.workflow_id as number | null) ?? null;
   if (id === null) return { workflow: null, next_due: null, next_asked: null };
   const w = await openWorkflowRow(ws, (await db().from("workflows").select("id, name, owner_id, config").eq("id", id).eq("workspace_id", ws).maybeSingle()).data);
@@ -104,11 +126,6 @@ export async function workflowFacts(actor: Actor | KeyActor, metric: Pick<Metric
   const asking: AskingSchedule = cfg.asking ?? { hour: null, days: { kind: "every_day" } };
   const askDay = nextAskingRun(asking, runHour, local);
   const next_asked = askDay ? { day: askDay, hour: askingHour(asking, runHour), time_zone: timeZone } : null;
-  let period = workingPeriod(today, metric.period, yearStart);
-  let date = dueDate(period, metric.period, cfg);
-  if (date < today) {
-    period = periodStart(shiftPeriod(period, metric.period, 1), metric.period, yearStart);
-    date = dueDate(period, metric.period, cfg);
-  }
-  return { workflow, next_due: { date, period }, next_asked };
+  const next_due = await nextDue(ws, actor.personId, metric, cfg, { today, timeZone, made: String(row!.created_at), yearStart });
+  return { workflow, next_due, next_asked };
 }

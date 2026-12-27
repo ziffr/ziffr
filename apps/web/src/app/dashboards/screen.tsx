@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
-import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users } from "lucide-react";
+import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users, Rocket } from "lucide-react";
 import { NewDashboardDialog } from "@/components/new-dashboard-dialog";
 import { useDeleteDashboard } from "@/components/delete-dashboard-dialog";
 import { SaveDashboardTemplateDialog } from "@/components/save-dashboard-template-dialog";
@@ -21,6 +21,10 @@ import { OpenLarge } from "@/components/open-large";
 import { LargerScreenNote } from "@/components/larger-screen-note";
 import { widgetMetrics } from "@/views/widget-body";
 import { largeHref } from "@/lib/open-large";
+import { isSection, sectionLine } from "@ziffr/core/section-rules";
+import { SectionBar } from "@/components/section-bar";
+import { SectionMenu } from "@/components/section-menu";
+import { useSectionGrid } from "@/lib/use-section-grid";
 import { SeriesProvider, useCanvasSeries } from "@/canvas/series-store";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { saveDashboardText, saveLayout, type DropSource } from "@/app/canvas-actions";
@@ -47,6 +51,7 @@ import { usePin } from "@/components/pinned-dashboards";
 import { useDemoPrefs } from "@/components/demo-visit-prefs";
 import { setHome } from "@/app/home-actions";
 import { MakeDeckDialog } from "@/components/make-deck-dialog";
+import { PrintDashboard, PrintFront } from "@/components/print-sheet";
 import { DashboardReader } from "@/components/dashboard-reader";
 import { FrontPageReading } from "@/components/front-page";
 import type { FrontPage } from "@ziffr/core/front-page";
@@ -97,8 +102,12 @@ type Props = {
   frontOffered?: boolean;
   /** Whether the desktop-only message of Edit mode offers "Send me the link" (not in the demo or to a Guest). */
   sendLink?: boolean;
+  /** Where Promote leads, for an Owner with another Workspace to promote to. */
+  promote?: string | null;
   /** The current dashboard's Snapshots the viewer may open (spec 0013). */
   snapshots?: SnapshotSummary[];
+  /** The Workspace's name, for the heading of the printed page. */
+  workspace?: string;
   /** The way to record a value, for the Metrics on this dashboard that have none yet and that the viewer submits. */
   offers?: Record<number, RecordingOffer>;
   /** The Metrics among the empty ones that wait for the first value from a Pack's Feed. */
@@ -151,6 +160,10 @@ function RoleLine({ role, owner }: { role: DashboardAccess["role"]; owner?: stri
 
 /** Grid and Read, with the Front page where it is offered, are the first entries of the More menu, each a switch that shows
  * which view is on (spec 0080). */
+/** "Promote…" for an Owner with another Workspace to promote to (spec 0136). */
+function promoteEntries(href: string | null | undefined, go: (href: string) => void): MenuEntry[] {
+  return href ? [{ label: "Promote…", icon: <Rocket aria-hidden />, onSelect: () => go(href) }] : [];
+}
 /** The ⋯ menu's "Make a deck…" for whoever may create (the same rule as before); on a phone the sheet has the button below instead. */
 function makeDeckEntries(canCreate: boolean, open: () => void): MenuEntry[] {
   return canCreate ? [{ label: "Make a deck…", icon: <Presentation aria-hidden />, notInSheet: true, onSelect: open }] : [];
@@ -188,7 +201,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, offers = NO_OFFERS, waiting, start: startChoices = null, example = null }: Props) {
+function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, promote, offers = NO_OFFERS, waiting, start: startChoices = null, example = null, workspace }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -204,14 +217,15 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   // The Read view and the Front page only read; changes are made in the grid.
   const onlyReads = reading || !!front;
   const mayChange = editable && !onlyReads;
-  const slotFill = useSlotFill(data, current);
-  // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
-  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidgetAsking(id, s, at), "Widget added", { position: "bottom-left" }) });
-  // Beside the Add widget panel widgets can be moved too, to make room for the new one.
-  const changing = mayChange && (editing || add.beside);
-  const toLayout = (ws: Widget[]): Layout => ws.map((w) => ({ i: String(w.id), x: w.x, y: w.y, w: w.w, h: w.h, minW: 2, minH: 3 }));
+  const toLayout = (ws: Widget[]): Layout => ws.map((w) => ({ i: String(w.id), x: w.x, y: w.y, w: w.w, h: w.h, ...(isSection(w) ? { minW: 12, minH: 1, maxH: 1, isResizable: false } : { minW: 2, minH: 3 }) }));
   const [layout, setLayout] = useState<Layout>(toLayout(widgets));
   useEffect(() => setLayout(toLayout(widgets)), [widgets]);
+  const sections = useSectionGrid(widgets, layout);
+  const slotFill = useSlotFill(data, current);
+  // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
+  const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidgetAsking(id, s, at && sections.trueAt(at)), "Widget added", { position: "bottom-left" }) });
+  // Beside the Add widget panel widgets can be moved too, to make room for the new one.
+  const changing = mayChange && (editing || add.beside);
   const targets = dashboards.filter((d) => d.role !== "viewer");
   // Under 40rem the grid becomes one column in reading order, full width, not draggable. Beside the Add widget panel a
   // narrow one keeps its columns and is drawn smaller.
@@ -220,11 +234,13 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   // A note is as high as its words need there, with room to write where it can be written; every other widget keeps its own.
   const rowsOf = (it: Layout[number]) => {
     const w = widgets.find((x) => String(x.id) === it.i);
+    // A Section's line stands under its heading there, on a row of its own.
+    if (w && isSection(w)) return sectionLine(w, sections.standing, data).length ? 2 : 1;
     if (w?.template !== "note") return Math.max(it.h, 5, (w && PHONE_MIN_ROWS[w.template]) || 0);
     const text = noteTextOf(w.settings);
     return noteRows(w.title, text, changing || (mayChange && !text));
   };
-  const stacked: Layout = [...layout]
+  const stacked: Layout = [...sections.drawn]
     .sort((a, b) => a.y - b.y || a.x - b.x)
     .reduce<{ items: Layout; y: number }>((acc, it) => {
       const h = rowsOf(it);
@@ -236,11 +252,12 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
 
   const persist = (l: Layout) => {
     const items = l.filter((it) => it.i !== "__dropping-elem__").map(({ i, x, y, w, h }) => ({ i, x, y, w, h }));
-    setLayout(items);
+    // The limits stay on: a grid drawn afresh from bare places would give a Section a resize handle over its menu.
+    setLayout((was) => items.map((it) => ({ ...was.find((w) => w.i === it.i), ...it })));
     if (current && changing) act(() => saveLayout(current.id, items));
   };
   const grid = scaledGrid(scale, add.carrying === "card", () => sizeOf(getDrag(), saved, data.templates));
-  const addCard = mayChange && widgets.length < FEW_WIDGETS ? { layout: narrow ? stacked : layout, oneColumn: narrow, first: widgets.length === 0, hidden: add.carrying !== null, onOpen: add.openAdd } : null;
+  const addCard = mayChange && widgets.length < FEW_WIDGETS ? { layout: narrow ? stacked : sections.drawn, oneColumn: narrow, first: widgets.length === 0, hidden: add.carrying !== null, onOpen: add.openAdd } : null;
 
   const viewEntries = current ? viewEntriesOf(current.id, { onlyReads, reading, front: !!front, frontOffered }, (href) => router.push(href)) : [];
   const snapshotEntry = useSnapshotEntry({ dashboardId: current?.id ?? 0, yearStart: data.yearStart, today, snapshots, canTake: editable && canCreate, auto: current?.role === "owner" ? { every: current.snapshot_every ?? null, waitDays: current.snapshot_wait_days ?? 5 } : null });
@@ -274,6 +291,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       {del.dialog}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}
       <div className="min-w-0">
+        <PrintDashboard current={current} front={front} workspace={workspace} date={today} widgets={widgets} data={data} theme={drawn} />
 
         {closed ? (
           <Card className="mx-auto max-w-md items-center px-(--card-spacing) py-8 text-center">
@@ -288,7 +306,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
           <>
             {/* Only while editing: looking at a dashboard is what a phone is good for. "Look at it" leaves Edit mode. */}
             {editing && mayChange && <LargerScreenNote key={current.id} path={`/dashboards/${current.id}`} send={sendLink} look={{ onLook: () => setEditing(false) }} />}
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div data-no-print className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                   <DashboardSwitcher current={current} dashboards={dashboards} homeId={homeShown} ownerName={(id) => people[id]?.name ?? ""} onNew={canCreate ? newDashboard : undefined} />
@@ -310,6 +328,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 fonts={editable ? { value: current.font_set ?? null, tokens: themeFor(data.themes, current.theme_id)?.tokens, teamDefault: data.teamFontSet, onChange: (key) => setDashboardFontSet(current.id, key) } : null}
                 menu={[
                   ...viewEntries,
+                  ...promoteEntries(promote, router.push),
                   ...(snapshotEntry.entry ? [snapshotEntry.entry] : []),
                   // Make a deck sits with the other entries that make something. On a phone the sheet shows it as a button under Present and Edit instead (notInSheet).
                   ...makeDeckEntries(canCreate, () => setTimeout(() => setMakingDeck(true), 0)),
@@ -342,7 +361,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
             {/* Without a Theme the widgets lie on the page itself: the grid's own padding is taken back, so their edges line up
                 with the header and nothing frames them. A Theme brings its ground, drawn as a canvas with an edge. */}
             <div ref={containerRef} className={cn(!onlyReads && !drawn && "-mx-4 -mt-4")}>
-            {front ? <FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} page={front} /> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} widgets={widgets} data={data} header={false} /> : (
+            {front ? <PrintFront workspace={workspace} date={today}><FrontPageReading dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} page={front} /></PrintFront> : reading ? <DashboardReader dashboard={{ id: current.id, name: current.name, intro: current.intro ?? "", theme_id: current.theme_id, font_set: current.font_set }} widgets={widgets} data={data} header={false} /> : (
             <ThemeScope theme={drawn} className={cn("relative min-h-[60vh] rounded-[var(--radius-card)]", drawn ? "desk" : changing && "outline-1 -outline-offset-8 outline-border outline-dashed")}>
               {widgets.length === 0 && !mayChange && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">This dashboard is empty.</div>
@@ -353,8 +372,8 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 <RecordActions offers={offers}>
                 <GridStage width={gridWidth} scale={scale} card={addCard}>
                 <ReactGridLayout
-                  key={add.gridKey}
-                  layout={narrow ? stacked : layout}
+                  key={`${add.gridKey}-${sections.redraw}`}
+                  layout={narrow ? stacked : sections.drawn}
                   width={gridWidth}
                   // While it can be changed the grid fills the desk, so a card can be dropped below the last widget.
                   className={changing ? "grid-changing min-h-[60vh]" : undefined}
@@ -364,19 +383,22 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                   resizeConfig={{ enabled: changing && !narrow }}
                   dropConfig={{ enabled: changing && !narrow, defaultItem: TEMPLATES[DEFAULT_TEMPLATE].size, onDragOver: grid.onDragOver }}
                   onDragStart={add.moveStart}
-                  onDragStop={(l) => { add.moveEnd(); persist(l); }}
+                  onDragStop={(l, _was, item) => { add.moveEnd(); persist(sections.settle(l, item?.i)); }}
                   onResizeStart={add.moveStart}
-                  onResizeStop={(l) => { add.moveEnd(); persist(l); }}
+                  onResizeStop={(l) => { add.moveEnd(); persist(sections.settle(l)); }}
                   onDrop={(_l, item, e) => { if (item) add.drop(e, { x: item.x, y: item.y }); }}
                 >
-                  {widgets.map((w) => (
+                  {widgets.filter((w) => !sections.away.has(String(w.id))).map((w) => (
                     <div key={String(w.id)} data-widget={w.id}>
-                      {changing || !w.id ? (
-                        <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} />
+                      {isSection(w) ? (
+                        <SectionBar section={w} widgets={sections.standing} data={data} folded={sections.folded.has(String(w.id))} onFold={() => sections.toggle(w.id)} drag={changing && !narrow}
+                          action={changing && <SectionMenu section={w} widgets={sections.standing} data={data} canUp={sections.canMove(w.id, -1)} canDown={sections.canMove(w.id, 1)} onMove={(by) => persist(sections.move(w.id, by))} />} />
+                      ) : changing || !w.id ? (
+                        <WidgetFrame lazy={!sections.printing} widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} />
                       ) : (
                         // Outside Edit mode a tap on the card opens it large, as Present does one at a time (#826).
                         <OpenLarge className="h-full" title={frameTitle(w, widgetMetrics(w, data), data)} onOpen={() => router.push(largeHref(current.id, w.id!))}>
-                          <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} mayWrite={mayChange} mayCompare={mayCompare} />
+                          <WidgetFrame lazy={!sections.printing} widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} mayWrite={mayChange} mayCompare={mayCompare} />
                         </OpenLarge>
                       )}
                     </div>

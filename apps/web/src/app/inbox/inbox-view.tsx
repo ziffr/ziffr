@@ -53,7 +53,7 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
           </ul>
           {current && (
             <article className="space-y-3 rounded-md border p-4">
-              <p className={NOTE}>Practice: this message stays inside Ziffr. Nothing was sent to a real address.</p>
+              <p className={NOTE}>Nordwind Workspace: this message stays inside Ziffr. Nothing was sent to a real address.</p>
               <p className="text-xs text-muted-foreground">From: Ziffr · To: you · {when(current.at)}</p>
               <h2 className="text-base font-semibold">{current.subject}</h2>
               <p className="whitespace-pre-wrap break-words text-sm">{noPlaceholder(current.body)}</p>
@@ -69,7 +69,7 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
         </div>
       ) : (
         <div className="space-y-3 rounded-md border p-4">
-          <p className={NOTE}>Practice: this chat stays inside Ziffr.</p>
+          <p className={NOTE}>Nordwind Workspace: this chat stays inside Ziffr.</p>
           <ul className="space-y-2">
             {view.items.map((i) => <li key={i.id} className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${i.direction === "out" ? "ml-auto bg-foreground text-background" : "bg-muted"}`}>{i.body}</li>)}
           </ul>

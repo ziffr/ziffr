@@ -43,17 +43,24 @@ export type NoteEntry = {
 const COLUMNS = "id, metric_id, period_start, note_id, kind, observation_id, words, said_of, said_of_sealed, author_id, source, added_later, replaced_at, erased_at, created_at";
 const UNREAD = "The notes could not be read.";
 
-/** The entries of one Metric or of several, of one period or of all, oldest first. A note still travelling with a proposed
+/** The entries of one Metric or of several, of one period or of all, oldest first; `period` names one period or a few. A note still travelling with a proposed
  * Correction is not a Value Note and is never among them. A read that fails throws: notes are never silently missing. */
-export async function noteEntries(ws: string, metricId: number | readonly number[], period?: string): Promise<NoteEntry[]> {
+export async function noteEntries(ws: string, metricId: number | readonly number[], period?: string | readonly string[]): Promise<NoteEntry[]> {
   const rows = await allRows<Record<string, unknown>>((from, to) => {
     const all = db().from("value_notes").select(COLUMNS).eq("workspace_id", ws);
     let query = (typeof metricId === "number" ? all.eq("metric_id", metricId) : all.in("metric_id", [...metricId])).is("proposal", null);
-    if (period) query = query.eq("period_start", period);
+    if (period) query = typeof period === "string" ? query.eq("period_start", period) : query.in("period_start", [...period]);
     return mustRead<Record<string, unknown>>(query.order("id").range(from, to), UNREAD);
   });
   const opened = (await openRows("value_notes", ws, rows)) as Record<string, unknown>[];
   return opened.map((r) => ({ ...r, id: Number(r.id), note_id: r.note_id === null ? null : Number(r.note_id), observation_id: r.observation_id === null ? null : Number(r.observation_id), said_of: typeof r.said_of === "number" ? r.said_of : null }) as NoteEntry);
+}
+
+/** The entries of some Metrics as ids and state columns only: no words or number is read or opened. Enough to tell which
+ * notes stand and where (`noteThreads`, `isPast`), for counting them. A read that fails throws. */
+export async function noteStates(ws: string, metricIds: readonly number[]): Promise<NoteEntry[]> {
+  const rows = await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("value_notes").select("id, metric_id, period_start, note_id, kind, observation_id, replaced_at, erased_at").eq("workspace_id", ws).in("metric_id", [...metricIds]).is("proposal", null).order("id").range(from, to), UNREAD));
+  return rows.map((r) => ({ ...r, id: Number(r.id), metric_id: Number(r.metric_id), note_id: r.note_id === null ? null : Number(r.note_id), observation_id: r.observation_id === null ? null : Number(r.observation_id), words: null, said_of: null }) as NoteEntry);
 }
 
 /** One note: its first entry and everything that happened to it. */

@@ -3,6 +3,9 @@
 // when they may open drafts, and only the Metrics they see now. One with dashboards:write takes a Snapshot as the
 // creator, through the same function the web app uses, so only a dashboard they own or edit, only of a period that is
 // over. A key never shows, deletes or rewrites a Snapshot: that stays with people.
+import type { ApiSection } from "./api-dashboards";
+import type { Widget } from "./types";
+import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, withoutCutSectionWords } from "./section-rules";
 import { assertCan, assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { noteOf, Unusable, type ApiNote } from "./api-dashboards";
 import { stillExisting } from "./deleted-metrics";
@@ -18,7 +21,9 @@ export const SNAPSHOT_VALUES_PER_METRIC = 240;
 /** A Snapshot as a program sees it in a list: no author, no words. */
 export type ApiSnapshotSummary = {
   id: number; dashboard: number; kind: SnapshotSummary["kind"]; label: string; start: string; end: string;
-  takenAt: string; automatic: boolean; shown: boolean; path: string;
+  takenAt: string; automatic: boolean; shown: boolean;
+  /** Taken before the period was closed (GLOSSARY: Interim Snapshot); otherwise it is the period's Closing one. */
+  interim: boolean; path: string;
 };
 
 /** One Snapshot read: the dashboard's name and introduction then, its widgets with their words, and the values it
@@ -26,14 +31,16 @@ export type ApiSnapshotSummary = {
  * creator does not see (never which). `corrections` are kept values that differ from the ones recorded now. */
 export type ApiSnapshot = ApiSnapshotSummary & {
   name: string; intro: string; hiddenWidgets: number;
-  widgets: { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: ApiNote }[];
+  widgets: { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: ApiNote; section?: ApiSection }[];
   metrics: { slug: string; name: string; unit: string; values: { period: string; value: number }[] }[];
   corrections: { metric: string; period: string; was: number; now: number | null }[];
+  /** The values that were missing when it was taken, only of Metrics the creator sees; never who was asked. */
+  missing: { metric: string; periods: string[]; arrivedSince: { period: string; value: number }[] }[];
 };
 
 
 const summaryOf = (s: SnapshotSummary): ApiSnapshotSummary => ({
-  id: s.id, dashboard: s.dashboardId, kind: s.kind, start: s.start, end: s.end, label: s.label, takenAt: s.takenAt, automatic: s.automatic, shown: s.shownAt !== null,
+  id: s.id, dashboard: s.dashboardId, kind: s.kind, start: s.start, end: s.end, label: s.label, takenAt: s.takenAt, automatic: s.automatic, shown: s.shownAt !== null, interim: s.interim,
   path: `/dashboards/${s.dashboardId}/snapshots/${s.id}`,
 });
 
@@ -58,17 +65,34 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
   const open = s.data.metrics.filter((m) => !closed.has(m.id));
   const openSlugs = new Set(open.map((m) => m.slug));
   const slugOf = new Map(open.map((m) => [m.id, m.slug]));
-  const widgets = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m))).map((w) => {
+  // A Section's line is written from what this program may read alone (GLOSSARY: Section).
+  const openWidgets = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m)));
+  const readable = withoutCutSectionWords(s.widgets, openWidgets.map((w) => widgetForReader(w as Widget, (id) => slugOf.has(id)) ?? (w as Widget)));
+  const sectionOf = (w: { id: number; template: string }): { section?: ApiSection } => {
+    const own = readable.find((x) => x.id === w.id);
+    if (!own || !isSection(own)) return {};
+    const words = own.settings?.sectionWords, line = sectionLineOf(own.settings);
+    return { section: {
+      line, ...(words ? { words } : {}), folded: own.settings?.sectionFolded === true, metrics: sectionPicks(own.settings).flatMap((id) => slugOf.get(id) ?? []),
+      says: line === "words" ? words ?? "" : sectionText(sectionLine(own, readable, { ...s.data, metrics: open })),
+    } };
+  };
+  const widgets = openWidgets.map((w) => {
     const settings = (w.settings ?? {}) as Record<string, unknown>;
     const words: Record<string, string> = {};
     if (TEMPLATES[w.template]?.kind === "story") for (const k of ["kicker", "headline", "subline", "footnote", "source"]) if (typeof settings[k] === "string" && settings[k]) words[k] = settings[k] as string;
-    return { id: w.id, view: String(w.template), title: w.title, metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => slugOf.get(m)).filter((x): x is string => Boolean(x)), ...(Object.keys(words).length ? { words } : {}), ...noteOf(w) };
+    return { id: w.id, view: String(w.template), title: w.title, metrics: [...new Set(widgetMetricIds(w.metric_ids ?? [], w.settings))].map((m) => slugOf.get(m)).filter((x): x is string => Boolean(x)), ...(Object.keys(words).length ? { words } : {}), ...noteOf(w), ...sectionOf(w) };
   });
   return {
     ...summaryOf(s), name: s.name, intro: s.intro, hiddenWidgets: s.hiddenParts, widgets,
     // Data was cut to the Metrics the creator sees now; the unit is the one the Snapshot kept.
     metrics: open.map((m) => ({ slug: m.slug, name: m.name, unit: m.unit, values: (s.data.series[m.slug] ?? []).slice(-SNAPSHOT_VALUES_PER_METRIC).map((p) => ({ period: p.period, value: p.value })) })),
     corrections: s.corrections.filter((c) => openSlugs.has(c.slug)).map((c) => ({ metric: c.slug, period: c.period, was: c.was, now: c.now })),
+    // Missing values only: people, Questions and Tasks stay with the people on the dashboard. The same cut as the values.
+    missing: (s.missing?.lines ?? []).flatMap((l) => {
+      const slug = l.kind === "value" ? slugOf.get(l.metricId) : undefined;
+      return l.kind === "value" && slug ? [{ metric: slug, periods: l.periods, arrivedSince: l.since.map((x) => ({ period: x.start, value: x.value })) }] : [];
+    }),
   };
 }
 

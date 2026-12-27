@@ -7,6 +7,10 @@ import { parsePricingPage, syncPlans } from "../src/plans-page.ts";
 const page = readFileSync(resolve(import.meta.dirname, "fixtures/pricing.astro"), "utf8");
 
 describe("parsePricingPage", () => {
+  it("reads a plan sold on request as having no price", () => {
+    const page = readFileSync(join(import.meta.dirname, "fixtures/pricing.astro"), "utf8").replace(/<p class="amount monthly">79[\s\S]*?<p class="amount yearly">790[\s\S]*?<\/p>/, '<p class="amount">Contact us</p>');
+    expect(parsePricingPage(page).plans.at(-1)).toMatchObject({ name: "Business", pricePerMonth: null, pricePerYear: null, currency: null });
+  });
   it("reads the plans, terms and questions of the page", () => {
     const b = parsePricingPage(page);
     expect(b.plans.map((p) => [p.name, p.pricePerMonth, p.pricePerYear])).toEqual([["Free", 0, 0], ["Founder", 9, 90], ["Team", 19, 190], ["Business", 79, 790]]);

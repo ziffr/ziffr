@@ -1,15 +1,15 @@
 // Finding the words in an answer that name a Period (spec 0022; GLOSSARY: Period, Fiscal Year): "last week",
 // "KW 46", "Q3", "October 2026", "12.11.", "2026-11-12", "FY 2026/27". Pure. The patterns are the same for every
 // language; only the words come from the word files, so a language is data.
-import { format, getISOWeeksInYear, parseISO, setISOWeek, startOfISOWeek } from "date-fns";
+import { getISOWeeksInYear, parseISO, setISOWeek, startOfISOWeek } from "date-fns";
 import { periodStart, shiftPeriod, type Span, type YearStart } from "../periods";
 import { ANSWER_LANGUAGES, RELATIVE_UNITS, type AnswerWords } from "./languages";
+import { isoDay } from "../iso-day";
 
 /** A stretch of an answer that names a period: where it is, what it says, and the span it names by its first day.
  * `start` is null for words shaped like a period that name none ("week 60", "31.02."). */
 export type PeriodWords = { from: number; to: number; text: string; span: Span; start: string | null };
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 // A period word never starts or ends inside a word or a number: "faq3" and "1.2026" name none.
 const B = String.raw`(?<![\p{L}\p{N}]|[\p{N}][.,'’])`;
 const E = String.raw`(?![\p{L}\p{N}]|[.,'’][\p{N}])`;
@@ -28,7 +28,7 @@ function day(y: number, m: number, d: number): string | null {
   // A day past its month's end rolls into the next month and has another day number; a month past 12 or before 1
   // rolls into another year, and so does a year below 100, which Date reads as 19xx.
   const date = new Date(y, m - 1, d);
-  return date.getFullYear() === y && date.getDate() === d ? iso(date) : null;
+  return date.getFullYear() === y && date.getDate() === d ? isoDay(date) : null;
 }
 
 /** A two-digit year as the one in this century ("26" is 2026). */
@@ -70,7 +70,7 @@ function rules(langs: AnswerWords[], today: string, yearStart: YearStart, monthF
   // (as "2026" is FY 2026/27), else the latest that has begun. With April, "Q1" is April to June, "Q4 2026" January 2027.
   const part = (span: "quarter" | "half", n: number, y: number | null) => {
     const len = span === "quarter" ? 3 : 6;
-    const startIn = (yy: number) => iso(new Date(yy, yearStart - 1 + len * (n - 1), 1));
+    const startIn = (yy: number) => isoDay(new Date(yy, yearStart - 1 + len * (n - 1), 1));
     if (y !== null) return { span, start: startIn(y) } as const;
     // The latest that has begun: this Fiscal Year's, or the one before.
     const fyStart = Number(periodStart(today, "year", yearStart).slice(0, 4));
@@ -78,13 +78,13 @@ function rules(langs: AnswerWords[], today: string, yearStart: YearStart, monthF
   };
   const isoWeek = (n: number, y: number) => {
     const jan4 = new Date(y, 0, 4);
-    return n >= 1 && n <= getISOWeeksInYear(jan4) ? iso(startOfISOWeek(setISOWeek(jan4, n))) : null;
+    return n >= 1 && n <= getISOWeeksInYear(jan4) ? isoDay(startOfISOWeek(setISOWeek(jan4, n))) : null;
   };
   const week = (n: number, y: number | null) => ({ span: "week" as const, start: y === null ? latest((yy) => isoWeek(n, yy)) : isoWeek(n, y) });
   // A Fiscal Year named by one calendar year is the one starting in it, as Ziffr names it: "2026" or "FY 2026" is
   // FY 2026/27 when the year starts in April. A second year must be the next one ("2026/27").
   const fiscal = (y: number, next?: string) =>
-    ({ span: "year" as const, start: next === undefined || fullYear(next) % 100 === (y + 1) % 100 ? iso(new Date(y, yearStart - 1, 1)) : null });
+    ({ span: "year" as const, start: next === undefined || fullYear(next) % 100 === (y + 1) % 100 ? isoDay(new Date(y, yearStart - 1, 1)) : null });
 
   const r = (src: string) => new RegExp(`${B}(?:${src})${E}`, "giu");
   const out: Rule[] = [

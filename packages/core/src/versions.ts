@@ -1,5 +1,6 @@
 // Versions (GLOSSARY: Version): what people build keeps its history, git-like but inside Ziffr. Callers check who
 // acts before recording; these only read and write the history.
+import { choiceOf } from "./metric-choices";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -16,6 +17,7 @@ import { CALCULATION_NOTE_LABEL } from "./calculation-note";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_SETTING } from "./ask-note";
 import { mayRecordAutoVersion } from "./demo-creation";
 import { otherNamesFrom } from "./other-names";
+import { withoutLineage } from "./lineage-strip";
 
 // Changes a program makes through an Access Key go through the same core functions as people's (spec 0014), and those
 // record Versions deep inside. Rather than thread a note through every signature, the key's call runs inside
@@ -53,12 +55,13 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
   if (type === "dashboard") {
     const [{ data: d }, { data: rows }] = await Promise.all([
       db().from("dashboards").select("id, workspace_id, name, theme_id, font_set, intro").eq("id", id).single(),
-      db().from("widgets").select("id, workspace_id, template, metric_ids, settings, title, x, y, w, h").eq("dashboard_id", id).order("y").order("x"),
+      db().from("widgets").select("id, workspace_id, template, metric_ids, settings, title, x, y, w, h, lineage_id").eq("dashboard_id", id).order("y").order("x"),
     ]);
     if (!d) return null;
     const ws = String(d.workspace_id);
     const [dash] = await openRows("dashboards", ws, [d]);
-    // Their ids and Workspace are not part of what a Version keeps (the words are sealed for the Version, not the row).
+    // Their ids and Workspace are not part of what a Version keeps (the words are sealed for the Version, not the row). Their
+    // lineage ids are, so that a restored widget keeps its pair (spec 0136); a Version never leaves the core as it is stored.
     const widgets = (await openRows("widgets", ws, rows)).map((w) => { const kept: Record<string, unknown> = { ...w }; delete kept.id; delete kept.workspace_id; return kept; });
     // A Font Set is kept only where one is picked, so a Version without it means none (spec 0078).
     return { snapshot: { name: dash.name, theme_id: dash.theme_id, ...(dash.font_set ? { font_set: dash.font_set } : {}), intro: dash.intro ?? "", widgets }, ws };
@@ -85,17 +88,18 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
   if (type === "theme") return loaded((await db().from("themes").select("workspace_id, name, tokens, slides").eq("id", id).single()).data);
   if (type === "template") return loaded((await db().from("team_templates").select("workspace_id, kind, name, description, view, slots, body, w, h").eq("id", id).single()).data);
   if (type !== "metric") throw new Error(`Unknown version type: ${String(type)}`);
-  const { data } = await db().from("metrics").select("id, workspace_id, name, description, calculation_note, other_names, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, target_min_sealed, target_max_sealed, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, attainment_method, ask_note, sources, aggregation, formula").eq("id", id).single();
+  const { data } = await db().from("metrics").select("id, workspace_id, name, description, calculation_note, other_names, unit, unit_position, format, decimals, period, submission_rule, in_period_aggregation, polarity, target_min, target_max, target_min_sealed, target_max_sealed, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, attainment_method, ask_note, sources, aggregation, formula").eq("id", id).single();
   const row = data ? (await openRows("metrics", String(data.workspace_id), [data]))[0] : null;
   // A Metric without a Calculation Note keeps no empty one, so Versions from before the field existed read the same (spec 0060).
   // Nor does one that asks for a note as every Metric does keep that setting, for the same reason (spec 0064).
   // Other Names are kept as the list they are, and only where there are some, for the same reason (spec 0077).
   const otherNames = otherNamesFrom(row?.other_names);
-  const metric = await loaded(row, ["id", "other_names", ...(row?.calculation_note ? [] : ["calculation_note"]), ...(!row || row.ask_note === ASK_NOTE_DEFAULT ? ["ask_note"] : []),
+  const metric = await loaded(row, ["id", "other_names", "in_period_aggregation", ...(row?.calculation_note ? [] : ["calculation_note"]), ...(!row || row.ask_note === ASK_NOTE_DEFAULT ? ["ask_note"] : []),
     // Nor does one with no allowed range keep two empty ends (spec 0107), so Versions from before the field existed read the same.
     ...(row?.allowed_min == null ? ["allowed_min"] : []), ...(row?.allowed_max == null ? ["allowed_max"] : [])]);
   // A Metric's Tags are part of its description (spec 0038): a Version keeps their names as they were then.
-  return metric && { ...metric, snapshot: { ...metric.snapshot, ...(otherNames.length ? { other_names: otherNames } : {}), tags: await tagNamesOfMetric(metric.ws, id) } };
+  // The choice stands for both columns, so Versions from before Average, Min and Max read the same.
+  return metric && { ...metric, snapshot: { ...metric.snapshot, submission_rule: choiceOf(row as Parameters<typeof choiceOf>[0]), ...(otherNames.length ? { other_names: otherNames } : {}), tags: await tagNamesOfMetric(metric.ws, id) } };
 }
 
 /** What a version stores for each kind of object: everything needed to restore it, nothing it does not own, words as
@@ -190,7 +194,9 @@ export function diffSummary(type: VersionType, a: Record<string, unknown> | null
   if (!a) return ["Created"];
   const out: string[] = [];
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
+    // A lineage id is no change a person made, and older Versions hold none.
+    const said = (v: unknown) => JSON.stringify(k === "widgets" && Array.isArray(v) ? v.map((w) => withoutLineage(w)) : v);
+    if (said(a[k]) === said(b[k])) continue;
     if (type === "dashboard" && k === "widgets") {
       const wa = (a.widgets as unknown[]) ?? [], wb = (b.widgets as unknown[]) ?? [];
       out.push(wa.length !== wb.length ? `${wb.length - wa.length > 0 ? "added" : "removed"} ${Math.abs(wb.length - wa.length)} widget(s)` : "widgets rearranged or restyled");

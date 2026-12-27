@@ -6,6 +6,7 @@
 // Security: `system` and `note` are text from a stranger, plain as every name in a Pack is, bounded, read by the
 // assistant-words check with the rest of the contents, and drawn as text. An overview read back from where it was kept is
 // held to its own schema again. Keys are matched through Maps, so "constructor" is only a key.
+import { totalParts } from "./pack-totals.js";
 import { checkSchema, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
 import { formulaKeys } from "./formula-check.js";
@@ -23,7 +24,7 @@ export const COMES_FROM_BY = ["person", "system", "target"] as const;
 export type PackComesFrom = { by: (typeof COMES_FROM_BY)[number]; system?: string; note?: string };
 
 /** The n8n templates Ziffr ships, by id, as a person reads them (docs/automations/feed-templates.json). */
-export const FEED_TEMPLATE_LABELS: Record<string, string> = { "google-sheets": "Google Sheets", excel: "Microsoft Excel", notion: "Notion", stripe: "Stripe", shopify: "Shopify", hubspot: "HubSpot", bigquery: "BigQuery", snowflake: "Snowflake", airtable: "Airtable", "hubspot-forecast": "HubSpot forecast", "salesforce-forecast": "Salesforce forecast", "pipedrive-forecast": "Pipedrive forecast", "attio-forecast": "Attio forecast", "zoho-forecast": "Zoho CRM forecast", any: "Any system" };
+export const FEED_TEMPLATE_LABELS: Record<string, string> = { "google-sheets": "Google Sheets", excel: "Microsoft Excel", notion: "Notion", stripe: "Stripe", shopify: "Shopify", hubspot: "HubSpot", bigquery: "BigQuery", snowflake: "Snowflake", airtable: "Airtable", "hubspot-forecast": "HubSpot forecast", "salesforce-forecast": "Salesforce forecast", "pipedrive-forecast": "Pipedrive forecast", "attio-forecast": "Attio forecast", "zoho-forecast": "Zoho CRM forecast", "google-forms": "Google Forms", any: "Any system" };
 
 const L = COMES_FROM_LIMITS;
 const system = { ...plainText(L.system), minLength: 1 };
@@ -92,6 +93,8 @@ export type PackOverview = {
   decks: string[];
   views: string[];
   themes: string[];
+  /** The names of its App Looks; left out when it has none. */
+  looks?: string[];
 };
 
 /** The target a formula only reads, as in “target({commit})”: that number is the target of another. */
@@ -108,12 +111,12 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
   const numbers = entries.map((m): PackNumber => {
     const head = { key: m.key, name: m.metric.name };
     const formula = m.metric.formula;
-    if (m.total) return { ...head, by: "calculated", of: named([m.total.of]) };
+    if (m.total) return { ...head, by: "calculated", of: named(totalParts(m.total)) };
     if (typeof formula === "string") {
       const only = ONLY_TARGET.exec(formula);
       if (!only) return { ...head, by: "calculated", of: named(formulaKeys(formula)) };
       const part = parts.get(only[1]!);
-      return { ...head, by: "target", of: named([part ?? only[1]!]), ...(part ? { added: true } : {}) };
+      return { ...head, by: "target", of: named(part ?? [only[1]!]), ...(part ? { added: true } : {}) };
     }
     // In the order of Ziffr's own list, whatever order the Pack names them in.
     const fills = new Set<string>((pack.feeds ?? []).filter((f) => f.fills.includes(m.key)).map((f) => f.template));
@@ -147,11 +150,12 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
     decks: (c.decks ?? []).map((d) => d.template.name),
     views: [...(c.views ?? []).map((v) => v.design.name), ...(c.analyses ?? []).map((a) => String((a.recipe as { name?: unknown }).name ?? ""))].filter(Boolean),
     themes: (c.themes ?? []).map((t) => t.theme.name),
+    ...(c.looks?.length ? { looks: c.looks.map((l) => l.name) } : {}),
   };
 }
 
 /** Of the Totals whose target is their parts' targets added up, the entry each adds up, by the Total's key. */
-const partsOfTargets = (entries: NonNullable<Pack["contents"]["metrics"]>) => new Map(entries.flatMap((m): [string, string][] => (m.total?.targets === "parts" ? [[m.key, m.total.of]] : [])));
+const partsOfTargets = (entries: NonNullable<Pack["contents"]["metrics"]>) => new Map(entries.flatMap((m): [string, string[]][] => (m.total?.targets === "parts" ? [[m.key, totalParts(m.total)]] : [])));
 
 /** The entries whose targets someone has to set because a formula reads them, by key: for a Total that adds its parts'
  * targets up, the entry it adds up, since the targets are set there. */
@@ -159,7 +163,7 @@ export function targetKeys(pack: Pick<Pack, "contents">): string[] {
   const entries = pack.contents.metrics ?? [];
   const parts = partsOfTargets(entries);
   const keys = entries.flatMap((m) => (typeof m.metric.formula === "string" ? [...m.metric.formula.matchAll(TARGETS)].map((x) => x[1]!) : []));
-  return [...new Set(keys.map((k) => parts.get(k) ?? k))];
+  return [...new Set(keys.flatMap((k) => parts.get(k) ?? [k]))];
 }
 
 /** The targets a Pack's formulas read, as the names of the entries they are set on; “each …” for an entry made once for
@@ -244,6 +248,7 @@ export function includedAndNeeded(o: PackOverview, targets: string[] = []): { in
   for (const w of o.workflows) included.push(`Workflow ${w.name}: ${list(w.does.map((d) => DOES[d]))}`);
   say("View Design", "View Designs", o.views);
   say("Theme", "Themes", o.themes);
+  say("App Look", "App Looks", o.looks ?? []);
   const used = new Set(o.numbers.flatMap((n) => n.templates ?? []));
   const delivered = Object.entries(FEED_TEMPLATE_LABELS).flatMap(([id, label]) => (used.has(id) ? [label] : []));
   if (delivered.length) included.push(`${delivered.length === 1 ? "An n8n template" : "n8n templates"} for ${list(delivered)}`);
@@ -297,6 +302,7 @@ export const PACK_OVERVIEW_SCHEMA: Schema = {
     decks: names(L.entries, 80),
     views: names(2 * L.entries, 120),
     themes: names(L.entries, 80),
+    looks: names(L.entries, 80),
     targets: names(L.entries, 120),
   },
   required: ["numbers", "workflows", "dashboards", "decks", "views", "themes"],

@@ -15,23 +15,26 @@ export interface DigestSection {
 }
 
 /** Scales every file budget below. Measured 2026-12-09: the digest tokenises at about 2.8 characters a token, so the budgets
- * as written gave 89k tokens; 0.72 lands it near 65k (inside the 30-70k aim, far below the 100k line). */
-const BUDGET_SCALE = 0.72;
+ * as written gave 89k tokens. Lowered from 0.72 to 0.66 on 2026-12-23, when the longer rewritten docs passed 70k: it lands near 65k
+ * again (inside the 30-70k aim, far below the 100k line). */
+const BUDGET_SCALE = 0.66;
 
 /** The digest's structure. Every path must pass the allow-list (checked at build time and in a test). */
 export const SECTIONS: readonly DigestSection[] = [
   { title: "What Ziffr is", lead: "Ziffr keeps the record of your numbers. Start here for any what-is-it question.", files: [
-    ["docs/user-guide/01-what-ziffr-is.md", 6000], ["docs/user-guide/03-how-ziffr-works.md", 5000], ["docs/user-guide/07-getting-started.md", 12000]] },
+    ["docs/user-guide/01-what-ziffr-is.md", 6000], ["docs/user-guide/05-how-ziffr-works.md", 5000], ["docs/user-guide/02-getting-started.md", 9000],
+    ["docs/user-guide/03-how-do-i.md", 3000]] },
   { title: "Concepts and words", lead: "The words Ziffr uses. Use these exact words in answers.", files: [
-    ["docs/user-guide/02-concepts.md", 7000], ["docs/user-guide/06-object-types.md", 7000], ["docs/user-guide/90-words-in-ziffr.md", 9000], ["GLOSSARY.md", 16000]] },
+    ["docs/user-guide/04-concepts.md", 7000], ["docs/user-guide/08-object-types.md", 7000], ["docs/user-guide/90-words-in-ziffr.md", 9000], ["GLOSSARY.md", 16000]] },
   { title: "Metrics, dashboards, decks, analysis, workflows", lead: "What people do with their numbers.", files: [
-    ["docs/user-guide/10-metrics.md", 12000], ["docs/user-guide/11-workflows.md", 6000], ["docs/user-guide/12-dashboards.md", 6000],
-    ["docs/user-guide/13-analyze.md", 5000], ["docs/user-guide/14-decks-and-themes.md", 5000], ["docs/user-guide/15-actions.md", 5000],
-    ["docs/user-guide/20-release-lists.md", 4000], ["docs/user-guide/21-offered-metrics.md", 3000]] },
+    ["docs/user-guide/10-metrics.md", 6000], ["docs/user-guide/11-adding-values.md", 3000], ["docs/user-guide/12-managing-metrics.md", 3000],
+    ["docs/user-guide/13-workflows.md", 6000], ["docs/user-guide/17-dashboards.md", 4000], ["docs/user-guide/18-findings-and-sharing.md", 2000],
+    ["docs/user-guide/19-analyze.md", 5000], ["docs/user-guide/20-decks-and-themes.md", 5000], ["docs/user-guide/14-actions.md", 5000],
+    ["docs/user-guide/21-release-lists.md", 4000], ["docs/user-guide/16-offered-metrics.md", 3000]] },
   { title: "Packs and templates", lead: "Ready-made sets of Metrics, dashboards and Workflows.", files: [
-    ["docs/user-guide/05-templates.md", 6000], ["docs/user-guide/19-starter-kits.md", 10000], ["docs/guides/packs.md", 8000]] },
+    ["docs/user-guide/07-templates.md", 6000], ["docs/user-guide/23-starter-kits.md", 10000], ["docs/guides/packs.md", 8000]] },
   { title: "Connecting systems and sending numbers in", lead: "Connectors, Feeds, the API and the chat apps.", files: [
-    ["docs/user-guide/04-connecting.md", 10000], ["docs/guides/connect-any-system.md", 6000], ["docs/guides/feeds.md", 6000], ["docs/guides/api.md", 4000],
+    ["docs/user-guide/06-connecting.md", 7000], ["docs/user-guide/27-connections-and-data.md", 3000], ["docs/guides/connect-any-system.md", 6000], ["docs/guides/feeds.md", 6000], ["docs/guides/api.md", 4000],
     ["docs/guides/mcp.md", 5000], ["docs/guides/email.md", 3000], ["docs/guides/slack.md", 3000], ["docs/guides/teams.md", 3000],
     ["docs/guides/telegram.md", 2000], ["docs/guides/whatsapp.md", 2000], ["docs/guides/webhooks.md", 3000], ["docs/guides/github-feed.md", 2500]] },
   { title: "Ready-made connections (automations)", lead: "One entry per system Ziffr has a ready-made connection for.", files: [
@@ -41,9 +44,9 @@ export const SECTIONS: readonly DigestSection[] = [
     ["docs/automations/excel-feed.md", 1800], ["docs/automations/bigquery-feed.md", 1800], ["docs/automations/snowflake-feed.md", 1800],
     ["docs/automations/crm-forecast-feeds.md", 3000]] },
   { title: "Security, privacy and how numbers are kept", lead: "Who sees what, and how data is kept.", files: [
-    ["docs/user-guide/08-how-your-numbers-are-kept.md", 7500], ["docs/user-guide/16-workspace-settings.md", 9000], ["docs/user-guide/17-your-settings.md", 4000]] },
+    ["docs/user-guide/31-how-your-numbers-are-kept.md", 7500], ["docs/user-guide/25-workspace-settings.md", 6000], ["docs/user-guide/26-members-and-access.md", 3000], ["docs/user-guide/28-your-settings.md", 4000]] },
   { title: "Plans and limits in the product", lead: "How limits show up in the product. Prices are NOT here: see the Plans block.", files: [
-    ["docs/guides/usage.md", 4000], ["docs/user-guide/18-installation-settings.md", 5000]] },
+    ["docs/guides/usage.md", 4000], ["docs/user-guide/29-installation-settings.md", 5000]] },
   { title: "Self-hosting", lead: "Running Ziffr yourself.", files: [["docs/guides/self-hosting.md", 14000]] },
 ];
 

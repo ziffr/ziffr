@@ -4,18 +4,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { boxText, deeperInputs, drawing, hrefFor, leftWords, listSections, SIZE } from "./where-used-layout";
+import { boxHeight, boxText, deeperInputs, drawing, hrefFor, leftWords, listSections, showsWhole, SIZE } from "./where-used-layout";
 
-function Box({ node, slug, from, className }: { node: FlowNode; slug: string; /** What feeds it, said in the list where no line shows it. */ from?: string[]; className?: string }) {
-  const { title, detail } = boxText(node);
+function Box({ node, slug, numberStyle, from, className, style }: { style?: React.CSSProperties; node: FlowNode; slug: string; numberStyle?: NumberStyle; /** What feeds it, said in the list where no line shows it. */ from?: string[]; className?: string }) {
+  const { title, detail } = boxText(node, numberStyle);
   const href = node.column === 2 ? null : hrefFor(node, slug);
   const fed = from?.length ? `From: ${from.join(", ")}` : null;
   const body = (
     <>
       <span className={cn("block text-sm font-medium [overflow-wrap:anywhere]", !fed && "line-clamp-2")}>{title}</span>
-      <span className="line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>
+      <span className={cn("text-xs text-muted-foreground [overflow-wrap:anywhere]", showsWhole(node) ? "block" : "line-clamp-1")}>{detail}</span>
       {fed && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{fed}</span>}
     </>
   );
@@ -26,9 +27,9 @@ function Box({ node, slug, from, className }: { node: FlowNode; slug: string; /*
     className,
   );
   return href ? (
-    <Link href={href} className={cn(box, "hover:border-primary focus-visible:outline-2 focus-visible:outline-ring")} title={`${title}: ${detail}`}>{body}</Link>
+    <Link href={href} style={style} className={cn(box, "hover:border-primary focus-visible:outline-2 focus-visible:outline-ring")} title={`${title}: ${detail}`}>{body}</Link>
   ) : (
-    <div className={box} title={`${title}: ${detail}`}>{body}</div>
+    <div style={style} className={box} title={`${title}: ${detail}`}>{body}</div>
   );
 }
 
@@ -42,11 +43,11 @@ function Toggle({ node, opened, onToggle, className }: { node: FlowNode; opened:
 }
 
 /** The chart and, on a phone, the list of one Metric's Where used. */
-export function WhereUsedChart({ flow, slug }: { flow: MetricFlow; slug: string }) {
+export function WhereUsedChart({ flow, slug, numberStyle }: { flow: MetricFlow; slug: string; numberStyle?: NumberStyle }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpen((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
   const deeper = deeperInputs(flow);
-  const { boxes, lines, width, height } = drawing(flow, open);
+  const { boxes, lines, width, height } = drawing(flow, open, numberStyle);
   return (
     <>
       <div className="overflow-x-auto max-md:hidden" role="group" aria-label="Chart, read from left to right" tabIndex={0}>
@@ -56,7 +57,7 @@ export function WhereUsedChart({ flow, slug }: { flow: MetricFlow; slug: string 
           </g>
           {boxes.map(({ node, x, y, height: h }) => (
             <foreignObject key={node.id} x={x} y={y} width={SIZE.width} height={h}>
-              <Box node={node} slug={slug} className="box-border h-[76px]" />
+              <Box node={node} slug={slug} numberStyle={numberStyle} className="box-border" style={{ height: boxHeight(node, numberStyle) }} />
               {deeper.has(node.id) && <Toggle node={node} opened={open.has(node.id)} onToggle={() => toggle(node.id)} className="px-3" />}
             </foreignObject>
           ))}
@@ -68,8 +69,8 @@ export function WhereUsedChart({ flow, slug }: { flow: MetricFlow; slug: string 
             <h3 className="mb-1.5 text-sm font-semibold">{section.title}</h3>
             <ul className="space-y-1.5">
               {section.rows.map(({ node, depth, from }) => (
-                <li key={node.id} style={{ marginLeft: depth * 16 }}>
-                  <Box node={node} slug={slug} from={from} />
+                <li key={node.id} style={{ marginLeft: Math.min(depth, 5) * 16 }}>
+                  <Box node={node} slug={slug} numberStyle={numberStyle} from={from} />
                   {deeper.has(node.id) && <Toggle node={node} opened={open.has(node.id)} onToggle={() => toggle(node.id)} className="px-3" />}
                 </li>
               ))}
@@ -82,7 +83,7 @@ export function WhereUsedChart({ flow, slug }: { flow: MetricFlow; slug: string 
 }
 
 /** "And N more" under the chart, opening the list of exactly those. They came with the chart, cut to this person the same way. */
-export function LeftOut({ flow, slug }: { flow: MetricFlow; slug: string }) {
+export function LeftOut({ flow, slug, numberStyle }: { flow: MetricFlow; slug: string; numberStyle?: NumberStyle }) {
   const [opened, setOpened] = useState(false);
   const { button, note } = leftWords(flow, opened);
   return (
@@ -96,7 +97,7 @@ export function LeftOut({ flow, slug }: { flow: MetricFlow; slug: string }) {
         <ul aria-label="Not in the chart" className="mt-1 grid gap-1.5 md:grid-cols-3">
           {flow.left.map((node) => (
             <li key={node.id}>
-              <Box node={node} slug={slug} className="h-full" />
+              <Box node={node} slug={slug} numberStyle={numberStyle} className="h-full" />
             </li>
           ))}
         </ul>

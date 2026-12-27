@@ -4,8 +4,12 @@
 // the demo; every member reads.
 import { Forbidden, type Actor } from "./actor";
 import { DEFAULT_ATTAINMENT_METHOD, isAttainmentMethod, type AttainmentMethod } from "./attainment-method";
+import { assistantsActAfterYes } from "./after-a-yes";
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { isStage, type Stage } from "./stage";
+import { assertFeature } from "./feature-access";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
 import { isNumberStyle, numberStyleForCountry, type NumberStyle } from "./number-style";
@@ -35,6 +39,7 @@ export async function renameWorkspace(actor: Actor, name: unknown): Promise<void
   const clean = name.trim().replace(/\s+/g, " ");
   if (!clean) throw new Error("Give the workspace a name.");
   if ([...clean].length > MAX_WORKSPACE_NAME) throw new Error(`Keep the name to ${MAX_WORKSPACE_NAME} characters.`);
+  if (actor.checkOnly) return;
   const before = await workspaceName(actor);
   const { error } = await db().from("workspaces").update({ name: clean }).eq("id", actor.workspaceId);
   settingsChanged();
@@ -58,6 +63,7 @@ export async function setWorkspaceProfile(actor: Actor, input: unknown): Promise
   const r = checkProfile(input);
   if (!r.ok) throw new Error(`Pick the ${r.field === "employeeBand" ? "number of people" : r.field === "revenueBand" ? "revenue" : r.field} from the list.`);
   const p = r.profile;
+  if (actor.checkOnly) return p;
   const before = await workspaceProfile(actor);
   const { error } = await db().from("workspaces").update({ industry: p.industry, segment: p.segment, country: p.country, currency: p.currency, employee_band: p.employeeBand, revenue_band: p.revenueBand }).eq("id", actor.workspaceId);
   settingsChanged();
@@ -95,6 +101,7 @@ export async function workspaceNumberStyle(actor: Pick<Actor, "workspaceId">): P
 export async function setNumberStyle(actor: Actor, style: unknown): Promise<NumberStyle> {
   await assertManages(actor, "Number Style");
   if (!isNumberStyle(style)) throw new Error("Pick a Number Style from the list.");
+  if (actor.checkOnly) return style;
   const before = await numberStyleIn(actor.workspaceId);
   if (before.chosen && before.style === style) return style;
   const { error } = await db().from("workspaces").update({ number_style: style }).eq("id", actor.workspaceId);
@@ -139,6 +146,7 @@ export async function setAnswerLanguages(actor: Actor, input: unknown): Promise<
   await assertManages(actor, "Answer Languages");
   const languages = checkAnswerLanguages(input);
   if (!languages) throw new Error("Pick at least one of the Answer Languages from the list.");
+  if (actor.checkOnly) return languages;
   const before = await answerLanguagesIn(actor.workspaceId);
   if (before.chosen && before.languages.join() === languages.join()) return languages;
   const { error } = await db().from("workspaces").update({ answer_languages: languages }).eq("id", actor.workspaceId);
@@ -167,6 +175,7 @@ export async function workspaceAttainmentMethod(actor: Pick<Actor, "workspaceId"
 export async function setAttainmentMethod(actor: Actor, method: unknown): Promise<AttainmentMethod> {
   await assertManages(actor, "Attainment method");
   if (!isAttainmentMethod(method)) throw new Error("Pick an Attainment method from the list: ratio or distance.");
+  if (actor.checkOnly) return method;
   const before = await attainmentMethodOf(actor.workspaceId);
   if (before === method) return method;
   const { error } = await db().from("workspaces").update({ attainment_method: method }).eq("id", actor.workspaceId);
@@ -190,11 +199,32 @@ export async function workspaceQuickAdd(actor: Pick<Actor, "workspaceId">): Prom
   return quickAddOf(actor.workspaceId);
 }
 
+/** Whether assistants may act after a yes in the actor's Workspace (GLOSSARY: Assistants act after a yes), for any member. */
+export async function workspaceAssistantsActAfterYes(actor: Pick<Actor, "workspaceId">): Promise<boolean> {
+  return assistantsActAfterYes(actor.workspaceId);
+}
+
+/** Switches "Assistants act after a yes" (spec 0134) for everyone's connections, for Owners and Admins, never a key; audited.
+ * Refused while the switch is off. */
+export async function setAssistantsActAfterYes(actor: Actor, on: unknown): Promise<boolean> {
+  if (!AFTER_A_YES_OFFERED) throw new Forbidden("Assistants cannot act after a yes yet.");
+  await assertManages(actor, "\u201cAssistants act after a yes\u201d setting");
+  if (typeof on !== "boolean") throw new Error("Switch it on or off.");
+  const before = await assistantsActAfterYes(actor.workspaceId);
+  if (before === on) return on;
+  const { error } = await db().from("workspaces").update({ assistants_act_after_yes: on }).eq("id", actor.workspaceId);
+  settingsChanged();
+  if (error) throw new Error("The setting could not be saved.");
+  await audit(actor, { kind: "workspace.assistants_act_after_yes_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before ? "on" : "off", to: on ? "on" : "off" } });
+  return on;
+}
+
 /** Switches Quick add on or off for the workspace, for Owners and Admins; audited. What the API and assistants may
  * send does not change with it. */
 export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
   await assertManages(actor, "Quick add setting");
   if (typeof on !== "boolean") throw new Error("Switch Quick add on or off.");
+  if (actor.checkOnly) return on;
   const before = await quickAddOf(actor.workspaceId);
   if (before === on) return on;
   const { error } = await db().from("workspaces").update({ quick_add: on }).eq("id", actor.workspaceId);
@@ -203,4 +233,27 @@ export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
   // Two words, nothing a person typed.
   await audit(actor, { kind: "workspace.quick_add_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before ? "on" : "off", to: on ? "on" : "off" } });
   return on;
+}
+
+/** The Workspace's Stage, or null for none, for any member: a label, like the name. */
+export async function workspaceStage(actor: Pick<Actor, "workspaceId">): Promise<Stage | null> {
+  const stage = (await workspaceSettingsOf(actor.workspaceId))?.stage;
+  return isStage(stage) ? stage : null;
+}
+
+/** Gives the actor's Workspace a Stage, or none (null), for an Owner. Setting one needs the Feature Access key `promotion`;
+ * taking it away never does, so a lapsed plan leaves nothing stuck. */
+export async function setWorkspaceStage(actor: Actor, stage: unknown): Promise<Stage | null> {
+  if (actor.key || actor.role !== "owner") throw new Forbidden("Only an Owner changes the workspace's Stage.");
+  await assertNotMadeUp(actor, "change the Workspace's Stage");
+  if (stage !== null && !isStage(stage)) throw new Error("Choose Build, Test, Live or no Stage.");
+  const before = await workspaceStage(actor);
+  if (before === stage) return stage;
+  if (stage !== null) await assertFeature(actor, "promotion");
+  if (actor.checkOnly) return stage;
+  const { error } = await db().from("workspaces").update({ stage }).eq("id", actor.workspaceId);
+  settingsChanged();
+  if (error) throw new Error("The Stage could not be saved.");
+  await audit(actor, { kind: "workspace.stage_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before, to: stage } });
+  return stage;
 }

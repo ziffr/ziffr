@@ -54,7 +54,7 @@ describe("proposing", () => {
     const p = await proposeShareWithKey(key, viewLink(dash));
     expect(p).toMatchObject({ status: "open", how: "view_link", recipient: "jenny@example.test", message: "Here are the numbers.", live: false, dashboard: { id: dash, name: "Coffee, last 4 weeks" } });
     expect(p.url).toBe(`https://ziffr.example.test/actions/share/${p.id}`);
-    expect(p.preview.name).toBe("Coffee, last 4 weeks");
+    expect(p.preview?.name).toBe("Coffee, last 4 weeks");
     expect(await rowsOf("view_links", { workspace_id: w.id })).toEqual([]);
     expect((await listShareProposals(w.actor(sara))).map((x) => x.id)).toEqual([p.id]);
     const [event] = await auditRowsOf(w.id, "share_proposal.proposed");

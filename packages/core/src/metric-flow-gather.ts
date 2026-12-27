@@ -23,7 +23,7 @@ export const FLOW_WALK = FLOW_STEPS + 4;
 export const FLOW_GATHERED = 1000;
 
 /** What kind of thing a box stands for. */
-export type FlowKind = "metric" | "asked" | "connection" | "feed" | "import" | "access-key" | "workflow" | "dashboard" | "analysis" | "analysis-canvas" | "alert" | "heads-up" | "deck" | "offer";
+export type FlowKind = "metric" | "asked" | "connection" | "feed" | "import" | "access-key" | "workflow" | "dashboard" | "analysis" | "analysis-canvas" | "alert" | "heads-up" | "deck" | "offer" | "hierarchy" | "added-up" | "item-below";
 
 /** A box before the cut: real ids, for the core alone. */
 export type GatheredNode = {
@@ -36,12 +36,16 @@ export type GatheredNode = {
   ref?: number | string;
   /** Calculated steps from the Metric, for Metric boxes. */
   step?: number;
-  /** Who it belongs to, for the things only that person has a box for (Alerts, the Analysis Canvas). */
+  /** Who it belongs to, for the things only that person has a box for (Alerts, the Analysis Canvas, saved analyses). */
   personId?: string;
   /** The widgets of a Dashboard that draw it. */
   widgets?: number[];
   /** The way values arrive, for a Connection box. */
   way?: SourceId;
+  /** An Access Key box that is a connected assistant's. */
+  assistant?: true;
+  /** "People are asked": no value has come through a way people are asked yet. */
+  unanswered?: true;
 };
 
 /** The whole graph, before anyone's cut. */
@@ -74,8 +78,11 @@ export type WalkLine = { from: string; to: string; offer?: string; home?: true }
 
 type Row = Record<string, unknown>;
 type Read = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+/** The kinds of saved widget that are a saved analysis (what "Keep as widget" and a pinned result save, and the statistical views). */
+const ANALYSIS_TEMPLATES = ["analysis", "forecast", "correlation", "drivers", "matrix"];
 const FAILED = "Where this Metric is used could not be read. Try again in a moment.";
-const ASKING: readonly SourceId[] = ["slack", "mail", "telegram", "teams", "whatsapp"];
+/** The ways a person's answer arrives: the channels they are asked through, and the web form. */
+const ASKING: readonly SourceId[] = ["web_form", "mail", "slack", "telegram", "teams", "whatsapp"];
 
 /** A read that fails is an error, never an empty answer. */
 async function read<T = Row[]>(q: Read): Promise<T> {
@@ -95,9 +102,9 @@ async function lineageReader(metricId: number): Promise<LineageReader | null> {
   return { metricId, workspaceId, workspaces: new Set([workspaceId, ...others.map((w) => w.id as string)]) } as unknown as LineageReader;
 }
 
-/** Everything that feeds the Metric and everything that uses it, in its Organisation. Of the Alerts only `personId`'s in the Metric's
- * own Workspace are read: another person's are no part of anyone's chart, not even as a count, and one's own elsewhere would show as a
- * nameless box that says an Offer went there. Null when there is no such Metric. */
+/** Everything that feeds the Metric and everything that uses it, in its Organisation. Of the Alerts and the saved analyses in My Widgets
+ * only `personId`'s in the Metric's own Workspace are read: another person's are no part of anyone's chart, not even as a count, and one's
+ * own elsewhere would show as a nameless box that says an Offer went there. Null when there is no such Metric. */
 export async function gatherFlow(metricId: number, personId?: string): Promise<Gathered | null> {
   const who = await lineageReader(metricId);
   if (!who) return null;
@@ -241,16 +248,25 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
   const tokens = await read(db().from("tokens").select("submitter_id").eq("metric_id", m.id).is("stands_in_for", null));
   const submitters = [...new Set(tokens.map((t) => t.submitter_id as string))];
   const feeds = submitters.length ? await read(db().from("feeds").select("person_id").eq("workspace_id", ws).is("deleted_at", null).in("person_id", submitters)) : [];
-  for (const f of feeds) box({ key: `feed:${f.person_id}`, kind: "feed", ref: f.person_id as string });
-  if (submitters.length > feeds.length) box({ key: "asked", kind: "asked" });
+  // One box for each way a value really came through. An imported value is the Import's, not also its Source's.
   const observed = () => db().from("observations").select("id, access_key_id").eq("workspace_id", ws).eq("metric_id", m.id);
-  for (const way of ASKING) if ((await read(observed().eq("source", way).limit(1))).length) box({ key: `connection:${way}`, kind: "connection", way });
+  const typed = () => observed().eq("imported", false);
+  const used = async (way: SourceId) => (await read((way === "api" ? typed().is("access_key_id", null) : typed()).eq("source", way).limit(1))).length > 0;
+  const ways = await Promise.all(ASKING.map(used));
+  const keyed = await paged((from, upto) => typed().not("access_key_id", "is", null).order("id").range(from, upto));
+  const ids = [...new Set(keyed.map((o) => o.access_key_id as number))];
+  const keys = ids.length ? await read(db().from("access_keys").select("id, kind, feed_id").eq("workspace_id", ws).in("id", ids)) : [];
+  // A Feed's own key is the Feed's box, not a second one, also where the Feed is no longer a Submitter.
+  const gone = keys.flatMap((k) => (k.feed_id && !feeds.some((f) => f.person_id === k.feed_id) ? [k.feed_id as string] : []));
+  const sent = gone.length ? await read(db().from("feeds").select("person_id").eq("workspace_id", ws).is("deleted_at", null).in("person_id", gone)) : [];
+  const fed = [...feeds, ...sent];
+  for (const f of fed) box({ key: `feed:${f.person_id}`, kind: "feed", ref: f.person_id as string });
+  if (submitters.length > feeds.length && !ways.includes(true)) box({ key: "asked", kind: "asked", unanswered: true });
+  ASKING.forEach((way, i) => { if (ways[i]) box({ key: `connection:${way}`, kind: "connection", way }); });
+  // The API with no key left to name; a Feed's values without one are already its box.
+  if (!fed.length && (await used("api"))) box({ key: "connection:api", kind: "connection", way: "api" });
   if ((await read(observed().eq("imported", true).limit(1))).length) box({ key: "import", kind: "import" });
-  const keyed = await paged((from, upto) => observed().not("access_key_id", "is", null).order("id").range(from, upto));
-  const keys = [...new Set(keyed.map((o) => o.access_key_id as number))];
-  // A Feed's own key is the Feed's box, not a second one.
-  const own = keys.length ? await read(db().from("access_keys").select("id").eq("workspace_id", ws).in("id", keys).is("feed_id", null)) : [];
-  for (const k of own) box({ key: `access-key:${k.id}`, kind: "access-key", ref: k.id as number });
+  for (const k of keys) if (!k.feed_id) box({ key: `access-key:${k.id}`, kind: "access-key", ref: k.id as number, ...(k.kind === "assistant" ? { assistant: true as const } : {}) });
 }
 
 /** Where the Metric, and the Metrics calculated from it, are shown. */
@@ -319,6 +335,16 @@ async function uses(who: LineageReader, personId: string | undefined, chain: { w
       const key = `alert:${a.id}`;
       add({ key, kind: "alert", column: 4, workspaceId: ws, ref: a.id as number, personId: a.person_id as string });
       join(`metric:${a.metric_id}`, key);
+    }
+
+    // A saved analysis in My Widgets (no Dashboard) is one person's own, like an Alert: only theirs, only in this Workspace.
+    const saved = personId && ws === who.workspaceId ? await paged((from, to) => db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("owner_id", personId).eq("saved", true).is("dashboard_id", null).in("template", ANALYSIS_TEMPLATES).order("id").range(from, to)) : [];
+    for (const w of saved) {
+      const hit = widgetMetricIds((w.metric_ids ?? []) as number[], (w.settings ?? {}) as WidgetSettings).filter((id) => wanted.has(id));
+      if (!hit.length) continue;
+      const key = `analysis:${w.id}`;
+      if (!add({ key, kind: "analysis", column: 4, workspaceId: ws, ref: w.id as number, personId })) continue;
+      for (const id of hit) join(`metric:${id}`, key);
     }
 
     const decks = await paged((from, to) => db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to));

@@ -1,7 +1,7 @@
 // The Mailbox's reply addresses and failure words, without a database (spec 0083; GLOSSARY: Mailbox).
 import { describe, expect, it } from "vitest";
 import { MAILBOX_SCAN_LIMIT, mailboxFailureWords } from "./mailbox-client";
-import { heldVerdict, mailboxTokens, pendingVerdict } from "./mailbox";
+import { heldVerdict, mailboxTokens, offerTagIn, pendingVerdict } from "./mailbox";
 import { forwardEnabled, inboundEnabled, replyAddress } from "./mail";
 
 const T = "a1B2c3D4".repeat(4); // 32 characters of the token alphabet
@@ -29,6 +29,13 @@ describe("mailboxTokens", () => {
   it("takes the text after the last plus when the rest is the mailbox exactly", () => {
     expect(mailboxTokens([`ziffr+${T}@mail.example.test`], BOX)).toEqual([T]);
     expect(mailboxTokens([`Ziffr+${T}@MAIL.example.test`], BOX)).toEqual([T]);
+  });
+  it("reads the token of an address that also marks an offer, and the mark", () => {
+    const to = [`ziffr+${T}.0123456789@mail.example.test`];
+    expect(mailboxTokens(to, BOX)).toEqual([T]);
+    expect(offerTagIn(to, T)).toBe("0123456789");
+    expect(offerTagIn([`ziffr+${T}@mail.example.test`], T)).toBeNull();
+    expect(mailboxTokens([`ziffr+${T}.xyz@mail.example.test`], BOX)).toEqual([]);
   });
   it("reads the last plus, so the name before it must be the mailbox name exactly", () => {
     expect(mailboxTokens([`ziffr+x+${T}@mail.example.test`], BOX)).toEqual([]);

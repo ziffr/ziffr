@@ -1,8 +1,10 @@
 # @ziffr/feed-sql
 
-A ready [Ziffr](https://github.com/ziffr/ziffr) Feed for SQL databases: one Postgres query per Metric gives each period's value, and the [feed kit](../feed-kit/README.md) records it in Ziffr on a schedule. No code to write. MIT licensed, Node 20 or later. It also serves as the reference example of a Feed built on `@ziffr/feed-kit`.
+A ready [Ziffr](https://github.com/ziffr/ziffr) Feed for SQL databases: one query per Metric gives each period's value, and the Feed records it in Ziffr. Use it when your numbers are in Postgres, BigQuery or Snowflake and you can run a command on a schedule.
 
-## Which one do I use
+There is no code to write. It is built on the [feed kit](../feed-kit/README.md), is MIT licensed and needs Node 20 or later.
+
+## Choose the way for your database
 
 | Your numbers are in | Use |
 | --- | --- |
@@ -10,12 +12,17 @@ A ready [Ziffr](https://github.com/ziffr/ziffr) Feed for SQL databases: one Post
 | BigQuery or Snowflake, and you can run a command on a schedule | This Feed with `dialect: bigquery` or `snowflake` ([Dialects](#dialects)) |
 | BigQuery or Snowflake, and you already use n8n | The n8n templates ([BigQuery](../../docs/automations/bigquery-feed.md), [Snowflake](../../docs/automations/snowflake-feed.md)) |
 
-The user guide's chapter [Fill from a data warehouse](../../docs/user-guide/10-metrics.md#fill-from-a-data-warehouse) walks through each warehouse end to end: the read-only role, the cost limits and how to schedule it. Ziffr never holds the warehouse login.
+The user guide's chapter [Fill from a data warehouse](../../docs/user-guide/12-managing-metrics.md#fill-from-a-data-warehouse) walks through each warehouse end to end: the read-only role, the cost limits and how to schedule it. Ziffr never holds the warehouse login.
 
-## Setting it up
+## Set up the Feed in Ziffr
 
-1. In Ziffr, an Owner or Admin opens Connections → Coming in → Feeds, creates a Feed ("Warehouse") and a Feed Key, and copies the key. Each Metric's owner adds the Feed on the Metric's Description tab, "Who submits".
-2. Write a file with one query per Metric slug:
+1. As an Owner or Admin, open **Connections → Coming in → Feeds** and create a Feed, for example "Warehouse".
+2. Create a Feed Key for it and copy the key. It is shown once.
+3. On each Metric the Feed should fill, its owner adds the Feed under **Who submits** on the Metric's **Description** tab.
+
+## Write the queries
+
+Write a file with one query per Metric slug (the last part of the Metric's address):
 
 ```yaml
 # warehouse.yaml
@@ -35,7 +42,9 @@ metrics:
       group by 1
 ```
 
-3. Run it:
+## Run it
+
+Try it first with `--dry-run`, which shows what would be sent. `--backfill 24` also fills the 24 periods before the current one where they are empty.
 
 ```sh skip="needs a Feed Key and a warehouse database"
 export ZIFFR_URL=https://ziffr.example.com ZIFFR_FEED_KEY=zk_... WAREHOUSE_URL=postgres://readonly@warehouse:5432/db
@@ -43,7 +52,7 @@ npx @ziffr/feed-sql run warehouse.yaml --dry-run
 npx @ziffr/feed-sql run warehouse.yaml --backfill 24
 ```
 
-## Safe by default
+## What keeps it safe
 
 - `:period_start` (the period's first day) and `:period_end` (the day after its last) are bound as query parameters, never pasted into the text. No other parameter is allowed.
 - Every query runs in a read-only transaction, with a 30-second statement timeout (`statement_timeout_ms` in the file changes it). Still, give the Feed a database user that may only read the tables it needs.
@@ -108,3 +117,8 @@ metrics:
 - `:period_start` and `:period_end` are bound as `DATE` parameters. Only a single `select` (or `with ... select`) is allowed; anything else is refused before it reaches BigQuery.
 - Every query is dry-run first. If the estimate is above `max_bytes_billed` the Feed stops with a message naming the estimate and the limit; otherwise the job runs with the same limit and a time limit (`statement_timeout_ms`, 60 seconds by default).
 - BigQuery bills by bytes scanned, so filter on the table's partition column (as above) to keep a query far below the limit.
+
+## Related
+
+- [Feed kit](../feed-kit/README.md): what a run does, and how to write your own Feed.
+- [Feeds guide](../../docs/guides/feeds.md).

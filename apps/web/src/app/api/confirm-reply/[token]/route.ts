@@ -2,7 +2,8 @@
 // when a reply by email arrived that no provider vouched for. A GET only shows the reply and what confirming would do, so a mail
 // scanner prefetching the link records nothing; a button POSTs. A link that is unknown, expired or used answers the same 404
 // page. The page holds only the reply's own words (escaped) and the words of what it would do, a line for each figure and its
-// note; where a note offers a change of the value (spec 0064), a second button takes it. A value without a note has an
+// note; where a note offers a change of the value (spec 0064), a second button takes it, and where only that change
+// does anything (a correction in words), it is the only button. A value without a note has an
 // optional field above Confirm, with the question where its Metric asks; what is typed there comes back with the POST.
 // A value emailed unasked to a person's Quick add address waits at the same link and is shown with its own words.
 import { confirmHeldReply, heldReplyView, type HeldReplyView } from "@ziffr/core/held-replies";
@@ -45,7 +46,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const unasked = view.kind === "capture";
   // Its lines are kept apart, as each may be a value of its own.
   const words = unasked ? view.text.split("\n").map(escape).join("<br>") : escape(view.text);
-  return page(unasked ? "Confirm your value" : "Confirm your reply", `<p>${unasked ? "You sent this by email:" : "You replied by email:"}</p><blockquote>${words}</blockquote>${effect}<p>Only confirm if you sent it. If you did not, close this page: nothing is recorded.</p><form method="post">${noteFields(view)}<p><button type="submit">Confirm</button></p>${offer}</form>`);
+  return page(unasked ? "Confirm your value" : "Confirm your reply", `<p>${unasked ? "You sent this by email:" : "You replied by email:"}</p><blockquote>${words}</blockquote>${effect}<p>Only confirm if you sent it. If you did not, close this page: nothing is recorded.</p><form method="post">${noteFields(view)}${view.offerOnly ? "" : `<p><button type="submit">Confirm</button></p>`}${offer}</form>`);
 }
 
 /** Confirms the reply, with the offered change when that button was pressed: from the page's buttons only. */

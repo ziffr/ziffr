@@ -1,6 +1,7 @@
 "use client";
 // Add, move or end a Hierarchy Item from a month on (spec 0131; GLOSSARY: Hierarchy Item). Earlier months keep their place.
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { isActionError } from "@/lib/action-error";
 
 type Choice = { id: string; name: string };
 const WORDS = { add: "Add an item", move: "Move an item", end: "End an item" } as const;
+const DONE = { add: "Item added.", move: "Item moved.", end: "Item ended." } as const;
 
 /** One small form for the three changes. The choices are the items in the month shown. */
 export function ChangeTree({ hierarchy, month, items, people, me }: { hierarchy: { id: string; version: number }; month: string; items: Choice[]; people: Choice[]; me: string }) {
@@ -28,6 +30,7 @@ export function ChangeTree({ hierarchy, month, items, people, me }: { hierarchy:
     setError(null);
     const answer = await changeTree({ change, hierarchyId: hierarchy.id, version: hierarchy.version, from, name, itemId, parentId, ownerId });
     if (isActionError(answer)) setError(answer.error);
+    else { toast.success(DONE[change]); if (change === "add") setName(""); }
   });
 
   const field = (id: string, label: string, value: string, set: (v: string) => void, choices: Choice[], top?: string) => (
@@ -42,7 +45,7 @@ export function ChangeTree({ hierarchy, month, items, people, me }: { hierarchy:
 
   return (
     <Card>
-      <CardHeader><CardTitle>Change the tree</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Change the items</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         {field("change", "What to do", change, (v) => { setChange(v as keyof typeof WORDS); setError(null); }, Object.entries(WORDS).map(([id, words]) => ({ id, name: words })))}
         {change === "add" && (

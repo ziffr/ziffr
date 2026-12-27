@@ -10,7 +10,7 @@ import { Forbidden, type Actor } from "./actor";
 import type { CapturedPart, CaptureInput, CaptureMetric } from "./capture";
 import { CAPTURE_CHARS } from "./capture-reading";
 import { db } from "./db";
-import { formatValue } from "./format";
+import { formatExact } from "./format";
 import { metricOffer } from "./metric-offer";
 import { peopleIn } from "./submissions";
 import { namesOfSubmittedMetrics } from "./submitted-names";
@@ -147,7 +147,7 @@ export async function quickAnswers(actor: Actor, parts: CapturedPart[], before?:
   // Capture names only Metrics the sender submits to, so each slug here is one of those.
   const write = (slug: string, value: number) => {
     const metric = metrics.find((m) => m.slug === slug);
-    return metric ? formatValue(metric, value, style) : String(value);
+    return metric ? formatExact(metric, value, style) : String(value);
   };
   return Promise.all(parts.map(async (p) => {
     const answer = quickAnswer(p, write, before);

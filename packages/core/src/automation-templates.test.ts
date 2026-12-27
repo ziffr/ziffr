@@ -800,6 +800,18 @@ describe("every Feed template meets the same contract", () => {
       past: "2025-10-01",
     },
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
+    // The Google Forms template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics (a count and an average), and the rows of the response sheet.
+    "google-forms": {
+      nodes: {
+        Settings: [{ json: { periodColumn: "REPLACE-WITH-THE-PERIOD-QUESTION-OR-LEAVE-TO-USE-Timestamp" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "count", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "avg", kind: "range", args: { rest: "score" } }, mode: "range" },
+        ] } }],
+        "Read the form answers": [{ json: { Timestamp: "10/03/2025 09:00:00", Score: "4" } }, { json: { Timestamp: "10/20/2025 09:00:00", Score: "5" } }],
+      },
+      past: "2025-10-01",
+    },
     // The Zoho template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, and the answers to its two questions.
     "zoho-forecast": {
       nodes: {
@@ -858,6 +870,9 @@ describe("every Feed template meets the same contract", () => {
         expect((out.skipped as { why: string }[]).length).toBe(5);
         const many = Array.from({ length: 502 }, (_, i) => ({ metric: `m-${i}`, value: i }));
         expect(((await runNode(wf, "Shape values", { items: [{ json: { rows: many } }], nodes: { "What is filled": [{ json: overview([]) }] } }))[0].json.items as Param[]).length).toBe(500);
+      });
+      it("says a refused Feed Key was refused when the Feed's answer is Ziffr's error (#3574)", async () => {
+        await expect(runNode(wf, "Shape values", { items: [{ json: { rows: [{ metric: "ok", value: 1 }] } }], nodes: { "What is filled": [{ json: { error: { code: "unauthorized", message: "Send a valid Access Key." } } }] } })).rejects.toThrow(/^Ziffr refused the key: .*Check my setup/);
       });
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");

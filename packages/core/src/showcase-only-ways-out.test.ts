@@ -57,6 +57,8 @@ const KEPT_BY: Record<string, How> = {
   // Callers of a locked call, kept out by it and by heldBack / mayAnswer, which are true / false on this Installation.
   "packages/core/src/organisation-billing-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/account-deletion-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
+  "packages/core/src/server-section.ts": via("connects only to a Unix socket on the same machine, named by the server's settings: nothing leaves"),
+  "packages/core/src/db.ts": via("restFetch calls only the Installation's own database service (SUPABASE_REST_URL, set by whoever runs the server): nothing leaves"),
   "packages/core/src/tips-send.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/template-steps-mail.ts": via("sendMail only, after mailOn: refused as 'Email is not set up' (the person copies the steps from the screen instead)"),
   "packages/core/src/onboarding-reminders.ts": via("sendMail only, and only when mailEnabled: refused as 'Email is not set up'"),
@@ -96,6 +98,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/teams-say.ts": via("the send itself, only through sendTeamsActivity, which ends in ask()"),
   "packages/core/src/teams-capture.ts": via("answer() asks mayAnswer, false here; ask() refuses"),
   "packages/core/src/teams-explain.ts": via("heldBack is true here; ask() refuses"),
+  "packages/core/src/assistant-notices.ts": via("sendMail only, after mailOn, false here: no notice goes out, so a held change is stopped; an invitation is refused before that (assertMayInvite asks assertMayLeave, at the proposal and at the release)"),
   "packages/core/src/model-provider.ts": lock("providerRequest asks refuseWayOutInShowcaseOnly before the call"),
   "packages/core/src/whatsapp-connection.ts": via("only through callGraph, which refuses"),
   "packages/core/src/whatsapp-send.ts": via("sendWhatsAppDelivery asks heldBack, true here; callGraph refuses"),
@@ -118,7 +121,11 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/webhooks.ts": via("only isIP from node:net: it parses an address; the send is outboundRequest, which rejects"),
   "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),
   // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
+  "docker/automation-gate.mjs": via("passes connections on to the stack's own proxy and nowhere else; docker/init.mjs refuses Automation when ZIFFR_SHOWCASE_ONLY is on"),
   "docker/clock.mjs": via("calls only its own app (ZIFFR_APP_URL); the Usage Feed child is not started when ZIFFR_SHOWCASE_ONLY is on, and docker/init.mjs refuses its keys"),
+  "packages/core/src/usage-server-set-up.ts": via("asks only the stack's own Auth (SUPABASE_URL) which sign-in ways are on"),
+  "packages/core/src/usage-server-set-up-cli.ts": via("the server operator's --check calls only its own app on 127.0.0.1"),
+  "packages/core/src/automation-setup-cli.ts": via("the server operator's --check calls only its own app on 127.0.0.1; a Webhook it makes is sent by outboundRequest, which refuses here"),
   "docker/showcase-admin.mjs": via("the operator's command: it calls only its own app (ZIFFR_APP_URL, else 127.0.0.1) with the job secret"),
   "docker/pdf-render.mjs": via("the optional PDF service: its browser loads only its own app, and core asks it for nothing on a Showcase-only Installation (deck-pdf.ts)"),
   "docker/pdf-render.test.mjs": via("the service's own test, on this machine alone; not part of the running stack"),
@@ -126,6 +133,7 @@ const KEPT_BY: Record<string, How> = {
   "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
   "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
   "packages/feed-github/src/index.ts": via("a Feed is a program of its own (ADR 0006), never run by this app"),
+  "packages/pack/src/install-flows.ts": via("a command a person or their CI runs with their own n8n address and key (spec 0005); the app never runs it"),
   "packages/sdk/src/index.ts": via("the API client for programs; the app does not use it to call out (its one in-process use, the remote MCP, talks to Ziffr itself)"),
   // The browser, to Ziffr itself.
   "apps/web/src/middleware.ts": via("asks the database whether a Showcase visit is alive; sends nothing to anyone"),

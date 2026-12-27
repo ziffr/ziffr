@@ -27,18 +27,19 @@
 // and 43; at 1.0 in 1, 28 and 1. A real turn in trend is the weak spot: the misses of one line through a bend form one long swing that the estimate
 // of carry-over takes for the series' own past (issue: a better estimate is to be found). Never looser than the bar above: ρ below 0 is taken as 0.
 import { readSeries } from "../basis";
-import { fractionOf, nearest, type Fraction } from "../exact";
+import { fractionOf, nearest, plus, scaled, type Fraction } from "../exact";
 import { formatNumber, type ValueUnit } from "../format";
 import { periodsBetween, type Span } from "../periods";
 import type { ChartPart } from "../result-chart";
 import { changeChart } from "../result-charts";
-import { checkSuitability, SUITABILITY, type Finding, type Rerun } from "../suitability";
+import { checkSuitability, SUITABILITY, type Finding, type Rerun, type Verdict } from "../suitability";
 import { decimalsApart, plainValue, SHARE_UNIT, sizeText, signedText } from "../takeaways/sizes";
 import { changePointJudgement } from "../takeaways/judging";
 import { changeOutlook } from "../takeaways/outlook";
 import { answerTakeaway, refusalTakeaway, sayIn, stamp, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import { say, type CaseKey, type Slots } from "../takeaways/wording";
 import type { Point } from "../types";
+import { spendOn, wideFindings, widthOf } from "../work-bound";
 import { MAX_PERIODS } from "./before-after";
 import { carriesOver, carryOf } from "./carry-over";
 import { add, div, mul, sub, whole } from "./fractions";
@@ -81,16 +82,16 @@ export type ChangePoint = {
 /** Why there is no change point: fewer than 8 values, more than `MOST_VALUES`, or a number too large to work out. */
 export type NoChangePoint = { ok: false; why: "few" | "long" | "huge" };
 
-const ZERO = BigInt(0);
+const [ZERO, TEN] = [BigInt(0), BigInt(10)];
 const smaller = (a: Fraction, b: Fraction) => a.num * b.den < b.num * a.den;
 
 // The straight line through values i up to (not including) j, from running sums: its mean position and value, Sxx, the slope and
 // the squared misses, all exact.
-type Sums = { x: Fraction[]; y: Fraction[]; xx: Fraction[]; xy: Fraction[]; yy: Fraction[] };
+type Sums = Record<"x" | "y" | "xx" | "xy" | "yy", (i: number) => Fraction>;
 type Line = { mx: Fraction; my: Fraction; sxx: Fraction; slope: Fraction; sse: Fraction };
 
 function lineThrough(s: Sums, i: number, j: number): Line {
-  const part = (a: Fraction[]) => sub(a[j], a[i]);
+  const part = (a: (i: number) => Fraction) => sub(a(j), a(i));
   const n = whole(j - i);
   const [sx, sy] = [part(s.x), part(s.y)];
   // Sxx = Σx² − (Σx)² ÷ n, Sxy = Σxy − Σx·Σy ÷ n, Syy = Σy² − (Σy)² ÷ n.
@@ -100,6 +101,40 @@ function lineThrough(s: Sums, i: number, j: number): Line {
   return { mx: div(sx, n), my: div(sy, n), sxx, slope: div(sxy, sxx), sse: sub(syy, div(mul(sxy, sxy), sxx)) };
 }
 
+// The running sums as whole numbers, every value multiplied by the same power of ten (`unit`) so that no fraction is left: what the search for
+// the best date works on. A greatest common divisor at every step of every date was most of the work of the Method.
+type Wholes = { unit: bigint; x: bigint[]; y: bigint[]; xx: bigint[]; xy: bigint[]; yy: bigint[] };
+
+function wholesOf(places: number[], values: number[]): Wholes {
+  const parts = values.map(scaled);
+  const most = Math.max(...parts.map((p) => p.places));
+  const ys = parts.map((p) => p.digits * TEN ** BigInt(most - p.places));
+  const xs = places.map((x) => BigInt(x));
+  const running = (f: (i: number) => bigint) => {
+    const out = [ZERO];
+    for (let i = 0; i < xs.length; i++) out.push(out[i] + f(i));
+    return out;
+  };
+  return { unit: TEN ** BigInt(most), x: running((i) => xs[i]), y: running((i) => ys[i]), xx: running((i) => xs[i] * xs[i]), xy: running((i) => xs[i] * ys[i]), yy: running((i) => ys[i] * ys[i]) };
+}
+
+// The same sums as fractions of the values themselves.
+function fractionsOf(s: Wholes): Sums {
+  const one = BigInt(1);
+  const over = (a: bigint[], den: bigint) => (i: number): Fraction => ({ num: a[i], den });
+  return { x: over(s.x, one), y: over(s.y, s.unit), xx: over(s.xx, one), xy: over(s.xy, s.unit), yy: over(s.yy, s.unit * s.unit) };
+}
+
+// The squared misses of the straight line through values i up to (not including) j, in units of unit²: (n·Sxx·n·Syy − (n·Sxy)²) ÷ (n · n·Sxx), not in lowest terms.
+function missesOf(s: Wholes, i: number, j: number): Fraction {
+  const n = BigInt(j - i);
+  const [sx, sy] = [s.x[j] - s.x[i], s.y[j] - s.y[i]];
+  const xx = n * (s.xx[j] - s.xx[i]) - sx * sx;
+  const xy = n * (s.xy[j] - s.xy[i]) - sx * sy;
+  const yy = n * (s.yy[j] - s.yy[i]) - sy * sy;
+  return { num: yy * xx - xy * xy, den: n * xx };
+}
+
 /** The most likely change in level or trend of a series, as described above; the series is read as every Method reads it. */
 export function changePoint(points: Point[], span: Span): ChangePoint | NoChangePoint {
   const rows = readSeries(points);
@@ -107,19 +142,23 @@ export function changePoint(points: Point[], span: Span): ChangePoint | NoChange
   const segment = SUITABILITY.shift.segment;
   if (n < 2 * segment) return { ok: false, why: "few" };
   if (n > MOST_VALUES) return { ok: false, why: "long" };
-  const xs = rows.map((r) => whole(periodsBetween(rows[0].period, r.period, span)));
+  const places = rows.map((r) => periodsBetween(rows[0].period, r.period, span));
+  const xs = places.map(whole);
   const ys = rows.map((r) => fractionOf(r.value));
-  const running = (f: (i: number) => Fraction): Fraction[] => rows.reduce<Fraction[]>((acc, _r, i) => [...acc, add(acc[i], f(i))], [whole(0)]);
-  const sums: Sums = { x: running((i) => xs[i]), y: running((i) => ys[i]), xx: running((i) => mul(xs[i], xs[i])), xy: running((i) => mul(xs[i], ys[i])), yy: running((i) => mul(ys[i], ys[i])) };
+  const wholes = wholesOf(places, rows.map((r) => r.value));
   const tries = n - 2 * segment + 1;
-  let best: { k: number; sse: Fraction; left: Line; right: Line } | null = null;
+  let best: { k: number; sse: Fraction } | null = null;
   for (let k = segment; k <= n - segment; k++) {
-    const [left, right] = [lineThrough(sums, 0, k), lineThrough(sums, k, n)];
-    const sse = add(left.sse, right.sse);
-    if (!best || smaller(sse, best.sse)) best = { k, sse, left, right };
+    const sse = plus(missesOf(wholes, 0, k), missesOf(wholes, k, n));
+    // Counted against the work budget of the Method that is running (work-bound.ts), like every other exact step on wide values.
+    spendOn(widthOf(sse), widthOf(sse));
+    if (!best || smaller(sse, best.sse)) best = { k, sse };
   }
-  const { k, sse, left, right } = best!;
-  const one = lineThrough(sums, 0, n);
+  const { k } = best!;
+  // Only the lines that are used are worked out as fractions in lowest terms: the two of the best date and the one through everything.
+  const sums = fractionsOf(wholes);
+  const [left, right, one] = [lineThrough(sums, 0, k), lineThrough(sums, k, n), lineThrough(sums, 0, n)];
+  const sse = add(left.sse, right.sse);
   const d = n - 2 * 2;
   // Found: (SSE₀ ÷ SSE₁)^d is above (20 · tries)², compared by multiplying out so that two lines with no misses at all (SSE₁ = 0) are above
   // every bar, and one line with none (SSE₀ = 0, so SSE₁ = 0 too) is above none. A ratio exactly at the bar cannot occur (the ratio of two sums of squares is a fraction, and a fraction
@@ -164,25 +203,37 @@ export function moving(v: number, unit: ValueUnit, decimals: number, ctx: Takeaw
   return sayIn(v > 0 ? "cp-up" : v < 0 ? "cp-down" : "cp-flat", { size: sizeText(v, unit, decimals, ctx.style), span }, ctx);
 }
 
-/** The change point of a series' latest `MAX_PERIODS` periods with the verdict of the suitability checks (8 periods, variation, gaps,
- * far-off values, the far-off values asked by the change point itself: whether leaving out the 1 to 3 most extreme moves the change in slope by
- * more than a fifth of its range, or makes the change go away). `found()` is the latest run the far-off check asked for, the one that gave
- * the finding, or undefined where it asked for none. The Takeaway and the Heads-up of a change of direction read this one. */
-export function checkedChangePoint(name: string, points: Point[], span: Span) {
+/** The change point of a series' latest `MAX_PERIODS` periods and the verdict of its suitability checks, each worked out when it is first asked for: the checks
+ * run the change point again without the far-off values, several times the work of the change point itself, and a reader that has no use for a series' change
+ * (the Heads-up of a change of direction) never asks for them. `found()` is the latest run the far-off check asked for, the one that gave the finding, or
+ * undefined where it asked for none. */
+export function readChangePoint(name: string, points: Point[], span: Span) {
   const all = readSeries(points);
   const rows = all.slice(-MAX_PERIODS);
   let last: { found: boolean; period: string } | undefined;
+  let known: ChangePoint | NoChangePoint | undefined;
+  let checked: Verdict | undefined;
+  // Values too wide to work out exactly (work-bound.ts) are refused before any exact arithmetic; a series that is refused for that has no result to read,
+  // and every reader looks at the refusals first.
+  const result = () => (known ??= wideFindings([{ name, points: rows }]).length > 0 ? { ok: false, why: "huge" } : changePoint(rows, span));
   const rerun = (left: ReadonlySet<string>): Rerun => {
-    const r = changePoint(rows.filter((p) => !left.has(p.period)), span);
+    // With nothing left out it is the change point itself.
+    const r = left.size === 0 ? result() : changePoint(rows.filter((p) => !left.has(p.period)), span);
     if (!r.ok) return null;
     last = { found: r.found, period: r.period };
     return { value: r.found ? r.slopeChange : 0, range: 2 * r.slopeHalf };
   };
-  const verdict = checkSuitability("changePoint", { series: [{ name, points: rows }], span, rerun });
-  // Worked out only past the checks, so that values too wide to work out exactly (work-bound.ts) are refused before any exact arithmetic; a series that
-  // is refused for that has no result to read, and every reader looks at the refusals first.
-  const result: ChangePoint | NoChangePoint = verdict.refusals.some((f) => f.case === "refuse-exact-places" || f.case === "refuse-exact-orders") ? { ok: false, why: "huge" } : changePoint(rows, span);
+  const verdict = () => (checked ??= checkSuitability("changePoint", { series: [{ name, points: rows }], span, rerun }));
   return { all, rows, result, verdict, found: () => last };
+}
+
+/** The change point of a series' latest `MAX_PERIODS` periods with the verdict of the suitability checks (8 periods, variation, gaps,
+ * far-off values, the far-off values asked by the change point itself: whether leaving out the 1 to 3 most extreme moves the change in slope by
+ * more than a fifth of its range, or makes the change go away): `readChangePoint` with both worked out, the checks first. The Takeaway reads this one. */
+export function checkedChangePoint(name: string, points: Point[], span: Span) {
+  const read = readChangePoint(name, points, span);
+  const verdict = read.verdict();
+  return { ...read, verdict, result: read.result() };
 }
 
 /** The Takeaway of a change point: "Around March 2026, Signups changed: before, it went up 120 a month; since, down 40 a month;

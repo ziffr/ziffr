@@ -21,6 +21,16 @@ describe("PlanCard", () => {
     expect(html(plan("Team"))).toContain("Takeaways and Heads-ups are always free.");
   });
 
+  it("says Promotions are in Business and the trial, and nothing on a plan name it does not know", () => {
+    const plan = (name: string): BoughtPlan => ({ name, scheduled: null, paymentProblem: null, pool: null, workspaces: null, people: null, guests: null });
+    const html = (p: BoughtPlan | null, offer: UpgradeOffer | null = null) => renderToStaticMarkup(<PlanCard usage={null} plan={p} trial={null} offer={offer} />);
+    expect(html(plan("Business"))).toContain("Included: try a change");
+    expect(html(null, { kind: "trial", daysLeft: 5 } as UpgradeOffer)).toContain("Included: try a change");
+    expect(html(plan("Team"))).toContain("Included in the Business plan");
+    expect(html(null, { kind: "free" } as UpgradeOffer)).toContain("Included in the Business plan");
+    expect(html(null)).not.toContain("Promotions");
+  });
+
   it("opens the plans on the page when it can, else hands over", () => {
     expect(card(true, null)).toContain('href="/settings/plan?view=plans"');
     expect(card(true, null)).toContain("Change plan");

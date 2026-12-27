@@ -11,6 +11,7 @@ import { recordInstallationEventStrict } from "./installation-admins";
 import { closingWorkspacesOf } from "./account-and-workspaces-deletion";
 import { assertOwnAccount, DATA_DOWNLOADS_PER_HOUR, DataDownloadLimit, type Myself } from "./personal-data";
 import { visibleMetricIdsStrict } from "./access";
+import { combinesValues } from "./metric-choices";
 import { openRows } from "./sealed-columns";
 import { getMetrics, getObservations } from "./workspace-data";
 
@@ -68,7 +69,9 @@ export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId:
   if (guest && (await counted((q) => q.eq("submitter_id", personId))) > OWNED_VALUES_PER_FILE) throw new Refused(TOO_MANY);
   const values = wanted.length ? await getObservations(ws, wanted) : [];
   // A Guest (or Contact) takes only the values they sent themselves, on any Metric; chosen in the query, not in memory.
-  const own = guest ? await getObservations(ws, undefined, personId) : [];
+  // A figure made from several people's values (Add up, Average, Min, Max) is not one they sent, so it is left out.
+  const single = new Set(metrics.filter((m) => !combinesValues(m)).map((m) => m.id));
+  const own = guest ? (await getObservations(ws, undefined, personId)).filter((o) => single.has(o.metric_id)) : [];
   type NoteRow = { metric_id: number; period_start: string; kind: string; words: string | null };
   const noteRows: { data: NoteRow[] | null; error: unknown } = ownedIds.length ? await db().from("value_notes").select("metric_id, period_start, kind, words").in("metric_id", ownedIds) : { data: [], error: null };
   if (noteRows.error) throw new Error(FAILED);

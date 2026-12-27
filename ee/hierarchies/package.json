@@ -2,7 +2,7 @@
   "name": "@ziffr/ee-hierarchies",
   "version": "0.0.0",
   "private": true,
-  "description": "Hierarchies: a tree of items with owners, made from a file and changed from a period on (spec 0131). Paid feature: Ziffr Business License, see ../LICENSE.",
+  "description": "Hierarchies: items with owners, one level below another, made from a file and changed from a period on (spec 0131). Paid feature: Ziffr Business License, see ../LICENSE.",
   "license": "SEE LICENSE IN ../LICENSE",
   "type": "module",
   "exports": {

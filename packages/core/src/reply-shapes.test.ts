@@ -30,9 +30,10 @@ describe("a number as a person writes it", () => {
     ["about 2000", 2000], ["ca. 2000", 2000], ["2000 EUR", 2000], ["2000 Euro", 2000], ["Hi,\n\n2000\n\nSent from my iPhone", 2000],
     ["2000\n\nVon meinem iPhone gesendet", 2000],
   ])("%j is %s", (text, value) => expect(valueOf(text)).toBe(value));
-  it("reads 2.000 by the Workspace's Number Style: a group of thousands in German, a decimal in English", () => {
+  it("reads 2.000 as thousands in German, and asks back in English instead of taking it as 2", () => {
     expect(valueOf("2.000", "1.234,5")).toBe(2000);
-    expect(valueOf("2.000")).toBe(2);
+    expect(valueOf("2.000")).toBe("not_read");
+    expect(valueOf("2.5")).toBe(2.5);
   });
   it("still asks about a year beside words that are near today's", () => {
     expect(read("2026 saved")).toMatchObject({ kind: "not_read" });

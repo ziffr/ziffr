@@ -4,6 +4,7 @@
 import { notFound, redirect } from "next/navigation";
 import { can, Forbidden } from "@ziffr/core/actor";
 import { openSnapshot, type OpenSnapshot } from "@ziffr/core/snapshots";
+import { workspaceName } from "@ziffr/core/workspace-settings";
 import { currentActor } from "@/lib/viewer";
 import { getProfileMap } from "@/lib/data";
 import { SnapshotScreen } from "./screen";
@@ -23,9 +24,9 @@ export default async function SnapshotPage({ params }: { params: Promise<{ id: s
   }
   if (snapshot.dashboardId !== dashboardId) redirect(`/dashboards/${snapshot.dashboardId}/snapshots/${snapshot.id}`);
   const actor = await currentActor();
-  const people = await getProfileMap();
+  const [people, workspace] = await Promise.all([getProfileMap(), workspaceName(actor)]);
   // A Snapshot keeps only the owners of its Metrics (shownData), so the Versions list names editors from the Workspace's people as this person may see them (a Guest only themselves).
   // View Links are the dashboard owner's, of a Snapshot that is shown (#178).
   const owner = snapshot.canDelete && Boolean(snapshot.shownAt);
-  return <SnapshotScreen snapshot={snapshot} people={Object.values(people)} takenBy={people[snapshot.takenBy]?.name ?? "someone"} canCreate={can(actor, "create")} viewLinks={owner && can(actor, "share")} />;
+  return <SnapshotScreen snapshot={snapshot} workspace={workspace} people={Object.values(people)} takenBy={people[snapshot.takenBy]?.name ?? "someone"} canCreate={can(actor, "create")} viewLinks={owner && can(actor, "share")} />;
 }

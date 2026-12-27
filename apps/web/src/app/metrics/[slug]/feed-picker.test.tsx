@@ -9,6 +9,7 @@ const actions = vi.hoisted(() => ({ createFeed: vi.fn(async () => ({ ok: true, v
 vi.mock("@/app/feed-actions", () => actions);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/app/connectors/send/templates-panel", () => ({ TemplatesPanel: (p: { defaultFeedId: string | null; currentMetricId: number; initialTemplate?: string }) => <div data-testid="templates">{`${p.currentMetricId}|${p.defaultFeedId}|${p.initialTemplate ?? ""}`}</div> }));
 vi.mock("@/lib/action-error", () => ({ shown: (e: unknown) => String(e), unwrap: (r: unknown) => (r as { value?: unknown }).value ?? r }));
 import { FeedControls, FeedFigure } from "./feed-picker";
 
@@ -20,7 +21,7 @@ async function mount(node: React.ReactNode) {
 }
 afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.clearAllMocks(); });
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === words)!;
-const metric = { id: 7, name: "Revenue" };
+const metric = { id: 7, name: "Revenue", period: "monthly" };
 
 describe("values from a Feed", () => {
   it("with no Feed left, offers Create a Feed to who may, and adds the new Feed to the Metric", async () => {
@@ -36,6 +37,17 @@ describe("values from a Feed", () => {
     await act(async () => { button("Create and add").click(); await new Promise((r) => setTimeout(r, 5)); });
     expect(actions.createFeed).toHaveBeenCalledWith("HubSpot");
     expect(actions.addFeedToMetric).toHaveBeenCalledWith(7, "feed-1");
+  });
+
+  it("with a template chosen, does not say the key comes next under Connections", async () => {
+    const template = { id: "google-sheets", label: "Google Sheets", group: "Spreadsheets and tables", reads: "Rows", needs: "A login", period: null, figures: [], rows: true, sheet: true, login: null };
+    await mount(<FeedControls metric={metric} choices={[]} taken={[]} make="may" offer={{ templates: [template], makeTemplates: [] }} />);
+    await act(async () => { button("Create a Feed…").click(); });
+    expect(document.body.textContent).toContain("Its key comes next");
+    await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="Choose a template"]')!.click(); });
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-template="google-sheets"]')!.click(); });
+    expect(document.body.textContent).not.toContain("Its key comes next");
+    expect(document.body.textContent).toContain("Its template comes next, and makes its key.");
   });
 
   it("with no Feed left, tells who may not whom to ask, with no control", async () => {
@@ -97,5 +109,28 @@ describe("the figure of a Feed", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(button("Save").disabled).toBe(true);
     expect(actions.setFeedFigure).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Templates button under Who submits", () => {
+  const offer = { templates: [], makeTemplates: [] };
+  const choices = [{ id: "f1", name: "n8n" }, { id: "f2", name: "HubSpot" }];
+  const panel = () => host.querySelector('[data-testid="templates"]')?.textContent;
+
+  it("opens the templates for this Metric with its Feed", async () => {
+    await mount(<FeedControls metric={metric} choices={choices} taken={["f2"]} make="may" offer={offer} />);
+    expect(panel()).toBeUndefined();
+    await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Templates")!.click(); });
+    expect(panel()).toBe("7|f2|");
+  });
+
+  it("opens at once on the template a new Metric was made with", async () => {
+    await mount(<FeedControls metric={metric} choices={choices} taken={["f1"]} make="may" offer={{ ...offer, initial: { template: "google-sheets", feedId: "f1" } }} />);
+    expect(panel()).toBe("7|f1|google-sheets");
+  });
+
+  it("is not there for who may not make a Feed", async () => {
+    await mount(<FeedControls metric={metric} choices={choices} taken={["f1"]} make="ask" offer={offer} />);
+    expect(host.textContent).not.toContain("Templates");
   });
 });

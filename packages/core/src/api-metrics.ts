@@ -6,6 +6,7 @@
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
+import { PERIOD_CHOICES } from "./metric-choices";
 import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
 import { cleanAllowedRange } from "./allowed-range";
@@ -31,12 +32,12 @@ import { withVersionNote } from "./versions";
 import { setMetricWorkflow, setWorkflowCheck } from "./workflows";
 import { audit, auditedAsActor } from "./audit-log";
 import type { WorkflowConfig, WorkflowStep } from "./types";
-import { isPeriodStart, periodStart } from "./periods";
+import { isPeriodStart, outsideSeriesDays, projectionOver } from "./periods";
 import { normalizeMetric } from "./metric-row";
 import { CALCULATION_NOTE_MAX } from "./calculation-note";
 import { getMetrics, getSeriesValues } from "./workspace-data";
 import { peopleFor, visibleToPrograms } from "./access";
-import type { Metric, SourceId } from "./types";
+import type { Metric, PeriodChoice, SourceId } from "./types";
 import { workspaceToday } from "./workspace-clock";
 import { cleanOtherNames } from "./other-names";
 import { teamsOffered } from "./teams-api";
@@ -115,12 +116,24 @@ function keyPrompts(workspaceId: string, effects: MetricEffects, heard?: (submit
   };
 }
 
+/** The key's creator adding themself to a Metric without a Workflow gets no first Prompt: they are the one acting, and
+ * someone who only types in their own numbers must be able to be a Submitter without any message. With a Workflow they
+ * are asked on its schedule anyway, so the first Prompt goes as usual. Only for keys: the app is unchanged. */
+function unlessOwnUnscheduled(prompt: MetricEffects["promptSubmitter"], creatorId: string, scheduled: boolean, skipped?: () => void): MetricEffects["promptSubmitter"] {
+  return async (metricId, submitterId, by) => {
+    if (submitterId !== creatorId || scheduled) return prompt(metricId, submitterId, by);
+    skipped?.();
+    return false;
+  };
+}
+
 /** What happened about the first message of one person or Feed a key named on a new Metric, as a fact in words. It says
  * only what the app tells whoever adds a Submitter, about people the creator has just named: never an address, a handle
  * or a provider's words. No name in it: the answer is kept 24 hours for a retry. */
-function firstMessage(id: string, became: FirstAnswer | "feed" | undefined): ApiFirstMessage {
+function firstMessage(id: string, became: FirstAnswer | "feed" | "own" | undefined): ApiFirstMessage {
   const said = (state: ApiFirstMessage["state"], words: string): ApiFirstMessage => ({ person_id: id, state, words });
   if (became === "feed") return said("feed", "A Feed gets no message: it is a program and sends values itself.");
+  if (became === "own") return said("not_sent", "No message was sent: it is the key's own creator, and the Metric has no schedule, so nothing asks them for it.");
   if (became === "limit") return said("limit", `No first message was sent: the limit of ${FIRST_PROMPTS_PER_PERSON_PER_DAY} first messages a day to one person, for those set off by programs and assistants, is reached.`);
   if (!became) return said("not_sent", "No first message was sent.");
   const label = CONNECTORS[became.connector].label;
@@ -164,7 +177,8 @@ async function splitSubmitters(creator: Actor, ids: unknown): Promise<{ people: 
 
 /** Creates a Metric owned by the key's creator (scope metrics:write) and returns it as programs see it. Refused when
  * the creator's current role may not create (Guests), and in the demo. With `submitters`, the key needs metrics:edit
- * too: each one gets a first Prompt, so naming others reaches people. Everything is checked before the Metric exists. */
+ * too: each one gets a first Prompt, so naming others reaches people. The creator, as their own Submitter of a Metric
+ * without a Workflow, gets none. Everything is checked before the Metric exists. */
 export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMetricInput, effects: MetricEffects = metricEffects): Promise<ApiMetricDetail> {
   assertScope(actor, "metrics:write");
   // The key's creator, with their role as it is now (actorForKey reads it on every call).
@@ -193,7 +207,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   const workflow = input.workflow === undefined || input.workflow === null ? null : await checkWorkflowChoice(actor, creator, { id: 0, owner_id: creator.personId, formula: null }, input.workflow);
   const keyName = actor.key ? await nameOf(actor) : null;
   const submitters = [...new Set([...(input.submit ? [actor.personId] : []), ...people])];
-  const heard = new Map<string, FirstAnswer>();
+  const heard = new Map<string, FirstAnswer | "own">();
   const { id } = await createMetric(creator, {
     ...(rating ? { kind: "rating", ...(typeof input.scale === "string" ? { scalePreset: input.scale } : { scalePreset: "custom", scale: input.scale }) } : {}),
     name: String(input?.name ?? ""),
@@ -205,7 +219,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
     submitters,
   }, {
     ...effects,
-    promptSubmitter: keyPrompts(actor.workspaceId, effects, (who, became) => heard.set(who, became)),
+    promptSubmitter: unlessOwnUnscheduled(keyPrompts(actor.workspaceId, effects, (who, became) => heard.set(who, became)), actor.personId, workflow?.id != null, () => heard.set(actor.personId, "own")),
     recordCreated: (metricId, by) => effects.recordCreated(metricId, by, keyName ? `Created through the API (key “${keyName}”)` : "Created through the API"),
   }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined }).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   // The creator owns the Metric they just made, so the range is theirs to set; it is checked above, and a Target outside it is refused here.
@@ -341,7 +355,7 @@ export type ApiMetricPatch = {
   format?: "number" | "currency" | "percent";
   /** Only while the Metric has no values and no targets or projections by period (the core says so otherwise). */
   period?: "day" | "week" | "month" | "quarter" | "year";
-  submission_rule?: "reject" | "overwrite" | "add" | "keep_both";
+  submission_rule?: PeriodChoice;
   /** Its Sources, all of them: the ones left out are turned off. */
   sources?: string[];
   polarity?: "higher" | "lower" | "target";
@@ -364,7 +378,7 @@ export type ApiMetricPatch = {
 
 const FORMAT_WORDS = ["number", "currency", "percent"];
 const PERIOD_WORDS = ["day", "week", "month", "quarter", "year"];
-const RULE_WORDS = ["reject", "overwrite", "add", "keep_both"];
+const RULE_WORDS = PERIOD_CHOICES;
 const POLARITY_WORDS = ["higher", "lower", "target"];
 
 /** Refuses, before the Metric exists, a Target Range that lies outside the range asked for (the rule of assertTargetRangeInside). */
@@ -419,6 +433,11 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
   return { creator, metric };
 }
 
+/** The Audit Log line for a key's change of what a Metric is called or says: the field names, never the words. */
+export async function auditDetailsChanged(creator: Actor, metric: Pick<Metric, "id" | "name">, fields: readonly string[]): Promise<void> {
+  if (fields.length) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields: [...fields] } });
+}
+
 /** Changes a Metric for a key with metrics:edit, as its creator: its description (name, description, Calculation Note, Other Names, unit, format,
  * In-period Aggregation, Polarity, Target Range, Attainment method, and the period while it has no values), its Sources and,
  * for its owner, its Workflow, as the Metric's page and the Workflow dropdown do. Everything is checked before the
@@ -460,7 +479,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     // A key's change of what a Metric is called or says is read by other people and their assistants: the Audit Log names
     // the key and the fields (never the words, which are sealed).
     const fields = (["name", "description", "calculation_note", "other_names", "unit", "format", "period", "submission_rule", "ask_for_note", "accepts_future_periods"] as const).filter((f) => p[f] !== undefined);
-    if (fields.length && actor.key) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields } });
+    if (actor.key) await auditDetailsChanged(creator, metric, fields);
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });
     // Last, so that every other refusal (422 "nothing was changed") comes before the Tags are touched. Only a Tag limit can refuse here,
@@ -524,15 +543,15 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
   if (!Array.isArray(items) || items.length < 1 || items.length > SERIES_ITEMS_MAX) throw new MetricChangeRefused(`Send 1 to ${SERIES_ITEMS_MAX} items.`);
   const span = metric.period;
   const ys = await yearStartFor(actor.workspaceId, span);
-  const now = periodStart(await workspaceToday(actor.workspaceId), span, ys);
+  const today = await workspaceToday(actor.workspaceId);
   const last = new Map<string, number | null>();
   for (const it of items) {
     const period = typeof it?.period === "string" ? it.period : "";
     const value = it?.value === null ? null : typeof it?.value === "number" && inRange(it.value) ? it.value : undefined;
     const shown = period.slice(0, 20) || "A period";
-    if (!isPeriodStart(period, span, ys) || period < "1900-01-01" || period > "2199-12-31") throw new MetricChangeRefused(`${shown} is not the first day of one of this Metric's periods (${span}) between 1900 and 2199.`);
+    if (!isPeriodStart(period, span, ys) || outsideSeriesDays(period)) throw new MetricChangeRefused(`${shown} is not the first day of one of this Metric's periods (${span}) between 1900 and 2199.`);
     if (value === undefined) throw new MetricChangeRefused(`The value for ${period} must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}, or null to remove it.`);
-    if (kind === "projection" && period < now) throw new MetricChangeRefused(`${period} is over: a Projection is for the current period or a later one.`);
+    if (kind === "projection" && projectionOver(period, today, span, ys)) throw new MetricChangeRefused(`${period} is over: a Projection is for the current period or a later one.`);
     last.set(period, value);
   }
   // A Rating takes no Projection and only Steps as Targets (spec 0122): refused before anything is written.
@@ -645,7 +664,7 @@ export async function listSubmittersWithKey(actor: Actor | KeyActor, slug: strin
 }
 
 /** Adds and removes Submitters of a Metric for a key with metrics:edit, as its creator: only when they own the Metric
- * or are its Editor, as on its page (an Editor adds only people who see it already). People and Contacts get a Token and a first Prompt; a Feed is added as on the
+ * or are its Editor, as on its page (an Editor adds only people who see it already). People and Contacts get a Token and a first Prompt (not the creator themself on a Metric without a Workflow); a Feed is added as on the
  * Metric's page, turning the API Source on. At most SUBMITTERS_PER_CHANGE each way, all checked first. */
 export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string, change: { add?: string[]; remove?: string[] }, effects: MetricEffects = metricEffects): Promise<{ submitters: ApiSubmitter[]; added: number; removed: number }> {
   const { creator, metric } = await changeableByKey(actor, slug);
@@ -663,7 +682,7 @@ export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string
   await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
     const id = metric.id as number;
     // Additions first: they are what can still fail (a Feed deleted meanwhile), and then nothing was removed yet.
-    if (add.people.length) added += (await addSubmitters(creator, id, add.people, { ...effects, promptSubmitter: keyPrompts(actor.workspaceId, effects) })).length;
+    if (add.people.length) added += (await addSubmitters(creator, id, add.people, { ...effects, promptSubmitter: unlessOwnUnscheduled(keyPrompts(actor.workspaceId, effects), actor.personId, (metric as { workflow_id?: number | null }).workflow_id != null) })).length;
     for (const f of add.feeds) { await addFeedToMetric(creator, id, f); added++; }
     const rmPeople = [...new Set(rm.filter((x) => !rmFeeds.has(x)))];
     if (rmPeople.length) removed += (await removeSubmitters(creator, id, rmPeople)).length;

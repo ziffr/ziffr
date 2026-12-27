@@ -57,7 +57,12 @@ export const FEATURES = {
   // Every paid plan from Founder onward carries it (Ziffr Cloud's data); the demo and Practice Workspaces have it on (see featureAccess).
   goals_ratings: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Ratings and Goals: Metrics whose values are steps on a Scale, with a check-in sentence." },
   // Hierarchies (spec 0131, ee/hierarchies): making a Hierarchy and changing its items. Reading what exists never needs it.
-  hierarchies: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Hierarchies: a tree of items with owners, made from a file." },
+  hierarchies: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Hierarchies: items with owners, one level below another, made from a file." },
+  // Promotion (spec 0136): giving a Workspace a Stage and carrying changes into it, checked for the target Workspace. In the
+  // Business plan and the Trial (Ziffr Cloud's data). When a plan ends, Stages and what was promoted stay.
+  promotion: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Promotion: Stages for Workspaces and carrying changes from one Workspace into another." },
+  // Starter Kit flows (GLOSSARY: Starter Kit). Which Plans carry `kit_tools` is Ziffr Cloud's data.
+  kit_tools: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Kit Tools: installing a Starter Kit's flows into n8n from its repository." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },
@@ -327,7 +332,9 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   const catalogue = catalogueVersion(input.catalogue);
   const entries = Object.entries(input.values);
   if (entries.length > MAX_KEYS) throw new Error("Too many keys.");
-  for (const [k, v] of entries) if (!featureValueFits(k, v)) throw new InvalidFeatureInput(`The value of ${k} does not fit.`);
+  for (const [k, v] of entries) {
+    if (!featureValueFits(k, v)) throw new InvalidFeatureInput(`The value of ${k} does not fit.`);
+  }
   // One transaction (a function in the database): the plan is never left half replaced.
   const { error } = await db().rpc("feature_access_set_size_catalogue", { p_size: size, p_values: input.values, p_catalogue: catalogue });
   if (error) throw new Error("The plan could not be saved.");

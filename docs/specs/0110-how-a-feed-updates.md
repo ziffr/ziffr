@@ -273,6 +273,7 @@ Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** 
 - Taking away the only thing in a period (an empty flag from the Feed with no other value or set left) is refused with `would_be_empty`: a period always keeps a figure. Owner may overrule.
 - The pre-recording checks (Unusual Value, a Lock's proposed Correction) see the set's own figure, and 0 on removal.
 - A State call may carry up to 20,000 items; an Events call keeps 500.
+- A State call holds at most 2,000 sets (distinct Metric and period), refused with a 400 before any work: a longer call could outlive the ten minutes its batch holds the Feed and overwrite newer data.
 
 ### A resend after a roll-up, a Correction or a person's value (fix round 1 of ticket 7)
 

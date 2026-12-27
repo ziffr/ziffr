@@ -93,7 +93,7 @@ Two things follow from the Snapshot's own rules and are said in the user guide:
 
 #### Slides that keep numbers
 
-A slide **keeps numbers** when it holds a Snapshot Part, or was made by adding a Snapshot (its frame stores the Snapshot's id and nothing else, so deleting the part does not turn the slide live). Everything on such a slide that draws numbers, Widgets and [Slide Elements](0057-designed-slides.md) alike, draws that Snapshot's kept numbers, by the rules below for a part. Nothing on it draws a live number:
+A slide **keeps numbers** when it holds a Snapshot Part, or was made by adding a Snapshot (its frame stores the Snapshot's id and nothing else, so deleting the part does not turn the slide live). Everything on such a slide that draws numbers, Widgets and [Slide Elements](0057-slides-that-look-designed.md) alike, draws that Snapshot's kept numbers, by the rules below for a part. Nothing on it draws a live number:
 
 - A viewer who may not open the Snapshot, or may not see one of the shape's Metrics, or looks at a Metric the Snapshot did not keep, reads "These numbers are not shown to you: this slide keeps a Snapshot's numbers." in its place.
 - A Widget or element there adds no Metric to the deck either, so the deck's Share opens nothing through it.

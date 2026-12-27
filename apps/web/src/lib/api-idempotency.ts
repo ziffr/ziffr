@@ -14,7 +14,7 @@ export function idempotencyKey(req: Request): string | null {
 /** The answer to an idempotent call: 409 for a key reused with another body or while its first call still runs (the
  * `call` names it), else the answer with Retry-After when a limit was met, Idempotent-Replayed for a stored answer
  * given again, and the `fresh` headers only for an answer given now. */
-export function idempotentAnswer(result: Awaited<ReturnType<typeof once>>, call: "creation" | "submission" | "batch" | "Undo", retryAfter: number | null, fresh: Record<string, string> = {}): Response {
+export function idempotentAnswer(result: Awaited<ReturnType<typeof once>>, call: "creation" | "submission" | "batch" | "Undo" | "change", retryAfter: number | null, fresh: Record<string, string> = {}): Response {
   // Two codes, so a program tells them apart without reading words: `in_progress` (wait, or ask GET /idempotency/{key})
   // and `idempotency_conflict` (the same key with another body: use a new key for new numbers).
   if ("conflict" in result) {

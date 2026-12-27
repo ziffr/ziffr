@@ -16,7 +16,7 @@
 //   (/api/auth/send-email), which Auth signs. Amazon SNS posts SES's bounces and reports to
 //   /api/email/ses-feedback, which it signs (ses-feedback.ts). The remote MCP Server (/mcp, spec 0023) takes
 //   only a bearer credential in each request, like the API; the OAuth endpoints assistants call from their servers
-//   (/oauth/register, /oauth/token, /oauth/revoke) and the metadata under /.well-known/ take no session either. The
+//   (/oauth/register, /oauth/token, /oauth/revoke), the code exchange of the console sign-in (/console-signin/token, its own secret) and the metadata under /.well-known/ take no session either. The
 //   consent screen (/oauth/authorize) needs the session like any page. An Import Link (/api/release-import/<secret>.csv, spec 0081) is its own secret, read by spreadsheets without cookies, checked by its route handler on every read. A Calendar Link (/cal/<secret>.ics, spec 0027) is its own
 //   secret, fetched by calendar apps without cookies; its route handler checks it on every fetch. Slack's OAuth callback (/api/slack/oauth) needs the session like any page.
 // - The Admin Address (spec 0066), where the server sets one: the Installation's pages answer only there, and it
@@ -41,11 +41,11 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 /** What a Showcase visit never opens: its person is made up, so nothing that could make a key, a Webhook, an assistant, a plan or a way to sign in. */
-export const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/showcase\/partner(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
+export const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists|promotions)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/showcase\/partner(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/, /^\/console-signin(\/|$)/];
 const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act$/, /^\/r(\/|$)/, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
-const OAUTH_OPEN = new Set(["/oauth/register", "/oauth/token", "/oauth/revoke", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"]);
+const OAUTH_OPEN = new Set(["/oauth/register", "/oauth/token", "/oauth/revoke", "/console-signin/token", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"]);
 
 /** The signed-in person's token claims, checked locally against Supabase's published keys; null when there is none
  * or it cannot be read. Only reads: a refreshed session is written by the full check further down. */
@@ -176,6 +176,13 @@ async function handleAdmin(req: NextRequest, next: (req: NextRequest) => Promise
   headers.set("content-security-policy", own["content-security-policy"]);
   headers.set("x-nonce", nonce);
   return stamp(await next(new NextRequest(req, { headers })));
+}
+
+/** What the sign-in page is given: the page to go back to, or for the front page only a sign-up link's Partner Code (the page checks its shape). */
+function signInQuery(path: string, url: NextRequest["nextUrl"]): string {
+  if (path !== "/") return `?next=${encodeURIComponent(path + url.search)}`;
+  const partner = url.searchParams.get("partner");
+  return partner ? `?partner=${encodeURIComponent(partner.slice(0, 41))}` : "";
 }
 
 async function handle(req: NextRequest) {
@@ -310,7 +317,7 @@ async function handle(req: NextRequest) {
   if (!claims && !OPEN.some((r) => r.test(path))) {
     const to = req.nextUrl.clone();
     to.pathname = "/login";
-    to.search = path === "/" ? "" : `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+    to.search = signInQuery(path, req.nextUrl);
     return NextResponse.redirect(to);
   }
   return res;

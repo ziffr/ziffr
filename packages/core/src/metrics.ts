@@ -1,5 +1,7 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
+import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
 import { deleteForecasts } from "./forecast-values";
 import { REMOVED_NUMBER_CELL, cellsOfRemovedNumbers } from "./archived-metrics";
 import { personBlockedIn } from "./user-block";
@@ -8,7 +10,7 @@ import { closeForSystem } from "./system-closes";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { forgetInCombined, holdCombined } from "./internal/combined-delivery";
-import { openNames, openOne, openRows, reserveIds, sealRow, sealedPatch } from "./sealed-columns";
+import { openNames, openOne, openRows, reserveIds, sealedNumberColumn, sealRow, sealedPatch, SEALED_NUMBERS } from "./sealed-columns";
 import { ASK_NOTE, ASK_NOTE_DEFAULT, ASK_NOTE_MANY, ASK_NOTE_SETTING, isAskNote } from "./ask-note";
 import { refuseInDemo } from "./demo";
 import { CONNECTORS } from "./connectors/index";
@@ -16,24 +18,24 @@ import type { FirstAsk } from "./asked-message";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { parseSeriesLine } from "./series-lines";
 import { assertSeesMetrics } from "./sharing";
-import type { Aggregation, MetricDescription, Period, SourceId } from "./types";
+import type { PeriodChoice, Aggregation, MetricDescription, Period, SourceId } from "./types";
 import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
 import { deliverPrompt, type PromptOutcome } from "./deliveries";
-import { audit } from "./audit-log";
+import { audit, auditMany } from "./audit-log";
 import { cleanAllowedRange, hasRange, rangeOf } from "./allowed-range";
 import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInside, RANGE_CHANGED_WORDS } from "./allowed-range-check";
 import { formulaInputs } from "./formula";
 import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
-import { allRows, getMetrics } from "./workspace-data";
+import { allRows, getMetrics, metricRow, mustRead } from "./workspace-data";
 import { keepForSnapshots, readersNow } from "./deleted-metrics";
-import { getShares, visibilityOfMany } from "./access";
+import { getShares, visibilityOfMany, type ExpandedShares } from "./access";
 import { feedIdsAmong } from "./feed-people";
 import { periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { moneyUnit, UNIT_POSITIONS } from "./units";
-import { AGGREGATIONS, FORMATS, PERIODS, POLARITIES, RULES, SOURCES } from "./metric-choices";
+import { AGGREGATIONS, FORMATS, PERIOD_CHOICES, PERIODS, POLARITIES, SOURCES, choiceOf, storedChoice } from "./metric-choices";
 import { workspaceProfile } from "./workspace-settings";
 import { isAttainmentMethod } from "./attainment-method";
 import { limitReachedFrom, syncDefaultLimit } from "./workspace-limits";
@@ -75,6 +77,9 @@ export type MetricInput = {
   acceptsFuture?: boolean;
   /** The Workflow its values take; must be one of the workspace's. */
   workflowId?: number | null;
+  /** What its page offers beyond this (new-metric-settings.ts), set before the first Prompt; `numberStyle` reads pasted lines. */
+  settings?: NewMetricSettings;
+  numberStyle?: NumberStyle;
   /** The Metric this one duplicates; the actor must see it. */
   duplicateOf?: number | null;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
@@ -95,6 +100,8 @@ export type MetricEffects = {
   recordCreated: (metricId: number, by: string, message: string) => Promise<void>;
   /** Sends a submitter their first Prompt. */
   promptSubmitter: (metricId: number, submitterId: string, by: string) => Promise<void | false | PromptOutcome>;
+  /** Hears which Submitter rows (Tokens) `addSubmitters` inserted, so that an Undo takes away only those. */
+  inserted?: (tokens: { id: number; submitter_id: string }[]) => void;
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
@@ -149,8 +156,10 @@ export class TooManyMetrics extends Error {
  * nothing; every field is checked against what Ziffr knows, never passed through. `accessKeyId` names the key a
  * program created it with (spec 0003); the database then holds the key to its daily limit. `ownerId` and `fromFile` are
  * for the Metric File import only (spec 0115; never from a browser or a program): the Metric is made owned by that Member
- * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
+ * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. `installationFigures`
+ * is for the operations set-up only (usage-set-up.ts; never from a browser or a program): the Metric is made holding the
+ * Installation's figures, so that in the Operations Workspace it counts towards no limit. */
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean; installationFigures?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
   assertCan(actor, "create");
   const ownerId = await ownerOfNew(actor, origin);
   // A Rating (spec 0122) is a paid feature: the gate is here, in the open code, so no way in (form, API, MCP, import, Pack) skips it.
@@ -237,7 +246,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     decimals: isRating ? 0 : Math.min(6, Math.max(0, Math.round(Number(input.decimals) || 0))),
     ...(scale ? { kind: "rating", scale } : {}),
     period,
-    submission_rule: pick(input.submissionRule, RULES, "overwrite"),
+    ...storedChoice(pick(input.submissionRule, PERIOD_CHOICES, "overwrite")),
     polarity: pick(input.polarity, POLARITIES, "higher"),
     aggregation,
     target_min: words.target_min, target_max: words.target_max, target_min_sealed: words.target_min_sealed, target_max_sealed: words.target_max_sealed,
@@ -252,6 +261,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
     ...(input.hidden === true ? { hidden_from_lists: true } : {}),
+    ...(origin.installationFigures === true ? { installation_figures: true } : {}),
     ...(input.hierarchyCell === true ? { hierarchy_cell: true } : {}),
   }).select("id, slug, from_catalog_id").single();
   // A Metric that was not made gives back the words a kit claimed for it.
@@ -264,12 +274,16 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
   await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, ...(isRating ? { kind: "rating" } : {}), from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
-  const outcomes: ({ personId: string } & PromptOutcome)[] = [];
   // A Token code is never shown for a Feed: its key is what it presents (as in addFeedToMetric).
   if (feedIds.length) await db().from("tokens").insert(feedIds.map((f) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: f })));
+  const outcomes: ({ personId: string } & PromptOutcome)[] = [];
   if (submitters.length) {
     // A Token code opens the submission form without signing in: random, never derived from names.
     await db().from("tokens").insert(submitters.map((s) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: s })));
+  }
+  // Refused settings delete the Metric again, and do so before anyone is asked for a value.
+  const warning = input.settings ? await applyNewMetricSettings(actor, metric.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
+  if (submitters.length) {
     // Every submitter gets a first Prompt, so the loop can continue right away.
     for (const s of submitters) {
       const r = await effects.promptSubmitter(metric.id, s, actor.personId);
@@ -282,17 +296,17 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
-  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden };
+  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden, ...(warning ? { warning } : {}) };
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */
-export type MetricDraft = MetricDescription & { kind: "number" | "rating"; scale: Scale | null; original: string; workflow: { id: number; name: string } | null; submitters: string[]; duplicateOf: number };
+export type MetricDraft = Omit<MetricDescription, "submission_rule"> & { submission_rule: PeriodChoice; kind: "number" | "rating"; scale: Scale | null; original: string; workflow: { id: number; name: string } | null; submitters: string[]; duplicateOf: number };
 
 /** The Metric to duplicate, if the actor may: someone who creates (not a Guest) and sees it. A Derived Metric's
  * formula cannot be copied into a plain Metric, so it is refused. */
 async function duplicable(actor: Actor, metricId: number) {
   assertCan(actor, "create");
-  const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
+  const m = await openOne("metrics", actor.workspaceId, (await metricRow(actor.workspaceId, metricId)).data);
   if (!m) throw new Forbidden();
   await assertSeesMetrics(actor, [m.id]);
   if (m.formula) throw new Forbidden("A Derived Metric cannot be duplicated.");
@@ -314,7 +328,7 @@ export async function metricDraftFrom(actor: Actor, metricId: number): Promise<M
     kind: m.kind === "rating" ? "rating" : "number", scale: scaleOf(m.scale),
     original: m.name,
     name: `${m.name} (copy)`.slice(0, 120), description: m.description, calculation_note: m.calculation_note ?? null, unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals, period: m.period,
-    submission_rule: m.submission_rule, polarity: m.polarity, aggregation: m.aggregation,
+    submission_rule: choiceOf(m), polarity: m.polarity, aggregation: m.aggregation,
     target_min: m.target_min === null ? null : Number(m.target_min), target_max: m.target_max === null ? null : Number(m.target_max),
     attainment_method: methodOrNull(m.attainment_method), ask_note: pick(m.ask_note, ASK_NOTE, ASK_NOTE_DEFAULT), accepts_future: m.accepts_future === true,
     sources: m.sources, workflow: workflow ? { id: workflow.id as number, name: workflow.name as string } : null, submitters: [...new Set((tokens ?? []).map((t) => t.submitter_id as string))].filter((s) => !feeds.has(s)), duplicateOf: m.id,
@@ -464,23 +478,42 @@ export async function removeSeriesRows(actor: Actor, metricId: number, kind: "ta
 }
 
 /** The metric, when the actor owns it in their workspace; only its owner sets targets and projections. */
-async function seriesOwnerMetric(actor: Actor, metricId: number, kind: string) {
+/** The Metric whose Target Series or Projections the actor may write, or the refusal (also asked by the Set-up File check). */
+export async function seriesOwnerMetric(actor: Actor, metricId: number, kind: string) {
   if (kind !== "target" && kind !== "projection") throw new Forbidden("Unknown series.");
   const m = await editableMetric(actor, metricId, "targets and projections");
-  if (kind === "target" && m.total_targets === "parts") throw new Refused("Its target is the targets of the Metrics it adds up. Choose its own target first.");
+  assertOwnSeries(m, kind);
   return m;
 }
+
+/** A Metric whose target is the targets of the Metrics it adds up takes no Target Series of its own (also asked by the
+ * Set-up File check). */
+export function assertOwnSeries(m: { total_targets?: unknown }, kind: string) {
+  if (kind === "target" && m.total_targets === "parts") throw new Refused("Its target is the targets of the Metrics it adds up. Choose its own target first.");
+}
+
+/** Who may change a Metric: its owner, or a member it is shared with as Editor, directly or through a Group. Never a
+ * Guest or a key. The one rule of `editableMetric` and of the Set-up File check, which asks it of rows it has loaded;
+ * `shares` are the actor's own (`getShares`). */
+export function mayEditMetric(actor: Actor, m: { id: number; owner_id: string }, shares: ExpandedShares): boolean {
+  if (actor.key) return false;
+  if (m.owner_id === actor.personId) return true;
+  return actor.role !== "guest" && shares.some((s) =>
+    s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === m.id && s.user_id === actor.personId && s.role === "editor");
+}
+
+/** What someone who may not change a Metric is told. */
+export const notAnEditor = (what: string) => `Only the Metric's owner and its Editors change ${what}.`;
 
 /** The Metric when the actor may change it (its targets, description and Sources): its owner, or a member it is
  * shared with as Editor, directly or through a Group. Never a Guest or a key. Deleting and sharing stay the owner's. */
 export async function editableMetric(actor: Actor, metricId: number, what = "it") {
   if (actor.key || !Number.isInteger(metricId)) throw new Forbidden();
-  const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
+  const m = await openOne("metrics", actor.workspaceId, (await metricRow(actor.workspaceId, metricId)).data);
   if (!m) throw new Forbidden();
   if (m.owner_id === actor.personId) return m;
-  const editor = actor.role !== "guest" && (await getShares(actor.workspaceId, false, actor.personId)).some((s) =>
-    s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === metricId && s.user_id === actor.personId && s.role === "editor");
-  if (!editor) throw new Forbidden(`Only the Metric's owner and its Editors change ${what}.`);
+  const shares = actor.role === "guest" ? [] : await getShares(actor.workspaceId, false, actor.personId);
+  if (!mayEditMetric(actor, m, shares)) throw new Forbidden(notAnEditor(what));
   return m;
 }
 
@@ -518,27 +551,33 @@ export async function claimFirstPrompt(workspaceId: string, metricId: number, su
   return data === true;
 }
 
-/** Writes who was added to or removed from a Metric's Submitters in the Audit Log, a line for each person, as Shares are. */
-async function auditSubmitters(actor: Actor, metric: { id: number; name: string }, kind: "metric.submitter_added" | "metric.submitter_removed", ids: string[], about: (id: string) => { ask_now?: boolean } = () => ({})) {
-  if (!ids.length) return;
-  const { data } = await db().from("profiles").select("id, name").in("id", ids);
+/** One Metric's Submitter added or removed, for the Audit Log. */
+export type SubmitterChange = { metric: { id: number; name: string }; personId: string; askNow?: boolean };
+
+/** Writes who was added to or removed from Submitters in the Audit Log, a line for each person and Metric, as Shares are.
+ * False when not every line could be written; the change itself has happened and stands. */
+export async function auditSubmitters(actor: Actor, kind: "metric.submitter_added" | "metric.submitter_removed", changes: SubmitterChange[]) {
+  if (!changes.length) return true;
+  const { data } = await db().from("profiles").select("id, name").in("id", [...new Set(changes.map((c) => c.personId))]);
   const people = await openNames(actor.workspaceId, (data ?? []) as { id: string; name: string }[]);
-  for (const id of ids) {
-    await audit(actor, { kind, object: { type: "metric", id: metric.id, name: metric.name }, details: { person_id: id, person_name: people.find((p) => p.id === id)?.name ?? null, ...about(id) } });
-  }
+  return auditMany(actor, changes.map((c) => ({
+    kind, object: { type: "metric", id: c.metric.id, name: c.metric.name },
+    details: { person_id: c.personId, person_name: people.find((p) => p.id === c.personId)?.name ?? null, ...(c.askNow === undefined ? {} : { ask_now: c.askNow }) },
+  })));
 }
 
 /** Said to an Editor who names someone as a Submitter who does not see the Metric. */
 export const ONLY_OWNER_ADDS_UNSEEN = "Only the owner can add someone who does not see this Metric yet.";
 
-/** Of these people, those who see the Metric already, by the core's one rule of who sees what. */
+/** Of these people, those who see the Metric already, by the core's one rule of who sees what. Standing in does not count:
+ * that sight is for a time, and naming someone a Submitter would make it last. */
 export async function peopleSeeing(ws: string, metricId: number, ids: readonly string[]): Promise<Set<string>> {
-  const sees = await visibilityOfMany(ws, await getMetrics(ws));
+  const sees = await visibilityOfMany(ws, await getMetrics(ws), undefined, { standIns: true });
   return new Set(ids.filter((id) => sees(id).metrics.has(metricId)));
 }
 
 /** Person ids as a browser or a program sends them: strings, each once, at most SUBMITTERS_PER_CHANGE. */
-function submitterIds(ids: unknown): string[] {
+export function submitterIds(ids: unknown): string[] {
   if (!Array.isArray(ids) || ids.length > SUBMITTERS_PER_CHANGE || !ids.every((x) => typeof x === "string" && x.length > 0 && x.length <= 64)) {
     throw new Error(`Name 1 to ${SUBMITTERS_PER_CHANGE} people.`);
   }
@@ -561,19 +600,27 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
   if (!added.length) return [];
   // Who gets to see a Metric is its owner's to say.
   if (m.owner_id !== actor.personId && (await peopleSeeing(actor.workspaceId, m.id as number, added)).size < added.length) throw new Forbidden(ONLY_OWNER_ADDS_UNSEEN);
-  // A Token code opens the submission form without signing in: random, never derived from names.
-  const { error } = await db().from("tokens").insert(added.map((s) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: m.id, submitter_id: s })));
-  if (error) throw new Error("The Submitters could not be added.");
-  // Who a first request was made for goes in the Audit Log, which is written also when asking fails: they are added.
+  const failed = "The Submitters could not be added.";
+  // What was really inserted goes in the Audit Log, also when a later step fails. A Stand-in Token they may hold on it
+  // stays as it is: nothing temporary becomes permanent.
+  const done: string[] = [];
   const asked = new Set<string>();
   try {
+    const inserted = await db().from("tokens").insert(added.map((id) => newSubmitterToken(m.id as number, id))).select("id, submitter_id");
+    if (inserted.error) throw new Error(failed);
+    done.push(...added);
+    effects.inserted?.((inserted.data ?? []) as { id: number; submitter_id: string }[]);
     for (const s of added) if (await effects.promptSubmitter(m.id, s, actor.personId)) asked.add(s);
   } finally {
-    await auditSubmitters(actor, { id: m.id as number, name: m.name as string }, "metric.submitter_added", added, (id) => ({ ask_now: asked.has(id) }));
+    await auditSubmitters(actor, "metric.submitter_added", added.filter((id) => done.includes(id)).map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));
   }
   await recordVersion("metric", m.id, actor.personId, { message: added.length === 1 ? "Added a Submitter" : `Added ${added.length} Submitters` });
   return added;
 }
+
+/** The row that makes a person a Submitter of a Metric. A Token code opens the submission form without signing in:
+ * random, never derived from names. */
+export const newSubmitterToken = (metricId: number, submitterId: string) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metricId, submitter_id: submitterId });
 
 /** Marks Prompt Deliveries of a Metric that wait to go out, or are kept in the Outbox, as not sent. */
 async function holdPrompts(ws: string, by: "form_token_id" | "prompt_id", ids: number[]): Promise<void> {
@@ -586,8 +633,8 @@ async function holdPrompts(ws: string, by: "form_token_id" | "prompt_id", ids: n
 
 /** The Prompts to these people's Tokens, and to anyone standing in for them, are not sent any more. Called before the
  * Tokens go: a Delivery loses the mark of its Token with it. */
-async function holdPromptsOfRemoved(ws: string, metricId: number, ids: string[]): Promise<void> {
-  const tokens = () => db().from("tokens").select("id").eq("metric_id", metricId).eq("workspace_id", ws);
+async function holdPromptsOfRemoved(ws: string, metricIds: number[], ids: string[]): Promise<void> {
+  const tokens = () => db().from("tokens").select("id").in("metric_id", metricIds).eq("workspace_id", ws);
   const found = await Promise.all([tokens().in("submitter_id", ids).is("stands_in_for", null), tokens().in("stands_in_for", ids)]);
   if (found.some((r) => r.error)) throw new Error("The Submitters could not be removed.");
   await holdPrompts(ws, "form_token_id", found.flatMap((r) => (r.data ?? []).map((t) => t.id as number)));
@@ -595,9 +642,9 @@ async function holdPromptsOfRemoved(ws: string, metricId: number, ids: string[])
 
 /** After the Tokens went: a Prompt made while they were going is found by its own row, as its Delivery has no Token any
  * more. Only those of the last hour: older ones were held with their Token. */
-async function holdLatePrompts(ws: string, metricId: number, ids: string[]): Promise<void> {
+async function holdLatePrompts(ws: string, metricIds: number[], ids: string[]): Promise<void> {
   const since = new Date(Date.now() - 3_600_000).toISOString();
-  const prompts = () => db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).is("answered_at", null).gt("sent_at", since);
+  const prompts = () => db().from("prompts").select("id").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).gt("sent_at", since);
   // Their own Prompts, and a Stand-in's asked in their place; never one they got as someone else's Stand-in.
   const found = await Promise.all([prompts().in("submitter_id", ids).is("stands_in_for", null), prompts().in("stands_in_for", ids)]);
   if (found.some((r) => r.error)) throw new Error("The Submitters could not be removed.");
@@ -606,26 +653,50 @@ async function holdLatePrompts(ws: string, metricId: number, ids: string[]): Pro
 
 /** The messages with several figures that listed a removed person's Prompts for this Metric are written again without
  * them, once the Tokens are gone; one with nothing left is not sent. */
-async function holdCombinedOfRemoved(ws: string, metricId: number, ids: string[]): Promise<void> {
-  const prompts = () => db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).is("answered_at", null).order("id", { ascending: false }).limit(1000);
-  const found = await Promise.all([prompts().in("submitter_id", ids).is("stands_in_for", null), prompts().in("stands_in_for", ids)]);
-  if (found.some((r) => r.error)) throw new Error("The Submitters could not be removed.");
-  await holdCombined(ws, found.flatMap((r) => (r.data ?? []).map((p) => p.id as number)), ["queued", "outbox"], REMOVED_BEFORE_SENT);
+async function holdCombinedOfRemoved(ws: string, metricIds: number[], ids: string[]): Promise<void> {
+  const prompts = () => db().from("prompts").select("id").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).order("id");
+  // Every one of them: over many Metrics there can be more than one query returns.
+  const all = (page: (from: number, to: number) => ReturnType<typeof prompts>) => allRows<{ id: number }>((from, to) => mustRead(page(from, to), "The Submitters could not be removed."));
+  const found = await Promise.all([
+    all((from, to) => prompts().in("submitter_id", ids).is("stands_in_for", null).range(from, to)),
+    all((from, to) => prompts().in("stands_in_for", ids).range(from, to)),
+  ]);
+  await holdCombined(ws, found.flat().map((p) => p.id), ["queued", "outbox"], REMOVED_BEFORE_SENT);
 }
+
+/** Takes the Tokens of these people, and of anyone standing in for them, from these Metrics of the Workspace, and holds
+ * back the messages that would still ask them. The caller has checked who may, and passes few enough Metrics that
+ * Metrics times people stays well below what one query returns (submitterBatch). Returns what was removed. */
+export async function withdrawSubmitters(ws: string, metricIds: number[], ids: string[], onGone: (gone: { metric_id: number; submitter_id: string }[]) => void): Promise<void> {
+  await holdPromptsOfRemoved(ws, metricIds, ids);
+  const tokens = () => db().from("tokens").delete().in("metric_id", metricIds).eq("workspace_id", ws);
+  // A failed delete is never read as nothing to remove: the person would keep their form link.
+  const failed = "Not every Submitter could be removed. Run it again: what is gone already stays gone.";
+  // Stand-ins' first: while a person's own Token is there, running it again still finds the work.
+  if ((await tokens().in("stands_in_for", ids)).error) throw new Error(failed);
+  const direct = await tokens().in("submitter_id", ids).is("stands_in_for", null).select("metric_id, submitter_id");
+  if (direct.error) throw new Error(failed);
+  // Said before the next step can fail, so the caller records what did go.
+  onGone((direct.data ?? []) as { metric_id: number; submitter_id: string }[]);
+  await holdLatePrompts(ws, metricIds, ids);
+  await holdCombinedOfRemoved(ws, metricIds, ids);
+}
+
+/** How many Metrics one batch of a change of Submitters takes for this many people. */
+export const submitterBatch = (people: number) => Math.max(1, Math.min(100, Math.floor(800 / people)));
 
 /** Stops people submitting to a Metric, for its owner and its Editors: their Tokens go, and those of anyone standing
  * in for them on it, and Prompts to those Tokens that wait or are kept in the Outbox are not sent. Their earlier values
- * stay, as do the Threads, Tasks and Approver steps they are in. Returns who was removed. */
+ * stay, as do the Threads, Tasks and Approver steps they are in. Returns who was removed; throws when a Token could not
+ * be deleted. */
 export async function removeSubmitters(actor: Actor, metricId: number, personIds: unknown): Promise<string[]> {
   const m = await editableMetric(actor, metricId, "who submits");
-  const ids = submitterIds(personIds);
-  await holdPromptsOfRemoved(actor.workspaceId, m.id, ids);
-  const { data: gone } = await db().from("tokens").delete().eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).in("submitter_id", ids).is("stands_in_for", null).select("submitter_id");
-  await db().from("tokens").delete().eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).in("stands_in_for", ids);
-  const removed = [...new Set((gone ?? []).map((t) => t.submitter_id as string))];
-  await holdLatePrompts(actor.workspaceId, m.id as number, ids);
-  await holdCombinedOfRemoved(actor.workspaceId, m.id as number, ids);
-  await auditSubmitters(actor, { id: m.id as number, name: m.name as string }, "metric.submitter_removed", removed);
+  let removed: string[] = [];
+  try {
+    await withdrawSubmitters(actor.workspaceId, [m.id as number], submitterIds(personIds), (gone) => { removed = [...new Set(gone.map((t) => t.submitter_id))]; });
+  } finally {
+    await auditSubmitters(actor, "metric.submitter_removed", removed.map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id })));
+  }
   if (removed.length) await recordVersion("metric", m.id, actor.personId, { message: removed.length === 1 ? "Removed a Submitter" : `Removed ${removed.length} Submitters` });
   return removed;
 }
@@ -663,12 +734,58 @@ export type MetricDetails = {
   acceptsFuture?: boolean;
 };
 
+/** What a write that expected other values says, and a bulk Undo or Redo that left a Metric alone. */
+export const CHANGED_SINCE = "It was changed since, so it was left as it is.";
+
+// The column each field of MetricDetails is kept in.
+const DETAIL_COLUMN: Record<keyof MetricDetails, string> = {
+  name: "name", description: "description", calculationNote: "calculation_note", otherNames: "other_names", unit: "unit", unitPosition: "unit_position",
+  format: "format", decimals: "decimals", period: "period", submissionRule: "submission_rule", polarity: "polarity", aggregation: "aggregation",
+  targetMin: "target_min", targetMax: "target_max", allowedMin: "allowed_min", allowedMax: "allowed_max", attainmentMethod: "attainment_method",
+  askNote: "ask_note", acceptsFuture: "accepts_future",
+};
+
+// One form for a field as expected and as read, so both compare.
+function comparable(field: keyof MetricDetails, v: unknown): string {
+  if (field === "targetMin" || field === "targetMax" || field === "allowedMin" || field === "allowedMax" || field === "decimals") return JSON.stringify(numOrNull(v));
+  // A Metric without a unit holds null or "", which say the same.
+  if (field === "unit") return JSON.stringify(v ?? "");
+  if (field === "otherNames") return JSON.stringify(otherNamesFrom(v));
+  if (field === "calculationNote") return JSON.stringify(calculationNoteFrom(v));
+  if (field === "attainmentMethod") return JSON.stringify(methodOrNull(v));
+  return JSON.stringify(v ?? null);
+}
+
+/** Checks that the Metric still holds `from`, and answers the stored values of those columns (sealed ones as stored,
+ * since sealing the same value twice differs), for the write to require. The caller has checked who may. */
+async function stillHolds(ws: string, metricId: number, from: MetricDetails): Promise<[string, unknown][]> {
+  const { data: raw, error } = await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  if (error) throw new Error("The change could not be saved.");
+  const now = raw ? ((await openOne("metrics", ws, { ...raw })) as Record<string, unknown>) : null;
+  const stored: [string, unknown][] = [];
+  for (const field of Object.keys(from) as (keyof MetricDetails)[]) {
+    const column = DETAIL_COLUMN[field];
+    if (!column || from[field] === undefined) continue;
+    // The choice of a period's value is kept in two columns (`storedChoice`): both are compared and both required.
+    const two = field === "submissionRule";
+    const holds = two && now ? choiceOf(now as Parameters<typeof choiceOf>[0]) : now?.[column];
+    if (!now || comparable(field, holds) !== comparable(field, from[field])) throw new Refused(CHANGED_SINCE);
+    stored.push([column, raw![column]]);
+    if (two) stored.push(["in_period_aggregation", raw!.in_period_aggregation]);
+    if ((SEALED_NUMBERS.metrics as readonly string[]).includes(column)) stored.push([sealedNumberColumn(column), raw![sealedNumberColumn(column)]]);
+  }
+  return stored;
+}
+
 /** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, Other Names, unit and its side, format, decimals, Polarity, Submission
  * Rule, Aggregation, the target range, the Attainment method, and the period while it has no values yet (later its values would sit in the
- * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. */
-export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails): Promise<void> {
+ * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. `dryRun` runs every
+ * check and writes nothing, so a preview gives the reasons a save would (metric-bulk). `from` names values the Metric must
+ * still have: otherwise, also when it changes during this call, nothing is written and it is Refused. */
+export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails, opts: { dryRun?: boolean; from?: MetricDetails } = {}): Promise<void> {
   const ws = actor.workspaceId;
   const m = await editableMetric(actor, metricId, "its description");
+  const expected = opts.from ? await stillHolds(ws, metricId, opts.from) : [];
   const p = (patch && typeof patch === "object" ? patch : {}) as MetricDetails;
   const update: Record<string, unknown> = {};
   // A visitor of the demo (spec 0051, ticket 11): a word that is changed passes the text rules (one sent back as it was stays as it
@@ -698,7 +815,11 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   if (p.unitPosition !== undefined) update.unit_position = pick(p.unitPosition, UNIT_POSITIONS, m.unit_position);
   if (p.format !== undefined) update.format = pick(p.format, FORMATS, m.format);
   if (p.decimals !== undefined) update.decimals = Math.min(6, Math.max(0, Math.round(Number(p.decimals) || 0)));
-  if (p.submissionRule !== undefined) update.submission_rule = pick(p.submissionRule, RULES, m.submission_rule);
+  // Changing it writes both columns. Recorded figures stay: the next value is made the new way, with the figure so far as one value.
+  if (p.submissionRule !== undefined) {
+    const choice = pick(p.submissionRule, PERIOD_CHOICES, choiceOf(m));
+    if (choice !== choiceOf(m)) Object.assign(update, storedChoice(choice));
+  }
   if (p.polarity !== undefined) update.polarity = pick(p.polarity, POLARITIES, m.polarity);
   if (p.aggregation !== undefined) update.aggregation = pick(p.aggregation, AGGREGATIONS, m.aggregation);
   if (p.targetMin !== undefined) update.target_min = numOrNull(p.targetMin);
@@ -736,7 +857,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // An end sent as null is cleared, so it does not fall back to the old one (a Rating moves its Step from one end to the other).
   const lo = ("target_min" in update ? update.target_min : m.target_min) as number | null;
   const hi = ("target_max" in update ? update.target_max : m.target_max) as number | null;
-  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");
+  if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Refused("The lower target is above the upper one.");
   // An expected value cannot lie outside what the Metric can hold: a Target Range and every Target Series value stay inside (spec 0107).
   if (rangeNext !== rangeNow || "target_min" in update || "target_max" in update) assertTargetRangeInside(rangeNext, lo === null ? null : Number(lo), hi === null ? null : Number(hi));
   if (rangeNext !== rangeNow) await assertRangeFitsTargets(ws, m, rangeNext);
@@ -756,9 +877,14 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // against the final values, after the period above is settled.
   assertRetentionFits(m, { period: (update.period ?? m.period) as Period, aggregation: (update.aggregation ?? m.aggregation) as Aggregation });
   await assertKeepsTotals(ws, m, update);
+  // A preview (spec 0138) runs every check above and writes nothing.
+  if (opts.dryRun) return;
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
-  const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
+  let write = db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
+  for (const [column, value] of expected) write = value === null ? write.is(column, null) : write.eq(column, value as string);
+  const { data: written, error } = await write.select("id");
   if (error) throw new Error("The change could not be saved.");
+  if (opts.from && !written?.length) throw new Refused(CHANGED_SINCE);
   // Narrowing the range while an Editor saves a Target: the Target save refuses a range that moved under it (set_series_values),
   // and a Target saved just before this write is found here, so the old range comes back (#2594).
   if (rangeNext !== rangeNow && hasRange(rangeNext)) {

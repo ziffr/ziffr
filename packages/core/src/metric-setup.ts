@@ -12,6 +12,7 @@
 // escapes them). The assistant's `text` keeps Ziffr's sentences fixed and puts every word other people wrote (Metric,
 // Workflow, Feed and people's names, the unit) inside quotes, cleaned and cut by `quoted`, so it reads as data and never
 // as an instruction.
+import { choiceOf } from "./metric-choices";
 import { tokenFacts } from "./access";
 import { metricRow } from "./workspace-data";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
@@ -123,7 +124,10 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
       overwrite: `A newer value for the same ${unit} replaces the older one.`,
       add: w ? `Several values in one ${unit} are added up; the total shows “so far” until the ${unit} is closed.` : `Several values in one ${unit} are added up.`,
       keep_both: `Every value for a ${unit} is kept, the older ones beside the newest.`,
-    }[metric.submission_rule];
+      average: `Every value for a ${unit} counts: the ${unit} shows their average.`,
+      min: `Every value for a ${unit} counts: the ${unit} shows the lowest.`,
+      max: `Every value for a ${unit} counts: the ${unit} shows the highest.`,
+    }[choiceOf(metric)];
     add("second_value", "A second value", second);
 
     // Only the owner, who sent the requests, is told who was asked; an Editor, a Viewer or a Guest never is.

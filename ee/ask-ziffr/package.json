@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@ziffr/core": "workspace:*",
+    "@ziffr/ee-hierarchies": "workspace:*",
     "@ziffr/sdk": "workspace:*"
   },
   "devDependencies": {

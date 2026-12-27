@@ -23,19 +23,22 @@ export function UsageSetUp({ card }: { card: UsageCard }) {
   const press = () => start(async () => {
     const r = await setUpUsageFigures(card.kind);
     if ("error" in r) { toast.error("Not set up", { description: r.error }); return; }
-    toast.success(`${words.title} is set up.`);
+    if (!card.done) toast.success(`${words.title} is set up.`);
     if (r.dashboardId) router.push(`/dashboards/${r.dashboardId}`); else router.refresh();
   });
   return (
     <SettingsSection title={words.title} description={words.about}>
       {card.done ? (
         <div className="text-sm">
-          <p>Set up in {card.workspaceName} and filled every night.</p>
-          {card.done.dashboardId !== null && <Link href={`/dashboards/${card.done.dashboardId}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Open the dashboard</Link>}
+          <p>Set up in {card.workspaceName ?? "another Installation Admin\u2019s Workspace"} and filled every night.</p>
+          {card.done.dashboardId !== null && (card.elsewhere
+            // In another Workspace: the press sets nothing up, it opens that Workspace and its dashboard.
+            ? <Button type="button" variant="outline" className="mt-2 min-h-11 md:min-h-0" disabled={pending} onClick={press}>Open the dashboard</Button>
+            : <Link href={`/dashboards/${card.done.dashboardId}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Open the dashboard</Link>)}
         </div>
       ) : (
         <div className="space-y-2">
-          <p className="max-w-[62ch] text-sm text-muted-foreground">It goes into {card.workspaceName}, with the last 30 days where counted, and is filled every night after that. Only you see it until you share it. Nothing is sent to anyone.</p>
+          <p className="max-w-[62ch] text-sm text-muted-foreground">It goes into {card.kind === "operations" ? "your own Workspace Your Ziffr, made for it and not counted in your Workspace limit" : card.workspaceName}, with the last 30 days where counted, and is filled every night after that. Only you see it until you share it. Nothing is sent to anyone.</p>
           <Button type="button" className="min-h-11 md:min-h-0" disabled={pending} onClick={press}>{pending ? "Setting up…" : words.button}</Button>
         </div>
       )}
