@@ -10,8 +10,8 @@ const LINK = "https://link.invalid/here";
 // Auth cannot attach a picture, so the wordmark comes from the app's own address. It strips comments, so nothing hangs on one.
 const forAuth = (html: string) => html
   .replaceAll(LINK, "{{ .ConfirmationURL }}")
-  .replaceAll(`cid:${WORDMARK_CID.light}`, "{{ .SiteURL }}/brand/ziffr-wordmark.png")
   .replaceAll(`cid:${WORDMARK_CID.dark}`, "{{ .SiteURL }}/brand/ziffr-wordmark-dark.png")
+  .replaceAll(`cid:${WORDMARK_CID.light}`, "{{ .SiteURL }}/brand/ziffr-wordmark.png")
   .replace(/height="48"/g, "")
   .replace(/height:48px;/g, "height:auto;");
 
@@ -29,6 +29,8 @@ const templates = {
 describe("Supabase Auth's email templates", () => {
   it.each(Object.entries(templates))("%s is in Ziffr's layout", async (name, html) => {
     expect(html).toContain(LAYOUT_MARK);
+    // The longer content id is replaced first: the other is its beginning.
+    expect(forAuth(html)).toContain("/brand/ziffr-wordmark-dark.png\"");
     await expect(forAuth(html)).toMatchFileSnapshot(join(__dirname, "../../../supabase/templates", `${name}.html`));
   });
 

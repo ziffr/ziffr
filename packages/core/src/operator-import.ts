@@ -147,7 +147,7 @@ async function announce(operator: InstallationActor, t: Target, kind: "workspace
   try {
     const { data } = await db().from("profiles").select("email").eq("id", operator.personId).maybeSingle();
     if (typeof data?.email === "string" && data.email) {
-      await sendMail({ to: data.email, subject: `Copy: ${subject.toLowerCase()} (customer ${t.customerId})`, text: `Done. The file (${digest}) was imported for customer ${t.customerId}: ${summary || "no counts"}.\n\nThe customer is the Owner and has been told by mail. You are not a member and see nothing of the content.` }, null);
+      await sendMail({ to: data.email, subject: `Copy: ${subject.toLowerCase()} (${t.customerName || "a customer"})`, text: `Done. The file was imported for ${t.customerName || "the customer"}: ${summary.replace(/_/g, " ") || "nothing counted"}.\n\nThey are the Owner and have been told by mail. You are not a member and see nothing of the content. The Installation log keeps which file it was.` }, null);
     }
   } catch (e) {
     console.error("Operator import: the operator's copy could not be sent:", (e as Error)?.name);
