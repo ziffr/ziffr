@@ -366,6 +366,8 @@ You can also choose a Feed as a Submitter on a Metric's **Settings** tab.
 
 ### Each Feed
 
+The page lists the Feeds in a table (cards on a narrow screen): name, **Last call**, recorded and refused in the last 24 hours, number of Metrics, schedule and active keys, with a label where something is wrong (refused values, **No active key**, **No Metric**, **No call yet**). Sort by **Name** or **Last call**, or use **Find a Feed**. Click a row to open the Feed in a panel on the right, with its own address (`?feed=`); Back closes it. The panel's groups are **Metrics**, **Keys**, **Schedule and file** and **Rename or delete**.
+
 | What you see | What it means |
 | --- | --- |
 | **Rename** | Change its name |

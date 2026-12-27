@@ -45,6 +45,7 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
   });
   // A fixed path of this site with the Feed's id; an id that is not one gives no link (the step's text still says where).
   const checkHref = FEED_ID.test(mail.feedId) ? `${FEED_KEYS_HREF}?check=${mail.feedId.toLowerCase()}` : null;
+  const keyHref = FEED_ID.test(mail.feedId) ? `${FEED_KEYS_HREF}?feed=${mail.feedId.toLowerCase()}` : FEED_KEYS_HREF;
   return (
     <section className="space-y-2" aria-label="Next steps">
       <h3 className="text-xs font-medium">Next steps</h3>
@@ -52,7 +53,7 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
         {next.steps.map((s, i) => (
           <li key={i} className="break-words">
             {marked(s.text)}
-            {s.link === "feeds" && <> <Link href={FEED_KEYS_HREF} className={LINK_CLASS}>Make a Feed Key</Link></>}
+            {s.link === "feeds" && <> <Link href={keyHref} className={LINK_CLASS}>Make a Feed Key</Link></>}
             {s.link === "check" && checkHref && <> <Link href={checkHref} className={LINK_CLASS}>Open Check my setup</Link></>}
           </li>
         ))}

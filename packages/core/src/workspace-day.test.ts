@@ -28,7 +28,7 @@ const FROM_THE_CLOCK = [
  * demo's own pretend days, and what only previews or filters on screen. */
 const ALLOWED: Record<string, [places: number, why: string]> = {
   "apps/web/src/app/oauth/authorize/page.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
-  "apps/web/src/app/settings/feeds/feeds.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
+  "apps/web/src/app/settings/feeds/feed-panel.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/feeds/new-feed-form.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/keys/keys.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/starter-kits/try-it.tsx": [1, "Made-up sample numbers in a preview."],

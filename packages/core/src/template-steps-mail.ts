@@ -53,7 +53,7 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   if (count >= TEMPLATE_STEPS_MAILS_PER_HOUR) throw new TemplateStepsMailLimit();
 
   const base = siteUrl.replace(/\/+$/, "");
-  const button = { label: input.keyInFile === true && input.tool !== "zapier" ? "Open the Feeds" : "Make the Feed Key", url: `${base}/connectors/coming-in/feeds` };
+  const button = { label: input.keyInFile === true && input.tool !== "zapier" ? "Open the Feeds" : "Make the Feed Key", url: `${base}/connectors/coming-in/feeds?feed=${encodeURIComponent(feed.person_id)}` };
   const numbered = next.steps.map((s, i) => `${i + 1}. ${plain(s.text)}`).join("\n");
   const watch = next.watch.map((w) => `- ${plain(w)}`).join("\n");
   const paragraphs = [
