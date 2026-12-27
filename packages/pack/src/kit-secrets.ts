@@ -1,4 +1,4 @@
-// What the kit check refuses in any file of a Partner Kit (spec 0005; GLOSSARY: Partner Kit): secrets, a person's own
+// What the kit check refuses in any file of a Starter Kit (spec 0005; GLOSSARY: Starter Kit): secrets, a person's own
 // data and real addresses. Every find is a likeness, not a proof, and the found text is never repeated in a message,
 // so a secret does not end up in a build log. Pure code, no Node imports.
 import { privateData } from "./private-data.js";

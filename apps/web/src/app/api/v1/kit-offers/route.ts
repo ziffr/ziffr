@@ -1,7 +1,7 @@
 // GET and POST /api/v1/kit-offers (spec 0005, ticket T8; GLOSSARY: Kit Offer, Access Key). A repository pushes its Starter Kit to
 // its own Workspace with a key of the scope kits:offer, which may do nothing else. Nothing is installed: an Owner or Admin accepts
 // the offer in Ziffr. GET lists what became of the offers this key sent.
-import { listKeyKitOffers, offerKitWithKey } from "@ziffr/ee-partner-kits";
+import { listKeyKitOffers, offerKitWithKey } from "@ziffr/core/kit-offers-by-key";
 import { json, jsonBody, sensitiveRoute } from "@/lib/api";
 import { KitOffer, KitOfferList, OfferKit } from "../schemas";
 

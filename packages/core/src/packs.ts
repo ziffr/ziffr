@@ -365,7 +365,7 @@ export async function installPack(actor: Actor, text: string, origin: PackOrigin
 
 /** `installPack`, and with the id the names of the Analysis Recipes left out because the plan has none (spec 0116: a Starter Kit's
  * Recipes are not installed without `analysis_recipes`; the rest of the Pack is, and the person is told which were left out). */
-export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }, kitConnectionId?: string): Promise<{ id: number; leftOut: string[]; looksLeftOut: { name: string; reason: string }[] }> {
+export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ id: number; leftOut: string[]; looksLeftOut: { name: string; reason: string }[] }> {
   assertManages(actor);
   const res = checkPack(typeof text === "string" ? text : "");
   if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
@@ -380,9 +380,7 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   // Without Recipes in the plan the Pack's Analysis Recipes are left out (not refused whole): the manifest and keys follow what is kept.
   // Also a View Design of the Pack that draws a Recipe, and a template that holds one in its design, is left out (not only the `analyses` list).
   const { stored, leftOut } = await withoutRecipesWhereNotIncluded(actor, whole);
-  // From a Kit Offer the install is marked with its Kit Connection in the same database step.
-  const { data, error } = await db().rpc(kitConnectionId ? "install_pack_from_kit" : "install_pack_with_looks", {
-    ...(kitConnectionId ? { p_connection: kitConnectionId } : {}),
+  const { data, error } = await db().rpc("install_pack_with_looks", {
     p_workspace: actor.workspaceId,
     p_by: actor.personId,
     p_install: { pack_id: pack.id, version: pack.version, license: pack.license, source: origin.source, signed: origin.signed, manifest: keptManifest(pack, origin, stored), item_keys: itemKeys(stored) },

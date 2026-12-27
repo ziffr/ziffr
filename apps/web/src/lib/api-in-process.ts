@@ -26,8 +26,6 @@ import * as assistantConfirm from "@/app/api/v1/assistant/confirm/route";
 import * as assistantUndo from "@/app/api/v1/assistant/undo/route";
 import * as assistantInvitations from "@/app/api/v1/assistant/invitations/route";
 import * as dashboards from "@/app/api/v1/dashboards/route";
-import * as partnerLibrary from "@/app/api/v1/partner-library/route";
-import * as kitOffersWaiting from "@/app/api/v1/kit-offers/waiting/route";
 import * as dashboard from "@/app/api/v1/dashboards/[id]/route";
 import * as decks from "@/app/api/v1/decks/route";
 import * as deck from "@/app/api/v1/decks/[id]/route";
@@ -90,8 +88,6 @@ type RouteModule = Partial<Record<"GET" | "POST" | "PATCH" | "DELETE", unknown>>
 /** The routes, as path patterns under /api/v1 (`[name]` is one segment), static ones before the ones they shadow. */
 export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["actions", actions],
-  ["partner-library", partnerLibrary],
-  ["kit-offers/waiting", kitOffersWaiting],
   ["actions/[id]", action],
   ["actions/[id]/done", actionDone],
   ["actions/[id]/replies", actionReplies],

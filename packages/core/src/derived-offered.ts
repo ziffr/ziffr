@@ -17,7 +17,7 @@ import { openOne } from "./sealed-columns";
 import { deckMetricIds } from "./visibility";
 import { widgetMetricIds } from "./widget-metrics";
 import { offeredInputIds, type FormulaInput } from "./formula";
-import { isOrdinaryWorkspace, readOfferedMetrics, sourceHeld, workspaceRows } from "./offered-metrics";
+import { isOrdinaryWorkspace, readOfferedMetrics, workspaceRows } from "./offered-metrics";
 import type { Metric } from "./types";
 
 /** Most offered inputs one calculated Metric reads (spec 0104 decision 5), a safeguard. */
@@ -104,10 +104,10 @@ export async function closedForOutsiders(workspaceId: string, metricIds: readonl
   const offerIds = [...new Set((data ?? []).flatMap(entries).filter((o): o is string => typeof o === "string"))];
   const offers = offerIds.length ? await db().from("offers").select("id, beyond_members, withdrawn_at, allow_calculations, source_workspace_id").in("id", offerIds).eq("target_workspace_id", workspaceId) : { data: [], error: null };
   if (offers.error) throw new Error("This could not be checked. Nothing was shared.");
-  // A source that holds what goes out or Demo Data opens nothing to outsiders. One that cannot be read counts as held (workspaceRows throws).
+  // A source that holds what goes out opens nothing to outsiders. One that cannot be read counts as held (workspaceRows throws).
   const sources = await workspaceRows([...new Set((offers.data ?? []).map((o) => o.source_workspace_id as string))]);
   const open = new Set((offers.data ?? []).filter((o) => o.withdrawn_at === null && o.beyond_members === true && o.allow_calculations === true
-    && [sources.get(o.source_workspace_id as string)].some((s) => s?.hold_sending === false && !sourceHeld(s))).map((o) => o.id as string));
+    && sources.get(o.source_workspace_id as string)?.hold_sending === false).map((o) => o.id as string));
   for (const m of data ?? []) {
     // An Offer that is gone altogether, or a Metric with no entry left, counts as closed too.
     const offered = entries(m);

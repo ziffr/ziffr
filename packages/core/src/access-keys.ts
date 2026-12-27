@@ -2,7 +2,6 @@
 // and ending on a set day. A Guest has none (a Guest creates nothing). A key acts as its creator, with the creator's current role, and can do no more than its
 // scopes allow; it stops when it ends, when it is revoked, when its creator is no longer a member or while they are a Blocked User. Only a hash of
 // the secret is stored; the secret is shown once.
-import { assertFeature } from "./feature-access";
 import { storedScheduledExports } from "./scheduled-exports";
 import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
@@ -44,7 +43,6 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   // Creating Workspaces alone is also a program's key's (POST /api/v1/workspaces).
   if (scopes.some((s) => AFTER_YES_SCOPES.includes(s)) && !(AFTER_A_YES_OFFERED && (opts.assistant || scopes.filter((s) => AFTER_YES_SCOPES.includes(s)).every((s) => s === "workspaces:create")))) throw new Forbidden("This key cannot be allowed to act after a yes.");
   if (scopes.includes("workspace:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins change Workspace settings, so only their keys and assistants can.");
-  if (scopes.some((s) => s === "partner-kits:read" || s === "partner-kits:send") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key or connect an assistant for Partner Kits.");
   if (scopes.includes("people:invite") && !can(actor, "manage-members")) throw new Forbidden("Your role cannot invite people, so neither can an assistant of yours.");
   if (scopes.includes("shares:confirm") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
   if (scopes.includes("addresses:new") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
@@ -91,7 +89,6 @@ async function namedExport(workspaceId: string, id: unknown): Promise<string> {
 export async function createAccessKey(actor: Actor, input: { name: string; scopes: Scope[]; expiresOn: string; exportId?: string }): Promise<{ id: number; secret: string }> {
   const { scopes, expires } = checkKeyRequest(actor, input.scopes, input.expiresOn);
   await assertKeysAllowed(actor.workspaceId);
-  if (scopes.includes("kits:offer")) await assertFeature(actor, "kit_tools");
   const exportId = scopes.includes("exports:read") ? await namedExport(actor.workspaceId, input.exportId) : undefined;
   const name = String(input.name ?? "").trim().slice(0, 80) || "Unnamed key";
   const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, name, scopes, expires_on: expires, export_id: exportId });

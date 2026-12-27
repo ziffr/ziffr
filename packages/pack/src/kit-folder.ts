@@ -1,4 +1,4 @@
-// Reads a Partner Kit's folder from disk for the kit check (spec 0005; GLOSSARY: Partner Kit). Node only.
+// Reads a Starter Kit's folder from disk for the kit check (spec 0005; GLOSSARY: Starter Kit). Node only.
 // Security: links are not followed, and a file that is no part of a kit (an env file, say) is named but never opened.
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

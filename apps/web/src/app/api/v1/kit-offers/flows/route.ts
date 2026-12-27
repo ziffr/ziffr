@@ -1,7 +1,7 @@
-// GET and POST /api/v1/kit-offers/flows (spec 0005; GLOSSARY: Partner Kit, Kit Offer, Access Key). For the release job of a
+// GET and POST /api/v1/kit-offers/flows (spec 0005; GLOSSARY: Starter Kit, Kit Offer, Access Key). For the release job of a
 // repository that offered a kit with flows: GET says whether its offer was accepted, with the accepted flows' hashes and what was
 // installed; POST reports what the job did. The job installs into the client's n8n with a key Ziffr never sees.
-import { keyKitFlows, reportKitFlows } from "@ziffr/ee-partner-kits";
+import { keyKitFlows, reportKitFlows } from "@ziffr/core/kit-flows";
 import { json, jsonBody, sensitiveRoute } from "@/lib/api";
 import { KitFlowState, ReportKitFlows } from "../../schemas";
 
