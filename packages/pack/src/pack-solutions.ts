@@ -33,8 +33,9 @@ const PARTNER_ADDRESS: Schema = {
   pattern: "^https://(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?::[0-9]{1,5})?(?:[/?#][A-Za-z0-9._~%!$&'()*+,;=:@/?#\\-\\[\\]]*)?$",
   description: "an https address of a public host, without a user name, such as “https://learn.example.com/course”",
 };
-// Names that only resolve inside a network or on the machine itself.
-const LOCAL_HOST = /\.(?:localhost|local|localdomain|internal|intranet|lan|home|corp|private|test|invalid|onion|home\.arpa)$/;
+// Names that only resolve inside a network or on the machine itself. A name check cannot prove a host is public:
+// anything that ever fetches such an address must check the IP it resolves to.
+const LOCAL_HOST = /(?:^|\.)(?:fritz\.box|localhost|local|localdomain|internal|intranet|lan|home|corp|private|test|invalid|onion|home\.arpa)$/;
 
 /** The top-level fields ziffr.pack/8 adds, except `workspaces`, whose schema is made from the Starter Kit's own. */
 export const SOLUTION_FIELDS: Record<"price" | "price_description" | "trial_days" | "partner_links" | "offers", Schema> = {
@@ -119,6 +120,7 @@ export function checkOffer(p: Pack, at: (path: string, message: string) => void)
   (p.partner_links ?? []).forEach((l, i) => {
     const host = /^https:\/\/([^/?#:]+)/.exec(l.url)?.[1]?.toLowerCase();
     if (host && LOCAL_HOST.test(host)) at(`partner_links[${i}].url`, "names a private or local host: only public addresses are allowed.");
+    else if (!URL.canParse(l.url)) at(`partner_links[${i}].url`, "is not an address a browser can open.");
   });
 }
 

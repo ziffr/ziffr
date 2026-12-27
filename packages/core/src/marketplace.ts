@@ -347,7 +347,7 @@ export async function signedFile(packId: string, version: string): Promise<{ fil
   // problems, which is where a person reads them. Never skip that second check.
   const res = checkPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
-  if (res.ok && res.pack.license === "Ziffr-Pack-1.0") throw new MarketplaceUnavailable("Paid Starter Kits cannot be installed yet.");
+  if (res.ok && (res.pack.license === "Ziffr-Pack-1.0" || res.pack.price)) throw new MarketplaceUnavailable("Paid Starter Kits cannot be installed yet.");
   return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key };
 }
 

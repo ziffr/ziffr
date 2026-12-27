@@ -96,6 +96,16 @@ describe("kit offers with a key", () => {
     expect((await db().from("kit_offers").insert(rows)).error).toBeNull();
   };
 
+  it("refuses a kit of several Workspaces and keeps the offer that waits", async () => {
+    const { makeKey } = await setUp();
+    const key = await makeKey();
+    const good = await offerKitWithKey(key, { pack: kit() });
+    const part = (k: string) => ({ key: k, name: k, contents: kit().contents });
+    const several = { ...kit("2.0.0"), format: "ziffr.pack/8", ziffr: ">=0.53", contents: {}, workspaces: [part("one"), part("two")] };
+    await expect(offerKitWithKey(key, { pack: several })).rejects.toThrow("several Workspaces");
+    expect((await listKeyKitOffers(key)).map((o) => [o.id, o.state])).toEqual([[good.id, "open"]]);
+  });
+
   it("lets only one of two calls at once take the last waiting place", async () => {
     const { makeKey } = await setUp();
     const key = await makeKey();

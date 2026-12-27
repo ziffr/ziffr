@@ -91,3 +91,8 @@ describe("the kit check of ziffr.pack/8", () => {
     expect(found({ ...several, workspaces: [several.workspaces[0], { ...several.workspaces[1], summary: "Ring +49 170 1234567" }] })).toContain("workspaces[1].summary");
   });
 });
+
+describe("ziffr.pack/8 addresses a later page could not use", () => {
+  it.each(["https://home.arpa/", "https://fritz.box/", "https://learn.acme.io:99999/"])("refuses %s", (url) =>
+    expect(paths({ ...one, partner_links: [{ ...link, url }] })).toContain("partner_links[0].url"));
+});
