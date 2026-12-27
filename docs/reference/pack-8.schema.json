@@ -256,6 +256,7 @@
               "pipedrive-forecast",
               "attio-forecast",
               "zoho-forecast",
+              "servicenow",
               "google-forms",
               "any"
             ],
@@ -2511,6 +2512,7 @@
                     "pipedrive-forecast",
                     "attio-forecast",
                     "zoho-forecast",
+                    "servicenow",
                     "google-forms",
                     "any"
                   ],

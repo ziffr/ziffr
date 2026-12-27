@@ -144,6 +144,8 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       for (const a of (settings.parameters.assignments as { assignments: { name: string; value: string }[] }).assignments) {
         // The optional settings of a template (Airtable's field names, map and unit) ship empty, which means "as before".
         if (a.value === "" && ["Metric field", "Value field", "Period field", "Period unit", "Metric map"].includes(a.name)) continue;
+        // How long after its end a period is still read as "now", and how many ended periods are looked at: working defaults.
+        if (["closingDays", "lookback"].includes(a.name) && /^\d+$/.test(a.value)) continue;
         expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
       }
       const send = wf.nodes.find((n) => n.name === "Send to Ziffr")!;
@@ -813,6 +815,16 @@ describe("every Feed template meets the same contract", () => {
           { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "avg", kind: "range", args: { rest: "score" } }, mode: "range" },
         ] } }],
         "Read the form answers": [{ json: { Timestamp: "10/03/2025 09:00:00", Score: "4" } }, { json: { Timestamp: "10/20/2025 09:00:00", Score: "5" } }],
+      },
+      past: "2025-10-01",
+    },
+    // The ServiceNow template: two month Metrics, and a count for each of its two questions (servicenow-feed-template.test.ts has the rest).
+    "servicenow": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
+        Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "incidents-resolved", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "incidents-open", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
+        "Read totals": [{ json: { result: { stats: { count: "7" } } } }, { json: { result: { stats: { count: "9" } } } }],
       },
       past: "2025-10-01",
     },

@@ -178,6 +178,18 @@
       }
     },
     {
+      "id": "servicenow",
+      "label": "ServiceNow",
+      "group": "Service desk",
+      "file": "servicenow-feed.json",
+      "guide": "servicenow-feed.md",
+      "reads": "Service desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.",
+      "needs": "A ServiceNow user of its own that may read incidents, requested items, changes and task SLAs and change nothing, with its time zone set to GMT, and an OAuth client credentials registration for it.",
+      "usesFeedSchedule": true,
+      "hash": "9fe5812d845c",
+      "tried": null
+    },
+    {
       "id": "google-forms",
       "label": "Google Forms",
       "group": "Spreadsheets and tables",

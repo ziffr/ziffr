@@ -1094,13 +1094,55 @@ const DAILY_AT_6_RULE = { interval: [{ triggerAtHour: 6 }] };
 /** The files kept next to the generator (never in docs/automations): the fixture flow the period test builds on. */
 export function generateFixtures() { return { "fixtures/period-test-flow.json": JSON.stringify(periodTestFlow().file(), null, 2) + "\n" }; }
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, FORMS, ANY];
+// ---- ServiceNow (service desk numbers): counts and ServiceNow's own average from the Aggregate API, read only ----
+
+// The ServiceNow login is sent to the address of the Settings, so only a service-now.com one is taken: checked in the node
+// "Questions", which says what is wrong, and again in the address of the read, for a read run on its own or rewired.
+const SERVICENOW_ADDRESS = String.raw`/^https:\/\/[A-Za-z0-9-]+\.service-now\.com\/?$/`;
+const SERVICENOW_INSTANCE = "$('Settings').first().json.instanceUrl.trim()";
+const SERVICENOW_CHECK = `// The ServiceNow login is sent to this address, so only a service-now.com one is taken.
+if (!${SERVICENOW_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your ServiceNow address, such as https://yourcompany.service-now.com.');
+`;
+const SERVICENOW = {
+  id: "servicenow", system: "servicenow", label: "ServiceNow", file: "servicenow-feed.json", guide: "servicenow-feed.md", usesFeedSchedule: true,
+  reads: "Service desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A ServiceNow user of its own that may read incidents, requested items, changes and task SLAs and change nothing, with its time zone set to GMT, and an OAuth client credentials registration for it.",
+  fillIn: "your ServiceNow address and your time zone", credLabel: "an OAuth2 API credential with the grant type Client Credentials, named \"ServiceNow OAuth2\"", readNames: ["Read totals"],
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an assignment group as the 32 characters of a sys_id, get any further. */
+const SERVICENOW_GROUP = "^[0-9a-f]{32}$";
+const SERVICENOW_FIGURES = Object.fromEntries([
+  "incidents-opened", "incidents-resolved", "incidents-open", "incidents-open-high", "resolve-hours", "sla-met", "sla-breached", "requests-opened", "requests-closed", "changes-closed",
+].map((name) => [name, { kind: name.startsWith("incidents-open") && name !== "incidents-opened" ? "snapshot" : "range", keys: { group: SERVICENOW_GROUP } }]));
+// The sign-in is OAuth client credentials (n8n's general OAuth2 credential; its ServiceNow credential knows only the grant a person has to
+// renew by hand): n8n asks for a new access token by itself, so a flow that runs unattended keeps signing in.
+/** One Aggregate API question for each item "Questions" hands over. Redirects are not followed, so the login stays on the address checked. Reads can be retried: nothing is changed by asking again. */
+const servicenowRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${SERVICENOW_ADDRESS}.test(${SERVICENOW_INSTANCE}) ? ${SERVICENOW_INSTANCE}.replace(/\\/+$/, '') : '' }}/api/now/stats/{{ $json.path }}`, ["generic", "oAuth2Api", "ServiceNow OAuth2"], x, y, { headers: [["Accept", "application/json"]] });
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000 };
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const servicenowFeed = () => feedFlow({
+  ...SERVICENOW, key: SERVICENOW.id, pagedReader: true,
+  figures: fill(code("servicenow-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-INSTANCE.service-now.com"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  extraNote: "Not tried against a real ServiceNow instance yet. Set the time zone of the ServiceNow user to GMT. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"incidents-opened\", \"incidents-resolved\", \"incidents-open\", \"incidents-open-high\", \"resolve-hours\", \"sla-met\", \"sla-breached\", \"requests-opened\", \"requests-closed\" or \"changes-closed\", for one assignment group with \":group=<sys_id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open incidents are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  pickNode(w, x, y, { figures: SERVICENOW_FIGURES });
+  w.code("Questions", fill(code("servicenow-questions"), { CHECK: SERVICENOW_CHECK.trimEnd() }), x + 220, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  servicenowRead(w, x + 440, y);
+  return ["Pick periods", "Questions", "Read totals"];
+});
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, FORMS, ANY];
 
 /** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
 const GROUPS = {
   "google-sheets": "Spreadsheets and tables", excel: "Spreadsheets and tables", airtable: "Spreadsheets and tables", notion: "Spreadsheets and tables", "google-forms": "Spreadsheets and tables",
   hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
   stripe: "Shop and billing", shopify: "Shop and billing",
+  servicenow: "Service desk",
   bigquery: "Data warehouse", snowflake: "Data warehouse",
   any: "Anything else",
 };
@@ -1138,7 +1180,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).

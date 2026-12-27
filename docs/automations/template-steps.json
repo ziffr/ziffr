@@ -269,6 +269,27 @@
         "A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then."
       ]
     },
+    "n8n/servicenow": {
+      "steps": [
+        "In ServiceNow make a **user of its own** for this, set its time zone to **GMT** (the counts are wrong by some hours otherwise), and mark it **Web service access only** (or the identity type for integrations). Give it read on incidents, task SLAs, requested items and change requests and nothing that writes, such as the roles `itil` and `snc_read_only`. It must see all of these records: one who sees only some gives counts that are too low.",
+        "In ServiceNow set the system property `glide.oauth.inbound.client.credential.grant_type.enabled` to `true`, then register an inbound integration with the **client credentials** grant and set its **OAuth Application User** to that user. Copy the client id and secret.",
+        "In n8n make an **OAuth2 API** credential named `ServiceNow OAuth2`: Grant Type **Client Credentials**, Access Token URL `https://yourinstance.service-now.com/oauth_token.do`, the client id and secret, Authentication **Body**. Under **Allowed HTTP Request Domains** choose your instance's host only. n8n fetches new access tokens by itself; no one has to sign in again.",
+        "@feedKey",
+        "@import",
+        "Open the **Settings** node: your ServiceNow address (`instanceUrl`, such as `https://yourcompany.service-now.com`; only a `service-now.com` address is taken, since the login is sent there) and your time zone.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `incidents-opened` or `incidents-open`. For one assignment group add `:group=` and its sys_id. The guide lists the figures.",
+        "Choose the ServiceNow credential in **Read totals**.",
+        "@headerAuth",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the counts with a list filtered the same way in ServiceNow, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare one count in ServiceNow with the same filter. A difference of a few records usually means the ServiceNow user's time zone is not GMT; far too few means it cannot see all records.",
+        "An answer 401 from ServiceNow means the client id or secret is wrong or changed, or the user is inactive or locked out. An answer 401 or 403 from Ziffr means the Feed Key is wrong, ended or revoked."
+      ]
+    },
     "n8n/zoho-forecast": {
       "steps": [
         "In Zoho use a **user who may read all deals**, ideally one that can only read: n8n's Zoho login asks for wider scopes than the workflow needs (it covers the whole Zoho CRM node), so a read-only Zoho user keeps it from writing. The workflow itself only sends two COQL queries, which read.",
