@@ -388,7 +388,7 @@ function cleanChoices(input: unknown): StartChoices {
   return {
     ...(lines ? { lines } : {}), ...(who ? { who } : {}), ...(providers ? { providers } : {}), ...(numbers ? { numbers } : {}), ...(shares ? { shares } : {}),
     ...(c.source === undefined ? {} : { source: c.source as "typed" | "system" }),
-    ...(confirmed ? { confirmed: { assistantTexts: confirmed.assistantTexts === true, ...(confirmed.shareContact === true ? { shareContact: true } : {}), ...(confirmed.terms === undefined ? {} : { terms: word(confirmed.terms, 64) }), ...(confirmed.fileMark === undefined ? {} : { fileMark: word(confirmed.fileMark, 64) }) } } : {}),
+    ...(confirmed ? { confirmed: { assistantTexts: confirmed.assistantTexts === true, ...(typeof confirmed.shareContact === "string" ? { shareContact: word(confirmed.shareContact, 100) } : {}), ...(confirmed.terms === undefined ? {} : { terms: word(confirmed.terms, 64) }), ...(confirmed.fileMark === undefined ? {} : { fileMark: word(confirmed.fileMark, 64) }) } } : {}),
   };
 }
 

@@ -52,14 +52,39 @@ export function kitTermsOf(pack: Pack) {
 
 /** The terms of a priced kit as a person is shown them, read from the file itself. `mark` is what they confirm: the
  * server installs or updates a priced kit only against the mark of the very terms in the file it then has. */
-export type ShownTerms = { price: string; priceDescription: string; trialDays: number; mark: string };
+export type ShownTerms = { price: string; priceDescription: string; trialDays: number; mark: string;
+  /** Where the Organisation had this kit's trial before: its last open day ("infinity": unlocked without an end). */
+  had?: { lastDay: string; ended: boolean } };
 
 /** The terms to show and confirm for a file, or undefined for a free one. */
-export function shownTermsOf(pack: Pack): ShownTerms | undefined {
+export function shownTermsOf(pack: Pack, had?: ShownTerms["had"]): ShownTerms | undefined {
   const t = kitTermsOf(pack);
   if (!t) return undefined;
-  const mark = createHash("sha256").update(JSON.stringify([t.price_text, t.price_description, t.days])).digest("hex");
-  return { price: t.price_text, priceDescription: t.price_description, trialDays: t.days, mark };
+  const mark = createHash("sha256").update(JSON.stringify([t.price_text, t.price_description, t.days, ...(had ? [had.lastDay, had.ended] : [])])).digest("hex");
+  return { price: t.price_text, priceDescription: t.price_description, trialDays: t.days, mark, ...(had ? { had } : {}) };
+}
+
+/** `shownTermsOf` with the trial as it really stands: an install or update starts no new one where the Workspace (its
+ * terms, `own`) or its Organisation had it before. */
+export async function shownTerms(workspaceId: string, pack: Pack, own = true): Promise<ShownTerms | undefined> {
+  if (!pack.price) return undefined;
+  const failed = "The Starter Kits' terms could not be read.";
+  let last: string | undefined;
+  if (own) {
+    const { data, error } = await db().from("kit_terms").select("open_until").eq("workspace_id", workspaceId).eq("pack_id", pack.id).maybeSingle();
+    if (error) throw new Error(failed);
+    last = data?.open_until as string | undefined;
+  }
+  if (!last) {
+    const org = await db().from("workspaces").select("organisation_id").eq("id", workspaceId).maybeSingle();
+    if (org.error) throw new Error(failed);
+    if (org.data?.organisation_id) {
+      const { data, error } = await db().from("kit_trials").select("trial_last_day").eq("organisation_id", org.data.organisation_id).eq("pack_id", pack.id).maybeSingle();
+      if (error) throw new Error(failed);
+      last = data?.trial_last_day as string | undefined;
+    }
+  }
+  return shownTermsOf(pack, last ? { lastDay: last, ended: last !== "infinity" && last < (await workspaceToday(workspaceId)) } : undefined);
 }
 
 /** Said when a priced kit is installed or updated without its terms confirmed. */

@@ -199,8 +199,9 @@ export const MARKETPLACE_SCHEMAS = {
     name: { ...plainText(120), minLength: 1 },
     email: { type: "string", minLength: 3, maxLength: 254 },
     consent: { const: true },
+    partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "The partner named to the person when they agreed; a lead for another partner is refused." },
     trialEndsOn: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
-  }, ["id", "name", "email", "consent"], { additionalProperties: false })),
+  }, ["id", "name", "email", "consent", "partner"], { additionalProperties: false })),
   updatesRequest: titled("Marketplace: POST v1/updates (request)", "What an Installation sends: Ziffr's version and the Packs it took from the Marketplace, each once, with its oldest installed version. Nothing else.", object({
     ziffr: { type: "string", maxLength: 40 },
     installed: list({ ...NAMED_VERSION, additionalProperties: false }, MARKETPLACE_CONTRACT.installed, "Packs installed from the Marketplace."),
@@ -218,6 +219,7 @@ export const MARKETPLACE_SCHEMAS = {
     key: KEY_ID,
     signed: MOMENT,
     reviewed: { type: "boolean", description: "true only when a moderator looked at this version" },
+    partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "Only for a file a partner published with a price or links: the partner a Partner Lead may go to. Signed, so only the signing key can say it." },
   }, ["format", "id", "version", "sha256", "key", "signed", "reviewed"], { additionalProperties: false })),
   withdrawal: titled(`Marketplace: a withdrawal (${WITHDRAWAL_FORMAT})`, "That a Pack is withdrawn, or that its withdrawal is taken back. Ed25519 signs the statement's exact bytes. Of two about one Pack, the one with the higher sequence counts.", { oneOf: [withdrawalSchema("withdrawn"), withdrawalSchema("restored")] }),
   revocation: titled(`Marketplace: a key revocation (${REVOCATION_FORMAT})`, "Takes a signing key out of use. Only the reserve key's signature counts.", object({
@@ -254,13 +256,13 @@ export type FeaturedPlace = { rank: number; line: string };
 /** What a search asks for: its words, the asker's version, one value for each filter, one tag and one size of screen. */
 export type MarketplaceSearch = { q?: string; ziffr?: string; function?: string; industry?: string; size?: string; customer?: string; tag?: string; madeFor?: PackSize; firstSteps?: boolean };
 /** The signed statement about one file, as read from its text. */
-export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; version: string; sha256: string; key: string; signed: string; reviewed: boolean };
+export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; version: string; sha256: string; key: string; signed: string; reviewed: boolean; partner?: string };
 /** A statement with its signature, as an answer carries a revocation. */
 export type SignedText = { statement: string; signature: string };
 /** The answer for one version of a Pack. */
 export type VersionAnswer = { file: string; revocations?: SignedText[]; partner?: string } & SignedText;
 /** What a person who agreed to it sends about themselves to the partner who published a Starter Kit. */
-export type PartnerLead = { id: string; name: string; email: string; consent: true; trialEndsOn?: string };
+export type PartnerLead = { id: string; name: string; email: string; consent: true; partner: string; trialEndsOn?: string };
 /** A withdrawal statement, as read from its text: a Pack withdrawn with its reason, or a withdrawal taken back. */
 export type PackWithdrawal = { format: typeof WITHDRAWAL_FORMAT; id: string; sequence: number; key: string; signed: string } & ({ state: "withdrawn"; reason: string } | { state: "restored" });
 /** The answer to the updates question. */

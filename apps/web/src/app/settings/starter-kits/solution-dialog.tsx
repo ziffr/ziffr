@@ -3,6 +3,8 @@
 // Workspaces will be made, what each one is for, who fills each role, the price words and the titles of its Partner Links.
 // The core checks every choice again; this sends only ids of Members it was given.
 import { PartnerPrice } from "./partner-offer";
+import { Publisher } from "./pack-logo";
+import { ReportLink } from "./preview-view";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { UNSIGNED_WARNING } from "@ziffr/core/pack";
@@ -112,6 +114,12 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
             {preview.author}, version {preview.version}.{from ? ` Offered by ${from}.` : ""} This creates {n === 1 ? "one new Workspace" : `${n} new Workspaces`} in your Organisation.
           </DialogDescription>
         </DialogHeader>
+        {preview.marketplace && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Publisher author={preview.author} logo={null} id={preview.marketplace.id} signed fromMarketplace reviewed={preview.marketplace.reviewed} />
+            {preview.marketplace.report && <ReportLink href={preview.marketplace.report} name={preview.name} />}
+          </div>
+        )}
         {preview.description && <p className="text-sm">{preview.description}</p>}
         {(preview.price || preview.trialDays !== null) && (
           <p className="text-sm">

@@ -405,8 +405,10 @@ describe("a partner's priced Starter Kit", () => {
   const PRICED = JSON.stringify({ ...NO_THEMES, format: "ziffr.pack/8", ziffr: ">=0.53", price: { amount: 500, currency: "EUR", per: "once" }, price_description: "Set-up and support.", trial_days: 14 });
   const at = "GET /v1/packs/ziffr/saas-metrics/versions/1.2.0";
   const leads = () => sent.filter((c) => c.url.endsWith("/v1/leads"));
+  const NAMED = { partner: "Acme Consulting" };
+  const agreed = "Acme Consulting";
   const serve = () => {
-    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED), partner: "Acme Consulting" }) });
+    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED, NAMED), partner: "Acme Consulting" }) });
     answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [
       { id: "acme/crm", name: "CRM", summary: "S.", author: "Acme", license: "MIT", version: "1.0.0", price: { amount: 100, currency: "EUR", per: "once" }, priceDescription: "Almost free.", trialDays: 90 },
     ] }) });
@@ -441,13 +443,14 @@ describe("a partner's priced Starter Kit", () => {
     });
     answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
     // The signed file says another version than the one asked for.
-    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(solution("9.9.9")), partner: "Acme Consulting" }) });
+    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(solution("9.9.9"), NAMED), partner: "Acme Consulting" }) });
     await expect(installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true })).rejects.toThrow(MarketplaceUnavailable);
-    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(solution("1.2.0")), partner: "Acme Consulting" }) });
-    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0") as { terms?: { mark: string } };
-    await expect(installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: true })).rejects.toThrow("has a price");
+    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(solution("1.2.0"), NAMED), partner: "Acme Consulting" }) });
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0") as { terms?: { mark: string }; solution?: { marketplace?: { id: string; reviewed: boolean; report: string | null } } };
+    expect(read.solution?.marketplace).toMatchObject({ id: "ziffr/saas-metrics", reviewed: false, report: expect.stringContaining("saas-metrics") });
+    await expect(installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: agreed })).rejects.toThrow("has a price");
     expect(leads()).toEqual([]);
-    await installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: true, terms: read.terms!.mark });
+    await installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: agreed, terms: read.terms!.mark });
     expect(leads()).toHaveLength(1);
     // Each Workspace records where its part came from, so a withdrawal reaches it.
     const made = await db().from("solution_workspaces").select("workspace_id, solution_installs!inner(workspace_id)").eq("solution_installs.workspace_id", w.id);
@@ -484,17 +487,58 @@ describe("a partner's priced Starter Kit", () => {
     serve();
     answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
     const w = await ws(); const ann = await w.person("owner", { email: `ann-${w.id.slice(0, 8)}@lead.test` });
-    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: true, terms: await mark(w.actor(ann)) });
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) });
     const [call] = leads();
     const { data } = await db().from("profiles").select("name, email").eq("id", ann).single();
-    expect(JSON.parse(call.body!)).toMatchObject({ id: "ziffr/saas-metrics", name: data!.name, email: data!.email, consent: true, trialEndsOn: expect.any(String) });
+    expect(JSON.parse(call.body!)).toMatchObject({ id: "ziffr/saas-metrics", name: data!.name, email: data!.email, consent: true, partner: "Acme Consulting" });
+    // The last trial day the Workspace was given, not one worked out again.
+    const held = await db().from("kit_terms").select("trial_last_day").eq("workspace_id", w.id).single();
+    expect(JSON.parse(call.body!).trialEndsOn).toBe(held.data!.trial_last_day);
+  });
+
+  it("sends nothing for a partner other than the one shown, or one only the unsigned answer names", async () => {
+    serve();
+    answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
+    const w = await ws(); const ann = await w.person("owner");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: "Another Firm", terms: await mark(w.actor(ann)) });
+    // Added, but nothing was sent; and a Marketplace that names a partner the statement does not is not believed.
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
+    for (const change of [{}, { partner: "Another Firm" }]) {
+      answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED, change), partner: "Acme Consulting" }) });
+      const v = await ws(); const bo = await v.person("owner");
+      expect(await readMarketplacePack(v.actor(bo), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+      await installFromMarketplace(v.actor(bo), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(v.actor(bo)) });
+    }
+    expect(leads()).toEqual([]);
+  });
+
+  it("offers and sends no lead from a Practice Workspace", async () => {
+    serve();
+    const w = await workspace("Practice", { practice: true }); cleanups.push(w.cleanup);
+    const ann = await w.person("owner", { id: w.practiceFor! });
+    expect(await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) });
+    expect(leads()).toEqual([]);
+  });
+
+  it("says when the Organisation had the trial, and confirms only those words", async () => {
+    serve();
+    const w = await ws(); const ann = await w.person("owner");
+    const fresh = await mark(w.actor(ann));
+    const org = await db().from("workspaces").select("organisation_id").eq("id", w.id).single();
+    cleanups.unshift(async () => { await db().from("kit_trials").delete().eq("organisation_id", org.data!.organisation_id).eq("pack_id", "ziffr/saas-metrics"); });
+    await db().from("kit_trials").upsert({ organisation_id: org.data!.organisation_id, pack_id: "ziffr/saas-metrics", trial_last_day: "2020-01-01" }).throwOnError();
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    expect(read.terms?.had).toEqual({ lastDay: "2020-01-01", ended: true });
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: fresh })).rejects.toThrow("has a price");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: read.terms!.mark });
   });
 
   it("installs even when the lead cannot be delivered", async () => {
     serve();
     answers["POST /v1/leads"] = () => { throw new Error("down"); };
     const w = await ws(); const ann = await w.person("owner");
-    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: true, terms: await mark(w.actor(ann)) });
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) });
     expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
   });
 });

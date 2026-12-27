@@ -5,7 +5,7 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
-import { kitTermsOf, CONFIRM_TERMS, shownTermsOf, type ShownTerms } from "./kit-lock";
+import { kitTermsOf, CONFIRM_TERMS, shownTerms, type ShownTerms } from "./kit-lock";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
@@ -331,7 +331,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...(await previewLooks(actor, pack)),
   ];
   const people = previewPeople(pack, stored);
-  const terms = shownTermsOf(pack);
+  const terms = await shownTerms(actor.workspaceId, pack);
   return { ...(terms ? { terms } : {}), manifest: browserManifestOf(pack), items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
     // Said before installing: the Hierarchies stay out where the Workspace cannot have them; the rest installs.
     ...(pack.hierarchies?.length ? { hierarchiesNote: (hierarchyKit() ? await hierarchyKit()!.refusal(actor) : NO_HIERARCHIES) } : {}) };
@@ -389,7 +389,7 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   // Here, so that no way of installing (upload, offer, Marketplace) starts a trial unseen.
-  const terms = shownTermsOf(pack);
+  const terms = await shownTerms(actor.workspaceId, pack);
   if (terms && confirmed?.terms !== terms.mark) throw new Refused(CONFIRM_TERMS);
   const blocked = await blockedFor(actor, pack);
   if (blocked) throw new Forbidden(blocked);

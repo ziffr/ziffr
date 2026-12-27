@@ -3,7 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
-import { shownTermsOf } from "./kit-lock";
+import { shownTerms } from "./kit-lock";
 import { proposedSolutionShares } from "./solution-shares";
 import { healStaleSolutions, installSolution, listSolutions, previewSolution, previewSolutionFile, removeSolution } from "./solutions";
 import { workspace } from "./test/db-fixtures";
@@ -52,8 +52,8 @@ async function setUp() {
 const rolesIn = async (ws: string) => (await db().from("memberships").select("user_id, role").eq("workspace_id", ws)).data ?? [];
 const yes = { unsigned: true, assistantTexts: true };
 /** `installSolution` by a person who confirms the price and trial the file shows. */
-const install = (actor: Parameters<typeof installSolution>[0], text: string, choices: Parameters<typeof installSolution>[2]) =>
-  installSolution(actor, text, { terms: shownTermsOf(JSON.parse(text))?.mark, ...choices });
+const install = async (actor: Parameters<typeof installSolution>[0], text: string, choices: Parameters<typeof installSolution>[2]) =>
+  installSolution(actor, text, { terms: (await shownTerms(actor.workspaceId, JSON.parse(text), false))?.mark, ...choices });
 
 describe("a Starter Kit that sets up several Workspaces", () => {
   it("says what it would make, without a Partner Link's address", async () => {

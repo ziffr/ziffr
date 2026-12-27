@@ -4,7 +4,7 @@
 // version waiting beside it until someone takes it. Uninstalling removes what nobody changed and nothing uses, and
 // keeps the rest without its mark. What was made from a Pack (Metrics, dashboards, decks, Workflows) is never touched.
 // Security: a new version is checked in full like any Pack file, and each step is one database step.
-import { CONFIRM_TERMS, shownTermsOf, type ShownTerms } from "./kit-lock";
+import { CONFIRM_TERMS, shownTerms, type ShownTerms } from "./kit-lock";
 import { MAX_APP_LOOKS } from "./app-look-choice";
 import { db } from "./db";
 import { Forbidden, type Actor, Refused } from "./actor";
@@ -269,7 +269,7 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
   const looksLeftOut = await looksNotTaken(actor, pack, ops, items);
   // A version that adds or changes a price is confirmed first: applying it can lock what is free today.
-  const terms = shownTermsOf(pack);
+  const terms = await shownTerms(actor.workspaceId, pack);
   const held = (install.manifest as { kit_terms?: { price_text?: string; price_description?: string; days?: number } }).kit_terms;
   const changed = terms && (held?.price_text !== terms.price || held?.price_description !== terms.priceDescription || held?.days !== terms.trialDays);
   const plan: UpdatePlan = { ...(changed ? { terms } : {}), ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };

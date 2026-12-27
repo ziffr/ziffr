@@ -293,7 +293,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
         <SolutionDialog preview={solution.preview} onClose={() => setSolution(null)}
           above={solution.partner ? <PartnerContact partner={solution.partner} checked={share} onChange={setShare} /> : undefined}
           onInstall={async (choices) => {
-            const made = unwrap(await installSolutionFromTheMarketplace(solution.listing.id, solution.listing.version, { ...choices, shareContact: share }));
+            const made = unwrap(await installSolutionFromTheMarketplace(solution.listing.id, solution.listing.version, { ...choices, shareContact: share ? solution.partner : undefined }));
             toast.success(`${made.workspaces.length} Workspaces created`, { description: made.workspaces.map((w) => w.name).join(", ") });
             setSolution(null);
             router.refresh();

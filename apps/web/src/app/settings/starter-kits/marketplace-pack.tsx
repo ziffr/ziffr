@@ -43,7 +43,7 @@ type ViewProps = {
   preview: PackPreview; listing: MarketplaceListing; installed: boolean; viewer: string; numberStyle: NumberStyle;
   /** The button: installs the Pack and says so, or goes on to the guided set-up, which installs it. Throws when that
    * fails, and the page then stays open. */
-  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact: boolean; terms?: string }) => Promise<void>;
+  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact?: string; terms?: string }) => Promise<void>;
   /** The price and trial of the signed file. */
   terms?: ShownTerms;
   /** The partner who published it, when the person may send them their name and address. */
@@ -87,7 +87,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
   const press = () => start(async () => {
     const view = box.current;
     try {
-      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share, terms: terms && okTerms ? terms.mark : undefined });
+      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share ? partner : undefined, terms: terms && okTerms ? terms.mark : undefined });
       // Only this page goes back: one the person has left meanwhile must not close what they opened since.
       if (view?.isConnected) panel.back();
     } catch (e) {

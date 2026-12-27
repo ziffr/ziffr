@@ -161,17 +161,17 @@ export async function readFromMarketplace(packId: string, version: string) {
 }
 
 /** Installs a Pack from the Marketplace, its signature checked. */
-export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean; terms?: string }) {
+export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: confirmed?.shareContact === true, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
+    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });
 }
 
 /** Installs a Starter Kit of several Workspaces from the Marketplace, its signature checked. */
-export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean; terms?: string }) {
+export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: string; terms?: string }) {
   return attempt(async () => {
     const done = await installMarketplaceSolution(await currentActor(), String(packId ?? ""), String(version ?? ""), choices);
     revalidatePath("/", "layout");

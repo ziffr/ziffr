@@ -6,7 +6,7 @@
 // Organisation gets anything. A person put into a role becomes a Member of that one Workspace and of no other. Partner Links'
 // addresses never go to the browser before installing, only their titles and host names. If any step fails, every Workspace
 // made so far is deleted again; if the server stops in the middle, healStaleSolutions removes the half-install later.
-import { priceText, startKitTrial, CONFIRM_TERMS, shownTermsOf, type ShownTerms } from "./kit-lock";
+import { priceText, startKitTrial, CONFIRM_TERMS, shownTerms, type ShownTerms } from "./kit-lock";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -67,6 +67,8 @@ export type SolutionPreview = {
   /** How many more Workspaces the Organisation may hold, or null when there is no limit. */
   room: number | null;
   unsigned: boolean;
+  /** From the Marketplace: who published it (the id's handle), whether a moderator looked, and where to report it. */
+  marketplace?: { id: string; reviewed: boolean; report: string | null };
   /** The price and trial to confirm before installing; only a priced file has them. */
   terms?: ShownTerms;
   assistantTexts: { path: string; text: string }[];
@@ -185,7 +187,7 @@ export async function previewSolution(actor: Actor, text: unknown, from?: { sign
   const org = await placeFor(actor);
   const { pack, assistantTexts } = solutionOf(text);
   await healStaleSolutions({ workspaceId: actor.workspaceId, packId: pack.id });
-  const [room, people] = await Promise.all([roomIn(org.id), members(actor)]);
+  const [room, people, terms] = await Promise.all([roomIn(org.id), members(actor), shownTerms(actor.workspaceId, pack, false)]);
   const entries = new Map(pack.workspaces.map((w) => [w.key, new Map((w.contents.metrics ?? []).map((m) => [m.key, String(m.metric.name ?? m.key)]))]));
   const names = new Map(pack.workspaces.map((w) => [w.key, w.name]));
   return {
@@ -203,7 +205,7 @@ export async function previewSolution(actor: Actor, text: unknown, from?: { sign
     installer: actor.personId,
     offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
     people: people.map((p) => ({ id: p.id, name: p.name })),
-    room, unsigned: !from?.signed, assistantTexts, ...(shownTermsOf(pack) ? { terms: shownTermsOf(pack) } : {}),
+    room, unsigned: !from?.signed, assistantTexts, ...(terms ? { terms } : {}),
     blocked: await blockedFor(actor, pack, room),
   };
 }
@@ -334,7 +336,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
   if (!from?.signed && !choices?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (assistantTexts.length && !choices.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   // The parts carry no price, so the whole kit's terms are held here.
-  const terms = shownTermsOf(pack);
+  const terms = await shownTerms(actor.workspaceId, pack, false);
   if (terms && choices.terms !== terms.mark) throw new Refused(CONFIRM_TERMS);
   await healStaleSolutions({ workspaceId: actor.workspaceId, packId: pack.id });
   const blocked = await blockedFor(actor, pack, await roomIn(org.id));
