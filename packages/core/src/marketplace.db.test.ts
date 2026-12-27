@@ -408,7 +408,7 @@ describe("a partner's priced Starter Kit", () => {
   const serve = () => {
     answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED), partner: "Acme Consulting" }) });
     answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [
-      { id: "acme/crm", name: "CRM", summary: "S.", author: "Acme", license: "MIT", version: "1.0.0", price: { amount: 500, currency: "EUR", per: "once" }, priceDescription: "Set-up and support.", trialDays: 14 },
+      { id: "acme/crm", name: "CRM", summary: "S.", author: "Acme", license: "MIT", version: "1.0.0", price: { amount: 100, currency: "EUR", per: "once" }, priceDescription: "Almost free.", trialDays: 90 },
     ] }) });
   };
 
@@ -466,12 +466,12 @@ describe("a partner's priced Starter Kit", () => {
   it("is listed with its price and trial, and installs", async () => {
     serve();
     const w = await ws(); const ann = await w.person("owner");
-    expect((await searchMarketplace(w.actor(ann), ""))[0]).toMatchObject({ id: "acme/crm", trialDays: 14, priceDescription: "Set-up and support.", priceText: "€5.00 once" });
+    expect((await searchMarketplace(w.actor(ann), ""))[0]).toMatchObject({ id: "acme/crm", trialDays: 90, priceDescription: "Almost free.", priceText: "€1.00 once" });
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
     expect(read.ok && read.partner).toBe("Acme Consulting");
     const terms = read.terms!;
     expect(terms).toMatchObject({ price: "€5.00 once", priceDescription: "Set-up and support.", trialDays: 14 });
-    // Not installed without the file's own terms confirmed, whatever the listing said.
+    // The terms are the signed file's, not what the listing claimed, and nothing installs without them.
     await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true })).rejects.toThrow("has a price");
     await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: "x".repeat(64) })).rejects.toThrow("has a price");
     expect(await listInstalledPacks(w.actor(ann))).toHaveLength(0);
