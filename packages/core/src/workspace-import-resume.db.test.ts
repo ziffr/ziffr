@@ -111,7 +111,7 @@ async function shape(ws: string) {
   const out: Record<string, { n: number; sum: number }> = {};
   for (const m of await openRows("metrics", ws, (ms ?? []) as Record<string, unknown>[])) {
     const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", Number(m.id)).limit(5000);
-    const rows = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
+    const rows = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[], "complete");
     out[String(m.name)] = { n: rows.length, sum: rows.reduce((s, o) => s + Number(o.value), 0) };
   }
   const { data: inv } = await db().from("invitations").select("import_plan").eq("workspace_id", ws);

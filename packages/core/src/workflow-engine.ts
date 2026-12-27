@@ -183,7 +183,7 @@ async function whoToAsk(metricId: number, day: string) {
 async function latestValue(ws: string, metricId: number, period: string) {
   const { data } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   // The value is sealed with the Workspace Key; one that does not open counts as no value, never as 0.
-  const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
+  const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[], "display");
   return row && typeof row.value === "number" ? (row as { id: number; value: number; submitter_id: string | null; /** Who entered it, when it is a Filled-in Value (spec 0046). */ entered_by: string | null }) : null;
 }
 
@@ -819,7 +819,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     const before = shiftPeriod(period, ctx.m.period, -1);
     const prev = await latestValue(ctx.ws, metricId, before);
     const { data: targetRows } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ctx.ws).eq("metric_id", metricId).eq("kind", "target");
-    const targets = (await openRows("series_values", ctx.ws, targetRows)) as { period_start: string; value: number | null }[];
+    const targets = (await openRows("series_values", ctx.ws, targetRows, "display")) as { period_start: string; value: number | null }[];
     const t = targetFor(ctx.m, period, targets.filter((x) => typeof x.value === "number").map((x) => ({ period: x.period_start, value: x.value as number })));
     reasons = unusualReasons(ctx.m, Number(value.value), prev ? Number(prev.value) : undefined, before, check, ctx.yearStart, ctx.numberStyle, t);
   }
@@ -1517,7 +1517,7 @@ export async function unusualWarning(metricId: number, period: string, of?: numb
   const before = shiftPeriod(period, m.period, -1);
   const prev = await latestValue(ws, metricId, before);
   const { data: targetRows } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("kind", "target");
-  const targets = (await openRows("series_values", ws, targetRows)) as { period_start: string; value: number | null }[];
+  const targets = (await openRows("series_values", ws, targetRows, "display")) as { period_start: string; value: number | null }[];
   const t = targetFor(m, period, targets.filter((x) => typeof x.value === "number").map((x) => ({ period: x.period_start, value: x.value as number })));
   const style = await numberStyleOf(ws);
   const yearStart = await yearStartFor(ws, m.period);

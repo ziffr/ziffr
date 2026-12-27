@@ -85,7 +85,7 @@ async function valueMark(metricId: number, period: string): Promise<string> {
 /** The number the period's latest value has now, for the task to show; null when it cannot be read as a number. */
 export async function currentValue(ws: string, metricId: number, period: string): Promise<number | null> {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-  const [latest] = (await openRows("observations", ws, (data ?? []) as Record<string, unknown>[])) as { value: number | null }[];
+  const [latest] = (await openRows("observations", ws, (data ?? []) as Record<string, unknown>[], "display")) as { value: number | null }[];
   return latest && typeof latest.value === "number" ? latest.value : null;
 }
 
@@ -219,7 +219,7 @@ export async function recheckHeldPeriods(ws: string, metricId: number): Promise<
       const { data: open } = await db().from("actions").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
       if (open) continue;
       const { data: rows } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-      const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { id: number; value: number | null; entered_by: string | null }[];
+      const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[], "complete")) as { id: number; value: number | null; entered_by: string | null }[];
       if (!latest || latest.value === null) continue;
       if (await settleRangeTask(ws, metricId, h.period_start as string, Number(latest.value), (h.approval_for as string | null) ?? null, latest.entered_by)) made++;
     }
@@ -241,7 +241,7 @@ export async function approvedOutsideMarkers(ws: string, viewer: string, metricI
   const out: { period: string; text: string }[] = [];
   for (const s of states ?? []) {
     const { data: rows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", s.period_start).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-    const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { id: number; value: number | null }[];
+    const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[], "display")) as { id: number; value: number | null }[];
     if (!latest || latest.value === null || (await latestRecordingId(metricId, s.period_start as string)) !== Number(s.outside_approved_recording_id) || judgeAgainstRange(range, Number(latest.value)).verdict === "inside") continue;
     // Through openNames: a Contact's name is sealed and must never show as ciphertext.
     const { data: whoRow } = await db().from("profiles").select("id, name").eq("id", s.outside_approved_by as string).maybeSingle();
@@ -331,7 +331,7 @@ async function judgeHeld(ws: string, metricId: number, period: string, sender: s
   const recording = await latestRecordingId(metricId, period);
   const { data: rows, error: unread } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
   if (unread) throw new Error("The value could not be checked. Try again in a moment.");
-  const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { value: number | null; entered_by: string | null }[];
+  const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[], "complete")) as { value: number | null; entered_by: string | null }[];
   const outside = latest && typeof latest.value === "number" ? Boolean((await checkAgainstRange(ws, { metricId, period }, range, latest.value, sender)).hold) : false;
   if (outside) {
     // First: if the hold it was given has ended meanwhile (another value was approved), this value holds the period again.

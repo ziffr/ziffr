@@ -4,6 +4,8 @@ import { createDashboard } from "./dashboards";
 import { openSnapshot, takeSnapshot } from "./snapshots";
 import { metricHistory } from "./dashboards";
 import { condensedFor } from "./condensed-values";
+import { buildMetricRecord } from "./metric-record";
+import { downloadMyData } from "./personal-data";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -191,8 +193,25 @@ describe("a Locked Kit's values", () => {
     await lock(w.id);
 
     expect((await metricHistory(actor, metric)).observations).toEqual([]);
-    expect(await condensedFor(w.id, [metric])).toEqual({});
+    expect(await condensedFor(w.id, [metric], "display")).toEqual({});
     expect((await openSnapshot(actor, snapshot)).data.metrics.map((m) => m.id)).not.toContain(metric);
     expect((await openSnapshot(actor, snapshot, { forExport: true })).data.metrics.map((m) => m.id)).toContain(metric);
+  });
+
+  it("are all in the record a deletion requires and in the person's own data download", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const actor = w.actor(await w.person("owner"));
+    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], submitters: [actor.personId] });
+    const metric = made.metrics[0]!.id;
+    await obs(w.id, metric, actor.personId, "2026-01-05").throwOnError();
+    const before = await buildMetricRecord(actor, [metric]);
+    await lock(w.id);
+    expect((await metricHistory(actor, metric)).observations).toEqual([]);
+    const record = await buildMetricRecord(actor, [metric]);
+    expect(record.rows).toBe(before.rows);
+    expect(record.digest).toBe(before.digest);
+    const mine = JSON.parse((await downloadMyData({ personId: actor.personId }, { sessionStartedAt: new Date() })).json) as unknown;
+    expect(JSON.stringify(mine)).toContain("2026-01-05");
   });
 });

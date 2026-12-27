@@ -86,7 +86,7 @@ async function recordings(ws: string, metricId: number, period: string, combined
   const { data: kept, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, source")
     .eq("workspace_id", ws).eq("metric_id", metricId).in("id", found.map((r) => Number(r.undone_history_id)));
   if (unread) throw new Error("The undone values could not be read.", { cause: unread });
-  const rows = new Map((await openRows("observation_history", ws, (kept ?? []) as Record<string, unknown>[])).map((h) => [Number(h.id), h]));
+  const rows = new Map((await openRows("observation_history", ws, (kept ?? []) as Record<string, unknown>[], "display")).map((h) => [Number(h.id), h]));
   const undone = found.map((r) => {
     const row = rows.get(Number(r.undone_history_id));
     // The history row of an addition, or of a figure made from several values, is not what was sent.
@@ -169,9 +169,9 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   const drafts: Draft[] = [];
   const push = (d: Partial<PeriodStep> & Pick<PeriodStep, "kind" | "at" | "person">) => drafts.push({ enteredBy: null, channel: null, value: null, superseded: false, reason: null, ...d, sort: drafts.length });
   // Values are sealed with the Workspace Key; one that does not open is left out of the record, never shown as ciphertext.
-  const obs = (await openRows("observations", ws, (obsRows ?? []) as Record<string, unknown>[])).filter((o) => typeof o.value === "number");
+  const obs = (await openRows("observations", ws, (obsRows ?? []) as Record<string, unknown>[], "display")).filter((o) => typeof o.value === "number");
   const channelOf = (o: Record<string, unknown>) => (o.imported ? "Import" : SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? String(o.source));
-  const history = (await openRows("observation_history", ws, historyRows.filter((h) => !sent.notReplaced.has(Number(h.id))))).filter((h) => typeof h.value === "number");
+  const history = (await openRows("observation_history", ws, historyRows.filter((h) => !sent.notReplaced.has(Number(h.id))), "display")).filter((h) => typeof h.value === "number");
   // A value's row is changed in place when it is replaced or added to, so its history holds what it was before. An
   // addition keeps the row's time: the new figure dates from when the one before it was superseded.
   const step = (row: Record<string, unknown>, before: Record<string, unknown> | undefined, replaces: boolean, value: number, superseded: boolean) => {

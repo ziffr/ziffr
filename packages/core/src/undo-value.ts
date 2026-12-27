@@ -140,7 +140,7 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     const { data: rows, error: failed } = await db().from("observations").select("id, value, value_sealed, submitter_id")
       .eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     if (failed) broke("The value is undone, but the period could not be read again.", failed);
-    return (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[]))[0];
+    return (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[], "display"))[0];
   };
   const restored = answer.empty ? undefined : await current();
   // The restored total of an addition may be one its sender must not be told (#1524).

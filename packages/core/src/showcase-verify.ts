@@ -254,7 +254,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     read<Row[]>(db().from("team_templates").select("pack_install_id").eq("workspace_id", id).not("pack_install_id", "is", null), "The Pack templates"),
     read<Row[]>(db().from("catalog_metrics").select("pack_install_id").eq("workspace_id", id).not("pack_install_id", "is", null), "The Pack catalog entries"),
   ]);
-  const series = await openRows("series_values", id, seriesRows);
+  const series = await openRows("series_values", id, seriesRows, "complete");
   // getMetrics leaves Other Names out (they are read on their own); the stored column is opened here.
   const otherNamesOf = new Map((await openRows("metrics", id, await read<Row[]>(db().from("metrics").select("id, other_names").eq("workspace_id", id), "The Other Names"))).map((r) => [r.id as number, r.other_names]));
   const roles = new Map(memberships.map((m) => [m.user_id as string, m.role as string]));

@@ -126,7 +126,7 @@ async function sameAsBefore(ws: string, metric: Metric, point: CondensedPoint, y
   ]);
   // Values are sealed with the Workspace Key (spec 0028). One that does not open cannot be shown to equal itself: the
   // span is not the same as before, and nothing of it is removed.
-  const [values, targets] = await Promise.all([openRows("observations", ws, valuesRead), openRows("series_values", ws, targetsRead)]) as [{ period_start: string; value: unknown }[], { period_start: string; value: unknown }[]];
+  const [values, targets] = await Promise.all([openRows("observations", ws, valuesRead, "complete"), openRows("series_values", ws, targetsRead, "complete")]) as [{ period_start: string; value: unknown }[], { period_start: string; value: unknown }[]];
   if ([...values, ...targets].some((r) => typeof r.value !== "number")) return { same: false, originals: 0 };
   const toPoint = (r: { period_start: string; value: unknown }): Point => ({ period: String(r.period_start), value: Number(r.value) });
   const series = values.map(toPoint);

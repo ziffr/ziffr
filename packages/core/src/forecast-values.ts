@@ -98,7 +98,7 @@ async function storedRows(ws: string, metricIds: number[], window: { from?: stri
     if ((data?.length ?? 0) < PAGE) break;
   }
   // Every forecast, a locked Metric's too: the caller leaves those out unless it exports (currentForecasts).
-  return (await openRows("forecasts", ws, out, { forExport: true })).map((r, i) => toForecast(r, out[i]!));
+  return (await openRows("forecasts", ws, out, "complete")).map((r, i) => toForecast(r, out[i]!));
 }
 
 /** Every stored forecast of one Metric, replaced ones included, oldest first: for its Metric Record only. */
@@ -280,7 +280,7 @@ export const previewForecast = (note: string | null = null): Recording => foreca
 export async function forecastOfTask(ws: string, actionId: number): Promise<Forecast | null> {
   const { data, error } = await db().from("forecasts").select("*").eq("workspace_id", ws).eq("approval_action_id", actionId).maybeSingle();
   if (error) throw new Error(UNREAD);
-  const [open] = data ? ((await openRows("forecasts", ws, [data as Row])) as Row[]) : [];
+  const [open] = data ? ((await openRows("forecasts", ws, [data as Row], "display")) as Row[]) : [];
   return open ? toForecast(open, data as Row) : null;
 }
 

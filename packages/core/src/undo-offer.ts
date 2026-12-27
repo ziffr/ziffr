@@ -109,7 +109,7 @@ async function offerFor(ws: string, person: string, metric: Metric, period: stri
   ]);
   if (corrections.length || breakdown.length || Number(history[0]?.id ?? 0) !== Number(r.history_mark)) return null;
 
-  const [opened] = await openRows("observations", ws, [latest]);
+  const [opened] = await openRows("observations", ws, [latest], "display");
   if (typeof opened?.value !== "number") return null;
   return { recording: Number(r.id), value: r.op === "add" || combinesValues(metric) ? null : opened.value, until: new Date(until).toISOString(), recordedAt: new Date(String(r.created_at)).toISOString() };
 }

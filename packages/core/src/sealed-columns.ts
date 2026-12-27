@@ -350,15 +350,19 @@ export async function openOne<T extends Row>(table: SealedTable, workspaceId: st
 }
 
 /** Rows of one Workspace read from a table, their sealed columns opened, with one key lookup. */
-export async function openRows<T extends Row>(table: OpenedTable, workspaceId: string, rows: T[] | null | undefined, opts: { forExport?: boolean } = {}): Promise<T[]> {
+export async function openRows<T extends Row, N extends OpenedTable>(table: N, workspaceId: string, rows: T[] | null | undefined, ...[read]: N extends ValueTable ? [read: ValueRead] : [read?: undefined]): Promise<T[]> {
   if (!rows?.length) return rows ?? [];
-  const shown = opts.forExport || !VALUE_TABLES.has(table) ? rows : await unlockedRows(table, workspaceId, rows);
+  const shown = read === "display" ? await unlockedRows(table, workspaceId, rows) : rows;
   const cipher = await workspaceCipher(workspaceId);
   return shown.map((r) => openRow(cipher, table, r));
 }
 
-/** The tables whose rows are a Metric's numbers: a Locked Kit's are left out of every read but a data export. */
-const VALUE_TABLES: ReadonlySet<string> = new Set(["observations", "observation_history", "series_values", "condensed_values", "forecasts"]);
+/** The tables whose rows are a Metric's numbers. */
+type ValueTable = "observations" | "observation_history" | "series_values" | "condensed_values" | "forecasts";
+/** What a read of numbers is for, said by every caller. "display": shown, sent or answered to someone, so a Locked Kit's are
+ * left out. "complete": an export, backup, move, promotion, deletion record, recomputation or retention, which loses data
+ * if a row is missing. */
+export type ValueRead = "display" | "complete";
 
 /** The rows without those of a locked Metric. Rows read without their Metric are asked for it by id, only while a lock exists. */
 async function unlockedRows<T extends Row>(table: string, workspaceId: string, rows: T[]): Promise<T[]> {

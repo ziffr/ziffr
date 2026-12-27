@@ -139,7 +139,7 @@ const toObservation = (o: Record<string, unknown>, names = false): Observation =
 /** Observations as stored, their values opened and read as numbers. A value that does not open (changed in the database,
  * or under a destroyed key) is left out: a missing value, never its ciphertext or a made-up number. */
 export async function openObservations(ws: string, rows: Record<string, unknown>[] | null | undefined, names = false, keepLocked = false): Promise<Observation[]> {
-  const opened = await openRows("observations", ws, rows ?? [], { forExport: keepLocked });
+  const opened = await openRows("observations", ws, rows ?? [], keepLocked ? "complete" : "display");
   // The name of an imported value's submitter is personal data that only the Metric page shows (to everyone but Guests): it stays off every other read.
   return opened.filter((o) => typeof o.value === "number" && Number.isFinite(o.value)).map((o) => toObservation(o, names));
 }
@@ -264,7 +264,7 @@ export async function targetSeriesOf(ws: string, wanted: number[]): Promise<Reco
   const rows = await allRows<Record<string, unknown>>((from, to) =>
     mustRead(db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("kind", "target").in("metric_id", wanted).order("period_start").order("id").range(from, to), TARGETS_UNREAD),
   );
-  for (const r of (await openRows("series_values", ws, await withoutLocked(ws, rows, (r) => r.metric_id as number))) as { metric_id: number; period_start: string; value: unknown }[]) {
+  for (const r of (await openRows("series_values", ws, rows, "display")) as { metric_id: number; period_start: string; value: unknown }[]) {
     (out[r.metric_id] ??= []).push({ period: r.period_start, value: typeof r.value === "number" ? r.value : NaN });
   }
   return out;
@@ -284,7 +284,7 @@ export async function getAllSeries(ws: string, opts: { points?: number; reader?:
   const targets = await formulaTargets(ws, metrics, only ?? metrics.map((m) => m.id));
   const aimed = Object.keys(targets).map(Number);
   // A function-level import: condensed-values.ts reads through this module.
-  const condensed = aimed.length ? await (await import("./condensed-values")).condensedFor(ws, await withoutLocked(ws, aimed, (id) => id)) : {};
+  const condensed = aimed.length ? await (await import("./condensed-values")).condensedFor(ws, aimed, "display") : {};
   const totals = opts.reader && (await totalParts(ws, metrics, opts.reader));
   const yearStart = await yearStartOf(ws);
   const today = await workspaceToday(ws);
@@ -381,7 +381,7 @@ export async function getSeriesValues(ws: string, metricIds: number[]) {
     mustRead(db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).in("metric_id", metricIds).order("period_start").order("id").range(from, to), TARGETS_UNREAD),
   );
   // Values are sealed with the Workspace Key (spec 0028); a point that does not open is left out.
-  const data = (await openRows("series_values", ws, await withoutLocked(ws, read, (r) => r.metric_id as number))) as { metric_id: number; kind: string; period_start: string; value: unknown }[];
+  const data = (await openRows("series_values", ws, read, "display")) as { metric_id: number; kind: string; period_start: string; value: unknown }[];
   const targets: Record<number, Point[]> = {};
   const projections: Record<number, Point[]> = {};
   for (const r of data) if (typeof r.value === "number") ((r.kind === "target" ? targets : projections)[r.metric_id] ??= []).push({ period: r.period_start, value: r.value });

@@ -151,7 +151,7 @@ export async function approvalToConfirm(actor: Actor, actionId: unknown): Promis
     written = namedIn(t.observation.value) ?? value;
     submitterId = t.observation.submitter_id;
   } else {
-    const latest = await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start);
+    const latest = await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start, "display");
     if (!latest || latest.value === null) throw refused;
     const named = namedIn(latest.value);
     if (!named) throw new Error("A newer value came in. Open the Approval.");

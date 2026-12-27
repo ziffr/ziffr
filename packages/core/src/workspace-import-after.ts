@@ -48,7 +48,7 @@ const isRefusal = (e: unknown): boolean => e instanceof Error && !(e instanceof 
 export async function writeNote(actor: Actor, r: Of<"note">, metricId: number | undefined, tally: AfterTally): Promise<void> {
   if (metricId === undefined) return void tally.unknownReferences++;
   const { data: obs } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).eq("period_start", r.period).order("id", { ascending: false }).limit(1);
-  const [latest] = await openRows("observations", actor.workspaceId, (obs ?? []) as Record<string, unknown>[]);
+  const [latest] = await openRows("observations", actor.workspaceId, (obs ?? []) as Record<string, unknown>[], "complete");
   if (!latest) return void tally.notesLeftOut++;
   const said = Number(latest.value);
   // The words as written, then who wrote them as a quoted name: the note is filed under the Owner who imports.

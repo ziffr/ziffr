@@ -47,7 +47,7 @@ export async function readForReplacing({ workspaceId, metricId, period }: ValueP
   }
   if (!data) return null;
   const { plain, ...row } = data as unknown as Record<string, unknown>;
-  const [open] = await openRows("observations", workspaceId, [row]);
+  const [open] = await openRows("observations", workspaceId, [row], "complete");
   const original = open!.original_value ?? open!.value;
   if (typeof original !== "number") throw new Error("This value could not be read.");
   return {
@@ -93,7 +93,7 @@ async function figureAfter({ workspaceId, metricId, period }: ValuePlace, id: nu
   if (!data) throw new Error(VALUE_CHANGED);
   if (Number(data.id) === id) return { figure: value, expect: { expect_latest: id } };
   const { plain, ...row } = data as unknown as Record<string, unknown>;
-  const [open] = await openRows("observations", workspaceId, [row]);
+  const [open] = await openRows("observations", workspaceId, [row], "complete");
   if (typeof open!.value !== "number") throw new Error("This value could not be read.");
   return {
     figure: open!.value,

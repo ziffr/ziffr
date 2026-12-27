@@ -327,7 +327,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
       condensedSpans(s.ws, ids),
     ]);
     // Target Series points are sealed with the Workspace Key; one that does not open is left out.
-    const targets = (await openRows("series_values", s.ws, (targetRows ?? []) as Record<string, unknown>[])).filter((t) => typeof t.value === "number") as { metric_id: number; period_start: string; value: number }[];
+    const targets = (await openRows("series_values", s.ws, (targetRows ?? []) as Record<string, unknown>[], "display")).filter((t) => typeof t.value === "number") as { metric_id: number; period_start: string; value: number }[];
     // The values as they will stand while the paste is recorded, period by period.
     const now = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
     const stored = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, o]));

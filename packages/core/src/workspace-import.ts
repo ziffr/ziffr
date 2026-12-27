@@ -806,7 +806,7 @@ async function verifyImport(workspaceId: string, written: Written, report: Impor
     for (let after = 0; ; ) {
       const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", f.id).gt("id", after).order("id").limit(1000);
       if (!data?.length) break;
-      for (const o of await openRows("observations", workspaceId, data as Record<string, unknown>[])) sum += Number(o.value);
+      for (const o of await openRows("observations", workspaceId, data as Record<string, unknown>[], "complete")) sum += Number(o.value);
       count += data.length;
       after = Number(data[data.length - 1]!.id);
     }

@@ -677,7 +677,7 @@ async function proposeLate(i: { /** A Feed's State set: it is answered, never pr
   if (i.preview) return { ok: false, outcome: "proposed_locked", detail: `${metric.name}, ${when} is locked. ${fv(value)} would go to ${owner} as a proposed correction${then}.` };
   // Otherwise it proposes a change to the value already there (GLOSSARY: Correction), so accepting it replaces that value.
   // Security: an addition's Action names no value, so no total travels with its Thread to whoever sent the late one.
-  const latest = apply ? null : await latestOfPeriod(ws, metric.id, period);
+  const latest = apply ? null : await latestOfPeriod(ws, metric.id, period, "complete");
   const [a] = await insertSealed("actions", ws, [{
     metric_id: metric.id, period_start: period, observation_id: latest?.id ?? null, asker_id: senderId, assignee_id: metric.owner_id, kind: "question", purpose: "approval",
     question: `${metric.name} for ${when} is locked. ${i.senderName?.split(" ")[0]} sent ${fv(value)} late: ${apply ? LATE_WORDS[apply].ask : "accept it as a correction?"}`,
@@ -789,7 +789,7 @@ function closedTo(metric: Metric, source: SourceId): { outcome: string; detail: 
  * record-value.ts). For the demo, which saves nothing. */
 const previewObservation: Recording = async (workspaceId, metric, period, value) => {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false });
-  const found = await openRows("observations", workspaceId, (data ?? []) as Record<string, unknown>[]);
+  const found = await openRows("observations", workspaceId, (data ?? []) as Record<string, unknown>[], "display");
   if (!found.length) return { data: { observation_id: 0, outcome: "recorded", before: null, after: value, earlier: 0 }, error: null };
   const before = Number(found[0].value);
   const at = (outcome: string, after: number) => ({ data: { observation_id: Number(found[0].id), outcome, before, after, earlier: found.length }, error: null });
@@ -1006,7 +1006,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // of them: the period's latest may be another person's.
   const beside = !apply && act.kind === "question" && act.purpose === "approval" && act.observation_id === null && act.metrics.submission_rule === "keep_both";
   // The value the Correction is about: the one its Action names, else the period's latest, as for a late addition.
-  const target = beside ? null : (apply ? null : act.observation_id) ?? (await latestOfPeriod(actor.workspaceId, act.metric_id, act.period_start))?.id ?? null;
+  const target = beside ? null : (apply ? null : act.observation_id) ?? (await latestOfPeriod(actor.workspaceId, act.metric_id, act.period_start, "complete"))?.id ?? null;
   // A Filled-in Value's Correction is not decided, either way, by the person who entered it: someone else decides, so a
   // Correction cannot be declined to keep their number (spec 0046, ticket #800).
   if (target !== null) {

@@ -85,7 +85,10 @@ async function rowsFor(ws: string, table: "observations" | "observation_history"
   for (let i = 0; i < ids.length; i += AT_A_TIME) {
     const chunk = ids.slice(i, i + AT_A_TIME);
     const rows = await allRows<Row>((from, to) => mustRead<Row>(db().from(table).select("*").eq("workspace_id", ws).in(column, chunk).order("id").range(from, to), UNREAD));
-    out.push(...((await openRows(table, ws, rows)) as Row[]));
+    const opened = (await openRows(table, ws, rows, "complete")) as Row[];
+    // The record is required before deletion: a row missing from it would be lost for good.
+    if (opened.length !== rows.length) throw new Refused(UNREAD);
+    out.push(...opened);
   }
   return out;
 }
@@ -166,9 +169,11 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
     rowsFor(ws, "observations", "metric_id", [m.id]),
     rowsFor(ws, "observation_history", "metric_id", [m.id]),
     allForecasts(ws, m.id),
-    condensedFor(ws, [m.id], UNREAD),
+    condensedFor(ws, [m.id], "complete", UNREAD),
     allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", m.id).order("period_start").range(from, to), UNREAD)),
   ]);
+  const stored = await db().from("condensed_values").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", m.id);
+  if (stored.error || stored.count !== (condensed[m.id] ?? []).length) throw new Refused(UNREAD);
   const valueIds = [...new Set([...observations.map((o) => o.id as number), ...history.map((h) => h.observation_id as number)])].sort((a, b) => a - b);
   const [breakdown, replacedBreakdown] = await Promise.all([rowsFor(ws, "breakdown_rows", "observation_id", valueIds), rowsFor(ws, "breakdown_history", "observation_id", valueIds)]);
   const name = await namesOf(ws, [...[...observations, ...history].flatMap((o) => [o.submitter_id, o.entered_by]), ...forecasts.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy === "import" ? null : f.approvedBy])]);
