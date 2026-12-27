@@ -1,6 +1,6 @@
 // ziffr.pack/8 (GLOSSARY: Starter Kit, Kit Workspace, Kit Price, Partner Link): what it takes and what it refuses.
 import { checkKit } from "./kit-check.js";
-import { checkPackValue, type Pack } from "./pack.js";
+import { checkPackValue, PACK_LIMITS, type Pack } from "./pack.js";
 
 const entry = (key: string, name: string) => ({ key, metric: { format: "ziffr.metric/1", name, period: "month", aggregation: "sum", polarity: "higher" } });
 const manifest = { format: "ziffr.pack/8", id: "acme/revenue", name: "Revenue kit", version: "1.0.0", summary: "Numbers for a revenue team.", author: { name: "Acme" }, license: "Ziffr-Pack-1.0", ziffr: ">=0.53" };
@@ -95,4 +95,29 @@ describe("the kit check of ziffr.pack/8", () => {
 describe("ziffr.pack/8 addresses a later page could not use", () => {
   it.each(["https://home.arpa/", "https://fritz.box/", "https://learn.acme.io:99999/"])("refuses %s", (url) =>
     expect(paths({ ...one, partner_links: [{ ...link, url }] })).toContain("partner_links[0].url"));
+});
+
+describe("ziffr.pack/8 limits over all Workspaces", () => {
+  const problems = (value: unknown) => {
+    const res = checkPackValue(value);
+    return res.ok ? [] : res.problems.map((p) => p.path);
+  };
+  const workspaces = (extra: (i: number) => object) => ({ ...several, offers: [], workspaces: several.workspaces.map((w, i) => ({ ...w, ...extra(i) })) });
+  // A chain: each Item is below the one before.
+  const chain = (n: number) => [{ key: "org", name: "Org", numbers: [], items: Array.from({ length: n }, (_, j) => ({ name: `Item ${j} ${"x".repeat(60)}`, ...(j ? { parent: `Item ${j - 1} ${"x".repeat(60)}` } : {}) })) }];
+
+  it("refuses Hierarchies that are too large together, before any Workspace is checked", () => {
+    expect(problems(workspaces(() => ({ hierarchies: chain(300) })))).toEqual([]);
+    expect(problems(workspaces(() => ({ hierarchies: chain(500), positions: [{ key: "a", name: "A", people: "one" }, { key: "a", name: "A", people: "one" }] })))).toEqual(["workspaces"]);
+  });
+
+  it("refuses too many items together, before any Workspace is checked", () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ key: `w${i}`, name: `W ${i}`, contents: { metrics: Array.from({ length: PACK_LIMITS.items / 5 + 1 }, (_, j) => entry(`m${j}`, `M ${j}`)) } }));
+    expect(problems({ ...several, offers: [], workspaces: many })).toEqual(["contents"]);
+  });
+
+  it("still finds a circle below a chain already walked", () => {
+    const items = [{ name: "Top" }, { name: "Under", parent: "Top" }, { name: "A", parent: "B" }, { name: "B", parent: "A" }];
+    expect(problems({ ...one, hierarchies: [{ key: "org", name: "Org", numbers: [], items }] })).toEqual(["hierarchies[0].items[2].parent", "hierarchies[0].items[3].parent"]);
+  });
 });

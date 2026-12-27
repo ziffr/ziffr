@@ -29,11 +29,12 @@ import { checkPackTags, PACK_TAGS_SCHEMA, TAGS_SINCE } from "./pack-tag.js";
 import { checkMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, type PackSize } from "./made-for.js";
 import { checkPositions, POSITION_FIELDS, WRAPPER_FIELDS, type PackPosition, type PackRepeat } from "./pack-positions.js";
 import { checkTotals, TOTAL_FIELD, TOTAL_FIELD_7, type PackTotal } from "./pack-totals.js";
-import { checkHierarchies, HIERARCHIES_FIELD, type PackHierarchy } from "./pack-hierarchies.js";
+import { checkHierarchies, hierarchyBytes, HIERARCHIES_FIELD, PACK_HIERARCHY_LIMITS, TOO_LARGE, type PackHierarchy } from "./pack-hierarchies.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
 import { checkOffer, checkOffers, SOLUTION_FIELDS, workspacesField, type PackOffer, type PackPartnerLink, type PackPrice, type PackWorkspace } from "./pack-solutions.js";
 import { checkNext, nextField, NEXT_SINCE } from "./pack-next.js";
 import type { PackAsk, PackSetUpWords } from "./set-up.js";
+export type { PackPartnerLink };
 import { checkLookNames, checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } from "./pack-looks.js";
 export { LOOKS_SINCE };
 
@@ -426,7 +427,7 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
 }
 
 /** What the schema cannot say: how many items, keys unique, each item by its own checks, references inside the Pack. */
-function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined, at: (path: string, message: string) => void) {
+function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined, at: (path: string, message: string) => void, logoChecked = false) {
   if (ziffr && p.ziffr && versionBelow(ziffr, p.ziffr)) {
     at("ziffr", `This Starter Kit needs Ziffr ${p.ziffr.replace(/^>=/, "")} or later; this is Ziffr ${ziffr}.`);
     return;
@@ -446,7 +447,8 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.format === PACK_FORMAT_7 && (p.ziffr === undefined || versionBelow(p.ziffr, TOTAL_LISTS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_7} needs the field “ziffr”, at least “>=${TOTAL_LISTS_SINCE}”: an older Ziffr does not read it.`);
   checkLookNames(p.contents.looks, at);
   if (holdsTheme3(p.contents.themes) && (p.ziffr === undefined || versionBelow(p.ziffr, THEME_3_SINCE))) at(p.ziffr === undefined ? "contents.themes" : "ziffr", `A ${THEME_FILE_FORMAT_3} Theme needs the field “ziffr”, at least “>=${THEME_3_SINCE}”: an older Ziffr does not read it.`);
-  if (p.logo !== undefined) {
+  // The logo of several Workspaces is the Starter Kit's one, checked once.
+  if (p.logo !== undefined && !logoChecked) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);
     if (why) at("logo", why);
   }
@@ -509,19 +511,20 @@ function severalWorkspaces(p: Pack, lines: Map<string, number>, ziffr: string | 
   for (const f of ["positions", "repeats", "hierarchies", "setUp", "feeds"] as const)
     if (p[f] !== undefined) at(f, "belongs inside a Workspace of “workspaces”.");
   const { id, name, version, summary, author, license, logo, basedOn } = p;
+  // The limits over all Workspaces together come first: a file past them is refused before any Workspace is worked through.
+  const total = p.workspaces!.reduce((sum, w) => sum + Object.values(w.contents).reduce((n, list) => n + list.length, 0), 0);
+  if (total > PACK_LIMITS.items) return at("contents", `The Workspaces hold ${total} items; at most ${PACK_LIMITS.items} are allowed.`);
+  if (p.workspaces!.reduce((n, w) => n + (w.hierarchies ? hierarchyBytes(w.hierarchies) : 0), 0) > PACK_HIERARCHY_LIMITS.bytes) return at("workspaces", `Their Hierarchies are ${TOO_LARGE}`);
   const keys = new Set<string>();
-  let total = 0;
   p.workspaces!.forEach((w, i) => {
     const here = `workspaces[${i}]`;
     if (keys.has(w.key)) at(`${here}.key`, `“${w.key}” is the key of two Workspaces.`);
     keys.add(w.key);
-    total += Object.values(w.contents).reduce((n, list) => n + list.length, 0);
     // Its own name and summary are the Workspace's, not the Starter Kit's: only these belong to what is checked.
     const own = { contents: w.contents, positions: w.positions, repeats: w.repeats, hierarchies: w.hierarchies, setUp: w.setUp, feeds: w.feeds };
     const one: Pack = { format: PACK_FORMAT_7, id, name, version, summary, author, license, ziffr: p.ziffr, logo, basedOn, ...own };
-    meaning(one, lines, ziffr, (path, message) => { if (!path.startsWith("basedOn") && path !== "logo") at(`${here}.${path}`, message); });
+    meaning(one, lines, ziffr, (path, message) => { if (!path.startsWith("basedOn")) at(`${here}.${path}`, message); }, true);
   });
-  if (total > PACK_LIMITS.items) at("contents", `The Workspaces hold ${total} items; at most ${PACK_LIMITS.items} are allowed.`);
   checkOffers(p, at);
   credit({ ...p, contents: {} }, at);
   if (p.guide) checkGuide(p.guide, at);

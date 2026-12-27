@@ -14,7 +14,7 @@ import { refuseInDemo } from "./demo";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { canonical } from "./api-submissions";
-import { checkPack, type Pack } from "./pack";
+import { checkPack, type Pack, type PackPartnerLink } from "./pack";
 import { describePlaces, packPlaces, readPlaces, type PackPeople, type PackPlaces } from "./pack-places";
 import { dashboardTemplateFromFile, templateSlots } from "./dashboard-template-file";
 import { deckTemplateFromFile } from "./deck-template-file";
@@ -54,7 +54,7 @@ export type PackPreviewItem =
 export type PackPreview = {
   /** Why the Pack\'s Hierarchies cannot be set up here, or null when they can; absent when it brings none. */
   hierarchiesNote?: string | null;
-  manifest: Omit<Pack, "contents">;
+  manifest: Omit<Pack, "contents" | "partner_links"> & { partner_links?: (Omit<PackPartnerLink, "url"> & { url?: string })[] };
   items: PackPreviewItem[];
   /** What the Pack brings and where its numbers come from (comes-from.ts), worked out from the checked file. */
   overview: KeptOverview;
@@ -227,6 +227,13 @@ export const manifestOf = (p: Pack): Omit<Pack, "contents"> => {
   return m;
 };
 
+/** The manifest a Preview carries. It goes to a browser, so it holds no logo (checked and sent on its own) and no
+ * address of a Partner Link that opens only after unlock. */
+export const browserManifestOf = (p: Pack): PackPreview["manifest"] => {
+  const { partner_links: links, logo: _l, ...m } = manifestOf(p); // eslint-disable-line @typescript-eslint/no-unused-vars
+  return { ...m, ...(links ? { partner_links: links.map(({ url, ...l }) => (l.opens === "trial" ? { ...l, url } : l)) } : {}) };
+};
+
 // The database keeps at most 262,144 bytes of a manifest, counted as it writes JSON, which is longer than here.
 const MANIFEST_ROOM = 240_000;
 
@@ -318,7 +325,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...(await previewLooks(actor, pack)),
   ];
   const people = previewPeople(pack, stored);
-  return { manifest: { ...manifestOf(pack), logo: undefined }, items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
+  return { manifest: browserManifestOf(pack), items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
     // Said before installing: the Hierarchies stay out where the Workspace cannot have them; the rest installs.
     ...(pack.hierarchies?.length ? { hierarchiesNote: (hierarchyKit() ? await hierarchyKit()!.refusal(actor) : NO_HIERARCHIES) } : {}) };
 }
