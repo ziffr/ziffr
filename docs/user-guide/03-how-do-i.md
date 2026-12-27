@@ -16,6 +16,7 @@ Here you find where each task is explained. Use it when you know what you want t
 | Know which kinds of things there are | [Everything you work with](08-object-types.md) |
 | Start from a ready-made set | [Starter Kits](23-starter-kits.md#use-this-starter-kit) |
 | Accept a Starter Kit that is offered to you | [Kit offers](33-kit-offers.md#accept-or-decline-an-offer) |
+| Buy a solution from a partner | [Buying a solution from a partner](34-buying-a-partner-solution.md) |
 | Put Ziffr on my phone | [Put Ziffr on your phone or desktop](02-getting-started.md#put-ziffr-on-your-phone-or-desktop) |
 
 ## Get numbers in
