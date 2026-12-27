@@ -6,6 +6,7 @@ import { randomInt } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { audit } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
+import { openKit } from "@ziffr/core/kit-lock";
 import { assertManages } from "@ziffr/core/packs";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { checkUnlockCode, type CodeCheck } from "./unlock-code";
@@ -62,6 +63,9 @@ export async function enterUnlockCode(actor: Actor, kitId: unknown, typed: unkno
   const today = await workspaceToday(actor.workspaceId);
   if (checked.endsOn !== null && checked.endsOn < today) throw new Refused("That unlock code has ended. Ask the partner for a new one.");
   await db().from("kit_unlocks").update({ code: checked.code, code_entered_at: new Date().toISOString() }).eq("id", id).throwOnError();
+  // The lock is lifted to the code's last day in every Workspace that shares the number (one lock per solution).
+  const shared = (await db().from("kit_unlock_workspaces").select("workspace_id").eq("unlock_id", id).throwOnError()).data ?? [];
+  await openKit(shared.map((w) => w.workspace_id as string), kit, checked.endsOn ?? "infinity");
   await audit(actor, { kind: "kit_offer.unlocked", object: { type: "pack", id, name: kit }, details: { pack: kit } });
   return state(number, kit, checked.code, today);
 }

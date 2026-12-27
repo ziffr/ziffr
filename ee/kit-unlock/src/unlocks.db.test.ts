@@ -36,8 +36,11 @@ describe("Unlock Number and Unlock Code", () => {
     expect(other.number).not.toBe(first.number);
     await expect(enterUnlockCode(b.owner, KIT, code(first.number))).rejects.toThrow("different unlock number");
     await expect(enterUnlockCode(a.owner, KIT, code(first.number, "2000-01-01"))).rejects.toThrow("has ended");
+    const ws = a.owner.workspaceId;
+    await db().from("kit_terms").insert({ workspace_id: ws, pack_id: KIT, name: "CRM", trial_last_day: "2000-01-01", open_until: "2000-01-01" }).throwOnError();
     expect((await kitUnlock(a.owner, KIT)).unlocked).toBe(false);
     expect(await enterUnlockCode(a.owner, KIT, code(first.number, "2999-12-31"))).toEqual({ number: first.number, unlocked: true, endsOn: "2999-12-31" });
+    expect((await db().from("kit_terms").select("open_until, unlocked").eq("workspace_id", ws).single().throwOnError()).data).toEqual({ open_until: "2999-12-31", unlocked: true });
     expect((await kitUnlock(a.owner, KIT)).unlocked).toBe(true);
     expect((await kitUnlock(b.owner, KIT)).unlocked).toBe(false);
   });
