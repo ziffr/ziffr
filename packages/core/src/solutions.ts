@@ -29,6 +29,7 @@ import { placesNamed, setupPeople, type PackSetupInput } from "./pack-setup-buil
 import { deleteWorkspaceWith } from "./unused-workspaces";
 import { deleteWorkspaceNow, whyWorkspaceStays } from "./workspace-deletion-request";
 import type { MailTransport } from "./mail";
+import { personBlockedIn } from "./user-block";
 
 /** The most lines one Repeat of a Kit Workspace is installed with. */
 const LINES_MAX = 50;
@@ -357,6 +358,8 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
         if (noted.error) throw new Error("The Starter Kit could not be installed.");
       });
       await stillInstalling(solutionId);
+      // The Organisation may have paused this person (Organisation Block): nothing is then set up as them.
+      if (await personBlockedIn(actor.personId, id)) throw new Refused("You are paused in this Organisation; nothing was added.");
       const there: Actor = { personId: actor.personId, workspaceId: id, role: "owner" };
       // Only the people put into a role here become Members, of this Workspace alone.
       const joiners = [...new Set([...(input.people ?? []), ...(input.lines ?? []).flatMap((l) => l.people ?? [])].flatMap((p) => p.people))].filter((p) => p !== actor.personId);
