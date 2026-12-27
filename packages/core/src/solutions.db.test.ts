@@ -1,13 +1,24 @@
 // Installing and removing a Starter Kit that sets up several Workspaces (GLOSSARY: Kit Solution, Kit Workspace, Offer):
 // all or nothing, only for Owners and Admins, a person in a role joins that one Workspace, and removal takes it all.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { proposedSolutionShares } from "./solution-shares";
 import { healStaleSolutions, installSolution, listSolutions, previewSolution, removeSolution } from "./solutions";
 import { workspace } from "./test/db-fixtures";
 
+// Lets a test do something between two steps of a running install.
+const hook = vi.hoisted(() => ({ afterWorkspace: undefined as (() => Promise<void>) | undefined }));
+vi.mock("./page-data", async (original) => {
+  const real = await original<typeof import("./page-data")>();
+  return { ...real, createWorkspace: async (...args: Parameters<typeof real.createWorkspace>) => {
+    const id = await real.createWorkspace(...args);
+    await hook.afterWorkspace?.();
+    return id;
+  } };
+});
+
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { hook.afterWorkspace = undefined; for (const c of cleanups.splice(0)) await c(); });
 beforeAll(async () => { await db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }).throwOnError(); });
 afterAll(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); });
 
@@ -98,6 +109,28 @@ describe("a Starter Kit that sets up several Workspaces", () => {
     const again = await installSolution(w.actor(owner), kit(), yes);
     expect((await db().from("workspaces").select("id").in("id", ids)).data).toEqual([]);
     expect((await listSolutions(w.actor(owner))).map((s) => s.id)).toEqual([again.solutionId]);
+  });
+
+  it("cannot finish an install whose half was claimed for removal, and never removes a finished one", async () => {
+    const { w, owner } = await setUp();
+    const here = { workspaceId: w.id, packId: "acme/revenue" };
+    const later = () => new Date(Date.now() + 3_600_000);
+    // The remover takes the record after 1 Workspace, and after all of them.
+    for (const after of [1, 2]) {
+      let seen = 0;
+      hook.afterWorkspace = async () => { if (++seen === after) expect(await healStaleSolutions(here, later())).toBe(1); };
+      await expect(installSolution(w.actor(owner), kit(), yes)).rejects.toThrow(/Nothing was added/);
+      expect(seen).toBeGreaterThanOrEqual(after);
+      expect((await db().from("solution_installs").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+      expect((await db().from("memberships").select("workspace_id").eq("user_id", owner)).data).toEqual([{ workspace_id: w.id }]);
+    }
+    hook.afterWorkspace = undefined;
+    const made = await installSolution(w.actor(owner), kit(), yes);
+    expect(await healStaleSolutions(here, later())).toBe(0);
+    expect((await db().from("workspaces").select("id").in("id", made.workspaces.map((x) => x.id))).data).toHaveLength(2);
+    // A removal that stopped half way is taken again.
+    await db().from("solution_installs").update({ state: "removing" }).eq("id", made.solutionId).throwOnError();
+    expect(await healStaleSolutions(here, later())).toBe(1);
   });
 
   it("shares nothing that was not ticked, and only what was proposed", async () => {

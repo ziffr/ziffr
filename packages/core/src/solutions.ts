@@ -211,24 +211,38 @@ async function undo(personId: string, workspaceId: string): Promise<boolean> {
 const STALE_MINUTES = 30;
 
 /** Removes half-installs that stopped (the server went away): their Workspaces, then the record. A job and the next try
- * to install call it. Takes no Actor: it only ever deletes what an unfinished install made, as its installer; a
- * Workspace that may not be deleted keeps the record for a later run. Answers how many records went. */
+ * to install call it. Takes no Actor: it only ever deletes what an unfinished install made, as its installer. Each
+ * record is first claimed ('removing') in one statement, which an install that is still running or has just finished
+ * does not match and after which it cannot finish. A Workspace that may not be deleted keeps the record, and a later
+ * run takes it again. Answers how many records went. */
 export async function healStaleSolutions(only?: { workspaceId: string; packId: string }, now = new Date()): Promise<number> {
-  let stale = db().from("solution_installs").select("id, installed_by, solution_workspaces(workspace_id)").eq("state", "installing").lt("installed_at", new Date(now.getTime() - STALE_MINUTES * 60_000).toISOString());
+  const before = new Date(now.getTime() - STALE_MINUTES * 60_000).toISOString();
+  let stale = db().from("solution_installs").select("id").in("state", ["installing", "removing"]).lt("installed_at", before);
   if (only) stale = stale.eq("workspace_id", only.workspaceId).eq("pack_id", only.packId);
   const { data, error } = await stale.limit(20);
   if (error) throw new Error("The unfinished Starter Kits could not be read.");
   let gone = 0;
-  for (const row of data ?? []) {
+  for (const { id } of data ?? []) {
+    // While 'removing', installed_at says when it was claimed.
+    const claim = await db().from("solution_installs").update({ state: "removing", installed_at: now.toISOString() }).eq("id", id).in("state", ["installing", "removing"]).lt("installed_at", before).select("installed_by").maybeSingle();
+    if (claim.error || !claim.data) continue;
+    // Read after the claim: the install adds no Workspace to a record it can no longer refresh.
+    const made = await db().from("solution_workspaces").select("workspace_id").eq("solution_id", id);
+    if (made.error) continue;
+    const by = claim.data.installed_by as string | null;
     let all = true;
-    for (const w of row.solution_workspaces as { workspace_id: string }[]) {
-      if (!row.installed_by || !(await undo(row.installed_by as string, w.workspace_id))) all = false;
-    }
-    if (!all) { console.error(`Solution install ${row.id}: a half-install could not be removed completely.`); continue; }
-    const removed = await db().from("solution_installs").delete().eq("id", row.id).eq("state", "installing");
+    for (const w of made.data) if (!by || !(await undo(by, w.workspace_id as string))) all = false;
+    if (!all) { console.error(`Solution install ${id}: a half-install could not be removed completely.`); continue; }
+    const removed = await db().from("solution_installs").delete().eq("id", id).eq("state", "removing");
     if (!removed.error) gone++;
   }
   return gone;
+}
+
+/** Says the install is still running, which restarts STALE_MINUTES; fails when its record was claimed for removal. */
+async function stillInstalling(solutionId: number): Promise<void> {
+  const { data, error } = await db().from("solution_installs").update({ installed_at: new Date().toISOString() }).eq("id", solutionId).eq("state", "installing").select("id");
+  if (error || !data.length) throw new Error("The Starter Kit could not be installed.");
 }
 
 /** The viewers and editors a part names, by Position: of its entries, and of the Dashboard Templates its set-up makes. */
@@ -271,10 +285,11 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
       const id = await createWorkspace(actor.personId, w.name, org.hosted ? org.id : undefined, undefined, async (workspaceId) => {
         entry.id = workspaceId;
         made.set(w.key, entry);
+        await stillInstalling(solutionId);
         const noted = await db().from("solution_workspaces").insert({ solution_id: solutionId, workspace_id: workspaceId, kit_key: w.key });
         if (noted.error) throw new Error("The Starter Kit could not be installed.");
-        await db().from("solution_installs").update({ installed_at: new Date().toISOString() }).eq("id", solutionId);
       });
+      await stillInstalling(solutionId);
       const there: Actor = { personId: actor.personId, workspaceId: id, role: "owner" };
       // Only the people put into a role here become Members, of this Workspace alone.
       const joiners = [...new Set([...(input.people ?? []), ...(input.lines ?? []).flatMap((l) => l.people ?? [])].flatMap((p) => p.people))].filter((p) => p !== actor.personId);
@@ -301,7 +316,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
         await makeOffer({ personId: actor.personId, workspaceId: from.id, role: "owner" }, { metricId: m.id, targetWorkspaceId: made.get(offer.to)!.id });
       }
     }
-    const done = await db().from("solution_installs").update({ state: "installed" }).eq("id", solutionId).select("id");
+    const done = await db().from("solution_installs").update({ state: "installed" }).eq("id", solutionId).eq("state", "installing").select("id");
     if (done.error || !done.data.length) throw new Error("The Starter Kit could not be installed.");
   } catch (e) {
     let all = true;
