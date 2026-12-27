@@ -116,7 +116,7 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 
 | What | Format | Schema |
 | --- | --- | --- |
-| The Starter Kit and its manifest | `ziffr.pack/1` to `/7` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) [`pack-5.schema.json`](../reference/pack-5.schema.json) [`pack-6.schema.json`](../reference/pack-6.schema.json) and [`pack-7.schema.json`](../reference/pack-7.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) and [App Looks](#app-looks-ziffrpack6) |
+| The Starter Kit and its manifest | `ziffr.pack/1` to `/8` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) [`pack-4.schema.json`](../reference/pack-4.schema.json) [`pack-5.schema.json`](../reference/pack-5.schema.json) [`pack-6.schema.json`](../reference/pack-6.schema.json) [`pack-7.schema.json`](../reference/pack-7.schema.json) and [`pack-8.schema.json`](../reference/pack-8.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) , [Widgets](#widgets-ziffrpack4) [Steps to finish outside Ziffr](#steps-to-finish-outside-ziffr-ziffrpack5) [App Looks](#app-looks-ziffrpack6) and [Price, partner links and several Workspaces](#price-partner-links-and-several-workspaces-ziffrpack8) |
 | A Metric Catalog entry | `ziffr.metric/1`, `ziffr.metric/2` or `ziffr.metric/3` | [`metric.schema.json`](../reference/metric.schema.json), [`metric-2.schema.json`](../reference/metric-2.schema.json) and [`metric-3.schema.json`](../reference/metric-3.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated). A Rating cannot be in a Starter Kit |
 | A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
 | A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
@@ -622,6 +622,33 @@ A Starter Kit may carry App Looks: the colours, fonts, corner radius and shadow 
 - A look is checked as an upload is: a value that is not allowed, or colours that are hard to read, leave that look out with the reason, and the rest of the Starter Kit is installed. A Workspace keeps at most 20 saved looks; looks that do not fit are left out and named.
 - An update replaces a look nobody changed, except the one that is applied. Uninstalling removes the Starter Kit's looks, except the one that is applied.
 
+## Price, partner links and several Workspaces (`ziffr.pack/8`)
+
+A `ziffr.pack/8` file states `"ziffr": ">=0.53"`. It holds everything `/7` holds and may add what follows. This is the file format and its checks: Ziffr shows no price yet, locks nothing and charges nothing, and it refuses to install a file with several Workspaces.
+
+| Field | What it is |
+|---|---|
+| `price` | `{ "amount": 49000, "currency": "EUR", "per": "year" }`, the amount in whole cents (the currency's smallest unit), an ISO 4217 currency and `once`, `month` or `year`; or `"on_request"`. Without it the Starter Kit is free. |
+| `price_description` | Plain text up to 500 characters that explains the price, without links. Only beside a `price`. |
+| `trial_days` | 0 to 365; 30 when absent. Only beside a `price`. |
+| `partner_links` | Up to 30 links to your own services: `title` (up to 80), `description` (one line, up to 200), `url` and `opens`, `trial` or `unlock` (the default). The `url` is `https` with a public host name: no user name, no IP address, no local or internal name. |
+
+```json skip="a fragment of a Pack's manifest"
+"price": "on_request",
+"partner_links": [{ "title": "The course", "description": "Twelve lessons on forecasting.", "url": "https://learn.example.com/forecasting", "opens": "trial" }]
+```
+
+A Starter Kit that sets up more than one Workspace lists 2 to 10 of them under `workspaces`, and its top-level `contents` is empty (`{}`). Each has a `key`, a `name`, an optional `summary` and its own `contents`, `positions` (its roles), `repeats`, `hierarchies`, `setUp` and `feeds`, checked as those of a Starter Kit of one: an item names only items of its own Workspace. `offers` lists what one Workspace offers another as an Offered Metric: `{ "from": "leads", "metric": "new-leads", "to": "pipeline" }`. The limit of 200 items counts all Workspaces together.
+
+```json skip="a fragment of a Pack's manifest"
+"contents": {},
+"workspaces": [
+  { "key": "leads", "name": "Leads", "contents": { "metrics": [] } },
+  { "key": "pipeline", "name": "Pipeline and forecast", "contents": { "metrics": [] } }
+],
+"offers": [{ "from": "leads", "metric": "new-leads", "to": "pipeline" }]
+```
+
 ## What is refused
 
 Ziffr checks a Starter Kit in full on its server before it shows or installs anything:
@@ -668,7 +695,7 @@ kits/agency-kpis/
 
 - `pack.json` passes the Starter Kit checks above.
 - No file holds a secret (a key, a token, a private key, a password written out), a real email address, phone number, bank account, IP address or street address. For examples use addresses at `example.com`.
-- `pack.json`, `demo.json` and the text files hold no real web address, except `listing` and a set-up step's `link` in `pack.json`.
+- `pack.json`, `demo.json` and the text files hold no real web address, except `listing`, a set-up step's `link` and a partner link's `url` in `pack.json`.
 - A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`.
 - At most 30 flows of 512 KiB and 200 nodes each. Another file in the folder is refused without being read.
 

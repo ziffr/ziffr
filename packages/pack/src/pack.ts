@@ -31,6 +31,7 @@ import { checkPositions, POSITION_FIELDS, WRAPPER_FIELDS, type PackPosition, typ
 import { checkTotals, TOTAL_FIELD, TOTAL_FIELD_7, type PackTotal } from "./pack-totals.js";
 import { checkHierarchies, HIERARCHIES_FIELD, type PackHierarchy } from "./pack-hierarchies.js";
 import { checkSetUp, setUpProperties } from "./pack-set-up.js";
+import { checkOffer, checkOffers, SOLUTION_FIELDS, workspacesField, type PackOffer, type PackPartnerLink, type PackPrice, type PackWorkspace } from "./pack-solutions.js";
 import { checkNext, nextField, NEXT_SINCE } from "./pack-next.js";
 import type { PackAsk, PackSetUpWords } from "./set-up.js";
 import { checkLookNames, checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } from "./pack-looks.js";
@@ -53,8 +54,12 @@ export const PACK_FORMAT_6 = "ziffr.pack/6";
 export const PACK_FORMAT_7 = "ziffr.pack/7";
 /** The first Ziffr that reads ziffr.pack/7. */
 export const TOTAL_LISTS_SINCE = "0.52";
+/** The format with a price, Partner Links and several Workspaces (the file only: installing several comes later). */
+export const PACK_FORMAT_8 = "ziffr.pack/8";
+/** The first Ziffr that reads ziffr.pack/8. */
+export const SOLUTIONS_SINCE = "0.53";
 /** Every Pack format this Ziffr reads. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7] as const;
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8] as const;
 /** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
 export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
@@ -126,6 +131,18 @@ export type Pack = {
   guide?: PackGuide;
   /** /3: what the preview of its set-up says. */
   setUp?: PackSetUpWords;
+  /** /8: what the publisher asks; absent is free. Shown, never charged. */
+  price?: PackPrice;
+  /** /8: a few words explaining the price. */
+  price_description?: string;
+  /** /8: days of trial of a priced Starter Kit (`DEFAULT_TRIAL_DAYS` when absent). */
+  trial_days?: number;
+  /** /8: links to the publisher's own services. */
+  partner_links?: PackPartnerLink[];
+  /** /8: the Workspaces it sets up when more than one; `contents` is then empty. */
+  workspaces?: PackWorkspace[];
+  /** /8: the Offers between those Workspaces. */
+  offers?: PackOffer[];
   contents: {
     metrics?: (PackItem<"metric", MetricFile> & { per?: string; submitters?: string[]; standIn?: string; viewers?: string[]; editors?: string[]; total?: PackTotal; comesFrom?: PackComesFrom; /** /3: a number asked at set-up. */ ask?: PackAsk })[];
     dashboards?: (PackItem<"template", DashboardTemplateFile> & { per?: string; viewers?: string[]; editors?: string[] })[];
@@ -349,6 +366,19 @@ function packSchema7(base: Schema): Schema {
 /** The JSON Schema of ziffr.pack/7. */
 export const PACK_7_SCHEMA: Schema = packSchema7(PACK_6_SCHEMA);
 
+function packSchema8(base: Schema): Schema {
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.pack-8.json",
+    title: "Ziffr Pack (ziffr.pack/8)",
+    description: `A Pack as ziffr.pack/7, which may also name a price and trial, list Partner Links, and set up several Workspaces with the Offers between them. It states “ziffr”, at least “>=${SOLUTIONS_SINCE}”.`,
+    properties: { ...base.properties, format: { const: PACK_FORMAT_8, description: "The format and its version." }, ...SOLUTION_FIELDS, workspaces: workspacesField(base.properties!) },
+  };
+}
+
+/** The JSON Schema of ziffr.pack/8. */
+export const PACK_8_SCHEMA: Schema = packSchema8(PACK_7_SCHEMA);
+
 /** The result of checking a Pack: the Pack with what a person must see before installing it, or every problem found. */
 export type PackCheck =
   | { ok: true; pack: Pack; items: number; needsOwner: boolean; assistantTexts: { path: string; line: number | null; text: string }[] }
@@ -375,7 +405,7 @@ export function checkPack(textIn: string, ziffr?: string): PackCheck {
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr?: string): PackCheck {
   const format = (value as { format?: unknown } | null)?.format;
   // A format this Ziffr does not read is refused by name before any schema is looked at.
-  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA };
+  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA, [PACK_FORMAT_8]: PACK_8_SCHEMA };
   const schema = typeof format === "string" && Object.hasOwn(schemas, format) ? schemas[format] : PACK_SCHEMA;
   const res = checkFormat({ family: "ziffr.pack", reads: PACK_FORMATS, schema, meaning: (p: Pack, at) => meaning(p, lines, ziffr, at) }, value, lines);
   if (!res.ok) return res;
@@ -383,14 +413,15 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
   // exactly what is stored and served.
   const pack = res.value.logo === undefined ? res.value : { ...res.value, logo: cleanLogo(res.value.logo, PACK_LOGO_MAX_BYTES) ?? res.value.logo };
   const kinds = Object.keys(KINDS) as PackKind[];
+  const parts = [pack, ...(pack.workspaces ?? [])];
   return {
     ok: true,
     pack,
-    items: kinds.reduce((n, k) => n + (pack.contents[k]?.length ?? 0), 0),
-    needsOwner: (pack.contents.themes?.length ?? 0) > 0,
+    items: parts.reduce((all, part) => all + kinds.reduce((n, k) => n + (part.contents[k]?.length ?? 0), 0), 0),
+    needsOwner: parts.some((part) => (part.contents.themes?.length ?? 0) > 0),
     // Only the texts people and assistants read: names, descriptions and words, the guide's as a person reads them. Keys,
     // formats and enums cannot hold a sentence, and `listing` holds only addresses.
-    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, hierarchies: pack.hierarchies, guide: pack.guide && guideAsRead(pack.guide), contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
+    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, hierarchies: pack.hierarchies, guide: pack.guide && guideAsRead(pack.guide), price_description: pack.price_description, partner_links: pack.partner_links?.map(({ title, description }) => ({ title, description })), workspaces: pack.workspaces, contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
   };
 }
 
@@ -418,6 +449,12 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.logo !== undefined) {
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);
     if (why) at("logo", why);
+  }
+  if (p.format === PACK_FORMAT_8) {
+    if (p.ziffr === undefined || versionBelow(p.ziffr, SOLUTIONS_SINCE)) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_8} needs the field “ziffr”, at least “>=${SOLUTIONS_SINCE}”: an older Ziffr does not read it.`);
+    checkOffer(p, at);
+    if (p.workspaces) return severalWorkspaces(p, lines, ziffr, at);
+    if (p.offers !== undefined) at("offers", "are between Workspaces: they need “workspaces”.");
   }
   const kinds = (Object.keys(KINDS) as PackKind[]).filter((k) => p.contents[k]);
   const total = kinds.reduce((n, k) => n + p.contents[k]!.length, 0);
@@ -463,6 +500,31 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.guide) checkGuide(p.guide, at);
   checkSetUp(p, isSound, at);
   checkNext(p, at);
+}
+
+/** A Starter Kit of several Workspaces: each is held to what a Starter Kit of one is, on its own, so that its items
+ * name only its own items and keys are unique in it; what joins them are the Offers. */
+function severalWorkspaces(p: Pack, lines: Map<string, number>, ziffr: string | undefined, at: (path: string, message: string) => void) {
+  if (Object.keys(p.contents).length) at("contents", "is empty ({}) beside “workspaces”: put the things in a Workspace.");
+  for (const f of ["positions", "repeats", "hierarchies", "setUp", "feeds"] as const)
+    if (p[f] !== undefined) at(f, "belongs inside a Workspace of “workspaces”.");
+  const { id, name, version, summary, author, license, logo, basedOn } = p;
+  const keys = new Set<string>();
+  let total = 0;
+  p.workspaces!.forEach((w, i) => {
+    const here = `workspaces[${i}]`;
+    if (keys.has(w.key)) at(`${here}.key`, `“${w.key}” is the key of two Workspaces.`);
+    keys.add(w.key);
+    total += Object.values(w.contents).reduce((n, list) => n + list.length, 0);
+    // Its own name and summary are the Workspace's, not the Starter Kit's: only these belong to what is checked.
+    const own = { contents: w.contents, positions: w.positions, repeats: w.repeats, hierarchies: w.hierarchies, setUp: w.setUp, feeds: w.feeds };
+    const one: Pack = { format: PACK_FORMAT_7, id, name, version, summary, author, license, ziffr: p.ziffr, logo, basedOn, ...own };
+    meaning(one, lines, ziffr, (path, message) => { if (!path.startsWith("basedOn") && path !== "logo") at(`${here}.${path}`, message); });
+  });
+  if (total > PACK_LIMITS.items) at("contents", `The Workspaces hold ${total} items; at most ${PACK_LIMITS.items} are allowed.`);
+  checkOffers(p, at);
+  credit({ ...p, contents: {} }, at);
+  if (p.guide) checkGuide(p.guide, at);
 }
 
 /** The Packs a Pack builds on are listed once each, and an item is `from` one of them. */
