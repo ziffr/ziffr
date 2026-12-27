@@ -173,7 +173,10 @@ say ""
 say "Ziffr is running at ${url:-http://localhost}."
 say "Sign in with your email address; the first workspace you create is yours."
 if ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
-  say "No mail server is set: sign-in links land in Mailpit, at http://localhost:8025 on this machine."
+  # Asked of Compose: ZIFFR_MAIL_PORT may come from the settings file or from the shell.
+  mail=$(docker compose port mail 8025 2> /dev/null || true)
+  mail=${mail##*:}
+  say "No mail server is set: sign-in links land in Mailpit, at http://localhost:${mail:-8025} on this machine."
 fi
 if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   flows=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_URL"' 2> /dev/null || true)

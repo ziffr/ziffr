@@ -72,6 +72,8 @@ Ziffr comes with two ready-made kinds of program for a Feed: one for people who 
 2. Pick the **Metric** and the **Key**, and the language: curl, JavaScript, Python or n8n / Zapier.
 3. Press **Copy the code**, put your key after `Bearer`, and run it from your system. In the example below, the key is in the variable `ZIFFR_FEED_KEY`.
 
+If your own installation has Automation switched on and no domain, the **n8n / Zapier** tab shows two addresses: one for that Automation, one for tools that run elsewhere.
+
 Northwind sends December's new customers:
 
 ```sh skip="needs a real Feed Key"

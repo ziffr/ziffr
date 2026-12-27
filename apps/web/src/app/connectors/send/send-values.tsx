@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Workflow } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { examplesFor, endpointOf, type ExampleRoute } from "@/lib/connect-examples";
+import { examplesFor, endpointOf, automationEndpointOf, type ExampleRoute } from "@/lib/connect-examples";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { CopyButton } from "@/components/copy-button";
 import { TemplatesPanel, type TemplateInfo } from "./templates-panel";
@@ -27,7 +27,7 @@ type PickMetric = { id: number; slug: string; name: string };
 export type PickKey = { value: string; name: string; route: ExampleRoute; feedId: string | null; feedName: string | null };
 
 /** The picker and the code. `initialFeedId` (from the Feeds page, step 2) preselects that Feed's newest key. */
-export function SendValues({ address, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
+export function SendValues({ address, automationAddress, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; automationAddress: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
   const first = (initialFeedId && keys.find((k) => k.feedId === initialFeedId)?.value) || keys[0]?.value || "";
   const [keyValue, setKeyValue] = useState(first);
   const key = keys.find((k) => k.value === keyValue);
@@ -37,8 +37,9 @@ export function SendValues({ address, metrics, keys, feeds, templates, makeTempl
   const slug = list.some((m) => m.slug === picked) ? picked : (list[0]?.slug ?? "");
   const [which, setWhich] = useState("curl");
   const [panel, setPanel] = useState(false);
-  const examples = useMemo(() => examplesFor({ address, route, slug, keyName: key?.name }), [address, route, slug, key?.name]);
+  const examples = useMemo(() => examplesFor({ address, automationAddress, route, slug, keyName: key?.name }), [address, automationAddress, route, slug, key?.name]);
   const shown = examples.find((e) => e.id === which) ?? examples[0];
+  const inside = shown.id === "n8n" ? automationEndpointOf({ address, automationAddress, route, slug }) : null;
   const feedKeys = keys.filter((k) => k.route === "feed");
   const personKeys = keys.filter((k) => k.route === "person");
   const current = list.find((m) => m.slug === slug);
@@ -84,7 +85,10 @@ export function SendValues({ address, metrics, keys, feeds, templates, makeTempl
         <CopyButton text={shown.text} what="the code" className="absolute right-2 top-2 max-sm:static max-sm:mt-2 max-md:h-11" />
       </div>
       <p className="text-xs text-muted-foreground">
-        This Ziffr&rsquo;s address: <code className="fig break-all">{endpointOf(address, route, slug)}</code>. Replace the placeholder after <code>Bearer</code> with the key{key ? <> <strong>{key.name}</strong></> : ""}, kept in a secret store{demo ? " (the demo has no keys: nothing sent here is recorded)" : ""}.
+        {inside
+          ? <>In the Automation that came with this Ziffr, use <code className="fig break-all">{inside}</code>. In a tool that runs elsewhere, such as Zapier, use <code className="fig break-all">{endpointOf(address, route, slug)}</code>.</>
+          : <>This Ziffr&rsquo;s address: <code className="fig break-all">{endpointOf(address, route, slug)}</code>.</>}{" "}
+        Replace the placeholder after <code>Bearer</code> with the key{key ? <> <strong>{key.name}</strong></> : ""}, kept in a secret store{demo ? " (the demo has no keys: nothing sent here is recorded)" : ""}.
       </p>
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">More</summary>
