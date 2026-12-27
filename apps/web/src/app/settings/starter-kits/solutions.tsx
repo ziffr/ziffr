@@ -43,7 +43,7 @@ function RemoveDialog({ solution, onClose }: { solution: InstalledSolution; onCl
   const ready = solution.workspaces.every((w) => (typed[w.id] ?? "").trim() === w.name);
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere]">
+      <DialogContent className="[overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle>Remove {solution.name}</DialogTitle>
           <DialogDescription>

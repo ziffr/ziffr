@@ -82,7 +82,7 @@ export function SolutionDialog({ preview, from, onClose, onInstall }: { preview:
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere] sm:max-w-xl">
+      <DialogContent size="lg" className="[overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle>{preview.name}</DialogTitle>
           <DialogDescription>
