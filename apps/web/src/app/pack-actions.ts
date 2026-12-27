@@ -77,7 +77,7 @@ export async function readPack(text: string) {
 export async function installPack(text: string, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installPackFile(await currentActor(), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
+    const id = await installPackFile(await currentActor(), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });
@@ -202,7 +202,7 @@ export async function readIncludedPackFile(packId: string) {
 export async function installIncludedPackFile(packId: string, confirmed: { assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installIncludedPack(await currentActor(), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
+    const id = await installIncludedPack(await currentActor(), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });

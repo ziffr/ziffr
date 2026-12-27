@@ -2,6 +2,7 @@
 // Before a Starter Kit that sets up several Workspaces is installed (GLOSSARY: Kit Solution, Kit Workspace): how many
 // Workspaces will be made, what each one is for, who fills each role, the price words and the titles of its Partner Links.
 // The core checks every choice again; this sends only ids of Members it was given.
+import { PartnerPrice } from "./partner-offer";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { UNSIGNED_WARNING } from "@ziffr/core/pack";
@@ -32,9 +33,10 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [unsigned, setUnsigned] = useState(false);
   const [assistant, setAssistant] = useState(false);
+  const [okTerms, setOkTerms] = useState(false);
   const [pending, start] = useTransition();
   const n = preview.workspaces.length;
-  const ready = !preview.blocked && (unsigned || !preview.unsigned) && (assistant || !preview.assistantTexts.length);
+  const ready = !preview.blocked && (unsigned || !preview.unsigned) && (assistant || !preview.assistantTexts.length) && (okTerms || !preview.terms);
   const chosenIn = (w: SolutionWorkspacePlan) => Object.entries(chosen).filter(([k, v]) => v && k.startsWith(`${w.key} `)).map(([, v]) => v);
   const picks = (w: SolutionWorkspacePlan) => pickedSolutionTemplates(w.templates, new Set(chosenIn(w)));
   const placesOf = (w: SolutionWorkspacePlan, p: Position) => [...new Set([...p.places, ...picks(w).flatMap((t) => t.places[p.key] ?? [])])];
@@ -58,6 +60,7 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
   const install = () => start(async () => {
     try {
       await onInstall({
+        terms: okTerms ? preview.terms?.mark : undefined,
         unsigned, assistantTexts: assistant,
         people: Object.fromEntries(preview.workspaces.map((w) => [w.key, peopleOf(w)])),
         lines: Object.fromEntries(preview.workspaces.map((w) => [w.key, linesOf(w)])),
@@ -188,6 +191,7 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
             <label className="flex min-h-11 items-start gap-2 sm:min-h-0"><NativeCheckbox checked={assistant} onChange={(e) => setAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants.</label>
           </div>
         )}
+        {preview.terms && <PartnerPrice terms={preview.terms} checked={okTerms} onChange={setOkTerms} />}
         {above}
         {preview.blocked && <p role="alert" className="text-sm text-destructive">{preview.blocked}</p>}
         <DialogFooter>

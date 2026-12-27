@@ -30,6 +30,7 @@ import { metricDraftFrom } from "./metrics";
 import { trimObject } from "./take-off";
 import { updateMetricDetails, createMetric, deleteMetric } from "./metrics";
 import { installPackFile } from "./packs";
+import { shownTermsOf } from "./kit-lock";
 import { setUpFromPack } from "./pack-setup";
 import { recordOwnValue } from "./record-own-value";
 import { actorForKey, createAccessKey } from "./access-keys";
@@ -74,6 +75,9 @@ const priced = (more: Record<string, unknown> = {}) => JSON.stringify({
   ...more,
 });
 
+/** A person who confirms what the file shows. */
+const yes = (text: string) => ({ unsigned: true, assistantTexts: true, terms: shownTermsOf(JSON.parse(text))?.mark });
+
 /** `board` also sets up the kit's own Dashboard, with all five of its Metrics. */
 async function installed(board = false) {
   const w = await workspace(); cleanups.push(w.cleanup);
@@ -82,7 +86,7 @@ async function installed(board = false) {
   // Trials are kept per Organisation, which test Workspaces share: none may carry over from one test to the next.
   const forget = async () => { await db().from("kit_trials").delete().eq("pack_id", JSON.parse(priced()).id).throwOnError(); };
   await forget(); cleanups.push(forget);
-  const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+  const install = await installPackFile(actor, priced(), yes(priced()));
   const made = await setUpFromPack(actor, install, board
     ? { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [sara] }
     : { metrics: ["orders"], dashboard: undefined, submitters: [sara] });
@@ -184,7 +188,7 @@ describe("a priced Starter Kit", () => {
   it("never blocks the removal of a member who owns a locked Dashboard and Workflow", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const [sara, bob] = [await w.person("owner"), await w.person("admin")];
-    const install = await installPackFile(w.actor(bob), priced(), { unsigned: true, assistantTexts: true });
+    const install = await installPackFile(w.actor(bob), priced(), yes(priced()));
     const made = await setUpFromPack(w.actor(bob), install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [bob] });
     // A step that names bob, so that his removal has to rewrite the Workflow.
     const flow = (await db().from("workflows").select("id, config").eq("workspace_id", w.id).single().throwOnError()).data!;
@@ -207,16 +211,17 @@ describe("a priced Starter Kit", () => {
   it("starts the trial when an update gives a free kit a price", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
-    const install = await installPackFile(actor, priced({ price: undefined, price_description: undefined, partner_links: undefined }), { unsigned: true, assistantTexts: true });
+    const install = await installPackFile(actor, priced({ price: undefined, price_description: undefined, partner_links: undefined }), yes(priced({ price: undefined, price_description: undefined, partner_links: undefined })));
     expect(await kitStandings(actor)).toEqual([]);
-    await updatePackFile(actor, install, priced({ version: "9.0.0" }), { unsigned: true, assistantTexts: true });
+    await expect(updatePackFile(actor, install, priced({ version: "9.0.0" }), { unsigned: true, assistantTexts: true })).rejects.toThrow("has a price");
+    await updatePackFile(actor, install, priced({ version: "9.0.0" }), yes(priced({ version: "9.0.0" })));
     expect((await kitStandings(actor))[0]).toMatchObject({ state: "trial", daysLeft: 30 });
   });
 
   it("counts copies made in the trial as the kit's, refuses copies after it, and leaves no way past after a removal", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
-    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const install = await installPackFile(actor, priced(), yes(priced()));
     const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [actor.personId] });
     const flow = (await db().from("workflows").select("id").eq("workspace_id", w.id).single().throwOnError()).data!.id as number;
     const metric = made.metrics[0]!.id;
@@ -276,7 +281,7 @@ describe("a Locked Kit's values", () => {
   it("marks its Dashboards as locked in the content list, and their View Links show nothing", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
-    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const install = await installPackFile(actor, priced(), yes(priced()));
     await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [actor.personId] });
     const dashboard = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("name", "Our week").single().throwOnError()).data!.id as number;
     const token = await createViewLink(actor, "dashboard", dashboard, { label: "Board", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false });
@@ -296,7 +301,7 @@ describe("a Locked Kit's values", () => {
   it("are in no Metric history, spreadsheet file, condensed values or kept Snapshot, while the export still reads them", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
-    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const install = await installPackFile(actor, priced(), yes(priced()));
     const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], submitters: [actor.personId] });
     const metric = made.metrics[0]!.id;
     await obs(w.id, metric, actor.personId, "2026-01-05").throwOnError();
@@ -315,7 +320,7 @@ describe("a Locked Kit's values", () => {
   it("are all in the record a deletion requires and in the person's own data download", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
-    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const install = await installPackFile(actor, priced(), yes(priced()));
     const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], submitters: [actor.personId] });
     const metric = made.metrics[0]!.id;
     await obs(w.id, metric, actor.personId, "2026-01-05").throwOnError();

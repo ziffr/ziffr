@@ -121,10 +121,10 @@ export async function readIncludedPack(actor: Actor, packId: string): Promise<Pa
 /** Installs one of Ziffr's own Packs (Owners and Admins; Owners for one with Themes; never in the demo) through the one
  * install path, as from `included`: no confirmation about the Marketplace, but the one about texts aimed at assistants
  * stays. Called only by a person's click; audited as `pack.installed` with source included. Returns the install's id. */
-export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean } = {}, report?: LooksReport): Promise<number> {
+export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean; terms?: string } = {}, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
 }
 
 /** The bundled file for an install made from the bundle, or a refusal: another source's install is not Ziffr's to update. */

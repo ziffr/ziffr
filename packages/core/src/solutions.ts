@@ -6,7 +6,7 @@
 // Organisation gets anything. A person put into a role becomes a Member of that one Workspace and of no other. Partner Links'
 // addresses never go to the browser before installing, only their titles and host names. If any step fails, every Workspace
 // made so far is deleted again; if the server stops in the middle, healStaleSolutions removes the half-install later.
-import { priceText, startKitTrial } from "./kit-lock";
+import { priceText, startKitTrial, CONFIRM_TERMS, shownTermsOf, type ShownTerms } from "./kit-lock";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -67,6 +67,8 @@ export type SolutionPreview = {
   /** How many more Workspaces the Organisation may hold, or null when there is no limit. */
   room: number | null;
   unsigned: boolean;
+  /** The price and trial to confirm before installing; only a priced file has them. */
+  terms?: ShownTerms;
   assistantTexts: { path: string; text: string }[];
   /** Why this person cannot install it now, or null. */
   blocked: string | null;
@@ -75,6 +77,8 @@ export type SolutionPreview = {
 /** What the person installing chose. */
 export type SolutionChoices = {
   unsigned: boolean; assistantTexts: boolean;
+  /** The mark of the price and trial the person confirmed, for a priced kit. */
+  terms?: string;
   /** Per Kit Workspace key, the people of each Position of no Repeat. */
   people?: Record<string, { position: string; people: string[] }[]>;
   /** Per Kit Workspace key, the lines of its Repeats, each with the people of its own Positions. */
@@ -199,7 +203,7 @@ export async function previewSolution(actor: Actor, text: unknown, from?: { sign
     installer: actor.personId,
     offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
     people: people.map((p) => ({ id: p.id, name: p.name })),
-    room, unsigned: !from?.signed, assistantTexts,
+    room, unsigned: !from?.signed, assistantTexts, ...(shownTermsOf(pack) ? { terms: shownTermsOf(pack) } : {}),
     blocked: await blockedFor(actor, pack, room),
   };
 }
@@ -323,12 +327,15 @@ function grantsOf(w: Part): SolutionGrant[] {
 
 /** Installs a Kit Solution: its Workspaces in the same Organisation, each part installed and set up, the people put into
  * their roles, and the Offers between them. All or nothing. */
-export async function installSolution(actor: Actor, text: unknown, choices: SolutionChoices, from?: { signed: true }): Promise<{ solutionId: number; workspaces: { id: string; name: string }[] }> {
+export async function installSolution(actor: Actor, text: unknown, choices: SolutionChoices, from?: PackOrigin): Promise<{ solutionId: number; workspaces: { id: string; name: string }[] }> {
   const org = await placeFor(actor);
   const { pack, raw, assistantTexts } = solutionOf(text);
   // `from` is set by the Marketplace module alone, after it checked the signature; never pass a caller's value.
   if (!from?.signed && !choices?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (assistantTexts.length && !choices.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
+  // The parts carry no price, so the whole kit's terms are held here.
+  const terms = shownTermsOf(pack);
+  if (terms && choices.terms !== terms.mark) throw new Refused(CONFIRM_TERMS);
   await healStaleSolutions({ workspaceId: actor.workspaceId, packId: pack.id });
   const blocked = await blockedFor(actor, pack, await roomIn(org.id));
   if (blocked) throw new Refused(blocked);
@@ -362,7 +369,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
         if (joined.error) throw new Error("The people could not be added.");
       }
       for (const id of joiners) await audit(there, { kind: "member.added_by_solution", object: { type: "person", id, name: allowed.get(id)! }, details: { pack: pack.id, version: pack.version } });
-      const installed = await installPackReport(there, file, UPLOAD, from?.signed ? { ...choices, unsigned: true } : choices);
+      const installed = await installPackReport(there, file, from ?? UPLOAD, { unsigned: choices.unsigned, assistantTexts: choices.assistantTexts });
       const ticked = new Set(Array.isArray(choices.shares?.[w.key]) ? choices.shares![w.key]!.map(String) : []);
       const notProposed = "A Share you ticked is not part of what would be set up. Look at the list again.";
       if (input.metrics.length || input.dashboard || input.workflow || input.lineDashboards?.length || input.lineWorkflows?.length) {

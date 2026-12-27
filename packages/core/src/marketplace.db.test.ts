@@ -7,7 +7,7 @@ import { db } from "./db";
 import { checkMarketplaceVersions, findPacks, installFromMarketplace, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
 import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
-import { listInstalledPacks } from "./packs";
+import { installPackFile, listInstalledPacks, readPackFile } from "./packs";
 import { updatePackFile } from "./pack-updates";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { PACK } from "./pack.test";
@@ -449,6 +449,18 @@ describe("a partner's priced Starter Kit", () => {
     expect(leads()).toEqual([]);
     await installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: true, terms: read.terms!.mark });
     expect(leads()).toHaveLength(1);
+    // Each Workspace records where its part came from, so a withdrawal reaches it.
+    const made = await db().from("solution_workspaces").select("workspace_id, solution_installs!inner(workspace_id)").eq("solution_installs.workspace_id", w.id);
+    const rows = await db().from("pack_installs").select("source, signed").in("workspace_id", made.data!.map((m) => m.workspace_id));
+    expect(rows.data).toEqual([{ source: "marketplace", signed: true }, { source: "marketplace", signed: true }]);
+  });
+
+  it("is not installed from an uploaded file either without its terms", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    await expect(installPackFile(w.actor(ann), PRICED, { unsigned: true, assistantTexts: true })).rejects.toThrow("has a price");
+    const read = await readPackFile(w.actor(ann), PRICED) as { ok: true; preview: { terms?: { mark: string } } };
+    await installPackFile(w.actor(ann), PRICED, { unsigned: true, assistantTexts: true, terms: read.preview.terms!.mark });
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
   });
 
   it("is listed with its price and trial, and installs", async () => {

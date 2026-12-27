@@ -28,7 +28,7 @@ import { assertManages, installPack, previewOfChecked, previewPack, type PackOri
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { DEFAULT_TRIAL_DAYS } from "@ziffr/pack/pack-solutions";
-import { CONFIRM_TERMS, priceText , shownTermsOf, type ShownTerms } from "./kit-lock";
+import { priceText , shownTermsOf, type ShownTerms } from "./kit-lock";
 import { sendPartnerLead } from "./partner-lead";
 import { installSolution, isSolutionFile, previewSolution, type SolutionChoices, type SolutionPreview } from "./solutions";
 import { privateMailHost } from "./mail-hosts";
@@ -390,13 +390,6 @@ export async function readMarketplacePack(actor: Actor, packId: string, version:
   return read.ok ? { ok: true, preview: { ...read.preview, report: reportAddress(url, packId, version) }, ...from } : read;
 }
 
-/** Refuses a priced file whose terms were not confirmed as they stand in it. */
-function assertTermsConfirmed(file: string, confirmed: unknown): void {
-  const res = checkSolutionOrPack(file);
-  const terms = res.ok ? shownTermsOf(res.pack) : undefined;
-  if (terms && confirmed !== terms.mark) throw new Refused(CONFIRM_TERMS);
-}
-
 /** Sends the installing person's Partner Lead after an install, when they agreed and the kit is a partner's. */
 async function shareContact(actor: Actor, file: string, partner: string | undefined, agreed: unknown): Promise<void> {
   if (agreed !== true || !partner) return;
@@ -413,9 +406,8 @@ async function shareContact(actor: Actor, file: string, partner: string | undefi
 export async function installMarketplaceSolution(actor: Actor, packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean; terms?: string }) {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  const { file, partner } = await signedFile(packId, version);
-  assertTermsConfirmed(file, choices?.terms);
-  const done = await installSolution(actor, file, choices, { signed: true });
+  const { file, origin, partner } = await signedFile(packId, version);
+  const done = await installSolution(actor, file, choices, origin);
   await shareContact(actor, file, partner, choices?.shareContact);
   return done;
 }
@@ -446,8 +438,7 @@ export async function installFromMarketplace(actor: Actor, packId: string, versi
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, origin, partner } = await signedFile(packId, version);
-  assertTermsConfirmed(file, confirmed?.terms);
-  const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+  const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
   await shareContact(actor, file, partner, confirmed?.shareContact);
   return id;
 }
@@ -484,8 +475,7 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
     ...(partner ? { partner } : {}),
     ...(shownTermsOf(res.pack) ? { terms: shownTermsOf(res.pack) } : {}),
     install: async (confirmed, report) => {
-      assertTermsConfirmed(file, confirmed?.terms);
-      const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+          const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
       await shareContact(actor, file, partner, confirmed?.shareContact);
       return id;
     },
@@ -504,7 +494,15 @@ async function installedId(actor: Actor, installId: number): Promise<string> {
   const { data } = await db().from("pack_installs").select("pack_id, source").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) throw new Forbidden();
   if (!ASKED.includes(String(data.source))) throw new Forbidden("This Starter Kit was installed from a file, so the Marketplace cannot update it.");
+  if ((await solutionParts(actor.workspaceId)).has(String(data.pack_id))) throw new Forbidden("This Workspace is part of a Starter Kit of several Workspaces, which the Marketplace cannot update yet.");
   return String(data.pack_id);
+}
+
+/** The Pack ids installed in this Workspace as one part of a kit of several: withdrawals reach them, updates (whole
+ * files) do not fit them. */
+async function solutionParts(workspaceId: string): Promise<Set<string>> {
+  const { data } = await db().from("solution_workspaces").select("solution_installs!inner(pack_id)").eq("workspace_id", workspaceId);
+  return new Set((data ?? []).map((r) => String((r.solution_installs as unknown as { pack_id: string }).pack_id)));
 }
 
 /** What updating an installed Pack to a Marketplace version would do (Owners and Admins); nothing is written. */
@@ -658,8 +656,9 @@ export async function marketplaceUpdates(actor: Actor): Promise<{ installId: num
   if (!installs?.length) return [];
   const { data: newer } = await db().from("marketplace_versions").select("pack_id, version").in("pack_id", installs.map((i) => String(i.pack_id)));
   const latest = new Map((newer ?? []).map((n) => [String(n.pack_id), String(n.version)]));
+  const parts = await solutionParts(actor.workspaceId);
   return installs.flatMap((i) => {
-    const v = latest.get(String(i.pack_id));
+    const v = parts.has(String(i.pack_id)) ? undefined : latest.get(String(i.pack_id));
     return v && versionBelow(String(i.version), v) ? [{ installId: Number(i.id), version: v }] : [];
   });
 }
