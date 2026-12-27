@@ -300,7 +300,7 @@ export const ROUTE_LAYOUTS = {
   "/connectors/coming-in": "reading",
   "/connectors/going-out": "reading",
   "/connectors/coming-in/arrived": "reading",
-  "/connectors/coming-in/feeds": "reading",
+  "/connectors/coming-in/feeds": "wide",
   "/connectors/coming-in/form-links": "reading",
   "/connectors/coming-in/replies": "reading",
   "/connectors/coming-in/send": "reading",

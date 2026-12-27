@@ -167,7 +167,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             </Field>
             <p className="text-xs text-muted-foreground">Where the Feed runs, set it as <code className="font-mono">ZIFFR_FEED_KEY</code>; in an automation tool, paste it as Bearer, a space and the key.</p>
           </div>
-        ) : <p className="text-sm text-muted-foreground">No key was made. Make one on the Feed below when it should start sending.</p>}
+        ) : <p className="text-sm text-muted-foreground">No key was made. Open the Feed in the list and make one when it should start sending.</p>}
         {result.kind === "tool" ? (
           <div className="space-y-2 text-sm">
             <p className="font-medium">Download the file for your tool</p>

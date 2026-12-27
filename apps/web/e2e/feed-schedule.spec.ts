@@ -6,7 +6,10 @@ test.describe("Feed schedule", { tag: "@feeds" }, () => {
     const { admin } = people;
     await admin.goto("/connectors/coming-in/feeds");
     await admin.locator("#new-feed-name").fill("CRM");
-    await admin.getByRole("button", { name: "Name it and make its key" }).click();
+    await admin.getByRole("button", { name: "Create Feed" }).click();
+    await admin.getByRole("button", { name: "Done" }).click();
+    await admin.getByRole("table", { name: "Feeds" }).getByRole("button", { name: "CRM" }).click();
+    await admin.getByRole("button", { name: "Schedule and file" }).click();
     const box = admin.getByRole("group", { name: "How often it runs" });
     await expect(box).toBeVisible();
     for (const [choice, says] of [["every hour", "Every hour"], ["every day", "Every day at"], ["every few days", "Every 2 days at"], ["on chosen weekdays", "Mondays at"]] as const) {
