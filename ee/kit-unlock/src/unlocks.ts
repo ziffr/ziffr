@@ -38,7 +38,9 @@ async function installed(actor: Actor, kitId: unknown) {
   return { id, kit, number: row.number as string, code: row.code as string | null };
 }
 
-// The stored code is checked again on every read: a row changed by hand unlocks nothing.
+// The stored code is checked again on every read, so a code changed by hand unlocks nothing. A copied pair does: whoever can
+// write the database can put another Installation's number and its code in a new row. The database only refuses updates of a
+// row's number and kit, which is no defence against its owner.
 function state(number: string, kit: string, code: string | null, today: string): UnlockState {
   const checked = code === null ? null : checkUnlockCode(code, { number, kitId: kit }, UNLOCK_KEYS);
   if (!checked?.ok) return { number, unlocked: false, endsOn: null };

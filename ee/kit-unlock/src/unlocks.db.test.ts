@@ -49,6 +49,16 @@ describe("Unlock Number and Unlock Code", () => {
     await expect(kitUnlock(a.owner, "acme/none")).rejects.toThrow("not installed");
   });
 
+  it("never changes the number or the kit of a row", async () => {
+    const a = await withKit();
+    const { number } = await kitUnlock(a.owner, KIT);
+    for (const change of [{ number: "ZF-2222-3333-4444-5555" }, { kit_id: "acme/other" }]) {
+      const { error } = await db().from("kit_unlocks").update(change).eq("number", number);
+      expect(error?.message).toContain("cannot be changed");
+    }
+    expect((await kitUnlock(a.owner, KIT)).number).toBe(number);
+  });
+
   it("unlocks nothing with a stored code changed by hand, and the number goes with its Workspace", async () => {
     const a = await withKit();
     const { number } = await kitUnlock(a.owner, KIT);

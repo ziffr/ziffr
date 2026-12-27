@@ -32,6 +32,15 @@ end $$;
 create trigger kit_unlock_without_workspace after delete on kit_unlock_workspaces
   for each row execute function kit_unlock_without_workspace();
 
+-- A number is made once, for one kit: neither changes afterwards.
+create function kit_unlock_fixed() returns trigger language plpgsql set search_path = public as $$
+begin
+  raise exception 'The number and kit of an unlock row cannot be changed.';
+end $$;
+create trigger kit_unlock_fixed before update of number, kit_id on kit_unlocks
+  for each row when (new.number is distinct from old.number or new.kit_id is distinct from old.kit_id)
+  execute function kit_unlock_fixed();
+
 -- The Workspace's unlock row for a kit, made with the offered number the first time; one at a time per Workspace.
 create function kit_unlock_for(p_workspace uuid, p_kit text, p_number text) returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -48,6 +57,7 @@ begin
 end $$;
 
 revoke all on function kit_unlock_without_workspace() from public, anon, authenticated;
+revoke all on function kit_unlock_fixed() from public, anon, authenticated;
 revoke all on function kit_unlock_for(uuid, text, text) from public, anon, authenticated;
 grant execute on function kit_unlock_for(uuid, text, text) to service_role;
 
