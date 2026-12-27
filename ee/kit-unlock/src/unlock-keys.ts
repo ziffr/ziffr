@@ -6,4 +6,6 @@
 export type UnlockPublicKey = { kid: string; publicKey: string };
 
 /** The keys an Unlock Code may be signed with. Rotate by adding an entry; remove one to stop trusting it. */
-export const UNLOCK_KEYS: readonly UnlockPublicKey[] = [];
+export const UNLOCK_KEYS: readonly UnlockPublicKey[] = [
+  { kid: "k1", publicKey: "zuyeBTZZljgn1D_dZBLZjiQo4RV9hQ-ukCpOLeZJ7XM" }, // gitleaks:allow (public key)
+];
