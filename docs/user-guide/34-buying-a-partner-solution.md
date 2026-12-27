@@ -8,6 +8,7 @@ A partner can sell a [Starter Kit](23-starter-kits.md) they built: ready-made Me
 
 - Owners and Admins add Starter Kits, from the [Marketplace](23-starter-kits.md#from-the-marketplace), from a [file](23-starter-kits.md#installing-from-a-file) or from a [Kit offer](33-kit-offers.md) a partner sends to your Workspace.
 - A kit with a price has a free trial, 30 days unless the partner set another length. Your Organisation gets the trial of one kit once.
+- From the Marketplace, a kit with a price needs you to tick that your name and email address may be sent to the partner. Without the tick the kit is not added. A free kit asks the same, but the tick is optional.
 - Some solutions create [several Workspaces](23-starter-kits.md#a-starter-kit-with-its-own-workspaces).
 - Kits and flows from a partner are the partner's work. Read the preview and the warnings before you accept. See [flows that come with a kit](33-kit-offers.md#flows-that-come-with-a-kit).
 
