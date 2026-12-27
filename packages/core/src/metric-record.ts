@@ -4,6 +4,7 @@
 // what it held, and the deletion asks for that fingerprint again, so it is allowed only while nothing changed.
 // Visibility: only the Metric Owner gets it, and of it only what they may see (an input of a formula or a part of a
 // Total that is not theirs to see stays unnamed; calculated numbers are what the app shows them).
+import { choiceOf } from "./metric-choices";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, isAskNote } from "./ask-note";
 import { noteEntries, noteThreads, wordsShown } from "./value-note-store";
 import { createHash } from "node:crypto";
@@ -108,7 +109,8 @@ type Cell = string | { number: unknown };
 const num = (v: unknown): Cell => ({ number: v });
 const word = (v: unknown): Cell => (v === null || v === undefined ? "" : String(v));
 /** A sealed number as written: one that does not open says so, so nothing goes missing without a word. */
-const value = (v: unknown): Cell => (typeof v === "number" ? num(v) : v === null || v === undefined ? "" : "could not be read");
+const UNREADABLE = "could not be read";
+const value = (v: unknown): Cell => (typeof v === "number" ? num(v) : v === null || v === undefined ? "" : UNREADABLE);
 
 function csv(style: NumberStyle, name: string, header: string[], rows: Cell[][]): RecordFile {
   const cells = spreadsheetCells(style);
@@ -137,7 +139,7 @@ async function definitionFile(s: Shared, m: Metric & Row): Promise<RecordFile> {
   const rows: [string, Cell][] = [
     ["name", word(m.name)], ["short name", word(m.slug)], ["description", word(m.description)], ["how it is calculated", word(m.calculation_note)], ["other names", otherNamesFrom(m.other_names).join("; ")],
     ["owner", name(m.owner_id)], ["period", word(m.period)], ["unit", word(m.unit)], ["unit stands", word(m.unit_position)], ["format", word(m.format)], ["decimals", word(m.decimals)],
-    ["submission rule", word(m.submission_rule)], ["good direction", word(m.polarity)], ["aggregation", word(m.aggregation)],
+    ["submission rule", word(choiceOf(m))], ["good direction", word(m.polarity)], ["aggregation", word(m.aggregation)],
     ["target from", value(m.target_min)], ["target to", value(m.target_max)], ["lowest allowed", value(m.allowed_min)], ["highest allowed", value(m.allowed_max)], ["attainment", word(m.attainment_method ?? "as the Workspace computes it")], ["ask for a note", word(m.formula || m.total_targets ? "" : ASK_NOTE_LABEL[isAskNote(m.ask_note) ? m.ask_note : ASK_NOTE_DEFAULT])],
     ["sources", (m.sources ?? []).join(", ")], ["tags", [...(s.tags.get(m.id) ?? [])].sort().join(", ")],
     ["workflow", word((workflow as { name?: string } | null)?.name)], ["retention", retentionWords(m.retention)], ["archived on", word(m.archived_at)],
@@ -188,9 +190,9 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
   const rowOrder = (a: Row, b: Row) => (a.observation_id as number) - (b.observation_id as number) || Number(a.position ?? 0) - Number(b.position ?? 0) || (a.id as number) - (b.id as number);
   // One row a forecast, then one a part of its Breakdown. "import" stands for an approval a Workspace export carried.
   const ahead: Cell[][] = forecasts.flatMap((f): Cell[][] => [
-    [word(f.seq), word(f.period), value(f.value), word(m.unit), "", "", "", f.held ? "waiting for approval" : f.approvedBy ? "approved" : "", f.approvedBy === "import" ? "" : name(f.approvedBy),
-      word(f.source), by(f.submitterId, f.submittedByName), by(f.enteredBy, f.enteredByName), word(f.createdAt), word(f.note)],
-    ...(f.breakdown ?? []).map((b): Cell[] => [word(f.seq), word(f.period), "", word(m.unit), word(b.parent), word(b.label), value(b.value), "", "", "", "", "", "", ""]),
+    [word(f.seq), word(f.period), f.unreadable.value ? UNREADABLE : value(f.value), word(m.unit), "", "", "", f.held ? "waiting for approval" : f.approvedBy ? "approved" : "", f.approvedBy === "import" ? "" : name(f.approvedBy),
+      word(f.source), by(f.submitterId, f.submittedByName), by(f.enteredBy, f.enteredByName), word(f.createdAt), f.unreadable.note ? UNREADABLE : word(f.note)],
+    ...(f.unreadable.breakdown ? [{ label: UNREADABLE, value: UNREADABLE, parent: "" }] : (f.breakdown ?? [])).map((b): Cell[] => [word(f.seq), word(f.period), "", word(m.unit), word(b.parent), word(b.label), value(b.value), "", "", "", "", "", "", ""]),
   ]);
   return {
     rows: current.length + history.length + forecasts.length,

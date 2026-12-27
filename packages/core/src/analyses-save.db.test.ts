@@ -172,6 +172,7 @@ describe("the saved result is the saver's own", () => {
     // The member's own saved copy (their Pool): no dashboard of theirs gives them sight of the Metrics.
     const copy: Record<string, unknown> = { ...row };
     delete copy.id;
+    delete copy.lineage_id; // One per Workspace: the copy takes its own (spec 0136).
     const { data: saved } = await db().from("widgets").insert({ ...copy, owner_id: member, dashboard_id: null, saved: true, settings: { analysis } }).select("id").single();
     const kept = async () => ((await savedWidgets(actor)).find((x) => x.id === saved!.id)?.settings as { analysis?: { kept?: unknown } }).analysis?.kept;
     await onPlan(owner, { analyses_paid: false });

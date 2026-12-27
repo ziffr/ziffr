@@ -48,7 +48,7 @@ export function ImportFromFile({ viewer, numberStyle }: { viewer: string; number
   };
   return (
     // A quiet, secondary way in: at the right, on a phone on a row of its own.
-    <div className="flex max-w-full min-w-0 flex-col items-end text-right max-sm:w-screen">
+    <div className="flex max-w-full min-w-0 flex-col items-end text-right max-sm:w-[calc(100vw-2rem)]">
       <input ref={input} type="file" accept="application/json,.json" aria-label="Starter Kit file" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
       <Button variant="ghost" className="h-11 sm:h-9" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Import from file</Button>
       <p className="text-xs text-muted-foreground"><a href={FROM_A_REPORT} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2.5 underline sm:min-h-8">From PowerPoint or PDF?<span className="sr-only"> (opens in a new tab)</span></a></p>

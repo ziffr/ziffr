@@ -12,11 +12,13 @@ const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | n
  * 10 and 20) to it, and lets `member` set an Alert for a level of 15 delivered `via`. The Installation switch is turned on;
  * `done` turns it off again and removes the source (call it from the test's cleanups). */
 export async function offeredAlertIn(target: { id: string }, member: string, via: AlertDelivery) {
-  const src = await workspace("Offer source");
+  // The source is made in the target's Organisation: a Workspace never moves, and on a hosted Installation a source of its own
+  // would get another one.
+  const src = await workspace("Offer source", { organisation: await organisationIdOf(target.id) });
   const owner = await src.person("owner");
   const metric = await src.metric(owner, { name: "Pipeline", formula: null });
   await src.value(metric.id, "2026-01-01", 10); await src.value(metric.id, "2026-02-01", 20);
-  await must(db().from("workspaces").update({ organisation_id: await organisationIdOf(src.id), accepts_offers: true }).eq("id", target.id));
+  await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", target.id));
   await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
   await must(db().from("offers").insert({ source_workspace_id: src.id, target_workspace_id: target.id, metric_id: metric.id, created_by: owner }));
   const alertId = await createOfferedAlert({ personId: member, workspaceId: target.id, role: "member" }, { metricId: metric.id, condition: { kind: "at_or_above", value: "15" }, delivery: "usual" });

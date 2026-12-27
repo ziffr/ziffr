@@ -47,7 +47,7 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(m!.sources).toContain("api");
   });
 
-  it("makes a Feed Key only when asked, shows it once and keeps it out of the file and the audit event", async () => {
+  it("makes a Feed Key only when asked, shows it once, writes it into the file and keeps it out of the audit event", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const { id: feedId } = await createFeed(w.actor(sara), "HR sheet");
@@ -58,7 +58,17 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(r.next.steps[r.next.steps.length - 1].text).toContain(`${SITE}/connectors/coming-in/feeds?check=${feedId}`);
     expect(r.next.steps.map((x) => x.text).join("\n")).not.toContain(r.key!.secret);
     expect((await db().from("access_keys").select("id").eq("feed_id", feedId)).data).toHaveLength(1);
-    expect(r.workflow).not.toContain(r.key!.secret);
+    // The key is in the Authorization header of the nodes that call Ziffr and nowhere else in the file.
+    const flow = JSON.parse(r.workflow) as { nodes: { parameters: Record<string, unknown> }[] };
+    const holders = flow.nodes.filter((n) => JSON.stringify(n).includes(r.key!.secret));
+    expect(holders.length).toBeGreaterThan(0);
+    for (const n of holders) {
+      expect(JSON.stringify(n.parameters)).toContain(`Bearer ${r.key!.secret}`);
+      expect(JSON.stringify(n.parameters.url)).toContain("ziffrUrl");
+      // The node follows no redirect with the key, and keeps its other options.
+      expect(n.parameters.options).toMatchObject({ redirect: { redirect: { followRedirects: false } }, response: expect.anything() });
+    }
+    expect(r.workflow.split(r.key!.secret).length - 1).toBe(holders.length);
     expect(r.key!.expiresOn > new Date().toISOString().slice(0, 10)).toBe(true);
     expect(r.key!.expiresOn <= new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10)).toBe(true);
     // The key acts for that Feed: it may record values for the Metric and nothing else.
@@ -69,6 +79,14 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(events[0].details).toEqual({ template: "google-sheets", tool: "n8n", metrics: 1, key: true });
     expect(JSON.stringify(events)).not.toContain(r.key!.secret);
     expect(JSON.stringify(events)).not.toContain("ziffrUrl");
+  });
+
+  it("writes the address the bundled Automation reaches into the file only; the steps keep the site address", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false }, "https://ziffr.internal:8443");
+    expect(settingsOf(r.workflow).find((x) => x.name === "ziffrUrl")!.value).toBe("https://ziffr.internal:8443");
+    expect(JSON.stringify(r.next)).not.toContain("ziffr.internal");
   });
 
   it("is for Owners and Admins only, never Members, Guests, keys or the demo", async () => {
@@ -137,14 +155,15 @@ describe("the n8n template for some Metrics and a Feed", () => {
 });
 
 describe("the Make blueprint for some Metrics and a Feed", () => {
-  it("has this Ziffr's address and the Metrics' slugs, never the key, and the audit event names the tool", async () => {
+  it("has this Ziffr's address, the Metrics' slugs and the new key, and the audit event names the tool", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const r = await automationTemplateFor(w.actor(sara), SITE, { template: makeTemplates()[0].id, tool: "make", metrics: [a.id], feed: { name: "Make" }, makeKey: true });
     expect(r.fileName).toBe("ziffr-make-send-values.blueprint.json");
     expect(r.workflow).toContain(`${SITE}/api/v1/feed/observations`);
     expect(r.workflow).toContain(r.metrics[0].slug);
-    expect(r.workflow).not.toContain(r.key!.secret);
+    expect(r.workflow).toContain(`Bearer ${r.key!.secret}`);
+    expect(r.workflow).toContain('"followRedirect": false');
     expect(await tokens(a.id)).toBe(1);
     const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "feed.template_downloaded")).data);
     expect(events[0].details).toEqual({ template: "send-values", tool: "make", metrics: 1, key: true });
@@ -356,47 +375,44 @@ describe("where the numbers are (sheet and tab)", () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const link = `https://docs.google.com/spreadsheets/d/${ID}/edit?gid=0#gid=0`;
-    const first = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false, where: { sheet: link, tab: "  Ziffr numbers " } });
+    const first = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false, sheet: { id: link, tab: "  Ziffr numbers " } });
     expect(settings(first.workflow)).toMatchObject({ spreadsheetId: ID, sheetName: "Ziffr numbers" });
     expect(first.whereMissing).toEqual([]);
     // Nothing sent the second time: the Feed's own are written in again.
     const again = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: first.feed.id }, makeKey: false });
     expect(settings(again.workflow)).toMatchObject({ spreadsheetId: ID, sheetName: "Ziffr numbers" });
     // Only the tab given: the sheet id stays, the tab changes.
-    const tab = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: first.feed.id }, makeKey: false, where: { tab: "Q2" } });
+    const tab = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: first.feed.id }, makeKey: false, sheet: { tab: "Q2" } });
     expect(settings(tab.workflow)).toMatchObject({ spreadsheetId: ID, sheetName: "Q2" });
   });
 
   it("names what is still missing and leaves the REPLACE-WITH when nothing was given", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
-    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false, where: { tab: "Numbers" } });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false, sheet: { tab: "Numbers" } });
     expect(r.whereMissing).toEqual(["Sheet link or id"]);
     expect(settings(r.workflow).spreadsheetId).toMatch(/^REPLACE-WITH/);
   });
 
-  it("refuses a link that is not a Google Sheet, a bad id, a tab that n8n would run as an expression, control characters, long text and fields it does not ask for, before anything is made", async () => {
+  it("writes the Excel workbook, sheet and table, and refuses a table name n8n or Excel could not take, before anything is made", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
-    const bad: Record<string, string>[] = [
-      { sheet: "https://evil.example.com/spreadsheets/d/" + ID },
-      { sheet: "not a link" },
-      { sheet: `${ID}/../x` },
-      { tab: "=1+1" },
-      { tab: "Tab\u0000x" },
-      { tab: "x".repeat(101) },
-      { sheet: "x".repeat(401) },
-      { tab: 5 as unknown as string },
-      { other: "x" },
-    ];
-    for (const where of bad) await expect(automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "Nope" }, makeKey: false, where })).rejects.toThrow();
-    expect((await listFeeds(w.actor(sara))).some((f) => f.name === "Nope")).toBe(false);
+    const input = { template: "excel", metrics: [a.id], makeKey: false };
+    for (const table of ["=1+1", "{{ $env.SECRET }}", "two words", "1st"]) {
+      await expect(automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { name: "Nope" }, sheet: { table } })).rejects.toThrow(/table name/);
+    }
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
+    const first = await automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { name: "Books" }, sheet: { id: "01ABCDEF!123456789", tab: "Values" } });
+    expect(first.whereMissing).toEqual(["Table name"]);
+    const again = await automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { id: first.feed.id }, sheet: { table: "ZiffrValues" } });
+    expect(settings(again.workflow)).toMatchObject({ workbookId: "01ABCDEF!123456789", sheetName: "Values", tableName: "ZiffrValues" });
+    expect(again.whereMissing).toEqual([]);
   });
 
   it("is for Owners and Admins only", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
     const a = await w.metric(sara, { name: "Headcount" });
-    await expect(automationTemplateFor(w.actor(ben, "member"), SITE, { template: sheets(), metrics: [a.id], feed: { name: "X" }, makeKey: false, where: { tab: "T" } })).rejects.toThrow(Forbidden);
+    await expect(automationTemplateFor(w.actor(ben, "member"), SITE, { template: sheets(), metrics: [a.id], feed: { name: "X" }, makeKey: false, sheet: { tab: "T" } })).rejects.toThrow(Forbidden);
   });
 
   it("puts a manual start beside the schedule in every n8n template, wired the same way, and none beside a webhook start", async () => {
@@ -412,5 +428,43 @@ describe("where the numbers are (sheet and tab)", () => {
         expect(f.connections[manual[0].name].main[0].map((x) => x.node), t.id).toEqual(f.connections[sched[0].name].main[0].map((x) => x.node));
       }
     }
+  });
+});
+
+describe("what the download fills in from the screen", () => {
+  it("writes a new key into a Make blueprint, and none when no key is made", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const input = { tool: "make" as const, template: makeTemplates()[0].id, metrics: [a.id], feed: { name: "Make feed" } };
+    const r = await automationTemplateFor(w.actor(sara), SITE, { ...input, makeKey: true });
+    expect(r.workflow.split(r.key!.secret).length - 1).toBe(1);
+    expect(r.workflow).toContain(`Bearer ${r.key!.secret}`);
+    const none = await automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { id: r.feed.id }, makeKey: false });
+    expect(none.workflow).not.toMatch(/zk_/);
+  });
+
+  it("fills the sheet id and tab name, and refuses anything else before making a thing", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const input = { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false };
+    for (const sheet of [{ id: 'x"}],"nodes":[' }, { tab: "={{ $env.SECRET }}" }]) {
+      await expect(automationTemplateFor(w.actor(sara), SITE, { ...input, sheet })).rejects.toThrow();
+    }
+    await expect(automationTemplateFor(w.actor(sara), SITE, { ...input, template: "stripe", figures: { [a.id]: "anything" } })).rejects.toThrow(/which figure/);
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
+    const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcd";
+    const r = await automationTemplateFor(w.actor(sara), SITE, { ...input, sheet: { id: `https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`, tab: "Numbers 2026" } });
+    const values = settingsOf(r.workflow).map((x) => x.value);
+    expect(values).toContain(id);
+    expect(values).toContain("Numbers 2026");
+    // Without a template that needs a period of its own, the new Feed keeps each period's notes.
+    expect((await db().from("feeds").select("update_mode").eq("person_id", r.feed.id).single()).data!.update_mode).toBe("events");
+  });
+
+  it("does not offer a monthly template for a Metric of another period", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Weekly", period: "week" });
+    await expect(automationTemplateFor(w.actor(sara), SITE, { template: "stripe", metrics: [a.id], feed: { name: "Billing" }, makeKey: false })).rejects.toThrow(/month/i);
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
   });
 });

@@ -38,10 +38,11 @@ describe("@ziffr/mcp against the app", () => {
     const { client, ben, orders, hidden } = await connect();
     const tools = (await client.listTools()).tools;
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "add_finding", "add_widget", "archive_metric", "ask_person", "clear_away", "create_alert", "create_dashboard", "create_dashboard_from_template", "create_feed", "create_metric", "create_workflow", "create_workflow_from_template", "delete_alert", "delete_feed", "delete_metric", "delete_workflow", "find", "get_away", "get_dashboard", "get_deck", "get_deck_file", "get_metric", "get_snapshot", "get_starter", "get_thread", "get_unusual_value_check", "get_workflow", "get_workspace",
-      "list_actions", "list_alerts", "list_analyses", "list_dashboards", "list_decks", "list_feeds", "list_heads_ups", "list_metrics", "list_people", "list_projections", "list_snapshots", "list_submitters", "list_tags", "list_takeaways", "list_target_series", "list_templates", "list_view_links", "list_workflow_templates", "list_workflows", "mark_task_done", "merge_tags", "metric_flow", "my_schedule", "period_status", "prepare_deck_mail", "propose_share", "remove_widget", "rename_feed", "rename_tag", "reply_to_action", "restore_metric", "revoke_view_link", "run_analysis", "run_workflow", "self_check", "send_prepared_deck_mail", "set_action_status", "set_away", "set_metric_workflow", "set_projections", "set_submitters", "set_target_series", "set_unusual_value_check",
-      "submit_value", "submit_values", "submit_values_table", "take_snapshot", "undo_value", "update_alert", "update_dashboard", "update_finding", "update_metric", "update_widget", "update_workflow",
+      "add_finding", "add_widget", "archive_metric", "ask_person", "change_metrics", "check_setup", "clear_away", "confirm_proposal", "create_alert", "create_dashboard", "create_dashboard_from_template", "create_feed", "create_metric", "create_workflow", "create_workflow_from_template", "delete_alert", "delete_feed", "delete_metric", "delete_workflow", "find", "get_away", "get_dashboard", "get_deck", "get_deck_file", "get_hierarchy_item", "get_metric", "get_snapshot", "get_starter", "get_thread", "get_unusual_value_check", "get_workflow", "get_workspace", "list_actions", "list_alerts", "list_analyses", "list_dashboards", "list_decks", "list_feeds", "list_heads_ups", "list_hierarchies", "list_invitations", "list_metrics", "list_people", "list_projections", "list_promotions", "list_snapshots", "list_submitters", "list_tags", "list_takeaways", "list_target_series", "list_templates", "list_view_links", "list_workflow_templates", "list_workflows", "mark_task_done", "merge_tags", "metric_flow", "my_schedule", "period_status", "prepare_deck_mail", "preview_metric_changes", "preview_promotion", "propose_deck_mail", "propose_figures", "propose_invitation", "propose_promotion", "propose_share", "propose_workspace", "remove_widget", "rename_feed", "rename_tag", "reply_to_action", "restore_metric", "revoke_view_link", "run_analysis", "run_workflow", "self_check", "send_prepared_deck_mail", "set_action_status", "set_away", "set_metric_workflow", "set_projections", "set_submitters", "set_target_series", "set_unusual_value_check", "submit_value", "submit_values", "submit_values_table", "take_snapshot", "undo_confirmed", "undo_value", "update_alert", "update_dashboard", "update_finding", "update_metric", "update_widget", "update_workflow", "update_workspace_settings",
     ]);
+    // check_setup only reads, and this key's creator is a Member, so it is refused (spec 0135).
+    expect(tools.find((t) => t.name === "check_setup")?.annotations).toMatchObject({ readOnlyHint: true });
+    expect((await client.callTool({ name: "check_setup", arguments: { file: { format: "ziffr.setup/1" } } })).isError).toBe(true);
     // Deleting cannot be undone, so the tool only reads: the person deletes in Ziffr (ticket #1497).
     expect(tools.find((t) => t.name === "delete_metric")?.annotations).toMatchObject({ destructiveHint: false, readOnlyHint: true });
     expect(tools.find((t) => t.name === "ask_person")?.annotations).toMatchObject({ destructiveHint: true, openWorldHint: true, readOnlyHint: false });
@@ -71,7 +72,7 @@ describe("@ziffr/mcp against the app", () => {
     const people = json(await client.callTool({ name: "list_people", arguments: {} })).people;
     expect(people).toHaveLength(2);
     expect(people).toContainEqual({ id: ben, name: expect.any(String), contact: false });
-    expect(json(await client.callTool({ name: "get_workspace", arguments: {} }))).toEqual({ workspace: { year_start_month: 1, number_style: "1,234.5", time_zone: "UTC", run_hour: 8, week_start: "monday", reached_by: ["email"] } });
+    expect(json(await client.callTool({ name: "get_workspace", arguments: {} }))).toEqual({ workspace: { id: expect.any(String), name: expect.any(String), year_start_month: 1, number_style: "1,234.5", time_zone: "UTC", run_hour: 8, week_start: "monday", reached_by: ["email"], app_look: null, settings: expect.any(Object), admin_settings: null, owner_settings: null } });
     // Orders is new: no period of it ended yet, so nothing is due.
     const schedule = await client.callTool({ name: "my_schedule", arguments: {} });
     expect(schedule.isError).toBeFalsy();
@@ -154,6 +155,14 @@ describe("@ziffr/mcp against the app", () => {
     const stuck = json(await client.callTool({ name: "create_metric", arguments: { name: "Odd", first_value: { value: 1, period: "2999-01-01" } } }));
     expect(stuck.first_value).toMatchObject({ recorded: false, reason: expect.any(String) });
     expect(stuck.url).toBeTruthy();
+  });
+  it("lets someone who tells their numbers themselves be the Submitter and be sent nothing, in one call", async () => {
+    const { client } = await connect(["metrics:read", "values:submit", "metrics:write", "metrics:edit"]);
+    const made = json(await client.callTool({ name: "create_metric", arguments: { name: "Bread sold", period: "day" } }));
+    expect(made.first_message).toContain("has no schedule");
+    expect(made.defaults_used.join(" ")).toContain("no schedule, so nothing asks you for its values");
+    expect(made.who_is_asked).toContain("It has no schedule");
+    expect(json(await client.callTool({ name: "submit_value", arguments: { slug: made.metric.slug, value: 12 } }))).toMatchObject({ status: "recorded" });
   });
   it("answers with the link, the next ask and who is asked, and says how to fix a refusal (ticket #614)", async () => {
     const { client } = await connect(["metrics:read", "values:submit", "metrics:write", "metrics:edit", "workflows:write"]);
@@ -238,7 +247,7 @@ describe("@ziffr/mcp against the app", () => {
     const propose = tools.find((t) => t.name === "propose_share");
     // The tool names its preview page (MCP Apps), and no tool confirms, declines or makes a View Link.
     expect(propose?._meta).toMatchObject({ ui: { resourceUri: "ui://ziffr/share-proposal.html" } });
-    expect(tools.map((t) => t.name).filter((n) => /confirm|decline|make_view_link|create_view_link|share/.test(n))).toEqual(["propose_share"]);
+    expect(tools.map((t) => t.name).filter((n) => /confirm|decline|make_view_link|create_view_link|share/.test(n)).sort()).toEqual(["confirm_proposal", "propose_share", "undo_confirmed"]);
     const page = await client.readResource({ uri: "ui://ziffr/share-proposal.html" });
     const html = page.contents[0] as { mimeType: string; text: string; _meta?: { ui?: { csp?: unknown } } };
     expect(html.mimeType).toBe("text/html;profile=mcp-app");

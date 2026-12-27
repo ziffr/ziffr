@@ -28,7 +28,7 @@ const WRITERS: [string, string, string[], string[]][] = [
   ["archived-metrics.ts", "archiveMetric", ["refuseSeededOne("], [".update("]],
   ["hidden-metrics.ts", "setMetricHidden", ["refuseSeededOne("], [".update("]],
   ["archived-metrics.ts", "restoreMetric", ["refuseSeededOne("], [".update("]],
-  ["tags.ts", "changeMetricTags", ["refuseInDemoOutsideVisit(", "visitorText("], [".rpc("]],
+  ["tags.ts", "changeMetricTagsReporting", ["refuseInDemoOutsideVisit(", "visitorText("], [".rpc("]],
   ["tags.ts", "renameTag", ["refuseInDemoOutsideVisit(", "visitorText("], [".rpc("]],
   ["tags.ts", "mergeTags", ["refuseInDemoOutsideVisit("], ["mergeInto("]],
   ["tags.ts", "deleteTag", ["refuseInDemoOutsideVisit("], [".rpc("]],

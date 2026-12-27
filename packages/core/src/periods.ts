@@ -4,6 +4,7 @@
 import { addDays, addMonths, differenceInCalendarDays, differenceInCalendarISOWeeks, differenceInCalendarMonths, format, isValid, parseISO, startOfISOWeek } from "date-fns";
 import { writePeriod } from "@ziffr/figures";
 import type { Period, YearStart } from "./types";
+import { isoDay } from "./iso-day";
 
 export type { YearStart };
 
@@ -48,19 +49,18 @@ export function isLonger(a: Span, b: Span): boolean {
 // Months per span from a quarter up; a day, week or month is not counted in months.
 const MONTHS: Partial<Record<Span, number>> = { month: 1, quarter: 3, half: 6, year: 12 };
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
 // A yyyy-mm-dd is read as a local calendar day, as date-fns does everywhere else in Ziffr.
 const toDate = (d: Date | string) => (typeof d === "string" ? parseISO(d) : d);
 
 /** The first day (yyyy-mm-dd) of the span a day falls in. */
 export function periodStart(date: Date | string, span: Span, yearStart: YearStart): string {
   const d = toDate(date);
-  if (span === "day") return iso(d);
-  if (span === "week") return iso(startOfISOWeek(d));
+  if (span === "day") return isoDay(d);
+  if (span === "week") return isoDay(startOfISOWeek(d));
   const len = MONTHS[span]!;
   // Months since the year started, so a quarter or half begins on a multiple of its length from the year start.
   const intoYear = (d.getMonth() - (yearStart - 1) + 12) % 12;
-  return iso(new Date(d.getFullYear(), d.getMonth() - (intoYear % len), 1));
+  return isoDay(new Date(d.getFullYear(), d.getMonth() - (intoYear % len), 1));
 }
 
 /** Whether a day (yyyy-mm-dd) is the first day of a span; false for anything that is not a day. */
@@ -75,18 +75,38 @@ export function isPeriodStart(start: unknown, span: Span, yearStart: YearStart):
  * `start` already says where its span begins. */
 export function shiftPeriod(start: string, span: Span, n: number): string {
   const d = parseISO(start);
-  if (span === "day") return iso(addDays(d, n));
-  if (span === "week") return iso(addDays(d, 7 * n));
-  return iso(addMonths(d, MONTHS[span]! * n));
+  if (span === "day") return isoDay(addDays(d, n));
+  if (span === "week") return isoDay(addDays(d, 7 * n));
+  return isoDay(addMonths(d, MONTHS[span]! * n));
 }
 
 /** The last day of the span starting on `start`. */
 export function periodEnd(start: string, span: Span): string {
-  return iso(addDays(parseISO(shiftPeriod(start, span, 1)), -1));
+  return isoDay(addDays(parseISO(shiftPeriod(start, span, 1)), -1));
+}
+
+const PLAIN = /^(\d{4})-(\d{2})-(\d{2})$/;
+// A date written as year, month and day: how many months and days it is from the start of year 0 and of 1970. Null for any other text and for a day that does not exist.
+function plainDay(text: string): { month: number; day: number } | null {
+  const m = PLAIN.exec(text);
+  if (!m) return null;
+  const [year, month, date] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = Date.UTC(year, month - 1, date);
+  // Years before 100 are read as 19xx by Date.UTC, and 30 February as 2 March: both are left to the parser.
+  if (year < 100 || month < 1 || month > 12 || date < 1 || new Date(at).getUTCDate() !== date) return null;
+  return { month: year * 12 + month, day: at / 86_400_000 };
 }
 
 /** How many spans lie between two span starts: 0 for the same one, negative when `to` is earlier. */
 export function periodsBetween(from: string, to: string, span: Span): number {
+  // Period starts are plain dates, and this runs for every value of every series a Method looks at: read from the text, without a date object.
+  const [x, y] = [plainDay(from), plainDay(to)];
+  if (x && y) {
+    if (span === "day") return y.day - x.day;
+    // Day 0 (1 January 1970) was a Thursday: three days on, the weeks from Monday count from a multiple of 7.
+    if (span === "week") return Math.floor((y.day + 3) / 7) - Math.floor((x.day + 3) / 7);
+    return Math.trunc((y.month - x.month) / MONTHS[span]!);
+  }
   const a = parseISO(from);
   const b = parseISO(to);
   if (span === "day") return differenceInCalendarDays(b, a);
@@ -140,3 +160,11 @@ export function ownedStarts(start: string, own: Span, span: Span, yearStart: Yea
   }
   return out;
 }
+
+/** Whether a day lies outside what a Target Series or a Projection takes: before 1900 or after 2199. Entry
+ * (api-metrics.ts `setSeriesWithKey`) and the check of a Set-up File (setup-check.ts) share it. */
+export const outsideSeriesDays = (day: string) => day < "1900-01-01" || day > "2199-12-31";
+
+/** Whether a day lies before the current period, for which no Projection is taken: it is a value for a period not over
+ * yet. Shared as {@link outsideSeriesDays}. */
+export const projectionOver = (day: string, today: string, span: Span, yearStart: YearStart) => day < periodStart(today, span, yearStart);

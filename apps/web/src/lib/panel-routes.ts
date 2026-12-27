@@ -26,7 +26,7 @@ export const PANEL_PAGES: readonly PanelPage[] = [
   { id: "administrators", path: "/installation/security/administrators", label: "Administrators", group: "Security" },
   { id: "second-factor", path: "/installation/security/second-factor", label: "Second factor", group: "Security" },
   { id: "keys", path: "/installation/security/keys", label: "Encryption and keys", group: "Security" },
-  { id: "practice", path: "/installation/security/practice", label: "Practice Workspace", group: "Security" },
+  { id: "practice", path: "/installation/security/practice", label: "Nordwind Workspace", group: "Security" },
   { id: "audit", path: "/installation/audit", label: "Audit", group: null },
   { id: "health", path: "/installation/health", label: "Health", group: null },
   { id: "feedback", path: "/installation/feedback", label: "Feedback", group: null },

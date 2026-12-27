@@ -15,8 +15,8 @@ export function PracticeLine({ practice }: { practice: { id: string; ready: bool
   if (!practice.ready) return <div className="mx-auto mt-4 max-w-prose px-4"><PracticeSettingUp /></div>;
   return (
     <div className="mx-auto mt-4 max-w-prose px-4">
-      <Button variant="outline" disabled={pending} onClick={() => start(async () => { told(await switchWorkspace(practice.id)); })} className="min-h-11">
-        {pending ? <><Spinner />Opening your Practice Workspace…</> : "Try Ziffr first in your Practice Workspace"}
+      <Button variant="outline" disabled={pending} onClick={() => start(async () => { told(await switchWorkspace(practice.id)); })} className="h-auto min-h-11 max-w-full whitespace-normal py-2">
+        {pending ? <><Spinner />Opening your Nordwind Workspace…</> : "Try Ziffr first in your Nordwind Workspace"}
       </Button>
     </div>
   );

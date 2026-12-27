@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const FOLDER = new URL("../../../supabase/migrations/", import.meta.url);
 const DELETIONS = [
   "delete_trial_workspace", "delete_workspace_now", "delete_workspace_now_if_sole", "delete_requested_workspace", "delete_requested_workspace_outcome",
-  "delete_unused_workspace", "delete_practice_workspace", "delete_showcase_workspace", "delete_showcase_organisation", "undo_import_workspace",
+  "delete_unused_workspace", "delete_practice_workspace", "remove_untouched_practice_workspace", "delete_showcase_workspace", "delete_showcase_organisation", "undo_import_workspace",
 ];
 
 describe("the functions that delete a Workspace", () => {

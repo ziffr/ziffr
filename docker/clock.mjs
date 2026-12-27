@@ -49,6 +49,20 @@ async function showcaseTurn() {
   }
 }
 
+// Stored sums of Hierarchies (spec 0131): every five seconds, so that one changed value reaches the top within ten. With
+// nothing marked a call is one query and says nothing.
+let sumsBusy = false;
+async function sumsTurn() {
+  if (sumsBusy) return;
+  sumsBusy = true;
+  try {
+    await call("hierarchy-sums", true, true);
+  } finally {
+    sumsBusy = false;
+  }
+}
+setInterval(() => void sumsTurn(), 5_000);
+
 // The demo is seeded again every night, at 03:30 UTC, away from the hour when Workflows run, so its made-up history
 // keeps reaching up to today (visitors cannot change it). Trials are reminded, closed and deleted every hour at twenty
 // past (spec 0021). Both are offered from the settings file or the Installation settings page (spec 0025), so the
@@ -114,6 +128,8 @@ setInterval(() => {
   // Chat Proposals (spec 0123): every five minutes, one past. A proposal whose ten minutes are over is ended and what it held against the
   // daily cap is given back; a press is refused at its time without this call, which is the clean-up and the deletion after 30 days.
   if (now.getUTCMinutes() % 5 === 1) void call("chat-proposals");
+  // Assistant Proposals (spec 0134): every minute, because what waits five minutes after a spoken yes leaves through this call.
+  void call("assistant-proposals");
   // Heads-ups (spec 0041): every hour, ten past; a Workspace is scanned at most every six hours, so most calls are a few counts.
   if (now.getUTCMinutes() === 10) void call("heads-ups");
   // Release Reminders (spec 0081): every hour, half past; each list is reminded at most once per period, so most calls are a few counts.

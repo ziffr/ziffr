@@ -28,6 +28,7 @@ import { hostedByCloud } from "@ziffr/core/installation-days";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
+import { hasServerSection } from "@ziffr/core/server-section";
 import { trialStatus } from "@ziffr/core/trial-end";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
 import { planInMenu } from "@ziffr/core/plan-status";
@@ -78,8 +79,10 @@ import { appearanceFor, appearanceForPerson } from "@/lib/appearance";
 import type { Appearance } from "@ziffr/core/appearance";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
-import { installationHref, requestSide } from "@ziffr/core/admin-address";
+import { adminAddress, installationHref, requestSide } from "@ziffr/core/admin-address";
 import { environmentName } from "@/lib/environment-name";
+import { PageViews } from "@/components/page-views";
+import { pageViewSetting } from "@/lib/page-views";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
@@ -100,6 +103,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const dynamic = "force-dynamic";
+
+/** Whether the menu offers the Server section: never in the demo, and never where the server has no console. */
+const serverSectionShown = async (demo: boolean, person: string | null | undefined) => !demo && !!person && (await hasServerSection({ personId: person }).catch(() => false));
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // A View Link page, and a Recipient's page (/r), get the page and nothing of the app around it.
@@ -164,12 +170,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [shown, viewer, workspaceId, actor] = await Promise.all([getProfiles(), viewerId(), currentWorkspaceId(), currentActor()]);
   const { role } = actor;
   const packs = packsInSidebar(role, { demo, packDrafts: mayHavePackDrafts(actor) });
-  // The Organisation Requests inbox shows in Settings only for Owners and Admins, and only where the Organisation screens exist (spec 0114); the page and the core check again.
-  const organisationRequests = await showsOrganisationRequests(role, actor.workspaceId, demo);
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand] = await Promise.all([
+  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand, organisationRequests, organisationNames, practiceMaking, showcase, serverSection] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -199,6 +203,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demo ? false : planInMenu(actor).catch(() => role === "owner" || role === "admin"),
     // The Workspace's own look in the frame (spec 0098 decision 18): its default Theme's accent and fonts, and its logo.
     frameBrand(actor),
+    // The Organisation Requests inbox shows in Settings only for Owners and Admins, and only where the Organisation screens exist (spec 0114); the page and the core check again.
+    showsOrganisationRequests(role, actor.workspaceId, demo),
+    // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
+    demo ? null : organisationNamesOfWorkspaces(workspaces).catch(() => null),
+    // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
+    practiceBeingMade(person, demo, visit),
+    // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
+    showcaseShell(visit),
+    // The Server section in the menu: only on a managed server, for an Owner or Admin; the page checks again.
+    serverSectionShown(demo, person),
   ]);
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
@@ -224,15 +238,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The Setup Reminder (GLOSSARY: Setup Reminder): never in a visit where the Feedback Prompt is due, nor where the steps are the page.
   const reminder = await reminderUnlessBusy(actor, [demo, practice, trial, feedback, atFirstSteps, asks.get("x-ziffr-use-pack")]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
-  // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
-  const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
-  // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
-  const practiceMaking = await practiceBeingMade(person, demo, visit);
-  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
-  // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
-  const showcase = await showcaseShell(visit);
-  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
+  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.stage ? { stage: w.stage } : {}), ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
+  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, serverSection, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;
   // And pins and Home are the visit's own, kept in its browser: it is told the dashboards the person viewed as may open (id and name only).
@@ -254,7 +262,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />
-        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
+        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} keeps={trial.keeps} />)}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} remindedOnHome={Boolean(reminder)} />}
       <SetupReminder reminder={reminder} />
@@ -296,6 +304,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         {/* The live App Look editor (spec 0121): only for Owners and Admins, never the demo or a key; the core checks again on save. */}
         <ServiceWorker />
+        <PageViewScript />
       </body>
     </html>
   );
@@ -321,6 +330,13 @@ async function StartPage({ person, children }: { person: { id: string; email?: s
       </StartFrame>
     </Plain>
   );
+}
+
+// Off unless the Installation sets it. The shell of a View Link and of a Recipient's page has none, nor does the Admin Address.
+async function PageViewScript() {
+  const admin = adminAddress();
+  const setting = (await atAdminAddress()) ? null : pageViewSetting(process.env, SITE_URL, admin.state === "on" ? admin.origin : undefined);
+  return setting ? <PageViews {...setting} /> : null;
 }
 
 function InterfaceFonts() {
@@ -364,6 +380,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         <RevealHost />
         <FlashMessage />
         <ServiceWorker />
+        <PageViewScript />
       </body>
     </html>
   );

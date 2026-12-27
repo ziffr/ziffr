@@ -9,7 +9,10 @@ import type { Pack } from "./pack.js";
 
 /** What a Metric Catalog entry of ziffr.pack/2 says to be a Total: the entry of a Repeat it adds up (`of`), and whether
  * its target is its own or the targets of its parts added up. */
-export type PackTotal = { of: string; targets: "own" | "parts" };
+export type PackTotal = { of?: string; parts?: string[]; targets: "own" | "parts" };
+
+/** The keys of the entries a Total adds up: the one entry of a Repeat (`of`), or the entries of its list (`parts`). */
+export const totalParts = (total: PackTotal): string[] => total.parts ?? (total.of === undefined ? [] : [total.of]);
 
 /** The wrapper field `total` of a Metric Catalog entry, as a schema. */
 export const TOTAL_FIELD: Schema = {
@@ -21,6 +24,19 @@ export const TOTAL_FIELD: Schema = {
   },
   required: ["of", "targets"],
   additionalProperties: false,
+};
+
+const TOTAL_PARTS_MAX = 50;
+
+/** `total` of ziffr.pack/7: as `TOTAL_FIELD`, or a list of the entries it adds up, outside every Repeat. */
+export const TOTAL_FIELD_7: Schema = {
+  ...TOTAL_FIELD,
+  description: "Makes the entry a Total: a Derived Metric that adds up other Metrics in place of a formula. It takes no values. Say either “of”, one entry of a Repeat, or “parts”, a list of entries. A Pack cannot open a Total to people who do not see every part.",
+  properties: {
+    ...TOTAL_FIELD.properties,
+    parts: { type: "array", minItems: 1, maxItems: TOTAL_PARTS_MAX, items: itemKey("the key of a Metric Catalog entry of this Starter Kit, outside every Repeat"), description: "The entries the Total adds up." },
+  },
+  required: ["targets"],
 };
 
 type At = (path: string, message: string) => void;
@@ -45,13 +61,19 @@ export function checkTotals(p: Pack, at: At): void {
     if (m.metric.sources !== undefined) at(`${here}.metric.sources`, "is on a Total, which is computed: values do not arrive for it, so it has no Sources.");
     for (const field of ["submitters", "standIn"] as const) if (m[field] !== undefined) at(`${here}.${field}`, "is on a Total: it is computed and takes no values, so nobody submits it.");
     if (m.total.targets === "parts" && (m.metric.targetMin !== undefined || m.metric.targetMax !== undefined)) at(`${here}.total.targets`, "is “parts”: the target is the parts' targets added up, so the entry has no Target Range of its own.");
-    const part = entries.get(m.total.of);
-    const refuse = (why: string) => at(`${here}.total.of`, `names “${m.total!.of}”, ${why}`);
-    if (!part) return refuse("which is not a Metric Catalog entry of this Starter Kit.");
-    if (part.per === undefined) return refuse("which is in no Repeat: a Total adds up the Metrics made once for each line of one.");
-    if (part.total || part.metric.formula !== undefined) return refuse("a Derived Metric: the parts of a Total take values.");
-    if (part.metric.aggregation === "none") return refuse("whose Aggregation is none: a Total cannot add it up over longer periods.");
-    const differs = SHARED.filter(([, of]) => of(m.metric) !== of(part.metric)).map(([word]) => word);
-    if (differs.length) refuse(`which differs from the Total in ${differs.join(" and ")}: a Total has the period, unit, number format and Aggregation of its parts.`);
+    const list = m.total.parts;
+    if ((list === undefined) === (m.total.of === undefined)) return at(`${here}.total`, "says either “of” or “parts”, not both.");
+    totalParts(m.total).forEach((key, j) => {
+      const part = entries.get(key);
+      const refuse = (why: string) => at(list ? `${here}.total.parts[${j}]` : `${here}.total.of`, `names “${key}”, ${why}`);
+      if (!part) return refuse("which is not a Metric Catalog entry of this Starter Kit.");
+      if (list && list.indexOf(key) !== j) return refuse("which is listed already.");
+      if (list && part.per !== undefined) return refuse("which is in a Repeat: add its Metrics up with “of”.");
+      if (!list && part.per === undefined) return refuse("which is in no Repeat: a Total adds up the Metrics made once for each line of one.");
+      if (part.total || part.metric.formula !== undefined) return refuse("a Derived Metric: the parts of a Total take values.");
+      if (part.metric.aggregation === "none") return refuse("whose Aggregation is none: a Total cannot add it up over longer periods.");
+      const differs = SHARED.filter(([, of]) => of(m.metric) !== of(part.metric)).map(([word]) => word);
+      if (differs.length) refuse(`which differs from the Total in ${differs.join(" and ")}: a Total has the period, unit, number format and Aggregation of its parts.`);
+    });
   });
 }

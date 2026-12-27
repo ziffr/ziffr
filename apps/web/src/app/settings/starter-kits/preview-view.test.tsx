@@ -115,6 +115,18 @@ describe("a Pack's Preview", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("for a Kit Offer says who sent it, shows what comes with it above the button, and offers Cancel", async () => {
+    await act(async () => open({ preview: preview({ unsigned: true, source: "upload" }), viewer: "me", numberStyle: "en" as never, install: vi.fn(async () => {}), offer: { from: "Fabrikam", with: <p>the flows</p> } })); await tick();
+    const text = dialog()!.textContent!;
+    expect(text).toContain("Sent by Fabrikam.");
+    expect(text).not.toContain("Uploaded file");
+    expect(text.indexOf("the flows")).toBeGreaterThan(-1);
+    expect(text.indexOf("the flows")).toBeLessThan(text.indexOf("Use this Starter Kit"));
+    expect(button("Back to the list")).toBeUndefined();
+    await click(button("Cancel"));
+    expect(dialog()).toBeNull();
+  });
+
   it("carries no tick over to the next Preview", async () => {
     await show(preview({ ...asks, source: "upload" }));
     await click(boxes()[0]!); await click(boxes()[1]!);

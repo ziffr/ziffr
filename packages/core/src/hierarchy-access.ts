@@ -7,6 +7,7 @@
 import { db } from "./db";
 import { allRows, mustRead, STRICT_WORDS } from "./workspace-data";
 import type { Share } from "./types";
+import { memoised } from "./workspace-row";
 
 /** An item's place in the tree with the months it holds (the last one empty while it lasts). */
 type Place = { item_id: string; parent_id: string | null; from_month: string; last_month: string | null };
@@ -36,13 +37,17 @@ export type ItemSharesFor = { person: string; groups: PromiseLike<readonly { id:
 
 type Grant = { item_id: string; user_id: string | null; group_id: number | null };
 
+const grantRows = (ws: string) => (from: number, to: number) => db().from("hierarchy_access").select("item_id, user_id, group_id").eq("workspace_id", ws).order("id").range(from, to);
+// Who was given which item, read once per render (memoised): most Workspaces have none, and the question is asked for each person.
+const grantsOnce = memoised("item-access", (ws: string) => allRows<Grant>((from, to) => grantRows(ws)(from, to) as unknown as PromiseLike<{ data: Grant[] | null }>));
+
 /** The viewer Shares that Item Access amounts to, per person or Group: one for every cell at or below each item given.
  * `only` works out no more than one person's or one Metric's, which is what nearly every caller asks. For one person,
  * what a Group was given is returned as theirs. A failed read gives less access, never more; `strict` makes it an error instead. */
 export async function getItemShares(ws: string, strict = false, only?: ItemSharesFor): Promise<(Share & { workspace_id: string })[]> {
   const read = <T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>) =>
     allRows<T>((from, to) => { const q = query(from, to) as PromiseLike<{ data: T[] | null; error: { message: string } | null }>; return strict ? mustRead(q, STRICT_WORDS) : q; });
-  let grants = await read<Grant>((from, to) => db().from("hierarchy_access").select("item_id, user_id, group_id").eq("workspace_id", ws).order("id").range(from, to));
+  let grants = strict ? await read<Grant>(grantRows(ws)) : [...(await grantsOnce(ws))];
   if (grants.length && only && "person" in only) {
     const mine = new Set((await only.groups).filter((g) => g.members.includes(only.person)).map((g) => g.id));
     grants = grants.filter((g) => g.user_id === only.person || (g.group_id !== null && mine.has(g.group_id))).map((g) => ({ item_id: g.item_id, user_id: only.person, group_id: null }));

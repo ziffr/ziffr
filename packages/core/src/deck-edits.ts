@@ -3,6 +3,7 @@
 // may do it and stores the result. A form sends changes, never a whole document, so a browser can name no Metric.
 import { checkDeckDescription, isTypedLine, SLIDE_TYPE_RULES, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideChartForm, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
 import { Forbidden, Refused } from "./actor";
+import { AS_LINE, AS_TABLE, assertDeckFits, SECTION_SUMMARY_SLIDE, sectionSlide, sectionsForDeck, slideCount } from "./deck-sections";
 import { canBeChart, canBeTable } from "./deck-drawing/chart-form";
 
 /** What a form changes of a made deck. A field left out stays; an empty headline means Ziffr's own. */
@@ -132,9 +133,28 @@ export function describedFrom(metricIds: readonly number[], offered: ReadonlySet
   return describedAs(slides);
 }
 
-/** Widgets that list values read as a table, whatever they draw; and those that draw a line over time. */
-const AS_TABLE = new Set(["table", "scoreboard"]);
-const AS_LINE = new Set(["line", "story-line", "forecast"]);
+/** The slides of a new deck about a Dashboard: as `describedFrom` where it has no Section; else a cover, a Summary of two or more Sections, the slides of the cards above the first Section, one
+ * slide per Section, the definitions, the Sections that start folded as an appendix, and about. Each Widget lists only Metrics its maker sees. Throws DeckTooLong, and cuts nothing, where a
+ * deck cannot hold them all. */
+export function describedFromDashboard(widgets: Parameters<typeof sectionsForDeck>[0], offered: ReadonlySet<number> = new Set(), leaveOut: readonly number[] = []): DeckDescription {
+  const { above, sections } = sectionsForDeck(widgets, leaveOut);
+  const lead = [...new Set(above.flatMap((w) => w.metrics))];
+  if (!sections.length) return describedFrom(lead, offered);
+  const slide = (type: SlideType, metrics: number[]) => ({ type, metrics, options: {}, headline: null, hidden: false, answers: [] });
+  const parts = sections.map((s) => sectionSlide("", s.options));
+  const own = [...new Set([...lead, ...parts.flatMap((s) => s.metrics)])].filter((id) => !offered.has(id));
+  const definitions = Array.from({ length: Math.ceil(own.length / LIMITS.metrics) }, (_, i) => slide("definitions", own.slice(i * LIMITS.metrics, (i + 1) * LIMITS.metrics)));
+  const tables = Array.from({ length: Math.ceil(lead.length / LIMITS.metrics) }, (_, i) => slide("table", lead.slice(i * LIMITS.metrics, (i + 1) * LIMITS.metrics)));
+  const summary = lead.length ? [slide("summary", lead.slice(0, SUMMARY_METRICS))] : [];
+  const contents = sections.length > 1 ? [slide(SECTION_SUMMARY_SLIDE, [])] : [];
+  const rest = 2 + contents.length + summary.length + tables.length + definitions.length + parts.reduce((n, s) => n + slideCount(s), 0);
+  assertDeckFits(rest, sections);
+  // As without Sections: a chart each while there is room, and the table has them all.
+  const charts = lead.slice(0, LIMITS.slides - rest).map((id) => slide("chart", [id]));
+  const folded = (s: (typeof parts)[number]) => (s.options as { appendix?: boolean }).appendix === true;
+  const slides = [slide("cover", []), ...contents, ...summary, ...charts, ...tables, ...parts.filter((s) => !folded(s)), ...definitions, ...parts.filter(folded), slide("about", [])];
+  return checked({ format: DECK_DESCRIPTION_FORMAT, design: "band", emphasis: "strong", slides: slides.map((s, i) => ({ ...s, id: `sl_${i + 1}` })) as SlideDescription[] });
+}
 
 /** The one slide a Widget becomes (spec 0069): a chart of 1 or 2 Metrics, a chart each, or else a table. Its title is
  * the slide's own headline where a headline can hold it; else Ziffr writes one. A Widget with no Metric (a note) or more
@@ -151,7 +171,7 @@ export function widgetSlide(widget: { template: string; title: string | null }, 
 
 /** The description with one more slide at the end, before the about slide, which stays last. */
 export function descriptionWithSlide(stored: DeckDescription, slide: SlideDescription): DeckDescription {
-  if (stored.slides.length >= LIMITS.slides) throw new Refused(`A deck takes ${LIMITS.slides} slides at most, and this one has ${stored.slides.length}.`);
+  if (stored.slides.length >= LIMITS.slides || stored.slides.reduce((n, s) => n + slideCount(s), 0) + slideCount(slide) > LIMITS.slides) throw new Refused(`A deck takes ${LIMITS.slides} slides at most, and this one has ${stored.slides.reduce((n, s) => n + slideCount(s), 0)}.`);
   const end = stored.slides.at(-1)?.type === "about" ? stored.slides.length - 1 : stored.slides.length;
   return checked({ ...stored, slides: [...stored.slides.slice(0, end), slide, ...stored.slides.slice(end)] });
 }

@@ -68,9 +68,9 @@ describe("what the check says about the schedule and where the numbers are", () 
     const m = await w.metric(sara, { sources: ["api"] });
     await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false });
     expect(await text(a, feedId)).toMatch(/Not given to Ziffr yet: sheet link or id, tab name/);
-    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false, where: { tab: "Numbers" } });
+    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false, sheet: { tab: "Numbers" } });
     expect(await text(a, feedId)).toMatch(/Not given to Ziffr yet: sheet link or id\./);
-    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false, where: { sheet: "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789" } });
+    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false, sheet: { id: "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789" } });
     expect(await text(a, feedId)).not.toContain("Not given to Ziffr yet");
     // A Sheets file follows the Feed's schedule, so the note says when it runs.
     expect(await text(a, feedId)).toContain("Its automation should run");

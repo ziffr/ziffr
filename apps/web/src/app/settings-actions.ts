@@ -19,6 +19,8 @@ import * as workspace from "@ziffr/core/workspace-settings";
 import * as organisations from "@ziffr/core/organisations";
 import { offersAreOn, setAcceptsOffers as setAccepts } from "@ziffr/core/accepts-offers";
 import { refuseInDemo } from "@ziffr/core/demo";
+import * as held from "@ziffr/core/held-sending-settings";
+import * as madeUp from "@ziffr/ee-promotion";
 import * as fiscalYear from "@ziffr/core/fiscal-year";
 import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
@@ -65,14 +67,42 @@ export async function setAppLookChoice(choice: string) {
   });
 }
 
-/** Sets the Workspace's App Look from a look or the text of a look file, or resets it to Ziffr's own with null (Owners and Admins). The core checks every value and contrast and refuses the whole look with its reasons. */
-export async function saveWorkspaceAppLook(input: string | { light?: Record<string, string>; dark?: Record<string, string> } | null) {
+type LookInput = string | { light?: Record<string, string>; dark?: Record<string, string> };
+
+/** One change of the Workspace's saved App Looks (Owners and Admins; refused in the demo). The core checks who, ids, names and every value. */
+function changeAppLooks<T>(action: string, change: (actor: Awaited<ReturnType<typeof currentActor>>) => Promise<T>) {
   return attempt(async () => {
     const actor = await currentActor();
-    refuseInDemo(actor, "settings-actions:saveWorkspaceAppLook");
-    await appLook.setWorkspaceAppLook(actor, input);
+    refuseInDemo(actor, `settings-actions:${action}`);
+    const out = await change(actor);
     revalidatePath("/", "layout");
+    return out;
   });
+}
+
+/** Adds a look, or the text of a look file, to the Workspace's saved App Looks; applies nothing. */
+export async function addWorkspaceAppLook(name: string, input: LookInput) {
+  return changeAppLooks("addWorkspaceAppLook", (actor) => appLook.addAppLook(actor, name, input));
+}
+
+/** Writes new values into one saved App Look. */
+export async function saveWorkspaceAppLook(id: string, input: LookInput) {
+  return changeAppLooks("saveWorkspaceAppLook", async (actor) => { await appLook.saveAppLook(actor, id, input); });
+}
+
+/** Renames one saved App Look. */
+export async function renameWorkspaceAppLook(id: string, name: string) {
+  return changeAppLooks("renameWorkspaceAppLook", async (actor) => { await appLook.renameAppLook(actor, id, name); });
+}
+
+/** Applies one saved App Look for everyone, or goes back to Ziffr's own with null. */
+export async function applyWorkspaceAppLook(id: string | null) {
+  return changeAppLooks("applyWorkspaceAppLook", (actor) => appLook.applyAppLook(actor, id));
+}
+
+/** Deletes one saved App Look that is not applied. */
+export async function deleteWorkspaceAppLook(id: string) {
+  return changeAppLooks("deleteWorkspaceAppLook", (actor) => appLook.deleteAppLook(actor, id));
 }
 
 /** Renames the workspace (Owners and Admins). */
@@ -143,6 +173,73 @@ export async function setQuickAdd(on: boolean) {
   return attempt(async () => {
     await workspace.setQuickAdd(await currentActor(), on);
     revalidatePath("/settings/workspace");
+  });
+}
+
+/** Switches "Assistants act after a yes" (spec 0134) for the Workspace; the core allows Owners and Admins only. */
+export async function setAssistantsActAfterYes(on: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    // The demo's one sentence comes first: a visitor never meets the switch's words.
+    refuseInDemo(actor, "settings-actions:setAssistantsActAfterYes");
+    await workspace.setAssistantsActAfterYes(actor, on);
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Sets or clears the current Workspace's Stage (an Owner; the core checks). */
+export async function setWorkspaceStage(stage: string | null) {
+  return attempt(async () => { await workspace.setWorkspaceStage(await currentActor(), stage); revalidatePath("/", "layout"); });
+}
+
+/** Turns Hold what goes out on or off (an Owner; turning off needs the confirmation; the core checks). */
+export async function setHoldWhatGoesOut(on: boolean, confirmed = false) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:setHoldWhatGoesOut");
+    await held.setHoldWhatGoesOut(actor, on, { confirmed });
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** What turning the hold off would send again, to show before confirming. */
+export async function whatWouldBeSent() {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:whatWouldBeSent");
+    return held.wouldBeSent(actor);
+  });
+}
+
+/** Picks the testers of a Workspace that holds what goes out. */
+export async function setTesters(testers: string[]) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:setTesters");
+    await held.setTesters(actor, testers);
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Fills the chosen Metrics with made-up values. */
+export async function fillMadeUpValues(metricIds: number[]) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:fillMadeUpValues");
+    const made = await madeUp.fillMadeUpValues(actor, metricIds);
+    revalidatePath("/", "layout");
+    return made;
+  });
+}
+
+/** Removes the made-up values of the chosen Metrics. */
+export async function removeMadeUpValues(metricIds?: number[]) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:removeMadeUpValues");
+    const removed = await held.removeMadeUpValues(actor, metricIds);
+    revalidatePath("/", "layout");
+    return removed;
   });
 }
 

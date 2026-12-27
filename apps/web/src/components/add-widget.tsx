@@ -7,7 +7,7 @@
 // dragged onto it; on a narrower one it is the Slide-over (a bottom sheet on a phone) and a card is tapped. It draws only what the page holds of the person (series it lacks are fetched
 // through the core, for Metrics they see), and adding goes through the caller, to the same placeWidget as before.
 import { useMemo, useState, useTransition } from "react";
-import { ChevronRight, GripVertical, Info, Plus, Search, Sigma, StickyNote, Trash2 } from "lucide-react";
+import { ChevronRight, GripVertical, Info, Plus, Search, Sigma, Rows3, StickyNote, Trash2 } from "lucide-react";
 import { tellApart } from "@ziffr/core/metric-names";
 import { pickable } from "@ziffr/core/metric-row";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
@@ -158,6 +158,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
     const templates = data.templates.filter((x): x is WidgetTemplate => x.kind === "widget" && !gone.includes(`t${x.id}`) && match(x.name, x.description));
     return {
       note: match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words"),
+      section: match(TEMPLATES.section.label, TEMPLATES.section.blurb, "group", "divider"),
       styles: TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((x) => x.kind === g.kind && match(x.label, x.blurb)) })).filter((g) => g.items.length),
       metrics: choices.filter((m) => match(m.name)),
       widgets: saved.filter((w) => !gone.includes(`w${w.id}`) && w.template !== "canvas" && match(w.title ?? "", templateOf(w).label)),
@@ -171,7 +172,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   const query = q.trim();
   const found = find(q);
   const all = find("");
-  const { note, styles, metrics, widgets, designs, goals } = found;
+  const { note, section, styles, metrics, widgets, designs, goals } = found;
   // The Scales the person's Ratings use, each one offer for Then and now; a Rating of another Scale is never drawn with them.
   // Only the Ratings "all" would read count (not archived, not hidden from lists), so the offer never names a Scale or a number "all" would not use.
   const countable = all.goals.filter((r) => !r.hidden_from_lists && !r.archived_at);
@@ -180,7 +181,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   const tickedKeys = new Set(ticked.map((id) => { const r = all.goals.find((x) => x.id === id); return r ? thenNowScaleKey(r.scale, r.polarity) : null; }));
   const tickedKey = ticked.length && tickedKeys.size === 1 ? [...tickedKeys][0] : null;
   const { own, packs } = found.templates;
-  const nothing = !!query && !note && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !goals.length && !found.offered.some((g) => g.rows.length);
+  const nothing = !!query && !note && !section && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !goals.length && !found.offered.some((g) => g.rows.length);
   // A search opens every section with a match; otherwise the person's own folding rules (kept in this panel only).
   const isOpen = (id: string) => (query ? true : open.has(id));
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; });
@@ -313,14 +314,23 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
           }))}
         </ul>
       ), widgets.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Widget”.")}
-      {note && fold("note", "Your words", 1, 1, (
-        <div data-card="note">
+      {(note || section) && fold("note", "Your words", Number(note) + Number(section), 2, (
+        <>
+        {note && <div data-card="note">
           {row({
             name: TEMPLATES.note.label,
             source: { type: "spec", template: "note", metricIds: [] },
             children: <><span className="flex items-center gap-1.5"><StickyNote aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />{hl(TEMPLATES.note.label)}</span><span className="block text-xs text-muted-foreground">{TEMPLATES.note.blurb}</span></>,
           })}
-        </div>
+        </div>}
+        {section && <div data-card="section">
+          {row({
+            name: TEMPLATES.section.label,
+            source: { type: "spec", template: "section", metricIds: [] },
+            children: <><span className="flex items-center gap-1.5"><Rows3 aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />{hl(TEMPLATES.section.label)}</span><span className="block text-xs text-muted-foreground">{TEMPLATES.section.blurb}</span></>,
+          })}
+        </div>}
+        </>
       ))}
       {styles.map(styleCards)}
       {metrics.length > 0 && fold("metrics", "Metrics", metrics.length, all.metrics.length, (

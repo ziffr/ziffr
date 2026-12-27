@@ -96,6 +96,27 @@ describe("a deck's PowerPoint file", () => {
     expect(files["ppt/presentation.xml"]).not.toContain("firstSlideNum");
   });
 
+  it("writes the slides of a Dashboard's Sections, the Summary first", async () => {
+    const card = (x: number, y: number, w: number, metrics: number[], form: string) => ({ x, y, w, h: form === "table" ? 6 : 4, metrics, form });
+    const section = (name: string, metrics: number[], cards: object[]) => ({ ...SAMPLE_SLIDES[0]!, type: "section", metrics, options: { name, line: { show: "problems" }, cards } });
+    const slides = [
+      { ...SAMPLE_SLIDES[0]!, type: "section-summary", metrics: [], options: {} },
+      section("Money", [1, 3, 4], [card(0, 0, 4, [1], "number"), card(4, 0, 8, [3], "chart"), card(0, 4, 12, [1, 3, 4], "table")]),
+      section("Customers", [5], [card(0, 0, 6, [5], "number")]),
+    ];
+    const drawing = sampleDrawing("band", "powerpoint", "ziffr-light", { slides });
+    const files = open(await writeDeckFile(drawing, { kind: "powerpoint", title: "Review", png }));
+    for (const [name, xml] of xmlParts(files)) expect(fault(xml), name).toBeNull();
+    const words = drawing.slides.map((_, i) => files[`ppt/slides/slide${i + 1}.xml`]!);
+    expect(words[0]).toContain("Money");
+    expect(words[0]).toContain("Customers");
+    expect(words.join("")).toContain("Cost of sales");
+    expect(words.join("")).toContain("<a:tbl>");
+    // A chart or table stands in a thin rounded frame, a number card stays a tinted box; a chart's footer says the change.
+    expect(words.join("")).toContain('<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj"');
+    expect(words.join("")).toContain("vs prev. ");
+  });
+
   it("links only to this Ziffr's own pages", async () => {
     const drawing = sampleDrawing("band", "powerpoint");
     const hrefs = ["https://evil.example.net/x", "javascript:alert(1)", "https://ziffr.example.com.evil.example.net/x", "https://ziffr.example.com@evil.example.net/x", "file:///etc/passwd", `${DECK.address}/metrics/m1`];
@@ -151,8 +172,11 @@ describe("a deck's PowerPoint file", () => {
         data: { ...input.data, themes: [theme] },
         leftOut: 0,
       }) as unknown as ReadDeck;
+    const tracked = new Set<string>();
     const file = async (footer: string | null, plain: boolean) => {
       const drawing = drawMadeDeck(read(footer), "2026-10-09", { fonts: "office", address: DECK.address, plain })!;
+      for (const o of drawing.slides.flatMap((s) => s.objects))
+        if ("role" in o && o.role === "tracker") JSON.stringify(o, (key, value) => (key === "t" && tracked.add(value as string), value));
       return open(await writeDeckFile(drawing, { kind: plain ? "plain" : "powerpoint", title: "Review", address: DECK.address, png }));
     };
     const files = await file(null, true);
@@ -185,9 +209,10 @@ describe("a deck's PowerPoint file", () => {
     expect(Object.values(themed).join("")).toContain("Words of the Theme");
     expect(Object.values(files).join("")).not.toContain("Words of the Theme");
     expect(external(files)).toEqual(external(themed));
-    // Another font breaks the lines elsewhere: the words are compared, not the lines.
+    // Another font breaks the lines elsewhere: the words are compared, not the lines. The section tracker is left out,
+    // as another font cuts its long words elsewhere too.
     const words = (parts: Record<string, string>) =>
-      of(parts, "slide").map(([n, x]) => [n, [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(" ").replace(/\s+/g, " ")]);
+      of(parts, "slide").map(([n, x]) => [n, [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).filter((t) => !tracked.has(t!)).join(" ").replace(/\s+/g, " ")]);
     const own = await file("Own words of the deck", true);
     expect(words(own)).toEqual(words(await file("Own words of the deck", false)));
     expect(Object.values(own).join("")).toContain("Own words of the deck");

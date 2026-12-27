@@ -58,7 +58,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const shortDay = (s) => Number(s.slice(8, 10)) + ' ' + MONTHS[Number(s.slice(5, 7)) - 1];
 /** The Value Note of a snapshot figure filed after the closing window (decision 3f). */
 function lateNote(daysLate, today) { return 'Approximate: filed ' + daysLate + (daysLate === 1 ? ' day' : ' days') + ' late, read as it stood on ' + shortDay(today); }
-/** Reads a figure text "name" or "name:key=value" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] } } }.
+/** Reads a figure text "name" or "name:key=value" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] }, rest?: pattern text of what follows the ":" whole, needsRest?: true, as?: the name the figure is read as, toDate?: true } }.
  * The text is only a lookup key: an unknown name or a value the table does not allow is refused with the reason, never passed on. */
 function parseFigure(text, table) {
   const t = String(text ?? '');
@@ -68,6 +68,9 @@ function parseFigure(text, table) {
   const entry = table[name];
   const args = {};
   if (rest.length > 1) return { why: 'its figure has more than one ":"' };
+  // A figure that names one free word (spec 0130, Google Forms): `rest` is the pattern of everything after the ":", kept whole as args.rest.
+  if (rest.length === 1 && entry.rest && new RegExp(entry.rest).test(rest[0])) return { figure: { name, kind: entry.kind, args: { rest: rest[0] } } };
+  if (rest.length === 0 && entry.rest && entry.needsRest) return { why: 'the figure "' + name + '" needs a ":" and what it reads' };
   if (rest.length === 1) {
     const m = /^([a-z]+)=([a-z0-9._-]+)$/.exec(rest[0]);
     if (!m) return { why: 'the part of its figure after ":" is not key=value' };
@@ -78,7 +81,7 @@ function parseFigure(text, table) {
     if (!ok) return { why: 'the value of "' + m[1] + '" is not one this template accepts' };
     args[m[1]] = m[2];
   }
-  return { figure: { name, kind: entry.kind, args } };
+  return { figure: { name: entry.as || name, kind: entry.kind, args, ...(entry.toDate ? { toDate: true } : {}) } };
 }
 /** What one run does, from the Feed's Metrics (GET /api/v1/feed, every page): { jobs, skipped }.
  * A job is one Metric and one ended, still empty period with how its figure is read: range (ask for from..to), now (a snapshot inside the
@@ -98,8 +101,10 @@ function pickPeriods(metrics, o) {
     seen.add(slug);
     if (!PERIOD_UNITS.includes(m.period)) { skipped.push({ metric: slug, why: 'its period "' + m.period + '" is not one this template knows' }); continue; }
     let figure = null;
+    let named = false; // whether the figure came from the Feed, not from the old settings
     if (table) {
-      const text = m.figure !== undefined && m.figure !== null ? m.figure : (o.fallback || {})[slug];
+      named = m.figure !== undefined && m.figure !== null;
+      const text = named ? m.figure : (o.fallback || {})[slug];
       if (text === undefined || text === null || text === '') { skipped.push({ metric: slug, why: 'it has no figure, and the Settings do not name it' }); continue; }
       const parsed = parseFigure(text, table);
       if (!parsed.figure) { skipped.push({ metric: slug, why: parsed.why }); continue; }
@@ -112,6 +117,14 @@ function pickPeriods(metrics, o) {
     if (empty.length === 0) { skipped.push({ metric: slug, why: 'the last ' + (lookback === 1 ? 'ended period' : lookback + ' ended periods') + ' already ' + (lookback === 1 ? 'has' : 'have') + ' a value' }); continue; }
     for (const p of empty) {
       const job = { metric: slug, unit: m.period, period: p.start, from: p.start, to: p.end, figure, mode: 'range' };
+      // A quarter-to-date figure ("closed-qtd"): from the start of the quarter the period starts in up to the period's end, never past that quarter.
+      // The old settings name it too, but they always meant that for a week only: their other periods stay as they were.
+      if (figure && figure.toDate && m.period !== 'year' && (named || m.period === 'week')) {
+        job.from = periodStart('quarter', p.start, o.yearStartMonth || 1);
+        const quarterEnd = periodEnd('quarter', job.from);
+        if (quarterEnd < job.to) job.to = quarterEnd;
+        job.until = quarterEnd; // the last closing day of an open deal that can still close in that quarter
+      }
       if (figure && figure.kind === 'snapshot') {
         const late = daysBetween(p.end, today);
         if (late <= closingDays) job.mode = 'now';
@@ -125,8 +138,11 @@ function pickPeriods(metrics, o) {
 /** The run's report: one line for each Metric filed, late or skipped. Fails when the run neither sent nor skipped a Metric with a known reason. */
 function runReport(picked, sent) {
   const lines = [];
-  for (const j of picked.jobs) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));
+  // A job a source node could not fill is skipped with its reason (it names the metric and the period): it is listed as skipped only, never as filed.
+  const failed = (j) => picked.skipped.some((s) => s.metric === j.metric && (s.period === undefined || s.period === j.period));
+  const done = picked.jobs.filter((j) => !failed(j));
+  for (const j of done) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));
   for (const s of picked.skipped) lines.push('Skipped: ' + s.metric + ': ' + s.why);
   if (sent === 0 && picked.skipped.length === 0) throw new Error('This run sent nothing and skipped no Metric with a reason: the Feed lists no Metric, or the figures could not be read.');
-  return { sent, skipped: picked.skipped.length, late: picked.jobs.filter((j) => j.mode === 'late').length, lines, text: lines.join('\n') };
+  return { sent, skipped: picked.skipped.length, late: done.filter((j) => j.mode === 'late').length, lines, text: lines.join('\n') };
 }

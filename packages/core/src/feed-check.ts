@@ -18,8 +18,8 @@ import { hash } from "./internal/key-store";
 import { feedScheduleOf } from "./feed-schedule";
 import { scheduleSentence } from "./feed-schedule-rules";
 import { IDEMPOTENCY_HOURS } from "./api-submissions";
-import { templateFigureNames, templateUsesFeedSchedule, templateWhereOf } from "./feed-template-download";
-import { missingTemplateWhere } from "./feed-template-where";
+import { templateFigureNames, templateUsesFeedSchedule, templateSheetOf } from "./feed-template-download";
+import { missingSheet } from "./feed-template-slots";
 import type { Metric, Period } from "./types";
 
 /** Checks one person may run in a minute. */
@@ -71,6 +71,11 @@ async function admit(actor: Actor, personScope: boolean, kind: "check" | "wrong"
   return data;
 }
 
+/** Trims a pasted key and drops a leading "Bearer " (people copy the whole header value from n8n). */
+export function stripBearer(raw: string): string {
+  return raw.trim().replace(/^Bearer\s+/i, "").trim();
+}
+
 /** Compares a pasted key with the stored hashes of this Feed's keys. Nothing of the key is kept; any key that is not one of this Feed's is "unknown". */
 async function answerPastedKey(actor: Actor, feedId: string, pasted: string): Promise<PastedKeyAnswer> {
   // A place is taken before the key is compared (one step under one lock, against the person's and the Workspace's limit), and given back on a match.
@@ -120,7 +125,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   const feed = await liveFeed(actor.workspaceId, String(feedId));
   const wait = await admit(actor, true, "check", FEED_CHECKS_PER_MINUTE, 60, true);
   if (wait > 0) throw new FeedCheckSlowDown(wait);
-  const pasted = typeof options?.key === "string" ? options.key.trim() : "";
+  const pasted = typeof options?.key === "string" ? stripBearer(options.key) : "";
   const pastedKey = pasted ? await answerPastedKey(actor, feed.person_id, pasted.slice(0, 200)) : null;
 
   const ws = actor.workspaceId;
@@ -189,7 +194,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   if (templateId && !templateUsesFeedSchedule(templateId)) notes.push({ level: "ok", text: "The template you downloaded runs on its own timing, set in its Schedule node in n8n. The schedule of this Feed is not used by it." });
   else notes.push({ level: "ok", text: `Its automation should run ${scheduleSentence(schedule.schedule).toLowerCase()}, ${schedule.timeZone}. A file downloaded before a change keeps the old schedule: download it again.` });
   // Where the template reads from (the sheet and its tab, ...): what the Feed does not hold yet is named, with what to do.
-  const missing = templateId ? missingTemplateWhere(templateId, await templateWhereOf(actor, feed.person_id, templateId)) : [];
+  const missing = templateId ? missingSheet(templateId, await templateSheetOf(actor, feed.person_id, templateId)) : [];
   if (missing.length) notes.push({ level: "todo", text: `Not given to Ziffr yet: ${missing.join(", ").toLowerCase()}. The file you downloaded still asks for ${missing.length === 1 ? "it" : "them"} in its Settings node (marked REPLACE-WITH). Fill ${missing.length === 1 ? "it" : "them"} in there, or download the file again and fill in where the numbers are first.` });
 
   await audit(actor, { kind: "feed.check_run", object: { type: "feed", id: feed.person_id } });

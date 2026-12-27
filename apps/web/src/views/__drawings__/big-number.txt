@@ -1,2 +1,4 @@
 "141,728 €"
 "June 2026"
+<span title=141,728 € against a target of ≥ 172,069 €>
+"Too low"

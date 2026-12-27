@@ -49,6 +49,7 @@ This is the state when the rule was written. Later tickets of spec 0050 move the
 | Versions of a team template | `template-menu.tsx` |
 | Save as template (widget, slide layout, Deck Template, dashboard) | `save-template-dialog.tsx`, `save-dashboard-template-dialog.tsx` |
 | Add to deck | `add-to-deck-dialog.tsx` |
+| A Widget's History | `widget-frame.tsx` |
 | Add widget on a dashboard, below 1024 px (wider screens: a column of the page, so cards can be dragged onto the dashboard) | `add-widget.tsx` |
 
 Share, Who can see this and View Links open on top of one another with a **Back** button, so Share can lead to Who can see this and View Links and back. None of the three asks for a confirmation: revoking a View Link and answering a request for access act at once and can be undone by making the link again or granting later.
@@ -73,10 +74,10 @@ Share, Who can see this and View Links open on top of one another with a **Back*
 | Fill in past periods | `apps/web/src/app/metrics/[slug]/fill-past.tsx` |
 | Snapshot menu dialogs | `snapshot-menu.tsx` |
 | Starter Kits: marketplace, manage, export | `apps/web/src/app/settings/starter-kits/` |
-| Gallery, Workflow templates, Themes, deck editor, design view dialogs | `app/gallery/screen.tsx`, `app/workflows/templates.tsx`, `app/themes/screen.tsx`, `app/decks/[id]/editor.tsx`, `views/design-view.tsx` |
+| Gallery, Workflow templates, Themes, deck editor, design view dialogs | `app/gallery/screen.tsx`, `app/workflows/templates.tsx`, `app/themes/screen.tsx`, `decks/slides/slide-editor.tsx`, `views/design-view.tsx` |
 | Assistant prompt | `apps/web/src/app/metrics/[slug]/assistant-prompt.tsx` |
 
-**Modal and stays one (confirmation):** `confirm-dialog.tsx`, `delete-metric.tsx`, `archive-metric.tsx`, `delete-deck.tsx`.
+**Modal and stays one (confirmation):** `confirm-dialog.tsx`, `delete-metrics.tsx`, `archive-metric.tsx`, `delete-deck.tsx`.
 
 **Neither:** the search window (`search-dialog.tsx`, a command palette over the page) and the Widget frame's dialogs in `widget-frame.tsx` are checked one by one when a ticket reaches them. The Preview of a template is not a panel; it is drawn inside one.
 

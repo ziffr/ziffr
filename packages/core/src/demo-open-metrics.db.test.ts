@@ -25,6 +25,8 @@ import { DEMO_METRIC_WORDS } from "./demo-words";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { demoBackToSeed, demoWalkOutbound } from "./test/demo-walk";
 import type { Actor } from "./actor";
+import { newMetricWorkflows } from "./new-metric-settings";
+import { setMetricWorkflow } from "./workflows";
 
 const sara: Actor = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" };
 const ben: Actor = { personId: "ben", workspaceId: DEMO_WORKSPACE_ID, role: "member" };
@@ -112,6 +114,13 @@ describe("a visitor's own Metric", () => {
     await expect(asVisit(() => createMetric(sara, { ...base, name: "Ok", targetMax: 1e15 }))).rejects.toBeInstanceOf(DemoTextRefused);
     await expect(asVisit(() => createMetric(sara, { ...base, name: "Ok", workflowId: 1 }))).rejects.toThrow(DEMO_METRIC_WORDS.workflow);
     await expect(asVisit(() => createMetric(sara, { ...base, name: "Ok", submitters: ["t-nobody"] }))).rejects.toThrow();
+    // The same gates hold for the settings sent along, and for the operation the Metric page uses (new-metric-settings.ts).
+    await expect(asVisit(() => createMetric(sara, { ...base, name: "Ok", settings: { workflowId: 1 } }))).rejects.toThrow(DEMO_METRIC_WORDS.workflow);
+    for (const settings of [{ pin: true }, { retention: { keep_months: 36, then: "delete" as const } }, { alert: { condition: { kind: "below" as const, value: "1" } } }, { ownerId: "ben" }]) {
+      await expect(asVisit(() => createMetric(sara, { ...base, name: "Ok", settings }))).rejects.toBeInstanceOf(DemoReadOnly);
+    }
+    await expect(asVisit(() => setMetricWorkflow(sara, made.id, 1))).rejects.toThrow(DEMO_METRIC_WORDS.workflow);
+    expect(await asVisit(() => newMetricWorkflows(sara))).toEqual([]);
     expect(await count("metrics")).toBe(n);
   });
 

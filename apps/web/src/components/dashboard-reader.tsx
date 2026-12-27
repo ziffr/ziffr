@@ -8,6 +8,9 @@ import { WidgetFrame } from "@/components/widget-frame";
 import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { ThemeScope } from "@/components/theme-scope";
 import { themeDrawn } from "@ziffr/core/font-sets";
+import { foldedCards, isSection } from "@ziffr/core/section-rules";
+import { SectionBar } from "@/components/section-bar";
+import { useSectionFolds } from "@/lib/use-section-folds";
 import type { CanvasData, Widget } from "@ziffr/core/types";
 
 /** What the Read view shows of the dashboard itself. */
@@ -20,6 +23,9 @@ const height = (w: Widget) => Math.max(8, w.h) * 44;
 /** The dashboard read top to bottom. `readOnly` through a View Link; `header` false when the page shows the name. */
 export function DashboardReader({ dashboard, widgets, data, readOnly = false, header = true }: { dashboard: ReadDashboard; widgets: Widget[]; data: CanvasData; readOnly?: boolean; header?: boolean }) {
   const ordered = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x || a.id - b.id);
+  const cards = ordered.filter((w) => !isSection(w));
+  const { folded, toggle } = useSectionFolds(widgets);
+  const hidden = foldedCards(widgets, folded);
   return (
     <article className="mx-auto max-w-3xl">
       {(header || dashboard.intro) && (
@@ -34,8 +40,10 @@ export function DashboardReader({ dashboard, widgets, data, readOnly = false, he
           <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-8 text-center text-sm text-muted-foreground">This dashboard has no widgets yet.</p>
         )}
         <RecipeBudgetProvider data={data}>
-        {ordered.map((w, i) => (
-          <section key={w.id} aria-label={`Part ${i + 1} of ${ordered.length}`} style={w.template === "note" ? undefined : { height: height(w) }}>
+        {ordered.map((w) => isSection(w) ? (
+          <SectionBar key={w.id} section={w} widgets={widgets} data={data} folded={folded.has(String(w.id))} onFold={() => toggle(w.id)} className="h-auto min-h-11 pb-1" />
+        ) : hidden.has(String(w.id)) ? null : (
+          <section key={w.id} aria-label={`Part ${cards.indexOf(w) + 1} of ${cards.length}`} style={w.template === "note" ? undefined : { height: height(w) }}>
             <WidgetFrame widget={w} data={data} targets={[]} editable={false} readOnly={readOnly} />
           </section>
         ))}

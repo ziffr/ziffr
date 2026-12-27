@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillWidgetText, listOf } from "./placeholders";
+import { writtenName, fillWidgetText, listOf } from "./placeholders";
 import { canvas, metric, months } from "./test/fixtures";
 
 const revenue = metric();
@@ -39,5 +39,19 @@ describe("placeholders", () => {
       // A hidden second Metric is empty as well, and {metrics} lists only what is seen.
       expect(fillWidgetText("{metric 2}|{metrics}", widget, canvas([revenue], { revenue: months("2025-10", [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120]) }))).toBe("|Revenue");
     });
+  });
+});
+
+describe("writtenName", () => {
+  it("takes the first written words and stops at a Placeholder", () => {
+    expect(writtenName([null, "", "Revenue bridge"])).toBe("Revenue bridge");
+    expect(writtenName(["{metric}, {period}", "Change against last year"])).toBe("Change against last year");
+    expect(writtenName(["Orders fell {change prev} since May"])).toBe("Orders fell…");
+    expect(writtenName(["{metric} {change yoy} on last year"])).toBe("on last year…");
+    expect(writtenName(["{metric 2}: {latest}"])).toBe("");
+  });
+  it("cuts a long text at a word", () => {
+    const name = writtenName(["One two three four five six seven eight nine ten eleven twelve thirteen"]);
+    expect(name).toBe("One two three four five six seven eight nine ten eleven…");
   });
 });

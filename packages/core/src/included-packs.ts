@@ -10,7 +10,7 @@ import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { INCLUDED_PACK_FILES } from "./included-packs.generated";
-import { assertManages, installPack, previewPack, safeLogo, type PackOrigin, type PackRead } from "./packs";
+import { assertManages, installPack, previewPack, safeLogo, type PackOrigin, type PackRead, type LooksReport } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { rankPacks, SUGGESTED, type Reason } from "./pack-ranking";
 import { rankAnswers } from "./pack-suggestions";
@@ -50,7 +50,7 @@ function bundled(id: unknown): Bundled {
 }
 
 /** What one of Ziffr's own Packs brings, by kind: how many and the first names. Taken from the Pack file only. */
-export type IncludedBrings = { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "recipe"; count: number; names: string[] };
+export type IncludedBrings = { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "look" | "recipe"; count: number; names: string[] };
 
 /** One of Ziffr's own Packs as the Packs page lists it. */
 export type IncludedPackListing = {
@@ -79,6 +79,7 @@ export function bringsOf(pack: Pack, names = 5): IncludedBrings[] {
     ...of("view", c.views?.map((v) => v.design)),
     ...of("recipe", c.analyses?.map((a) => ({ name: a.recipe.name }))),
     ...of("theme", c.themes?.map((t) => t.theme)),
+    ...of("look", c.looks),
   ];
 }
 
@@ -120,10 +121,10 @@ export async function readIncludedPack(actor: Actor, packId: string): Promise<Pa
 /** Installs one of Ziffr's own Packs (Owners and Admins; Owners for one with Themes; never in the demo) through the one
  * install path, as from `included`: no confirmation about the Marketplace, but the one about texts aimed at assistants
  * stays. Called only by a person's click; audited as `pack.installed` with source included. Returns the install's id. */
-export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean } = {}): Promise<number> {
+export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean } = {}, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
 }
 
 /** The bundled file for an install made from the bundle, or a refusal: another source's install is not Ziffr's to update. */

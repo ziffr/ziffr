@@ -1,12 +1,17 @@
 # Add a role to a Starter Kit file
 
-You have your Starter Kit as a file and want someone to approve its figures, then figures for each shop. Ziffr calls such a role a **Position**: a named place that a person fills when the Starter Kit is set up. A list such as your shops is a **Repeat**: a part of the Starter Kit that is made once for each line. Both are written into the file. Ziffr has no editor for the JSON, so use any text editor or AI assistant.
+Here you edit a Starter Kit file so that whoever sets it up names an approver, and then gets figures for each of their shops. You need this when an export is not enough, because an export writes no roles and no lists.
+
+Ziffr calls such a role a **Position**: a named place that a person fills when the Starter Kit is set up. A list such as your shops is a **Repeat**: a part of the Starter Kit that is made once for each line. Both are written into the file. Ziffr has no editor for the JSON, so use any text editor or AI assistant.
 
 ## Get the file
 
-**Export as Starter Kit…** under **Packs** gives you the file. It writes no Position, Repeat or [Total](packs.md#totals), so add them again after each new export.
+1. Open **Starter Kits**, then the **Installed** tab, and choose **Export as Starter Kit…**.
+2. Fill in the form and choose **Download Starter Kit**.
 
-Where whoever runs the Installation has switched on **My Packs** (it is off unless they did), you can also keep the Starter Kit as a [draft](../user-guide/19-starter-kits.md#a-drafts-file) and choose **Download JSON** on it.
+The export writes no Position, Repeat or [Total](packs.md#totals), so add them again after each new export.
+
+Where whoever runs the Installation has switched on **My Starter Kits** (it is off unless they did), you can also keep the Starter Kit as a [draft](../user-guide/23-starter-kits.md#a-drafts-file) and choose **Download JSON** on it.
 
 Keep a copy of the file as it was.
 
@@ -213,15 +218,15 @@ node packages/pack/dist/cli.js check my.pack.json
 
 ## Upload it
 
-**With My Packs switched on:** open **Packs → My Packs**. On the draft, choose **More**, then **Upload changed JSON**, and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
+**With My Starter Kits switched on:** open **Starter Kits → My Starter Kits**. On the draft, choose **More**, then **Upload changed JSON**, and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
 
 | Upload | Adds | Changes |
 | --- | --- | --- |
 | Step 1 | The Position Area lead | The Workflow Template Weekly takings, and the Starter Kit's version |
 | Step 2 | The Position Shop manager and the Repeat Shop | The Metric Takings, the Position Area lead, and what the Starter Kit says about itself: file format, version, summary and the Ziffr version it needs |
 
-No draft yet? On **My Packs**, choose **Import**, then **From a JSON file**. Keep the Starter Kit's `id`: a file with another id does not replace the draft.
+No draft yet? On **My Starter Kits**, choose **Import**, then **From a JSON file**. Keep the Starter Kit's `id`: a file with another id does not replace the draft.
 
-**Without My Packs:** an Owner or Admin can, on the Starter Kits page, [choose the file to install it](../user-guide/19-starter-kits.md#installing-from-a-file), or **Update from a file…** on the installed Starter Kit, which takes only a higher `version`. The Preview shows who does what.
+**Without My Starter Kits:** an Owner or Admin can, on the Starter Kits page, [choose the file to install it](../user-guide/23-starter-kits.md#installing-from-a-file), or **Update from a file…** on the installed Starter Kit, which takes only a higher `version`. The Preview shows who does what.
 
 Uploading publishes nothing. To give the Starter Kit to others, send them the file.

@@ -13,8 +13,8 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-/** What the person reads about the value: the number they sent, or that it was an addition. */
-const named = (offer: UndoOffer) => (offer.value === null ? `your latest addition for ${offer.periodLabel}` : `your value ${offer.value} for ${offer.periodLabel}`);
+/** What the person reads about the value: the number they sent, or only that they sent one. */
+const named = (offer: UndoOffer) => (offer.value === null ? `your latest value for ${offer.periodLabel}` : `your value ${offer.value} for ${offer.periodLabel}`);
 
 /** The Undo button with its question. `onDone` says what happened where the button stands; without it a toast does. */
 export function UndoValue({ offer, onDone }: { offer: UndoOffer; onDone?: (words: string) => void }) {
@@ -54,7 +54,7 @@ export function UndoValue({ offer, onDone }: { offer: UndoOffer; onDone?: (words
 function UndoNote({ offer }: { offer: UndoOffer }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-sm">
-      <span className="min-w-0 break-words">You sent {offer.value === null ? "an addition" : <span className="fig">{offer.value}</span>} for {offer.periodLabel}. You can undo it for 24 hours after sending.</span>
+      <span className="min-w-0 break-words">You sent {offer.value === null ? "a value" : <span className="fig">{offer.value}</span>} for {offer.periodLabel}. You can undo it for 24 hours after sending.</span>
       <UndoValue offer={offer} />
     </li>
   );

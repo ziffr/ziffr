@@ -27,6 +27,7 @@ import { MAX_REASON, plainWords } from "./plain-words";
 import { markTaskDone, reply, setActionStatus } from "./questions";
 import { entryTitle, schedule, type Schedule, type ScheduleEntry } from "./schedule";
 import { approvalToConfirm } from "./home-waiting";
+import { quotedWords } from "./quoted-words";
 import { approveValue, sendValueBack } from "./workflows";
 
 // Re-exported: the cancel lives in a module of its own that reaches no workflow or delivery code (see chat-waiting-cancel.ts).
@@ -139,10 +140,10 @@ export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, 
   const wrong = (en: string, de: string) => plain(say(language, en, de));
   const notThere = () => wrong("That is not on your list any more. Send \"waiting\" for the list as it is now.", "Das steht nicht mehr auf deiner Liste. Schick \"waiting\" für die aktuelle Liste.");
   const openZiffr = (verb: string) => wrong(`I cannot show this value here, so I will not ${verb} it from chat. Open it in Ziffr: ${site}/schedule`, `Ich kann diesen Wert hier nicht zeigen und ${verb === "approve" ? "genehmige" : "gebe"} ihn deshalb nicht im Chat${verb === "approve" ? "" : " zurück"}. Öffne ihn in Ziffr: ${site}/schedule`);
-  const run = async (item: WaitingItem, work: () => Promise<unknown>, doneEn: string, doneDe: string): Promise<CaptureReply[]> => {
+  const run = async (item: WaitingItem, work: () => Promise<unknown>, doneEn: string, doneDe: string, words?: string): Promise<CaptureReply[]> => {
     try { await work(); } catch (e) { return plain(refusalWords(e, language)); }
     const left = (await waitingItems(actor).catch(() => ({ total: 0 }))).total;
-    return plain(`${say(language, doneEn, doneDe)}: ${item.words}\n${left ? say(language, `${left} still waiting. Send "waiting" for the list.`, `${left} warten noch. Schick "waiting" für die Liste.`) : say(language, "Nothing else is waiting for you.", "Sonst wartet nichts auf dich.")}`);
+    return plain(`${say(language, doneEn, doneDe)}: ${item.words}${words ? ` ${quotedWords(words)}` : ""}\n${left ? say(language, `${left} still waiting. Send "waiting" for the list.`, `${left} warten noch. Schick "waiting" für die Liste.`) : say(language, "Nothing else is waiting for you.", "Sonst wartet nichts auf dich.")}`);
   };
   const yesOrNot = (en: string, de: string) => say(language, `Reply "yes" ${en}, or anything else to cancel.`, `Antworte mit "ja" ${de}, oder mit etwas anderem, um abzubrechen.`);
 
@@ -187,8 +188,8 @@ export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, 
       case "done": return run(item, () => markTaskDone(actor, change.actionId, source), "Marked done", "Als erledigt markiert");
       case "close": return run(item, () => setActionStatus(actor, change.actionId, "closed", source), "Closed", "Geschlossen");
       case "approve": return run(item, () => approveValue(actor, change.actionId, source, ""), "Approved", "Genehmigt");
-      case "reply": return run(item, () => reply(actor, change.actionId, change.body, null, source, false), "Replied", "Geantwortet");
-      default: return run(item, () => sendValueBack(actor, change.actionId, change.body, source), "Sent back", "Zurückgegeben");
+      case "reply": return run(item, () => reply(actor, change.actionId, change.body, null, source, false), "Replied", "Geantwortet", change.body);
+      default: return run(item, () => sendValueBack(actor, change.actionId, change.body, source), "Sent back", "Zurückgegeben", change.body);
     }
   }
 

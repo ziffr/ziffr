@@ -197,3 +197,125 @@ export function summariseUndo(item: UndoSummaryItem, ctx: SummaryContext): Propo
   const text = [say(l, `Take back the last value of ${where}?${now}`, `Den letzten Wert von ${where} zurücknehmen?${now}`), ...workspace].join("\n");
   return { text, yes: say(l, "Yes, take it back", "Ja, zurücknehmen"), no: say(l, "No", "Nein") };
 }
+
+/** A change to many Metrics with every name Ziffr resolved itself (spec 0138); only the fields of its kind are set. */
+export type BulkChangeWords = {
+  change: string;
+  mode?: "add" | "remove";
+  names?: readonly string[];
+  person?: string;
+  /** The person does not sign in (a Contact): the Submitter warning says so. */
+  contact?: boolean;
+  group?: string;
+  role?: "viewer" | "editor";
+  askNow?: boolean;
+  /** The Workflow's name; null takes it off. */
+  workflow?: string | null;
+  period?: string;
+  unit?: string;
+  format?: string;
+  polarity?: string;
+  targetMin?: number | null;
+  targetMax?: number | null;
+  allowedMin?: number | null;
+  allowedMax?: number | null;
+  submissionRule?: string;
+  askForNote?: string;
+  acceptsFuture?: boolean;
+};
+
+/** One Metric of the "What happens" list. `name` is null for one the asker does not see. */
+export type BulkSummaryRow = { name: string | null; key: string; outcome: "change" | "already" | "cannot"; reason?: string; hasValues?: boolean; note?: string; /** An open Total: whoever it is shared with learns its sums. */ openTotal?: boolean };
+
+const PERIODS_DE: Record<string, string> = { day: "Tag", week: "Woche", month: "Monat", quarter: "Quartal", year: "Jahr" };
+
+/** The change itself in one sentence, from typed fields. */
+function changeWords(c: BulkChangeWords, ctx: SummaryContext): string {
+  const l = ctx.language;
+  const esc = (v: string) => escapeForChannel(v, ctx.channel, 80);
+  const add = c.mode !== "remove";
+  const who = c.group !== undefined ? say(l, `the Group ${esc(c.group)}`, `die Gruppe ${esc(c.group)}`) : esc(c.person ?? "");
+  const range = (min: number | null | undefined, max: number | null | undefined) => {
+    const one = (v: number | null | undefined) => (v === undefined ? say(l, "unchanged", "unverändert") : v === null ? say(l, "none", "keine") : String(v));
+    return say(l, `low ${one(min)}, high ${one(max)}`, `unten ${one(min)}, oben ${one(max)}`);
+  };
+  switch (c.change) {
+    case "tags": {
+      const tags = (c.names ?? []).map((n) => `"${esc(n)}"`).join(", ");
+      return add ? say(l, `Add the Tags ${tags}`, `Tags ${tags} hinzufügen`) : say(l, `Remove the Tags ${tags}`, `Tags ${tags} entfernen`);
+    }
+    case "archive": return say(l, "Archive", "Archivieren");
+    case "restore": return say(l, "Restore from the archive", "Aus dem Archiv zurückholen");
+    case "submitters": {
+      const ask = c.askNow && add ? say(l, " and send them one message now", " und jetzt eine Nachricht senden") : "";
+      return add ? say(l, `Add ${who} as Submitter${ask}`, `${who} als Submitter hinzufügen${ask}`) : say(l, `Remove ${who} as Submitter`, `${who} als Submitter entfernen`);
+    }
+    case "access": return add
+      ? say(l, `Give ${who} ${c.role ?? "viewer"} access`, `${who} ${c.role === "editor" ? "Bearbeiten" : "Ansehen"} erlauben`)
+      : say(l, `Remove the access of ${who}`, `Zugriff von ${who} entfernen`);
+    case "workflow": return c.workflow == null ? say(l, "Take the Workflow off", "Den Workflow entfernen") : say(l, `Use the Workflow "${esc(c.workflow)}"`, `Den Workflow „${esc(c.workflow)}“ verwenden`);
+    case "period": return say(l, `Set the period to ${esc(c.period ?? "")}`, `Zeitraum auf ${PERIODS_DE[c.period ?? ""] ?? esc(c.period ?? "")} setzen`);
+    case "numbers": {
+      const parts = [
+        c.unit !== undefined ? say(l, `unit "${esc(c.unit)}"`, `Einheit „${esc(c.unit)}“`) : "",
+        c.format !== undefined ? say(l, `format ${esc(c.format)}`, `Format ${esc(c.format)}`) : "",
+        c.polarity !== undefined ? (c.polarity === "higher" ? say(l, "higher is better", "höher ist besser") : c.polarity === "lower" ? say(l, "lower is better", "niedriger ist besser") : say(l, "a range is best", "ein Bereich ist am besten")) : "",
+      ].filter(Boolean).join(", ");
+      return say(l, `Set ${parts}`, `Setzen: ${parts}`);
+    }
+    case "targets": return say(l, `Set the Target Range: ${range(c.targetMin, c.targetMax)}`, `Zielbereich setzen: ${range(c.targetMin, c.targetMax)}`);
+    case "allowed": return say(l, `Set the Allowed range: ${range(c.allowedMin, c.allowedMax)}`, `Erlaubten Bereich setzen: ${range(c.allowedMin, c.allowedMax)}`);
+    case "collecting": {
+      const RULES: Record<string, [string, string]> = { reject: ["keep the first value", "den ersten Wert behalten"], overwrite: ["the newest value wins", "der neueste Wert zählt"], add: ["add values up", "Werte addieren"], keep_both: ["keep every value", "jeden Wert behalten"], average: ["take the average", "Durchschnitt bilden"], min: ["take the lowest", "den niedrigsten nehmen"], max: ["take the highest", "den höchsten nehmen"] };
+      const NOTES: Record<string, [string, string]> = { always: ["always ask for a note", "immer nach einer Notiz fragen"], off_target_or_unusual: ["ask for a note when off target or unusual", "bei Abweichung nach einer Notiz fragen"], never: ["never ask for a note", "nie nach einer Notiz fragen"] };
+      const parts = [
+        c.submissionRule !== undefined ? say(l, ...(RULES[c.submissionRule] ?? [esc(c.submissionRule), esc(c.submissionRule)])) : "",
+        c.askForNote !== undefined ? say(l, ...(NOTES[c.askForNote] ?? [esc(c.askForNote), esc(c.askForNote)])) : "",
+        c.acceptsFuture === undefined ? "" : c.acceptsFuture ? say(l, "accept values for future periods", "Werte für künftige Zeiträume annehmen") : say(l, "no values for future periods", "keine Werte für künftige Zeiträume"),
+      ].filter(Boolean).join(", ");
+      return say(l, `Change how values are collected: ${parts}`, `Erfassung ändern: ${parts}`);
+    }
+    default: return say(l, "Change", "Ändern");
+  }
+}
+
+/** What adding a Submitter or access lets the person see, in the app's words (PeopleConfirm in metric-changes-people.tsx). */
+function sightWords(c: BulkChangeWords, will: readonly BulkSummaryRow[], ctx: SummaryContext): string[] {
+  const l = ctx.language;
+  if (c.mode === "remove" || (c.change !== "submitters" && c.change !== "access") || !will.length) return [];
+  const who = escapeForChannel(c.group ?? c.person ?? "", ctx.channel, 80);
+  const lines: string[] = [];
+  if (c.change === "submitters") {
+    lines.push(c.contact
+      ? say(l, `${who} does not sign in. ${who} can be asked for the values of these Metrics and send them in.`, `${who} meldet sich nicht an. ${who} kann nach den Werten dieser Kennzahlen gefragt werden und sie einsenden.`)
+      : say(l, `${who} will see these Metrics, with their values and history, and can send in their values.`, `${who} sieht dann diese Kennzahlen mit Werten und Verlauf und kann Werte einsenden.`));
+  }
+  if (will.some((r) => r.openTotal)) lines.push(say(l, "One of them is an open Total: whoever you share it with learns its sums, also without seeing the Metrics it adds up.", "Eine davon ist eine offene Summe: Wer sie sehen darf, erfährt ihre Summen, auch ohne die addierten Kennzahlen zu sehen."));
+  return lines;
+}
+
+/** The summary of a proposal to change many Metrics (spec 0138): the change, then the "What happens" list with every name, so a
+ * yes confirms nothing the person did not read (a list too long for the chat is not shown at all, chat-proposal-press.ts). */
+export function summariseChanges(change: BulkChangeWords, rows: readonly BulkSummaryRow[], ctx: SummaryContext): ProposalSummary {
+  const l = ctx.language;
+  const named = (r: BulkSummaryRow) => (r.name === null ? say(l, "one that was not found", "eine nicht gefundene") : name(ctx, r.key, r.name));
+  const will = rows.filter((r) => r.outcome === "change");
+  const already = rows.filter((r) => r.outcome === "already");
+  const cannot = rows.filter((r) => r.outcome === "cannot");
+  const extra = (r: BulkSummaryRow) => {
+    const notes = [r.hasValues ? say(l, "has values", "hat Werte") : "", r.note ? escapeForChannel(r.note, ctx.channel, 160) : ""].filter(Boolean);
+    return notes.length ? ` (${notes.join("; ")})` : "";
+  };
+  const text = [
+    `${changeWords(change, ctx)}?`,
+    ...(change.change === "access" && change.mode !== "remove" && change.role === "editor" ? [say(l, `EDITOR ACCESS: they will be able to change these ${will.length} Metrics, not only see them.`, `BEARBEITEN: Damit können diese ${will.length} Kennzahlen geändert werden, nicht nur angesehen.`)] : []),
+    ...sightWords(change, will, ctx),
+    say(l, `Changes (${will.length}):`, `Wird geändert (${will.length}):`),
+    ...will.map((r) => `- ${named(r)}${extra(r)}`),
+    ...(already.length ? [say(l, `Already so (${already.length}): ${already.map(named).join(", ")}`, `Schon so (${already.length}): ${already.map(named).join(", ")}`)] : []),
+    ...(cannot.length ? [say(l, `Cannot change (${cannot.length}):`, `Nicht änderbar (${cannot.length}):`), ...cannot.map((r) => `- ${named(r)}${r.reason ? `: ${escapeForChannel(r.reason, ctx.channel, 160)}` : ""}`)] : []),
+    say(l, "There is no undo: to take it back, ask for the opposite change.", "Es gibt kein Rückgängig: Bitte dann um die umgekehrte Änderung."),
+    ...(ctx.workspaceName ? [`Workspace: ${escapeForChannel(ctx.workspaceName, ctx.channel)}`] : []),
+  ].join("\n");
+  return { text, yes: say(l, "Yes, change them", "Ja, ändern"), no: say(l, "No", "Nein") };
+}

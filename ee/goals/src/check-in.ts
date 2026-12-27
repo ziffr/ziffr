@@ -29,7 +29,7 @@ export async function ratingCheckIn(actor: Actor, metricId: number): Promise<Che
 /** Records a check-in: one Step (a number of the Scale, or -1 for Not applicable where the Scale has it) and an optional Value Note, together, through the same
  * intake as any value (Lock, Approval and rule apply). Refused to whoever does not submit the Metric (before the Scale is read), to a Metric that is no Rating,
  * on a plan without `goals_ratings`, and for a number that is no Step. */
-export async function recordCheckIn(actor: Actor, metricId: number, input: { step: number; note?: string; period?: string }, effects?: SubmissionEffects) {
+export async function recordCheckIn(actor: Actor, metricId: number, input: { step: number; note?: string; period?: string; forToken?: number }, effects?: SubmissionEffects) {
   if (!(await recordingOffer(actor, Number(metricId)))) throw new Forbidden("You do not submit this Metric, so you cannot check in on it.");
   await assertFeature(actor, "goals_ratings");
   const rating = await ratingRowOf(actor.workspaceId, Number(metricId));
@@ -38,5 +38,5 @@ export async function recordCheckIn(actor: Actor, metricId: number, input: { ste
   if (!Number.isInteger(step)) throw new Refused("Choose one of the Steps.");
   const refusal = await ratingValueRefusal(rating, actor.workspaceId, step, false);
   if (refusal) throw new Refused(refusal.detail);
-  return recordOwnValue(actor, Number(metricId), { value: String(step), period: input.period, note: input.note }, effects);
+  return recordOwnValue(actor, Number(metricId), { value: String(step), period: input.period, note: input.note, forToken: input.forToken }, effects);
 }

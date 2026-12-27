@@ -79,7 +79,23 @@ export function mailboxReplyAddress(token: string, settings: Settings): string |
 export const MAILBOX_IS_READ = true;
 
 /** The shape of a reply's token: 32 characters of base64url, as deliveries.reply_token. */
-const TOKEN = /^[A-Za-z0-9_-]{32}$/;
+const TOKEN = /^([A-Za-z0-9_-]{32})(?:\.([0-9a-f]{10}))?$/i;
+
+/** What a reply address holds after its plus: the token, and, where the mail made an offer, the offer's mark. */
+export function replyPart(part: string): { token: string; tag: string | null } | null {
+  const m = TOKEN.exec(part);
+  return m ? { token: m[1], tag: m[2]?.toLowerCase() ?? null } : null;
+}
+
+/** The offer mark of the address among these that holds the token, or null. */
+export function offerTagIn(addresses: readonly string[], token: string): string | null {
+  for (const a of addresses) {
+    const local = a.trim().slice(0, a.trim().lastIndexOf("@"));
+    const held = replyPart(local.slice(local.lastIndexOf("+") + 1));
+    if (held?.token === token && held.tag) return held.tag;
+  }
+  return null;
+}
 
 /** The reply tokens that addresses hold for this mailbox: the text after the LAST plus of the local part, only where the
  * rest of the local part is the mailbox name and the domain is the mailbox's (both compared without case, as mail
@@ -96,8 +112,8 @@ export function mailboxTokens(addresses: readonly string[], mailboxAddress: stri
     const local = a.slice(0, i);
     const plus = local.lastIndexOf("+");
     if (plus < 1 || local.slice(0, plus).toLowerCase() !== name) return [];
-    const token = local.slice(plus + 1);
-    return TOKEN.test(token) ? [token] : [];
+    const held = replyPart(local.slice(plus + 1));
+    return held ? [held.token] : [];
   });
   return [...new Set(found)];
 }

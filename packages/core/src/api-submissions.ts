@@ -319,11 +319,11 @@ export const BATCH_STALE_SECONDS = 60;
 
 /** Progress of a batch: the results of the items an earlier call of the same Idempotency-Key took, in order, and the
  * way to add each next one. The stored results are only ever written by the server. */
-export type BatchProgress<R> = { done: R[]; record: (result: R) => Promise<void>; alive?: () => Promise<void> };
+export type BatchProgress<R> = { done: R[]; record: (result: R) => Promise<void>; /** The same for several items in order, in one write. */ recordMany?: (results: R[]) => Promise<void>; alive?: () => Promise<void> };
 
 /** What `once` hands to a call: the earlier call's `done` results (empty for a first call), whether this call took over,
  * and the ways to record an item or the Feed batch it claimed. */
-export type BatchRun = { done: unknown[]; resumed: boolean; /** Whether the key's day already holds a claim for this batch, made by the call this one took over (read under the takeover lock). */ claimed: boolean; /** Claims `count` values of the key's day and marks the key row claimed in one step; throws LostBatch when the row is no longer this call's or is claimed already. */ claimValues: (count: number) => Promise<ClaimResult>; record: (result: unknown) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
+export type BatchRun = { done: unknown[]; resumed: boolean; /** Whether the key's day already holds a claim for this batch, made by the call this one took over (read under the takeover lock). */ claimed: boolean; /** Claims `count` values of the key's day and marks the key row claimed in one step; throws LostBatch when the row is no longer this call's or is claimed already. */ claimValues: (count: number) => Promise<ClaimResult>; record: (result: unknown) => Promise<void>; recordMany: (results: unknown[]) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
 
 /** Thrown by `record` when another call took the key over: this one must stop and write nothing more. */
 export class LostBatch extends Error {}
@@ -375,6 +375,12 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
       // Not ours any more (taken over, or out of order): stop before taking another item.
       if (!ok) throw new LostBatch();
       recorded += 1;
+    },
+    recordMany: async (results) => {
+      const { data: ok, error: e } = await db().rpc("append_idempotency_progress_many", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_results: results });
+      if (e) throw new Error("The progress of the batch could not be stored.");
+      if (!ok) throw new LostBatch();
+      recorded += results.length;
     },
     // Asked before each item: a call another has taken over stops here, so at most the item in hand can be written twice.
     alive: async () => {

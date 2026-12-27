@@ -1,6 +1,8 @@
 // Who is acting, in which Workspace, with which Workspace Role (GLOSSARY: Workspace, Workspace Role, Access Key).
 // Every core function takes an Actor first and checks the workspace before anything else.
 
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
+
 /** A Workspace Role (GLOSSARY: Workspace Role). */
 export type WorkspaceRoleName = "owner" | "admin" | "member" | "guest";
 
@@ -15,6 +17,8 @@ export type Actor = {
   viaKey?: true;
   /** Set with `viaKey` by `creatorOf`: the key's name as shown after "via" (already shortened and with its links broken, see `viaName`), so a reply written through the key says so. */
   viaLabel?: string;
+  /** Set only by api-workspace-write.ts: a Workspace setter makes every check it would make and returns before it writes anything, so a call that changes several settings is all or nothing. */
+  checkOnly?: true;
 };
 
 /** An Access Key acting for its creator in one Workspace (GLOSSARY: Access Key). Deny by default: only functions
@@ -93,6 +97,8 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * Owner or Admin, as on the Tags page; deleting a Tag stays in the app.
  * "shares:propose" (ticket #538) only *prepares* a share: a Share Proposal waits in the creator's Actions until they confirm it in
  * the app with their own sign-in. It is the one sharing scope an assistant may hold, because it changes nobody's access. 
+ * "promotions:propose" (spec 0136) lists Promotions and previews one into another Workspace of the same connection. It
+ * never applies or undoes: a person does that on screen. Only an Owner of both Workspaces gets an answer.
  * "decks:read" (ticket #2732) lists the decks its person may open, reads their slides and hands over its file (PowerPoint or PDF), which
  * holds what that person may see and can be passed on: never ticked by default.
  * "actions:ask" lets a key, and so an assistant, create a Question or Task about a Metric for another person, who is told by their own
@@ -102,15 +108,23 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * "decks:send" (ticket #2934, deck-mails.ts) prepares a Deck Mail, and sends it only to an address its person approved: never
  * ticked by default, and refused to Guests.
  * "exports:read" (spec 0132, ticket #3517, api-exports.ts) fetches the Export Runs of the ONE Scheduled Export the key names: only
- * Owners and Admins make such a key, and it is for programs only. */
-export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "actions:ask" | "away:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run" | "exports:read";
+ * Owners and Admins make such a key, and it is for programs only.
+ * "workspaces:create", "people:invite", "shares:confirm", "figures:send" and "addresses:new" (spec 0134, ticket #3598) let an
+ * assistant act after its person's yes: an assistant's connection only, never ticked by default or by "Select all", offered only
+ * while AFTER_A_YES_OFFERED, and useless while the Workspace setting is off (after-a-yes.ts checks both role and setting).
+ * "workspace:write" changes the settings of the creator's Workspace (#3710): offered to Owners and Admins only, never ticked by default, and the
+ * creator's role is read again at every call; a setting only an Owner changes still needs an Owner.
+ *
+ * "kits:offer" (spec 0005) lets a Workspace's own repository send Kit Offers and read them, nothing else: it goes alone on a
+ * key, only Owners and Admins make it, and it is for programs only. */
+export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "actions:ask" | "away:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run" | "exports:read" | "workspaces:create" | "people:invite" | "shares:confirm" | "figures:send" | "addresses:new" | "promotions:propose" | "workspace:write" | "kits:offer";
 
 /** Every scope a key can have. */
-export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "actions:ask", "away:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run", "exports:read"];
+export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "actions:ask", "away:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run", "exports:read", "workspaces:create", "people:invite", "shares:confirm", "figures:send", "addresses:new", "promotions:propose", "workspace:write", "kits:offer"];
 
 /** The scopes only a program's key may hold: approving is a person's check (ticket #427), and text in a Thread could
  * talk an assistant into it, so no assistant is offered them and none can be granted them. */
-export const KEY_ONLY_SCOPES: Scope[] = ["values:approve", "view-links:write", "usage:read", "workflows:people", "shares:write", "groups:write", "people:write", "tags:write", "feeds:write", "workflows:run", "exports:read"];
+export const KEY_ONLY_SCOPES: Scope[] = ["values:approve", "view-links:write", "usage:read", "workflows:people", "shares:write", "groups:write", "people:write", "tags:write", "feeds:write", "workflows:run", "exports:read", "kits:offer"];
 
 /** The scopes whose tools make Ziffr message other people (a question or task, a reply in a Thread, Away, which sends
  * one's Prompts to the Stand-in, a deck mail, people added as Submitters
@@ -120,17 +134,26 @@ export const KEY_ONLY_SCOPES: Scope[] = ["values:approve", "view-links:write", "
  * assistant cannot choose who a Tell step tells, but a Workflow it builds reminds the Submitters of the Metrics it is given to. */
 export const OUTWARD_SCOPES: Scope[] = ["actions:ask", "actions:write", "away:write", "decks:send", "metrics:edit", "workflows:write", "people:write", "workflows:run"];
 
-/** The scopes an assistant may be given on the consent screen (spec 0023). */
-export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.includes(s));
+/** The permissions for acting after a yes (spec 0134): for an assistant's connection only, and left out of "Select all". */
+export const AFTER_YES_SCOPES: Scope[] = ["workspaces:create", "people:invite", "shares:confirm", "figures:send", "addresses:new"];
+
+/** Scopes that change things for everyone in a Workspace: "Select all" on the consent screen never ticks them. */
+export const OWN_TICK_SCOPES: Scope[] = ["workspace:write"];
+
+/** The scopes an assistant may be given on the consent screen (spec 0023); those of spec 0134 only while offered. */
+export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.includes(s) && (AFTER_A_YES_OFFERED || !AFTER_YES_SCOPES.includes(s)));
+
+/** The ticks shown first under "In Workspaces this assistant creates" (spec 0134): read, submit values, create and change Metrics. */
+export const NEW_WORKSPACE_SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit"];
 
 /** Each scope by the label the key form and the consent screen give it, so a refusal names what to tick. */
-export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "actions:ask": "Ask questions and tasks", "away:write": "Set and clear my Away dates", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now", "exports:read": "Fetch a Scheduled Export" };
+export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "actions:ask": "Ask questions and tasks", "away:write": "Set and clear my Away dates", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now", "exports:read": "Fetch a Scheduled Export", "workspaces:create": "Create Workspaces", "people:invite": "Invite people", "shares:confirm": "Share after my yes", "figures:send": "Send figures after my yes", "addresses:new": "Send to new addresses after my yes", "promotions:propose": "Prepare Promotions", "workspace:write": "Change Workspace settings", "kits:offer": "Offer Starter Kits to this Workspace" };
 
 /** Why a key without this scope is refused, in the same words wherever it is refused (API and core alike). */
 export const scopeRefusal = (scope: Scope) => `This key lacks the scope "${SCOPE_LABEL[scope]}" (${scope}).`;
 
 /** Scopes only a creator whose role may create can give a key. */
-export const CREATING_SCOPES: Scope[] = ["metrics:write", "metrics:edit", "dashboards:write", "view-links:write", "workflows:write", "workflows:people", "shares:propose", "decks:send"];
+export const CREATING_SCOPES: Scope[] = ["metrics:write", "metrics:edit", "dashboards:write", "view-links:write", "workflows:write", "workflows:people", "shares:propose", "decks:send", "promotions:propose"];
 
 /** Refuses an Access Key without the scope; a signed-in person passes (their role decides elsewhere). */
 export function assertScope(actor: Actor | KeyActor, scope: Scope): void {

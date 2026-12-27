@@ -93,7 +93,7 @@ describe("taking a Snapshot", () => {
     const month = (await snapshotChoices(owner, dash, today))!.month.periods;
     // Values from August on: later months keep earlier values, the months before August hold none.
     expect(month.slice(0, 4).map((p) => [p.start, p.hasValues])).toEqual([["2026-10-01", true], ["2026-09-01", true], ["2026-08-01", true], ["2026-07-01", false]]);
-    expect(Object.keys(month[0]).sort()).toEqual(["end", "hasValues", "kind", "label", "start", "takenId"]);
+    expect(Object.keys(month[0]).sort()).toEqual(["closes", "end", "hasValues", "interimId", "kind", "label", "start", "takenId"]);
     const taken = await takeSnapshot(owner, dash, october, today);
     expect((await snapshotChoices(owner, dash, today)).month.periods.slice(0, 2).map((p) => p.takenId)).toEqual([taken, null]);
     await expect(snapshotChoices(ann, dash, today)).rejects.toEqual(forbidden);

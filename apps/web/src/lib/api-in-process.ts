@@ -15,7 +15,16 @@ import * as analysesRun from "@/app/api/v1/analyses/run/route";
 import * as headsUps from "@/app/api/v1/heads-ups/route";
 import * as takeaways from "@/app/api/v1/metrics/[slug]/takeaways/route";
 import * as metricFlow from "@/app/api/v1/metrics/[slug]/flow/route";
+import * as promotions from "@/app/api/v1/promotions/route";
+import * as promotionPreview from "@/app/api/v1/promotions/preview/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
+import * as assistantInvite from "@/app/api/v1/assistant/proposals/invitation/route";
+import * as assistantWorkspace from "@/app/api/v1/assistant/proposals/workspace/route";
+import * as assistantFigures from "@/app/api/v1/assistant/proposals/figures/route";
+import * as assistantDeckMail from "@/app/api/v1/assistant/proposals/deck-mail/route";
+import * as assistantConfirm from "@/app/api/v1/assistant/confirm/route";
+import * as assistantUndo from "@/app/api/v1/assistant/undo/route";
+import * as assistantInvitations from "@/app/api/v1/assistant/invitations/route";
 import * as dashboards from "@/app/api/v1/dashboards/route";
 import * as dashboard from "@/app/api/v1/dashboards/[id]/route";
 import * as decks from "@/app/api/v1/decks/route";
@@ -33,11 +42,14 @@ import * as fromTemplate from "@/app/api/v1/dashboards/from-template/route";
 import * as feeds from "@/app/api/v1/feeds/route";
 import * as feed1 from "@/app/api/v1/feeds/[id]/route";
 import * as groups from "@/app/api/v1/groups/route";
+import * as hierarchies from "@/app/api/v1/hierarchies/route";
+import * as hierarchyItem from "@/app/api/v1/hierarchies/items/[itemId]/route";
 import * as tags from "@/app/api/v1/tags/route";
 import * as dashboardViewLinks from "@/app/api/v1/dashboards/[id]/view-links/route";
 import * as viewLink from "@/app/api/v1/view-links/[id]/route";
 import * as tagsMerge from "@/app/api/v1/tags/merge/route";
 import * as tagsRename from "@/app/api/v1/tags/rename/route";
+import * as metricChanges from "@/app/api/v1/metric-changes/route";
 import * as metrics from "@/app/api/v1/metrics/route";
 import * as metric from "@/app/api/v1/metrics/[slug]/route";
 import * as archive from "@/app/api/v1/metrics/[slug]/archive/route";
@@ -55,6 +67,7 @@ import * as targetSeries from "@/app/api/v1/metrics/[slug]/target-series/route";
 import * as unusualValueCheck from "@/app/api/v1/metrics/[slug]/unusual-value-check/route";
 import * as find from "@/app/api/v1/find/route";
 import * as metricMatches from "@/app/api/v1/metric-matches/route";
+import * as setupsCheck from "@/app/api/v1/setups/check/route";
 import * as people from "@/app/api/v1/people/route";
 import * as awayRoute from "@/app/api/v1/away/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
@@ -64,6 +77,7 @@ import * as workflowFromTemplate from "@/app/api/v1/workflows/from-template/rout
 import * as workflowTemplates from "@/app/api/v1/workflow-templates/route";
 import * as workflow from "@/app/api/v1/workflows/[id]/route";
 import * as periodStatus from "@/app/api/v1/workflows/[id]/period-status/route";
+import * as workflowRun from "@/app/api/v1/workflows/[id]/run/route";
 import * as workspace from "@/app/api/v1/workspace/route";
 import * as rest from "@/app/api/v1/[...rest]/route";
 import { runFromMcp } from "@/lib/mcp-context";
@@ -85,7 +99,16 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["heads-ups", headsUps],
   ["metrics/[slug]/takeaways", takeaways],
   ["metrics/[slug]/flow", metricFlow],
+  ["promotions", promotions],
+  ["promotions/preview", promotionPreview],
   ["share-proposals", shareProposals],
+  ["assistant/proposals/invitation", assistantInvite],
+  ["assistant/proposals/workspace", assistantWorkspace],
+  ["assistant/proposals/figures", assistantFigures],
+  ["assistant/proposals/deck-mail", assistantDeckMail],
+  ["assistant/confirm", assistantConfirm],
+  ["assistant/undo", assistantUndo],
+  ["assistant/invitations", assistantInvitations],
   ["dashboards", dashboards],
   ["dashboards/from-template", fromTemplate],
   ["dashboards/[id]", dashboard],
@@ -102,12 +125,15 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["feeds", feeds],
   ["feeds/[id]", feed1],
   ["groups", groups],
+  ["hierarchies", hierarchies],
+  ["hierarchies/items/[itemId]", hierarchyItem],
   ["tags", tags],
   // View Links: only listing and revoking are reachable from inside (spec 0082); making one (POST, which carries a secret) is not.
   ["dashboards/[id]/view-links", { GET: dashboardViewLinks.GET }],
   ["view-links/[id]", { DELETE: viewLink.DELETE }],
   ["tags/merge", tagsMerge],
   ["tags/rename", tagsRename],
+  ["metric-changes", metricChanges],
   ["metrics", metrics],
   ["metrics/[slug]", metric],
   ["metrics/[slug]/archive", archive],
@@ -125,6 +151,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["metrics/[slug]/unusual-value-check", unusualValueCheck],
   ["find", find],
   ["metric-matches", metricMatches],
+  ["setups/check", setupsCheck],
   ["people", people],
   ["snapshots/[id]", snapshot],
   ["schedule", scheduleRoute],
@@ -135,13 +162,15 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["workflow-templates", workflowTemplates],
   ["workflows/[id]", workflow],
   ["workflows/[id]/period-status", periodStatus],
+  // Refused for an assistant by the route itself (sensitiveRoute), in words the person can act on (ticket #3636).
+  ["workflows/[id]/run", workflowRun],
   ["workspace", workspace],
 ];
 
 /** Route folders under /api/v1 that are deliberately not reachable from inside: Approvals (a person's check, never an
- * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), what a program's own Idempotency-Key recorded (ticket #2370: for the key that sent it), a Feed's own endpoints, fetching a Scheduled Export's runs (ticket #3517: a program's key only, never an assistant's), running a Workflow now (it sends messages to people: ticket #1730, a program's key only), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. A test fails when a new route is in neither list. */
-export const NOT_IN_PROCESS = ["actions/[id]/approval", "workflows/[id]/run", "feed", "feed/observations", "exports/[id]/runs", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]",
-  "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]"];
+ * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), what a program's own Idempotency-Key recorded (ticket #2370: for the key that sent it), a Feed's own endpoints, fetching a Scheduled Export's runs (ticket #3517: a program's key only, never an assistant's), creating a Workspace without a spoken yes (spec 0134: a program's key only), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. Sending a Kit Offer to a client is a program's key only. A test fails when a new route is in neither list. */
+export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "exports/[id]/runs", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]", "kit-offers", "kit-offers/flows",
+  "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]", "workspaces"];
 
 /** The handler and path parameters for a path under /api/v1, or null. Segments are matched as given, never decoded
  * into a pattern, so a crafted path cannot reach another route. */

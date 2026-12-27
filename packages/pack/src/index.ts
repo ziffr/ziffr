@@ -1,9 +1,13 @@
 // @ziffr/pack (GLOSSARY: Pack): the Pack format and the formats of the things in it, with the checks Ziffr runs on
 // every Pack it is given. Plain data, no code: a Pack this kit accepts is one Ziffr accepts.
-export { checkPack, checkPackValue, FEED_TEMPLATE_IDS, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, WIDGETS_SINCE, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA, UNSIGNED_WARNING, versionBelow, type Pack, type PackCheck, type PackItem, type PackKind, type PackSource } from "./pack.js";
+export { checkPack, checkPackValue, FEED_TEMPLATE_IDS, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_7_SCHEMA, PACK_8_SCHEMA, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, SOLUTIONS_SINCE, TOTAL_LISTS_SINCE, WIDGETS_SINCE, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA, UNSIGNED_WARNING, versionBelow, type Pack, type PackCheck, type PackItem, type PackKind, type PackSource } from "./pack.js";
+export { checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } from "./pack-looks.js";
 export { fedEntryKeys, fillNext, NEXT_SINCE, PACK_NEXT_LIMITS, PACK_NEXT_PLACEHOLDERS, packDeclaresFeed, type PackNextPlaceholder } from "./pack-next.js";
+export { DEFAULT_TRIAL_DAYS, PACK_SOLUTION_LIMITS, PARTNER_LINK_OPENS, PRICE_PERIODS, type PackOffer, type PackPartnerLink, type PackPrice, type PackWorkspace } from "./pack-solutions.js";
 export { PACK_POSITION_LIMITS, type PackPosition, type PackRepeat } from "./pack-positions.js";
 export type { PackTotal } from "./pack-totals.js";
+export { PACK_HIERARCHY_LIMITS, type PackHierarchy, type PackHierarchyNumber } from "./pack-hierarchies.js";
+export { totalParts } from "./pack-totals.js";
 export { PACK_ASK_EVERY, PACK_SET_UP_LIMITS, type PackAsk, type PackAskEvery, type PackNextStep, type PackSetUpWords } from "./set-up.js";
 export { COMES_FROM_BY, COMES_FROM_LIMITS, comesFromGroups, comesFromWords, FEED_TEMPLATE_LABELS, includedAndNeeded, keptOverview, packOverview, readOverview, targetKeys, targetsRead, WORKFLOW_DOES, type ComesFromGroup, type KeptOverview, type PackComesFrom, type PackNumber, type PackOverview, type PackWorkflowSummary } from "./comes-from.js";
 export { guideRuns, PACK_GUIDE_LIMITS, PACK_GUIDE_SCHEMA, PACK_GUIDE_SECTIONS, type PackGuide, type PackGuideBlock, type PackGuideSection } from "./pack-guide.js";
@@ -13,7 +17,7 @@ export { checkWidgetTemplateFile, WIDGET_TEMPLATE_SCHEMA, type WidgetTemplateFil
 export { checkDeckTemplateFile, DECK_TEMPLATE_2_SCHEMA, DECK_TEMPLATE_3_SCHEMA, DECK_TEMPLATE_SCHEMA, type DeckTemplateFile } from "./deck-template-file.js";
 export { checkDescribedDeckTemplateFile, DECK_TEMPLATE_4_SCHEMA, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECK_TEMPLATE_LIMITS, DESCRIBED_DECKS_SINCE, isDescribedDeckTemplate, type AnyDeckTemplateFile, type DescribedDeckTemplateFile, type DescribedTemplateSlide, type TemplateSlideType } from "./described-deck-template.js";
 export { SLIDE_ELEMENT_KINDS, SLIDE_ELEMENT_LIMITS, SLIDE_TONES, type SlideElement, type SlideElementKind, type SlideTone } from "./slide-element.js";
-export { checkDeckDescription, DECK_ACCENTS, DECK_COVER_ARTS, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS, DECK_DESCRIPTION_SCHEMA, DECK_DESIGNS, DECK_EMPHASES, SLIDE_CHART_FORMS, SLIDE_METRICS, SLIDE_TYPES, type ChartSlideOptions, type DeckAccent, type DeckCoverArt, type DeckDescription, type ReviewSlideOptions, type DeckDesign, type DeckEmphasis, type DriverTreeSlideOptions, type GapTableSlideOptions, type NoSlideOptions, type SlideAnswer, type SlideChartForm, type SlideDescription, type SlideOptions, type SlideType, type SummarySlideOptions, type TableSlideOptions } from "./deck-description.js";
+export { checkDeckDescription, DECK_ACCENTS, DECK_COVER_ARTS, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS, DECK_DESCRIPTION_SCHEMA, DECK_DESIGNS, DECK_EMPHASES, SLIDE_CHART_FORMS, SLIDE_METRICS, SLIDE_TYPES, type ChartSlideOptions, type DeckAccent, type DeckCoverArt, type DeckDescription, type ReviewSlideOptions, type DeckDesign, type DeckEmphasis, type DriverTreeSlideOptions, type GapTableSlideOptions, type NoSlideOptions, type SlideAnswer, type SlideChartForm, type SlideDescription, type SlideOptions, type SectionSlideCard, type SectionSlideLine, type SectionSlideOptions, type SlideType, type SummarySlideOptions, type TableSlideOptions } from "./deck-description.js";
 export { checkWorkflowTemplateFile, WORKFLOW_TEMPLATE_2_SCHEMA, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file.js";
 export type { WorkflowTemplateFileStep } from "./kinds.js";
 export { checkThemeFile, THEME_3_SINCE, THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA, type ThemeFile } from "./theme-file.js";
@@ -31,3 +35,6 @@ export { checkPackTags, isPackTag, knownPackTags, PACK_TAG_LIMITS, PACK_TAG_SCHE
 export { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, PACK_SIZE_SCHEMA, PACK_SIZES, type PackSize } from "./made-for.js";
 
 export { checkOrganisationExportManifest, ORGANISATION_EXPORT_FILE, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, ORGANISATION_EXPORT_COUNT_KEYS, type OrganisationExportManifest, type OrganisationExportManifestCheck, type OrganisationExportWorkspace, type OrganisationExportLeftOut } from "./organisation-export.js";
+export { flowHash, flowPayload, flowSummary, installedHash, type FlowPayload, type FlowSummary } from "./flow-facts.js";
+export { checkKit, KIT_LIMITS, kitFileLimit, type KitCheck, type KitProblem } from "./kit-check.js";
+export { checkDemoFile, DEMO_FILE_FORMAT, DEMO_FILE_LIMITS, DEMO_FILE_SCHEMA, type DemoFile, type DemoMetric } from "./demo-file.js";

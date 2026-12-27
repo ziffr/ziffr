@@ -28,7 +28,7 @@ describe("/api/confirm-reply/{token}", () => {
     const m = await w.metric(sara, { name: "Field visits", sources: ["web_form", "mail"] }); await w.token(m.id, ann);
     await deliverPrompt({ metricId: m.id, submitterId: ann, senderId: sara });
     const replyToken = String((await rowsOf("deliveries", { workspace_id: w.id, recipient_id: ann, kind: "prompt" }))[0].reply_token);
-    const raw = [`From: Ann <${annMail}>`, `To: Ziffr <reply+${replyToken}@${DOMAIN}>`, "Subject: Re: x", `Message-ID: <${randomUUID()}@mail.example.test>`, "Content-Type: text/plain; charset=utf-8", "", "<b>42</b> visits"].join("\r\n");
+    const raw = [`From: Ann <${annMail}>`, `To: Ziffr <reply+${replyToken}@${DOMAIN}>`, "Subject: Re: x", `Message-ID: <${randomUUID()}@mail.example.test>`, "Content-Type: text/plain; charset=utf-8", "", "42", "", "<b>visits</b>"].join("\r\n");
     expect(await receiveEmail(await parseInbound(raw))).toBe("held");
     const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${annMail}" subject:"Confirm your reply"`)}`)).json() as { messages: { ID: string }[] };
     const text = ((await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json()) as { Text: string }).Text;
@@ -38,8 +38,8 @@ describe("/api/confirm-reply/{token}", () => {
     const html = await asked.text();
     expect(html).toMatch(/<form method="post">/);
     // The reply is shown as text, never as markup.
-    expect(html).toContain("&lt;b&gt;42&lt;/b&gt;");
-    expect(html).not.toContain("<b>42");
+    expect(html).toContain("&lt;b&gt;visits&lt;/b&gt;");
+    expect(html).not.toContain("<b>visits");
     expect(html).not.toMatch(/Secret Project|ann-|sara-/);
     expect(await valuesOf(m.id)).toEqual([]);
     const done = await POST(req("POST"), ctx(token));

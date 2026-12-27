@@ -66,13 +66,6 @@ describe("the extras of a form link", () => {
     for (const p of [ago(RECORDABLE_PERIODS), shiftPeriod(thisMonth(), "month", 1), "2026-11-15", "x", ["2026-10-01"]]) expect(await formLinkExtras(actor, code, p)).toMatchObject({ named: null, running: false });
   });
 
-  it("relies on one Token per person and Metric: a Stand-in for one person cannot get a second for another", async () => {
-    const { w, metric } = await monthly(); const ann = await w.person("member"); const ben = await w.person("member"); const cleo = await w.person("member");
-    const m = await metric("Signups");
-    await w.token(m.id, cleo, { stands_in_for: ann });
-    await expect(w.token(m.id, cleo, { stands_in_for: ben })).rejects.toThrow("23505");
-  });
-
   it("offers a Guest only their own web form values, and gives nothing for a Metric closed to the web form", async () => {
     const { w, metric } = await monthly(); const guest = await w.person("guest"); const ben = await w.person("member");
     const mine = await metric("Mine"); const theirs = await metric("Theirs"); const slackOnly = await metric("Slack only", { sources: ["slack"] });

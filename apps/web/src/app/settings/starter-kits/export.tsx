@@ -17,13 +17,13 @@ import { PackLogoField, type LogoChoice } from "./logo-field";
 import { PackTagsField } from "./tags-field";
 import { TryIt } from "./try-it";
 import { PACK_LICENSES } from "@ziffr/core/pack";
-import type { ExportChoice, ExportOptions } from "@ziffr/core/pack-export";
+import type { ExportChoice, ExportKind, ExportOptions } from "@ziffr/core/pack-export";
 import type { PackExportTry } from "@ziffr/core/pack-export-try";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 
-const GROUPS: [keyof ExportOptions, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Starter Kits"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"]];
+const GROUPS: [ExportKind, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Starter Kits"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"], ["looks", "App Looks"]];
 
 /** The Export as Pack button and its dialog. */
 export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }: { options: ExportOptions; defaultAuthor?: string; viewer: string; numberStyle: NumberStyle }) {
@@ -39,7 +39,7 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
   const [describing, setDescribing] = useState(false);
   const description = useDescription();
   const count = Object.values(picked).reduce((n, xs) => n + (xs?.length ?? 0), 0);
-  const toggle = (k: keyof ExportOptions, id: number) => setPicked({ ...picked, [k]: (picked[k] ?? []).includes(id) ? picked[k]!.filter((x) => x !== id) : [...(picked[k] ?? []), id] });
+  const toggle = (k: ExportKind, id: number) => setPicked({ ...picked, [k]: (picked[k] ?? []).includes(id) ? picked[k]!.filter((x) => x !== id) : [...(picked[k] ?? []), id] });
   const next = () => start(async () => {
     try {
       description.drafted(unwrap(await describePack(m.id, picked)));
@@ -120,6 +120,16 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
                 </ul>
               </fieldset>
             ))}
+            {options.hierarchies.length > 0 && (
+              <fieldset>
+                <legend className="mb-1 text-xs font-medium">Hierarchies, with their numbers but no Owners or values</legend>
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {options.hierarchies.map((o) => (
+                    <li key={o.id}><label className="flex items-start gap-2"><NativeCheckbox checked={(picked.hierarchies ?? []).includes(o.id)} onChange={() => setPicked({ ...picked, hierarchies: (picked.hierarchies ?? []).includes(o.id) ? picked.hierarchies!.filter((x) => x !== o.id) : [...(picked.hierarchies ?? []), o.id] })} className="mt-0.5" /><span>{o.name}<span className="block text-xs text-muted-foreground">{o.detail}</span></span></label></li>
+                  ))}
+                </ul>
+              </fieldset>
+            )}
             <PackLogoField themes={options.themes.filter((t) => t.hasLogo)} value={logo} onChange={setLogo} author={m.author} />
             {options.metrics.length > 0 && (
               <label className="flex items-start gap-2 text-xs"><NativeCheckbox checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>

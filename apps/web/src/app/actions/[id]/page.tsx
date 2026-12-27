@@ -36,10 +36,11 @@ import { periodRecordUrl } from "@/lib/period-record-url";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What accepting a late value does, for the Metric Owner (#1524).
-function whatAccepting(does: { refused: string | null; change: { before: number | null; after: number } | null } | undefined, fv: (v: number) => string) {
+function whatAccepting(does: { refused: string | null; change: { before: number | null; after: number } | null } | undefined, fv: (v: number) => string, apply?: string | null) {
   if (!does) return null;
   if (does.refused) return does.refused;
   const c = does.change;
+  if (!c && apply !== "keep_both") return "Accepting counts it as one more value of the period; the value is made again from all of them.";
   if (!c) return "Accepting keeps this value beside the others; nothing is replaced.";
   if (c.before === null) return `Nothing is recorded yet: accepting records ${fv(c.after)}.`;
   return <>Accepting adds it: <span className="fig">{fv(c.before)}</span> becomes <span className="fig font-semibold">{fv(c.after)}</span>.</>;
@@ -177,12 +178,12 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-sm">
                   <PencilLine className="size-4 text-primary" />
                   {t.correction_apply ? (
-                    <span>Late value: <span className="fig font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span> {t.correction_apply === "add" ? "to add" : "to keep beside the others"}</span>
+                    <span>Late value: <span className="fig font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span> {t.correction_apply === "add" ? "to add" : t.correction_apply === "one_more" ? "to count as one more value" : "to keep beside the others"}</span>
                   ) : (
                     <>Correction: {was !== null && <><span className="line-through text-muted-foreground">{formatValue(m, was, numberStyle)}</span> → </>}<span className="font-semibold">{formatValue(m, Number(t.correction_value), numberStyle)}</span></>
                   )}
-                  {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">{t.correction_apply === "add" ? "Added" : t.correction_apply ? "Kept" : "Corrected"}</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
-                  {t.correction_status === "proposed" && isOwner && (t.correction_apply || late?.accepting[t.id]) && <span className="w-full">{whatAccepting(late?.accepting[t.id], (v) => formatValue(m, v, numberStyle))}</span>}
+                  {t.correction_status === "accepted" ? <span className="pressed ml-auto text-sm">{t.correction_apply === "add" ? "Added" : t.correction_apply === "one_more" ? "Counted" : t.correction_apply ? "Kept" : "Corrected"}</span> : <span className="ml-auto text-xs capitalize text-muted-foreground">{t.correction_status}</span>}
+                  {t.correction_status === "proposed" && isOwner && (t.correction_apply || late?.accepting[t.id]) && <span className="w-full">{whatAccepting(late?.accepting[t.id], (v) => formatValue(m, v, numberStyle), t.correction_apply ?? "one_more")}</span>}
                   {t.correction_status === "proposed" && isOwner && (
                     <span className="flex gap-1.5">
                       {!late?.accepting[t.id]?.refused && <form action={decideCorrection.bind(null, t.id, true)}><Button type="submit" size="sm"><Check /> Accept</Button></form>}

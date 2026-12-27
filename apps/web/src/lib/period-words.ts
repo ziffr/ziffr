@@ -21,3 +21,7 @@ export const AVERAGE_OF_AVERAGES =
 /** The folding trade-off, in plain words. */
 export const FOLDING_NOTE =
   "While a period is open, Ziffr keeps its newest readings and folds older ones into one summary, so the figure stays exact. A folded reading cannot be taken back on its own: after that, fix a wrong figure with a Correction.";
+
+/** Said under the field once a Metric has values: what changing the choice does to them. */
+export const PERIOD_CHANGE_NOTE =
+  "Changing this leaves every recorded figure as it is, locked and approved ones too. From the next value on, the new way applies, and the figure so far counts as one value.";

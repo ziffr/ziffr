@@ -2,6 +2,8 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { sendWhatWaited } from "./assistant-after-joining";
+import { reassignOwnForecastTasks } from "./forecast-values";
 import { LAST_OWNER_MESSAGE } from "./last-owner-message";
 import { GuestAllowanceReached } from "./guest-allowance";
 import { assertRoomToInvite, assertPeopleRoomInWorkspace, PeopleAllowanceReached, withPeopleRoom } from "./people-allowance";
@@ -11,17 +13,19 @@ const acceptRoom: typeof withPeopleRoom = async (...a) => { try { return await w
 import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { hashToken } from "./link-token";
+import { endOperationsExemptions } from "./installation-admins";
 import { db } from "./db";
 import { assertNotMadeUp } from "./made-up-person";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { unlinked } from "./mail-links";
 import { openNames } from "./sealed-columns";
-import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor, type WorkspaceRoleName } from "./actor";
 import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
 import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
+import { holdOf } from "./held-sending";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
@@ -29,7 +33,8 @@ import { grantedShares, applicableShareIds, dropExpiredPendingShares, finishGues
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
 import type { ShareRole } from "./types";
-import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
+import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage, trialThen } from "./trials";
+import { settingsInEffect } from "./settings-in-effect";
 import { trialInvitedWords } from "./trial-words";
 import { signInvitationStopToken } from "./invitation-stop";
 import { refuseInDemo } from "./demo";
@@ -135,7 +140,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   try {
     const words = [
         "Hi,", "",
-        trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString())} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
+        trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString(), trialThen(await settingsInEffect()) === "keep")} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
           : `You are invited to join the workspace “${workspace}” on Ziffr as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}, by “${inviter}”.`, "",
         ...(sharedLine ? [sharedLine, ""] : []),
         `Join here: ${join}`, "",
@@ -163,7 +168,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
 }
 
 /** What inviting someone by email checks, for `inviteByEmail` and `inviteAndShare` alike: the role the actor may give, the address, the People Allowance and a Contact of this Workspace. Returns the address, made lower case. */
-async function assertMayInvite(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }): Promise<string> {
+export async function assertMayInvite(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }): Promise<string> {
   notDemo(actor);
   await assertNotMadeUp(actor, "invite anyone");
   await assertMayLeave(actor.workspaceId, "invitation");
@@ -228,6 +233,68 @@ export async function inviteAndShare(actor: Actor, input: { email: string; role:
   track(actor, "invitation_sent", { role: input.role, by: "email" });
   const emailed = send && (await mailOn()) ? await emailInvitation(made, actor.personId, transport, t) : false;
   return { token: t, emailed };
+}
+
+/** `inviteAndShare` for several things at once, each as a view, or for none (spec 0134, section 4). The same checks. Answers the
+ * invitation's id and whether the email went out; never the link, which an assistant must not see. */
+export async function inviteWithShares(actor: Actor, input: { email: string; role: "member" | "guest"; shares: { type: ObjectType; id: number }[] }, transport?: MailTransport, onMade?: (invitationId: number) => Promise<void>): Promise<{ invitationId: number; emailed: boolean }> {
+  if (input.role !== "member" && input.role !== "guest") throw new Forbidden();
+  const email = await assertMayInvite(actor, { email: input.email, role: input.role });
+  for (const s of input.shares) await assertMayShareWithInvitee(actor, s.type, s.id, "viewer", input.role === "guest");
+  const t = token();
+  const row = { token_hash: hashToken(t), email, role: input.role, created_by: actor.personId, expires_at: new Date(Date.now() + 14 * DAY).toISOString(), address_key: mailboxKey(email) };
+  let made: number;
+  let error: { code?: string; message?: string } | null;
+  if (input.shares.length) {
+    const r = await db().rpc("invite_and_share_many", { p_workspace: actor.workspaceId, p_token_hash: row.token_hash, p_email: email, p_role: input.role, p_created_by: actor.personId, p_expires: row.expires_at, p_address_key: row.address_key, p_shares: input.shares });
+    [made, error] = [r.data as number, r.error];
+  } else {
+    const r = await db().from("invitations").insert({ workspace_id: actor.workspaceId, ...row }).select("id").maybeSingle();
+    [made, error] = [r.data?.id as number, r.error];
+  }
+  if (error?.code === "ZF436") throw new Refused(trialInvitationMessage(error as never));
+  if (error?.code === "ZF435" || error?.code === "ZF439") throw new Refused(trialLimitMessage(error.code)!);
+  if (error?.code === "ZF4S1") throw new Forbidden();
+  if (error || typeof made !== "number") throw new Refused("The invitation could not be made.");
+  // Noted before anything else can fail; an invitation that cannot be noted is taken back, since it could not be undone.
+  await onMade?.(made).catch(async (e) => {
+    await withdrawOwnInvitation({ personId: actor.personId, workspaceId: actor.workspaceId }, made);
+    throw e;
+  });
+  await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made, name: email }, details: { role: input.role, by: "email", contact: false, shares: input.shares.length } });
+  track(actor, "invitation_sent", { role: input.role, by: "email" });
+  return { invitationId: made, emailed: (await mailOn()) ? await emailInvitation(made, actor.personId, transport, t) : false };
+}
+
+/** One invitation the person made, and whether it was accepted. */
+export type MyInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
+
+/** The invitations this person made in this Workspace, newest first (spec 0134: `list_invitations`). Only their own, and never a link.
+ * Owners and Admins, who may invite. */
+export async function myInvitations(actor: Actor): Promise<MyInvitation[]> {
+  assertCan(actor, "manage-members");
+  const { data, error } = await db().from("invitations").select("id, email, role, created_at, expires_at, accepted_at, revoked_at").eq("workspace_id", actor.workspaceId).eq("created_by", actor.personId).not("email", "is", null).is("held_at", null).order("id", { ascending: false }).limit(50);
+  if (error) throw new Error("The invitations could not be read.");
+  return (data ?? []).map((i) => ({
+    id: i.id as number, email: i.email as string, role: i.role as string, madeAt: i.created_at as string, expiresAt: i.expires_at as string,
+    state: i.accepted_at ? "joined" : i.revoked_at ? "revoked" : Date.parse(i.expires_at as string) < Date.now() ? "expired" : "waiting",
+  }));
+}
+
+/** Takes back an invitation the person made through an assistant, when it was not accepted: it only narrows, so it needs no role. */
+export async function withdrawOwnInvitation(by: { personId: string; workspaceId: string }, id: number): Promise<{ words: string; stays?: string; joined?: boolean }> {
+  const { data, error } = await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).is("accepted_at", null).is("revoked_at", null).select("id, role, email");
+  if (error) throw new Error("The invitation could not be revoked. Try again.");
+  if (data?.length) {
+    await recordAudit(by.workspaceId, by.personId, { kind: "invitation.revoked", object: { type: "invitation", id, name: data[0].email }, details: { role: data[0].role } });
+    return { words: "The invitation is revoked. An email that already left stays in that mailbox, but its link no longer works." };
+  }
+  // Their own invitation, so the address is theirs to read.
+  const { data: now, error: e } = await db().from("invitations").select("accepted_at, email").eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).maybeSingle();
+  if (e) throw new Error("The invitation could not be read. Try again.");
+  if (!now?.accepted_at) return { words: "The invitation no longer stands." };
+  const who = (now.email as string | null) ?? "The person invited";
+  return { words: `${who} has already joined and is still in, with what was shared. Remove them under Members and Groups.`, stays: who, joined: true };
 }
 
 /** Emails an open invitation again, for Owners and Admins: at most three sends in all, a minute apart. */
@@ -340,7 +407,12 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
   const inviter = forViewer ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
   const invitedBy = inviter ? named(inviter) : null;
   const asked = forViewer ? await askedCount(inv.workspace_id as string, inv.contact_person_id as string | null) : null;
-  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString()) } : null };
+  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString(), trialThen(await settingsInEffect()) === "keep") } : null };
+}
+
+/** Refuses a new way in while the Workspace holds what goes out (spec 0136): joining would show the joiner what is held. */
+async function assertLetsIn(workspaceId: string): Promise<void> {
+  if ((await holdOf(workspaceId)).on) throw new Error("This Workspace lets nobody new in at the moment: it is holding what goes out. Ask its Owner.");
 }
 
 /** The signed-in person accepts an invitation and becomes a member with its role (one already a member keeps their
@@ -357,6 +429,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     if (m?.role === "guest" && count) {
       // The same gates as a first accept, before anything is made: an ended trial or a paused person (Organisation Block) gets no new Share by opening the link again. A failed read throws (fail closed).
       if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
+      await assertLetsIn(inv.workspace_id as string);
       if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
       let made: MadeShare[];
       try { made = await finishGuestShares(inv.workspace_id as string, who.personId, inv.id as number); }
@@ -367,6 +440,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
           await recordAudit(inv.workspace_id, inv.created_by as string, { kind: "share.granted", object: { type: sh.type, id: sh.id, name: sh.name }, details: { to_type: "person", to_id: who.personId, to_name: null, role: sh.role, from_role: sh.fromRole, by: "invitation" } });
         }
       } catch (e) { console.error("The shares of an invitation could not be recorded:", e instanceof Error ? e.message : e); }
+      await sendWhatWaited(inv as never, who.personId);
       return inv.workspace_id as string;
     }
   }
@@ -374,6 +448,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   // In a trial only an invitation by email works, while it runs: a link cannot be counted or limited by address.
   if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
   if (!inv.email) await assertNotTrial(inv.workspace_id as string, "Joining by a link");
+  await assertLetsIn(inv.workspace_id as string);
   // An Organisation Block (spec 0114) takes no new way in: accepting waits until it is lifted.
   if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
   if (inv.email && inv.email !== who.verifiedEmail?.toLowerCase()) throw new Error(`This invitation is for ${inv.email}. Sign in with that address.`);
@@ -426,9 +501,13 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   if (inv.contact_person_id && inv.contact_person_id !== who.personId) {
     const { error } = await db().rpc("merge_contact", { ws: inv.workspace_id, contact: inv.contact_person_id, person: who.personId });
     if (error) throw new Error("Joining worked, but the contact's history could not be moved.");
+    // Nobody approves their own forecast: a task that became theirs by the merge goes to somebody else.
+    await reassignOwnForecastTasks(inv.workspace_id as string, who.personId).catch((e) => console.error("A forecast's approval could not be reassigned:", e instanceof Error ? e.message : e));
   }
   await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: existing ? (existing.role as string) : (inv.role as string), already_member: Boolean(existing) } });
   if (!existing) track({ personId: who.personId, workspaceId: inv.workspace_id as string }, "invitation_accepted", { role: inv.role });
+  // Only an invitation by email: its address was proven above.
+  if (inv.email) await sendWhatWaited(inv as never, who.personId);
   return inv.workspace_id as string;
 }
 
@@ -488,6 +567,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   // A Guest has no Personal Webhooks: they ended with the change (the database removed them); the Audit Log says so.
   if (role === "guest" && current.role !== "guest") await recordPersonalWebhookEnds({ workspaceId: actor.workspaceId, personId, by: actor.personId });
   if (current.role !== role && !involvesGuest) await audit(actor, roleEvent);
+  if (current.role === "owner" && role !== "owner") await endOperationsExemptions();
 }
 
 const ONLY_OWNER_TRANSFERS = "Only an Owner can transfer ownership.";
@@ -506,6 +586,7 @@ export async function transferOwnership(actor: Actor, personId: string, transpor
     if (/transfer_not_owner/.test(error.message)) throw new Forbidden(ONLY_OWNER_TRANSFERS);
     throw new Error(/transfer_target/.test(error.message) ? "Pick an Admin or a Member of this Workspace." : "Ownership could not be transferred; nothing was changed.");
   }
+  await endOperationsExemptions();
   const { was, revoked } = data as { was: string; revoked: { id: number; email: string | null; role: string; contact_person_id: string | null }[] };
   await audit(actor, { kind: "member.ownership_transferred", object: { type: "person", id: to, name: await personName(to, actor.workspaceId) }, details: { from: was } });
   for (const inv of revoked) await audit(actor, { kind: "invitation.revoked", object: { type: "invitation", id: inv.id, name: await invitationName(inv, actor.workspaceId) }, details: { role: inv.role } });
@@ -563,6 +644,7 @@ export async function setJoinDomain(actor: Actor, ownerEmail: string | null, on:
     if (!domain) throw new Error("Your address needs to be verified first.");
     if (PUBLIC_DOMAINS.has(domain)) throw new Error(`${domain} is a public mail provider, not a company domain.`);
   }
+  if (actor.checkOnly) return;
   const { data: before } = await db().from("workspaces").select("join_domain").eq("id", actor.workspaceId).single();
   await db().from("workspaces").update({ join_domain: domain }).eq("id", actor.workspaceId);
   if ((before?.join_domain ?? null) !== domain) {
@@ -607,6 +689,7 @@ export async function decideJoinRequest(actor: Actor, id: number, approve: boole
   assertCan(actor, "manage-members");
   // No request can reach a trial (joinableWorkspaces leaves them out), but one that got there anyway lets nobody in.
   if (approve) await assertNotTrial(actor.workspaceId, "Joining");
+  if (approve) await assertLetsIn(actor.workspaceId);
   // The People Allowance (spec 0087 D9): checked before the request is marked, so a refusal leaves it open for later.
   if (approve) {
     const { data: asked } = await db().from("join_requests").select("person_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("status", "open").maybeSingle();

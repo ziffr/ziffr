@@ -21,9 +21,18 @@ export async function registerAskZiffrAtStart(): Promise<void> {
   registerChatLater((work) => after(work));
 }
 
-/** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */
+/** Gives the open core what Hierarchies add (spec 0131): a lead's question, where-used, and Hierarchies in a Starter Kit; without `ee/hierarchies` none of them. */
+export async function registerHierarchyLeadAtStart(): Promise<void> {
+  const { registerHierarchyLeadQuestion, registerHierarchyWhereUsed, registerStarterKitHierarchies } = await import("@ziffr/ee-hierarchies");
+  registerHierarchyLeadQuestion();
+  registerHierarchyWhereUsed();
+  registerStarterKitHierarchies();
+}
+
+/** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. Not in a
+ * process that only draws pages (docker/compose.yml, `pages`): its code would replace the one in the log people are sent to. */
 export async function announceSetupCode(): Promise<void> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.ZIFFR_PAGES_ONLY) return;
   try {
     await prepareSetupCode({ fresh: true });
   } catch {

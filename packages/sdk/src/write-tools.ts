@@ -3,10 +3,10 @@
 // read-tools.ts this is data only: each side keeps its own transport and handler, and it imports nothing from the core or
 // from `ee/`. Every write tool the MCP server has also gets a risk class and a chat disposition, so that a tool added to
 // MCP without a decision about the chat fails the drift test instead of drifting (spec 0123, section 4). The first release
-// of chat writes is recording values and undoing them; everything else is listed under MCP_WRITE_TOOLS_NOT_IN_CHAT.
+// of chat writes was recording values and undoing them; spec 0138 added changing many Metrics. Everything else is listed under MCP_WRITE_TOOLS_NOT_IN_CHAT.
 // GLOSSARY terms: Metric, Undo, Task, Question, Access Key.
 
-import type { ToolSchema } from "./read-tools";
+import type { ToolSchema } from "./read-tools.js";
 
 /** How much harm a write tool can do, the classes of spec 0123 section 2: what decides whether the chat may ever offer it. */
 export type WriteRisk = "undoable" | "reaches_people" | "destructive" | "access_or_settings" | "builds";
@@ -14,7 +14,7 @@ export type WriteRisk = "undoable" | "reaches_people" | "destructive" | "access_
 /** What the chat does with an MCP write tool: `propose` (a `propose_` variant), `later` (planned, with safeguards) or `never`. */
 export type ChatDisposition = "propose" | "later" | "never";
 
-/** One write tool both sides tell to a model (the first release: recording values and undoing them). */
+/** One write tool both sides tell to a model (recording values, undoing them, changing many Metrics). */
 export type WriteToolDef = {
   name: string;
   /** The MCP server's title for the tool. */
@@ -26,6 +26,8 @@ export type WriteToolDef = {
   required: readonly string[];
   annotations: { readOnlyHint: false; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
   risk: WriteRisk;
+  /** What the MCP tool offers instead, where it offers less than the chat: its description and its inputs. */
+  mcp?: { description: string; properties: Record<string, ToolSchema> };
   chat: {
     disposition: "propose";
     /** The chat tool that prepares this change; the model proposes, the person confirms, nothing runs on the model's say-so. */
@@ -71,12 +73,63 @@ const OPEN_WORLD_OFF = { readOnlyHint: false, openWorldHint: false } as const;
 /** The most values one `submit_values` call takes (the SDK's VALUES_PER_CALL_MAX, pinned by a test). */
 export const WRITE_VALUES_PER_CALL_MAX = 50;
 
-/** The write tools of the first release of chat writes, in the order the chat lists them. */
+const METRIC_CHANGES = {
+  name: "change_metrics",
+  title: "Change several Metrics",
+  description: "Makes one kind of change to many Metrics at once (at most 200), as the key's creator: add or remove Tags, Submitters or access, assign or remove a Workflow, set the period, unit, format, direction, Target Range, Allowed range or how values are collected, archive or restore. Call preview_metric_changes with the same inputs first, tell the user what will change, what already has it and what cannot with each reason, and call this only after their clear yes. Each Metric follows the rules of changing it alone; one that cannot change never stops the others. There is no undo: to take it back, send the opposite change. Handing a Metric over to another owner, hiding it in lists and Retention are set by a person in Ziffr, never here.",
+  properties: {
+    change: { type: "string", enum: ["tags", "archive", "restore", "submitters", "access", "workflow", "period", "numbers", "targets", "allowed", "collecting"], description: "The kind of change. Give only the inputs of that kind." },
+    metrics: { type: "array", minItems: 1, maxItems: 200, items: { type: "string", pattern: SLUG }, description: "The Metrics' slugs, from list_metrics." },
+    mode: { type: "string", enum: ["add", "remove"], description: "For tags, submitters and access." },
+    names: { type: "array", minItems: 1, maxItems: 10, items: { type: "string", minLength: 1, maxLength: 100 }, description: "For tags: the Tags to add or remove." },
+    person: { type: "string", minLength: 1, maxLength: 64, description: "For submitters and access: a person's id, from list_people." },
+    group: { type: "integer", minimum: 1, description: "For access: a Group's id, instead of person." },
+    role: { type: "string", enum: ["viewer", "editor"], description: "For access: viewer (default) looks, editor may also change." },
+    ask_now: { type: "boolean", description: "For adding a Submitter: send them one message now that lists these Metrics. Only when the user asked for it." },
+    workflow: { anyOf: [{ type: "integer", minimum: 1 }, { type: "null" }], description: "For workflow: the id of one of the user's own Workflows (list_workflows), or null to take it off." },
+    period: { type: "string", enum: ["day", "week", "month", "quarter", "year"], description: "For period: how often the number is kept." },
+    unit: { type: "string", maxLength: 20, description: "For numbers." },
+    format: { type: "string", enum: ["number", "currency", "percent"], description: "For numbers." },
+    polarity: { type: "string", enum: ["higher", "lower", "target"], description: "For numbers: whether higher or lower is better, or a range (target)." },
+    target_min: { anyOf: [{ type: "number" }, { type: "null" }], description: "For targets: the low end of the Target Range; null for none." },
+    target_max: { anyOf: [{ type: "number" }, { type: "null" }], description: "For targets: the high end of the Target Range; null for none." },
+    allowed_min: { anyOf: [{ type: "number" }, { type: "null" }], description: "For allowed: the lowest value the Metrics can hold; null for none." },
+    allowed_max: { anyOf: [{ type: "number" }, { type: "null" }], description: "For allowed: the highest value the Metrics can hold; null for none." },
+    submission_rule: { type: "string", enum: ["reject", "overwrite", "add", "keep_both", "average", "min", "max"], description: "For collecting: how a period's value is made from several values." },
+    ask_for_note: { type: "string", enum: ["always", "off_target_or_unusual", "never"], description: "For collecting: when whoever sends only a number is asked what is behind it." },
+    accepts_future_periods: { type: "boolean", description: "For collecting: whether a value may be given for a period not yet begun." },
+    confirmed: { type: "array", maxItems: 200, items: { type: "string", pattern: SLUG }, description: "Slugs the preview marked needs_confirmation (they hold values) whose unit, format, direction or range may change, only after the user was told which and said yes." },
+  },
+  required: ["change", "metrics"],
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  risk: "access_or_settings",
+} as const satisfies Omit<WriteToolDef, "chat">;
+
+// Access is never changed through an assistant over MCP (the API refuses it too): only the chat, where the person confirms, offers it.
+const mcpChangeProperties: Record<string, ToolSchema> = { ...METRIC_CHANGES.properties };
+delete mcpChangeProperties.group;
+delete mcpChangeProperties.role;
+
+/** The MCP tool that changes several Metrics at once (spec 0138), shared with the chat as `propose_change_metrics` (SHARED_WRITE_TOOLS). */
+export const METRIC_CHANGES_TOOL = {
+  ...METRIC_CHANGES,
+  mcp: {
+    description: METRIC_CHANGES.description.replace("Tags, Submitters or access,", "Tags or Submitters,").replace("are set by a person in Ziffr, never here.", "are set by a person in Ziffr, never here. Who has access is never changed here."),
+    properties: {
+      ...mcpChangeProperties,
+      change: { ...METRIC_CHANGES.properties.change, enum: METRIC_CHANGES.properties.change.enum.filter((c) => c !== "access") },
+      mode: { ...METRIC_CHANGES.properties.mode, description: "For tags and submitters." },
+      person: { ...METRIC_CHANGES.properties.person, description: "For submitters: a person's id, from list_people." },
+    },
+  },
+} satisfies Omit<WriteToolDef, "chat">;
+
+/** The write tools the chat has as `propose_` variants, in the order the chat lists them. */
 export const SHARED_WRITE_TOOLS: readonly WriteToolDef[] = [
   {
     name: "submit_value",
     title: "Submit a value",
-    description: "Records a value for a Metric as the key's creator. Only when the user asks to record it. A clear value needs no second yes, since it can be undone: ask first only when the number, the Metric or the period is unclear, it has a breakdown (that cannot be undone) or it looks absurd (\"13,573 km in a day?\"). Name the Metric with slug or metric_words; words that fit several Metrics or none record nothing and the answer says which_metric or no_metric. Name a period only when the user said which, and pass it on as they said it (\"last week\" is last_week): Ziffr works out the date, you never do. A word of another unit than the Metric's period is refused: ask which period they mean. With none, the current period takes it, unless the period that ended last still has no value although it is asked for: then nothing is recorded and you ask which of the two they mean. The Metric's rules apply: it may wait for Approval, or be refused when the period is locked or the Metric does not take values from the API (the refusal names the Sources it accepts: update_metric can turn the API Source on, once the user agreed). A refusal that names a way out (a Source, being a Submitter) is yours to fix with the user's agreement. A value that is only unusual is recorded and the answer says so (`unusual`: why, and what was expected, with a note): pass that on plainly, never as a refusal. Afterwards say which Metric, value and period took it. undo_value takes it back within 24 hours, when the user asks. The answer carries the Metric's url and when it is asked next.",
+    description: "Records a value for a Metric as the key's creator. Only when the user asks to record it. A clear value needs no second yes, since it can be undone: ask first only when the number, the Metric or the period is unclear, it has a breakdown (that cannot be undone) or it looks absurd (\"13,573 km in a day?\"). Name the Metric with slug or metric_words; words that fit several Metrics or none record nothing and the answer says which_metric or no_metric. Name a period only when the user said which, and pass it on as they said it (\"last week\" is last_week): Ziffr works out the date, you never do. A word of another unit than the Metric's period is refused: ask which period they mean. With none, the current period takes it, unless the period that ended last still has no value although it is asked for: then nothing is recorded and you ask which of the two they mean. The Metric's rules apply: it may wait for Approval, or be refused when the period is locked or the Metric does not take values from the API (the refusal names the Sources it accepts: update_metric can turn the API Source on, once the user agreed). A refusal that names a way out (a Source, being a Submitter) is yours to fix with the user's agreement. A value that is only unusual is recorded and the answer says so (`unusual`: why, and what was expected, with a note): pass that on plainly, never as a refusal. Afterwards read back the recorded number, Metric and period, as the answer gives them. undo_value takes it back within 24 hours, when the user asks. The answer carries the Metric's url and when it is asked next.",
     properties: {
       ...slugOrWords,
       value,
@@ -92,7 +145,7 @@ export const SHARED_WRITE_TOOLS: readonly WriteToolDef[] = [
   {
     name: "submit_values",
     title: "Submit several values",
-    description: "Records several values at once, of one or several Metrics, as the key's creator: use it when the user gave more than one number, and submit_value for a single one. Only when the user asks to record them. Clear values need no second yes, since they can be undone: send those, and ask first about any whose number, Metric or period is unclear, that has a breakdown or looks absurd. Name each Metric with slug or metric_words; one whose words fit several Metrics or none comes back as which_metric or no_metric, nothing recorded for it. Each follows submit_value's rules and is answered on its own in `results`, in the order sent: one that is refused does not stop the others, so report each one. Pass each period on as the user said it and never work out a date; leave it out when they named none. With no period, while the period that ended last is still missing, that value comes back as which_period with nothing recorded: ask the user, then send only those again, with the period and a new idempotency_key. Never send a recorded value again. Put a note on a value only with words the user gave about it. A recorded value can be taken back with undo_value.",
+    description: "Records several values at once, of one or several Metrics, as the key's creator: use it when the user gave more than one number, and submit_value for a single one. Only when the user asks to record them. Clear values need no second yes, since they can be undone: send those, and ask first about any whose number, Metric or period is unclear, that has a breakdown or looks absurd. Name each Metric with slug or metric_words; one whose words fit several Metrics or none comes back as which_metric or no_metric, nothing recorded for it. Each follows submit_value's rules and is answered on its own in `results`, in the order sent: one that is refused does not stop the others, so report each one, reading back the recorded number, Metric and period. Pass each period on as the user said it and never work out a date; leave it out when they named none. With no period, while the period that ended last is still missing, that value comes back as which_period with nothing recorded: ask the user, then send only those again, with the period and a new idempotency_key. Never send a recorded value again. Put a note on a value only with words the user gave about it. A recorded value can be taken back with undo_value.",
     properties: {
       values: {
         type: "array",
@@ -133,6 +186,7 @@ export const SHARED_WRITE_TOOLS: readonly WriteToolDef[] = [
     risk: "undoable",
     chat: { disposition: "propose", proposeName: "propose_undo_value" },
   },
+  { ...METRIC_CHANGES_TOOL, chat: { disposition: "propose", proposeName: "propose_change_metrics" } },
 ];
 
 /** The fixed description every `propose_` tool has in chat: the model prepares, the person confirms. */
@@ -160,6 +214,12 @@ const settings = "Never in chat: what grants or takes away access or changes set
 
 /** The write tools the MCP server has and the chat does not, each with risk class and why: a new MCP write tool must be added here or shared above. */
 export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException>> = {
+  propose_workspace: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat creates no Workspace."),
+  propose_invitation: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat invites nobody."),
+  propose_figures: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat sends no figures."),
+  propose_deck_mail: later("reaches_people", "MCP only: acting after a yes is for an assistant's connection (spec 0134); the chat has its own Deck Mail confirmation."),
+  confirm_proposal: later("reaches_people", "MCP only: runs what the assistant proposed, after the person's yes (spec 0134); the chat has its own confirmation."),
+  undo_confirmed: later("undoable", "MCP only: takes back what confirm_proposal did (spec 0134)."),
   set_away: later("undoable", "Later: the chat apps read the same words themselves (chat-away.ts), before any model."),
   clear_away: later("undoable", "Later: the chat apps read the same words themselves (chat-away.ts), before any model."),
   mark_task_done: later("undoable", "Later: needs the Task number typed in this turn, a check whether marking it done tells the person who asked, a way back (Reopen) and only the person's own open Task (spec 0123)."),
@@ -198,8 +258,10 @@ export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException
   prepare_deck_mail: never("reaches_people", reachesPeople),
   send_prepared_deck_mail: never("reaches_people", reachesPeople),
   run_workflow: never("reaches_people", "Never in chat: a Workflow run can message people as the person."),
+  propose_promotion: never("access_or_settings", "Never in chat: a Promotion changes another Workspace; a person applies it on screen."),
   propose_share: never("access_or_settings", "Never in chat: sharing leaves Ziffr's access rules by design; the Share Proposal confirmed in the app is the one way."),
   revoke_view_link: never("access_or_settings", settings),
+  update_workspace_settings: never("access_or_settings", settings),
   delete_workflow: never("destructive", deletes),
   delete_alert: never("destructive", deletes),
   delete_feed: never("destructive", deletes),

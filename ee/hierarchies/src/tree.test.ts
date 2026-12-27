@@ -1,6 +1,6 @@
 // The rules of a Hierarchy's tree and of a tree file (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131).
 import { describe, expect, it } from "vitest";
-import { HIERARCHY_LIMITS, hierarchyName, monthOf, placesFrom, placesIn, placesUntil, treeIn, treeProblem, type Place } from "./tree";
+import { HIERARCHY_LIMITS, hierarchyName, inTreeOrder, monthOf, placesFrom, placesIn, placesUntil, treeIn, treeProblem, type Place } from "./tree";
 import { readTreeFile, TREE_FILE_TEMPLATE } from "./tree-file";
 
 const at = (itemId: string, parentId: string | null, from = "2026-01-01", last: string | null = null): Place => ({ itemId, parentId, from, last });
@@ -58,6 +58,13 @@ describe("a tree in a month", () => {
     const items = ["g", "z", "a", "c"].map((id) => ({ id, name: id }));
     const places = [at("g", null), at("z", "g"), at("a", "g"), at("c", "z", "2026-05-01")];
     expect(treeIn({ items, places }, "2026-01-01").map((r) => [r.item.id, r.level])).toEqual([["g", 1], ["a", 2], ["z", 2]]);
+  });
+});
+
+describe("access grants", () => {
+  it("follow the tree, then the name, with items outside the month last", () => {
+    const grants = [["x", "Ann"], ["b", "Zoe"], ["a", "Bo"], ["b", "Al"]].map(([itemId, who]) => ({ itemId, who }));
+    expect(inTreeOrder(grants, ["a", "b"], (g) => g.who).map((g) => g.who)).toEqual(["Bo", "Al", "Zoe", "Ann"]);
   });
 });
 

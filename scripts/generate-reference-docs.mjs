@@ -42,7 +42,7 @@ function scopes() {
   const src = read("packages/core/src/actor.ts");
   const list = (name) => [...src.match(new RegExp(`export const ${name}[^=]*= \\[([^\\]]*)\\]`))[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const labels = Object.fromEntries([...src.match(/export const SCOPE_LABEL[^=]*= \{([^}]*)\}/)[1].matchAll(/"([^"]+)":\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]));
-  return { all: list("SCOPES"), keyOnly: list("KEY_ONLY_SCOPES"), creating: list("CREATING_SCOPES"), labels };
+  return { all: list("SCOPES"), keyOnly: list("KEY_ONLY_SCOPES"), creating: list("CREATING_SCOPES"), assistantOnly: list("AFTER_YES_SCOPES"), labels };
 }
 
 /** The refusal codes ZFnnn the database and the core use, with the messages each is raised with. */
@@ -101,7 +101,7 @@ export async function blocks() {
   }).join("\n");
 
   const scopeTable = `| Scope | Label on the key form | Who may hold it | Needs a creator whose role may create |\n| --- | --- | --- | --- |\n` + sc.all.map((s) =>
-    `| \`${s}\` | ${sc.labels[s]} | ${sc.keyOnly.includes(s) ? "programs' Access Keys only" : "keys and assistants"} | ${sc.creating.includes(s) ? "yes" : "no"} |`).join("\n");
+    `| \`${s}\` | ${sc.labels[s]} | ${sc.keyOnly.includes(s) ? "programs' Access Keys only" : sc.assistantOnly.includes(s) ? "assistants only" : "keys and assistants"} | ${sc.creating.includes(s) ? "yes" : "no"} |`).join("\n");
 
   const codeTable = `| Code | Raised with |\n| --- | --- |\n` + codes.map((c) => `| \`${c.code}\` | ${c.messages.length ? c.messages.map((x) => cell(x)).join("; ") : "(in the core only)"} |`).join("\n");
 
@@ -111,7 +111,7 @@ export async function blocks() {
     { file: "docs/guides/mcp.md", id: "mcp-tools", text: mcpText },
     { file: "packages/mcp/README.md", id: "mcp-tools", text: mcpText },
     { file: "docs/guides/self-hosting.md", id: "installation-settings", text: settingsTable },
-    { file: "docs/user-guide/18-installation-settings.md", id: "sending-limits", text: sendingTable },
+    { file: "docs/user-guide/29-installation-settings.md", id: "sending-limits", text: sendingTable },
     { file: EXAMPLE_ENV, id: "installation-settings", text: envLines, hash: true },
     { file: "docs/guides/api.md", id: "scopes", text: scopeTable },
     { file: "docs/guides/api.md", id: "refusal-codes", text: codeTable },

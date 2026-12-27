@@ -155,8 +155,9 @@ export async function signInAgainForStructure(slug: string) {
   redirect(`/login?next=${encodeURIComponent(`/metrics/${encodeURIComponent(String(slug))}?tab=where-used`)}`);
 }
 
-/** Switches to another of the person's workspaces. */
-export async function switchWorkspace(id: string) {
+/** Switches to another of the person's workspaces. `promotion` returns to Promotions with that comparison asked for: the
+ * path is fixed here and the browser only gives its query. */
+export async function switchWorkspace(id: string, promotion?: { to?: string; kind?: string; part?: string }) {
   return attempt(async () => {
     const user = await sessionUser();
     if (!user) redirect("/login");
@@ -165,7 +166,9 @@ export async function switchWorkspace(id: string) {
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);
-    redirect("/");
+    const query = new URLSearchParams();
+    for (const key of ["to", "kind", "part"] as const) if (promotion?.[key]) query.set(key, String(promotion[key]));
+    redirect(promotion ? `/settings/promotions?${query}` : "/");
   });
 }
 

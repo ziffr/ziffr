@@ -13,7 +13,7 @@ import { periodLabel } from "@ziffr/core/periods";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { themeDrawn } from "@ziffr/core/font-sets";
 import { observationDetailsAction } from "@/app/observation-actions";
-import { RecordSheet } from "@/app/metrics/[slug]/record-value";
+import { RecordSheet, forWhomLabel } from "@/app/metrics/[slug]/record-value";
 import { SeriesProvider } from "@/canvas/series-store";
 import { DashboardReader, type ReadDashboard } from "@/components/dashboard-reader";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
@@ -55,7 +55,6 @@ function Standing({ value }: { value: FrontValue }) {
 
 /** What a value carries on the Grid: Approval, Lock, archived, open questions and tasks, and warnings. */
 function Marks({ of, value = null, standing = false, children }: { of: FrontMetric; value?: FrontValue | null; standing?: boolean; children?: ReactNode }) {
-  const open = `${of.openActions} open ${of.openActions === 1 ? "question or task" : "questions or tasks"} for ${of.name}`;
   const any = (standing && value) || value?.waiting || value?.locked || of.archived || of.openActions || of.warning || children;
   if (!any) return null;
   return (
@@ -65,7 +64,7 @@ function Marks({ of, value = null, standing = false, children }: { of: FrontMetr
       {value?.waiting === "soFar" && <SoFarMark />}
       {value?.locked && <span className="inline-flex items-center gap-1 text-muted-foreground"><Lock aria-hidden className="size-3" />Locked</span>}
       {of.archived && <span title="Its Metric is archived: it takes no new values." className="inline-flex items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-3" />Archived</span>}
-      {of.openActions > 0 && <OpenActionsButton slugs={[of.slug]} count={of.openActions} label={open} />}
+      {of.openActions > 0 && <OpenActionsButton slugs={[of.slug]} actions={of.openActions} about={of.name} />}
       {of.warning && <span className="inline-flex items-start gap-1 text-[var(--ring)]"><TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0" />{of.warning}</span>}
       {children}
     </div>
@@ -285,7 +284,7 @@ function Awaited({ entries }: { entries: FrontAwaited[] }) {
                   <p className="text-xs text-muted-foreground">{a.asked.length ? `Asked: ${a.asked.join(", ")}` : a.calculated ? "Worked out from other Metrics" : "No one is asked"}</p>
                   <Marks of={a} />
                 </div>
-                {a.offer && <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setChosen(a.offer)}><Plus aria-hidden /> {recordLabel(a.span)}</Button>}
+                {a.offer && [a.offer, ...(a.offer.also ?? [])].map((o) => <Button key={o.forWhom?.token ?? 0} variant="outline" size="sm" className="max-md:h-11" onClick={() => setChosen(o)}><Plus aria-hidden /> {forWhomLabel(o) ?? recordLabel(a.span)}</Button>)}
               </li>
             ))}
           </ul>

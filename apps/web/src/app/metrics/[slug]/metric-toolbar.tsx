@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Pin, PinOff, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Pin, PinOff, Rocket, Send, Trash2 } from "lucide-react";
 import { createDashboardNamed } from "@/app/canvas-actions";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { told } from "@/lib/action-toast";
@@ -50,6 +50,8 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   /** `totals` are the Totals that count it from now on and that they may change: archiving asks up to when. */
   archive: { allowed: boolean; archived: boolean; totals?: CountingTotal[] };
   canDelete: boolean;
+  /** Where Promote leads, for an Owner with another Workspace to promote to. */
+  promote?: string | null;
 };
 
 /** The Analysis Canvas with this Metric on it as the one to explain (the canvas checks that the person sees it). */
@@ -73,6 +75,8 @@ export function MetricToolbar(p: MetricToolbarProps) {
     return () => window.removeEventListener(OPEN_METRIC_DIALOG, on);
   }, []);
   const pinned = p.pinned ?? null;
+  // An assistant or a system sends without naming for whom, so they are offered only to someone recording for themself (or one person).
+  const ownRecord = Boolean(p.record) && !p.record?.forWhom;
   const [pinning, setPinning] = useState(false);
   async function flipPin() {
     setPinning(true);
@@ -83,7 +87,9 @@ export function MetricToolbar(p: MetricToolbarProps) {
     setPinning(false);
   }
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
+  const promote = p.promote;
   const menu: MenuEntry[] = [
+    ...(promote ? [{ label: "Promote…", icon: <Rocket aria-hidden />, onSelect: () => router.push(promote) }] : []),
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
     // On a computer Analyze is a button of its own; the menu has it for the phone only.
     ...(phone && !hides("/analyze") ? [{ label: "Analyze", icon: <ChartColumn aria-hidden />, onSelect: () => router.push(ANALYZE_HREF(p.metric.slug)) }] : []),
@@ -91,7 +97,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
     ...(p.askable ? [{ label: "Ask me now", icon: <Send aria-hidden />, onSelect: () => { void askNow(p.metric.id); } }] : []),
     ...(p.alert ? [{ label: "Alert me…", icon: <Bell aria-hidden />, onSelect: () => { setTimeout(() => setAlertOpen(true), 0); } }] : []),
     // For someone who submits the Metric: every way to bring its past values in, in one place (paste, template, assistant, system).
-    ...(p.record || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
+    ...(ownRecord || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
     // Duplicating creates a Metric, which Guests may not; a Derived Metric's formula does not carry over.
     ...(p.canDuplicate ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
     ...(p.dashboards.length || p.canCreateDashboard ? [{ label: "Add to dashboard", icon: <LayoutDashboard aria-hidden />, sub: [
@@ -124,8 +130,8 @@ export function MetricToolbar(p: MetricToolbarProps) {
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
-      {(p.record || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: Boolean(p.record), system: Boolean(p.record) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
-      {p.record && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
+      {(ownRecord || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: ownRecord, system: ownRecord }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
+      {ownRecord && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
       {p.alert && <AlertMe metric={p.metric} mine={p.alert.mine} choices={p.alert.choices} webhooks={p.alert.webhooks} controlled />}
       {p.archive.allowed && !p.archive.archived && <ArchiveMetric metricId={p.metric.id} slug={p.metric.slug} name={p.metric.name} totals={p.archive.totals} open={open === "archive"} onOpenChange={(o) => setOpen(o ? "archive" : null)} />}
       {p.canDelete && (

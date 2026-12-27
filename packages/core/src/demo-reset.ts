@@ -4,7 +4,8 @@
 // simulators. Real workspaces are never touched. Visitors cannot change the demo (#271), so there is nothing of theirs
 // to undo. The seed's dates follow the calendar it runs on (its history ends in the current month), so the job a public
 // demo calls each night seeds it again and its periods keep reaching up to today. Docker's first start and
-// `prototype:reset` seed it too, in SQL only.
+// `prototype:reset` seed it too, in SQL only. Where the demo is not offered it is seeded all the same, closed to
+// visitors, as what a Practice Workspace is copied from (spec 0063).
 import { db, seedingDemo } from "./db";
 import { shouldResetDemo, type DemoState } from "./demo-reset-decision";
 import { scanWorkspace } from "./heads-ups";
@@ -89,6 +90,8 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   });
   // The pins are seeded by a function of their own, so no other migration has to carry them (#764).
   await ok("no pinned dashboards", () => db().rpc("prototype_seed_pins"));
+  // Monthly overview has its Sections before a Snapshot of it is taken.
+  await ok("no Sections", () => db().rpc("prototype_seed_sections"));
   await ok("no Snapshots", () => seedDemoSnapshots());
   // The finished period of the monthly close names a Snapshot, so it is seeded after the Snapshots are taken (spec 0045).
   await ok("no finished period in the close", () => db().rpc("prototype_seed_close"));
@@ -108,16 +111,52 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   await ok("no Threads or Tasks on the Metrics", () => db().rpc("prototype_seed_metric_threads"));
   // A few Value Notes where the charts move, after every seed that writes the values they sit on.
   await ok("no Value Notes", () => db().rpc("prototype_seed_value_notes"));
+  await ok("no Calm number cards", () => db().rpc("prototype_seed_calm_cards"));
   // A few Alerts of the made-up people, some fired, so Home shows them; written as they stand, so nothing is sent.
   await ok("no Alerts", () => db().rpc("prototype_seed_alerts"));
   // Each role's Pack, Dashboard and Deck (#2162), after the history, whose Metrics some Packs use, and after the Heads-ups.
   await ok("no Packs for the roles", () => seedDemoRolePacks());
+  // Sections on "Goals" and the roles' dashboards, now that they exist.
+  await ok("no Sections on the later dashboards", () => db().rpc("prototype_seed_sections"));
   await ok("no Outbox", () => seedDemoOutbox());
   // Last, so it sees everything the steps above made: the seed's own rows and the showcase that visitors may not change (spec 0051).
   const showcase = await step("no showcase; visits stay refused until the next reset", () => db().rpc("prototype_seed_showcase"));
   if (whole && showcase && generation !== undefined) await markDemoSeedDone(generation);
   else console.error("Demo: the seed did not finish; the seed's end is not marked and the next call of the reset job resets again");
   return true;
+}
+
+/** The longest a caller waits for a seed another process has just started: its steps after the locked reset take far less. */
+const SEED_WAIT_MS = 60_000;
+let filling: Promise<void> | null = null;
+
+/** Whether the demo Workspace holds any Metric. Only a count of the demo's own rows is read. */
+async function demoHasMetrics(): Promise<boolean> {
+  const { count, error } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID);
+  if (error) throw new Error("The demo could not be read.");
+  return (count ?? 0) > 0;
+}
+
+/** Fills the demo when it holds nothing (it was never seeded, as where the demo is not offered), so that there is
+ * something to copy into a Practice Workspace (spec 0063). Never opens it to visitors. Callers at the same time share
+ * one run; across processes the database's lock lets one reset and the others wait for its seed. Throws when the demo
+ * is still empty afterwards. */
+export function ensureDemoSeeded(): Promise<void> {
+  return (filling ??= fillEmptyDemo().finally(() => { filling = null; }));
+}
+
+async function fillEmptyDemo(): Promise<void> {
+  if (!(await demoHasMetrics()) && (await resetDemoWorkspace({ openToVisitors: false }))) {
+    if (await demoHasMetrics()) return;
+  }
+  // A seed that began a moment ago may still be writing its later steps: wait for it to say it is done.
+  const deadline = Date.now() + SEED_WAIT_MS;
+  for (;;) {
+    const state = await readDemoState();
+    if (state?.seedDoneAt || !state?.resetAt || Date.now() - state.resetAt.getTime() >= SEED_WAIT_MS || Date.now() >= deadline) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (!(await demoHasMetrics())) throw new Error("The demo could not be filled.");
 }
 
 /** Says the seed of this Generation is finished, by the database's clock: the rows the steps above wrote after the reset's

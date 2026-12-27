@@ -25,7 +25,7 @@ async function setup(rule = "overwrite") {
   await w.share(m.id, ann);
   return { w, m, owner, ann, actor: w.actor(ann, "member") as Actor };
 }
-async function shown(actor: Actor, msg: string, kind: "record_values" | "undo_value", args: unknown, before: unknown = { items: [] }) {
+async function shown(actor: Actor, msg: string, kind: "record_values" | "undo_value" | "change_metrics", args: unknown, before: unknown = { items: [] }) {
   const made = await createChatProposal(actor, { app: "slack", conversationId: "D1", sourceMessageId: `s-${msg}`, kind, args, before, values: 1 } as never);
   if (!made.ok) throw new Error(made.words);
   expect(await openChatProposal(actor, made.id, msg)).toBe(true);
@@ -297,5 +297,60 @@ describe("the executor of Chat Proposals", () => {
     expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([11]);
     expect((await row(uid)).state).toBe("confirmed");
     expect(await writesOf(w, ann)).toBe(before);
+  });
+});
+
+describe("the executor of a change to many Metrics (spec 0138)", () => {
+  const archive = (slug: string) => ({ change: "archive", metrics: [slug] });
+  const archived = async (id: number) => !!((await db().from("metrics").select("archived_at").eq("id", id).single()).data as { archived_at: string | null }).archived_at;
+
+  it("applies the change once after the yes, and nothing before it", async () => {
+    const { m, w, owner } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    const id = await shown(actor, "c1", "change_metrics", archive(m.slug), { change: [m.slug] });
+    expect(await archived(m.id)).toBe(false);
+    const a = await confirmChatProposal(actor, id, press("c1"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(true);
+    expect(await archived(m.id)).toBe(true);
+    expect((await row(id)).state).toBe("confirmed");
+  });
+
+  it("changes the unit of a Metric with values once the proposal names it as confirmed", async () => {
+    const { w, owner, m } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    await db().from("observations").insert([{ metric_id: m.id, period_start: "2026-01-01", value: 3, source: "api", workspace_id: w.id }]);
+    const args = { change: "numbers", unit: "kg", metrics: [m.slug], confirmed: [m.slug] };
+    const id = await shown(actor, "c5", "change_metrics", args, { change: [m.slug] });
+    expect((await confirmChatProposal(actor, id, press("c5"), { executor, chatWritesOn: allow })).ran).toBe(true);
+    expect(((await db().from("metrics").select("unit").eq("id", m.id).single()).data as { unit: string }).unit).toBe("kg");
+  });
+
+  it("does nothing when what would change differs from what was shown", async () => {
+    const { m, w, owner } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    const id = await shown(actor, "c2", "change_metrics", archive(m.slug), { change: [m.slug] });
+    await w.patchMetric(m.id, { archived_at: new Date().toISOString() });
+    const a = await confirmChatProposal(actor, id, press("c2"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect((await row(id)).state).toBe("refused");
+  });
+
+  it("changes nothing for a person who may not change the Metric", async () => {
+    const { m, actor } = await setup();
+    const id = await shown(actor, "c3", "change_metrics", archive(m.slug), { change: [m.slug] });
+    const a = await confirmChatProposal(actor, id, press("c3"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect(await archived(m.id)).toBe(false);
+  });
+
+  it("never takes a Metric out of an Approve Workflow on a yes in chat", async () => {
+    const { m, w, owner } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    const made = await db().from("workflows").insert({ name: "Sign off", owner_id: owner, workspace_id: w.id, config: { dueWorkingDays: 0, steps: [{ id: "a1", type: "approve", values: "every", people: [owner] }] } }).select("id").single().throwOnError();
+    await w.patchMetric(m.id, { workflow_id: made.data!.id });
+    const id = await shown(actor, "c4", "change_metrics", { change: "workflow", workflow: null, metrics: [m.slug] }, { change: [m.slug] });
+    expect((await confirmChatProposal(actor, id, press("c4"), { executor, chatWritesOn: allow })).ran).toBe(false);
+    const now = (await db().from("metrics").select("workflow_id").eq("id", m.id).single()).data!;
+    expect(now.workflow_id).toBe(made.data!.id);
   });
 });

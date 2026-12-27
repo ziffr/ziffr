@@ -33,15 +33,24 @@ export function bodyOf(route: ExampleRoute, slug: string, value = 42): unknown {
   return route === "feed" ? { items: [{ metric: s, value }] } : { value };
 }
 
+/** The endpoint as the bundled Automation reaches it, or null when that is the same address as everyone else's (or there is no bundled Automation). */
+export function automationEndpointOf(input: { address: string; automationAddress?: string; route: ExampleRoute; slug: string }): string | null {
+  if (!input.automationAddress) return null;
+  const inside = endpointOf(input.automationAddress, input.route, input.slug);
+  return inside === endpointOf(input.address, input.route, input.slug) ? null : inside;
+}
+
 /** The ways to send it, each as text to copy. `period` is left out on purpose: the current period is the common case. */
-export function examplesFor(input: { address: string; route: ExampleRoute; slug: string; keyName?: string }): { id: "curl" | "javascript" | "python" | "n8n"; label: string; text: string }[] {
+export function examplesFor(input: { address: string; automationAddress?: string; route: ExampleRoute; slug: string; keyName?: string }): { id: "curl" | "javascript" | "python" | "n8n"; label: string; text: string }[] {
   const url = endpointOf(input.address, input.route, input.slug);
   const body = JSON.stringify(bodyOf(input.route, input.slug));
   const key = keyPlaceholder(input.route, input.keyName);
+  const inside = automationEndpointOf(input);
+  const n8nUrl = inside ? `${inside}   (in the Automation that came with this Ziffr)\n         ${url}   (in a tool that runs elsewhere)` : url;
   return [
     { id: "curl", label: "curl", text: `curl -X POST '${url}' \\\n  -H 'Authorization: Bearer ${key}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Idempotency-Key: my-system-2026-10-01' \\\n  -d '${body}'` },
     { id: "javascript", label: "JavaScript", text: `const res = await fetch("${url}", {\n  method: "POST",\n  headers: {\n    Authorization: "Bearer ${key}",\n    "Content-Type": "application/json",\n    "Idempotency-Key": "my-system-2026-10-01", // a retry with the same key records nothing twice\n  },\n  body: JSON.stringify(${body}),\n});\nconst answer = await res.json();\nif (!res.ok) throw new Error(answer.error.message); // the request was wrong: nothing was recorded${input.route === "feed" ? "\nfor (const r of answer.results) if (r.status === \"refused\") console.error(r.metric, r.code, r.detail); // one item refused: the others ran" : ""}` },
     { id: "python", label: "Python", text: `import requests\n\nres = requests.post(\n    "${url}",\n    headers={"Authorization": "Bearer ${key}", "Idempotency-Key": "my-system-2026-10-01"},\n    json=${body},\n    timeout=30,\n)\nanswer = res.json()\nif not res.ok:\n    raise RuntimeError(answer["error"]["message"])  # the request was wrong: nothing was recorded${input.route === "feed" ? "\nfor r in answer[\"results\"]:\n    if r[\"status\"] == \"refused\":\n        print(r[\"metric\"], r[\"code\"], r[\"detail\"])  # one item refused: the others ran" : ""}` },
-    { id: "n8n", label: "n8n / Zapier", text: `HTTP Request node\nMethod:  POST\nURL:     ${url}\nAuthentication: Header Auth (name Authorization, value Bearer ${key}); keep the key in the credential\nHeader:  Idempotency-Key = my-system-{{ $now.toFormat('yyyy-MM-dd') }}\nBody (JSON): ${body}` },
+    { id: "n8n", label: "n8n / Zapier", text: `HTTP Request node\nMethod:  POST\nURL:     ${n8nUrl}\nAuthentication: Header Auth (name Authorization, value Bearer ${key}); keep the key in the credential\nHeader:  Idempotency-Key = my-system-{{ $now.toFormat('yyyy-MM-dd') }}\nBody (JSON): ${body}` },
   ];
 }

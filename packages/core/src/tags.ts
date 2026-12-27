@@ -51,6 +51,12 @@ export async function mayTag(actor: Actor, metricId: number): Promise<boolean> {
  * it; a new word is made within the Workspace's 200, and a limit says what to do. A Guest Editor gets only Tags they
  * see. The change is a Version of the Metric with its author. Refused with words for a bad name, a limit or a Viewer. */
 export async function changeMetricTags(actor: Actor, metricId: number, change: TagChange, input: unknown): Promise<string[]> {
+  return (await changeMetricTagsReporting(actor, metricId, change, input)).names;
+}
+
+/** changeMetricTags that also answers which words THIS call put on and took off, as the database did it, so a change made
+ * by someone else at the same time is never counted as ours (bulk Undo, spec 0138). */
+export async function changeMetricTagsReporting(actor: Actor, metricId: number, change: TagChange, input: unknown): Promise<{ names: string[]; added: string[]; removed: string[] }> {
   // The demo is read-only for everyone but a visit its server action opened (GLOSSARY: Demo Mode; spec 0051, ticket 11): said before
   // anything else is looked at.
   refuseInDemoOutsideVisit(actor);
@@ -68,7 +74,7 @@ export async function changeMetricTags(actor: Actor, metricId: number, change: T
   }
   // What the actor sees before the change: a word that matches a Tag outside it is answered in the actor's own spelling, so the
   // answer never tells that the word exists out of sight, nor how it was first written.
-  const before = new Set((await tagSight(actor)).tags.map((t) => t.id));
+  const before = new Map((await tagSight(actor)).tags.map((t) => [t.id, t.name]));
   // In a demo visit only the NEW words use the visitor's share of Tags (final review): a word that exists costs nothing, and every way
   // of putting words on a Metric (a Metric made from a catalog entry too) is counted here, before anything is written.
   if (change !== "remove" && inDemoVisit(actor)) {
@@ -96,9 +102,16 @@ export async function changeMetricTags(actor: Actor, metricId: number, change: T
   const ids = new Set(((data as { ids?: string[] }).ids ?? []).map(String));
   const made = new Set<string>(tags.map((t) => t.id));
   const typed = new Map(cleaned.names.map((n) => [tagKey(n), n]));
-  return (await readTags(actor.workspaceId)).filter((t) => ids.has(t.id))
-    .map((t) => (before.has(t.id) || made.has(t.id) ? t.name : typed.get(tagKey(t.name)) ?? t.name))
-    .sort((a, b) => tagKey(a).localeCompare(tagKey(b)));
+  const put = new Set((data as { added?: string[] }).added ?? []);
+  const after = (await readTags(actor.workspaceId)).filter((t) => ids.has(t.id))
+    .map((t) => ({ id: t.id, name: before.has(t.id) || made.has(t.id) ? t.name : typed.get(tagKey(t.name)) ?? t.name }))
+    .sort((a, b) => tagKey(a.name).localeCompare(tagKey(b.name)));
+  return {
+    names: after.map((t) => t.name),
+    added: after.filter((t) => put.has(t.id)).map((t) => t.name),
+    // A removed Tag nothing else carried is gone by now, so its name is the one read before.
+    removed: ((data as { removed?: string[] }).removed ?? []).flatMap((id) => before.get(id) ?? []),
+  };
 }
 
 /** A Metric's Tags set to exactly these words (see changeMetricTags). */

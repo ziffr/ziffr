@@ -122,6 +122,27 @@ describe("a change waiting for a plain yes (spec 0119)", () => {
 });
 
 describe("a value sent to the Slack app without being asked", () => {
+  it("says the exact message to send where it could not take the words, naming only a Metric the person sends to", async () => {
+    const s = await setup();
+    await s.w.metric(s.sara, { name: "Payroll", period: "day", sources: ["web_form", "slack"] });
+    await send(s.bot, s.ann, "today i had 1900 calories");
+    expect(last(s.ann.channel).text).toMatch(/\nSend: Calories 1900$/);
+    expect(await count(s.m.id)).toBe(0);
+    // A Metric of someone else is never named, even where the words name it.
+    await send(s.bot, s.ann, "the payroll was 5 today i think");
+    expect(last(s.ann.channel).text).not.toContain("Payroll 5");
+    await send(s.bot, s.ann, "undo please, that was wrong");
+    expect(last(s.ann.channel).text).toBe("I have not changed anything.\nTo take back the last value you sent from this chat, send: undo");
+    // The suggested words work.
+    await send(s.bot, s.ann, "Calories 1900");
+    expect(await count(s.m.id)).toBe(1);
+    await send(s.bot, s.ann, "correct Calories to 1700 please");
+    expect(last(s.ann.channel).text).toContain("To replace the value, send: Calories 1700");
+    expect((await valuesOf(s.m.id)).map((o) => o.value)).toEqual([1900]);
+    await send(s.bot, s.ann, "undo please");
+    expect(last(s.ann.channel).text).toMatch(/^Undone: Calories/);
+  });
+
   it("is recorded once per event, answered with the total and Undo, and taken back by its sender once", async () => {
     const s = await setup();
     const event = message(s.bot, s.ann, "Calories 900");

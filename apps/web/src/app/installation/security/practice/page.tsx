@@ -13,7 +13,7 @@ export default async function Page() {
   // At the Admin Address no Workspace is open, so the Practice Workspace is opened in Ziffr itself.
   const admin = await atAdminAddress();
   return (
-    <PanelShell current="practice" title="Practice Workspace" sub="A Workspace of your own to try everything in. Only Installation Admins see this page.">
+    <PanelShell current="practice" title="Nordwind Workspace" sub="A Workspace of your own to try everything in. Only Installation Admins see this page.">
       <PracticeWorkspaceSection state={practice} app={admin ? SITE_URL : null} />
     </PanelShell>
   );

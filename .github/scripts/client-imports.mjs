@@ -36,12 +36,22 @@ const PURE = new Set([
   "streak",
   // Variance table (spec 0126): pure rules, no database, no Actor.
   "variance-table",
+  // The choices of how a period's value is made: type imports only.
+  "metric-choices",
   // How often a Feed runs (spec 0130): pure rules and words, no database, no Actor.
   "feed-schedule-rules",
   // The Overdue board rules (spec 0126): pure days and ordering, no database.
   "overdue-board-rules",
+  // The Section rules (GLOSSARY: Section): which cards belong to a bar and what its line says; pure, no database, no Actor.
+  "section-rules",
+  // The Stages and their words (spec 0136): no imports at all.
+  "stage",
   // Which form a slide's chart takes and whether it may be a table (spec 0069): type imports only.
   "deck-drawing/chart-form",
+  // The Workflows overview and the plain summary of a Workflow's rule: imports only other pure modules.
+  "workflow-overview",
+  // When a Send Snapshot step goes and what a Snapshot says was missing (spec 0139): imports only other pure modules.
+  "missing-rules",
 ]);
 
 const files = [];

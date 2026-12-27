@@ -109,6 +109,19 @@ describe("inviting", () => {
   });
 });
 
+describe("a Workspace that holds what goes out", () => {
+  it("keeps its own invitation pending when the address signs in and reads elsewhere", async () => {
+    const quiet = await setup();
+    const held = await inviteRecipient(quiet.actor, quiet.list.id, "h@x.com", quiet.deps);
+    const open = await setup();
+    await db().from("workspaces").update({ hold_sending: true }).eq("id", quiet.w.id).throwOnError();
+    const { actor } = await signedIn(open, "h@x.com");
+    await recipientLists(actor);
+    const { data } = await db().from("release_list_recipients").select("status").eq("id", held.id).single().throwOnError();
+    expect(data!.status).toBe("pending");
+  });
+});
+
 describe("the link", () => {
   it("works once, only with the asking browser's value, and stores only hashes", async () => {
     const s = await setup();

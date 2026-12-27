@@ -109,7 +109,7 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
   await assertNotMadeUp(actor, "do that in a Showcase");
   const org = await mayConnect(actor);
   // A Practice Workspace (spec 0063) connects no outside account.
-  await assertMayLeave(actor.workspaceId, "whatsapp");
+  await assertMayLeave(actor.workspaceId, "whatsapp", { setup: true });
   const ready = await readiness();
   if (!ready.ok) throw new Error(ready.why);
   const appId = id(input?.appId);
@@ -325,7 +325,7 @@ export async function useWhatsAppHere(actor: Actor, on: boolean): Promise<void> 
   const org = await organisationOfWorkspace(actor.workspaceId);
   if (!org || org.implicit) throw new Error("WhatsApp is connected for this Workspace on its own: use Connect or Disconnect.");
   if (on) {
-    await assertMayLeave(actor.workspaceId, "whatsapp");
+    await assertMayLeave(actor.workspaceId, "whatsapp", { setup: true });
     const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", org.id).limit(1);
     if (!data?.length) throw new Error("Your Organisation has not connected WhatsApp yet: ask an Organisation Admin.");
   }

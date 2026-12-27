@@ -25,6 +25,14 @@ export const ARCHIVED_CODE = "ZF440";
 
 // Whether a Metric is archived, and the Metrics in use, are pure and live in metric-row, so browser code uses them too.
 
+/** Why a Metric the actor sees is not theirs to archive or bring back. */
+export const NOT_TO_ARCHIVE = "Only Owners, Admins and the Metric's owner archive it or bring it back.";
+
+/** The role and owner half of the right to archive or restore, for a Metric the actor is already known to see and an
+ * actor that is no key. It reads nothing, so a preview can ask it of many Metrics. */
+export const mayArchiveSeen = (actor: Actor, m: { owner_id: string }): boolean =>
+  actor.role === "owner" || actor.role === "admin" || (actor.role !== "guest" && m.owner_id === actor.personId);
+
 /** (Exported for the bulk archive of the Usage page.) The Metric, when the actor sees it and may archive it or bring it back: Owners and Admins of the workspace, and
  * the Metric's own Metric Owner. Never a Guest or a key (the API passes the key's creator), in the demo only for a Metric a visitor made (see archiveMetric). A Metric of another workspace and a missing one are refused alike. */
 export async function archivableMetric(actor: Actor, metricId: number) {
@@ -33,14 +41,13 @@ export async function archivableMetric(actor: Actor, metricId: number) {
   // Only a Metric the actor sees: an Owner or Admin does not see every Metric, and a hidden one is refused like a
   // missing one, so nobody learns which ids exist.
   if (!m || !(await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId))).has(m.id)) throw new Forbidden();
-  const may = actor.role === "owner" || actor.role === "admin" || (actor.role !== "guest" && m.owner_id === actor.personId);
-  if (!may) throw new Forbidden("Only Owners, Admins and the Metric's owner archive it or bring it back.");
+  if (!mayArchiveSeen(actor, m as { owner_id: string })) throw new Forbidden(NOT_TO_ARCHIVE);
   return m as { id: number; name: string; owner_id: string; archived_at: string | null };
 }
 
 /** Archives a Metric: its values and history stay, it asks for nothing and takes no values from then on. Archiving
  * one that is archived already changes nothing. `origin.accessKeyId` names the key a program did it with. */
-export async function archiveMetric(actor: Actor, metricId: number, origin: { accessKeyId?: number } = {}): Promise<{ archived: boolean }> {
+export async function archiveMetric(actor: Actor, metricId: number, origin: { accessKeyId?: number } = {}): Promise<{ archived: boolean; at?: string }> {
   const m = await archivableMetric(actor, metricId);
   // In the demo a visitor archives only a Metric of their own: what the seed made is everyone's (spec 0051, ticket 11).
   await refuseSeededOne(actor, "metrics", m.id);
@@ -49,15 +56,21 @@ export async function archiveMetric(actor: Actor, metricId: number, origin: { ac
   await stopWaiting([m.id]);
   // Only a Metric that is not archived yet, so two presses at once archive (and record) it once.
   const { data, error } = await db().from("metrics").update({ archived_at: new Date().toISOString(), archived_by: actor.personId })
-    .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id");
+    .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id, archived_at");
   if (error) throw new Error("The Metric could not be archived.");
   if (!data?.length) return { archived: false };
+  await afterArchived(actor, m, origin);
+  return { archived: true, at: String(data[0].archived_at) };
+}
+
+/** What follows once a Metric is archived, for whoever wrote it. The caller checked the right to archive it and called
+ * `stopWaiting` before the write. */
+export async function afterArchived(actor: Actor, m: { id: number; name: string }, origin: { accessKeyId?: number } = {}): Promise<void> {
   await holdQueuedPrompts(actor.workspaceId, m.id);
   // What was asked about it is closed too, so no task lingers in another system (spec 0034): each tells the Webhooks once.
   await closeActions(actor.workspaceId, { metricId: m.id, statuses: ["open", "answered"] }, { type: "system" }, "metric_archived");
   await recordVersion("metric", m.id, actor.personId, { message: "Archived", always: true });
   await audit(actor, { kind: "metric.archived", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null });
-  return { archived: true };
 }
 
 /** Archives several Metrics, each as `archiveMetric` does. One refused (gone, hidden, not the actor's to archive)
@@ -130,19 +143,28 @@ export async function restoreMetric(actor: Actor, metricId: number, origin: { ac
   await refuseSeededOne(actor, "metrics", m.id);
   if (!m.archived_at) return { restored: false };
   if ((await cellsOfRemovedNumbers(actor.workspaceId, [m.id])).size) throw new RestoreRefused(REMOVED_NUMBER_CELL);
-  // Bringing it back counts again: the trigger checks the Workspace Limit against the default in effect.
-  await syncDefaultLimit();
-  // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).
-  await refreshMetricLimitsOfWorkspace(actor.workspaceId);
+  await beforeRestore(actor.workspaceId);
   const { data, error } = await db().from("metrics").update({ archived_at: null, archived_by: null })
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).not("archived_at", "is", null).select("id");
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
   if (error) throw new RestoreRefused(restoreRefusal(error.code));
   if (!data?.length) return { restored: false };
+  await afterRestored(actor, m, origin);
+  return { restored: true };
+}
+
+/** Before a Metric is brought back: it counts again, and the database checks the Workspace Limit against what is in effect. */
+export async function beforeRestore(ws: string): Promise<void> {
+  await syncDefaultLimit();
+  // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).
+  await refreshMetricLimitsOfWorkspace(ws);
+}
+
+/** What follows once a Metric is brought back, for whoever wrote it. */
+export async function afterRestored(actor: Actor, m: { id: number; name: string }, origin: { accessKeyId?: number } = {}): Promise<void> {
   await recordVersion("metric", m.id, actor.personId, { message: "Brought back from the archive", always: true });
   await audit(actor, { kind: "metric.restored", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null });
-  return { restored: true };
 }
 
 /** Why bringing a Metric back was refused, in words of Ziffr's own: the database's stay in the server log. */

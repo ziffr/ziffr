@@ -110,7 +110,7 @@ describe("answers by Slack", () => {
     const said = () => String(slack.of("chat.postMessage").at(-1)!.params.text);
     expect(await say("17")).toEqual({ outcome: "recorded" });
     expect(await say("actually 18, one came late")).toEqual({ outcome: "noted" });
-    expect(said()).toBe("Saved as your note. Your value is still 17. To change it to 18, reply yes.");
+    expect(said()).toBe("Saved as your note: “actually 18, one came late”. Your value is still 17. To change it to 18, reply yes.");
     expect(await valuesOf(m.id)).toMatchObject([{ value: 17 }]);
     expect(await say("yes")).toEqual({ outcome: "recorded" });
     expect(await valuesOf(m.id)).toMatchObject([{ value: 18 }]);
@@ -278,7 +278,7 @@ describe("the question for a note on Slack (spec 0064)", () => {
     expect(await current(s)).toEqual(["Two visits moved."]);
     expect((await valuesOf(s.m.id)).map((v) => v.value)).toEqual([17]);
     expect(lastPost().params).toMatchObject({ thread_ts: s.d.slack_ts, text: expect.stringContaining("Field visits") });
-    expect(lastPost().params.text).toContain("Saved as your note.");
+    expect(lastPost().params.text).toContain("Saved as your note: “Two visits moved.”");
   });
 
   it("closes on No note and takes the buttons away", async () => {

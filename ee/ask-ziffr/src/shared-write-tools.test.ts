@@ -8,11 +8,13 @@ import { MCP_WRITE_TOOLS_NOT_IN_CHAT, PROPOSE_DESCRIPTION, SHARED_WRITE_TOOLS, p
 import { PROPOSE_DEFS } from "./tools";
 
 // The first set of `propose_` tools the model may be given. A new name here is a change to the spec's table, by pull request.
-const FIRST_SET = ["propose_record_values", "propose_undo_value"];
+const FIRST_SET = ["propose_record_values", "propose_undo_value", "propose_change_metrics"];
 
 // Owner-approved exceptions: a write tool of a risky class that may have a `propose_` variant anyway, each with its reason.
-// Empty on purpose; reply_to_action (reaches_people) is the first expected entry, when it is built with its safeguards.
-const OWNER_APPROVED_EXCEPTIONS: Readonly<Record<string, string>> = {};
+// reply_to_action (reaches_people) is the next expected entry, when it is built with its safeguards.
+const OWNER_APPROVED_EXCEPTIONS: Readonly<Record<string, string>> = {
+  change_metrics: "Spec 0138 (approved): the chat proposes it with the same What happens list; the person's yes applies it and rights are checked again.",
+};
 
 describe("the chat's propose_ tools", () => {
   it("are generated from the shared definitions: the same inputs, a fixed description, only the first set", () => {
@@ -42,7 +44,7 @@ describe("the chat's propose_ tools", () => {
     }
     for (const [name, why] of Object.entries(OWNER_APPROVED_EXCEPTIONS)) expect(why.length, name).toBeGreaterThan(10);
   });
-  it("are in the chat's tool list for the first set only; mark_task_done and reply stay later", () => {
+  it("are in the chat's tool list for this set only; mark_task_done and reply stay later", () => {
     const given = PROPOSE_DEFS;
     expect(given.map((t) => t.name).sort()).toEqual([...FIRST_SET].sort());
     // The one intended difference: in chat the period is the person's own words (a string of 1 to 40 characters); the shared (MCP) schema keeps its stricter period. Everything else is identical.
@@ -55,6 +57,13 @@ describe("the chat's propose_ tools", () => {
     const chatPeriod = (schema: Record<string, any>): any => schema.properties.values?.items?.properties?.period ?? schema.properties.period;
     for (const t of given) {
       const shared = proposeTools().find((p) => p.name === t.name)!.input_schema;
+      // Change to many Metrics: the chat names a person, Group or Workflow in words, confirms through the proposal, and keeps the Metric's period choices.
+      if (t.name === "propose_change_metrics") {
+        const drop = (s: any) => Object.keys(s.properties).filter((k) => !["person", "group", "workflow", "confirmed"].includes(k)).map((k) => [k, s.properties[k]]);
+        expect(drop(t.input_schema)).toEqual(drop(shared));
+        expect(Object.keys((t.input_schema as any).properties)).not.toContain("confirmed");
+        continue;
+      }
       expect(noPeriod(t.input_schema), t.name).toEqual(noPeriod(shared));
       const period = chatPeriod(t.input_schema);
       if (period) expect(period, t.name).toMatchObject({ type: "string", minLength: 1, maxLength: 40 });

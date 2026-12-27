@@ -48,7 +48,7 @@ describe("a typed answer in WhatsApp", () => {
     await openChatProposal(actor, id, "wamid.P1");
     const first = await typedProposalPress(actor, { text: "no", quoted: "wamid.P1", conversationId: "4915100", eventId: "wamid.7" });
     expect(first?.ran).toBe(false);
-    expect(first?.sentence).toBe("Okay, I did not record it.");
+    expect(first?.sentence).toBe("Okay, I did not do it.");
     expect(await state(id)).toBe("declined");
     // The proposal is not open any more: the same words find nothing and go on through the ordinary ladder.
     expect(await typedProposalPress(actor, { text: "yes", quoted: "wamid.P1", conversationId: "4915100", eventId: "wamid.8" })).toBeNull();
@@ -84,7 +84,7 @@ describe("a press of a button", () => {
     // The person's own senders, with another Workspace's person first: the claim picks the one the proposal belongs to.
     const answered = await pressProposal([otherActor, actor], no, bind());
     expect(answered?.actor.personId).toBe(actor.personId);
-    expect(answered?.sentence).toBe("Okay, I did not record it.");
+    expect(answered?.sentence).toBe("Okay, I did not do it.");
     const again = await pressProposal([actor], no, bind());
     expect(again?.ran).toBe(false);
     expect(await state(id)).toBe("declined");
@@ -143,7 +143,7 @@ describe("showing a proposal", () => {
     expect(ok).toBe(false);
     expect(sends).toBe(0);
     expect(told).toHaveLength(1);
-    expect(told[0]).toContain("fewer values");
+    expect(told[0]).toContain("fewer at once");
     expect(await state(id)).toBe("not_shown");
     // Exactly as long as the room is still shown.
     const b = await setup();

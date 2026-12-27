@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { runs, valueText } from "./test/reference/check";
 import { exactOf, isNearestDouble, roundedText } from "./test/reference/exact";
 import { referenceNumber } from "./test/reference/write";
-import { ANSWER_LANGUAGES, findPeriodWords, numbersIn, readAnswer, readNumber, type AnswerReading, type AnswerWords } from "./numbers";
+import { ANSWER_LANGUAGES, findPeriodWords, numbersIn, readAnswer, readNumber, otherStyleReading, type AnswerReading, type AnswerWords } from "./numbers";
 import { answerLanguagesForCountry, checkAnswerLanguages, monthFirstIn } from "./numbers/languages";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { parseBreakdown } from "./parse";
@@ -523,5 +523,24 @@ describe("period words are found with rules built once (spec 0026)", () => {
     for (const d of days) expect(read(d)[0][1]).toBe("week");
     expect(read("2026-11-18")).toEqual(first);
     expect(read("2026-01-05")).toEqual(read(days[4]));
+  });
+});
+
+describe("Indian grouping and the other Number Style's marks", () => {
+  it("reads 1,25,000 only with commas where the point is the decimal mark", () => {
+    expect(readNumber("1,25,000", "1,234.5")).toBe(125000);
+    expect(readNumber("12,34,567.5", "1,234.5")).toBe(1234567.5);
+    expect(readNumber("1.25.000", "1.234,5")).toBeNull();
+    expect(readNumber("125,00,000", "1,234.5")).toBeNull();
+    expect(readNumber("1,250,00", "1,234.5")).toBeNull();
+  });
+
+  it("says what a number written the other way would be, sign included", () => {
+    expect(otherStyleReading(" 4.300 ", "1,234.5")).toBe(4300);
+    expect(otherStyleReading("+4.300", "1,234.5")).toBe(4300);
+    expect(otherStyleReading("-4.300", "1,234.5")).toBe(-4300);
+    expect(otherStyleReading("−2,000", "1.234,5")).toBe(-2000);
+    expect(otherStyleReading("4.305", "1,234.5")).toBeNull();
+    expect(otherStyleReading("0.500", "1,234.5")).toBeNull();
   });
 });

@@ -105,7 +105,7 @@ export function guideToText(guide: PackGuide): PackGuideText {
 }
 
 /** The kinds of things a Pack holds, with the heading each gets in the list of contents. */
-const KINDS = [["metrics", "metric", "Metrics"], ["dashboards", "template", "Dashboards"], ["decks", "template", "Decks"], ["workflows", "template", "Workflows"], ["widgets", "template", "Widgets"], ["views", "design", "View Designs"], ["themes", "theme", "Themes"]] as const;
+const KINDS = [["metrics", "metric", "Metrics"], ["dashboards", "template", "Dashboards"], ["decks", "template", "Decks"], ["workflows", "template", "Workflows"], ["widgets", "template", "Widgets"], ["views", "design", "View Designs"], ["themes", "theme", "Themes"], ["looks", null, "App Looks"]] as const;
 
 /** The most entries one list of the contents has, as the format allows, and the most bytes of names the whole list is
  * given, which leaves the person room to write within a guide's size. */
@@ -121,7 +121,7 @@ export function contentsText(contents: object): string {
   let left = 0;
   for (const [kind, field, title] of KINDS) {
     const items = (contents as Record<string, Record<string, { name?: unknown }>[] | undefined>)[kind] ?? [];
-    const names = items.map((x) => String(x[field]?.name ?? "").replace(/\*{2,}/g, "*")).filter(Boolean);
+    const names = items.map((x) => String((field ? x[field] : (x as { name?: unknown }))?.name ?? "").replace(/\*{2,}/g, "*")).filter(Boolean);
     const kept = names.filter((name) => (length + bytes(name) <= LISTED ? ((length += bytes(name)), true) : false));
     left += names.length - kept.length;
     if (!kept.length) continue;

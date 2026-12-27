@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { db } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { ask } from "./questions";
+import { assertSeesMetrics } from "./sharing";
 import { runPracticeAnswers, scheduleMadeUpAnswer, cannedAnswer } from "./practice-responsive";
 import { makePracticeWorkspace } from "./practice-workspace";
 import { workspace } from "./test/db-fixtures";
@@ -49,8 +50,13 @@ async function practice() {
 
 /** A Metric the person sees, held by a made-up person. */
 async function madeUpHolder(p: Awaited<ReturnType<typeof practice>>) {
-  const { data } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", p.id).neq("submitter_id", p.me).is("stands_in_for", null).limit(1);
-  return { metricId: data![0]!.metric_id as number, madeUp: data![0]!.submitter_id as string };
+  const { data } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", p.id).neq("submitter_id", p.me).is("stands_in_for", null).order("metric_id");
+  // Not every made-up person's Metric is one the person sees, and rows come in no set order.
+  for (const row of data!) {
+    const seen = await assertSeesMetrics(p.actor, [row.metric_id as number]).then(() => true, () => false);
+    if (seen) return { metricId: row.metric_id as number, madeUp: row.submitter_id as string };
+  }
+  throw new Error("no made-up person holds a Metric the person sees");
 }
 
 describe("made-up people respond", () => {

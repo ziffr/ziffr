@@ -3,12 +3,13 @@
 // one Condensed Value that keeps the exact sum and count, so every longer Display Period still comes out as before.
 // Pure: it reads and writes nothing; storage, the preview and the job are later tickets. Reuses the Display Period
 // code (`periodCount`, `latestOfEach`, the combining rule) so the numbers stay spec 0022's one truth.
-import { format, subMonths } from "date-fns";
+import { subMonths } from "date-fns";
 import { displayPeriodsFor, isLonger, latestOfEach, periodCount, periodsStartingIn, type DisplayPeriod } from "./display-periods";
 import { fractionOf } from "./exact";
 import { decimalText, sumOf, targetPartOf, valueOfParts, type Part, type TargetPart } from "./condensed-parts";
 import { countDay, isPeriodStart, ownedStarts, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import type { Aggregation, Period, Point } from "./types";
+import { isoDay } from "./iso-day";
 
 /** The shortest keep time, in months: a year-over-year Comparison and last year's span stay whole. */
 export const MIN_KEEP_MONTHS = 13;
@@ -74,7 +75,7 @@ const CONDENSE_INTO: readonly CondenseInto[] = ["week", "month", "quarter", "yea
 /** The first day whose values are kept on `today`: the same day `keep_months` earlier, or that month's last day when
  * it is shorter. A period is older than the Retention when its last day lies before it. */
 export function keptFrom(today: string, keepMonths: number): string {
-  return format(subMonths(new Date(`${today}T12:00:00`), keepMonths), "yyyy-MM-dd");
+  return isoDay(subMonths(new Date(`${today}T12:00:00`), keepMonths));
 }
 
 /** The day a Retention confirmed on `confirmedOn` runs for the first time: after the days to cancel it in (the 8th). */

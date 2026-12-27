@@ -7,6 +7,14 @@ import { db } from "./db";
 
 /** The tables a Showcase Workspace may hold rows in: its own records, nothing that reaches outside or lets anyone in. */
 const SHOWCASE_MAY_HOLD: string[] = [
+  // The short lock on who writes the Installation's figures into a Workspace (#2348): a time only; it sends nothing and lets nobody in.
+  "operations_figures_claims",
+  // Saved App Looks are colours, fonts and corners: they reach nothing outside and let nobody in (#3704).
+  "app_looks",
+  // A sealed Undo record only its own person reads; it reaches nothing outside and lets nobody in (spec 0138).
+  "metric_change_batches",
+  // The unlock number of a kit installed there (spec 0006): a number and a signed code; it sends nothing and lets nobody in.
+  "kit_unlock_workspaces",
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",
@@ -17,14 +25,18 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "feeds", "first_prompt_claims", "forecasts", "group_members", "groups",
   "heads_up_dismissed", "heads_up_mutes", "heads_up_pairs", "heads_up_scans",
   "heads_up_settings", "heads_up_told", "held_replies",
-  "hierarchies", "hierarchy_access", "hierarchy_items", "hierarchy_memberships", "hierarchy_numbers", "inbound_emails",
+  "hierarchies", "hierarchy_access", "hierarchy_items", "hierarchy_lead_tells", "hierarchy_memberships", "hierarchy_numbers", "hierarchy_rollups", "hierarchy_sum_marks", "hierarchy_sum_moves", "hierarchy_sum_runs", "hierarchy_sums", "inbound_emails",
   "intake_log", "kept_messages", "kit_word_claims",
   "mail_block_sources", "mail_sent_marks", "mailbox_held", "memberships",
   "metric_tags", "metrics", "note_questions", "observation_history",
   "observations", "offered_canvas", "offered_notes", "own_powerpoints", "pack_drafts", "pack_installs",
   "pack_setup_items", "pack_setup_lines", "pack_setup_people", "pack_setups",
   "period_states", "person_settable_limits", "personal_webhook_ends", "pinned_dashboards", "pinned_metrics", "practice_inbox", "dashboard_metrics",
-  "practice_replies", "practice_ways", "prompts", "quiet_hours",
+  "practice_replies", "practice_ways", "prompts",
+  // The count of a person's Workspaces made by an assistant or program (spec 0134): a row for the limits; it sends nothing and lets nobody in.
+  "assistant_workspace_creations",
+  // A Promotion's record and Undo journal: two Workspaces of this Installation, definitions only; it sends nothing and lets nobody in.
+  "promotions", "quiet_hours",
   "recipient_sessions", "recipient_sign_ins", "release_confirmations",
   "release_import_links", "release_list_items", "release_list_reminders",
   "release_lists", "release_notices", "releases",

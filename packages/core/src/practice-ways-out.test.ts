@@ -11,6 +11,8 @@ const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|sendTeams|
 
 /** Each file that holds one, and how a Practice Workspace is kept out of it. */
 const KEPT_BY: Record<string, string> = {
+  // The Installation's own services.
+  "packages/core/src/db.ts": "restFetch calls only the Installation's own database service (SUPABASE_REST_URL, set by whoever runs the server): nothing leaves",
   // Email.
   "packages/core/src/mail.ts": "sendMail is refused for a Practice Workspace; sendDelivery asks heldBack with the very address it sends to; the SMTP transport takes no .invalid address",
   "packages/core/src/organisation-billing-mail.ts": "the emails go to Organisation Admins of an Organisation that holds a Plan, nobody's Workspace (sendMail gets null), and only while the Installation switch is on; a .invalid address is refused by sendMail",
@@ -31,6 +33,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/inbound-email.ts": "the answer to an email goes through sendMail with the Workspace",
   "packages/core/src/mail-capture.ts": "no Practice Workspace takes mail at a Quick add address (and none can make one); sendMail gets the Workspace",
   "packages/core/src/deck-mails.ts": "no Deck Mail is prepared or stored there (assertMayLeave and practice_refuses); sendMail gets the Workspace",
+  "packages/core/src/assistant-notices.ts": "the notice of a confirmed change goes to the person and the Owners through sendMail with the Workspace (refused for a Practice Workspace); no key or assistant works there (actorOfKey), so nothing is confirmed there",
   "packages/core/src/share-proposals.ts": "no proposal by email is made or confirmed; sendMail gets the Workspace",
   "apps/web/src/middleware.ts": "asks the database (service role) whether a Showcase visit is alive; it sends nothing to anyone and knows no Practice Workspace",
   "apps/web/src/app/auth-actions.ts": "signing in: a .invalid address is refused before the sign-in service is asked",
@@ -75,6 +78,9 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
   "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there, and the status of a Pack's hand-over is asked only by pack-draft-publish, which refuses a Practice Workspace (marketplace_publish)",
   "packages/core/src/pack-draft-github.ts": "reads a public file a person asks for, which a Practice Workspace may; sends nothing of the Workspace",
+  "packages/core/src/usage-server-set-up.ts": "asks only this Installation's own Auth (SUPABASE_URL) which sign-in ways are on, and sends nothing to anyone",
+  "packages/core/src/usage-server-set-up-cli.ts": "the server operator's --check: calls this Installation's own nightly job on 127.0.0.1 and sends nothing to anyone",
+  "packages/core/src/automation-setup-cli.ts": "the server operator's --check: one value sent to this Installation itself on 127.0.0.1, to a test Metric of an admin's Workspace; a Practice Workspace is never one the command manages",
   "packages/core/src/operator-import.ts": "the operator's copy of an operator import (counts and a digest, no content) to an Installation Admin of hosted Ziffr, of no Workspace; a Practice Workspace is never the customer's imported one",
   "packages/core/src/feedback-github.ts": "feedback is refused from a Practice Workspace when it is written",
   "packages/core/src/trial-count.ts": "counts a started trial in the operator's own statistics: only the event's name and the Installation's own address, of no Workspace and no person, and only where ZIFFR_STATS_URL is set (never in the demo or a Practice Workspace, which start no trial)",

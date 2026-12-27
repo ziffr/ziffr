@@ -1,41 +1,64 @@
 "use client";
 // "Who sends it" on the New metric page (GLOSSARY: Submitter, Feed): a first choice between people and a Feed. People are
-// chips with a searchable picker (works with 5 or 500); a Feed is chosen from the Workspace's own. Posts one `submitters`
-// field per chosen person and one `feeds` field per chosen Feed; the core checks both again.
-import Link from "next/link";
+// chips with a searchable picker (works with 5 or 500); a Feed is chosen from the Workspace's own, or (Owners and
+// Admins) named anew, with an optional Automation Template to download once the Metric exists. Posts one `submitters`
+// field per chosen person, `feeds` for a chosen Feed or `new_feed` for a new one, and `template`; the core checks all again.
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { FoldGroup } from "@/components/fold-group";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { MetricsSidePanel } from "@/components/metrics-side-panel";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { periodReason, TemplatePicker, templatePeriods, type PickerTemplate } from "@/components/template-picker";
+import { PERIOD_LABEL } from "@ziffr/core/periods";
+import type { Period } from "@ziffr/core/types";
+import { useFormPeriod } from "./period";
 
 /** A person who may be a Submitter: name, role and colour only. */
 export type Sender = { id: string; name: string; role: string; color: string };
 type Mode = "people" | "feed";
 
 /** The "Who sends it" card: People or A Feed, chips and a picker, hidden fields for the form. `children` are extra rows (a copied Workflow). */
-export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, children }: { people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; children?: React.ReactNode }) {
+export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, templates = [], children }: { people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: PickerTemplate[]; children?: React.ReactNode }) {
   const [mode, setMode] = useState<Mode>("people");
   const [chosen, setChosen] = useState<string[]>(initial);
   const [feed, setFeed] = useState("");
+  const [newName, setNewName] = useState("");
+  const [template, setTemplate] = useState("");
+  // The period the last chosen template set, to say so.
+  const [set, setSet] = useState<Period | null>(null);
+  const { period, chosen: periodChosen, suggest } = useFormPeriod();
   const [open, setOpen] = useState(false);
   const byId = new Map(people.map((p) => [p.id, p]));
   const label = (p: Sender) => (p.id === viewer ? "You" : p.name);
-  const feedName = feeds.find((f) => f.id === feed)?.name;
+  const isNew = feed === "new" && mayCreateFeeds;
+  const feedName = isNew ? newName.trim() : feeds.find((f) => f.id === feed)?.name;
   const parts = [
     chosen.length === 1 && chosen[0] === viewer ? "You" : chosen.length ? `${chosen.length} ${chosen.length === 1 ? "person" : "people"}` : "",
     feedName ? `Feed: ${feedName}` : "",
   ].filter(Boolean);
   const left = people.filter((p) => !chosen.includes(p.id));
+  const picked = templates.find((t) => t.id === template);
+  const misfit = picked ? periodReason(picked, period) : null;
+  const pick = (id: string) => {
+    setTemplate(id);
+    const next = templates.find((t) => t.id === id);
+    // A period the person chose stays; otherwise it is set to the shortest one the template needs.
+    const needed = next && !periodChosen && periodReason(next, period) ? templatePeriods(next)[0] : null;
+    if (needed) suggest(needed);
+    setSet(needed);
+  };
 
   return (
     <FoldGroup title="Who sends it" summary={parts.length ? parts.join(", ") : "Nobody yet"}>
       <div className="grid gap-4">
         {chosen.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
-        {feed && <input type="hidden" name="feeds" value={feed} />}
+        {feed && !isNew && <input type="hidden" name="feeds" value={feed} />}
+        {isNew && newName.trim() && <input type="hidden" name="new_feed" value={newName.trim()} />}
+        {template && !misfit && feedName && <input type="hidden" name="template" value={template} />}
         <ToggleGroup aria-label="Who sends the values" value={[mode]} onValueChange={(v) => { if (v[0]) setMode(v[0] as Mode); }} variant="outline" spacing={0}>
           <ToggleGroupItem value="people" className="max-sm:min-h-11">People</ToggleGroupItem>
           <ToggleGroupItem value="feed" className="max-sm:min-h-11">A Feed</ToggleGroupItem>
@@ -72,28 +95,32 @@ export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, chi
         </div>
 
         <div hidden={mode !== "feed"} className="grid gap-2">
-          {feeds.length ? (
+          {feeds.length || mayCreateFeeds ? (
             <>
               <Label htmlFor="new-feed">Values from a Feed</Label>
               <NativeSelect id="new-feed" value={feed} onChange={(e) => setFeed(e.target.value)} className="w-full">
                 <option value="">No Feed</option>
                 {feeds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {mayCreateFeeds && <option value="new">A new Feed…</option>}
               </NativeSelect>
-              <p className="text-xs text-muted-foreground">A Feed sends through the API, which this turns on. It is never asked for a value.{chosen.length ? ` The ${chosen.length === 1 ? "person" : "people"} chosen under People send too.` : ""}</p>
+              {isNew && (
+                <>
+                  <Label htmlFor="new-feed-name">Name of the new Feed</Label>
+                  <Input id="new-feed-name" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} placeholder="e.g. HubSpot" className="h-11 text-base md:h-9 md:text-sm" />
+                </>
+              )}
+              {mayCreateFeeds && feedName && templates.length > 0 && (
+                <>
+                  <TemplatePicker id="new-feed-template" value={template} onChange={pick} templates={templates} why={(t) => periodReason(t, periodChosen ? period : null)} />
+                  {picked && set === period && !misfit && <p className="text-xs font-medium" role="status">Set to {PERIOD_LABEL[set].toLowerCase()} for {picked.label}.</p>}
+                  {misfit && <p className="text-xs text-destructive" role="status">{picked!.label}: {misfit.charAt(0).toLowerCase() + misfit.slice(1)} It is not used.</p>}
+                  {picked && !misfit && <p className="text-xs text-muted-foreground">Once the Metric is created, its download is offered at once.</p>}
+                </>
+              )}
+              <p className="text-xs text-muted-foreground">A Feed is a program that sends values in, such as n8n or a data warehouse. It sends through the API, which this turns on, and is never asked for a value.{chosen.length ? ` The ${chosen.length === 1 ? "person" : "people"} chosen under People send too.` : ""}</p>
             </>
           ) : (
-            <div className="rounded-[var(--radius-card)] border border-border p-4 text-sm">
-              <p className="font-medium">No Feed yet.</p>
-              <p className="mt-1 text-muted-foreground">A Feed is a program that sends values in, such as n8n or a data warehouse.</p>
-              {mayCreateFeeds ? (
-                <>
-                  <Link href="/connectors/coming-in/feeds" className={buttonVariants({ className: "mt-3 max-sm:min-h-11" })}>Set up a Feed</Link>
-                  <p className="mt-3 text-muted-foreground">Start from a template: <Link href="/connectors/coming-in/send" className="inline-flex min-h-11 items-center underline sm:min-h-0">n8n or Zapier</Link>. Their files come once the Metric exists.</p>
-                </>
-              ) : (
-                <p className="mt-2 text-muted-foreground">An Owner or Admin must set one up.</p>
-              )}
-            </div>
+            <p className="rounded-[var(--radius-card)] border border-border p-4 text-sm"><span className="font-medium">No Feed yet.</span> An Owner or Admin must set one up.</p>
           )}
         </div>
         {children}

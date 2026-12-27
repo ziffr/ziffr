@@ -12,6 +12,9 @@ import { LoginForm } from "./form";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { trialsOpen } from "@ziffr/core/trials";
 import { turnstileSiteKey } from "@/lib/turnstile";
+import { cleanPartnerCode } from "@ziffr/core/partner-code-shape";
+import { installationIsHosted } from "@ziffr/core/organisations";
+import { partnerWords } from "@/lib/partner-words";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { publicAnnouncements } from "@ziffr/core/installation-announcements";
@@ -47,7 +50,7 @@ async function publicLine() {
 }
 
 /** Sign in, or start an account where trials are offered. */
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; failed?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; failed?: string; partner?: string }> }) {
   if (await sessionUser()) redirect("/");
   const announcements = await publicLine();
   // A public demo (ZIFFR_DEMO_ONLY=1): no sign-in, only the way in to the demo and to Ziffr itself.
@@ -73,6 +76,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const offers = await whatThisZiffrOffers(settings);
   const siteKey = turnstileSiteKey(settings);
   const tips = offers.trial && (await noteTipsDefault(settings));
+  // A sign-up link's Partner Code (hosted only) travels with the sign-in link, so it works in another browser too.
+  const partner = cleanPartnerCode(sp.partner);
+  const noted = partner && (!sp.next || sp.next === "/") && (await installationIsHosted()) ? partner : null;
   // The form stays when trials are full: whoever has one already still signs in to it.
   const full = offers.trial ? !(await trialsOpen()) : false;
   // The Admin Address (spec 0066) serves no demo, so it offers none.
@@ -82,10 +88,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <LoginForm above={<>
       <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
       {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
+      {noted && <p className="mb-6 break-words rounded-[var(--radius-control)] border border-border p-3 text-sm">{partnerWords(noted)}</p>}
       {/* Said before the address is given, also while trials are full: an invited person still comes this way. */}
       {tips && <TipsNotice className="mb-6" />}
       {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
-    </>} next={sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
+    </>} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
   );
   return (
     <>

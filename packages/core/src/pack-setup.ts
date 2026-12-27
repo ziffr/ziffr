@@ -11,7 +11,9 @@
 // only with members). A Share is made only when ticked, and nobody, the actor included, is sent a Prompt unless
 // sending the first requests was chosen. A Derived Metric's formula is checked like any other. A Total is made and
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
+import { totalParts } from "@ziffr/pack";
 import { db } from "./db";
+import { openRows } from "./sealed-columns";
 import { packWord, track } from "./analytics";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { RevealNeedsConfirm } from "./reveal-consent";
@@ -41,7 +43,9 @@ import { addTotalPart } from "./total-changes";
 import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type PackSetupRoom } from "./pack-setup-install";
 import type { Slot, WorkflowTemplateBody } from "./types";
 import type { KeptOverview, PackNumber } from "@ziffr/pack/comes-from";
+import type { PackHierarchy } from "@ziffr/pack/pack-hierarchies";
 import { workspaceToday } from "./workspace-clock";
+import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 
 export type { PackSetupInput, PackSetupRoom };
 
@@ -63,6 +67,9 @@ export type PackSetupOptions = {
   /** Whether the Pack names Positions or Repeats: the form then asks who fills them and shows the plan. */
   positions: boolean;
   repeats: { key: string; name: string; max: number }[];
+  /** The Hierarchies the Pack brings, and why they cannot be set up here (a Business feature), or null when they can. */
+  hierarchies: { key: string; name: string; items: number; numbers: string[] }[];
+  hierarchiesRefusal: string | null;
   people: { id: string; name: string }[];
   /** The Workspace's live Feeds (names and ids), one of which may be the Submitter of every Metric made. */
   feeds: { id: string; name: string }[];
@@ -78,6 +85,8 @@ export type PackSetupOptions = {
 /** What was made. `dashboardId` and `workflowId` are the first of each. */
 export type PackSetupResult = { metrics: { id: number; slug: string; name: string; /** The Pack's key of the entry it was made from. */ key: string; /** The name of the Repeat's line it was made for, or null. */ line: string | null; /** False for a Derived Metric or a Total, which a Feed cannot fill. */ takesValues: boolean }[]; dashboardId: number | null; workflowId: number | null;
   dashboards: { id: number; name: string }[]; workflows: { id: number; name: string }[];
+  /** The names of the Hierarchies made. */
+  hierarchies: string[];
   /** How many Shares were made, and how many requests for values went out at once. */
   shares: number; messages: number;
   /** That some Submitters named at Set up unsubscribed, so no email asks them, in words; null when none did. */
@@ -97,6 +106,32 @@ export type PackSetupResult = { metrics: { id: number; slug: string; name: strin
 /** An error's words when they are Ziffr's own, written for people: a plain Error, a refusal or a limit. */
 export const wordsForPeople = (e: unknown): string | null =>
   e instanceof Error && e.message && (Object.getPrototypeOf(e) === Error.prototype || e instanceof Forbidden || e instanceof LimitReached || e instanceof MetricKept) ? e.message : null;
+
+const hierarchiesRefusal = async (actor: Actor) => (hierarchyKit() ? hierarchyKit()!.refusal(actor) : NO_HIERARCHIES);
+
+/** Makes the picked Hierarchies of a Pack, from this month. One that cannot be made never stops the Set up: what was
+ * left out, and why, is said with what is left to do by hand. */
+async function makeHierarchies(actor: Actor, all: PackHierarchy[], picked: string[] | undefined) {
+  const wanted = all.filter((h) => Array.isArray(picked) && picked.includes(h.key));
+  const made: string[] = [];
+  const byHand: string[] = [];
+  if (!wanted.length) return { made, byHand };
+  const why = await hierarchiesRefusal(actor);
+  if (why) return { made, byHand: [`${wanted.map((h) => `“${h.name}”`).join(", ")} was left out. ${why}`] };
+  const from = (await workspaceToday(actor.workspaceId)).slice(0, 7) + "-01";
+  for (const h of wanted) {
+    try {
+      const r = await hierarchyKit()!.create(actor, h, from);
+      if (r.made) made.push(h.name);
+      else byHand.push(`There is a Hierarchy called “${h.name}” already, so it stays as it is.`);
+      if (r.leftOut.length) byHand.push(`“${h.name}” was set up without ${r.leftOut.join(", ")}: Ratings are not in this Workspace's plan.`);
+    } catch (e) {
+      if (!wordsForPeople(e)) console.error("Setting up a Hierarchy from a Starter Kit stopped:", e);
+      byHand.push(`“${h.name}” could not be set up completely. ${wordsForPeople(e) ?? ""}`.trim());
+    }
+  }
+  return { made, byHand };
+}
 
 const approversWanted = (body: WorkflowTemplateBody) => body.steps.reduce((n, s) => (s.type === "approve" ? n + s.approvers : n), 0);
 
@@ -127,6 +162,8 @@ export async function packSetupOptions(actor: Actor, installId: number): Promise
     feeds: await feedChoices(actor),
     templates: feedTemplates(),
     metrics: choices,
+    hierarchies: p.hierarchies.map((h) => ({ key: h.key, name: h.name, items: h.items.length, numbers: h.numbers.map((n) => n.name) })),
+    hierarchiesRefusal: p.hierarchies.length ? await hierarchiesRefusal(actor) : null,
     refusal: await roomFor(actor, 1),
     room: await roomNow(actor, SETUP_METRICS_MAX),
   };
@@ -151,8 +188,8 @@ export type Progress = {
  * are the parts, since the targets are set there. */
 export function targetsToSet(entries: Iterable<EntryRow>, made: PackSetupResult["metrics"]): PackSetupResult["targetsToSet"] {
   const all = [...entries];
-  const parts = new Map(all.flatMap((e): [string, string][] => { const total = entryTotal(e); return total?.targets === "parts" ? [[e.pack_key, total.of]] : []; }));
-  const keys = new Set(all.flatMap((e) => (e.formula ? targetInputs(e.formula).map((k) => parts.get(k) ?? k) : [])));
+  const parts = new Map(all.flatMap((e): [string, string[]][] => { const total = entryTotal(e); return total?.targets === "parts" ? [[e.pack_key, totalParts(total)]] : []; }));
+  const keys = new Set(all.flatMap((e) => (e.formula ? targetInputs(e.formula).flatMap((k) => parts.get(k) ?? [k]) : [])));
   return made.filter((m) => keys.has(m.key)).map(({ slug, name }) => ({ slug, name }));
 }
 
@@ -179,7 +216,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
       // A Derived Metric takes no values, so no Source and no Workflow.
       // One that takes values and has no Workflow of this run may join the one ticked of what was set up before.
       sources: e.formula ? [] : planned.sources ?? e.sources, fromCatalogId: e.id, workflowId: planned.workflow ? done.workflows.get(planned.workflow)! : e.formula ? null : b.additions.join,
-    });
+    }, undefined, { installationFigures: b.uncounted === true });
     // The entry's Tags were put on it by createMetric, as this person; a limit leaves words out, never the Metric.
     if (m.tagsLeftOut.length) done.tagsLeftOut.push({ metric: planned.name, tags: m.tagsLeftOut });
     if (m.otherNamesLeftOut.length || m.otherNamesHidden) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut, hidden: m.otherNamesHidden });
@@ -192,6 +229,37 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     done.metrics.set(planned.plan, one);
     await record.made({ kind: "metric", key: e.pack_key, line: planned.line, id: m.id });
   }
+}
+
+type Reused = { planned: PlannedMetric; archived: boolean }[];
+
+/** For the operations set-up run again (its Feed deleted, or an earlier run stopped part way): each planned Metric that
+ * is already there, marked as holding the Installation's figures, is taken as made, found by its catalog entry, else by
+ * its name; a dashboard of the planned name too. Refused when that would leave more marked Metrics than one set. */
+async function reuseOperations(ws: string, b: Blueprint, done: Progress): Promise<Reused> {
+  const { data: stored, error } = await db().from("metrics").select("id, slug, name, from_catalog_id, archived_at").eq("workspace_id", ws).eq("installation_figures", true).order("id");
+  if (error) throw new Error("The Metrics could not be read.");
+  if (!stored?.length) return [];
+  // Names are sealed in the database; opened to be compared (spec 0028).
+  const marked = await openRows("metrics", ws, stored);
+  const left = new Set(marked);
+  const reused: Reused = [];
+  for (const planned of b.metrics) {
+    const rows = [...left];
+    const found = rows.find((m) => m.from_catalog_id === planned.entry.id) ?? rows.find((m) => String(m.name).toLowerCase() === planned.name.toLowerCase());
+    if (!found) continue;
+    left.delete(found);
+    done.metrics.set(planned.plan, { id: found.id as number, slug: found.slug as string, name: found.name as string, key: planned.entry.pack_key, line: planned.line?.name ?? null, takesValues: !isComputed(planned.entry) });
+    reused.push({ planned, archived: found.archived_at !== null });
+  }
+  if (reused.length < b.metrics.length && marked.length + b.metrics.length - reused.length > b.metrics.length)
+    throw new Refused("Some Metrics of an earlier set-up could not be recognised. Give them their first names back or delete them, then set it up again.");
+  const { data: boards } = await db().from("dashboards").select("id, name").eq("workspace_id", ws).in("name", b.dashboards.map((d) => d.name)).order("id");
+  for (const d of b.dashboards) {
+    const found = boards?.find((x) => x.name === d.name);
+    if (found) done.dashboards.set(d.plan, { id: found.id as number, name: d.name });
+  }
+  return reused;
 }
 
 /** Puts the people and the Feed on the Metrics just made: Submitters, who are asked at once only when sending the
@@ -330,7 +398,7 @@ export type GuidedStep = {
  * `run`, checks everything, the Workspace Limit for the whole set included, makes the Workflows and the first Metrics;
  * each further one, with the `run` the last answered and the same choices, makes the next Metrics; the last makes the
  * dashboards and the ticked Shares. A step that stops ends the Set up and says what was made. */
-export async function setUpStep(actor: Actor, installId: number, input: PackSetupInput, run: SetupRun | null = null, size = SETUP_STEP_METRICS, guided: GuidedStep | null = null): Promise<PackSetupStep> {
+export async function setUpStep(actor: Actor, installId: number, input: PackSetupInput, run: SetupRun | null = null, size = SETUP_STEP_METRICS, guided: GuidedStep | null = null, uncounted = false): Promise<PackSetupStep> {
   assertSetsUp(actor);
   const p = await installedForSetup(actor, Number(installId));
   const mark = itemHash(input);
@@ -340,11 +408,16 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   // dashboards, Shares and the Send Snapshot step. All of it was checked; only what changed meanwhile can still refuse.
   const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
+  let reused: Reused = [];
+  let hierarchies: Awaited<ReturnType<typeof makeHierarchies>> = { made: [], byHand: [] };
   try {
-    b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null);
+    b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null, uncounted);
+    b.uncounted = uncounted;
     // Taken up first, so a step that is refused still says what was made.
     if (resumed) await takeUp(actor, b, resumed.made, done);
     if (b.problems.length) throw new Error(b.problems[0]);
+    // A repeated operations set-up takes up what an earlier one made: there is never a second uncounted set.
+    if (uncounted) reused = await reuseOperations(actor.workspaceId, b, done);
     if (!resumed) record = await startSetupRecord(actor, p.install, b.lines, b.fills, mark);
     await guided?.record.layOut(b.lines, b.fills, guided.heldFor);
     // A guided set-up that stopped may not have made every Workflow.
@@ -353,7 +426,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     // Made before a guided set-up stopped, without all their people.
     const unstaffed = b.metrics.filter((m) => guided?.record.unstaffed.has(done.metrics.get(m.plan)?.id ?? 0));
     await makeMetrics(actor, b, todo, record!, done);
-    const staffing = [...unstaffed, ...todo];
+    const staffing = [...unstaffed, ...todo, ...reused.filter((r) => !r.archived).map((r) => r.planned)];
     // A guided set-up sends nothing, whatever the input says.
     await addPeople(actor, staffing, b.feed, !guided && input?.askNow === true, record!, done);
     await guided?.record.staffed(staffing.map((m) => done.metrics.get(m.plan)!.id));
@@ -363,8 +436,11 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     }
     await makeDashboards(actor, b, p.theme, tickedShares(b, input?.shares), record!, done);
     await guided?.after(b, done.metrics);
+    // The guided and the operations set-up make none.
+    if (!guided && !uncounted) hierarchies = await makeHierarchies(actor, p.hierarchies, input?.hierarchies);
     await record!.finish(done.messages);
   } catch (e) {
+    for (const r of reused) done.metrics.delete(r.planned.plan);
     // Nothing made leaves no record; else it is ended, and what was made stays. A guided set-up's stays open, and its
     // caller lets go of it.
     const nothing = !resumed && !done.metrics.size && !done.workflows.size && !done.dashboards.size;
@@ -375,22 +451,23 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const dashboards = [...done.dashboards.values()];
   // Counts only: who was put where is in each change's own record.
   const positions = [b.fills, ...b.lines.map((l) => l.fills)].flatMap((f) => [...f.values()].filter((ids) => ids.length)).length;
-  await audit(actor, { kind: "pack.set_up", object: { type: "pack", id: p.install.id, name: p.install.name }, details: { version: p.install.version, metrics: done.metrics.size, dashboard: dashboards.length > 0, workflow: workflows.length > 0, feed: b.feed !== null, positions, lines: b.lines.length, shares: done.shares, messages: done.messages, ...(input.adding ? { added_line: true, widgets: done.widgets, totals: done.totals, joined_workflow: b.additions.join !== null } : {}) } });
+  await audit(actor, { kind: "pack.set_up", object: { type: "pack", id: p.install.id, name: p.install.name }, details: { version: p.install.version, metrics: done.metrics.size, dashboard: dashboards.length > 0, workflow: workflows.length > 0, feed: b.feed !== null, positions, lines: b.lines.length, shares: done.shares, messages: done.messages, ...(hierarchies.made.length ? { hierarchies: hierarchies.made.length } : {}), ...(input.adding ? { added_line: true, widgets: done.widgets, totals: done.totals, joined_workflow: b.additions.join !== null } : {}) } });
   const metrics = [...done.metrics.values()];
   // The Pack by its id when it is one of Ziffr's own, or by its public slug when it is a signed Marketplace Pack; anything else is "custom". A failure to read it never fails the set-up.
   const known = await db().from("pack_installs").select("pack_id, signed, source").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
   track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed, known?.source), steps_done: metrics.length });
   const stoppedNote = await unsubscribedNote(actor, b);
-  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: [...b.additions.byHand, ...(done.widgetsKept ? [`${done.widgetsKept} widget${done.widgetsKept === 1 ? " was" : "s were"} left as ${done.widgetsKept === 1 ? "it is" : "they are"}: adding the new Metrics would show them to people who cannot see them yet. Add them by hand; that asks you first.`] : [])], targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
+  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, hierarchies: hierarchies.made, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: [...b.additions.byHand, ...hierarchies.byHand, ...(done.widgetsKept ? [`${done.widgetsKept} widget${done.widgetsKept === 1 ? " was" : "s were"} left as ${done.widgetsKept === 1 ? "it is" : "they are"}: adding the new Metrics would show them to people who cannot see them yet. Add them by hand; that asks you first.`] : [])], targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
 }
 
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a
  * Derived Metric after its inputs, which are made too; the Workflows (made first, so the Metrics take them) and the
  * dashboards with their Slots filled; the people of each Position written into the ordinary places, and the Shares
- * ticked, no others. Everything is checked before anything is made, the Workspace Limit included. A record keeps what
+ * ticked, no others. Everything is checked before anything is made, the Workspace Limit included (`uncounted` is the
+ * operations set-up's own, never from a browser or a program: its Metrics count towards no limit). A record keeps what
  * was made. Audited with counts, and each thing as any other. */
-export async function setUpFromPack(actor: Actor, installId: number, input: PackSetupInput): Promise<PackSetupResult> {
-  const step = await setUpStep(actor, installId, input, null, Number.POSITIVE_INFINITY);
+export async function setUpFromPack(actor: Actor, installId: number, input: PackSetupInput, uncounted = false): Promise<PackSetupResult> {
+  const step = await setUpStep(actor, installId, input, null, Number.POSITIVE_INFINITY, null, uncounted);
   if (!step.done) throw new Error("Setting up stopped on something unexpected.");
   return step.result;
 }

@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The limits of one PDF. */
-export const LIMITS = { timeoutMs: 45_000, maxPages: 100, maxBytes: 10 * 1024 * 1024, maxBody: 512 };
+export const LIMITS = { timeoutMs: 45_000, revealMs: 15_000, maxPages: 100, maxBytes: 10 * 1024 * 1024, maxBody: 512 };
 
 /** A request this service takes: a deck id and a Print Pass, nothing else. Null for anything else. */
 export function requestOf(body) {
@@ -111,6 +111,18 @@ export function browserArgs(app, profile, sandbox = false) {
   ];
 }
 
+/** What the page runs before it is printed; it answers how many slides are drawn. The app streams the page: the slides arrive
+ * in a hidden element, and React shows them a moment after the load event. Printed before that, the file is one empty page. So
+ * it waits until they are shown (at most `revealMs`), then for the fonts and pictures; slides still hidden count as none. */
+export const pageReady = (revealMs) => `(async () => {
+  const shown = () => document.querySelector("[data-deck-print]")?.checkVisibility() ?? false;
+  for (const end = Date.now() + ${revealMs}; !shown() && Date.now() < end;) await new Promise((next) => setTimeout(next, 25));
+  if (!shown()) return 0;
+  await document.fonts.ready;
+  await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+  return document.querySelectorAll("[data-deck-print] [data-print-page]").length;
+})()`;
+
 /** Opens the print page of one deck with its pass in a browser of its own and returns the PDF and its page count. */
 export async function renderPdf({ deckId, pass }, { appUrl, browser, limits = LIMITS, sandbox = false }) {
   const app = new URL(appUrl);
@@ -151,7 +163,7 @@ export async function renderPdf({ deckId, pass }, { appUrl, browser, limits = LI
       if (status !== 200) throw new Failed("page_refused");
       const { result } = await send("Runtime.evaluate", {
         returnByValue: true, awaitPromise: true,
-        expression: "(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))); return document.querySelectorAll('[data-deck-print] [data-print-page]').length; })()",
+        expression: pageReady(limits.revealMs),
       }, session);
       const pages = result.value;
       if (!pages) throw new Failed("no_slides");
@@ -222,6 +234,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error("pdf: no Chromium found (ZIFFR_PDF_BROWSER).");
     process.exit(1);
   }
-  const options = { appUrl: env.ZIFFR_APP_URL || "http://app:3000", browser, sandbox: env.ZIFFR_PDF_SANDBOX === "1" };
+  const options = { appUrl: env.ZIFFR_APP_URL || "http://ziffr-app:3000", browser, sandbox: env.ZIFFR_PDF_SANDBOX === "1" };
   service({ secret, render: (wanted) => renderPdf(wanted, options) }).listen(Number(env.ZIFFR_PDF_PORT || 3100), "0.0.0.0", () => console.log("pdf: ready"));
 }

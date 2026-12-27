@@ -2,7 +2,7 @@
 // text boxes, shapes, lines, connectors, groups (so charts), tables, pictures and the slide's placeholders. Colours name
 // the file's theme and fonts its heading and text face, so changing them in PowerPoint reaches every slide. Every word
 // goes through the escaping of ./xml. Pure.
-import { ARROW_TIP, boundsOf, type Box, type ConnectorObj, type LineObj, type Obj, type Para, type PictureObj, type Run, type ShapeObj, type TableObj, type TextBody, type TextObj } from "@ziffr/core/deck-drawing/objects";
+import { ARROW_TIP, boundsOf, ROUND, type Box, type ConnectorObj, type LineObj, type Obj, type Para, type PictureObj, type Run, type ShapeObj, type TableObj, type TextBody, type TextObj } from "@ziffr/core/deck-drawing/objects";
 import { hexOf, paintOf, type Emphasis, type Role, type Slots } from "@ziffr/core/deck-drawing/theme";
 import { plainPaint, type PlainPaint } from "./plain";
 import { emu, esc, hundredths, type Links } from "./xml";
@@ -141,7 +141,9 @@ const noLine = "<a:ln><a:noFill/></a:ln>";
 
 /** A preset's adjustments: an arrow's point reaches as far in as the drawing says; every other shape keeps its own. */
 const adjust = (shape: ShapeObj | undefined) =>
-  shape?.shape === "homePlate" ? `<a:avLst><a:gd name="adj" fmla="val ${ARROW_TIP * 100_000}"/></a:avLst>` : "<a:avLst/>";
+  shape?.shape === "homePlate" ? `<a:avLst><a:gd name="adj" fmla="val ${ARROW_TIP * 100_000}"/></a:avLst>`
+  : shape?.shape === "roundRect" ? `<a:avLst><a:gd name="adj" fmla="val ${Math.round(Math.min(0.5, ROUND / Math.min(shape.w, shape.h)) * 100_000)}"/></a:avLst>`
+  : "<a:avLst/>";
 
 /** A text box or a preset shape. */
 function shapeXml(look: Look, links: Links, o: ShapeObj | TextObj, id: number): string {

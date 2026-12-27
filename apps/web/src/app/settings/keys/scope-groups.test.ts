@@ -1,13 +1,13 @@
 // The Access Keys page's groups of scopes (GLOSSARY: Access Key).
 import { describe, expect, it } from "vitest";
-import { CREATING_SCOPES, SCOPES } from "@ziffr/core/actor";
+import { AFTER_YES_SCOPES, CREATING_SCOPES, SCOPES } from "@ziffr/core/actor";
 import { offeredScopeGroups } from "./scope-groups";
 
 const listed = (o: Parameters<typeof offeredScopeGroups>[0]) => offeredScopeGroups(o).flatMap((g) => g.scopes);
 
 describe("offeredScopeGroups", () => {
-  it("lists every scope exactly once for an Owner", () => {
-    expect(listed({ canCreate: true, canReadUsage: true, role: "owner" }).sort()).toEqual([...SCOPES].sort());
+  it("lists every scope a program's key may hold exactly once for an Owner", () => {
+    expect(listed({ canCreate: true, canReadUsage: true, role: "owner" }).sort()).toEqual(SCOPES.filter((s) => !AFTER_YES_SCOPES.includes(s)).sort());
   });
 
   it("leaves out what a Member is not offered", () => {

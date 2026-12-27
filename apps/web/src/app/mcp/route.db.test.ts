@@ -11,7 +11,7 @@ import { removeMember } from "@ziffr/core/handover";
 import { accessLogOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { createServer } from "@ziffr/mcp";
 import { Ziffr } from "@ziffr/sdk";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inProcessFetch, matchRoute, NOT_IN_PROCESS, ROUTES } from "@/lib/api-in-process";
@@ -88,6 +88,17 @@ describe("/mcp", () => {
     expect(text(refused)).toContain("Not found.");
     const log = await accessLogOf(key.id);
     expect(log.map((l) => `${l.method} ${l.status}`)).toEqual(expect.arrayContaining(["GET 200", "POST 201", "GET 404"]));
+  });
+
+  it("reads Hierarchies through the API too (spec 0131)", async () => {
+    const { key } = await setup();
+    const client = await remote(key.secret);
+    const listed = await client.callTool({ name: "list_hierarchies", arguments: {} });
+    expect(listed.isError, text(listed)).toBeFalsy();
+    expect(json(listed)).toEqual({ hierarchies: [] });
+    const item = await client.callTool({ name: "get_hierarchy_item", arguments: { item_id: "00000000-0000-0000-0000-000000000000" } });
+    expect(item.isError).toBe(true);
+    expect(text(item)).not.toContain("no such route");
   });
 
   it("deletes no Metric: delete_metric says what deleting would do and links to it (#1497)", async () => {
@@ -234,14 +245,23 @@ describe("/mcp", () => {
     const get = await GET(new Request(MCP, { headers: auth }));
     expect(get.status).toBe(405);
     expect(get.headers.get("allow")).toBe("POST");
+    // One check_setup call alone may carry a Set-up File of up to 1 MiB (spec 0135); nothing else may.
+    const call = (name: string) => POST(new Request(MCP, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { file: { pad: "x".repeat(400_000) } } } }), headers: { authorization: `Bearer ${key.secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" } }));
+    expect((await call("check_setup")).status).toBe(200);
+    expect((await call("list_metrics")).status).toBe(413);
+    // Without "metrics:read" the larger room is not given, and a refused request counts against the key's limit.
+    const other = await setup(["values:submit"]);
+    const refused = await POST(new Request(MCP, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_setup", arguments: { file: { pad: "x".repeat(400_000) } } } }), headers: { authorization: `Bearer ${other.key.secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" } }));
+    expect(refused.status).toBe(413);
+    expect((await accessLogOf(other.key.id)).map((c) => c.status)).toContain(413);
     // A declared length over the limit, and a chunked body without one that passes it.
     const declared = await POST(new Request(MCP, { method: "POST", body: "x".repeat(300 * 1024), headers: { ...auth, "content-type": "application/json", "content-length": String(300 * 1024) } }));
     expect(declared.status).toBe(413);
     let sent = 0;
-    const stream = new ReadableStream<Uint8Array>({ pull(c) { if (sent++ > 1000) return c.close(); c.enqueue(new Uint8Array(1024).fill(32)); } });
+    const stream = new ReadableStream<Uint8Array>({ pull(c) { if (sent++ > 4000) return c.close(); c.enqueue(new Uint8Array(1024).fill(32)); } });
     const big = await POST(new Request(MCP, { method: "POST", body: stream, duplex: "half", headers: { ...auth, "content-type": "application/json" } } as RequestInit));
     expect(big.status).toBe(413);
-    expect(sent).toBeLessThan(300);
+    expect(sent).toBeLessThan(1400); // never more than a set-up check's room is read
     process.env.ZIFFR_REMOTE_MCP = "0";
     try {
       expect((await post(initialize, auth)).status).toBe(404);
@@ -268,6 +288,48 @@ describe("/mcp", () => {
     expect(matchRoute("metrics/%E0%A4%A")).toBeNull();
     expect(matchRoute("feed/observations")).toBeNull();
     expect(matchRoute("metrics//observations")).toBeNull();
+  });
+
+  // Ticket #3636: a tool whose endpoint the in-process API does not know answers "No such endpoint."
+  it("has a route for every API call of every tool", async () => {
+    const { key } = await setup();
+    const listed = (await (await remote(key.secret)).listTools()).tools.map((t) => t.name);
+    // Each tool's part of the source, and the SDK methods it names (helpers after a tool count to it).
+    const source = readFileSync(fileURLToPath(new URL("../../../../../packages/mcp/src/server.ts", import.meta.url)), "utf8");
+    const parts = source.split(/server\.registerTool\(\s*"/).map((part) => ({ tool: /^[a-z_]+(?=")/.exec(part)?.[0] ?? "a helper", calls: [...new Set([...part.matchAll(/\bziffr((?:\.[a-zA-Z]+)+)\(/g)].map((m) => m[1].slice(1)))] }));
+    expect(listed.filter((name) => !parts.some((p) => p.tool === name))).toEqual([]);
+
+    const sent: [method: string, path: string][] = [];
+    const ziffr = new Ziffr({ url: "http://localhost:3000", accessKey: key.secret, maxRetries: 0, fetch: async (input, init) => {
+      const req = new Request(input, init);
+      sent.push([req.method, new URL(req.url).pathname.replace("/api/v1/", "")]);
+      return Response.json({ items: [], nextCursor: null });
+    } });
+    const missing: string[] = [];
+    for (const { tool, calls } of parts) {
+      for (const call of calls) {
+        const names = call.split(".");
+        const owner = names.slice(0, -1).reduce((o, n) => (o as Record<string, unknown>)[n], ziffr as unknown) as Record<string, (...a: unknown[]) => unknown>;
+        sent.length = 0;
+        const result = owner[names.at(-1)!].call(owner, "1", "1", [], {});
+        // A list that pages is an async iterable; everything else a promise. What they make of the answer is not the point.
+        try {
+          if (result && typeof result === "object" && Symbol.asyncIterator in result) for await (const _ of result as AsyncIterable<unknown>) break;
+          else await result;
+        } catch { /* the stand-in answer has no shape */ }
+        if (!sent.length) missing.push(`${tool}: ziffr.${call} sent no request`);
+        for (const [method, path] of sent) if (!(matchRoute(path)?.mod as Record<string, unknown> | undefined)?.[method]) missing.push(`${tool}: ${method} ${path}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("refuses to run a Workflow for an assistant, and says whose job it is", async () => {
+    const { w, sara } = await setup();
+    const key = await createAccessKey(w.actor(sara, "owner"), { name: "Runner", scopes: ["metrics:read", "workflows:run"], expiresOn: inDays(30) });
+    const res = await (await remote(key.secret)).callTool({ name: "run_workflow", arguments: { id: "1" } });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toContain("program's own Access Key");
   });
 
   it("never caches an answer and sends no CORS headers", async () => {

@@ -133,15 +133,23 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
   ]);
   // Read after the values, so a value that arrived while they were read is not written before it is approved.
   const waiting = new Set<string>();
+  // The Metrics with any made-up value. prev and change carry one into later periods, so no calculation from them is written.
+  const invented = new Set<number>();
   for (let at = 0; at < inputs.length; at += CHUNK) {
     const some = inputs.slice(at, at + CHUNK);
     const states = await allRows<{ metric_id: number; period_start: string }>((from, to) =>
       mustRead(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", some).in("state", [...NOT_FINAL_STATES]).order("metric_id").order("period_start").range(from, to), UNREAD));
     for (const s of states) waiting.add(`${s.metric_id} ${s.period_start}`);
+    // A made-up value, and whatever is calculated from one, never goes into a file.
+    const madeUp = await allRows<{ metric_id: number; period_start: string }>((from, to) =>
+      mustRead(db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", some).eq("made_up", true).order("id").range(from, to), UNREAD));
+    for (const s of madeUp) { waiting.add(`${s.metric_id} ${s.period_start}`); invented.add(s.metric_id); }
   }
   const out: ValueRow[] = [];
   for (const m of shown) {
     const used = withInputs(all, [m.id]);
+    const madeUpUsed = used.some((id) => invented.has(id));
+    if (m.formula && madeUpUsed) continue;
     const open = new Set(unapproved[m.id] ?? []);
     const spans = condensed[m.id] ?? [];
     const base = { metric: m.slug, unit: m.unit ?? "" };

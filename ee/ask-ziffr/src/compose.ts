@@ -17,18 +17,23 @@ export const READING_LABEL = "My reading (the assistant's words, not Ziffr's):";
 /** Said when nothing could be shown. */
 const NOTHING_FOUND = "I could not find that in the numbers you may see.";
 const NOTHING_FOUND_DE = "Das konnte ich in den Zahlen, die Sie sehen dürfen, nicht finden.";
+const MORE = "There is more than I can show here; open Ziffr to see the rest.";
+const MORE_DE = "Es gibt mehr, als ich hier zeigen kann; den Rest sehen Sie in Ziffr.";
 const READING_LABEL_DE = "Meine Einschätzung (Worte des Assistenten, nicht von Ziffr):";
 
 /** What the model asked to show: figures of Metrics (by slug, a period start or none for the latest) and Takeaways (by the reference a tool gave). */
-export type Plan = { items: ({ type: "figure"; metric: string; period: string | null } | { type: "takeaway"; ref: string })[]; reading: string | null };
+export type Plan = { items: ({ type: "figure"; metric: string; period: string | null } | { type: "takeaway"; ref: string })[]; reading: string | null; /** More was asked for than is shown. */ cut?: boolean };
+
+/** The most lines an answer shows; more are cut and said to be cut. */
+const MAX_PLAN_ITEMS = 30;
 
 /** Reads the model's `give_answer` input as untrusted JSON; null where its shape is wrong. */
 export function parsePlan(input: unknown): Plan | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const { items, reading } = input as { items?: unknown; reading?: unknown };
-  if (!Array.isArray(items) || items.length > 8) return null;
+  if (!Array.isArray(items)) return null;
   const out: Plan["items"] = [];
-  for (const it of items) {
+  for (const it of items.slice(0, MAX_PLAN_ITEMS)) {
     if (!it || typeof it !== "object") return null;
     const x = it as Record<string, unknown>;
     if (x.type === "figure" && typeof x.metric === "string" && x.metric.length <= 120) {
@@ -37,17 +42,31 @@ export function parsePlan(input: unknown): Plan | null {
       out.push({ type: "takeaway", ref: x.ref });
     } else return null;
   }
-  return { items: out, reading: typeof reading === "string" ? reading.slice(0, 800) : null };
+  return { items: out, reading: typeof reading === "string" ? reading.slice(0, 800) : null, ...(items.length > MAX_PLAN_ITEMS ? { cut: true } : {}) };
 }
 
 /** How figures are written: the Workspace's Number Style and period names (the loop hands these in from the core). */
 export type Writer = { value(f: MetricFact, v: number): string; period(f: MetricFact, start: string): string; resolve(f: MetricFact, day: string): Promise<string | null>; /** The Workspace's own label for a date a period marker names without a Metric ("November 2026" for the first of a month); without it the date is written as given. */ dateLabel?(day: string): string };
 
+const GERMAN_DATES: Record<string, string> = {
+  January: "Januar", February: "Februar", March: "März", May: "Mai", June: "Juni", July: "Juli", October: "Oktober", December: "Dezember",
+  Mar: "März", Oct: "Okt", Dec: "Dez", Mon: "Mo", Tue: "Di", Wed: "Mi", Thu: "Do", Fri: "Fr", Sat: "Sa", Sun: "So",
+};
+/** A period label of Ziffr ("March 2026", "Week of 2 Mar 2026") in German. Only for labels Ziffr wrote, never for a name. */
+export const germanPeriod = (label: string): string => label.replace(/^Week of /, "Woche ab ").replace(/\b(?:January|February|March|May|June|July|October|December|Mar|Oct|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (w) => GERMAN_DATES[w]!);
+
 /** One line for a figure, copied from the values the tools returned, or the words for a value that is missing. */
-async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null, lang: Lang = "en"): Promise<string | null> {
+export async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null, lang: Lang = "en"): Promise<string | null> {
   const none = lang === "de" ? "kein Wert erfasst" : "no value recorded";
   const f = facts.metrics.get(metric);
   if (!f?.fetched) return null;
+  if (f.shown) {
+    const at = period ? await w.resolve(f, period) : ([...f.shown.keys()].sort().pop() ?? null);
+    const row = at ? f.shown.get(at) : undefined;
+    if (row) return row[lang];
+    // A period the Hierarchy did not give: only a Metric read by get_metric has values for it.
+    if (!f.values.size && !f.ranges.length) return null;
+  }
   const keys = [...f.values.keys()].sort();
   // "No value recorded" is said only for a period inside a range that was actually read (the union of all reads of this Metric).
   const read = (p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
@@ -129,26 +148,51 @@ function unchecked(s: string): boolean {
 const READING_MAX_SENTENCES = 2;
 const READING_MAX_CHARS = 300;
 
+// A list marker at the start of a line, before words or a marker only: "- 5" or "3. März" are left as they are.
+const BULLET = /^(?:[-*•‣◦·–]|\d{1,2}[.)](?!\s+(?:jan|feb|mär|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)))\s+(?=[*_]{0,3}(?:\p{L}|\{\{))/iu;
+
+/** The sentences of the model's text, each with what stands before it in the reply, so lines and list items survive the checks. A list
+ * marker (also a numbered one: no number typed by the model is kept unchecked) becomes "• " (never a dash, which before a figure would read as a minus). Only spaces, line breaks and "• " are ever added. */
+export function lineSentences(text: string): { sentence: string; line: number; gap: string; bullet: string }[] {
+  let blank = false;
+  return text.split(/\r\n|[\n\r\u2028\u2029]/).flatMap((raw, line) => {
+    const t = raw.trim();
+    if (!t) { blank = true; return []; }
+    const rest = t.replace(BULLET, "");
+    const gap = blank ? "\n\n" : "\n", bullet = rest === t ? "" : "• ";
+    blank = false;
+    return rest.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean).map((sentence) => ({ sentence, line, gap, bullet }));
+  });
+}
+
 /** Checks the model's reading: a sentence with a link, any numeral, currency or percent sign, a number, multiple or fraction in words, or a verb of cause or change is dropped and "Part of this I could not check…" is said once at the end. At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
-export function checkReading(raw: string | null, lang: Lang = "en"): string | null {
+export function checkReading(raw: string | null, lang: Lang = "en", quiet = false): string | null {
   if (!raw) return null;
   // Unicode Roman numerals (Ⅰ-Ⅻ) become letters in NFKC, so they are looked for first.
   const roman = /[Ⅰ-ⅿ]/.test(raw);
-  const all = plain(raw).split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+  const all = lineSentences(plain(raw));
   const sentences = all.slice(0, READING_MAX_SENTENCES);
-  const out: string[] = [];
+  let text = "", last = -1;
   let chars = 0;
   let dropped = false;
-  for (const sentence of sentences) {
+  for (const { sentence, line, gap, bullet } of sentences) {
     const s = stripMarkup(sentence);
     chars += s.length;
     const bad = roman || !s || chars > READING_MAX_CHARS || hasLink(sentence) || CAUSE.test(s) || CHANGE_WORDS.test(s) || unchecked(s);
-    if (bad) dropped = true; else out.push(s);
+    if (bad) { dropped = true; continue; }
+    text += line === last ? ` ${s}` : `${text ? gap : ""}${bullet}${s}`;
+    last = line;
   }
   if (all.length > sentences.length) dropped = true;
   // The could-not-check line comes last, once: never as the first words of an answer that has other content.
-  if (dropped) out.push(uncheckedLine(lang));
-  return out.length ? out.join(" ") : null;
+  if (dropped && !quiet) text += `${text ? (text.includes("\n") ? "\n" : " ") : ""}${uncheckedLine(lang)}`;
+  return text || null;
+}
+
+/** How a noted fact is written in an answer: a Takeaway under its label, a line Ziffr wrote as it is. */
+export function takeawayLine(t: Facts["takeaways"] extends Map<string, infer T> ? T : never, lang: Lang): string {
+  if (t.plain) return (lang === "de" ? t.de : undefined) ?? t.text;
+  return `Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
 }
 
 /** Composes the answer: Ziffr's own lines for every figure and Takeaway the plan names, then the checked reading under its label. */
@@ -158,23 +202,26 @@ export async function composeAnswer(plan: Plan, facts: Facts, w: Writer, lang: L
   for (const it of plan.items) {
     if (it.type === "figure") {
       const l = await figureLine(w, facts, it.metric, it.period, lang);
-      if (l) lines.push(l); else unchecked = true;
+      if (!l) unchecked = true; else if (!lines.includes(l)) lines.push(l);
     } else {
       const t = facts.takeaways.get(it.ref);
       if (!t || !t.text) { unchecked = true; continue; }
-      lines.push(`Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`);
+      const l = takeawayLine(t, lang);
+      if (!lines.includes(l)) lines.push(l);
     }
   }
+  if (plan.cut) lines.push(lang === "de" ? MORE_DE : MORE);
   if (unchecked) lines.push(uncheckedLine(lang));
-  const reading = checkReading(plan.reading, lang);
+  // Where Ziffr wrote the whole answer from a Hierarchy, a reading that cannot be checked is left out without a word about it.
+  const reading = checkReading(plan.reading, lang, Boolean(facts.hierarchy && lines.length));
   if (!lines.length && !reading) return lang === "de" ? NOTHING_FOUND_DE : NOTHING_FOUND;
   return [...lines, ...(reading ? [`${lang === "de" ? READING_LABEL_DE : READING_LABEL}\n${reading}`] : [])].join("\n");
 }
 
 /** What was found so far, for a question that stopped on a cap: the latest value of each Metric read and each Takeaway noted, as Ziffr writes them. */
-export async function foundSoFar(facts: Facts, w: Writer): Promise<string[]> {
+export async function foundSoFar(facts: Facts, w: Writer, lang: Lang = "en"): Promise<string[]> {
   const lines: string[] = [];
-  for (const f of [...facts.metrics.values()].filter((m) => m.fetched).slice(0, 5)) { const l = await figureLine(w, facts, f.slug, null); if (l) lines.push(l); }
-  for (const t of [...facts.takeaways.values()].slice(0, 3)) if (t.text) lines.push(`Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`);
+  for (const f of [...facts.metrics.values()].filter((m) => m.fetched).slice(0, 5)) { const l = await figureLine(w, facts, f.slug, null, lang); if (l) lines.push(l); }
+  for (const t of [...facts.takeaways.values()].slice(0, 3)) if (t.text) lines.push(takeawayLine(t, lang));
   return lines;
 }

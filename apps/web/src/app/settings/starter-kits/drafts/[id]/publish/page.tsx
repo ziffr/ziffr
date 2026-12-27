@@ -32,7 +32,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
         <WhereItStands id={draft.id} status={status} ask={on} />
         {!on ? (
           <>
-            <p>{publishing === "practice" ? "This is a Practice Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
+            <p>{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
             <Link href="/settings/starter-kits" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
           </>
         ) : (

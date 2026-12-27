@@ -153,12 +153,16 @@ describe("adding a line to a Set up with a Total", () => {
     expect(bad.problems.join(" ")).toMatch(/first period/);
   });
 
-  it("leaves a Total's entry out of a Pack made from this Workspace, naming nothing of it in the file", async () => {
+  it("carries a Total over a Repeat into a Pack made from this Workspace, once its lines are set up", async () => {
     const t = await setUp();
+    await setUpFromPack(t.by, t.install, t.input);
     const { data } = await db().from("catalog_metrics").select("id, pack_key").eq("workspace_id", t.w.id).in("pack_key", ["commit", "team-commit"]);
     const res = await exportPack(t.by, { id: "sales/copy", name: "Copy", version: "1.0.0", summary: "A copy.", author: "Sales", license: "CC-BY-4.0" }, { catalog: (data ?? []).map((r) => Number(r.id)) });
-    expect(res.leftOut).toContainEqual({ name: "Team commit", why: "A Total is not in a Starter Kit yet." });
-    expect(res.text).not.toMatch(/Team commit|"total"/);
+    expect(res.leftOut).toEqual([]);
+    const pack = JSON.parse(res.text) as Pack;
+    expect(pack.repeats).toHaveLength(1);
+    expect(pack.contents.metrics!.find((m) => m.total)?.total).toMatchObject({ of: expect.any(String) });
+    expect(pack.contents.metrics!.some((m) => m.per === pack.repeats![0].key)).toBe(true);
   });
 
   it("offers an open Total unticked, saying who learns what, and drops a tick given before it was opened", async () => {

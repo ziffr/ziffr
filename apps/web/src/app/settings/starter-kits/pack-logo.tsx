@@ -17,8 +17,8 @@ export function PackLogo({ src, author, label }: { src: string | null; author: s
 }
 
 /** "by <author>", with a small picture, and under it who vouches for the Pack: Ziffr, the Marketplace, or nobody. */
-export function Publisher({ author, logo, id, signed, fromMarketplace, included = false, reviewed = false }: { author: string; logo: string | null; id: string; signed: boolean; fromMarketplace: boolean; included?: boolean; reviewed?: boolean }) {
-  const v = packVoucher({ id, author, signed, fromMarketplace, hasLogo: logo !== null, included, reviewed });
+export function Publisher({ author, logo, id, signed, fromMarketplace, included = false, reviewed = false, sentBy }: { author: string; logo: string | null; id: string; signed: boolean; fromMarketplace: boolean; included?: boolean; reviewed?: boolean; sentBy?: string }) {
+  const v = packVoucher({ id, author, signed, fromMarketplace, hasLogo: logo !== null, included, reviewed, sentBy });
   return (
     <div className="flex flex-wrap items-center gap-3">
       {v.picture === "ziffr" && <Wordmark markOnly className="size-8" />}

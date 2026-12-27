@@ -49,6 +49,18 @@ describe("the demo's dashboard Goals", () => {
     for (const w of widgets ?? []) if (w.template === "goal") expect((w.metric_ids as number[]).length).toBe(1);
   });
 
+  it("is a clean grid: widgets that start in the same row are equally tall and each starts where the one above ends", async () => {
+    const { data: dash } = await db().from("dashboards").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("name", "Goals").single();
+    const { data } = await db().from("widgets").select("x, y, w, h").eq("dashboard_id", dash!.id);
+    const widgets = data ?? [];
+    for (const a of widgets) {
+      for (const b of widgets) if (a.y === b.y) expect(b.h).toBe(a.h);
+      // Nothing floats: whatever stands above it, in the columns it covers, ends exactly where it starts.
+      const above = widgets.filter((b) => b.y < a.y && b.x < a.x + a.w && a.x < b.x + b.w);
+      expect(Math.max(0, ...above.map((b) => b.y + b.h)), `${a.x},${a.y}`).toBe(a.y);
+    }
+  });
+
   it("shows every state: good and bad, up and down, late and on time, with and without a Target", async () => {
     const overview = await goalsOverview(sara, all);
     expect(JSON.stringify(overview)).toContain("Team health check");

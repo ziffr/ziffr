@@ -35,9 +35,10 @@ export function bestForecast(all: Point[], span: Span, season: number, opts: { h
   // Values too wide to work out exactly (work-bound.ts) have no forecast; forecastTakeaway says so in words before it gets here.
   if (forecastTooWide(all)) return null;
   const horizon = opts.horizon ?? HORIZON[span];
-  const choice: Choice = opts.seasonal === false ? { method: "holt", why: "holt-only", holt: null, seasonal: null } : chooseMethod(points, span, season);
-  // The seasonal Method was chosen only after a run that worked, on the same points.
-  const fit = choice.method === "holtWinters" ? fitHoltWinters(points, span, season) : null;
+  // One seasonal fit for the choice and for the forecast: the same points give the same fit, and it is the costly part.
+  const seasonal = opts.seasonal === false ? null : fitHoltWinters(points, span, season);
+  const choice: Choice = seasonal ? chooseMethod(points, span, season, seasonal) : { method: "holt", why: "holt-only", holt: null, seasonal: null };
+  const fit = choice.method === "holtWinters" ? seasonal : null;
   if (fit?.ok) {
     const run = holtWintersOf(fit.fit, span, horizon);
     const spreads = calibratedSpreads(run.points.map((p) => p.sd), (h) => seasonalMisses(fit.fit, h));

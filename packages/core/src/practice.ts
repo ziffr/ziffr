@@ -6,13 +6,14 @@
 // Webhook, connection, Access Key or MCP use.
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { HELD_REFUSED, holdOf, holdsBack } from "./held-sending";
 import { ServerFault } from "./server-fault";
 import { showcaseOnly } from "./showcase-switch";
 
 /** Why a Delivery of a Practice Workspace stays in the Outbox, as the Outbox says it. */
-export const PRACTICE_HELD = "Practice Workspace: nothing is sent.";
+export const PRACTICE_HELD = "Nordwind Workspace: nothing is sent.";
 /** The refusal of something that would reach somebody else from a Practice Workspace, or let them in. */
-export const PRACTICE_REFUSED = "This is a Practice Workspace: nothing is sent or connected from it, and nobody can be let in. Its messages come to your Inbox.";
+export const PRACTICE_REFUSED = "This is a Nordwind Workspace: nothing is sent or connected from it, and nobody can be let in. Its messages come to your Inbox.";
 /** The refusal of the same in a Showcase Workspace, where not even a way to oneself exists. */
 export const SHOWCASE_REFUSED = "This is a Showcase Workspace: nothing is sent from it or connected to it, and nobody can be let in.";
 
@@ -26,7 +27,7 @@ export class PracticeRefused extends Forbidden {
 
 /** The ways something can leave a Workspace, or somebody can look into it from outside. A new way is added here, so it
  * has to be named by whoever adds it. */
-export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "view_link" | "calendar_link" | "spreadsheet_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish" | "ask_ziffr";
+export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "release" | "view_link" | "calendar_link" | "spreadsheet_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish" | "ask_ziffr";
 
 /** The chat and email ways a message can go by to a person. */
 export const SELF_WAYS = ["email", "slack", "telegram", "teams", "whatsapp"] as const;
@@ -37,6 +38,8 @@ export type SelfWay = (typeof SELF_WAYS)[number];
 export type Reaches = {
   /** The person a message is for, or who made the Webhook. */
   recipientId?: string;
+  /** Connecting a chat app, which sends nothing to anyone by itself. */
+  setup?: boolean;
   /** Where a message would really go: the email address, "team:user" on Slack, the chat id on Telegram. */
   destination?: string;
 };
@@ -106,7 +109,7 @@ export async function wayOpen(workspaceId: string, _way: SelfWay): Promise<boole
 }
 
 /** What a person is told when a code is used by an account that is not theirs (spec 0063). */
-export const PRACTICE_NOT_YOURS = "This account's email is not the address you signed in to Ziffr with, so it was not linked. A Practice Workspace only links your own account: make a new code and send it from your own account.";
+export const PRACTICE_NOT_YOURS = "This account's email is not the address you signed in to Ziffr with, so it was not linked. A Nordwind Workspace only links your own account: make a new code and send it from your own account.";
 
 /** Whether a chat account is the person's own: one of the addresses the chat app names for it is the address they signed
  * in to Ziffr with (verified). A code proves only who typed it, so a Practice Workspace asks this as well. Fails closed. */
@@ -136,15 +139,15 @@ function allowed(way: WayOut, madeFor: string): boolean {
 
 /** Whether this must not leave the Workspace by this way. Asked where it would leave, with who and where it would reach.
  * Throws, so nothing leaves, when it cannot be answered. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still say who it would reach
-export async function heldBack(workspaceId: string, way: WayOut, _reaches: Reaches = {}): Promise<boolean> {
+export async function heldBack(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<boolean> {
   // A Showcase-only Installation allows no way out for any Workspace (spec 0101 decision 30).
   if (showcaseOnly()) return true;
   // A Showcase Workspace allows no way out at all: not a View Link, not a Webhook, not a message to its own owner.
   const m = await marks(workspaceId);
   if (m?.showcase) return true;
   const madeFor = m ? m.madeFor : "";
-  return madeFor !== null && !allowed(way, madeFor);
+  if (madeFor !== null && !allowed(way, madeFor)) return true;
+  return holdsBack(workspaceId, way, reaches);
 }
 
 /** Whether Ziffr may answer a chat that wrote to it: in a Practice Workspace only the account recorded for its person,
@@ -153,12 +156,14 @@ export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" |
   if (showcaseOnly()) return false;
   if (await isShowcaseWorkspace(workspaceId)) return false;
   const madeFor = await practiceFor(workspaceId);
-  return madeFor === null || !(await heldBack(workspaceId, way, { recipientId: madeFor, destination }));
+  return !(await heldBack(workspaceId, way, madeFor === null ? { destination } : { recipientId: madeFor, destination }));
 }
 
 /** Refuses, in plain words, what a Practice Workspace does not do. */
 export async function assertMayLeave(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<void> {
-  if (await heldBack(workspaceId, way, reaches)) throw new PracticeRefused(showcaseOnly() || (await isShowcaseWorkspace(workspaceId)) ? SHOWCASE_REFUSED : PRACTICE_REFUSED);
+  if (!(await heldBack(workspaceId, way, reaches))) return;
+  if (showcaseOnly() || (await isShowcaseWorkspace(workspaceId))) throw new PracticeRefused(SHOWCASE_REFUSED);
+  throw new PracticeRefused((await holdOf(workspaceId)).on ? HELD_REFUSED : PRACTICE_REFUSED);
 }
 
 /** Refuses to set up a way a Practice or Showcase Workspace does not have, in plain words. */

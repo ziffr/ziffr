@@ -25,7 +25,7 @@ export function PracticeSettingUp({ stale = false }: { stale?: boolean }) {
     <p role="status" className="flex items-start gap-2 text-sm">
       <Spinner className="mt-0.5" />
       <span>
-        Your Practice Workspace is being set up. This takes a few moments; you can wait here.
+        Your Nordwind Workspace is being set up. This takes a few moments; you can wait here.
         {stale && " It has taken longer than it should: you can start it over."}
       </span>
     </p>

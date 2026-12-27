@@ -15,12 +15,12 @@ test("a large diff is cut at a line end and says so", () => {
 });
 
 const chapters = [
-  { file: "docs/user-guide/02-concepts.md", screens: ["apps/web/src/app/metrics/**"], text: "concepts" },
+  { file: "docs/user-guide/04-concepts.md", screens: ["apps/web/src/app/metrics/**"], text: "concepts" },
   { file: "docs/user-guide/03-how.md", screens: ["apps/web/src/app/other/**"], text: "how" },
 ];
 
 test("chapters: those that describe a changed screen and those changed themselves", () => {
-  assert.deepEqual(touchedChapters(["apps/web/src/app/metrics/page.tsx"], chapters).map((c) => c.file), ["docs/user-guide/02-concepts.md"]);
+  assert.deepEqual(touchedChapters(["apps/web/src/app/metrics/page.tsx"], chapters).map((c) => c.file), ["docs/user-guide/04-concepts.md"]);
   assert.deepEqual(touchedChapters(["docs/user-guide/03-how.md"], chapters).map((c) => c.file), ["docs/user-guide/03-how.md"]);
   assert.deepEqual(touchedChapters(["packages/core/src/x.ts"], chapters), []);
 });
@@ -36,7 +36,7 @@ test("the prompt holds the docs, the title, the files and the capped diff, and t
   });
   assert.match(user, /AGENTS TEXT/);
   assert.match(user, /GLOSSARY TEXT/);
-  assert.match(user, /<chapter file="docs\/user-guide\/02-concepts.md">/);
+  assert.match(user, /<chapter file="docs\/user-guide\/04-concepts.md">/);
   assert.match(user, /<changed_files count="2">\na.ts\nb.ts/);
   assert.match(user, /<diff cut="true">/);
   assert.ok(user.length < 60_000 + 2_000);

@@ -105,7 +105,7 @@ test("the label full-checks: a code pull request without it is unlabelled, docum
 
 test("the short path: only a pull request, no calculation path, a yes from the script; then no label and no heavy parts", () => {
   const yes = { short: true, reason: "x" };
-  const files = ["GLOSSARY.md", "docs/user-guide/16-workspace-settings.md"];
+  const files = ["GLOSSARY.md", "docs/user-guide/25-workspace-settings.md"];
   const labelled = (extra) => gate(applyShort(pull(files), { event: "pull_request", calculates: false, ...extra }), { event: "pull_request", labelled: false, files });
   // Without the short path a glossary change needs the label (the database tests read it).
   assert.equal(labelled({ short: { short: false } }).unlabelled, true);

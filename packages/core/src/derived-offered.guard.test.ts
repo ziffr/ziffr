@@ -28,7 +28,8 @@ describe("calculated Metrics over offered inputs", () => {
 
   it("every path to people outside the members of a Workspace asks the audience rule first", () => {
     // A Share to a Guest or a Group, a View Link. A new outside path (a key, a webhook, a Deck share) is added here with its why.
-    expect(using(/\bassertOutsidersMayReceive\(/).sort()).toEqual(["packages/core/src/derived-offered.ts", "packages/core/src/sharing.ts", "packages/core/src/view-links.ts"]);
+    // assistant-figures: a Figures Message puts values in a mail to an outside address (spec 0134).
+    expect(using(/\bassertOutsidersMayReceive\(/).sort()).toEqual(["packages/core/src/assistant-figures.ts", "packages/core/src/derived-offered.ts", "packages/core/src/sharing.ts", "packages/core/src/view-links.ts"]);
   });
 
   it("an Offer is never made on, or served for, a Metric that uses offered inputs", () => {

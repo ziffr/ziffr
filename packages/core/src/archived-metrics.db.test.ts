@@ -58,7 +58,7 @@ describe("archiving and bringing back", () => {
     await expect(archiveMetric(w.actor(dan, "member"), hidden.id)).rejects.toEqual(new Forbidden());
     expect(await canArchiveMetric(w.actor(ben, "member"), m.id)).toBe(true);
 
-    expect(await archiveMetric(w.actor(ben, "member"), m.id)).toEqual({ archived: true });
+    expect(await archiveMetric(w.actor(ben, "member"), m.id)).toMatchObject({ archived: true });
     expect(await archivedAt(m.id)).toEqual({ archived_at: expect.any(String), archived_by: ben });
     // A second press changes nothing and records nothing.
     expect(await archiveMetric(w.actor(sara), m.id)).toEqual({ archived: false });
@@ -66,7 +66,7 @@ describe("archiving and bringing back", () => {
     expect(await restoreMetric(w.actor(adam, "admin"), m.id)).toEqual({ restored: true });
     expect(await archivedAt(m.id)).toEqual({ archived_at: null, archived_by: null });
     expect(await restoreMetric(w.actor(adam, "admin"), m.id)).toEqual({ restored: false });
-    expect(await archiveMetric(w.actor(sara), m.id)).toEqual({ archived: true });
+    expect(await archiveMetric(w.actor(sara), m.id)).toMatchObject({ archived: true });
 
     expect((await auditKinds(w.id)).filter((k) => k.startsWith("metric."))).toEqual(["metric.archived", "metric.restored", "metric.archived"]);
     const { data: versions } = await db().from("versions").select("message").eq("object_type", "metric").eq("object_id", m.id).order("version");

@@ -25,7 +25,8 @@ const CONNECTION_ONLY = new Set(["list_workspaces", "set_workspace"]);
 describe("shared write tools", () => {
   it("are registered with the shared title, description, annotations, inputs and required list", async () => {
     const tools = new Map((await listed()).map((t) => [t.name, t]));
-    for (const def of SHARED_WRITE_TOOLS) {
+    for (const shared of SHARED_WRITE_TOOLS) {
+      const def = { ...shared, ...shared.mcp };
       const t = tools.get(def.name);
       expect(t, `${def.name} is missing in MCP`).toBeDefined();
       expect(t?.title, def.name).toBe(def.title);
@@ -38,6 +39,9 @@ describe("shared write tools", () => {
         for (const field of ["type", "pattern", "minLength", "maxLength", "maxItems", "minItems", "minimum", "description"]) if (field in schema) expect(got[field], `${def.name}.${key}.${field}`).toEqual(schema[field]);
       }
     }
+  });
+  it("say that taking a Snapshot can destroy: it may replace an interim one (spec 0139), so an assistant asks first", async () => {
+    expect((await listed()).find((t) => t.name === "take_snapshot")?.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false });
   });
   it("leave no write tool of the server undecided: each is shared or on the list with a risk class, a disposition and a reason", async () => {
     const shared = new Set(SHARED_WRITE_TOOLS.map((t) => t.name));

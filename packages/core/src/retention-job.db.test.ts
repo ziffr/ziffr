@@ -211,6 +211,19 @@ describe("condensing", () => {
   });
 });
 
+describe("made-up values", () => {
+  it("takes back a stored Condensed Value whose originals hold one, instead of deleting them", async () => {
+    const { w, ben, m, actor } = await setup();
+    await bulk(w, m.id, ben, valuesFor(Array.from({ length: 31 }, (_, i) => `2022-01-${String(i + 1).padStart(2, "0")}`)));
+    await turnOn(w, actor, m.id, CONDENSE);
+    await storeCondensed(actor, { metricId: m.id, into: "month", span: "2022-01-01" });
+    await db().from("observations").update({ made_up: true }).eq("metric_id", m.id).eq("period_start", "2022-01-05").throwOnError();
+    expect(await job(w)).toMatchObject({ condensed: 0, values: 0, mismatches: 1 });
+    expect(await condensedFor(w.id, [m.id])).toEqual({});
+    expect(await count("observations", m.id)).toBe(31);
+  });
+});
+
 describe("holding to what a person confirmed", () => {
   it("does nothing when more old values arrived since, and says why", async () => {
     const { w, ben, m, actor } = await setup();

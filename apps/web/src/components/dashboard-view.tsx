@@ -1,10 +1,12 @@
 import { currentActor } from "@/lib/viewer";
+import { promoteHref } from "@/lib/promote";
 import { chosenHomeIdOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
 import { closedDashboardOwner, dashboardWidgets, savedWidgets } from "@ziffr/core/page-data";
 import { chartNotes } from "@ziffr/core/chart-notes";
 import { getCanvasData, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
 import { homeDashboard } from "@ziffr/core/home";
+import { withSections } from "@ziffr/core/section-late";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { offeredTiles } from "@ziffr/core/offered-dashboards";
 import { DashboardScreen } from "@/app/dashboards/screen";
@@ -13,6 +15,7 @@ import { can } from "@ziffr/core/actor";
 import { isDemo } from "@/lib/auth";
 import { listDashboardTemplates } from "@ziffr/core/dashboard-templates";
 import { listSnapshots } from "@ziffr/core/snapshots";
+import { workspaceName } from "@ziffr/core/workspace-settings";
 import { countView } from "@/lib/count-view";
 import { DemoHomeRedirect } from "@/components/demo-visit-prefs";
 import { followDemoSuccessor } from "@/lib/demo-follow";
@@ -42,7 +45,7 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   // Opened by a signed-in person who sees it (Home counts as the dashboard it shows): one View Count, no person.
   if (current) void countView(actor, { kind: "dashboard", id: current.id });
   const offersFront = frontPageOffered();
-  const [ws, snapshots, example, front, sendLink, tags] = await Promise.all([
+  const [ws, snapshots, example, front, sendLink, tags, workspace] = await Promise.all([
     current ? dashboardWidgets(actor, current.id, dashboards) : [],
     current ? listSnapshots(actor, current.id, dashboards) : [],
     current ? exampleNote(actor, current.id) : null,
@@ -51,10 +54,12 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
     current ? maySendLink() : false,
     // Those who place widgets pick a Tag by name; a Tag is shown only through Metrics the person sees (spec 0038).
     can(actor, "create") || current?.role === "editor" ? visibleTags(actor) : null,
+    // The heading of the printed page.
+    current ? workspaceName(actor) : "",
   ]);
   // Only the series this dashboard draws go to the browser; a widget placed or a Metric picked later fetches its own.
   // The Front page brings what it draws itself.
-  const loaded = await getCanvasData(viewer, front ? [] : [...new Set(ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))]);
+  const loaded = await getCanvasData(viewer, front ? [] : [...new Set(ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))], { noteCounts: !front });
   // Offered Metrics (spec 0088 ticket 5): a person looking at their own dashboard in the target is a `member`; the block is
   // its own, never merged into the Workspace's Metrics, and absent while Offers are off or no Widget names one.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
@@ -75,7 +80,8 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
     const m = loaded.metrics.find((x) => x.id === metricId);
     return m ? [{ metricId, periods: (loaded.series[m.slug] ?? []).map((p) => p.period) }] : [];
   }));
-  const data = { ...withOffered, chartNotes: notes };
+  // What a Section's line needs, cut to this person as the rest is (GLOSSARY: Section). The Front page draws no Section, but its widgets go to the browser too.
+  const { widgets: placed, data } = await withSections(actor.workspaceId, ws, { ...withOffered, chartNotes: notes });
   // Where a Widget has nothing to draw yet, someone who submits its Metric may record the first value there. Not in the
   // Read view, which only reads, nor on the Front page, which offers its own; the core answers only for the viewer's own
   // submitting.
@@ -105,6 +111,6 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
-    <DashboardScreen data={data} today={today} dashboards={dashboards} current={current} widgets={ws} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
+    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards} current={current} widgets={placed} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} workspace={workspace} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
   </>;
 }

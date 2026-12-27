@@ -6,6 +6,7 @@ import type { Actor, KeyActor } from "./actor";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { DemoReadOnly } from "./demo";
+import { applyChange } from "./metric-bulk";
 import { handOverMetric } from "./metric-owner";
 import { readOfferedMetrics } from "./offered-metrics";
 import { metricDeletionWords } from "./metric-delete";
@@ -413,5 +414,22 @@ describe("a Rating (spec 0122)", () => {
     expect(await s.live()).toHaveLength(0);
     await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.t1, metric_id: rating.id, created_by: s.owner, beyond_members: false, allow_calculations: false, anonymous_standing: false }));
     expect(await s.read(rating.id)).toBeNull();
+  });
+});
+
+describe("Offers of many Metrics handed over at once", () => {
+  it("tells the new owner once", async () => {
+    const s = await setup();
+    const second = await s.src.metric(s.member, { name: "Second Member Metric" });
+    const ids = [s.memberMetric.id, second.id];
+    // A Member's Offers end with the hand-over: their maker loses the right.
+    for (const metricId of ids) {
+      await makeOffer(s.as(s.member, "member"), { metricId, targetWorkspaceId: s.t1 });
+      await s.src.share(metricId, s.admin);
+    }
+    expect(await applyChange(s.as(s.member, "member"), "owner", ids, { to: s.admin })).toMatchObject({ changed: 2 });
+    expect((await s.live()).every((o) => o.withdrawn_at)).toBe(true);
+    const sent = await must(db().from("deliveries").select("id").eq("workspace_id", s.src.id).eq("recipient_id", s.admin).eq("kind", "notice"));
+    expect(sent).toHaveLength(1);
   });
 });

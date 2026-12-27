@@ -67,6 +67,15 @@ describe("FeedCheckPanel", () => {
     expect(document.body.innerHTML).not.toContain(KEY);
   });
 
+  it("accepts the whole header value, 'Bearer zk_...', as copied from n8n, and sends the key alone (#3576)", async () => {
+    check.mockResolvedValueOnce(base).mockResolvedValueOnce(base);
+    await open();
+    type(field(), `Bearer ${KEY}`);
+    await act(async () => { button("Check this key")!.click(); });
+    await flush();
+    expect(check).toHaveBeenLastCalledWith("f", KEY);
+    expect(document.body.textContent).not.toContain("does not look like a Feed Key");
+  });
   it("empties the field also when the check is refused, and says why in the server's words", async () => {
     check.mockResolvedValueOnce(base).mockResolvedValueOnce({ error: "That is too many checks for now. Try again in 20 seconds." });
     await open();

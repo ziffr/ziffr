@@ -90,6 +90,7 @@ export async function setWorkspaceSettableLimit(actor: Actor, key: unknown, valu
     const problem = limitProblem(d, next, resolveLimit(d, inst, null, null));
     if (problem) throw new LimitRefused(problem);
   }
+  if (actor.checkOnly) return;
   const before = stored(row, d);
   if (before === next) return;
   await write("workspace_settable_limits", { workspace_id: actor.workspaceId }, d, next);

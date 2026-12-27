@@ -17,6 +17,14 @@ describe("examples for sending a value", () => {
       for (const e of all) { expect(e.text).toContain(endpointOf(ADDRESS, route, "sales")); expect(e.text).toContain(KEY_PLACEHOLDER[route]); expect(e.text).toContain("Idempotency-Key"); }
     }
   });
+  it("name both addresses on the n8n tab when the bundled Automation reaches this Ziffr another way", () => {
+    const input = { address: "http://localhost", automationAddress: "https://ziffr.internal:8443", route: "feed", slug: "sales" } as const;
+    const [curl, , , n8n] = examplesFor(input);
+    expect(n8n.text).toContain("https://ziffr.internal:8443/api/v1/feed/observations");
+    expect(n8n.text).toContain("http://localhost/api/v1/feed/observations");
+    expect(curl.text).not.toContain("ziffr.internal");
+    expect(examplesFor({ ...input, automationAddress: input.address })[3].text).not.toContain("came with");
+  });
   it("hold no key, only the placeholder, and a JSON body that parses", () => {
     for (const route of ["feed", "person"] as const) for (const e of examplesFor({ address: ADDRESS, route, slug: "sales" })) {
       expect(e.text).not.toMatch(/zk_[A-Za-z0-9]{8,}|Bearer [a-z0-9]{20,}/);

@@ -18,7 +18,7 @@ const state = (ready: boolean, stale = false) => ({ refused: null, demoEndsOn: n
 describe("the profile section while the Practice Workspace is being made", () => {
   it("says so with a spinner and offers neither Open it, Start over nor Delete", () => {
     const html = renderToStaticMarkup(<PracticeWorkspaceSection state={state(false)} app={null} />);
-    expect(html).toContain("Your Practice Workspace is being set up. This takes a few moments; you can wait here.");
+    expect(html).toContain("Your Nordwind Workspace is being set up. This takes a few moments; you can wait here.");
     expect(html).toContain("animate-spin");
     expect(html).not.toContain("Open it");
     expect(html).not.toContain("Start over");
@@ -52,7 +52,7 @@ describe("the Workspace list entry", () => {
 
 describe("the line in First Steps", () => {
   it("opens a ready Practice Workspace", () => {
-    expect(renderToStaticMarkup(<PracticeLine practice={{ id: "p1", ready: true }} />)).toContain("Try Ziffr first in your Practice Workspace");
+    expect(renderToStaticMarkup(<PracticeLine practice={{ id: "p1", ready: true }} />)).toContain("Try Ziffr first in your Nordwind Workspace");
   });
   it("says it is being set up while it is not ready", () => {
     const html = renderToStaticMarkup(<PracticeLine practice={{ id: "p1", ready: false }} />);

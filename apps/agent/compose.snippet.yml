@@ -104,6 +104,7 @@ services:
       - CALENDLY_EVENT_TYPE_NAME=Ziffr intro call
       - NOTIFY_INTERVAL_SECONDS=20
       - NOTIFY_MAX_PER_HOUR=20
+      - AGENT_SALES_TO=sales@ziffr.net   # where the pricing page's contact form goes
       - DAILY_CAP_USD=5
       - CREDIT_BALANCE_USD
       - CREDIT_BALANCE_AS_OF

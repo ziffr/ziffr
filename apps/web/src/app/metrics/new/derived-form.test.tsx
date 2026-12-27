@@ -9,7 +9,7 @@ vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; chil
 import { DerivedForm } from "./derived-form";
 
 describe("DerivedForm", () => {
-  const html = renderToStaticMarkup(<DerivedForm choices={[]} />);
+  const html = renderToStaticMarkup(<DerivedForm choices={[]} once="x" />);
   it("has optional Target Range fields the create action reads", () => {
     expect(html).toContain('name="target_min"');
     expect(html).toContain('name="target_max"');

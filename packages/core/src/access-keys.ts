@@ -7,7 +7,8 @@ import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { hash, insertKey } from "./internal/key-store";
-import { can, FEED_SCOPE, Forbidden, KEY_ONLY_SCOPES, SCOPES, type Actor, type FeedActor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
+import { AFTER_YES_SCOPES, can, FEED_SCOPE, Forbidden, KEY_ONLY_SCOPES, SCOPES, type Actor, type FeedActor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
 import { personBlockedIn } from "./user-block";
@@ -34,8 +35,18 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (!scopes.length || !scopes.every((s) => SCOPES.includes(s))) throw new Error("Pick what the key may do.");
   // A key that fetches a Scheduled Export does nothing else (spec 0132): it is handed to other systems and suppliers.
   if (scopes.includes("exports:read") && scopes.length > 1) throw new Forbidden("A key that fetches a Scheduled Export does nothing else. Make another key for the rest.");
+  // A repository's key (spec 0005) offers Starter Kits and nothing else: it sits in another system's secrets.
+  if (scopes.includes("kits:offer") && scopes.length > 1) throw new Forbidden("A key that offers Starter Kits does nothing else. Make another key for the rest.");
   // Approving is a person's check: an assistant's connection never holds it, whatever the request says (ticket #427).
   if (opts.assistant && scopes.some((s) => KEY_ONLY_SCOPES.includes(s))) throw new Forbidden("An assistant cannot be allowed to approve values, manage View Links or read usage figures, name who approves, share, manage groups or invite people.");
+  // Acting after a yes (spec 0134) is for an assistant's connection, and only once it is offered.
+  // Creating Workspaces alone is also a program's key's (POST /api/v1/workspaces).
+  if (scopes.some((s) => AFTER_YES_SCOPES.includes(s)) && !(AFTER_A_YES_OFFERED && (opts.assistant || scopes.filter((s) => AFTER_YES_SCOPES.includes(s)).every((s) => s === "workspaces:create")))) throw new Forbidden("This key cannot be allowed to act after a yes.");
+  if (scopes.includes("workspace:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins change Workspace settings, so only their keys and assistants can.");
+  if (scopes.includes("people:invite") && !can(actor, "manage-members")) throw new Forbidden("Your role cannot invite people, so neither can an assistant of yours.");
+  if (scopes.includes("shares:confirm") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
+  if (scopes.includes("addresses:new") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
+  if (scopes.includes("addresses:new") && !scopes.some((s) => s === "shares:confirm" || s === "figures:send" || s === "decks:send")) throw new Error("Sending to new addresses needs Share after my yes, Send figures after my yes or Send decks too.");
   // A key never does what its creator's role does not allow (spec 0003); the role is checked again on every call.
   if (scopes.includes("metrics:write") && !can(actor, "create")) throw new Forbidden("Your role cannot create Metrics, so neither can a key of yours.");
   if (scopes.includes("metrics:edit") && !can(actor, "create")) throw new Forbidden("Your role cannot change Metrics, so neither can a key of yours.");
@@ -45,6 +56,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (scopes.includes("view-links:write") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");
   if (scopes.includes("usage:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that reads usage figures.");
   if (scopes.includes("exports:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that fetches a Scheduled Export.");
+  if (scopes.includes("kits:offer") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that offers Starter Kits.");
   if (scopes.includes("feeds:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that creates, renames or deletes Feeds.");
   if (scopes.includes("workflows:run") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that runs Workflows now.");
   if (scopes.includes("tags:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that renames or merges Tags.");
@@ -62,7 +74,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
  * out of it (the database refuses them too), and for a Practice Workspace, which has no API, MCP or Feed use (spec 0129). */
 export async function assertKeysAllowed(workspaceId: string): Promise<void> {
   if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
-  if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Practice Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
+  if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Nordwind Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
 }
 
 /** The one Scheduled Export a key with exports:read names, looked up in this Workspace only. */
@@ -94,7 +106,9 @@ export async function listAccessKeys(actor: Actor): Promise<AccessKeyInfo[]> {
   // A Feed's keys are the Feed's, listed with it (feeds.ts), not as anyone's own.
   let q = db().from("access_keys").select("id, name, prefix, scopes, expires_on, revoked_at, last_used_at, created_by, kind, created_at, export_id").eq("workspace_id", actor.workspaceId).is("feed_id", null).order("id", { ascending: false });
   if (actor.role !== "owner" && actor.role !== "admin") q = q.eq("created_by", actor.personId);
-  const { data } = await q;
+  const { data, error } = await q;
+  // An empty list would read as "no keys": a caller that revokes would then revoke nothing and report success.
+  if (error) throw new Error("The Access Keys could not be read.");
   return (data ?? []).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at, created_by: k.created_by, kind: k.kind, created_at: k.created_at, export_id: k.export_id }));
 }
 

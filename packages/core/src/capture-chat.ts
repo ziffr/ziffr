@@ -17,10 +17,12 @@ import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import type { ActingChat } from "./chat-waiting";
 import { awayAmong, pressAway } from "./chat-away";
 import type { AwayRange } from "./away";
-import { captureValue, capturedWords, type CapturedPart } from "./capture";
+import { candidatesOf, captureValue, capturedWords, contextOf, figuresOf, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
+import { languageOf } from "./chat-router";
+import { chatWish, howToSay } from "./chat-say";
 import { captureAnswer } from "./capture-words";
-import { formatValue } from "./format";
+import { formatExact } from "./format";
 import { finishKeptMessage } from "./kept-message-finish";
 import { claimKeptMessage, discardKeptMessage, listKeptMessages, type KeptMessage } from "./kept-messages";
 import { acceptMetricOffer, metricOffer, NO_LONGER_OFFERED } from "./metric-offer";
@@ -114,17 +116,28 @@ export async function captureReplies(actor: Actor, message: string, parts: Captu
   const bySlug = new Map(metrics.map((m) => [m.slug, m]));
   const format = (slug: string, value: number) => {
     const m = bySlug.get(slug);
-    return m ? formatValue(m, value, style) : String(value);
+    return m ? formatExact(m, value, style) : String(value);
   };
+  // Where the words were not taken, the answer ends with the exact message to send (chat-say.ts).
+  const stuck = (p: CapturedPart) => p.kind === "no_match" || p.kind === "unclear" || p.kind === "which_value" || (p.kind === "which_period" && !p.choices.length);
+  const sayable = parts.some(stuck)
+    ? await Promise.all([candidatesOf(actor), contextOf(actor.workspaceId)]).then(([{ mine }, context]) => ({ figures: figuresOf(mine), context }), () => null)
+    : null;
   return Promise.all(parts.map(async (part) => {
     const { text, choices, undo } = captureAnswer(part, format);
     const buttons: CaptureButton[] = [];
     let more = "";
+    if (sayable && stuck(part)) {
+      const words = part.words || message;
+      // A correction is often a second sentence ("... pls correct"), so the whole message is read for what it asks.
+      const say = howToSay(chatWish(message) ? message : words, sayable.figures, sayable.context, languageOf(message));
+      if (say) more = `\n${say}`;
+    }
     if (part.kind === "no_match" && kept) {
       // Without an offer the answer stands as it is.
       const offer = await metricOffer(actor, kept.id, part.part).catch(() => null);
       if (offer) {
-        more = `\n${offer.text}`;
+        more += `\n${offer.text}`;
         buttons.push({ label: "Yes, create it", data: `n:${packId(kept.id)}:${part.part}:${checkOf(offer.words)}` });
       }
     }
@@ -136,7 +149,7 @@ export async function captureReplies(actor: Actor, message: string, parts: Captu
           const period = c.period ? packDay(c.period) : chosen.period;
           buttons.push({ label: c.label, data: `k:${packId(kept.id)}:${part.part}:${metric}:${period}:${checkOf(part.words)}` });
         }
-      } else more = "\nTo choose, send this value again on its own.";
+      } else more += "\nTo choose, send this value again on its own.";
     }
     const undone = undo ? bySlug.get(undo.metric) : undefined;
     if (undo && undone) buttons.push({ label: "Undo", data: `u:${undone.id}:${packDay(undo.period)}:${undo.recording}` });
@@ -171,7 +184,7 @@ export async function pressUndo(actor: Actor, chat: CaptureChat, press: Extract<
     const result = await undoValue(actor, { metric: metric.slug, period, recording }, { type: chat });
     const style = await numberStyleOf(actor.workspaceId);
     const when = periodStart(period, metric.period, JANUARY) === period ? periodLabel(period, metric.period, JANUARY) : period;
-    const now = result.empty || result.value === null || result.value === undefined ? "has no value" : `holds ${formatValue(metric, result.value, style)}`;
+    const now = result.empty || result.value === null || result.value === undefined ? "has no value" : `holds ${formatExact(metric, result.value, style)}`;
     return { outcome: "undone", said: `Undone: ${metric.name}, ${when} ${now} again.` };
   } catch (error) {
     if (!(error instanceof Refused)) console.error(`Undo from ${chat}:`, error);

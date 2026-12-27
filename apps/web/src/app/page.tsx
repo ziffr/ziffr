@@ -48,7 +48,7 @@ export default async function Home() {
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><BillingOfferBlock actor={actor} /></Suspense>}
-        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
+        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} readOnly={demo} /></Suspense>
         <Suspense fallback={null}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
         {!demo && <Suspense fallback={null}><TipsBlock actor={actor} /></Suspense>}
         <Suspense fallback={null}><StuckBlock actor={actor} readOnly={demo} /></Suspense>

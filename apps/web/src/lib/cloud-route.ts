@@ -1,6 +1,6 @@
 // The HTTP layer of the Ziffr Cloud API (spec 0029, ticket #267): every call is checked by the core first (the
 // signature over time, method, path and body; replays; 60 a minute) before its handler runs. Without ZIFFR_CLOUD_KEY
-// every endpoint answers a bare 404. No session, no cookies, no CORS headers, never cached; bodies at most 4 KB.
+// every endpoint answers a bare 404. No session, no cookies, no CORS headers, never cached; bodies at most 4 KB unless a route says more.
 import { z } from "zod";
 import { checkCloudCall, CLOUD_BODY_MAX, CLOUD_SIGNATURE_HEADER, cloudEnabled, CloudConflict, CloudNotFound, type CloudCaller } from "@ziffr/core/cloud-api";
 import { InvalidFeatureInput, UnknownFeatureKey } from "@ziffr/core/feature-access";
@@ -13,14 +13,14 @@ export const cloudJson = (body: unknown, status = 200) => new Response(JSON.stri
 
 const error = (status: number, code: string, message: string) => cloudJson({ error: { code, message } }, status);
 
-/** Wraps an endpoint: the body is read once, as text, at most 4 KB, and the call is checked before the handler sees it. */
-export function cloudRoute<C>(handler: (caller: CloudCaller, body: string, req: Request, ctx: C) => Promise<Response>) {
+/** Wraps an endpoint: the body is read once, as text, at most 4 KB (or `maxBytes`, for a route that sends a list), and the call is checked before the handler sees it. */
+export function cloudRoute<C>(handler: (caller: CloudCaller, body: string, req: Request, ctx: C) => Promise<Response>, { maxBytes = CLOUD_BODY_MAX }: { maxBytes?: number } = {}) {
   return async (req: Request, ctx: C): Promise<Response> => {
     // Nothing is read for a call that cannot pass: without the key there is nothing here, without a signature no call.
     if (!cloudEnabled()) return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
     if (!/^t=\d{9,11},\s*v1=[0-9a-f]{64}$/.test((req.headers.get(CLOUD_SIGNATURE_HEADER) ?? "").trim())) return error(401, "unauthorized", "The signature is missing, wrong, too old or used before.");
-    // At most 4 KB, counted in bytes as they arrive, whatever Content-Length says.
-    const body = req.method === "GET" ? "" : await readLimited(req, CLOUD_BODY_MAX);
+    // Capped, counted in bytes as they arrive, whatever Content-Length says.
+    const body = req.method === "GET" ? "" : await readLimited(req, maxBytes);
     if (body === null) return error(413, "too_large", "The body is larger than 4 KB.");
     const url = new URL(req.url);
     const check = await checkCloudCall({ header: req.headers.get(CLOUD_SIGNATURE_HEADER), method: req.method, path: url.pathname + url.search, body });

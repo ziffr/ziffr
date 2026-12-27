@@ -6,16 +6,18 @@
 // the Practice Workspace made for the person asking (delete_practice_workspace); no other Workspace can be reached by it.
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { ensureDemoSeeded } from "./demo-reset";
 import { DEMO_TAKES_NO_WORKSPACES, refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { recordInstallationEvent } from "./installation-admins";
-import { makeFromDemo } from "./practice-copy";
+import { makeFromDemo, PRACTICE_NAME } from "./practice-copy";
+import { showcaseOnly } from "./showcase-switch";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { revokePracticeSlack } from "./slack-connection";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 /** How long a Practice Workspace may take to be made before it is taken for abandoned (its server stopped). */
 export const PRACTICE_STALE_MS = 15 * 60_000;
-const NOT_YOURS = "Only your own Practice Workspace can be started over or deleted.";
+const NOT_YOURS = "Only your own Nordwind Workspace can be started over or deleted.";
 
 /** A refusal of making or starting over, in words for the person. */
 export class PracticeWorkspaceRefused extends Forbidden {
@@ -44,14 +46,14 @@ async function refusal(actor: PracticeActor): Promise<string | null> {
   await assertRealPerson(actor);
   if (process.env.ZIFFR_DEMO_ONLY === "1") return DEMO_TAKES_NO_WORKSPACES;
   // A person whose account deletion is confirmed gets none (account erasure must not be undone by a new Workspace).
-  if (await deletionConfirmed(actor.personId)) return "Your account is waiting to be deleted, so no Practice Workspace is made.";
+  if (await deletionConfirmed(actor.personId)) return "Your account is waiting to be deleted, so no Nordwind Workspace is made.";
   return null;
 }
 
 /** Whether the person has a confirmed account deletion request. */
 async function deletionConfirmed(personId: string): Promise<boolean> {
   const { data, error } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
-  if (error) throw new Error("Your Practice Workspace could not be checked.");
+  if (error) throw new Error("Your Nordwind Workspace could not be checked.");
   return !!data?.confirmed_at;
 }
 
@@ -74,10 +76,10 @@ async function assertRealPerson(actor: PracticeActor): Promise<void> {
   const id = String(actor?.personId ?? "").slice(0, 64);
   if (!id) throw new Forbidden(NOT_YOURS);
   const { data: person, error } = await db().from("profiles").select("auth_user_id, made_up_in").eq("id", id).maybeSingle();
-  if (error) throw new Error("Your Practice Workspace could not be checked.");
+  if (error) throw new Error("Your Nordwind Workspace could not be checked.");
   if (!person?.auth_user_id || person.made_up_in) throw new Forbidden(NOT_YOURS);
   const { data: roles, error: roleError } = await db().from("memberships").select("role").eq("user_id", id);
-  if (roleError) throw new Error("Your Practice Workspace could not be checked.");
+  if (roleError) throw new Error("Your Nordwind Workspace could not be checked.");
   // A Guest sees only what is shared with them and makes nothing (GLOSSARY: Workspace Role).
   if ((roles ?? []).length && (roles ?? []).every((r) => r.role === "guest")) throw new Forbidden(NOT_YOURS);
 }
@@ -85,7 +87,7 @@ async function assertRealPerson(actor: PracticeActor): Promise<void> {
 /** The person's own Practice Workspace as stored, or null. */
 async function own(personId: string): Promise<{ id: string; createdAt: string; importingAt: string | null } | null> {
   const { data, error } = await db().from("workspaces").select("id, created_at, importing_at").eq("practice_for", personId).maybeSingle();
-  if (error) throw new Error("Your Practice Workspace could not be read.");
+  if (error) throw new Error("Your Nordwind Workspace could not be read.");
   return data ? { id: data.id as string, createdAt: data.created_at as string, importingAt: (data.importing_at as string | null) ?? null } : null;
 }
 
@@ -122,8 +124,35 @@ async function remove(personId: string, workspaceId: string): Promise<void> {
   forgetWorkspaceKey(workspaceId);
   const { data, error } = await db().rpc("delete_practice_workspace", { p_workspace: workspaceId, p_person: personId });
   forgetWorkspaceKey(workspaceId);
-  if (error) throw new Error("The Practice Workspace could not be deleted.");
+  if (error) throw new Error("The Nordwind Workspace could not be deleted.");
   if (data !== true) throw new Forbidden(NOT_YOURS);
+}
+
+/** Makes sure the demo has something to copy, before anything of the person's is touched; a server where the demo is not
+ * offered may never have filled it. */
+async function readySource(): Promise<void> {
+  // Where only Showcases live no Practice Workspace is made (createPlace refuses), so the demo is not filled for one.
+  if (showcaseOnly()) return;
+  try {
+    await ensureDemoSeeded();
+  } catch (e) {
+    console.error("The demo could not be filled for a Nordwind Workspace:", (e as Error).message);
+    throw new PracticeWorkspaceRefused("The Nordwind Workspace could not be made. Try again in a minute.");
+  }
+}
+
+/** Replaces nothing yet: deletes the person's own Practice Workspace if nothing was ever put into it (one made while the demo
+ * was empty), so that it can be made again. The database checks and deletes in one locked step and records the removal;
+ * the demo is filled first, and only for one that looks untouched. */
+async function removeIfUntouched(personId: string, workspaceId: string): Promise<void> {
+  const about = { p_workspace: workspaceId, p_person: personId, p_name: PRACTICE_NAME };
+  const looked = await db().rpc("practice_workspace_untouched", about);
+  if (looked.error) throw new Error("Your Nordwind Workspace could not be checked.");
+  if (looked.data !== true) return;
+  await readySource();
+  const removed = await db().rpc("remove_untouched_practice_workspace", about);
+  if (removed.error) throw new Error("Your Nordwind Workspace could not be deleted.");
+  if (removed.data === true) forgetWorkspaceKey(workspaceId);
 }
 
 /** Makes and fills a new one, then opens it for use; a half-made one is deleted whatever goes wrong. */
@@ -132,14 +161,14 @@ async function build(personId: string): Promise<string> {
   try {
     const id = await makeFromDemo(personId, (workspaceId) => (made = workspaceId));
     const { error } = await db().from("workspaces").update({ importing_at: null }).eq("id", id).eq("practice_for", personId);
-    if (error) throw new Error("The Practice Workspace could not be opened for use.");
+    if (error) throw new Error("The Nordwind Workspace could not be opened for use.");
     return id;
   } catch (e) {
     // Another request made one first: the database keeps one per person.
-    if (!made && (await own(personId))) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
-    if (made) await remove(personId, made).catch((u) => console.error("A half-made Practice Workspace could not be deleted:", (u as Error).message));
-    console.error("A Practice Workspace could not be made:", (e as Error).message);
-    throw new PracticeWorkspaceRefused("The Practice Workspace could not be made. Nothing of it was kept.");
+    if (!made && (await own(personId))) throw new PracticeWorkspaceRefused("Your Nordwind Workspace is being made already.");
+    if (made) await remove(personId, made).catch((u) => console.error("A half-made Nordwind Workspace could not be deleted:", (u as Error).message));
+    console.error("A Nordwind Workspace could not be made:", (e as Error).message);
+    throw new PracticeWorkspaceRefused("The Nordwind Workspace could not be made. Nothing of it was kept.");
   }
 }
 
@@ -148,7 +177,7 @@ async function build(personId: string): Promise<string> {
 async function ownConfirmed(personId: string, workspaceId: string, now: Date) {
   const w = await own(personId);
   if (!w || w.id !== workspaceId) throw new Forbidden(NOT_YOURS);
-  if (w.importingAt !== null && now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
+  if (w.importingAt !== null && now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Nordwind Workspace is being made already.");
   return w;
 }
 
@@ -159,10 +188,11 @@ export async function makePracticeWorkspace(actor: PracticeActor, now = new Date
   refuseNewWorkspaceInDemoOnly();
   const w = await own(actor.personId);
   if (w) {
-    if (w.importingAt === null) throw new PracticeWorkspaceRefused("You have a Practice Workspace already. Open it, or start it over.");
-    if (now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
-    await remove(actor.personId, w.id);
+    if (w.importingAt === null) throw new PracticeWorkspaceRefused("You have a Nordwind Workspace already. Open it, or start it over.");
+    if (now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Nordwind Workspace is being made already.");
   }
+  await readySource();
+  if (w) await remove(actor.personId, w.id);
   const id = await build(actor.personId);
   await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", actor.personId);
   await recordInstallationEvent(actor.personId, "practice_workspace.made", id);
@@ -175,6 +205,7 @@ export async function startOverPracticeWorkspace(actor: PracticeActor, workspace
   if (refused) throw new PracticeWorkspaceRefused(refused);
   refuseNewWorkspaceInDemoOnly();
   const w = await ownConfirmed(actor.personId, workspaceId, now);
+  await readySource();
   // Each way to oneself is switched off first, which ends its connection (a Slack token is revoked at Slack).
   await remove(actor.personId, w.id);
   await recordInstallationEvent(actor.personId, "practice_workspace.removed", w.id);
@@ -202,6 +233,9 @@ export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Prom
   try {
     if (!id || process.env.ZIFFR_DEMO_ONLY === "1") return;
     await assertRealPerson({ personId: id });
+    // One made while the demo was empty (a server with ZIFFR_DEMO=0 before the demo was filled for this): replaced.
+    const empty = await own(id);
+    if (empty && empty.importingAt === null) await removeIfUntouched(id, empty.id);
     const { data: claimed, error } = await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", id).is("practice_offered_at", null).select("id");
     if (error || !claimed?.length) return;
     try {
@@ -212,7 +246,7 @@ export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Prom
       throw e;
     }
   } catch (e) {
-    console.error("A Practice Workspace was not made at sign-in:", (e as Error).message);
+    console.error("A Nordwind Workspace was not made at sign-in:", (e as Error).message);
   }
 }
 
@@ -228,7 +262,7 @@ export async function closeChatWaysOfPracticeWorkspaces(): Promise<number> {
     await revokePracticeSlack(id);
     for (const table of CHAT_TABLES) {
       const { error } = await db().from(table).delete().eq("workspace_id", id);
-      if (error) throw new Error(`${table} of a Practice Workspace could not be cleared.`);
+      if (error) throw new Error(`${table} of a Nordwind Workspace could not be cleared.`);
     }
   }
   return (data ?? []).length;

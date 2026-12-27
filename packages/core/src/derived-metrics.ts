@@ -3,6 +3,8 @@
 // through createMetric (Workspace Limit, trial cap, Audit Log); this module adds what only a Derived Metric needs.
 // Who may use which input is decided here and nowhere else: the inputs are looked up among the Metrics the actor
 // sees, so a Metric they may not see answers exactly as one that does not exist.
+import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
+import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
 import { offeredKey } from "./offered-overlay";
 import { markCalculationStopped } from "./calculated-stop";
 import { assertCan, Refused, type Actor } from "./actor";
@@ -25,6 +27,9 @@ const PERIODS: Period[] = ["day", "week", "month", "quarter", "year"];
  * is the inputs' when they share one and the formula adds or subtracts (a difference of kilometres is kilometres),
  * the decimals are 2 where the formula divides and the inputs' most otherwise, and higher is better. */
 export type DerivedMetricInput = {
+  /** What its page offers beyond this (new-metric-settings.ts); `numberStyle` reads pasted lines. */
+  settings?: NewMetricSettings;
+  numberStyle?: NumberStyle;
   name: string;
   /** Like "({revenue} - {cost}) / {revenue} * 100" or "change({odometer}) / 7": the slugs of the Metrics it reads. */
   formula: string;
@@ -47,7 +52,7 @@ export type DerivedMetricInput = {
 };
 
 /** What was made, and what was chosen for the person where they left a field out (in plain words, for the answer). */
-export type DerivedMetricMade = { id: number; slug: string; name: string; period: Period; defaults: string[] };
+export type DerivedMetricMade = { id: number; slug: string; name: string; period: Period; defaults: string[]; warning?: string };
 
 /** An offered input as the Metric-shaped record the defaults read (period, unit, decimals): its key is {offered:12}. */
 function offeredAsMetric(offered: readonly OfferedInput[], slug: string): Metric | undefined {
@@ -137,7 +142,8 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Calculated from other Metrics" });
   await recordCalculationMade(actor, { id: made.id, name: self!.name }, offered);
-  return { id: made.id, slug: made.slug, name: self!.name, period, defaults };
+  const warning = input.settings ? await applyNewMetricSettings(actor, made.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
+  return { id: made.id, slug: made.slug, name: self!.name, period, defaults, ...(warning ? { warning } : {}) };
 }
 
 /** A Metric a new Derived Metric may be calculated from, as the new-Metric form lists it: only what the person needs to

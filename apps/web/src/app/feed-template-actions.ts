@@ -6,10 +6,11 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { SITE_URL } from "@/lib/sign-in";
+import { AUTOMATION_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
 import { mailTemplateSteps } from "@ziffr/core/template-steps-mail";
 import { automationTemplateFor, zapierBlocksFor, type TemplateTool } from "@ziffr/core/feed-template-download";
 
-type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean; where?: Record<string, string> | null };
+type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean };
 
 /** Shapes what the browser sent for the core, after making sure this Installation knows its own address. */
 function choice(input: Choice) {
@@ -19,8 +20,6 @@ function choice(input: Choice) {
     metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
     feed: input?.feedId ? { id: String(input.feedId) } : { name: String(input?.newFeedName ?? "") },
     makeKey: input?.makeKey === true,
-    // Text from the browser: the core takes only the fields the template asks for and cuts each to its shape.
-    where: input?.where && typeof input.where === "object" ? input.where : null,
   };
 }
 
@@ -31,12 +30,14 @@ function revalidate() {
 }
 
 /** Makes the template's file (n8n or Make; any other tool is refused by the core) for these Metrics and Feed; a new Feed key is returned this once. */
-export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string }) {
+export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string; figures?: Record<string, string>; sheet?: { id?: string; tab?: string; table?: string } }) {
   return attempt(async () => {
     const chosen = choice(input);
-    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool: (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool, ...chosen });
+    const tool = (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool;
+    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool, ...chosen, figures: input?.figures, sheet: input?.sheet }, N8N_REACHES_ZIFFR);
     revalidate();
-    return r;
+    // Only an Owner or Admin gets this far (the core checked), and the address is the Installation's own setting.
+    return { ...r, automationUrl: tool === "n8n" ? AUTOMATION_URL : null };
   });
 }
 
@@ -51,7 +52,7 @@ export async function makeZapierBlocks(input: Choice) {
 }
 
 /** Emails the steps of a template to the signed-in person's own address (never one from the browser); no key is in it. The core limits it to a few an hour. */
-export async function emailTemplateSteps(input: { tool: string; template: string; metrics: number[]; feedId: string }) {
+export async function emailTemplateSteps(input: { tool: string; template: string; metrics: number[]; feedId: string; keyInFile?: boolean }) {
   return attempt(async () => {
     const tool = String(input?.tool);
     await mailTemplateSteps(await currentActor(), SITE_URL, {
@@ -59,6 +60,7 @@ export async function emailTemplateSteps(input: { tool: string; template: string
       template: String(input?.template ?? ""),
       metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
       feedId: String(input?.feedId ?? ""),
+      keyInFile: input?.keyInFile === true,
     });
     return { sent: true as const };
   });

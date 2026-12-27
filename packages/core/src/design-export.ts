@@ -14,6 +14,8 @@ const BESIDE_NUMBER = new Set(["latest.period", "latest.status", "latest.approva
 
 /** The native form a design takes in PowerPoint with these settings: decided by its marks, never by its name. */
 export function nativeForm(d: ViewDesign, settings: WidgetSettings): NativeForm {
+  // The Calm look of a Number widget draws a line the design does not describe.
+  if (settings.numberLook === "calm") return "picture";
   const on = (k: "showTarget" | "showForecast") => settings[k] ?? d.options?.[k]?.default ?? k === "showTarget";
   // Whether a part is drawn with these settings; what depends on the data counts as drawn.
   const drawn = (p: { when?: string[] }) => (p.when ?? []).every((f) => (f === "showTarget" || f === "showForecast" ? on(f) : true));

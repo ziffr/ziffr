@@ -29,8 +29,14 @@ const WORDS: Record<string, string> = {
 // Addresses whose last segment means something else than the word above says.
 const AT: Record<string, string> = {
   "/hierarchies/new": "New Hierarchy",
+  "/hierarchies/values": "Send values from a file",
   "/connectors/going-out/exports": "Scheduled Exports",
   "/connectors/going-out/exports/new": "New Scheduled Export",
+  "/server/connect": "Connect",
+  "/server/logs": "Logs",
+  "/server/backups": "Backups",
+  "/server/settings": "Updates and export",
+  "/server/access": "Access",
 };
 
 const split = (r: string) => r.split("/").slice(1);
@@ -55,14 +61,21 @@ function humanise(segment: string): string {
   return text ? text[0].toUpperCase() + text.slice(1) : segment;
 }
 
-/** The sidebar's own tree, which decides where a page sits: the Workspace rows and the Settings list's groups. */
-export type Nav = { workspace: { href: string; label: string }[]; settings: { label: string; links: { href: string; label: string }[] }[] };
+/** The sidebar's own tree, which decides where a page sits: the Workspace rows, the Settings list's groups and the person's own pages (`yours`, the list of Your settings). */
+export type Nav = { workspace: { href: string; label: string }[]; settings: { label: string; links: { href: string; label: string }[] }[]; yours?: { href: string; label: string }[] };
 
 const pathOf = (href: string) => href.split("#")[0];
 const under = (path: string, href: string) => path === pathOf(href) || path.startsWith(pathOf(href) + "/");
 
 /** Where the sidebar puts the page at `pathname`: the steps down to its row, and how many address segments those steps stand for. The longest matching row wins; a Workspace row beats the same page in the Settings list. Null for a page the sidebar does not list. Pure. */
 function placed(pathname: string, nav: Nav): { steps: Step[]; used: number } | null {
+  // The person's own pages are not the Workspace's, though their addresses also begin with /settings. "Your settings" opens
+  // its first page; on that page it is no link, so Back does not lead to where the person already is.
+  const own = nav.yours?.find((l) => under(pathname, l.href));
+  if (own) {
+    const first = pathOf(nav.yours![0].href);
+    return { steps: [{ label: "Your settings", href: pathname === first ? null : first }, { label: own.label, href: pathOf(own.href) }], used: pathOf(own.href).split("/").filter(Boolean).length };
+  }
   const best: { len: number; steps: Step[] }[] = [];
   const rows = nav.workspace.filter((l) => l.label !== "Settings");
   for (const l of rows) if (under(pathname, l.href)) best.push({ len: pathOf(l.href).length + 1, steps: [{ label: "Workspace", href: null }, { label: l.label, href: pathOf(l.href) }] });
@@ -92,7 +105,7 @@ export function trailFor(pathname: string, names: Record<string, string> = {}, n
     const address = `/${upTo.join("/")}`;
     const last = i === segments.length - 1;
     // A page with a fixed address has a fixed name: a layout above it (Connections) tells its own title for every address below, which must not rename the page. Only a name taken from the address (a deck, a Metric) is told by the page.
-    const label = isNamed(upTo) ? (names[address] ?? (last ? "…" : "Details")) : (AT[address] ?? WORDS[segment] ?? humanise(segment));
+    const label = AT[address] ?? (isNamed(upTo) ? (names[address] ?? (last ? "…" : "Details")) : (WORDS[segment] ?? humanise(segment)));
     steps.push({ label, href: last || !isPage(upTo) ? null : address });
   });
   // The page that is open is the end of the trail and never a link, even where the sidebar row is the page itself.

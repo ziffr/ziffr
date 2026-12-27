@@ -26,9 +26,9 @@ const ALL_SPANS: CondenseInto[] = ["week", "month", "quarter", "year"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What the person picks: how long, and what then. `keep` is "other" or the years; `then` is none, condense or delete. */
-type Draft = { then: "none" | "condense" | "delete"; keep: string; other: string; into: CondenseInto };
+export type Draft = { then: "none" | "condense" | "delete"; keep: string; other: string; into: CondenseInto };
 
-const draftOf = (r: Retention | null, into: CondenseInto): Draft => {
+export const draftOf = (r: Retention | null, into: CondenseInto): Draft => {
   if (!r) return { then: "none", keep: "36", other: "", into };
   const years = r.keep_months / 12;
   const listed = Number.isInteger(years) && YEARS.includes(years);
@@ -37,14 +37,14 @@ const draftOf = (r: Retention | null, into: CondenseInto): Draft => {
 
 /** The setting a draft stands for, as it is sent: null for none; months that are not a whole number are sent as typed
  * so the core says why, never guessed. */
-function settingOf(d: Draft): Retention | null {
+export function settingOf(d: Draft): Retention | null {
   if (d.then === "none") return null;
   const keep_months = d.keep === "other" ? Number(d.other) : Number(d.keep);
   return d.then === "delete" ? { keep_months, then: "delete" } : { keep_months, then: "condense", into: d.into };
 }
 
-/** The fields: keep for how long, then keep as it is, condense or delete. A Metric that cannot be condensed says why. */
-function Fields({ draft, set, spans, condensable, disabled, rating = false }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean; /** A Rating is never condensed (the core refuses it): the choice is not offered at all. */ rating?: boolean }) {
+/** The fields, also used while a Metric is made (extra-settings.tsx): keep for how long, then keep as it is, condense or delete. A Metric that cannot be condensed says why. */
+export function RetentionFields({ draft, set, spans, condensable, disabled, rating = false }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean; /** A Rating is never condensed (the core refuses it): the choice is not offered at all. */ rating?: boolean }) {
   const id = useId();
   return (
     <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -100,13 +100,14 @@ function useRunner() {
 const Line = ({ n, children }: { n: number; children: React.ReactNode }) => (n > 0 ? <li>{children}</li> : null);
 
 /** The preview of one Metric, in words. Counts only: no value is ever shown here. */
-function Counts({ p }: { p: RetentionPreview }) {
+export function RetentionCounts({ p }: { p: RetentionPreview }) {
   if (p.problem) return <p role="status" className="text-sm">{p.problem}</p>;
   const condense = p.setting.then === "condense";
+  const removesNothing = [p.periods, p.forecasts, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].every((n) => n === 0);
   return (
     <div role="status" className="space-y-2 text-sm">
       {p.periods === 0 ? (
-        <p>Nothing would change today: no period is older than the keep time.</p>
+        !removesNothing ? null : <p>Nothing would change today: no period is older than the keep time.</p>
       ) : (
         <p className="font-medium">
           {condense ? `${plural(p.periods, "period")} (${plural(p.values, "value")}) would be condensed into ${plural(p.condensedValues, "Condensed Value")}` : `${plural(p.periods, "period")} (${plural(p.values, "value")}) would be deleted`},
@@ -116,8 +117,10 @@ function Counts({ p }: { p: RetentionPreview }) {
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         <Line n={p.breakdownRows}>{plural(p.breakdownRows, "Breakdown row")} of those periods go, in both modes.</Line>
         <Line n={p.supersededValues}>{plural(p.supersededValues, "Superseded Value")} (earlier values) go with them.</Line>
+        <Line n={p.valueNotes}>{plural(p.valueNotes, "Value Note")} go with their values.</Line>
         <Line n={p.targets}>{plural(p.targets, "Target")} {condense ? "are folded into the Condensed Values, so Attainment stays" : "go with their periods"}.</Line>
         <Line n={p.projections}>{plural(p.projections, "Projection")} of past periods go: they were never values.</Line>
+        <Line n={p.forecasts}>{plural(p.forecasts, "forecast")} of past periods go, in both modes.</Line>
         <Line n={p.lockedPeriods}>{plural(p.lockedPeriods, "locked period")} {condense ? "are condensed, and the Condensed Value stays locked" : "would be deleted, although they are locked"}.</Line>
         <Line n={p.heldBack}>{plural(p.heldBack, "older period")} stay: open questions, tasks, corrections or approvals still hold them.</Line>
         <Line n={p.uneven}>{plural(p.uneven, "older period")} stay as they are: a longer period would show them differently if condensed.</Line>
@@ -140,12 +143,13 @@ function AllCounts({ p }: { p: WorkspaceRetentionPreview }) {
       <p className="font-medium">
         {plural(p.applies, "Metric")} would get this Retention{p.totals.periods > 0
           ? `; ${plural(p.totals.periods, "period")} (${plural(p.totals.values, "value")}) would be ${condense ? `condensed into ${plural(p.totals.condensedValues, "Condensed Value")}` : "deleted"}`
-          : ", and nothing would change today"}.
+          : p.totals.forecasts > 0 ? "" : ", and nothing would change today"}.
       </p>
       {p.skipped.count > 0 && <p className="text-muted-foreground">{plural(p.skipped.count, "Metric")} are left out. {p.skipped.reasons.join(" ")}</p>}
       <ul className="max-h-48 list-disc space-y-1 overflow-auto pl-5 text-muted-foreground">
         {p.metrics.filter((m) => m.periods > 0).map((m) => <li key={m.metricId}>{m.name}: {plural(m.periods, "period")} from {dayWords(m.firstPeriod!)} to {dayWords(m.lastPeriod!)}.</li>)}
       </ul>
+      {p.totals.forecasts > 0 && <p>{plural(p.totals.forecasts, "forecast")} of past periods would go.</p>}
       {p.totals.lockedPeriods > 0 && !condense && <p>{plural(p.totals.lockedPeriods, "locked period")} would be deleted.</p>}
       {!condense && p.totals.periods > 0 && <p>Snapshots and decks that already show these values keep them. Delete those first if they must go too.</p>}
     </div>
@@ -214,8 +218,8 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       )}
       {canSet ? (
         <div className="mt-4 space-y-3">
-          <Fields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} rating={kind === "rating"} />
-          {shown && <Counts p={shown} />}
+          <RetentionFields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} rating={kind === "rating"} />
+          {shown && <RetentionCounts p={shown} />}
           <div className="flex flex-wrap gap-2">
             {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Show what it would do</Button>}
             {needs ? (
@@ -232,7 +236,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg">
           <DialogTitle className="pr-8">{setting?.then === "delete" ? "Delete old values" : "Condense old values"} of {name}?</DialogTitle>
-          {shown && <Counts p={shown} />}
+          {shown && <RetentionCounts p={shown} />}
           {setting?.then === "delete" && setting && (
             <p className="text-sm"><a className="underline" href={`/retention-values?metric=${metricId}&keep=${encodeURIComponent(String(setting.keep_months))}&then=delete`} download>Download these values</a> as a CSV before you confirm: what it would delete, with earlier values, Breakdown rows and Targets. Ziffr writes the download in the Audit Log.</p>
           )}
@@ -288,7 +292,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
       <p className="text-sm">Default for new Metrics: {retentionWords(retention)}.</p>
       {canSet ? (
         <>
-          <Fields draft={draft} set={setDraft} spans={ALL_SPANS} condensable disabled={busy} />
+          <RetentionFields draft={draft} set={setDraft} spans={ALL_SPANS} condensable disabled={busy} />
           <p className="text-xs text-muted-foreground">A Metric that cannot be condensed, or whose period does not fit, gets no default.</p>
           {shown && (
             <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3">

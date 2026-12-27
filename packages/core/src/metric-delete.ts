@@ -240,7 +240,7 @@ function dashboardLines(f: Facts, going: ReadonlySet<number>): string[] {
 function deckLines(f: Facts, going: ReadonlySet<number>): string[] {
   return f.decks.filter((d) => d.changeable && d.uses.some((id) => going.has(id))).map((d) => {
     const w = deckWithout(d.document, going, d.made);
-    const parts = [w.slides && `removes ${count(w.slides, "slide")}`, w.removed && `removes ${count(w.removed, "widget")}`, w.trimmed && `takes them out of ${count(w.trimmed, "widget")}`, w.emptied && `leaves their numbers empty in ${count(w.emptied, "text")}`];
+    const parts = [w.slides && `removes ${count(w.slides, "slide")}`, w.removed && `removes ${count(w.removed, "widget")}`, w.trimmed && `takes them out of ${count(w.trimmed, d.made ? "slide" : "widget")}`, w.emptied && `leaves their numbers empty in ${count(w.emptied, "text")}`];
     return `${d.name}: ${parts.filter(Boolean).join(", ")}`;
   }).sort();
 }
@@ -322,7 +322,7 @@ export async function metricDeletionWords(actor: Actor, metricId: number): Promi
     db().from("total_parts").select("total_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("part_id", m.id),
   ]);
   if (unreadValues || unreadTotals) throw new Error(UNREAD);
-  const forecasts = (await currentForecasts(actor.workspaceId, [m.id], {}, { held: true })).length;
+  const forecasts = (await currentForecasts(actor.workspaceId, [m.id], {}, { held: true, unreadable: true })).length;
   const calculated = (readersOf(f.all).get(m.id) ?? []).filter((id) => !f.all.find((x) => x.id === id)?.total).length;
   const widgets = f.widgets.filter((w) => w.uses.includes(m.id));
   const decks = f.decks.filter((d) => d.uses.includes(m.id));

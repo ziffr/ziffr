@@ -5,6 +5,7 @@
 // Only ever the demo Workspace, only from the reset (seedingDemo). Visitors still install nothing: installPack and its
 // refusal in the demo are untouched, and the seed calls the database's install step itself.
 // Visibility: every Share is written here by name. The Guest is named nowhere, so she sees what she saw before.
+import { storedChoice } from "./metric-choices";
 import type { DeckDesign } from "@ziffr/pack/deck-description";
 import type { Actor } from "./actor";
 import { targetFor } from "./compare";
@@ -228,7 +229,7 @@ async function seed(today: string): Promise<void> {
         workspace_id: demo, owner_id: role.lead, slug, name,
         // Every demo Metric says what it is and where it belongs.
         description: `${entry.description} Northwind Goods keeps this every ${period} as part of the ${pack.name} Pack. The figures in this demo are made up.`, unit: entry.unit, unit_position: entry.unit_position,
-        format: entry.format, decimals: entry.decimals, period, submission_rule: formula ? "reject" : entry.submission_rule, polarity: entry.polarity,
+        format: entry.format, decimals: entry.decimals, period, ...storedChoice(formula ? "reject" : entry.submission_rule), polarity: entry.polarity,
         target_min: entry.target_min, target_max: entry.target_max, ...LIMITS[entry.key], sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
         ...(total ? { formula, total_targets: total.targets, inputs_checked: true } : {}),
         calculation_note: "calculation_note" in entry ? entry.calculation_note : null,
@@ -239,7 +240,7 @@ async function seed(today: string): Promise<void> {
       if (total) {
         // The seed writes the list itself: createTotal refuses the demo to everyone, and that stays so.
         const first = firstValueMark(period, JANUARY);
-        await db().from("total_parts").insert((ids.get(total.of) ?? []).map((part) => ({ total_id: id, part_id: part, workspace_id: demo, first_period: first }))).throwOnError();
+        await db().from("total_parts").insert((ids.get(total.of!) ?? []).map((part) => ({ total_id: id, part_id: part, workspace_id: demo, first_period: first }))).throwOnError();
       } else if (!formula && VALUES[entry.key]) {
         const rows = (own ?? support[entry.key as keyof typeof support] ?? history(slug, entry.key, period, entry.decimals, today)).map((v) => {
           const sent = new Date(`${v.start}T09:00:00Z`);

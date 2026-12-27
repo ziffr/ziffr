@@ -47,6 +47,7 @@
     "@ziffr/ee-hierarchies": "workspace:*",
     "@ziffr/ee-own-powerpoint": "workspace:*",
     "@ziffr/ee-peer-standing": "workspace:*",
+    "@ziffr/ee-promotion": "workspace:*",
     "@ziffr/ee-release-lists": "workspace:*",
     "@ziffr/mcp": "workspace:*",
     "@ziffr/pack": "workspace:*",

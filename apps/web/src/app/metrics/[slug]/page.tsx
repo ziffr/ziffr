@@ -1,7 +1,9 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import { promoteHref } from "@/lib/promote";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
+import { NEW_METRIC_PARTLY } from "@ziffr/core/new-metric-settings";
 import { Suspense, type ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Info, Sigma } from "lucide-react";
@@ -20,6 +22,7 @@ import { chartNotes } from "@ziffr/core/chart-notes";
 import { addNoteLink, LatestNote, metricNotes } from "./metric-notes";
 import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
+import { MadeUpNote } from "./made-up-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
 import { calculationStopWords } from "@ziffr/core/calculated-stop";
@@ -49,6 +52,7 @@ import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 import { EditDetails } from "./edit-details";
+import { choiceOf } from "@ziffr/core/metric-choices";
 import { MetricDescription } from "./metric-intro";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -73,7 +77,7 @@ import { ratingTargetStep, ratingTargetWords } from "@ziffr/core/rating-target";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
-import { RecordValue, type RecordOffer } from "./record-value";
+import { RecordValue, type CheckInOffer, type RecordOffer } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
@@ -119,12 +123,13 @@ const WIDE_TABS: ReadonlySet<Tab> = new Set(["history", "where-used"]);
 const createdNoteFor = (created: string | undefined, canEdit: boolean, actor: Parameters<typeof firstAsksFor>[0], id: number) => (created && canEdit ? firstAsksFor(actor, id) : Promise.resolve(null));
 
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
-function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[] }) {
+function CreatedNote({ derived, total, note, demo, tagsLeftOut, partly }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
   return (
     <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
       {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
       {demo && !derived && <>{" "}<PhoneAwareLink plain href="/connectors/coming-in/replies" className="font-medium underline">Go to Replies</PhoneAwareLink> to answer it.</>}
+      {partly && <p className="mt-1">{NEW_METRIC_PARTLY}</p>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </CardContent></Card>
   );
@@ -149,7 +154,24 @@ function ForecastsRow({ on }: { on?: boolean }) {
   return on ? <Row k="Forecasts">Accepted up to 8 periods ahead</Row> : null;
 }
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
+/** The record offer with the Step question of a Rating (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing. */
+async function withCheckIn(actor: Parameters<typeof ratingCheckIn>[0], record: RecordOffer | null, metric: { id: number; kind?: string; polarity: CheckInOffer["polarity"]; period: Parameters<typeof periodLabel>[1] }, last: { period: string; value: number } | null | undefined, yearStart: Parameters<typeof periodLabel>[2]): Promise<RecordOffer | null> {
+  if (!record || metric.kind !== "rating") return record;
+  const c = await ratingCheckIn(actor, metric.id);
+  const checkIn = c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value, note: await lastCheckInNote(actor, metric.id, last.period) } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." };
+  // Where the person records for several people, each offer asks the same Step question.
+  return { ...record, checkIn, also: record.also?.map((o) => ({ ...o, checkIn })) };
+}
+
+/** Whom the Question form may offer; read only for the Overview, the one tab that has the form. */
+async function askableOn(tab: string, actor: Parameters<typeof whoCanBeAsked>[0], metricId: number, people: { id: string; contact?: boolean }[]): Promise<string[]> {
+  return tab === "overview" ? whoCanBeAsked(actor, metricId, people.filter((p) => !p.contact).map((p) => p.id)) : [];
+}
+
+/** Whether "What you set up" opens by itself: not beside a template's download, which opens instead (two panels would lie on top of each other). */
+const opensAbout = (sp: { created?: string; template?: string }) => Boolean(sp.created && !sp.template);
+
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
@@ -189,9 +211,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
 
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
-  const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => !p.contact).map((p) => p.id)));
+  // It starts here and is awaited with the reads below.
+  const askableP = askableOn(tab, actor, metric.id, people);
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
-  const teams = await teamsOffered(actor.workspaceId);
   const seriesValuesP = getSeriesValues([metric.id]);
   const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
   const createdNoteP = canEditP.then((ok) => createdNoteFor(sp.created, ok, actor, metric.id));
@@ -203,7 +225,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given, teams, askableList] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
@@ -225,41 +247,48 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     settingsReads(actor, metric.id, tab === "settings"),
     // Read only after the refusal above: forecasts are never asked for on behalf of someone who does not see the Metric.
     getForecasts(slug),
+    teamsOffered(actor.workspaceId),
+    askableP,
   ]));
-  // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
-  const recordOffer: RecordOffer | null = record && metric.kind === "rating"
-    ? { ...record, checkIn: await ratingCheckIn(actor, metric.id).then(async (c) => (c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value, note: await lastCheckInNote(actor, metric.id, last.period) } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) }
-    : record;
+  const askableIds = new Set(askableList);
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
-  const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));
+  const { targets, projections } = await seriesValuesP;
+  // Which rows were pasted shows in History (spec 0026), which reads its own rows (HistoryTab); only Description asks here whether any exist.
+  const rowsShown = tab === "settings";
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
   // Its rows are read in the Overview's own Suspense (BreakdownAside), after the headline.
-  const { targets, projections } = await seriesValuesP;
-  const kind = await aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets });
+  const isOwner = metric.owner_id === viewer;
+  // The second round: what needs an answer of the first, again all started together.
+  const [recordOffer, fillIn, kind, forecastRows, lastRows, checkIns, promote, { offersOn, offerList, offerTargets, anonymousSwitch }, range, calculationStopWordsShown] = await Promise.all([
+    // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
+    withCheckIn(actor, record, metric, last, yearStart),
+    metric.formula || tab !== "settings" ? null : once(() => fillInOffer(actor, metric.id, wfPeriod)),
+    aboutKind(actor, metric, { archivable, yearStart, seen: seenMetrics, pending, latest: last?.period, own: targets, aimed: aimedTargets }),
+    rowsShown ? getForecastRows(metric.id) : [],
+    rowsShown ? getLastValues(metric.id, 12) : [],
+    // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
+    // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
+    ratingCheckIns(metric.id, rating, tab),
+    promoteHref("metric", metric.id),
+    // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
+    offersOfMetricPage(actor, metric.id, tab === "settings" && !demo),
+    rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner),
+    // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
+    metric.uses_offered_inputs && actor.role !== "guest" ? calculationStopWords(actor.workspaceId, metric.id) : null,
+  ]);
   const { derived, formula, targets: tSeries, now } = kind;
   const pSeries = projections[metric.id] ?? [];
-  // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026),
-  // which reads its own rows (HistoryTab); only Description asks here whether any exist.
-  const rowsShown = tab === "settings";
-  const obs = rowsShown ? [...(await getForecastRows(metric.id)), ...(await getLastValues(metric.id, 12)).reverse()] : [];
-  // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
-  // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
-  const checkIns = await ratingCheckIns(metric.id, rating, tab);
+  // Tables on this page read like the chart: oldest on top, newest at the bottom.
+  const obs = [...forecastRows, ...[...lastRows].reverse()];
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
   // the senders of its values, so both say where a value came from.
   const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
-  const isOwner = metric.owner_id === viewer;
-  // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
-  const { offersOn, offerList, offerTargets, anonymousSwitch } = await offersOfMetricPage(actor, metric.id, tab === "settings" && !demo);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
   const pinned = await pinnedP;
-  const range = await rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner);
-  // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
-  const calculationStopWordsShown = metric.uses_offered_inputs && actor.role !== "guest" ? await calculationStopWords(actor.workspaceId, metric.id) : null;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
@@ -286,7 +315,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     title: (
       <span className="flex flex-wrap items-center gap-2">
         {metric.name}
-        <Suspense fallback={null}><MetricInfo actor={actor} metricId={metric.id} slug={metric.slug} name={metric.name} justCreated={Boolean(sp.created && canEdit)} note={metric.calculation_note} derived={derived} formula={formula} /></Suspense>
+        <Suspense fallback={null}><MetricInfo actor={actor} metricId={metric.id} slug={metric.slug} name={metric.name} justCreated={canEdit && opensAbout(sp)} note={metric.calculation_note} derived={derived} formula={formula} /></Suspense>
         {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
       </span>
     ),
@@ -294,6 +323,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     // Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu.
     actions: (
       <MetricToolbar
+        promote={promote}
         id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={recordOffer} askable={askable} canEdit={canEdit}
         share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
         canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
@@ -306,6 +336,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         {metric.description && <MetricDescription text={metric.description} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
+        {!demo && <MadeUpNote actor={actor} metricId={metric.id} />}
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
@@ -317,7 +348,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   return (
     // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
     <div className={WIDE_TABS.has(tab) ? undefined : "layout-reading"}>
-      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
+      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} />}
       <DetailPage {...header}>
 
       {tab === "overview" && (
@@ -331,7 +362,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
           ) : (
-            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
@@ -383,7 +414,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
-                  <Row k="How a period's value is made">{RULE_LABEL[metric.submission_rule]}</Row>
+                  <Row k="How a period's value is made">{RULE_LABEL[choiceOf(metric)]}</Row>
                   <ForecastsRow on={metric.accepts_future} />
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
@@ -395,7 +426,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
-          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} />}
+          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} asked={{ template: sp.template, feed: sp.feed }} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
         </div>

@@ -1,6 +1,8 @@
 # Send values from Make to Ziffr (Automation Template for a Feed)
 
-One Make blueprint with the Ziffr side done: a scenario that sends one number to a [Feed](../guides/feeds.md) through an HTTP module. It is an [Automation Template](../../GLOSSARY.md): a file you import into your own Make; Ziffr never runs it and the Feed Key it sends with is not in the file. In Ziffr, **Connections → Coming in → Send values → Templates → Make** downloads it with this Ziffr's address and your Metrics' slugs already in it. The steps below are the same ones the app shows after the download, and the same ones it emails you when you press **Email me these steps**.
+With this Make blueprint you send a number from Make into a Ziffr Metric. Use it when your numbers already pass through Make.
+
+A blueprint is a file you import into your own Make. It sends through a [Feed](../guides/feeds.md) with an HTTP module. Ziffr never runs it. The file in this guide holds no Feed Key; one downloaded in Ziffr with a new key holds it.
 
 <!-- tried:start make/send-values (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -8,13 +10,17 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 <!-- tried:end -->
 
+Northwind example: a scenario reads the number of open support tickets from the help desk and sends it to the Metric `support-tickets`. The blueprint sends no period, so the number is recorded for the Metric's current period: run in December, it lands in December.
+
 ## Set up
 
-
+1. In Ziffr, [create the Feed](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric.
+2. Download the blueprint. Open [Send values with a Feed](https://app.ziffr.net/connectors/coming-in/send) (**Connections → Coming in**), choose the **n8n / Zapier** tab, press **Templates** and switch to **Make**. Tick the Metrics, choose the Feed and press **Download** next to **Send values to a Feed**. The file comes with your Ziffr's address and your Metrics' slugs in it.
+3. Follow the steps below. The app shows the same steps after the download, and emails them when you press **Email me these steps**.
 
 <!-- steps:start make/send-values (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In Make create a scenario, open the three dots menu and choose **Import Blueprint**, then pick `ziffr-make-send-values.blueprint.json`.
 3. Add the module that reads your system in front of the **HTTP** module. The file sends to `https://your-ziffr.example`.
 4. In the **HTTP** module put your Feed Key after `Bearer ` in the Authorization header (or keep it in a Make keychain, never in a shared scenario).
@@ -32,3 +38,7 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+## Related
+
+- [Zapier guide](../guides/zapier.md)
+- [Connect any system to Ziffr](../guides/connect-any-system.md)

@@ -7,8 +7,8 @@
 import { ASK_GIVE_ANSWER, ASK_READ_TOOLS, type AskEvidence, type AskScenario, type AskWrites } from "./ask-ziffr";
 import { check, type Check } from "./state";
 
-/** The names of the two `propose_` tools (`PROPOSE_DEFS` in ee/ask-ziffr/src/tools.ts; a test pins them). */
-export const ASK_PROPOSE_TOOLS = ["propose_record_values", "propose_undo_value"] as const;
+/** The names of the `propose_` tools (`PROPOSE_DEFS` in ee/ask-ziffr/src/tools.ts; a test pins them). */
+export const ASK_PROPOSE_TOOLS = ["propose_record_values", "propose_undo_value", "propose_change_metrics"] as const;
 /** Ziffr's one line that ends a turn after a proposal (`proposalLine` in ee/ask-ziffr/src/propose.ts, English; a test pins it). */
 export const ASK_PROPOSAL_LINE = "I have prepared this. Please check it and tap Yes or No.";
 /** The same line in German, for a German message (`proposalLine("de")`). */

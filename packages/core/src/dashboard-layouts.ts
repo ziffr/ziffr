@@ -22,6 +22,6 @@ export async function dashboardLayouts(actor: Actor, ids: number[], known?: Dash
     db().from("widgets").select("dashboard_id, template, x, y, w, h").eq("workspace_id", actor.workspaceId).in("dashboard_id", wanted).order("id").range(from, to));
   const by = new Map<number, typeof rows>();
   for (const r of rows) { const list = by.get(r.dashboard_id); if (list) list.push(r); else by.set(r.dashboard_id, [r]); }
-  for (const id of wanted) { const w = by.get(id) ?? []; result.set(id, { widgetCount: w.length, blocks: thumbnailBlocks(w) }); }
+  for (const id of wanted) { const w = by.get(id) ?? []; result.set(id, { widgetCount: w.filter((x) => x.template !== "section").length, blocks: thumbnailBlocks(w) }); }
   return result;
 }

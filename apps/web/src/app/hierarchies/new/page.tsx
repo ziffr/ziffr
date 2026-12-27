@@ -13,7 +13,7 @@ export default async function NewHierarchyPage() {
   if (demo || !mayUseHierarchies(actor)) notFound();
   const access = await featureAccess(actor, "hierarchies");
   return (
-    <FormPage title="New Hierarchy" keepOnPhone sub="Nothing is made until you have looked at the tree and pressed the button.">
+    <FormPage title="New Hierarchy" keepOnPhone sub="Nothing is made until you have looked at the preview and pressed the button.">
       {access.value === false
         ? <p className="text-sm">Making a Hierarchy needs a paid plan. Hierarchies you already have stay readable.</p>
         : <TreeFileScreen thisYear={`${new Date().getFullYear()}-01`} />}

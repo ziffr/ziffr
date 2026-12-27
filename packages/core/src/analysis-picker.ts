@@ -147,7 +147,7 @@ function factOf(w: PickWorld, m: Metric, canvas: Metric[]): CanvasFact {
   const has = (period: string | undefined) => period !== undefined && (w.breakdowns[m.id]?.[period]?.length ?? 0) > 0;
   return {
     id: m.id, name: m.name, period: m.period as Span, aggregation: m.aggregation, periods: points.length,
-    hasTarget: ends.min !== null || ends.max !== null, breakdownLatest: has(latest), breakdownBefore: has(before),
+    hasTarget: ends.min !== null || ends.max !== null || !!w.targets?.[m.id]?.length, breakdownLatest: has(latest), breakdownBefore: has(before),
     builtFrom: canvas.filter((x) => x.id !== m.id && m.formula?.includes(`{${x.slug}}`)).map((x) => x.id),
   };
 }

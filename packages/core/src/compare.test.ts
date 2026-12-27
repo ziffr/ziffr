@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attainment, attainmentShown, attainmentText, compare, comparisonsFor, gapText, limitText, resolverFrom, summary, targetFor, targetGap } from "./compare";
+import { attainment, attainmentShown, attainmentText, compare, comparisonsFor, gapText, judgedAgainst, limitText, resolverFrom, summary, targetFor, targetGap } from "./compare";
 import { health, targetLabel, targetStatus } from "./format";
 import { DEFAULT_NUMBER_STYLE } from "./number-style";
 import { JANUARY, type YearStart } from "./periods";
@@ -479,5 +479,18 @@ describe("limitText: lower is better says how far from the limit (#2184)", () =>
     expect(say(1, 0)).toBeNull();
     expect(say(1, -5)).toBeNull();
     expect(say(1, null)).toBeNull();
+  });
+});
+
+describe("judgedAgainst", () => {
+  const targets = [{ period: "2025-02-01", value: 120 }];
+  const ranged = { target_min: 50, target_max: null };
+
+  it("judges a period with a target of its own against it, on the side the Polarity says, else against the Target Range", () => {
+    expect(health(judgedAgainst(metric(ranged), "2025-02-01", targets), 100)).toBe("bad");
+    expect(health(judgedAgainst(metric(ranged), "2025-03-01", targets), 100)).toBe("good");
+    const costs = judgedAgainst(metric({ polarity: "lower", target_min: null, target_max: 90 }), "2025-02-01", targets);
+    expect([costs.target_min, costs.target_max]).toEqual([null, 120]);
+    expect(health(costs, 100)).toBe("good");
   });
 });

@@ -16,22 +16,32 @@ import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SettingsSection } from "@/components/page-templates";
 import { CopyButton } from "@/components/copy-button";
-import { save } from "@/components/fill-from-n8n";
+import { save } from "@/lib/save-file";
 import { createFeedWithSetup } from "@/app/feed-actions";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";
 import type { FeedSetupResult } from "@ziffr/core/feed-setup";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
-import { TemplateWhereFields } from "@/components/template-where-fields";
-import type { TemplateAsk } from "@ziffr/core/feed-template-where";
 import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
+import { AutomationHere } from "@/components/fill-from-n8n";
+import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 
 /** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
 export type FeedKind = "tool" | "program";
-type TemplateInfo = { id: string; label: string; reads: string; asks?: TemplateAsk[] };
+type TemplateInfo = { id: string; label: string; reads: string; sheet?: boolean };
 
 const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6]] as const;
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+/** The time zones grouped by their region (the part before the first slash; those without one under "Other"), so the list is not one flat run of about 600 names. */
+export function zoneGroups(zones: string[]): [string, string[]][] {
+  const by = new Map<string, string[]>();
+  for (const z of zones) {
+    const region = z.includes("/") ? z.slice(0, z.indexOf("/")) : "Other";
+    by.set(region, [...(by.get(region) ?? []), z]);
+  }
+  return [...by.entries()].sort(([a], [b]) => (a === "Other" ? -1 : b === "Other" ? 1 : a.localeCompare(b)));
+}
 
 /** The schedule's own fields: kind, then only what that kind needs, and the time zone. */
 function ScheduleFields({ zoneDefault, value, onChange }: { zoneDefault: string; value: { kind: FeedSchedule["kind"]; time: string; every: number; days: number[]; zone: string }; onChange: (v: { kind: FeedSchedule["kind"]; time: string; every: number; days: number[]; zone: string }) => void }) {
@@ -68,7 +78,9 @@ function ScheduleFields({ zoneDefault, value, onChange }: { zoneDefault: string;
         <Field className={value.kind === "hourly" ? "" : "sm:col-span-2"}>
           <FieldLabel htmlFor="new-feed-sched-zone">Time zone</FieldLabel>
           <NativeSelect id="new-feed-sched-zone" className="w-full" value={value.zone} onChange={(e) => set({ zone: e.target.value })}>
-            {(zones.includes(value.zone) ? zones : [value.zone, ...zones]).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+            {zoneGroups(zones.includes(value.zone) ? zones : [value.zone, ...zones]).map(([region, list]) => (
+              <optgroup key={region} label={region}>{list.map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}</optgroup>
+            ))}
           </NativeSelect>
         </Field>
       </div>
@@ -109,10 +121,12 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [expires, setExpires] = useState(inDays(90));
   const [result, setResult] = useState<{ made: FeedSetupResult; kind: FeedKind } | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
+  // The sheet template whose fields are open, what was typed, and what the file downloaded last still asks for.
+  const [asking, setAsking] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(NO_SHEET);
   const [missing, setMissing] = useState<string[]>([]);
-  const [where, setWhere] = useState<Record<string, Record<string, string>>>({});
   // What to do next with the file just downloaded, and what the "Email me these steps" button needs; they hold no key.
-  const [steps, setSteps] = useState<{ next: TemplateSteps; mail: StepsFor } | null>(null);
+  const [steps, setSteps] = useState<{ automationUrl?: string | null; next: TemplateSteps; mail: StepsFor } | null>(null);
   const ids = Object.keys(ticked).map(Number);
   const schedule = scheduleOf(sched);
   const blocker = !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
@@ -125,7 +139,8 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
         key: makeKey ? { name: keyName, expiresOn: expires } : null,
       })) as FeedSetupResult;
       setResult({ made, kind });
-      toast.success("Feed created");
+      // No toast: the page changes to "Feed is ready", and a toast sat on top of the Download buttons.
+      window.scrollTo?.({ top: 0 });
     } catch (err) {
       // The core's words say exactly what was saved and what was not.
       toast.error("Not done", { description: shown(err), duration: 15000 });
@@ -134,11 +149,11 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const download = (template: string, tool: "n8n" | "make") => start(async () => {
     if (!result) return;
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false, where: tool === "make" ? null : where[template] ?? null })) as { fileName: string; workflow: string; next: TemplateSteps; whereMissing?: string[] };
+      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false, ...(tool === "n8n" && asking === template ? { sheet } : {}) })) as { fileName: string; workflow: string; next: TemplateSteps; automationUrl?: string | null; whereMissing?: string[] };
       save(r.fileName, r.workflow, "application/json");
       setDownloaded(r.fileName);
       setMissing(r.whereMissing ?? []);
-      setSteps({ next: r.next, mail: { tool, template, metrics: result.made.metricIds, feedId: result.made.feedId } });
+      setSteps({ automationUrl: r.automationUrl, next: r.next, mail: { tool, template, metrics: result.made.metricIds, feedId: result.made.feedId } });
     } catch (err) { toast.error("Nothing was made", { description: shown(err) }); }
   });
 
@@ -158,26 +173,35 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             </Field>
             <p className="text-xs text-muted-foreground">Where the Feed runs, set it as <code className="font-mono">ZIFFR_FEED_KEY</code>; in an automation tool, paste it as Bearer, a space and the key.</p>
           </div>
-        ) : <p className="text-sm text-muted-foreground">No key was made. Make one on the Feed below when it should start sending.</p>}
+        ) : <p className="text-sm text-muted-foreground">No key was made. Open the Feed in the list and make one when it should start sending.</p>}
         {result.kind === "tool" ? (
           <div className="space-y-2 text-sm">
             <p className="font-medium">Download the file for your tool</p>
             {made.metricIds.length === 0 ? <p className="text-muted-foreground">Choose a Metric on the Feed first: a file is made for the Metrics a Feed fills.</p> : (
               <ul className="divide-y divide-border">
-                {list.map((t) => (
-                  <li key={`${t.tool}-${t.id}`} className="space-y-2 py-2">
-                    <div className="flex items-center gap-3">
-                      <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
-                      <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
-                    </div>
-                    {t.tool === "n8n" && <TemplateWhereFields asks={"asks" in t ? t.asks ?? [] : []} value={where[t.id] ?? {}} onChange={(v) => setWhere((w) => ({ ...w, [t.id]: v }))} idPrefix={`new-feed-where-${t.id}`} />}
-                  </li>
-                ))}
+                {list.map((t) => {
+                  // A template that reads a sheet first asks where it is; its fields open under its row.
+                  const asks = t.tool === "n8n" && t.sheet === true;
+                  return (
+                    <li key={`${t.tool}-${t.id}`} className="py-2">
+                      <div className="flex items-center gap-3">
+                        <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
+                        {!(asks && asking === t.id) && <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => { if (asks) { setAsking(t.id); setSheet(NO_SHEET); } else download(t.id, t.tool); }} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>}
+                      </div>
+                      {asks && asking === t.id && (
+                        <div className="mt-2 space-y-2">
+                          <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} />
+                          <Button size="sm" className="w-full max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note, or these.</p>}
-            {missing.length > 0 && <p role="status" className="text-foreground font-medium">Still open in the file: {missing.join(", ").toLowerCase()}. Fill {missing.length === 1 ? "it" : "them"} in the Settings node in n8n (marked REPLACE-WITH), or download again with {missing.length === 1 ? "it" : "them"} filled in.</p>}
-            {steps && <TemplateNextSteps next={steps.next} mail={steps.mail} />}
+            <SheetStillOpen missing={missing} />
+            {steps && <><AutomationHere url={steps.automationUrl} /><TemplateNextSteps next={steps.next} mail={steps.mail} /></>}
             <p className="text-muted-foreground">Zapier takes text to copy instead of a file: <Link className="underline underline-offset-4" href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`}>open Templates for this Feed</Link>.</p>
           </div>
         ) : (
@@ -212,10 +236,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             ))}
           </RadioGroup>
         </div>
-        <fieldset className="space-y-1 text-sm">
+        <fieldset className="min-w-0 space-y-1 text-sm">
           <legend className="mb-1 font-medium">Metrics it may fill (who submits)</legend>
           {metrics.length === 0 ? <p className="text-muted-foreground">You have no Metric to add yet. You can add the Feed to Metrics later under each Metric’s Settings.</p> : (
-            <ul className="max-h-72 space-y-1 overflow-y-auto">
+            <ul className="space-y-1">
               {metrics.map((m) => {
                 const on = m.id in ticked;
                 return (
@@ -225,9 +249,9 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                       <span className="min-w-0 break-words">{m.name}</span>
                     </label>
                     {on && (
-                      <Field className="ml-8">
+                      <Field className="ml-8 min-w-0">
                         <FieldLabel htmlFor={`new-feed-figure-${m.id}`}>Figure for {m.name} (optional)</FieldLabel>
-                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} />
+                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} className="w-full min-w-0" />
                       </Field>
                     )}
                   </li>

@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           held=$(git tag --points-at HEAD --list 'v[0-9]*.[0-9]*.[0-9]*')
-          [ -z "$held" ] || { echo "::error::$GITHUB_SHA is released already as $held."; exit 1; }
+          [ -z "$held" ] || { echo "::error::$GITHUB_SHA is tagged $held already. If that run stopped after tagging, open it and use Re-run failed jobs, not Re-run all jobs; if this is no longer possible, merge a commit to main and release that."; exit 1; }
           node scripts/next-release.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The release day (UTC), stamped into the build as the ZIFFR_RELEASE_DATE build argument
         id: day
@@ -157,6 +157,8 @@ jobs:
         working-directory: docker
         env:
           ZIFFR_IMAGE: ziffr:candidate
+          # The test only asks over http. 443 is sometimes taken on a build machine; the fresh-install test uses 8443 too.
+          ZIFFR_HTTPS_PORT: "8443"
         run: |
           docker compose up -d --wait || { docker compose logs; exit 1; }
           sh smoke-test.sh http://localhost || { docker compose logs; exit 1; }

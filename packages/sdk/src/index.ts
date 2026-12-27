@@ -180,7 +180,7 @@ export type NewMetric = {
   format?: Metric["format"];
   decimals?: number;
   period?: Metric["period"];
-  submission_rule?: "reject" | "overwrite" | "add" | "keep_both";
+  submission_rule?: "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
   polarity?: Metric["polarity"];
   aggregation?: Metric["aggregation"];
   target_min?: number | null;
@@ -220,7 +220,7 @@ export type MetricPatch = {
   format?: Metric["format"];
   /** Only while the Metric has no values and no targets or projections by period. */
   period?: Metric["period"];
-  submission_rule?: "reject" | "overwrite" | "add" | "keep_both";
+  submission_rule?: "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
   /** One of your own Workflows, by id or exact name, or null for none; only the Metric's owner. */
   workflow?: number | string | null;
   /** Its Sources, all of them: the ones left out are turned off. */
@@ -288,6 +288,26 @@ export type NewMetricOffer = { text: string; metric: { name: string; unit: ""; f
 /** What `matchMetrics` answers for one set of words: the Metrics they fit, with what is needed to ask which is meant.
  * `offer` is there only where none fits and the key and its creator may create one. */
 export type MetricMatch = { words: string; metrics: { slug: string; name: string; unit: string; period: Period }[]; offer?: NewMetricOffer };
+
+/** A problem or a limit of a Set-up File, at its path. */
+export type SetupNote = { path: string; message: string };
+/** Something a set-up would make, or that exists already. */
+export type SetupThing = { path: string; kind: "metric" | "dashboard" | "workflow" | "deck" | "contact" | "invitation" | "person" | "group"; name: string; slug?: string };
+/** What `setups.check` answers (spec 0135; GLOSSARY: Set-up File). */
+export type SetupCheck = {
+  ok: boolean;
+  problems: SetupNote[];
+  will_make: SetupThing[];
+  exists_already: SetupThing[];
+  counts: { history: number; targets: number; projections: number; shares: number; alerts: number };
+  limits: SetupNote[];
+  /** Parts of the file that were not checked, and why: an Access Key's file has no people checked yet. */
+  not_checked: SetupNote[];
+  notes: SetupNote[];
+  permissions: { scope: string; label: string; path: string }[];
+  rounds: { note: string; voice: { what: string; paths: string[] }[]; screen_only: SetupNote[] };
+  left_for_you: { path: string; step: string; link: string }[];
+};
 
 /** Most values one `observations.submitMany` call sends. */
 export const VALUES_PER_CALL_MAX = 50;
@@ -372,8 +392,12 @@ export type InstallationUsageDay = { day: string; packs?: { id: string; installs
   number
 >>;
 
-/** What GET /workspace answers: the month the workspace's fiscal year starts in, 1 (January) to 12, and how it writes numbers. */
+/** What GET /workspace answers: which Workspace the key belongs to, the month the workspace's fiscal year starts in, 1 (January) to 12, and how it writes numbers. */
 export type Workspace = {
+  /** The id of the Workspace the key belongs to. */
+  id: string;
+  /** The Workspace's name. */
+  name: string;
   year_start_month: number; number_style: "1,234.5" | "1.234,5" | "1 234,5" | "1'234.5";
   /** The workspace's time zone (IANA name), which days, hours and Due Dates are in. */
   time_zone: string;
@@ -382,7 +406,52 @@ export type Workspace = {
   week_start: "monday" | "sunday";
   /** The ways Ziffr can reach the key's creator to ask for a value now. */
   reached_by: ("email" | "slack" | "teams" | "telegram")[];
+  /** The Workspace's own App Look; null where it has none. */
+  app_look: { light: Record<string, string>; dark: Record<string, string> } | null;
+  /** The settings every member but a Guest sees; null for a Guest's key. */
+  settings: {
+    stage: string | null;
+    holds_what_goes_out: boolean;
+    profile: { industry: string | null; segment: string | null; country: string | null; currency: string | null; employee_band: string | null; revenue_band: string | null };
+    quick_add: boolean;
+    quiet_hours: { from_hour: number; to_hour: number; days: number[]; time_zone: string | null } | null;
+    answer_languages: string[];
+    assistants_act_after_yes: boolean | null;
+    font_set: string | null;
+    default_theme: { id: string; name: string } | null;
+    attainment_method: "ratio" | "distance";
+    ask_ziffr_active: boolean;
+    spreadsheet_links_on: boolean;
+  } | null;
+  /** Settings only Owners and Admins see; null for other keys, and in the demo. */
+  admin_settings: {
+    default_retention: { keep_months: number; then: "condense" | "delete"; into?: string } | null;
+    limits: { key: string; label: string; unit: string; set: number | null; effective: number; ceiling: number }[];
+    announcements: { id: string; text: string; link: { href: string; label: string } | null; level: string; starts_at: string | null; ends_at: string | null; active: boolean; dismissible: boolean; state: "off" | "scheduled" | "running" | "ended" }[];
+    ask_ziffr: { provider: string; enabled: boolean; memory: string; quality: string; changes_from_chat: boolean; questions_per_person_per_day: number; questions_per_day: number } | null;
+    accepts_offers: boolean;
+    deletion_scheduled_at: string | null;
+  } | null;
+  /** Settings only Owners see; null for other keys, and in the demo. */
+  owner_settings: { join_domain: string | null; encrypted: boolean; add_without_asking: boolean | null } | null;
 };
+
+/** An Announcement as `updateWorkspace` writes it: the whole of it. */
+export type WorkspaceAnnouncement = { text: string; link?: { href: string; label: string } | null; level?: "info" | "warning"; starts_at?: string | null; ends_at?: string | null; active?: boolean; dismissible?: boolean };
+
+/** What PATCH /workspace takes: only the settings to change. See the API guide for who may change which. */
+export type WorkspaceChange = Partial<{
+  name: string; time_zone: string; run_hour: number; week_start: "monday" | "sunday"; year_start_month: number; number_style: Workspace["number_style"];
+  app_look: Workspace["app_look"]; stage: "build" | "test" | "live" | null; holds_what_goes_out: boolean;
+  /** To stop holding: the token from the 422 a first call without it gets (its message names it and what is sent again). */
+  confirm_token: string; testers: string[];
+  profile: Partial<NonNullable<Workspace["settings"]>["profile"]>; quiet_hours: { from_hour: number; to_hour: number; days: number[] } | null;
+  answer_languages: string[]; attainment_method: "ratio" | "distance"; quick_add: boolean; font_set: string | null; default_theme: string;
+  spreadsheet_links_on: boolean; default_retention: { keep_months: number; then: "condense" | "delete"; into?: "week" | "month" | "quarter" | "year" } | null;
+  limits: Record<string, number | null>;
+  announcements: { add?: WorkspaceAnnouncement[]; change?: (WorkspaceAnnouncement & { id: string })[]; remove?: string[] };
+  accepts_offers: boolean; domain_joining: boolean; add_without_asking: boolean;
+}>;
 
 /** One thing `find` found: a Metric, or its value for one period (`period` is the period's first day, null for the Metric alone; `matched_by` is "tag" when a Tag of the Metric fit the words, or "other_name" when one of its Other Names did, not its name). */
 export type Found = { slug: string; name: string; archived: boolean; period: string | null; period_label: string | null; matched_by?: "tag" | "other_name" };
@@ -438,7 +507,7 @@ export type WorkflowStep =
 export type AskingSchedule = { hour: number | null; days: { kind: "every_day" } | { kind: "weekdays" } | { kind: "chosen_weekdays"; days: number[] } | { kind: "every_n_days"; n: number; from: string } | { kind: "month_day"; day: number | "last" } };
 
 /** A Workflow of the key's creator with its steps. */
-export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string };
+export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string; /** Only in the answer to a change: the Due Date moved to stay after the ask, or falls before it. */ due_note?: string };
 /** A Workflow Template: how many Approvers it asks to be named, in order, and how many steps it has. It names no person. */
 export type WorkflowTemplate = { id: number; name: string; description: string; approvers: number; steps: number };
 /** What running a Workflow now sent; `ran` is false when today's run was done already (nothing was sent). */
@@ -446,7 +515,7 @@ export type WorkflowRun = { ran: boolean; prompts: number; reminders: number; es
 /** What to say to make a Workflow from a template: `name` defaults to the template's; `approvers` (member ids, in order) are for a template that asks for them. */
 export type NewWorkflowFromTemplate = { template: number; name?: string; approvers?: string[] };
 /** What to say to make a Workflow. */
-export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null };
+export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null; /** The period of the Metrics it is for; only chooses the default of `due_working_days`. */ for_period?: "day" | "week" | "month" | "quarter" | "year" };
 /** What to change in one; each part left out stays, `steps` replaces all of them. */
 export type WorkflowPatch = Partial<NewWorkflow>;
 
@@ -616,12 +685,26 @@ export type AnalysisRequest = { method: string; slots?: Record<string, string[]>
 /** A Heads-up: two Metrics that started or stopped moving together, or a Metric whose trend turned, whose target is out of reach or whose value is unusual for its season. */
 export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-together" | "direction-change" | "target-out-of-reach" | "unusual-for-season"; metrics: { slug: string; name: string }[]; span: string; through: string; takeaway: Takeaway };
 
-/** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
-export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
+/** What an Invitation Proposal asks for: the email, the role and any Shares that come with it. */
+export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[]; figures?: boolean; task?: { metric: number; text: string; period?: string; due?: string } };
+/** What a new Workspace proposal asks for. */
+export type NewWorkspaceProposal = { name: string; organisation?: string; timeZone?: string; weekStart?: "monday" | "sunday"; yearStartMonth?: number; currency?: string };
+/** A change as proposed: nothing happens until the person says yes to the read-back. */
+export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
+/** What came of confirming a proposal; `repeated` means it had been confirmed before. */
+export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
+/** What a Figures Message proposal takes: up to 10 Metrics by id, optionally a day in the period, and one recipient. */
+export type NewFiguresProposal = { metrics: number[]; period?: string; to: { person: string } | { email: string } };
+/** What came of undoing a confirmed proposal, with the words to tell the person. */
+export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
+/** An Invitation made through an assistant connection, with where it stands. */
+export type AssistantInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
+/** What a Share Proposal asks for: with `email` and `ends`, a View Link of a dashboard; with `person` or `group`, a Share of a dashboard or up to 10 Metrics. */
+export type NewShareProposal = { dashboard?: number; metrics?: number[]; role?: "viewer" | "editor"; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
 export type ShareProposal = {
-  id: number; status: "open"; how: "view_link" | "share"; dashboard: { id: number; name: string }; recipient: string; ends: string | null; message: string | null;
-  live: boolean; expires: string; url: string; preview: Dashboard;
+  id: number; status: "open"; how: "view_link" | "share"; dashboard?: { id: number; name: string }; metrics: { id: number; name: string }[]; role: "viewer" | "editor"; recipient: string; ends: string | null; message: string | null;
+  live: boolean; expires: string; url: string; preview?: Dashboard; confirm: { id: string; readBack: string; facts: unknown; expiresAt: string } | null;
 };
 /** What to say to make an Alert. */
 export type NewAlert = { metric: string; condition: AlertCondition; delivery?: AlertDelivery; include_unapproved?: boolean };
@@ -656,9 +739,18 @@ export type FindingWords = { kicker?: string; headline?: string; subline?: strin
 /** What a Note Widget says: plain text, the workspace's own words; its heading is the widget's title. A key reads it only. */
 export type Note = { text: string; highlighted: boolean };
 
+/** What a Section's line says: its cards that miss their target or are late, one or two of its Metrics, your own words, or nothing. */
+export type SectionLine = "problems" | "metrics" | "words" | "none";
+
+/** A Section: a full-width bar whose heading is the widget's title; every widget after it, up to the next one, belongs to it. `says` is the line as it reads now. */
+export type Section = { line: SectionLine; words?: string; metrics: string[]; folded: boolean; says: string };
+
+/** What to set of a Section; `metrics` are one or two slugs of Metrics drawn on the same dashboard. */
+export type SectionSettings = { line?: SectionLine; words?: string; metrics?: string[]; folded?: boolean };
+
 /** One widget: its view, the slugs of the Metrics it draws and where it sits; a Finding has its words too, a Note Widget
  * its note. */
-export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; display?: DisplayPeriod };
+export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod; numberLook?: "calm" };
 
 /** A dashboard with its introduction and its widgets in reading order. */
 export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
@@ -667,7 +759,9 @@ export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
 export type SnapshotKind = "week" | "month" | "quarter" | "half" | "year";
 
 /** A Snapshot in a list (ticket #435): `shown` is false while it is a draft for the dashboard's owner and Editors. */
-export type SnapshotSummary = { id: number; dashboard: number; kind: SnapshotKind; start: string; end: string; label: string; takenAt: string; automatic: boolean; shown: boolean; url: string };
+export type SnapshotSummary = { id: number; dashboard: number; kind: SnapshotKind; start: string; end: string; label: string; takenAt: string; automatic: boolean; shown: boolean;
+  /** Taken before the period was closed; false for the one Closing Snapshot of the period. */
+  interim: boolean; url: string };
 
 /** One Snapshot read: only the Metrics the key's creator sees now, at most the latest 240 values of each. */
 export type Snapshot = SnapshotSummary & {
@@ -679,10 +773,12 @@ export type Snapshot = SnapshotSummary & {
   metrics: SnapshotMetric[];
   /** Kept values that differ from the ones recorded now; `now` is null when removed. */
   corrections: { metric: string; period: string; was: number; now: number | null }[];
+  /** Values that were missing when it was taken, and what arrived since (the Snapshot itself is unchanged). */
+  missing: { metric: string; periods: string[]; arrivedSince: { period: string; value: number }[] }[];
 };
 
 /** A widget of a Snapshot: a Finding carries its words, a Note Widget its note. */
-export type SnapshotWidget = { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: Note };
+export type SnapshotWidget = { id: number; view: string; title: string | null; metrics: string[]; words?: Record<string, string>; note?: Note; section?: Section };
 
 /** A Metric of a Snapshot with the values it kept. */
 export type SnapshotMetric = { slug: string; name: string; unit: string; values: { period: string; value: number }[] };
@@ -694,11 +790,13 @@ export type ViewLink = { id: number; dashboard: number; label: string; expires: 
 export type MadeViewLink = ViewLink & { token: string; url: string };
 
 /** The built-in views a key may place. */
-export type View = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line";
+export type View = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "section";
 
 /** The few widget settings a key may set. */
 export type WidgetSettings = {
   window?: number; showTarget?: boolean; showForecast?: boolean; rows?: number;
+  /** The Number widget's look: "calm" is the value and one line without trend or period; "trend" is the default. */
+  numberLook?: "trend" | "calm";
   /** Show by: a period longer than the Metric's own, its values combined by its Aggregation; null for its own. */
   display?: DisplayPeriod | null;
 };
@@ -710,6 +808,7 @@ export type DisplayPeriod = "week" | "month" | "quarter" | "half" | "year";
  * people the dashboard is shown to, its owner too, may see these Metrics; without it the request is refused when some would newly see one. */
 export type NewWidget =
   | { view?: View; metrics: string[]; title?: string; settings?: WidgetSettings; confirmReveal?: boolean }
+  | { view: "section"; title?: string; section?: SectionSettings }
   | { template: number; fills: string[][]; title?: string; confirmReveal?: boolean };
 
 /** A template to build with: a built-in view, a team Widget Template or a Dashboard Template, with its Slots. */
@@ -746,6 +845,94 @@ export type ZiffrOptions = {
 export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
+/** A part a Promotion moves, by kind and id in the Workspace it comes from. */
+export type PromotionPartRef = { kind: "metric" | "tag" | "hierarchy" | "workflow" | "dashboard" | "deck" | "template" | "theme" | "view_design" | "analysis"; id: string };
+
+/** A Workspace's Promotions (GLOSSARY: Promotion) and the Workspaces it can be previewed into. */
+export type PromotionList = {
+  targets: { id: string; name: string }[];
+  items: { id: string; at: string; by: string | null; direction: "in" | "out"; other: string | null; parts: { kind: PromotionPartRef["kind"]; action: string; name: string | null }[]; undoneAt: string | null; undoable: boolean }[];
+  url: string;
+};
+
+/** What a Promotion would change; `url` is where the person confirms it. */
+export type PromotionPreview = {
+  source: { id: string; name: string };
+  target: { id: string; name: string };
+  parts: { kind: PromotionPartRef["kind"]; sourceId: string; targetId: string | null; name: string; status: string; changes: { field: string; item: string | null; was: unknown; now: unknown; changedSide: string | null; defaultTake: boolean }[]; needs: PromotionPartRef[]; selected: boolean; requiredBy: string[]; breaking: { field: string; values: number; sentence: string }[]; refusals: string[]; warnings: string[] }[];
+  proposedPairs: { kind: PromotionPartRef["kind"]; sourceId: string; targetId: string; name: string }[];
+  noLongerInSource: { kind: PromotionPartRef["kind"]; targetId: string; name: string }[];
+  hidden: { source: number; target: number };
+  settings: { setting: string; label: string; source: unknown; target: unknown }[];
+  url: string;
+};
+
+/** A Hierarchy you may open (GLOSSARY: Hierarchy), with the items where your view starts. */
+export type Hierarchy = { id: string; name: string; items: { id: string; name: string }[] };
+
+/** One item's figures for the chosen number and period. */
+export type HierarchyRow = {
+  id: string;
+  name: string;
+  has_below: boolean;
+  /** `count_in` is null while the figure is being worked out (`updating`). */
+  added_up: { value: number | null; count_in: number | null; count_of: number; updating: boolean } | null;
+  own: number | null;
+  /** The slug of the Metric that holds this item's own figure; null where you may not see it or it takes none. */
+  metric: string | null;
+  own_counts_above: boolean;
+  not_applicable: boolean;
+  target: { min: number | null; max: number | null } | null;
+  gap: number | null;
+};
+
+/** A Kit Offer as the key that sent it sees it. */
+export type KitOffer = { id: string; packId: string; name: string; version: string; state: "open" | "accepted" | "declined" | "withdrawn"; offeredAt: string; decidedAt: string | null };
+
+/** What became of an offer with flows, for the release job that installs them. */
+export type KitFlowState = { state: "waiting" | "accepted" | "declined" | "withdrawn" | "replaced" | "none"; flows: { file: string; hash: string }[]; installed: { file: string; workflowId: string | null; hash: string | null }[] };
+/** What the release job did with one accepted flow. */
+export type KitFlowReport = { file: string; result: "installed" | "updated" | "unchanged" | "changed" | "switched_on"; workflowId?: string | null; hash?: string | null };
+
+/** One change to many Metrics (GLOSSARY: Metric): the Metrics by slug, the kind of change and that kind's fields. */
+export type MetricChanges = {
+  change: "tags" | "archive" | "restore" | "submitters" | "access" | "workflow" | "period" | "numbers" | "targets" | "allowed" | "collecting";
+  metrics: string[]; dry_run?: boolean; confirmed?: string[];
+  // tags, submitters, access
+  mode?: "add" | "remove"; names?: string[]; person?: string; group?: number; role?: "viewer" | "editor"; ask_now?: boolean;
+  // workflow, period
+  workflow?: number | null; period?: "day" | "week" | "month" | "quarter" | "year";
+  // numbers
+  unit?: string; format?: string; polarity?: string;
+  // targets, allowed
+  target_min?: number | null; target_max?: number | null; allowed_min?: number | null; allowed_max?: number | null;
+  // collecting
+  submission_rule?: string; ask_for_note?: "always" | "off_target_or_unusual" | "never"; accepts_future_periods?: boolean;
+};
+
+/** What a change to many Metrics came to: a line per Metric. */
+export type MetricChangesResult = {
+  dry_run: boolean;
+  changed: number;
+  already: number;
+  cannot: number;
+  metrics: { metric: string; name: string | null; outcome: "change" | "already" | "cannot"; reason?: string; needs_confirmation?: boolean; note?: string }[];
+  note?: string;
+};
+
+/** One Hierarchy Item and the items directly below it. */
+export type HierarchyItemView = {
+  hierarchy: { id: string; name: string };
+  path: { id: string; name: string }[];
+  numbers: { id: string; name: string }[];
+  number: { id: string; name: string; added_up: boolean; period: string; unit: string; decimals: number } | null;
+  period_start: string | null;
+  previous_period: string | null;
+  next_period: string | null;
+  item: HierarchyRow;
+  below: HierarchyRow[];
+};
+
 export class ZiffrError extends Error {
   /** The HTTP status; 0 when Ziffr could not be reached. */
   readonly status: number;
@@ -774,7 +961,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
 /** One box of Where used. `unseen`: something the key may not read, with a kind and a count only. */
-export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[] };
+export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[]; note?: string };
 
 /** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
 export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
@@ -786,6 +973,11 @@ export class Ziffr {
   private readonly maxRetries: number;
   private readonly maxRetryWait: number;
   private readonly fetcher: typeof fetch;
+
+  /** Where this Ziffr runs, without the trailing slash: the start of the address of its pages. */
+  get url(): string {
+    return this.base.slice(0, -"/api/v1".length);
+  }
 
   constructor(options: ZiffrOptions) {
     if (!options?.url) throw new Error("Ziffr needs the url where it runs.");
@@ -835,6 +1027,9 @@ export class Ziffr {
      * Editor. Each person added gets a first Prompt. Answers who submits now. */
     setSubmitters: async (slug: string, change: { add?: string[]; remove?: string[] }): Promise<{ items: Submitter[]; added: number; removed: number }> =>
       (await this.request<{ items: Submitter[]; added: number; removed: number }>("POST", `/metrics/${encodeURIComponent(slug)}/submitters`, undefined, change)).body,
+    /** Makes one change to up to 200 Metrics, or with `dry_run` says what would happen. It needs the scope of the single
+     * change; there is no Undo call. */
+    changeMany: async (change: MetricChanges): Promise<MetricChangesResult> => (await this.request<MetricChangesResult>("POST", "/metric-changes", undefined, change)).body,
     /** What makes a value unusual in the Metric's Workflow (scope metrics:read). */
     unusualValueCheck: (slug: string) => this.get<UnusualValueCheck>(`/metrics/${encodeURIComponent(slug)}/unusual-value-check`),
     /** Changes the check step of the Metric's Workflow, and so of every Metric sharing it (scope metrics:edit); only
@@ -897,6 +1092,11 @@ export class Ziffr {
 
   /** The month the workspace's fiscal year starts in (1 is January): where quarterly and yearly Metrics' periods start. */
   workspace = (): Promise<Workspace> => this.get<Workspace>("/workspace");
+
+  /** Changes settings of the key's Workspace, several at once and all or nothing (scope workspace:write; an Owner's or
+   * Admin's key, some settings an Owner's). Sends an Idempotency-Key unless given one. */
+  updateWorkspace = async (change: WorkspaceChange, options: { idempotencyKey?: string } = {}): Promise<Workspace> =>
+    (await this.request<Workspace>("PATCH", "/workspace", undefined, change, options.idempotencyKey ?? newIdempotencyKey())).body;
 
   /** The key's creator's own Away dates: the days they are not available and their Stand-in is asked. Nobody else's. */
   away = {
@@ -1009,6 +1209,18 @@ export class Ziffr {
     decide: async (requestId: number, grant: boolean): Promise<{ id: number; granted: boolean }> => (await this.request<{ id: number; granted: boolean }>("POST", `/shares/requests/${requestId}`, undefined, { grant })).body,
   };
 
+  /** Offers a Starter Kit (its pack.json) to the key's Workspace (scope kits:offer). Nothing is installed until an Owner or Admin accepts it in Ziffr. */
+  offerKit = async (pack: Record<string, unknown> | string, flows?: Record<string, Record<string, unknown> | string>): Promise<KitOffer> => (await this.request<KitOffer>("POST", "/kit-offers", undefined, { pack, flows })).body;
+
+  /** Whether this key's offer of a kit version was accepted, with the accepted flows' hashes (scope kits:offer). */
+  kitFlows = async (pack: string, version: string): Promise<KitFlowState> => this.get<KitFlowState>("/kit-offers/flows", { pack, version });
+
+  /** Reports what was done with accepted flows (scope kits:offer). */
+  reportKitFlows = async (pack: string, version: string, installed: KitFlowReport[]): Promise<void> => { await this.request("POST", "/kit-offers/flows", undefined, { pack, version, installed }); };
+
+  /** What became of the Kit Offers this key sent, newest first (scope kits:offer). */
+  kitOffers = async (): Promise<KitOffer[]> => (await this.get<{ items: KitOffer[] }>("/kit-offers")).items;
+
   /** The workspace's live Feeds by id and name, to name one as a Submitter (scope metrics:edit). */
   feeds = async (): Promise<{ id: string; name: string }[]> => (await this.get<{ items: { id: string; name: string }[] }>("/feeds")).items;
 
@@ -1020,6 +1232,22 @@ export class Ziffr {
 
   /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
   deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
+
+  /** The Workspace's Promotion history and where it can be previewed to (scope promotions:propose and the read scopes).
+   * There is no call to apply or undo: a person does that in Ziffr. */
+  promotions = async (): Promise<PromotionList> => this.get<PromotionList>("/promotions");
+
+  /** What a Promotion into `target` would change, and the page where the person confirms it. Changes nothing. */
+  previewPromotion = async (target: string, parts?: PromotionPartRef[]): Promise<PromotionPreview> =>
+    (await this.request<PromotionPreview>("POST", "/promotions/preview", undefined, { target, parts })).body;
+
+  /** The Hierarchies the key's creator may open, each with the items where their view starts (scope metrics:read). */
+  hierarchies = async (): Promise<Hierarchy[]> => (await this.get<{ items: Hierarchy[] }>("/hierarchies")).items;
+
+  /** One Hierarchy Item and the items directly below it, for one number and period, as the key's creator sees them
+   * (scope metrics:read). Each row's `metric` is the slug to send that item's own figure to. */
+  hierarchyItem = async (itemId: string, ask: { number?: string; period?: string } = {}): Promise<HierarchyItemView> =>
+    this.get<HierarchyItemView>(`/hierarchies/items/${encodeURIComponent(itemId)}`, ask);
 
   /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
    * a Tag is done in Ziffr by an Owner or Admin, not through the API. */
@@ -1124,11 +1352,36 @@ export class Ziffr {
     remove: async (id: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/alerts/${id}`)).body,
   };
 
+  /** Set-up Files (GLOSSARY: Set-up File; spec 0135). `check` says what is wrong in a file and what it would make, and
+   * changes nothing. Owners and Admins only; needs metrics:read. */
+  readonly setups = {
+    /** Checks a Set-up File (format ziffr.setup/1). */
+    check: async (file: Record<string, unknown>): Promise<SetupCheck> => (await this.request<SetupCheck>("POST", "/setups/check", undefined, { file })).body,
+  };
+
   /** Share Proposals (GLOSSARY: Share Proposal): prepares a share for the key's creator to confirm in Ziffr. It shares and sends
    * nothing; there is no call to confirm it, because only the person can, with their own sign-in. Needs shares:propose and dashboards:read. */
   readonly shareProposals = {
     /** Proposes a View Link (an address, an end date, a message) or a Share (a person or a Group) of a dashboard the creator owns. */
     create: async (input: NewShareProposal): Promise<ShareProposal> => (await this.request<ShareProposal>("POST", "/share-proposals", undefined, input)).body,
+  };
+
+  /** What an assistant does after the person's spoken yes (spec 0134; GLOSSARY: Assistant Proposal), where the Workspace allows it. */
+  readonly assistant = {
+    /** Checks a new Workspace and answers the words to read back and a confirm id. Makes nothing. */
+    proposeWorkspace: async (input: NewWorkspaceProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/workspace", undefined, input)).body,
+    /** Checks an invitation and answers the words to read back and a confirm id. Invites and sends nothing. */
+    proposeInvitation: async (input: NewInvitationProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/invitation", undefined, input)).body,
+    /** Checks a Figures Message and answers the words to read back and a confirm id. Sends nothing. */
+    proposeFigures: async (input: NewFiguresProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/figures", undefined, input)).body,
+    /** Asks the yes for a waiting Deck Mail to an address that is not approved. Sends nothing. */
+    proposeDeckMail: async (deckMail: number): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/deck-mail", undefined, { deckMail })).body,
+    /** The person's yes for one proposed change. */
+    confirm: async (id: string): Promise<AssistantConfirmed> => (await this.request<AssistantConfirmed>("POST", "/assistant/confirm", undefined, { id })).body,
+    /** Stops or takes back what was confirmed in the last 24 hours. */
+    undo: async (id: string): Promise<AssistantUndone> => (await this.request<AssistantUndone>("POST", "/assistant/undo", undefined, { id })).body,
+    /** The invitations the key's creator made. */
+    invitations: async (): Promise<{ invitations: AssistantInvitation[] }> => (await this.request<{ invitations: AssistantInvitation[] }>("GET", "/assistant/invitations")).body,
   };
 
   /** The dashboards the key's creator sees (scope dashboards:read), and building them as the creator (scope
@@ -1153,7 +1406,7 @@ export class Ziffr {
     /** Adds a widget in the first free place. */
     addWidget: async (dashboardId: number, widget: NewWidget): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/widgets`, undefined, widget)).body,
     /** Changes a widget's view, Metrics, title or settings. */
-    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; confirmReveal?: boolean }): Promise<Widget> =>
+    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; section?: SectionSettings; confirmReveal?: boolean }): Promise<Widget> =>
       (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/widgets/${widgetId}`, undefined, patch)).body,
     /** Removes a widget or a Finding. */
     removeWidget: async (dashboardId: number, widgetId: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/dashboards/${dashboardId}/widgets/${widgetId}`)).body,
@@ -1292,5 +1545,5 @@ export class Ziffr {
     }
   }
 }
-export * from "./read-tools";
-export * from "./write-tools";
+export * from "./read-tools.js";
+export * from "./write-tools.js";

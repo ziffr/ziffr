@@ -69,6 +69,13 @@ describe("storing a Condensed Value", () => {
   });
 
 
+  it("refuses a span that holds a made-up value, so none ever becomes part of a sum", async () => {
+    const { w, ben, m } = await setup();
+    await hold(w, m.id, ben);
+    await db().from("observations").update({ made_up: true }).eq("workspace_id", w.id).eq("metric_id", m.id).eq("period_start", "2024-02-01").throwOnError();
+    await expect(storeCondensed(w.actor(ben, "member"), { metricId: m.id, into: "quarter", span: "2024-01-01" })).rejects.toThrow("made-up values");
+  });
+
   it("refuses a rate, a Derived Metric, a span that is not one, an empty span and an overlap", async () => {
     const { w, ben, m } = await setup();
     const a = w.actor(ben, "member");

@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, type TreeInput } from "@ziffr/ee-hierarchies";
+import { addItem, applySubmitterChange, previewSubmitterChange, type SubmitterRequest, attachNumber, createHierarchy, editNumber, setTellLeads, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, setRollUp, type TreeInput } from "@ziffr/ee-hierarchies";
 
 /** What the file would make, without making anything. */
 export async function previewTree(input: TreeInput) {
@@ -51,6 +51,15 @@ export async function changeNumber(input: { hierarchyId: string; numberId: strin
   });
 }
 
+/** Turns the message to each upper item's lead, that everything below is in, on or off. */
+export async function changeTellLeads(input: { hierarchyId: string; numberId: string; on: boolean }) {
+  return attempt(async () => {
+    await setTellLeads(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
 /** Takes a number off a Hierarchy; its recorded values are kept. */
 export async function dropNumber(input: { hierarchyId: string; numberId: string }) {
   return attempt(async () => {
@@ -69,6 +78,15 @@ export async function bringBackNumber(input: { hierarchyId: string; numberId: st
   });
 }
 
+/** Says from which period on which figure of a number rolls up. */
+export async function changeRollUp(input: { hierarchyId: string; numberId: string; ownCounts: boolean; from: string }) {
+  return attempt(async () => {
+    await setRollUp(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
 /** Gives a person or a Group access on an item, or takes it away. */
 export async function changeItemAccess(input: { hierarchyId: string; itemId: string; personId?: string; groupId?: number; remove?: boolean }) {
   return attempt(async () => {
@@ -77,5 +95,19 @@ export async function changeItemAccess(input: { hierarchyId: string; itemId: str
     else await giveItemAccess(actor, input);
     revalidatePath(`/hierarchies/${input.hierarchyId}`);
     return { done: true };
+  });
+}
+
+/** How many numbers the change of Submitters would reach, without making it. */
+export async function previewSubmitters(input: SubmitterRequest) {
+  return attempt(async () => previewSubmitterChange(await currentActor(), input));
+}
+
+/** Adds or removes Submitters on an item and everything below it. */
+export async function changeSubmitters(input: SubmitterRequest) {
+  return attempt(async () => {
+    const r = await applySubmitterChange(await currentActor(), input);
+    revalidatePath(`/hierarchies/${String(input.hierarchyId)}`);
+    return r;
   });
 }

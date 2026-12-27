@@ -6,7 +6,8 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import { createMetricWithKey, MetricChangeRefused, updateMetricWithKey } from "./api-metrics";
 import { WorkflowChoiceRefused } from "./api-metric-workflow";
 import { getMetric } from "./api";
-import { getWorkflowWithKey } from "./api-workflows";
+import { periodStart, shiftPeriod } from "./periods";
+import { createWorkflowWithKey, getWorkflowWithKey, updateWorkflowWithKey } from "./api-workflows";
 import { submitObservation } from "./api-submissions";
 import { db } from "./db";
 import { metricEffects, type MetricEffects } from "./metrics";
@@ -100,6 +101,8 @@ describe("a Metric's Workflow with a key", () => {
     const none = await updateMetricWithKey(key, made.slug, { workflow: null });
     expect(none).toMatchObject({ workflow: null, next_due: null });
     expect((await updateMetricWithKey(key, made.slug, { workflow: daily })).workflow?.id).toBe(daily);
+    // Sent as text too (ticket #3637).
+    expect((await updateMetricWithKey(key, made.slug, { workflow: String(daily) })).workflow?.id).toBe(daily);
     const { data: audit } = await db().from("audit_events").select("kind, access_key_id").eq("workspace_id", w.id).eq("kind", "metric.workflow_set");
     expect(audit?.length).toBe(3);
     // The Audit Log names the key, so a person's change is told from their key's.
@@ -155,5 +158,33 @@ describe("a Metric's Workflow with a key", () => {
     expect((await getMetric(key, metric.slug)).workflow).toEqual({ id: saras, name: "Finance close", yours: false });
     await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", metric.id);
     expect(await getMetric(key, metric.slug)).toMatchObject({ workflow: { name: "Finance close" }, next_due: null });
+  });
+
+  it("calls no week due that ended before the Metric existed, until somebody is asked for it", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const flow = await saveWorkflow(w.actor(ben, "member"), null, "Weekly", { dueWorkingDays: 9, steps: publish });
+    const key = await keyFor(w, ben, ["metrics:read", "metrics:edit", "metrics:write"]);
+    const made = await createMetricWithKey(key, { name: "Tulips", period: "week", workflow: flow }, fx());
+    // The week before has a Due Date still ahead, and was never asked for.
+    const running = periodStart(new Date().toISOString().slice(0, 10), "week", 1);
+    expect(made.next_due!.period).toBe(running);
+    const before = shiftPeriod(running, "week", -1);
+    const { data: row } = await db().from("metrics").select("id").eq("workspace_id", w.id).eq("slug", made.slug).single();
+    await db().from("prompts").insert({ workspace_id: w.id, metric_id: row!.id, submitter_id: ben, source: "web_form", text: "Tulips?", period_start: before });
+    expect((await getMetric(key, made.slug)).next_due!.period).toBe(before);
+  });
+
+  it("moves a default Due Date with the question day, and only warns about a chosen one", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const key = await keyFor(w, ben, ["metrics:read", "workflows:write"]);
+    const on = (day: number) => ({ hour: 8, days: { kind: "chosen_weekdays" as const, days: [day] } });
+    const made = await createWorkflowWithKey(key, { name: "Tuesdays", asking: on(2), for_period: "week" });
+    const metric = await w.metric(ben, { name: "Tulips" });
+    await db().from("metrics").update({ period: "week" }).eq("id", metric.id);
+    await setMetricWorkflow(w.actor(ben, "member"), metric.id, made.id);
+    expect(await updateWorkflowWithKey(key, made.id, { asking: on(4) })).toMatchObject({ due_working_days: 5, due_note: expect.stringContaining("moved from 3 ") });
+    expect(await updateWorkflowWithKey(key, made.id, { due_working_days: 1 })).toMatchObject({ due_working_days: 1, due_note: expect.stringContaining("left as set") });
+    expect(await updateWorkflowWithKey(key, made.id, { asking: on(5) })).toMatchObject({ due_working_days: 1, due_note: expect.stringContaining("left as set") });
+    expect(await updateWorkflowWithKey(key, made.id, { name: "Fridays" })).not.toHaveProperty("due_note");
   });
 });

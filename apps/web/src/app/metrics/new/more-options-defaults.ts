@@ -4,7 +4,7 @@
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING, isAskNote } from "@ziffr/core/ask-note";
 import { suggestedSide } from "@ziffr/core/units";
 import { RULE_LABEL } from "@ziffr/core/format";
-import type { SubmissionRule } from "@ziffr/core/types";
+import type { PeriodChoice } from "@ziffr/core/types";
 
 /** The fields behind "More options", as the form holds them. `attainment_method` is "" to follow the Workspace. */
 export type MoreOptionValues = {
@@ -41,7 +41,7 @@ export function nonDefaultOptions(v: MoreOptionValues, sourceLabels: Record<stri
   const out: string[] = [];
   if (v.unit_position !== defaultSide(v.unit)) out.push(`Stands ${v.unit_position} the number`);
   if (v.decimals !== MORE_DEFAULTS.decimals) out.push(`${v.decimals} ${v.decimals === 1 ? "decimal" : "decimals"}`);
-  if (v.submission_rule !== MORE_DEFAULTS.submission_rule) out.push(`How a period's value is made: ${RULE_LABEL[v.submission_rule as SubmissionRule] ?? v.submission_rule}`);
+  if (v.submission_rule !== MORE_DEFAULTS.submission_rule) out.push(`How a period's value is made: ${RULE_LABEL[v.submission_rule as PeriodChoice] ?? v.submission_rule}`);
   if (v.aggregation !== MORE_DEFAULTS.aggregation) out.push(`How periods add up: ${AGGREGATION_LABEL[v.aggregation] ?? v.aggregation}`);
   const same = v.sources.length === MORE_DEFAULTS.sources.length && MORE_DEFAULTS.sources.every((s) => v.sources.includes(s));
   // Teams and WhatsApp are named only where the page offers them (specs 0076 and 0075); the form keeps them, unseen.

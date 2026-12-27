@@ -7,7 +7,7 @@ import { trialHoldsBack } from "./trials";
 
 /** The address a Contact's confirmation goes to, or why it cannot go, in words that start with `cannot`. Nothing is sent from a Practice Workspace or a trial. */
 export async function confirmationAddressOrHelp(workspaceId: string, personId: string, connector: "teams" | "telegram" | "email", cannot: string): Promise<{ address: string } | { help: string }> {
-  if (await heldBack(workspaceId, connector, { recipientId: personId })) return { help: `${cannot}: nothing is sent from a Practice Workspace.` };
+  if (await heldBack(workspaceId, connector, { recipientId: personId })) return { help: `${cannot}: nothing is sent from a Nordwind Workspace.` };
   // A trial sends nothing to a Contact (ADR 0015).
   if (await trialHoldsBack(workspaceId, personId)) return { help: `${cannot}: this trial workspace sends nothing to Contacts.` };
   const address = await addressIn(workspaceId, personId);

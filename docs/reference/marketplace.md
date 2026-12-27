@@ -1,10 +1,37 @@
 # Marketplace contract
 
-What a **Marketplace** answers, what Ziffr and a person's browser send it, and what it signs (specs 0059, 0072 and 0073). This page is for whoever builds or runs a Marketplace. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format; the JSON Schema is [`marketplace.schema.json`](marketplace.schema.json), generated from the definitions the checks run and never edited by hand, with one definition for each answer, request, message and statement.
+A **Marketplace** lists Starter Kits, hands them to Ziffr and takes new ones from the people who publish them. Read this page to build or run one: what it answers, what Ziffr and a person's browser send it, what it signs, and how to check your answers.
+
+The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format (specs 0059, 0072 and 0073). The JSON Schema is [`marketplace.schema.json`](marketplace.schema.json). It is generated from the definitions the checks run, never edited by hand, and has one definition for each answer, request, message and statement.
+
+## Check your answers
+
+The same checks run in a program and on the command line.
+
+1. Save one answer of your service in a file, for example `answer.json`.
+2. Run the command with the kind of answer and, to check signatures too, your public keys (the 32 raw bytes in base64):
+
+```sh skip="needs an answer file and keys of your own"
+npx @ziffr/pack check-answer version answer.json --key <base64> --reserve-key <base64>
+```
+
+3. You see `answer.json: a valid version answer.` and the command ends with code 0. A refused answer prints each problem with its line and field, and ends with code 1.
+
+For example, Northwind's version answer for `northwind/sales-basics`, with its signed statement, passes with its two public keys. The kinds are `packs`, `version`, `updates`, `updates-request`, `status` and `status-request`.
+
+In a program:
+
+```ts
+import { checkMarketplaceAnswer } from "@ziffr/pack/marketplace";
+
+const result = checkMarketplaceAnswer("version", body, { signing: [signingKey], reserve: [reserveKey] });
+```
+
+`readHandOver` holds a Hand-over's form and `Origin` header to the contract. The file in it is then checked as every Starter Kit (`checkPack`).
 
 ## The address
 
-One https address, such as `https://marketplace.ziffr.net`. Everything below is under it. Ziffr follows no redirect, waits at most 10 seconds and takes only status 200: a 404 reads as "does not offer that Pack or version (any more)", which is also the answer for a withdrawn version, anything else as "cannot be reached".
+One https address, such as `https://marketplace.ziffr.net`. Every path on this page is under it. Ziffr follows no redirect, waits at most 10 seconds and takes only status 200: a 404 reads as "does not offer that Starter Kit or version (any more)", which is also the answer for a withdrawn version, anything else as "cannot be reached".
 
 | Request | Answer | At most |
 | --- | --- | --- |
@@ -13,25 +40,25 @@ One https address, such as `https://marketplace.ziffr.net`. Everything below is 
 | `POST v1/updates` with definition `updatesRequest` | definition `updates` | 1 MiB; Ziffr reads the first 500 |
 | `POST v1/publish/status` with definition `statusRequest` | definition `status` | 256 KiB |
 
-With an empty `q`, `v1/packs` answers the newest Packs, newest first.
+With an empty `q`, `v1/packs` answers the newest Starter Kits, newest first.
 
 ## Search
 
-Every parameter may be left out, and none is sent twice. The definition `searchRequest` names them all.
+A search is `GET v1/packs`. Every parameter may be left out, and none is sent twice. The definition `searchRequest` names them all.
 
 | Parameter | What it asks |
 | --- | --- |
 | `q` | Words, matched against name, summary, author and tags |
 | `ziffr` | The asker's Ziffr version |
-| `function`, `industry`, `size`, `customer` | One Business Function, industry, employee band and segment, from the lists of a Pack's `audience` |
-| `tag` | One Pack Tag, whatever its capitals |
-| `madeFor` | `desktop` or `phone`: only the Packs whose publisher says they made them for that size of screen |
+| `function`, `industry`, `size`, `customer` | One Business Function, industry, employee band and segment, from the lists of a Starter Kit's `audience` |
+| `tag` | One Starter Kit Tag, whatever its capitals |
+| `madeFor` | `desktop` or `phone`: only the Starter Kits whose publisher says they made them for that size of screen |
 | `firstSteps=true` | Only the ready-made sets of First Steps |
 
-- All chosen filters must fit. A Pack whose audience names other values for a chosen filter is left out. A Pack that names nothing for one stays, after the Packs that name every chosen filter; among those after, the ones naming more of the chosen filters come first.
+- All chosen filters must fit. A Starter Kit whose audience names other values for a chosen filter is left out. A Starter Kit that names nothing for one stays, after the Starter Kits that name every chosen filter; among those after, the ones naming more of the chosen filters come first.
 - Filters and order apply before the list is cut to 50.
-- The list without a search (no parameter but `ziffr`) holds every featured Pack, even one older than the newest 50.
-- **No version an asker cannot read.** A Pack is named in its newest version whose `ziffr` minimum the asker meets, here and in `v1/updates`, and left out when it has none. A search without `ziffr` counts as Ziffr 0.21.0, the last release before Pack Tags. Publishing a version with tags therefore never takes the older one away.
+- The list without a search (no parameter but `ziffr`) holds every featured Starter Kit, even one older than the newest 50.
+- **No version an asker cannot read.** A Starter Kit is named in its newest version whose `ziffr` minimum the asker meets, here and in `v1/updates`, and left out when it has none. A search without `ziffr` counts as Ziffr 0.21.0, the last release before Starter Kit Tags. Publishing a version with tags therefore never takes the older one away.
 - An older Ziffr sends none of the new parameters and ignores the listing fields it does not know.
 
 ## Web pages
@@ -40,32 +67,33 @@ A Marketplace also serves two pages that people open in a browser.
 
 | Page | Address |
 | --- | --- |
-| A Pack's page | `packs/{handle}/{slug}` |
-| The form that reports a Pack | `packs/{handle}/{slug}/report?version={version}` |
+| A Starter Kit's page | `packs/{handle}/{slug}` |
+| The form that reports a Starter Kit | `packs/{handle}/{slug}/report?version={version}` |
 
 A third page, `publish`, receives a [Hand-over](#publishing-the-hand-over).
 
 ## Listings
 
 ```json
-{ "packs": [ { "id": "ziffr/sales-forecast", "name": "Sales forecast", "summary": "A weekly forecast meeting.", "author": "Ziffr", "license": "CC-BY-4.0", "version": "1.0.0" } ] }
+{ "packs": [ { "id": "northwind/sales-basics", "name": "Sales basics", "summary": "Orders and revenue each week.", "author": "Northwind", "license": "MIT", "version": "1.0.0" } ] }
 ```
 
-A listing may add `"newCreator": true` and, all optional:
+A listing may add these fields, all optional:
 
 | Field | What it holds |
 | --- | --- |
-| `description` | Only when the moderator replaced the Pack's description: their words, plain text, as long as a Pack's `summary` at most and never empty. `summary` and the signed file stay the publisher's |
+| `newCreator` | `true` for a new creator |
+| `description` | Only when the moderator replaced the Starter Kit's description: their words, plain text, as long as a Starter Kit's `summary` at most and never empty. `summary` and the signed file stay the publisher's |
 | `audience` | The manifest's `audience` |
-| `tags` | The manifest's Pack Tags, at most 5 |
+| `tags` | The manifest's Starter Kit Tags, at most 5 |
 | `madeFor` | As the manifest's `madeFor`: the publisher's own statement, which nobody checks |
 | `firstSteps` | `true` for a ready-made set of First Steps |
-| `topics` | The First Steps topics the Pack serves |
-| `featured` | `{ "rank": 1, "line": "Why it is featured." }`: rank 1 to 3, each once, the line plain text of at most 140 characters. Never a withdrawn Pack |
+| `topics` | The First Steps topics the Starter Kit serves |
+| `featured` | `{ "rank": 1, "line": "Why it is featured." }`: rank 1 to 3, each once, the line plain text of at most 140 characters. Never a withdrawn Starter Kit |
 
-Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, an unknown size in `madeFor`, a malformed `featured` and any beyond the third, and keeps the Pack. The signed file, not the listing, says what a Pack is.
+Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, an unknown size in `madeFor`, a malformed `featured` and any beyond the third, and keeps the Starter Kit. The signed file, not the listing, says what a Starter Kit is.
 
- Only free licenses are offered: `CC-BY-4.0` and `MIT`. Ziffr drops a listing that does not pass and ignores fields it does not know.
+Only free licenses are offered: `CC-BY-4.0` and `MIT`. Ziffr drops a listing that does not pass and ignores fields it does not know.
 
 ## A version, and the signed statement
 
@@ -73,21 +101,21 @@ Ziffr drops an audience key or topic it does not know, a malformed `description`
 { "file": "{\"format\":\"ziffr.pack/1\", …}", "statement": "{\"format\":\"ziffr.pack-signature/1\", …}", "signature": "…==", "revocations": [] }
 ```
 
-`file` is the Pack file's exact text; one that holds half a character (a lone surrogate) is refused before it is hashed. `statement` is the exact text that was signed, and `signature` is its Ed25519 signature in base64. The statement reads:
+`file` is the Starter Kit file's exact text; one that holds half a character (a lone surrogate) is refused before it is hashed. `statement` is the exact text that was signed, and `signature` is its Ed25519 signature in base64. The statement reads:
 
 ```json
-{ "format": "ziffr.pack-signature/1", "id": "ziffr/sales-forecast", "version": "1.0.0", "sha256": "…", "key": "…", "signed": "2026-11-26T09:00:00Z", "reviewed": false }
+{ "format": "ziffr.pack-signature/1", "id": "northwind/sales-basics", "version": "1.0.0", "sha256": "…", "key": "…", "signed": "2026-11-26T09:00:00Z", "reviewed": false }
 ```
 
 | Field | What it is |
 | --- | --- |
-| `id`, `version` | The Pack and version of the file |
+| `id`, `version` | The Starter Kit and version of the file |
 | `sha256` | The SHA-256 of the file's bytes in UTF-8, in hex |
 | `key` | The id of the key that signed: the first 32 hex characters of the SHA-256 of its 32 raw bytes |
 | `signed` | The moment of signing, in UTC |
 | `reviewed` | `true` only when a moderator looked at this version |
 
-The statement holds no other field. A signature says where a file came from. The checks Ziffr runs on every Pack are the protection.
+The statement holds no other field. A signature says where a file came from. The checks Ziffr runs on every Starter Kit are the protection.
 
 Ziffr takes a file when, in this order:
 
@@ -95,7 +123,7 @@ Ziffr takes a file when, in this order:
 2. that key is not revoked;
 3. it is a signing key, or a reserve key that has revoked a key;
 4. the statement names that key, and the id, version and SHA-256 of the file asked for;
-5. the file passes the Pack checks.
+5. the file passes the Starter Kit checks.
 
 ## Keys and revocations
 
@@ -109,7 +137,7 @@ A revocation signed by any other key, or naming a reserve key, counts for nothin
 
 ## The updates question
 
-Ziffr asks at most once a day, for the whole Installation. It sends its version and the Packs installed from the Marketplace, each once with its oldest installed version, and nothing else.
+Ziffr asks at most once a day, for the whole Installation. It sends its version and the Starter Kits installed from the Marketplace, each once with its oldest installed version, and nothing else.
 
 ```json
 { "updates": [ { "id": "ziffr/sales", "version": "1.2.0" } ], "withdrawals": [ { "statement": "{\"format\":\"ziffr.pack-withdrawal/1\", …}", "signature": "…==" } ] }
@@ -117,7 +145,7 @@ Ziffr asks at most once a day, for the whole Installation. It sends its version 
 
 ## Withdrawals
 
-A Pack is withdrawn, and a withdrawal is taken back, only by a signed statement. `withdrawals` carries, for each asked Pack that was ever withdrawn, its newest one:
+A Starter Kit is withdrawn, and a withdrawal is taken back, only by a signed statement. `withdrawals` carries, for each asked Starter Kit that was ever withdrawn, its newest one:
 
 ```json
 { "format": "ziffr.pack-withdrawal/1", "id": "someone/club", "state": "withdrawn", "reason": "It copied another Pack.", "sequence": 1795683600, "key": "…", "signed": "2026-11-26T09:00:00Z" }
@@ -125,21 +153,21 @@ A Pack is withdrawn, and a withdrawal is taken back, only by a signed statement.
 
 | Field | What it is |
 | --- | --- |
-| `id` | The Pack |
+| `id` | The Starter Kit |
 | `state` | `withdrawn`, or `restored` when the withdrawal is taken back |
 | `reason` | With `withdrawn` only: plain text of at most 200 characters, with no markup and no web address |
-| `sequence` | A whole number, higher in every later statement about the same Pack. A service may use the moment of signing in seconds, or one more than its last number when that is higher |
+| `sequence` | A whole number, higher in every later statement about the same Starter Kit. A service may use the moment of signing in seconds, or one more than its last number when that is higher |
 | `key`, `signed` | As in the statement about a file |
 
 Ed25519 signs the statement's exact bytes, and the same keys count as for a file: a signing key that is not revoked, or a reserve key that has revoked one.
 
-Ziffr keeps the statement with the highest sequence it has seen for each Pack it asks about. An answer that leaves a Pack out, or repeats an older statement, changes nothing: only a newer statement does. A statement signed by a key revoked since is no longer believed, and a statement of a trusted key replaces it whatever its sequence, so after a revocation a Marketplace signs every withdrawal and restoration again, as it does every version.
+Ziffr keeps the statement with the highest sequence it has seen for each Starter Kit it asks about. An answer that leaves a Starter Kit out, or repeats an older statement, changes nothing: only a newer statement does. A statement signed by a key revoked since is no longer believed, and a statement of a trusted key replaces it whatever its sequence, so after a revocation a Marketplace signs every withdrawal and restoration again, as it does every version.
 
-A withdrawn Pack has no update, and its version requests answer 404.
+A withdrawn Starter Kit has no update, and its version requests answer 404.
 
 ## Publishing: the Hand-over
 
-A person publishes from Ziffr without giving Ziffr a Marketplace password or session. The page hands the Pack file to the Marketplace in a new window, the person confirms there, and the page gets a **Status Key** to follow that one Hand-over. What a page and a service need for this is in `@ziffr/pack/marketplace-publish`, which also runs in a browser.
+A person can publish from Ziffr without giving Ziffr a Marketplace password or session. The page hands the Starter Kit file to the Marketplace in a new window, the person confirms there, and the page gets a **Status Key** to follow that one Hand-over. What a page and a service need for this is in `@ziffr/pack/marketplace-publish`, which also runs in a browser.
 
 On the person's click the page opens a window under a new name and submits a form into it:
 
@@ -148,7 +176,7 @@ On the person's click the page opens a window under a new name and submits a for
 | Field | What it is |
 | --- | --- |
 | `format` | `ziffr.pack-hand-over/1` |
-| `pack` | The Pack file's bytes in UTF-8, in base64url without padding. The file is at most 1 MiB |
+| `pack` | The Starter Kit file's bytes in UTF-8, in base64url without padding. The file is at most 1 MiB |
 | `origin` | The origin of the sending page, as `location.origin` gives it |
 | `nonce` | 32 new random bytes in base64url (43 characters) |
 
@@ -179,7 +207,7 @@ What else a person and the sending page can count on:
 
 - The Marketplace keeps a file nobody confirmed for one hour. It lists nothing and sends nobody a message.
 - It runs the publication checks first. A file that fails them gets its problems shown, no code is asked for and no Status Key is sent.
-- It shows which site sent the file, and the Pack's id, name, version and contents as received.
+- It shows which site sent the file, and the Starter Kit's id, name, version and contents as received.
 - Before the person confirms, it says that the sending site will learn their handle: from then on the status answer's `id` holds it.
 - The first time, it confirms the email address with a mailed code, lets the person choose a handle and sets up an authenticator app with backup codes.
 - It publishes only after a 6-digit code, every time. Being signed in never confirms anything by itself, so a page that hands over somebody's file still needs that person to read it and enter a code.
@@ -211,7 +239,7 @@ A **Status Key** is 32 random bytes in base64url (43 characters), new for each H
 
 ## Publishing: a handle not chosen yet
 
-A person's first Pack is made before they have a handle. Its id is `unpublished/<slug>`. When the person confirms, the Marketplace puts their handle in the place of `unpublished` and **changes no other byte**, so both sides compute the same SHA-256 (`packWithHandle`). The id is written once in the file, as plain JSON. The Marketplace gives `unpublished` to nobody. Every other handle in a handed-over file must be the publisher's own.
+A person's first Starter Kit is made before they have a handle. Its id is `unpublished/<slug>`. When the person confirms, the Marketplace puts their handle in the place of `unpublished` and **changes no other byte**, so both sides compute the same SHA-256 (`packWithHandle`). The id is written once in the file, as plain JSON. The Marketplace gives `unpublished` to nobody. Every other handle in a handed-over file must be the publisher's own.
 
 ## Publishing: the status
 
@@ -227,7 +255,7 @@ The answer (definition `status`) names the state, and the file it is about:
 | --- | --- | --- |
 | `waiting-for-person` | The person has not confirmed yet | |
 | `waiting-for-signer` | Confirmed, not signed yet | |
-| `waiting-for-release` | A `ziffr/` Pack that waits for its release on GitHub | |
+| `waiting-for-release` | A `ziffr/` Starter Kit that waits for its release on GitHub | |
 | `held` | Held for a closer look | `reasons`: 1 to 10, plain text of at most 200 characters, with no markup and no web address |
 | `refused` | Not published | `findings`: 1 to 50, each `path` (at most 200 characters), `message` (at most 300) and, when known, `line` |
 | `published` | Signed and listed | |
@@ -248,18 +276,9 @@ The answer holds no other field. A status 404 means the Marketplace does not kno
 - **No answer holds an address.** Ziffr links to the release page under an address of its own. The fingerprint the owner compares there is the one Ziffr computes from its own file.
 - **Findings and reasons are text.** A finding may quote the file, so it is shown as plain text and nothing in it becomes a link.
 
-## Check your answers
+## Related
 
-The same checks run in a program and on the command line:
-
-```ts
-import { checkMarketplaceAnswer } from "@ziffr/pack/marketplace";
-
-const result = checkMarketplaceAnswer("version", body, { signing: [signingKey], reserve: [reserveKey] });
-```
-
-```sh skip="needs an answer file and keys of your own"
-npx @ziffr/pack check-answer version answer.json --key <base64> --reserve-key <base64>
-```
-
-The kinds are `packs`, `version`, `updates`, `updates-request`, `status` and `status-request`. With keys, signatures and revocations are checked too. `readHandOver` holds a Hand-over's form and `Origin` header to the contract; the file in it is then checked as every Pack (`checkPack`).
+- [Starter Kits in the user guide](../user-guide/23-starter-kits.md)
+- [Marketplace guide](../guides/marketplace-guide.md)
+- [Pack format and checks](../../packages/pack/README.md)
+- [Self-hosting guide](../guides/self-hosting.md)

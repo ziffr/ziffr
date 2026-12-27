@@ -24,7 +24,8 @@ export async function setMetricRetention(metricId: number, setting: unknown, sho
   return attempt(async () => {
     const r = await retention.setRetention(await currentActor(), Number(metricId), setting, shown, typed);
     refresh();
-    return r;
+    // The confirmation's id stays on the server.
+    return { starts_on: r.starts_on };
   });
 }
 

@@ -6,7 +6,6 @@ import { scheduleMadeUpAnswer } from "./practice-responsive";
 import { isMadeUp } from "./made-up-person";
 import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { remindDueTasks } from "./scheduled-runs";
-import { format } from "date-fns";
 import { db } from "./db";
 import { reserveIds, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
@@ -29,6 +28,7 @@ import { workspaceToday } from "./workspace-clock";
 import { peopleFor, visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY, REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
+import { isoDay } from "./iso-day";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: PreferenceKind[] = ["question", "task", "reminder", "update"];
@@ -62,6 +62,20 @@ export async function whoCanBeAsked(actor: Actor, metricId: number, candidateIds
   const metrics = await getMetrics(actor.workspaceId);
   const sees = await Promise.all(shown.map(async (p) => (await visibleMetricIds(actor.workspaceId, p.id, metrics)).has(Number(metricId))));
   return shown.filter((_, i) => sees[i]).map((p) => p.id);
+}
+
+/** Refuses as insertWithinLimits would, counted beforehand, for a caller that must not send anything else when the ask cannot be
+ * saved. The count at saving still decides. */
+export async function assertWithinAskLimits(actor: Actor, assigneeId: string): Promise<void> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const count = async (column: "asker_id" | "assignee_id", person: string) => {
+    const { count: n, error } = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq(column, person).gte("created_at", since);
+    if (error || n === null) throw new Error("The day's limits could not be read.");
+    return n;
+  };
+  const asked = await count("asker_id", actor.personId);
+  if (asked >= (actor.viaKey ? ASKS_PER_KEY_CREATOR_PER_DAY : ASKS_PER_PERSON_PER_DAY)) throw new Refused(`You have asked ${asked} questions and tasks today; try again tomorrow.`);
+  if (actor.viaKey && (await count("assignee_id", assigneeId)) >= ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS) throw new Refused("This person has been asked a lot today; try again tomorrow.");
 }
 
 /** Saves the Action unless the day's limits (ask-limits.ts) are used up, counting and saving in one database transaction
@@ -247,7 +261,7 @@ export async function askForMissingValues(actor: Actor): Promise<{ asked: number
     // `sent_at` is an instant, not a day of a period: "asked today" stays counted from the server's midnight.
     const [have, { count: asked }] = await Promise.all([
       hasValue(m.id, period),
-      db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).gte("sent_at", format(new Date(), "yyyy-MM-dd")),
+      db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).gte("sent_at", isoDay(new Date())),
     ]);
     if (have || asked) continue; // already there, or already asked today
     // Queued: the deliveries job sends them, so asking many people never waits on the mail server.

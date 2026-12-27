@@ -14,7 +14,7 @@ import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 export async function POST(req: Request) {
   if (!jobAuthorized(req)) return jobNotFound();
   // Made-up people of a Practice Workspace answer what they were asked, once their moment has passed.
-  await runPracticeAnswers().catch((e) => console.error(`Practice answers: ${(e as Error).message}`));
+  await runPracticeAnswers().catch((e) => console.error(`Nordwind Workspace answers: ${(e as Error).message}`));
   // Held replies whose link ran out (ticket #513) go with each run.
   await purgeExpiredHeldReplies();
   // As do Kept Messages older than 7 days (spec 0077).

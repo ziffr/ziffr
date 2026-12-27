@@ -127,11 +127,14 @@ export async function disconnectByLink(token: string): Promise<{ service: ChatSe
   const c = await named(token);
   if (!c) return null;
   if (c.linkedAt !== null) {
-    const { data: ended, error } = await db().from(LINKS[c.service]).delete().eq("workspace_id", c.workspaceId).eq("person_id", c.personId).eq("linked_at", c.linkedAt).select("person_id");
+    // Slack also forgets who the Slack user is for /workspace and /ziffr, in the same transaction.
+    const { data: ended, error } = c.service === "slack"
+      ? await db().rpc("disconnect_slack_link", { p_workspace: c.workspaceId, p_person: c.personId, p_linked_at: c.linkedAt })
+      : await db().from(LINKS[c.service]).delete().eq("workspace_id", c.workspaceId).eq("person_id", c.personId).eq("linked_at", c.linkedAt).select("person_id");
     if (error) throw new Error("The account could not be disconnected.");
     await db().from(CODES[c.service]).delete().eq("workspace_id", c.workspaceId).eq("person_id", c.personId);
     // In the name of the person the email went to, as the link carries no sign-in (as for a held reply they confirm).
-    if (ended?.length) await recordAudit(c.workspaceId, c.personId, { kind: `${c.service}.account_disconnected`, object: { type: "person", id: c.personId, name: await nameOf(c.workspaceId, c.personId) } });
+    if (c.service === "slack" ? ended : (ended as unknown[] | null)?.length) await recordAudit(c.workspaceId, c.personId, { kind: `${c.service}.account_disconnected`, object: { type: "person", id: c.personId, name: await nameOf(c.workspaceId, c.personId) } });
   }
   return { service: c.service, workspace: c.workspace };
 }

@@ -133,7 +133,33 @@ function TargetsNext({ metrics }: { metrics: PackSetupResult["targetsToSet"] }) 
 function madeWith(e: PackSetupOptions["entries"][number], inputs: string[], options: PackSetupOptions): string {
   if (!e.total) return `, a Derived Metric computed from ${inputs.join(" and ")}, made too`;
   const of = options.entries.find((x) => x.key === e.inputs[0])?.repeat;
-  return `, a Total that adds up ${inputs[0]} of every ${options.repeats.find((r) => r.key === of)?.name ?? of}, made too`;
+  // A Total adds up either one repeated entry, over its Repeat, or entries named one by one.
+  if (of) return `, a Total that adds up ${inputs[0]} of every ${options.repeats.find((r) => r.key === of)?.name ?? of}, made too`;
+  return `, a Total that adds up ${inputs.length > 1 ? `${inputs.slice(0, -1).join(", ")} and ${inputs.at(-1)}` : inputs[0]}, made too`;
+}
+
+/** The Hierarchies the kit brings: ticked to be made, or why they are left out. */
+function HierarchiesToMake({ options, trees, setTrees }: { options: PackSetupOptions; trees: Set<string>; setTrees: (change: (now: Set<string>) => Set<string>) => void }) {
+  if (!options.hierarchies.length) return null;
+  return (
+    <fieldset className="space-y-1">
+      <legend className="mb-1 text-xs font-medium">Hierarchies to make</legend>
+      {options.hierarchiesRefusal ? (
+        <p className="text-xs">{options.hierarchies.map((h) => h.name).join(", ")} {options.hierarchies.length === 1 ? "is" : "are"} left out. {options.hierarchiesRefusal}</p>
+      ) : (
+        <>
+          {options.hierarchies.map((h) => (
+            <label key={h.key} className="flex items-start gap-2">
+              <NativeCheckbox checked={trees.has(h.key)} onChange={(ev) => { const on = ev.target.checked; setTrees((p) => { const n = new Set(p); if (on) n.add(h.key); else n.delete(h.key); return n; }); }} className="mt-0.5" />
+              <span>{h.name} <span className="text-xs text-muted-foreground">{h.items} Item{h.items === 1 ? "" : "s"}{h.numbers.length ? `, with ${h.numbers.join(", ")}` : ""}</span></span>
+            </label>
+          ))}
+          <p className="text-xs text-muted-foreground">You own every Item. Set Owners and access on the Hierarchy afterwards.</p>
+        </>
+      )}
+    </fieldset>
+
+  );
 }
 
 function SetUpForm({ options, viewer, adding, practice = false, onClose }: { options: PackSetupOptions; viewer: string; adding?: Adding; /** In a Practice Workspace the result offers made-up numbers. */ practice?: boolean; onClose: () => void }) {
@@ -160,6 +186,8 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
   const [offerFrom, setOfferFrom] = useState<Record<string, string>>({});
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [askNow, setAskNow] = useState(false);
+  // The Hierarchies to make: all of them where the Workspace can have them; adding a line makes none.
+  const [trees, setTrees] = useState<Set<string>>(() => new Set(adding || options.hierarchiesRefusal ? [] : options.hierarchies.map((h) => h.key)));
   const byKey = useMemo(() => new Map(options.entries.map((e) => [e.key, e])), [options.entries]);
 
   // A Derived Metric's inputs are made with it, and those of a Total it reads: shown ticked, and kept while it is.
@@ -195,6 +223,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
     workflow: sharedFlow ? flowOf(sharedFlow) : null,
     lineDashboards: templates.filter((d) => d.repeat).map(pickOf),
     lineWorkflows: workflows.filter((w) => w.repeat).map(flowOf),
+    hierarchies: [...trees],
   };
   // Who fills a Position: as picked, and by itself the only person there is.
   const chosen = (plan: Parameters<Parameters<typeof usePlan>[1]>[0], from: Record<string, string[]>, key: string): string[] => {
@@ -217,7 +246,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
   // A line with people but no name would be left out without a word.
   const unnamed = Object.values(lines).some((rows) => rows.some((l) => !l.name.trim() && Object.values(l.fills).some((x) => x.length)));
   const lineName = adding ? (lines[adding.repeat.key]?.[0]?.name.trim() ?? "") : "";
-  const ready = (making.size > 0 || templates.length > 0 || workflows.length > 0) && (!adding || lineName !== "")
+  const ready = (making.size > 0 || templates.length > 0 || workflows.length > 0 || trees.size > 0) && (!adding || lineName !== "")
     && templates.every((d) => openSlots(options, d, making).every(({ index }) => fills[`${d.key} ${index}`]))
     && workflows.every((w) => { const a = approversOf(w); return a.length === w.approvers && a.every(Boolean) && new Set(a).size === a.length; })
     && (!options.positions || (planned.current && !planned.plan?.problems.length && !unnamed));
@@ -245,6 +274,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           {made.metrics.map((m) => <li key={m.id}><Link href={`/metrics/${m.slug}`} className="underline">{m.name}</Link></li>)}
           {made.dashboards.map((d) => <li key={d.id}>The dashboard <Link href={`/dashboards/${d.id}`} className="underline">{d.name}</Link></li>)}
           {made.workflows.map((w) => <li key={w.id}>The Workflow <Link href={`/workflows?id=${w.id}`} className="underline">{w.name}</Link></li>)}
+          {made.hierarchies.map((name) => <li key={name}>The Hierarchy <Link href="/hierarchies" className="underline">{name}</Link></li>)}
         </ul>
         {options.positions && <p className="mt-2 text-xs">{made.shares} Share{made.shares === 1 ? "" : "s"} made.{adding ? ` ${made.widgets} widget${made.widgets === 1 ? "" : "s"} changed.` : ""}{made.totals ? ` Added to ${made.totals} Total${made.totals === 1 ? "" : "s"}.` : ""} Change who does what on each Metric, Workflow and dashboard.</p>}
         <div className="mt-2"><RequestsAfterSetUp made={made} /></div>
@@ -280,7 +310,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           return (
             <label key={e.key} className="flex items-start gap-2">
               <NativeCheckbox checked={making.has(e.key)} disabled={needed} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5" />
-              <span>{e.name} <span className="text-xs text-muted-foreground">by {e.period}{e.unit ? `, in ${e.unit}` : ""}{e.repeat ? `, one for each ${options.repeats.find((r) => r.key === e.repeat)?.name ?? e.repeat}` : ""}{e.derived ? madeWith(e, e.inputs.map((i) => byKey.get(i)?.name ?? i), options) : ""}{needed ? ", made for a Derived Metric" : ""}</span>{e.tags.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[11px]">{t}</span>)}</span>}</span>
+              <span>{e.name} <span className="text-xs text-muted-foreground">by {e.period}{e.unit ? `, in ${e.unit}` : ""}{e.repeat ? `, one for each ${options.repeats.find((r) => r.key === e.repeat)?.name ?? e.repeat}` : ""}{e.derived ? madeWith(e, e.inputs.map((i) => byKey.get(i)?.name ?? i), options) : ""}{needed ? `, made for a ${options.entries.some((x) => x.total && making.has(x.key) && x.inputs.includes(e.key)) ? "Total" : "Derived Metric"}` : ""}</span>{e.tags.length > 0 && <span className="mt-0.5 flex flex-wrap gap-1">{e.tags.map((t) => <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[11px]">{t}</span>)}</span>}</span>
             </label>
           );
         })}
@@ -301,6 +331,8 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
           </label>
         )}
       </fieldset>
+
+      {!adding && <HierarchiesToMake options={options} trees={trees} setTrees={setTrees} />}
 
       {repeats.map((r) => (
         <RepeatLines key={r.key} one={Boolean(adding)} repeat={r} rows={lines[r.key] ?? []} onChange={(rows) => setLines((x) => ({ ...x, [r.key]: rows }))} plan={planned.plan} chosen={(row, position) => chosen(planned.plan, row.fills, position)} />

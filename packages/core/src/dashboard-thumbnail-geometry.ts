@@ -16,7 +16,7 @@ export type ThumbBlock = { kind: ThumbKind; x: number; y: number; w: number; h: 
 
 const STAT = new Set(["number", "big-number", "gauge", "progress", "bullet", "scoreboard", "streak"]);
 const LIST = new Set(["table", "variance-table", "ranked", "overdue-board", "what-changed", "matrix"]);
-const TEXT = new Set(["note", "story", "story-line", "design", "slide", "canvas", "analysis"]);
+const TEXT = new Set(["note", "section", "story", "story-line", "design", "slide", "canvas", "analysis"]);
 // Anything else the Views draw is a chart (line, bars, forecast, drivers, heatmap ...), which is what an unknown template most likely is.
 /** The kind of look for a widget template. */
 export function thumbKind(template: string): ThumbKind {

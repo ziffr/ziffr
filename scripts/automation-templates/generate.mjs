@@ -73,7 +73,8 @@ class WF {
     const manual = { parameters: {}, id: nid(this.key, name), name, type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: [schedule.position[0], schedule.position[1] + 140] };
     return { nodes: [...this.nodes, manual], conn: { ...this.conn, [name]: clone(this.conn[schedule.name]) } };
   }
-  file() { const { nodes, conn } = this.withManualStart(); return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
+  // A node that sends the Feed Key follows no redirect, so the key is never carried on to another address.
+  file() { const { nodes, conn } = this.withManualStart(); for (const n of nodes) if (n.credentials?.httpHeaderAuth?.name === "Ziffr Feed Key") n.parameters.options = { ...n.parameters.options, redirect: { redirect: { followRedirects: false } } }; return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
 }
 
 /** The task-list workflows also name whose list this is: they take only that person's Tasks (a Webhook is sent every Action of the Workspace). */
@@ -311,8 +312,9 @@ const DAILY = { name: "Every day at 9", rule: { interval: [{ triggerAtHour: 9 }]
 // Figures that are a month's total are sent once a month, for the month that has just ended: one value a period, never two.
 const MONTHLY = { name: "On the 1st at 9", rule: { interval: [{ field: "months", triggerAtDayOfMonth: 1, triggerAtHour: 9 }] }, when: "on the 1st of every month at 9, for the month that has just ended" };
 /** The node every Feed template shares (feed-finish.js): checks the rows, leaves out what is filled, makes the key. */
+const REFUSAL = code("feed-refusal").trimEnd();
 const finishFor = (system, sendPast = false) => {
-  const text = fill(code("feed-finish"), { SYSTEM: system, NOTES: String(!sendPast) });
+  const text = fill(code("feed-finish"), { REFUSAL, SYSTEM: system, NOTES: String(!sendPast) });
   if (!sendPast) return text;
   // A State Feed rebuilds the figure of a quarter that has ended on every run (a deal changed later corrects it): an identical figure
   // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
@@ -326,6 +328,12 @@ const finishFor = (system, sendPast = false) => {
     .replace(withKey, withKey.replace("send.length;", "send.length + '-' + $execution.id;"));
 };
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
+/** "What is filled" never fails on a status (#3574): a refused key stays an item that holds Ziffr's error, and the next Code node says it in plain words (code/feed-refusal.js). */
+function askFeed(node) {
+  node.parameters.options = { ...(node.parameters.options ?? {}), response: { response: { neverError: true, responseFormat: "json" } } };
+  node.onError = "continueRegularOutput";
+  return node;
+}
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
 /** `reads` adds the read nodes (in order) and returns their names; `figures` is the code of the one node about the source,
  * which hands plain rows { metric, value, period? } to "Shape values", the shared node that checks and sends them. */
@@ -340,7 +348,7 @@ function feedFlow(s, reads) {
   w.settings(s.settings, 220, 300);
   // 100 is the most GET /feed hands out in one page; asking for more is refused, so no template may (a test says so).
   // A template on the period helper reads every page of the Feed's Metrics (its daily run may serve more than 100); the others read one page.
-  if (s.pagedReader) feedReader(w, 440, 300); else w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
+  if (s.pagedReader) feedReader(w, 440, 300); else askFeed(w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] }));
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
@@ -634,12 +642,16 @@ const HUBSPOT_FORECAST = {
 };
 const HUBSPOT_CREDENTIAL = ["predefined", "hubspotAppToken", "HubSpot App Token"];
 /** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
+/** A figure table with a "name-qtd" entry beside each named figure: the same figure with its won deals counted quarter to date (periods.js), for a weekly Metric such as the Sales forecast Pack's "Closed this quarter". */
+const withToDate = (table, names) => ({ ...table, ...Object.fromEntries(names.map((n) => [n + "-qtd", { ...table[n], as: n, toDate: true }])) });
 const HUBSPOT_FIGURE_NAMES = { closed: "closed", pipeline: "pipeline", commit: "commit", bestCase: "best-case" }; // a figure text is lower case, so best case is "best-case"
-const HUBSPOT_FIGURES = Object.fromEntries(Object.values(HUBSPOT_FIGURE_NAMES).map((f) => [f, { kind: f === "closed" ? "range" : "snapshot", keys: { owner: "^[0-9]{1,30}$" } }]));
+const HUBSPOT_FIGURES = withToDate(Object.fromEntries(Object.values(HUBSPOT_FIGURE_NAMES).map((f) => [f, { kind: f === "closed" ? "range" : "snapshot", keys: { owner: "^[0-9]{1,30}$" } }])), ["closed", "pipeline", "commit", "best-case"]);
+/** What the old settings mean: closed, commit and best case of a week are quarter to date, as the flow always counted them. */
+const HUBSPOT_OLD_NAMES = { closed: "closed-qtd", pipeline: "pipeline-qtd", commit: "commit-qtd", bestCase: "best-case-qtd" };
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
 const HUBSPOT_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
-  const FIGURES = ${JSON.stringify(HUBSPOT_FIGURE_NAMES).replaceAll('"', "'")};
+  const FIGURES = ${JSON.stringify(HUBSPOT_OLD_NAMES).replaceAll('"', "'")};
   const out = {};
   const put = (value, where, text) => {
     const v = String(value ?? '').trim();
@@ -668,7 +680,7 @@ const hubspotForecast = () => feedFlow({
   ...HUBSPOT_FORECAST, key: HUBSPOT_FORECAST.id, system: HUBSPOT_FORECAST.id, pagedReader: true,
   figures: fill(code("hubspot-forecast-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(WITH_CATEGORIES, HUBSPOT_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or best-case (\"closed-qtd\"; the open deals are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: HUBSPOT_FORECAST.ownerHelp, EXAMPLE: HUBSPOT_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
   pickNode(w, x + 220, y, { figures: HUBSPOT_FIGURES, fallbackCode: HUBSPOT_FALLBACK });
@@ -699,10 +711,10 @@ const SALESFORCE_FORECAST = {
 };
 /** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as 18 letters and digits (written in lower case, as every figure text is), get any further. */
 const SALESFORCE_OWNER = "^[a-z0-9]{18}$";
-const SALESFORCE_FIGURES = {
+const SALESFORCE_FIGURES = withToDate({
   closed: { kind: "range", keys: { owner: SALESFORCE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
   commit: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } }, bestcase: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
-};
+}, ["closed", "pipeline", "commit", "bestcase"]);
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
 const SALESFORCE_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -713,7 +725,7 @@ const SALESFORCE_FALLBACK = `(() => {
     if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
     out[v] = text;
   };
-  const FIGURES = [['closed', 'closed'], ['pipeline', 'pipeline'], ['commit', 'commit'], ['bestCase', 'bestcase']];
+  const FIGURES = [['closed', 'closed-qtd'], ['pipeline', 'pipeline-qtd'], ['commit', 'commit-qtd'], ['bestCase', 'bestcase-qtd']];
   for (const [setting, name] of FIGURES) put(s[setting + 'Metric'], 'Settings: ' + setting + 'Metric', name);
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
@@ -741,7 +753,7 @@ const salesforceForecast = () => feedFlow({
   ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
   figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or bestcase (\"closed-qtd\"; the open opportunities are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: SALESFORCE_FORECAST.ownerHelp, EXAMPLE: SALESFORCE_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
   pickNode(w, x + 220, y, { figures: SALESFORCE_FIGURES, fallbackCode: SALESFORCE_FALLBACK });
@@ -761,7 +773,7 @@ const PIPEDRIVE_FORECAST = {
 };
 /** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as a whole number without a leading zero, get any further. */
 const PIPEDRIVE_OWNER = "^[1-9][0-9]{0,19}$";
-const PIPEDRIVE_FIGURES = { closed: { kind: "range", keys: { owner: PIPEDRIVE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: PIPEDRIVE_OWNER } } };
+const PIPEDRIVE_FIGURES = withToDate({ closed: { kind: "range", keys: { owner: PIPEDRIVE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: PIPEDRIVE_OWNER } } }, ["closed", "pipeline"]);
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug or owner that is not valid stops the run with the setting's name. */
 const PIPEDRIVE_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -773,14 +785,15 @@ const PIPEDRIVE_FALLBACK = `(() => {
     out[v] = text;
   };
   const FIGURES = ['closed', 'pipeline'];
-  for (const f of FIGURES) put(s[f + 'Metric'], 'Settings: ' + f + 'Metric', f);
+  const NAMED = { closed: 'closed-qtd', pipeline: 'pipeline-qtd' };
+  for (const f of FIGURES) put(s[f + 'Metric'], 'Settings: ' + f + 'Metric', NAMED[f]);
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
   table.forEach((line, i) => {
     if (FIGURES.every((f) => String(line?.[f] ?? '').trim() === '')) return;
     const owner = String(line?.owner ?? '').trim();
     if (!/^[1-9][0-9]{0,19}$/.test(owner)) throw new Error('Owners, line ' + (i + 1) + ': owner is not a Pipedrive user id (a number).');
-    for (const f of FIGURES) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + ':owner=' + owner);
+    for (const f of FIGURES) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, NAMED[f] + ':owner=' + owner);
   });
   return out;
 })()`;
@@ -794,7 +807,7 @@ const pipedriveForecast = () => feedFlow({
   ...PIPEDRIVE_FORECAST, key: PIPEDRIVE_FORECAST.id, pagedReader: true,
   figures: fill(code("pipedrive-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(["closed", "pipeline"], PIPEDRIVE_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Pipedrive user id>\" or \"pipeline:owner=<id>\". The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Pipedrive user id>\" or \"pipeline:owner=<id>\". For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed or pipeline (\"closed-qtd\", \"pipeline-qtd\": the open deals that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: PIPEDRIVE_FORECAST.ownerHelp, EXAMPLE: PIPEDRIVE_FORECAST.ownerExample, MORE: "" }), x, y);
   pickNode(w, x + 220, y, { figures: PIPEDRIVE_FIGURES, fallbackCode: PIPEDRIVE_FALLBACK });
@@ -820,7 +833,7 @@ if (!${ZOHO_ADDRESS}.test(String(s.zohoApiDomain ?? '').trim())) throw new Error
 `,
 };
 /** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
-const ZOHO_FIGURES = { closed: { kind: "range", keys: { owner: "^[0-9]{1,30}$" } }, pipeline: { kind: "snapshot", keys: { owner: "^[0-9]{1,30}$" } } };
+const ZOHO_FIGURES = withToDate({ closed: { kind: "range", keys: { owner: "^[0-9]{1,30}$" } }, pipeline: { kind: "snapshot", keys: { owner: "^[0-9]{1,30}$" } } }, ["closed", "pipeline"]);
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
 const ZOHO_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -831,13 +844,13 @@ const ZOHO_FALLBACK = `(() => {
     if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
     out[v] = text;
   };
-  put(s.closedMetric, 'Settings: closedMetric', 'closed');
-  put(s.pipelineMetric, 'Settings: pipelineMetric', 'pipeline');
+  put(s.closedMetric, 'Settings: closedMetric', 'closed-qtd');
+  put(s.pipelineMetric, 'Settings: pipelineMetric', 'pipeline-qtd');
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
   table.forEach((line, i) => {
     const owner = String(line?.owner ?? '').trim().toLowerCase();
-    for (const f of ['closed', 'pipeline']) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + ':owner=' + owner);
+    for (const f of ['closed', 'pipeline']) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + '-qtd:owner=' + owner);
   });
   return out;
 })()`;
@@ -850,7 +863,7 @@ const zohoForecast = () => feedFlow({
   ...ZOHO_FORECAST, key: ZOHO_FORECAST.id, pagedReader: true,
   figures: fill(code("zoho-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(["closed", "pipeline"], ZOHO_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Zoho user id>\" or \"pipeline:owner=<id>\". The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Zoho user id>\" or \"pipeline:owner=<id>\". For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed or pipeline (\"closed-qtd\", \"pipeline-qtd\": the open deals that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: ZOHO_FORECAST.ownerHelp, EXAMPLE: ZOHO_FORECAST.ownerExample, MORE: "" }), x, y);
   pickNode(w, x + 220, y, { figures: ZOHO_FIGURES, fallbackCode: ZOHO_FALLBACK });
@@ -858,6 +871,40 @@ const zohoForecast = () => feedFlow({
   // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
   zohoRead(w, x + 660, y);
   return ["Owners", "Pick periods", "Questions", "Read totals"];
+});
+
+// ---- Google Forms (spec 0133): the answers of a form, as the response sheet holds them, added up for each period ----
+const FORMS = {
+  key: "google-forms", id: "google-forms", system: "forms", label: "Google Forms", file: "google-forms-feed.json", guide: "google-forms-feed.md", usesFeedSchedule: true,
+  reads: "The answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.",
+  needs: "A Google account that can read the form's response sheet, and a Google Sheets credential in n8n.",
+  fillIn: "the sheet of your form, your time zone and which column holds the period", credLabel: "Google Sheets", readNames: ["Read the form answers"],
+};
+/** The figures of a form: a name, then (all but a plain count) the question as its header written in small letters with hyphens, and for share the answer after "=". Free words are why `rest` is a pattern of what follows the ":". */
+const FORMS_FIGURES = {
+  count: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$" },
+  avg: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  sum: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  min: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  max: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  share: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}=[a-z0-9._-]{1,40}$", needsRest: true },
+};
+const formsFeed = () => feedFlow({
+  ...FORMS, pagedReader: true,
+  figures: fill(code("forms-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID-OF-THE-RESPONSE-SHEET"], ["sheetName", "REPLACE-WITH-THE-TAB-NAME-OR-LEAVE-TO-USE-Form Responses 1"], ["periodColumn", "REPLACE-WITH-THE-PERIOD-QUESTION-OR-LEAVE-TO-USE-Timestamp"], ["numberFormat", "REPLACE-WITH-us-OR-european-OR-LEAVE-TO-USE-auto"], ["dateOrder", "REPLACE-WITH-day-first-OR-LEAVE-TO-USE-month-first"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"]],
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"count\", \"count:<question>\", \"avg:<question>\", \"sum:<question>\", \"min:<question>\", \"max:<question>\" or \"share:<question>=<answer>\", with the question as its header written in small letters with hyphens (\"Satisfaction score\" is satisfaction-score). Each answer counts in the period of its Timestamp, or of the period column you name in the Settings.",
+}, (w, x, y) => {
+  pickNode(w, x, y, { figures: FORMS_FIGURES });
+  // A sheet with no response yet answers with nothing: let the flow go on so that it ends quietly instead of stopping unseen.
+  const read = w.add("Read the form answers", "n8n-nodes-base.googleSheets", {
+    resource: "sheet", operation: "read",
+    documentId: { __rl: true, value: "={{ $('Settings').first().json.spreadsheetId }}", mode: "id" },
+    sheetName: { __rl: true, value: "={{ ($('Settings').first().json.sheetName || '').startsWith('REPLACE-WITH') || !$('Settings').first().json.sheetName ? 'Form Responses 1' : $('Settings').first().json.sheetName }}", mode: "name" },
+    options: {},
+  }, x + 220, y, 4.5, { credentials: { googleSheetsOAuth2Api: { name: "Google Sheets account" } } });
+  read.alwaysOutputData = true;
+  return ["Pick periods", "Read the form answers"];
 });
 
 // ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----
@@ -1014,12 +1061,14 @@ const PERIOD_SETTINGS = [["timeZone", "UTC"], ["closingDays", "2"], ["lookback",
 function feedReader(w, x, y) {
   const read = w.http("What is filled", "GET", FEED_BASE, FEED_CRED, x, y, { query: [["limit", "100"]] });
   // The Feed answers a cursor in metrics.next; the next request sends it back, and the last page has none.
-  read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
+  // The last page has no cursor, and a refused key has no `metrics` at all: that ends the paging instead of failing it (askFeed keeps the refusal as an item).
+  read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !($response.body.metrics && $response.body.metrics.next) }}", limitPagesFetched: true, maxRequests: 50 } } };
+  askFeed(read);
   return read.name;
 }
 /** The "Pick periods" node alone (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table; `fallback` the old slug settings as data, or `fallbackCode` as an expression of the node (it may read the Settings: `s`). */
 function pickNode(w, x, y, { figures = {}, fallback = {}, fallbackCode = null } = {}) {
-  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
+  w.code("Pick periods", fill(code("feed-pick"), { REFUSAL, PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
   return "Pick periods";
 }
 /** The nodes every flow on the period helper starts with: the paged reader and "Pick periods". */
@@ -1045,7 +1094,16 @@ const DAILY_AT_6_RULE = { interval: [{ triggerAtHour: 6 }] };
 /** The files kept next to the generator (never in docs/automations): the fixture flow the period test builds on. */
 export function generateFixtures() { return { "fixtures/period-test-flow.json": JSON.stringify(periodTestFlow().file(), null, 2) + "\n" }; }
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, FORMS, ANY];
+
+/** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
+const GROUPS = {
+  "google-sheets": "Spreadsheets and tables", excel: "Spreadsheets and tables", airtable: "Spreadsheets and tables", notion: "Spreadsheets and tables", "google-forms": "Spreadsheets and tables",
+  hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
+  stripe: "Shop and billing", shopify: "Shop and billing",
+  bigquery: "Data warehouse", snowflake: "Data warehouse",
+  any: "Anything else",
+};
 
 /** Fetching a Scheduled Export when it is ready (spec 0132): verify, list the runs with an `exports:read` key, fetch and check each file. */
 function exportsFrom() {
@@ -1080,14 +1138,14 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).
   const { trials } = JSON.parse(readFileSync(new URL("trials.json", here), "utf8"));
   const hashOf = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
   const index = {
-    templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}), hash: hashOf(texts[file]), tried: trials[`n8n/${id}`] ?? null })),
+    templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, group: GROUPS[id], file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}), hash: hashOf(texts[file]), tried: trials[`n8n/${id}`] ?? null })),
     // The templates that are no file in this folder: the Make blueprint a download starts from, and the Zapier copy blocks (no file, so no trial can be recorded for them yet).
     others: {
       "make/send-values": { hash: hashOf(JSON.stringify(makeFeedBlueprint({ siteUrl: "https://your-ziffr.example", metricSlugs: ["metric-slug"] }))), tried: trials["make/send-values"] ?? null },

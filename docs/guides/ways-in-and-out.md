@@ -1,86 +1,83 @@
 # Ways in and out
 
-Every way numbers come into Ziffr and go out of it, on one page, in the order the app shows them under **Workspace → Connections**: **Apps**, **Coming in**, **Going out**. Each way has its own guide; this page says what it is, who it is for and where to start. The same list is the Setup Guide step "Ways in and out".
+Use this page to choose how numbers get into Ziffr and how they get out. Each row points to the guide that walks you through it.
 
-You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
+In the app, the same choices are under [**Connections**](https://app.ziffr.net/connectors), on three tabs: **Channels**, **Coming in** and **Going out**. A Guest has **Channels** and **Going out** only. For a worked example of every way, read the [Integration guide](integration-guide.md).
 
 ## Which one do I pick?
 
 | Your situation | Start with |
 | --- | --- |
-| I type the number myself | [The personal form link](form-links.md), or [Quick add](quick-add.md) when I want to send it unasked |
-| My team answers by chat | [Slack](slack.md), [Microsoft Teams](teams.md), [Telegram](telegram.md) or [WhatsApp](whatsapp.md) under **Apps** |
+| I type my own number | [Quick add](quick-add.md), or [the personal form link](form-links.md) |
+| Someone without an account knows the number | [The personal form link](form-links.md): no sign-in |
+| My team answers by chat | [Slack](slack.md), [Microsoft Teams](teams.md), [Telegram](telegram.md) or [WhatsApp](whatsapp.md) |
 | My team lives in email | [Email](email.md) |
-| People outside my team send one number a week | [The personal form link](form-links.md): no login needed |
-| A spreadsheet or a form already holds the numbers | [Forms to Ziffr](../automations/forms-feed.md), or the [Google Sheets](../automations/google-sheets-feed.md) or [Microsoft Excel](../automations/excel-feed.md) template with its starter sheet |
-| Another system holds the numbers (a CRM, a shop, a warehouse) | A [Feed](feeds.md), with a [ready-made n8n template](../automations/README.md) or [Connect any system](connect-any-system.md) |
-| I write my own program | [The API](api.md) with an [Access Key](access-keys.md) |
-| I want an AI assistant to look up or send numbers | [The MCP Server](mcp.md) (**AI assistants** under **Apps**) |
-| I want to show numbers to someone outside the team | [View Links](view-links.md), or a [Release List](../user-guide/20-release-lists.md) for named people |
-| I want another tool to hear what happens in Ziffr | [Webhooks](webhooks.md) |
+| A sheet or CSV file holds the numbers | [Paste values](../user-guide/11-adding-values.md#paste-values-from-a-spreadsheet) once, or a [template](#feeds-without-code) if the sheet keeps changing |
+| Another system holds the numbers (CRM, shop, warehouse) | A [Feed](feeds.md), with a [template](#feeds-without-code) or [Connect any system](connect-any-system.md) |
+| I write my own program | The [API](api.md) with an [Access Key](access-keys.md) |
+| An AI assistant should read or record | The [MCP Server](mcp.md) |
+| People outside should see numbers | A [View Link](view-links.md), or a [Release List](../user-guide/21-release-lists.md) for named people |
+| A spreadsheet or BI tool needs the numbers | A [Spreadsheet Link](../user-guide/10-metrics.md#use-in-a-spreadsheet) or [Scheduled Exports](scheduled-exports.md) |
+| Another system must react when something happens | [Webhooks](webhooks.md) |
 
-Every value goes through the same checks, whichever way it came: the In-period Aggregation, Approval of Unusual Values and Locks. How Ziffr reads a number you type is in [How Ziffr reads a number you send](../user-guide/04-connecting.md#how-ziffr-reads-a-number-you-send).
+Every value goes through the same checks, whichever way it came: how the Metric makes a period's value, Locks and Approval of Unusual Values. See [How Ziffr reads a number you send](../user-guide/06-connecting.md#how-ziffr-reads-a-number-you-send).
 
-## Apps
+## Channels
 
-One row each under **Connections → Channels**. A chat app both asks and takes the answer: Ziffr sends Prompts, reminders and questions, and a reply records the number. Until an app is set up, its messages only land in the Outbox. The overview is [Connect Slack, Teams, Telegram and WhatsApp](chat-apps.md).
+A channel is how Ziffr asks a person for a number and takes the answer. Until a chat app is set up, its messages only land in the Outbox. See the overview, [Chat apps](chat-apps.md).
 
-| Entry | What it is | For whom | What you do | Guide |
-| --- | --- | --- | --- | --- |
-| Email | Prompts as real email; replying with the number records it | Anyone, a non-technical person included | Nothing to connect for people; whoever runs Ziffr sets up mail once | [Email](email.md) |
-| Slack | Direct messages from Ziffr; answer in the thread or with a button | Teams that work in Slack | An Owner or Admin chooses **Add to Slack**; the Slack app itself is made once at [api.slack.com/apps](https://api.slack.com/apps) by whoever runs Ziffr | [Slack](slack.md) |
-| Microsoft Teams | Private messages from a Ziffr bot | Teams that work in Teams | A Teams administrator uploads the app file; an Owner or Admin connects with a code; the Azure bot is registered once ([Microsoft's steps](https://learn.microsoft.com/en-us/azure/bot-service/bot-service-quickstart-registration)) | [Microsoft Teams](teams.md); not yet confirmed against a real Teams, see the guide |
-| Telegram | Messages from Ziffr's bot | People on their phone: shop owners, field teams, freelancers | An Owner or Admin chooses **Turn on**; each person connects their own Telegram once. The bot is made once with BotFather | [Telegram](telegram.md) |
-| WhatsApp (preview) | Messages by WhatsApp | People who live in WhatsApp | An Owner or Admin connects the Workspace's own Meta account ([Meta's start page](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started)); Meta charges your account; offered only where whoever runs Ziffr switched it on | [WhatsApp](whatsapp.md); not yet confirmed, see the guide |
-| AI assistants | An assistant such as Claude looks up numbers and sends them in, with your rights and no more | People who already work with an assistant | Connect it by your Ziffr's address and approve it, or make an Access Key for one on your own computer | [The MCP Server](mcp.md) |
+| Channel | Who connects what | Guide |
+| --- | --- | --- |
+| Email | Nothing for people. Whoever runs Ziffr sets up mail once. | [Email](email.md) |
+| Slack | An Owner or Admin chooses **Add to Slack**; in an Organisation on hosted Ziffr, an Organisation Admin does it once. Whoever runs Ziffr makes the Slack app once. | [Slack](slack.md) |
+| Microsoft Teams | A Teams administrator uploads the app file; an Owner or Admin connects with a code. | [Microsoft Teams](teams.md) (not yet confirmed against a real Teams organisation) |
+| Telegram | An Owner or Admin chooses **Turn on**; each person connects their own Telegram. | [Telegram](telegram.md) |
+| WhatsApp (preview) | An Owner or Admin connects the Workspace's own Meta account (in an Organisation with several Workspaces, an Organisation Admin does it once). Meta charges it. Only where whoever runs Ziffr switched it on. | [WhatsApp](whatsapp.md) |
+| AI assistants | You connect your assistant and approve it, or give it an Access Key. It has your rights and no more. | [MCP Server](mcp.md) |
 
-Each person sets where they want to receive messages under **Your settings → Channels**. Whatever Ziffr sends is listed under **Connections → Going out → Messages to people**.
+Each person picks their channels under **Your settings → Channels**.
 
 ## Coming in
 
-Under **Connections → Coming in**. Each Metric says which Sources it accepts; you can turn on several.
+| Entry under **Coming in** | What it is for |
+| --- | --- |
+| **Replies from people** | Lists the Metrics that take a reply by email or chat |
+| **Your form links** | [Your personal form links](form-links.md) |
+| **Feeds** | [Numbers from another system](feeds.md), made by Owners and Admins |
+| **Send values with a Feed** | A call to copy for each of your Metrics |
+| **What arrived** | The latest values you sent, whichever way |
 
-| Entry | What it is | For whom | What you do | Guide |
-| --- | --- | --- | --- | --- |
-| Replies from people | Metrics that take a reply by email or chat | Anyone you ask | Nothing here: the entry lists them. Set the way under **Apps** | [Email](email.md), [Chat apps](chat-apps.md) |
-| Your form links | A link for one Metric; open it, type the number | Anyone, Contacts without a login included | Add the person under **Who submits**; Ziffr sends the link | [The personal form link](form-links.md) |
-| Quick add | Send a value unasked: "Calories 900" | Anyone who submits to the Metric | Write it in your private chat, to your own Quick add address or on the **Send a value** page | [Quick add](quick-add.md) |
-| Feeds | A small program or workflow sends numbers from another system on a schedule | A technical colleague; the people only see the values | An Owner or Admin makes the Feed and its key | [Feeds](feeds.md), [Connect any system](connect-any-system.md) |
-| Send from a program | A call to copy for each of your Metrics | A developer | Copy the example, add your Access Key | [The API](api.md), [Access Keys](access-keys.md) |
-| What arrived | The latest values that came in, whichever way | Anyone checking that a way works | Nothing: it is a list | the user guide chapter [Connecting Ziffr](../user-guide/04-connecting.md) |
+[Quick add](quick-add.md) is not a row here. It is the **Send a value** page, your private chat with Ziffr and your personal email address.
 
 ### Feeds without code
 
-Where the numbers sit in a spreadsheet, a form or a business tool, you do not write a Feed. Ziffr offers n8n workflows you import into your own n8n. None holds a key or an address of yours.
+If the numbers sit in a spreadsheet, form or business tool, you do not write a program. Import a ready-made workflow into your own n8n, give it your system's login and Ziffr's address with a Feed Key, and run it. No template holds a key.
 
-| You have | Use |
+| You have | Template |
 | --- | --- |
-| A Google Form or a Microsoft Form | [Forms to Ziffr](../automations/forms-feed.md) |
-| A Google Sheet | [Google Sheets to Ziffr](../automations/google-sheets-feed.md). **Fill from n8n** on a Metric offers a starter sheet with a row for each Metric you picked |
-| An Excel workbook | [Microsoft Excel to Ziffr](../automations/excel-feed.md), with a starter workbook from the same place |
-| Stripe, HubSpot, BigQuery or Snowflake | [Stripe](../automations/stripe-feed.md), [HubSpot](../automations/hubspot-feed.md), [BigQuery](../automations/bigquery-feed.md), [Snowflake](../automations/snowflake-feed.md) |
-| A weekly sales forecast from a CRM | [What the CRM forecasts have in common](../automations/crm-forecast-feeds.md) |
-| Any other system | [Any system to Ziffr](../automations/any-feed.md): only the step that reads your system is yours |
-| A GitHub repository | [GitHub Feed](github-feed.md) |
+| Google Sheet | [Google Sheets](../automations/google-sheets-feed.md); **Fill from n8n** offers a starter sheet |
+| Excel workbook | [Microsoft Excel](../automations/excel-feed.md), with a starter workbook |
+| Google Form or Microsoft Form answers | [Forms](../automations/forms-feed.md), [Google Forms](../automations/google-forms-feed.md) |
+| Stripe, Shopify, HubSpot | [Stripe](../automations/stripe-feed.md), [Shopify](../automations/shopify-feed.md), [HubSpot](../automations/hubspot-feed.md) |
+| BigQuery, Snowflake | [BigQuery](../automations/bigquery-feed.md), [Snowflake](../automations/snowflake-feed.md) |
+| Airtable, Notion | [Airtable](../automations/airtable-feed.md), [Notion](../automations/notion-feed.md) |
+| A weekly sales forecast from a CRM | [CRM forecasts](../automations/crm-forecast-feeds.md) |
+| GitHub | [GitHub Feed](github-feed.md) |
+| Zapier | [Zapier](zapier.md) |
+| Anything else | [Any system to Ziffr](../automations/any-feed.md) |
 
-The guides for these templates say "not yet tried against a real account" where that is so; read that line before you rely on one. The n8n side is the same for all: import the file, make a credential for your system, paste Ziffr's address and a Feed Key. The list of all templates is in [Automation Templates](../automations/README.md).
+Some templates have not yet run against a real account. Their guides say so. See all of them in [Automation Templates](../automations/README.md).
 
 ## Going out
 
-Under **Connections → Going out**.
+| Entry under **Going out** | What it is | Who has it |
+| --- | --- | --- |
+| **Messages to people** | What Ziffr sent, and who gets what where | Everyone; Guests see the Outbox only |
+| **Release Lists** | [Named outside people are told of new numbers](../user-guide/21-release-lists.md) | Owners, where the feature is on |
+| **Webhooks** | [Signed messages to a program](webhooks.md) | Owners and Admins |
+| **Scheduled Exports** | [Files for a BI tool or warehouse](scheduled-exports.md) | Owners and Admins |
+| **Your Webhooks** | [Your own](../user-guide/28-your-settings.md#your-webhooks) | Members, where allowed |
+| **Access Keys** | [Every key of the Workspace](access-keys.md) | Owners and Admins |
+| **Links that show data** | [View Links](view-links.md), Calendar Links and Spreadsheet Links | Owners and Admins |
 
-| Entry | What it is | For whom | What you do | Guide |
-| --- | --- | --- | --- | --- |
-| Messages to people | Everything Ziffr sent: Prompts, reminders, replies, with who got what | Anyone | Nothing: it is a list. Each person picks their channels under **Your settings → Channels** | [Chat apps](chat-apps.md), [Email](email.md) |
-| Release Lists | Named people outside the team read chosen numbers and are told of each new one | Owners | Claim your domain, make a list, invite Recipients, publish a Release | [Release Lists](../user-guide/20-release-lists.md) |
-| Webhooks | Signed messages to a program when something happens, such as a task given or a value recorded. A person can add their own under **Your Webhooks** | An Owner or Admin, a developer | Add the address of the program | [Webhooks](webhooks.md) and the [Automation Templates](../automations/README.md) |
-| Access Keys | A secret that lets a program or assistant read and send in your Workspace | A developer, a technical colleague | Make a key with only what it needs | [Access Keys](access-keys.md), [The API](api.md) |
-| Links that show data | A link that shows one dashboard or deck to someone without a login | Owners of dashboards and decks | **View links…** on the dashboard | [View Links](view-links.md) |
-
-Also going out, and not on the Connections page: dashboards and decks shared with people in the team (Shares), decks as PowerPoint or PDF, Alerts to one person when a Metric crosses a level they chose, and a Calendar Link that shows a person's Schedule in their calendar app. They are in the user guide chapter [Connecting Ziffr](../user-guide/04-connecting.md#how-numbers-go-out).
-
-## Where else to look
-
-- The app's own words: [Connecting Ziffr to people and systems](../user-guide/04-connecting.md).
-- Who may see or send what: [Workspace settings](../user-guide/16-workspace-settings.md).
-- Words used here: [GLOSSARY](../../GLOSSARY.md).
+Also going out, from other places: Shares of dashboards and decks, deck files (PowerPoint or PDF), Alerts and your own Calendar Link. See [How numbers go out](../user-guide/06-connecting.md#how-numbers-go-out).

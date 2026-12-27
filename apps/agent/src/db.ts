@@ -37,7 +37,9 @@ export function openDb(path: string): DatabaseSync {
   const have = new Set((db.prepare("PRAGMA table_info(leads)").all() as Array<{ name: string }>).map((c) => c.name));
   for (const [name, def] of [
     ["purpose", "TEXT NOT NULL DEFAULT 'followup'"], ["email_kind", "TEXT"], ["mx_checked", "INTEGER"],
-    ["consent_id", "TEXT"], ["consent_text", "TEXT"], ["consent_ts", "INTEGER"], ["language", "TEXT"],
+    ["consent_id", "TEXT"],
+    // The Business contact form on the pricing page (purpose "business"); NULL for chat leads.
+    ["name", "TEXT"], ["company", "TEXT"], ["people", "TEXT"], ["plan", "TEXT"], ["consent_text", "TEXT"], ["consent_ts", "INTEGER"], ["language", "TEXT"],
     // When the daily summary mail listed the lead; NULL (also for rows from before) means not yet reported.
     ["notified_at", "INTEGER"],
     // The instant mail (leads-notify service), independent of notified_at: when it was handled and whether a mail was "sent" or skipped by the flood guard ("skipped").

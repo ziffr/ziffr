@@ -204,6 +204,17 @@ export async function removeInstallationAdmin(actor: InstallationActor, personId
   if (data === "last") throw new Error("The last Installation Admin cannot be removed. Add another one first.");
   if (data !== "ok") throw new Error("They are not an Installation Admin added here.");
   await recordInstallationEvent(actor.personId, "installation_admin.removed", person?.name ?? "A former person");
+  await endOperationsExemptions();
+}
+
+/** Ends the Operations Workspace mark of every Workspace that no longer has an Installation Admin among its Owners (the
+ * database decides, and counts the pool again in the same transaction). Called after an ownership transfer, a role
+ * change, a removal, an account deletion, the removal of an Installation Admin, and nightly for the admins the server's
+ * settings name. Takes no actor and answers nothing: it only takes an exemption away. A failure is logged; the night's
+ * run does it again. */
+export async function endOperationsExemptions(): Promise<void> {
+  const { error } = await db().rpc("end_operations_exemptions", { p_server_admins: serverAdminAddresses() });
+  if (error) console.error("The Operations Workspaces could not be checked", error);
 }
 
 /** Words for the audit as the database keeps them: lone surrogates removed, cut at 120 characters (not UTF-16 units, so an

@@ -1,6 +1,6 @@
 # 0131 Hierarchies: numbers that roll up, level by level
 
-**Status:** draft. **Tracking:** #3498.
+**Status:** done. **Tracking:** #3498.
 
 ## Why
 

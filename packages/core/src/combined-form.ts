@@ -6,6 +6,7 @@
 // period is the running one or one still asked for. Security (AGENTS.md rules 3 and 4): the page gets for each figure
 // what that figure's own form link shows and nothing more: no note, no other Metric, no Token code, no id and no link.
 // A figure is named by its number in the message, the only thing a browser sends back besides what was typed.
+import { choiceOf } from "./metric-choices";
 import { cellValueHidden } from "./cell-sight";
 import { askedPeriods } from "./asked-periods";
 import { publicLook } from "./brand-logo";
@@ -154,7 +155,7 @@ async function rowOf(m: Message, f: Figure, style: NumberStyle): Promise<Combine
   }
   return {
     position: f.position, open: true, name: metric.name, description: metric.description ?? "", periodLabel: label, has,
-    rule: RULE_PLAIN[metric.submission_rule],
+    rule: RULE_PLAIN[choiceOf(metric)],
     placeholder: metric.unit || (metric.format === "currency" ? "€" : metric.format === "percent" ? "%" : "Value"),
     standingInFor: await standingInWords(m.ws, f.token),
     answeredOn: f.answeredOn && f.answeredOn !== "web_form" && f.answeredOn in SOURCE_LABEL ? SOURCE_LABEL[f.answeredOn as SourceId] : null,

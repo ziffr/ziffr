@@ -2,6 +2,7 @@
 // Designs only it needed, and the rest of the Pack stays as it is. What would go is shown first and only that is saved;
 // a result that does not pass the checks of a Pack saves nothing. Every function takes the Actor first. A draft is read
 // and changed by its creator alone (pack-drafts.ts); nothing of the Workspace is read or changed here.
+import { totalParts, type PackTotal } from "@ziffr/pack";
 import { createHash } from "node:crypto";
 import { dashboardTemplateReferences, type DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import { deckTemplateReferences, type DeckTemplateFile } from "@ziffr/pack/deck-template-file";
@@ -27,8 +28,8 @@ const called = ({ list, entry }: Listed) => `${list === "widgets" ? "the widget 
 /** What one entry names of the same Pack, each as “list/key”. */
 function needs({ list, entry }: Listed): string[] {
   if (list === "metrics") {
-    const { metric, total } = entry as unknown as { metric: { formula?: string }; total?: { of: string } };
-    return [...(metric.formula ? formulaKeys(metric.formula) : []), ...(total ? [total.of] : [])].map((k) => `metrics/${k}`);
+    const { metric, total } = entry as unknown as { metric: { formula?: string }; total?: PackTotal };
+    return [...(metric.formula ? formulaKeys(metric.formula) : []), ...(total ? totalParts(total) : [])].map((k) => `metrics/${k}`);
   }
   const refs = list === "dashboards" ? dashboardTemplateReferences(entry.template as DashboardTemplateFile)
     : list === "decks" ? deckTemplateReferences(entry.template as DeckTemplateFile)
@@ -57,6 +58,18 @@ async function removed(actor: Actor, draftId: string, key: string) {
   const doc = parsed(draft, "nothing can be removed from it");
   const all = new Map<string, Listed>(Object.entries(doc.contents).flatMap(([list, entries]) => (entries ?? []).map((entry) => [`${list}/${entry.key}`, { list, entry }] as const)));
   const target = [...all].find(([, x]) => x.entry.key === key);
+  // A Hierarchy needs nothing else and nothing needs it.
+  const tree = !target && doc.hierarchies?.find((h) => h.key === key);
+  if (tree) {
+    doc.hierarchies = doc.hierarchies!.filter((h) => h !== tree);
+    if (!doc.hierarchies.length) delete doc.hierarchies;
+    if (!all.size && !doc.hierarchies) throw new Refused(`“${tree.name}” is all the Starter Kit holds, and a Starter Kit holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Starter Kits.`);
+    const text = written(doc);
+    const checked = checkPack(text);
+    if (!checked.ok) throw new Refused(`“${tree.name}” cannot be removed, so nothing was changed. ${checked.problems[0].message}`);
+    const result: PackDraftRemoval = { name: tree.name, alsoGoes: [], stamp: createHash("sha256").update(draft.document).update("\0").update(text).digest("hex") };
+    return { draft, text, takenFrom: draft.takenFrom, offered: draft.offered, result };
+  }
   if (!target) throw new Refused("It is not in the Starter Kit any more. Load the page again.");
   const [id, item] = target;
   const name = nameOf(item.entry);
@@ -68,7 +81,7 @@ async function removed(actor: Actor, draftId: string, key: string) {
   const others = [...all.keys()].filter((x) => x !== id && !along.includes(x));
   const kept = reached([...others, ...(doc.feeds ?? []).flatMap((f) => f.fills.map((k) => `metrics/${k}`))], all);
   const gone = new Set([id, ...along.filter((x) => !kept.has(x))]);
-  if (gone.size === all.size) throw new Refused(`“${name}” is all the Starter Kit holds, and a Starter Kit holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Starter Kits.`);
+  if (gone.size === all.size && !doc.hierarchies?.length) throw new Refused(`“${name}” is all the Starter Kit holds, and a Starter Kit holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Starter Kits.`);
 
   for (const [list, entries] of Object.entries(doc.contents)) {
     const rest = (entries ?? []).filter((e) => !gone.has(`${list}/${e.key}`));

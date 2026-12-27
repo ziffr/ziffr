@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
@@ -26,7 +27,7 @@ import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
 import { deckMetricIds } from "./visibility";
 import { describedDeck, describedMetricIds, isDescribed } from "./deck-form";
-import type { DeckDescription } from "@ziffr/pack/deck-description";
+import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
 import { widgetMetricIds } from "./widget-metrics";
 import { audit } from "./audit-log";
 import { mentionsPerson, nameHider } from "./hide-names";
@@ -55,6 +56,8 @@ import { track } from "./analytics";
 import { frozenOffered, offeredDeckForLink, offeredForLink, offeredPlacedCount } from "./offered-beyond";
 import { keptBeyond } from "./offered-copies";
 import { forOutsiders, insideOnly } from "./outsider-cut";
+import { isSection, sectionPicks, widgetForReader, withoutCutSectionWords } from "./section-rules";
+import { isSectionSlide, sectionOptions, slidesFor } from "./deck-sections";
 
 /** How long a View Link may live at most, in days: the ceiling; a Workspace may set a shorter life (limits.ts). */
 export const MAX_DAYS = 90;
@@ -74,7 +77,7 @@ export type ViewPayload = {
   /** Frozen links made while stories were their own thing (spec 0010) keep the introduction here. */
   story?: { intro: string };
   /** Set when the link shows a Snapshot (spec 0013): which period, and when it was taken. */
-  snapshot?: { label: string; takenAt: string };
+  snapshot?: { label: string; takenAt: string; interim?: boolean };
   asOf: string;
   /** The Workspace's name, for the frame of the page a View Link opens on (ticket #542); set only by openViewLink. */
   workspaceName?: string;
@@ -143,6 +146,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     numberStyle: full.numberStyle,
     attainmentMethod: full.attainmentMethod,
     ...(full.today ? { today: full.today } : {}),
+    // Only the shown Metrics: that another one is late says that it exists (GLOSSARY: Section).
+    ...(full.late ? { late: full.late.filter((id) => ids.has(id)) } : {}),
     // What the plan includes (the same for everyone): so a paid question is not worked out again on a link after a lapse (spec 0116).
     ...(full.plan ? { plan: full.plan } : {}),
   };
@@ -172,13 +177,16 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // out with none of them.
   let slides = type === "deck" ? withoutAllRatingShapes(withoutNamerShapes(withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document)) : undefined;
   let widgets: Widget[] | undefined;
+  // Everything placed, before any cut: what a Section is judged against.
+  let placed: Widget[] = [];
   let metricIds: number[];
   if (type === "dashboard") {
     const { data } = await db().from("widgets").select("*").eq("dashboard_id", id).eq("workspace_id", ws).order("y").order("x");
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
     // The Check-in status names people (who is late): never in a link, also with a chosen list (spec 0124). It is cut
     // out before any Metric is collected, so nothing only it showed (series, goals, Offers) goes out either.
-    widgets = ((await openRows("widgets", ws, data)) as Widget[]).filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside({ ...w, settings: settingsWithoutNamers(w.settings) }));
+    placed = (await openRows("widgets", ws, data)) as Widget[];
+    widgets = placed.filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside({ ...w, settings: settingsWithoutNamers(w.settings) }));
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
@@ -207,8 +215,9 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
       .filter((w) => !isTagWidget(w))
       // Likewise "all Ratings I may see": the link carries only the Ratings it was made with, so the count would be partial (spec 0124).
       .filter((w) => !readsAllRatings(w.template, w.settings) && !readsAllSeen(w.template, w.settings))
-      .filter((w) => widgetMetricIds(w.metric_ids, w.settings).every((m) => ids.has(m) || offered?.[m] !== undefined))
+      .flatMap((w) => widgetForReader(w, (m) => ids.has(m) || offered?.[m] !== undefined) ?? [])
       .map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
+    widgets = withoutCutSectionWords(placed, widgets);
   }
   // The deck as this link shows it: only the records it had when the link was made, nothing from other sites.
   const document = type === "deck" ? deckForLink(withoutNestedTagSources(stripOutsideContent(slides)), ids, allowedShapes ?? null) : undefined;
@@ -248,7 +257,8 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // Offered Metrics a slide lists: only while the Offer's beyond-members switch is on (spec 0088 D1), as `beyond`, and only those the link was made with.
   const off = await offeredDeckForLink(ws, obj.owner_id, new Set(asked.flatMap((s) => s.metrics).filter((m) => !allowed || allowed.includes(m))));
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
-  const slides = asked.filter((s) => s.metrics.every((m) => seen.has(m) || offeredNow.has(m)));
+  // A Section goes out cut to the cards whose every Metric may go; a link shows no Snapshot, so its Summary counts none.
+  const slides = slidesFor(asked, (m) => seen.has(m) || offeredNow.has(m));
   if (!slides.length) return null;
   // Only the Metrics of the slides that go out, not every one the link was made with.
   const ids = new Set(slides.flatMap((s) => s.metrics));
@@ -328,10 +338,29 @@ function mapStrings(value: unknown, change: (text: string) => string): unknown {
   return value;
 }
 
-/** A made deck's description with every word somebody typed through `change`: headlines, questions and answers. */
+/** The options of a slide that are free text on one line, whatever its type; the rest are choices of the format. */
+const TEXT_OPTIONS = ["name", "rest", "ask", "left", "right", "next"];
+
+/** A slide with every free text of it through `change`: headline, short name, answers, the text options, a Section's own line and the titles of its cards. */
+function typedOnSlide(s: SlideDescription, change: (text: string) => string): SlideDescription {
+  const options = Object.fromEntries(Object.entries(s.options).map(([k, v]) => [k, typeof v === "string" && TEXT_OPTIONS.includes(k) ? change(v) : v]));
+  if (isSectionSlide(s)) {
+    const { line, cards } = sectionOptions(s);
+    if (line?.words !== undefined) options.line = { ...line, words: change(line.words) };
+    if (cards) options.cards = cards.map((c) => (c.title === undefined ? c : { ...c, title: change(c.title) }));
+  }
+  return {
+    ...s, options, headline: s.headline === null ? null : change(s.headline),
+    ...(s.kicker === undefined ? {} : { kicker: change(s.kicker) }), ...(s.says === undefined ? {} : { says: change(s.says) }),
+    answers: s.answers.map((a) => ({ ...a, question: change(a.question), text: change(a.text) })),
+  } as SlideDescription;
+}
+
+/** A made deck's description with every word somebody typed through `change`: the cover's topic and subtitle and what stands on each slide. */
 const typedWords = (d: DeckDescription, change: (text: string) => string): DeckDescription => ({
   ...d,
-  slides: d.slides.map((s) => ({ ...s, headline: s.headline === null ? null : change(s.headline), answers: s.answers.map((a) => ({ ...a, question: change(a.question), text: change(a.text) })) })),
+  ...(d.topic === undefined ? {} : { topic: change(d.topic) }), ...(d.subtitle === undefined ? {} : { subtitle: change(d.subtitle) }),
+  slides: d.slides.map((s) => typedOnSlide(s, change)),
 });
 
 /** The one rule for people's names on a View Link (ticket #590; GLOSSARY: View Link, Guest): someone with the link is
@@ -390,6 +419,8 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
   if (!link || link.revoked_at || link.expires_at < new Date().toISOString().slice(0, 10)) return null;
   // A link of a trial that has ended shows nothing, though its last day may run to midnight (never outlives the trial).
   if (await trialEnded(String(link.workspace_id))) return null;
+  // A Workspace that holds what goes out serves no View Link, whenever it was made (spec 0136).
+  if (await holdsBack(String(link.workspace_id), "view_link")) return null;
   // A Snapshot's link counts for its dashboard (object_id); recordView ignores an id that is gone.
   if (opts.count && (link.object_type === "dashboard" || link.object_type === "deck")) {
     void recordView({ workspaceId: String(link.workspace_id) }, { kind: link.object_type, id: Number(link.object_id) }, "link");
@@ -431,6 +462,14 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
     if (copy.goals) copy.goals = pick(copy.goals, keepIds);
     copy.offered = offered;
+    // A View Link never says a value is late.
+    delete copy.late;
+    // A Section names no picked Metric the link no longer shows.
+    const named = new Set([...keepIds, ...Object.entries(offered ?? {}).filter(([, t]) => t.state === "available").map(([id]) => Number(id))]);
+    // A Section with a card that turned dark loses the words typed about the whole of it.
+    const lit = (frozen.widgets ?? []).filter((w) => widgetMetricIds(w.metric_ids ?? [], w.settings).every((id) => named.has(id)));
+    const unworded = new Map(withoutCutSectionWords(frozen.widgets ?? [], lit).map((w) => [w.id, w]));
+    const sectionsCut = frozen.widgets?.map((w) => unworded.get(w.id) ?? w).map((w) => (isSection(w) && w.settings.sectionMetrics ? { ...w, settings: { ...w.settings, sectionMetrics: sectionPicks(w.settings).filter((id) => named.has(id)) } } : w));
     if (link.object_type === "deck" && describedDeck(document, true) === null) return null;
     // A quarter it showed as "to date" stays so: counted as of the day the link was made (spec 0018).
     // Its numbers are written in the workspace's Number Style now, and a Metric kept before units had a side shows
@@ -442,7 +481,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // What rests on a Total is judged again by how the Totals stand now, and what it rested on never goes out.
     const shown = new Set(metrics.map((m) => m.id));
     const gated = gateTotals({ metrics, series: copy.series, targets: copy.targets, pending: copy.pending }, await allowedNow(ws, rests, (m) => shown.has(m)));
-    return { ...frozen, document, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
+    return { ...frozen, widgets: sectionsCut, document, data: { ...copy, ...gated, yearStart, numberStyle, attainmentMethod: keptMethod(copy.attainmentMethod), today: copy.today ?? String(link.created_at).slice(0, 10) } };
   }
   // A link to a Snapshot reads it each time, so a deleted Snapshot ends the link; its words are those kept with it.
   if (link.snapshot_id) {
@@ -480,7 +519,11 @@ function withoutNamers(widgets: Widget[], ids: number[]): { widgets: Widget[]; i
 
 /** What a View Link to a Snapshot shows: its widgets as the reader may see them, with the words kept with it. */
 function snapshotPayload(dashboardId: number, s: NonNullable<Awaited<ReturnType<typeof snapshotForLink>>>, seen: Awaited<ReturnType<typeof forReader>>): ViewPayload {
-  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data: seen.data, widgets: seen.widgets.map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt }, asOf: s.takenAt };
+  // A View Link never says a value is late; the Snapshot itself keeps what it counted.
+  const data = { ...seen.data };
+  delete data.late;
+  // The words of a Section that lost a card on the way to the link (withoutNamers, the link's own list) are not sent either.
+  return { type: "dashboard", id: dashboardId, name: s.name, themeId: s.themeId, data, widgets: withoutCutSectionWords(s.widgets, seen.widgets).map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget), intro: s.intro, snapshot: { label: s.label, takenAt: s.takenAt, interim: s.interim }, asOf: s.takenAt };
 }
 
 /** The Totals, and formulas that read one, that a new View Link to this dashboard or deck (or Snapshot) would show
@@ -719,7 +762,8 @@ export async function revokeViewLink(actor: Actor, linkId: number, opts: { acces
   if (!l) throw new Forbidden();
   // Once its object is deleted, the person who made the link may still revoke it.
   if (!((await objectGone(actor, l.object_type, l.object_id)) && l.created_by === actor.personId)) await assertOwner(actor, l.object_type, l.object_id);
-  const { data: revoked } = await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("id", linkId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("id");
+  const { data: revoked, error } = await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("id", linkId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("id");
+  if (error) throw new Error("The View Link could not be revoked. Try again.");
   if (!revoked?.length) return;
   const { data: obj } = await db().from(table(l.object_type)).select("name").eq("id", l.object_id).eq("workspace_id", actor.workspaceId).maybeSingle();
   await audit(actor, { kind: "view_link.revoked", object: { type: l.object_type, id: l.object_id, name: obj?.name ?? null }, accessKeyId: opts.accessKeyId, details: { link_id: linkId } });

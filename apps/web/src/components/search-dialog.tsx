@@ -21,6 +21,8 @@ import { usePhoneMenu } from "@/components/phone-menu";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
 import { matchEntries, type Entry } from "@/lib/search-entries";
+import { pickAppearance } from "@/components/appearance-menu";
+import { APPEARANCES, APPEARANCE_WORDS } from "@ziffr/core/appearance";
 import { cn } from "@/lib/utils";
 
 /** The window event that opens the search from another button. */
@@ -79,12 +81,14 @@ function remember(key: string, item: Item) {
   } catch { /* a browser that keeps nothing simply shows no recent items */ }
 }
 
-/** The commands only the browser can do: toggling the sidebar, switching Workspace, opening the demo. */
+/** The commands only the browser can do: toggling the sidebar, switching Workspace, Appearance, opening the demo. */
 function browserCommands(account: Account | null | undefined, toggleSidebar: (() => void) | undefined, switchTo: (id: string) => void): { entry: Entry; run: () => void }[] {
   const entry = (id: string, label: string, words: string): Entry => ({ kind: "command", id, label, hint: "Command", words, href: "" });
   return [
     ...(toggleSidebar ? [{ entry: entry("toggle-sidebar", "Toggle sidebar", "hide show collapse menu navigation"), run: toggleSidebar }] : []),
     ...(account ? account.workspaces.filter((w) => w.id !== account.current).map((w) => ({ entry: entry(`switch-${w.id}`, `Switch Workspace to ${w.name}`, "change workspace"), run: () => switchTo(w.id) })) : []),
+    // A Showcase visit's person is made up: nothing of theirs is set.
+    ...(account?.showcase ? [] : APPEARANCES.map((a) => ({ entry: entry(`appearance-${a}`, `Appearance: ${APPEARANCE_WORDS[a].label}`, "light dark high contrast theme mode colour"), run: () => void pickAppearance(a) }))),
     ...(account?.demo ? [{ entry: entry("demo", "Open the demo", "try example look around"), run: () => window.location.assign("/demo") }] : []),
   ];
 }

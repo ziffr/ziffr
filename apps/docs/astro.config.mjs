@@ -8,6 +8,8 @@ import starlightLinksValidator from "starlight-links-validator";
 import { colours } from "../../packages/design-tokens/scripts/build.mjs";
 import { appLook } from "./look.mjs";
 
+// Written by scripts/sync.mjs, which every build and dev run starts first.
+const sidebar = JSON.parse(readFileSync(new URL("./generated/sidebar.json", import.meta.url), "utf8"));
 const next = process.env.DOCS_CHANNEL === "next";
 const site = process.env.DOCS_SITE ?? "https://docs.ziffr.net";
 // Page views of the docs site, counted by our own Plausible (no cookie, no consent banner). Off unless the build sets
@@ -49,22 +51,9 @@ export default defineConfig({
         // The API reference comes from the OpenAPI document the app builds (scripts/openapi.mjs), never written by hand.
         starlightOpenAPI([{ base: "api/reference", label: "API reference", schema: "./generated/openapi.json" }]),
       ],
-      // Every folder the sync fills is a sidebar group, so no page can be left out of the sidebar.
-      sidebar: [
-        { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
-        { label: "User guide", items: [{ autogenerate: { directory: "user-guide" } }] },
-        { label: "Ways in and out", items: [{ autogenerate: { directory: "ways" } }] },
-        { label: "Connect Slack, Teams, Telegram and WhatsApp", items: [{ autogenerate: { directory: "connect" } }] },
-        { label: "Self-hosting", items: [{ autogenerate: { directory: "self-hosting" } }] },
-        { label: "API", items: [{ label: "Guide", items: [{ autogenerate: { directory: "api" } }] }, ...openAPISidebarGroups] },
-        { label: "SDK", items: [{ autogenerate: { directory: "sdk" } }] },
-        { label: "MCP", items: [{ autogenerate: { directory: "mcp" } }] },
-        { label: "Feeds", items: [{ autogenerate: { directory: "feeds" } }] },
-        { label: "Webhooks and templates", items: [{ autogenerate: { directory: "webhooks" } }] },
-        { label: "Starter Kits and Themes", items: [{ autogenerate: { directory: "packs-and-themes" } }] },
-        { label: "Brand", items: [{ autogenerate: { directory: "brand" } }] },
-        { label: "Contributing", items: [{ autogenerate: { directory: "contributing" } }] },
-      ],
+      // One set per reader (spec 0137), listed in scripts/sync.mjs, which also stops the build when a page is in no set.
+      // The generated API reference joins the Reference set.
+      sidebar: sidebar.map((set) => (set.label === "Reference" ? { ...set, items: [{ label: "REST API", items: openAPISidebarGroups }, ...set.items] } : set)),
     }),
   ],
 });

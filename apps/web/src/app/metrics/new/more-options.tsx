@@ -38,7 +38,7 @@ export function MoreOptions({ initial, sourceLabels, attainmentLabels, children 
   useEffect(() => {
     const form = ref.current?.closest("form");
     if (!form) return;
-    const update = () => setChanges(label(readValues(form)));
+    const update = () => setChanges([...label(readValues(form)), ...(new FormData(form).get("settings") ? ["More settings chosen"] : [])]);
     form.addEventListener("input", update);
     form.addEventListener("change", update);
     // A browser cannot focus a control inside a closed disclosure to report it invalid, so open it first.
@@ -53,7 +53,7 @@ export function MoreOptions({ initial, sourceLabels, attainmentLabels, children 
       <summary className="cursor-pointer font-medium marker:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
         More options
         <span className="ml-2 text-sm font-normal text-muted-foreground">
-          {changes.length ? changes.join(" · ") : "Stands, decimals, how a period's value is made, how periods add up, sources, attainment, asking for a note: as usual"}
+          {changes.length ? changes.join(" · ") : "Stands, decimals, how a period's value is made, how periods add up, sources, attainment, asking for a note, targets, sharing and the rest: as usual"}
         </span>
       </summary>
       <div className="mt-4">{children}</div>

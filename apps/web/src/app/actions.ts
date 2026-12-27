@@ -18,11 +18,16 @@ import { demoTextForVisit } from "@ziffr/core/demo-text";
 import { demoVisitRefusal } from "@ziffr/core/demo-visit-action";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { createMetric as coreCreateMetric } from "@ziffr/core/metrics";
+import { once } from "@/lib/once";
+import { parseNewMetricSettings } from "@ziffr/core/new-metric-settings";
+import { getNumberStyle } from "@/lib/data";
 import { createDerivedMetric as coreCreateDerivedMetric } from "@ziffr/core/derived-metrics";
 import { attempt } from "@/lib/action-result";
 import { asVisitor, attemptAsVisitor } from "@/lib/demo-write";
 import { isActionError, type ActionError } from "@/lib/action-error";
 import { LimitReached } from "@ziffr/core/workspace-limits";
+import * as feeds from "@ziffr/core/feeds";
+import { templateFeedMode } from "@ziffr/core/feed-template-slots";
 import type { SourceId } from "@ziffr/core/types";
 
 // Thin calls into the core, which checks who acts and in which Workspace. Demo Mode's "view as" lives here: it only
@@ -38,9 +43,13 @@ export async function setViewer(id: string) {
 }
 
 /** Creates a Metric from the form; the core checks the role and every field. */
-export async function createMetric(form: FormData) {
+export async function createMetric(form: FormData): Promise<ActionError | void> {
   const num = (k: string) => (form.get(k) === null || form.get(k) === "" ? null : Number(form.get(k)));
-  const made = await asVisitor("actions:createMetric", async () => coreCreateMetric(await currentActor(), {
+  const actor = await currentActor();
+  // Extra settings can be refused for reasons the form cannot check, so those are answered in words and the form stays.
+  const run = form.get("settings") ? attemptAsVisitor : asVisitor;
+  const made = await once(actor, form, () => run("actions:createMetric", async () => coreCreateMetric(await currentActor(), {
+    settings: parseNewMetricSettings(form.get("settings")), numberStyle: await getNumberStyle(),
     name: String(form.get("name") ?? ""), description: String(form.get("description") ?? ""), calculationNote: String(form.get("calculation_note") ?? ""), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: String(form.get("unit") ?? ""), unitPosition: String(form.get("unit_position") ?? ""),
     format: String(form.get("format") ?? ""), decimals: Number(form.get("decimals") ?? 0), period: String(form.get("period") ?? ""),
     submissionRule: String(form.get("submission_rule") ?? ""), polarity: String(form.get("polarity") ?? ""), aggregation: String(form.get("aggregation") ?? ""),
@@ -51,13 +60,31 @@ export async function createMetric(form: FormData) {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
     if (e instanceof LimitReached) return null;
     throw e;
-  }));
+  })), (r) => r !== null && !isActionError(r));
+  if (isActionError(made)) return made;
   if (!made) {
     const back = num("duplicate_of") ? `copy=${num("duplicate_of")}` : num("from_catalog_id") ? `catalog=${num("from_catalog_id")}` : "scratch=1";
     redirect(`/metrics/new?${back}`);
   }
+  // "A new Feed" and a template (Owners and Admins, never in the demo: the core refuses): the Feed is made and linked now,
+  // and the Metric's page opens the template's download. A failure leaves the Metric, and says it is only partly set up.
+  const newFeed = String(form.get("new_feed") ?? "").trim();
+  const template = String(form.get("template") ?? "");
+  let feedId = String(form.get("feeds") ?? "");
+  let partly = "warning" in made && Boolean(made.warning);
+  if (newFeed && "id" in made) {
+    try {
+      const by = await currentActor();
+      feedId = (await feeds.createFeed(by, newFeed, template ? templateFeedMode(template) : "state")).id;
+      await feeds.addFeedToMetric(by, made.id, feedId);
+    } catch {
+      partly = true;
+      feedId = "";
+    }
+  }
   revalidatePath("/", "layout");
-  redirect(`/metrics/${made.slug}?created=1`);
+  const open = template && feedId ? `&tab=settings&template=${encodeURIComponent(template)}&feed=${encodeURIComponent(feedId)}` : "";
+  redirect(`/metrics/${made.slug}?created=1${partly ? "&partly=1" : ""}${open}`);
 }
 
 /** Creates a Derived Metric from the "Calculated from other Metrics" form: back to the form with the core's words
@@ -66,13 +93,15 @@ export async function createMetric(form: FormData) {
 export async function createDerivedMetric(_previous: ActionError | null, form: FormData): Promise<ActionError | null> {
   const text = (k: string) => String(form.get(k) ?? "").trim() || undefined;
   const num = (k: string) => (text(k) === undefined || !Number.isFinite(Number(text(k))) ? undefined : Number(text(k)));
-  const made = await attemptAsVisitor("actions:createDerivedMetric", async () => coreCreateDerivedMetric(await currentActor(), {
+  const actor = await currentActor();
+  const made = await once(actor, form, () => attemptAsVisitor("actions:createDerivedMetric", async () => coreCreateDerivedMetric(await currentActor(), {
     name: String(form.get("name") ?? ""), formula: String(form.get("formula") ?? "").replace(/\r\n/g, "\n"), description: text("description"), calculationNote: text("calculation_note"), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: text("unit"), decimals: num("decimals"),
     period: text("period"), polarity: text("polarity"), targetMin: num("target_min"), targetMax: num("target_max"), hidden: form.get("hidden") === "1",
-  }));
+    settings: parseNewMetricSettings(form.get("settings")), numberStyle: await getNumberStyle(),
+  })), (r) => !isActionError(r));
   if (isActionError(made)) return made;
   revalidatePath("/", "layout");
-  redirect(`/metrics/${made.slug}?created=1`);
+  redirect(`/metrics/${made.slug}?created=1${"warning" in made && made.warning ? "&partly=1" : ""}`);
 }
 
 /** What a value sent as someone on Slack or by mail would do (demo only); nothing is saved. */

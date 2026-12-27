@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
-import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
+import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_7_SCHEMA, PACK_8_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
 import { aimsAtAssistant } from "./assistant-words";
 import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_4_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
@@ -57,7 +57,7 @@ const HOSTILE: [string, string, string, Where][] = [
   ["too big", text({ ...PACK, summary: "x".repeat(PACK_LIMITS.bytes) }), "at most 1,048,576 are allowed", null],
   ["nested too deeply", JSON.stringify({ ...PACK, contents: { views: [{ key: "x", design: JSON.parse("[".repeat(25) + "]".repeat(25)) }] } }), "nested more than 20 levels", "{"],
   ["a field given twice", '{\n "format": "ziffr.pack/1",\n "format": "ziffr.pack/1"\n}', "given twice", '"format": "ziffr.pack/1"\n}'],
-  ["a later version of the format", text({ ...PACK, format: "ziffr.pack/6" }), "format ziffr.pack/6; this Ziffr reads ziffr.pack/1, ziffr.pack/2, ziffr.pack/3, ziffr.pack/4, ziffr.pack/5", '"format"'],
+  ["a later version of the format", text({ ...PACK, format: "ziffr.pack/9" }), "format ziffr.pack/9; this Ziffr reads ziffr.pack/1, ziffr.pack/2, ziffr.pack/3, ziffr.pack/4, ziffr.pack/5, ziffr.pack/6, ziffr.pack/7, ziffr.pack/8", '"format"'],
   ["another format", text({ ...PACK, format: "npm-package" }), "must be “ziffr.pack/1”", '"format"'],
   ["an unknown field", text({ ...PACK, scripts: { postinstall: "x" } }), "is not a field here", '"scripts"'],
   ["an unknown kind of content", withContents({ plugins: [{ key: "x", code: "x" }] }), "is not a field here", '"plugins"'],
@@ -251,6 +251,9 @@ describe("the published schemas", () => {
     ["docs/reference/pack-3.schema.json", PACK_3_SCHEMA],
     ["docs/reference/pack-4.schema.json", PACK_4_SCHEMA],
     ["docs/reference/pack-5.schema.json", PACK_5_SCHEMA],
+    ["docs/reference/pack-6.schema.json", PACK_6_SCHEMA],
+    ["docs/reference/pack-7.schema.json", PACK_7_SCHEMA],
+    ["docs/reference/pack-8.schema.json", PACK_8_SCHEMA],
     ["docs/reference/widget-template.schema.json", WIDGET_TEMPLATE_SCHEMA],
     ["docs/reference/metric.schema.json", METRIC_FILE_SCHEMA],
     ["docs/reference/metric-2.schema.json", METRIC_FILE_2_SCHEMA],
@@ -290,5 +293,14 @@ describe("the published schemas", () => {
       if (validate(value) === false) expect(ours.ok, name).toBe(false);
       if (ours.ok) expect(validate(value), name).toBe(true);
     }
+  });
+});
+
+describe("a Starter Kit of several Workspaces", () => {
+  it("is refused with a clear message: nothing can set it up yet", () => {
+    const workspace = (key: string) => ({ key, name: key, contents: PACK.contents });
+    const file = { ...PACK, format: "ziffr.pack/8", ziffr: ">=0.53", contents: {}, workspaces: [workspace("one"), workspace("two")] };
+    const res = checkPackValue(file);
+    expect(res.ok ? [] : res.problems).toEqual([{ path: "workspaces", line: null, message: "This Starter Kit sets up several Workspaces. This Ziffr cannot install that yet." }]);
   });
 });

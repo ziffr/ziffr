@@ -7,7 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import type { Actor } from "@ziffr/core/actor";
 import { SOURCE_LABEL } from "@ziffr/core/format";
 import { submitterChoices } from "@ziffr/core/who-submits";
-import { feedFiguresOfMetric } from "@ziffr/core/feeds";
+import { feedFiguresOfMetric, listFeeds } from "@ziffr/core/feeds";
+import { feedTemplates, makeTemplates } from "@ziffr/core/feed-template-download";
 import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
 import { Person } from "@/components/avatar";
@@ -49,7 +50,9 @@ function StoppedRow({ metricId, person, code }: { metricId: number; person?: Sto
 }
 
 /** The box. Adding and removing people is not offered in the demo, whose people nobody may change. */
-export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn }: {
+export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn, asked }: {
+  /** The template and Feed the address asks to open, after the Metric was made with one. */
+  asked?: { template?: string; feed?: string };
   /** Everyone who may be named a Stand-in, and the Guests already chosen as one, by the Submitter they cover. */
   peopleList: { id: string; name: string }[]; guestStandIn: Record<string, string>;
   actor: Actor; metric: Metric; tokens: Row[]; people: Record<string, Profile>; promptWays: Record<string, RouteView>; canEdit: boolean; demo: boolean;
@@ -69,6 +72,15 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   const closed = demo || (canEdit && await isPracticeOrShowcase(actor.workspaceId));
   const invite = closed ? "closed" : can(actor, "manage-members") ? "may" : "ask";
   const makeFeed = closed ? "closed" : actor.role === "owner" || actor.role === "admin" ? "may" : "ask";
+  // Templates are for Owners and Admins only; what the address names is opened only if it is one of each.
+  const templates = makeFeed === "may" && canEdit ? feedTemplates() : [];
+  const named = templates.some((t) => t.id === asked?.template) && feeds.some((f) => f.id === asked?.feed) ? { template: asked!.template!, feedId: asked!.feed! } : undefined;
+  // The address can be typed by hand, so whether the named Feed sends only this Metric is read, not assumed.
+  const onlyThisMetric = named ? (await listFeeds(actor).catch(() => [])).find((f) => f.id === named.feedId)?.metrics.every((m) => m.id === metric.id) : false;
+  const offer = templates.length ? {
+    templates, makeTemplates: makeTemplates(),
+    initial: named && { ...named, onlyThisMetric },
+  } : undefined;
   const webForm = metric.sources.includes("web_form");
   return (
     <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
@@ -120,7 +132,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}
           </ul>
-      {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} make={makeFeed} />}
+      {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name, period: metric.period }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} make={makeFeed} offer={offer} />}
         </div>
       )}
     </section>
