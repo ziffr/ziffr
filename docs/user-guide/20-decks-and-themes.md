@@ -491,7 +491,7 @@ To edit a look:
 3. Watch the picture; nothing changes until you save.
 4. Choose **Save**. If this is the team default, everyone who wears it sees the change.
 
-Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Duplicate** and **Download the look** are above the picture. The logo is the team default App Content's, so it shows on slides and mails too. These colours and fonts replace the ones App Content gives the app.
+Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Duplicate** and **Download the look** are above the picture. The logo is the team default App Content's, so it shows on slides and mails too; you can add, replace or remove it and **Save** whichever look is shown, also **Ziffr's look**. These colours and fonts replace the ones App Content gives the app.
 
 Ziffr checks contrast: text needs 4.5:1, outlines and chart colours 3:1. A failing pair is named, **Make readable** fixes it, and **Save** stays off until all pass. **Discard** returns to the saved look. **Reset to Ziffr's** fills the fields with Ziffr's values; nothing changes until you save. High contrast ignores any look, and the Ziffr wordmark stays.
 

@@ -87,7 +87,8 @@ export function AppEditor({ looks, choice, mayEdit, demo, theme, mayEditTheme, w
   const can = mayEdit && !demo;
   // Ziffr's own look is never changed; a copy of it is.
   const edit = can && current !== null;
-  const canLogo = edit && mayEditTheme && theme !== null;
+  // The logo belongs to the team default App Content, not to a look: it can be changed whichever row is shown.
+  const canLogo = can && mayEditTheme && theme !== null;
 
   const checked = useMemo(() => checkDraft(inputOf(f)), [f]);
   // The preview keeps the last look that passed while the one being typed does not.
@@ -132,15 +133,14 @@ export function AppEditor({ looks, choice, mayEdit, demo, theme, mayEditTheme, w
     catch (err) { toast.error("Not saved", { description: shown(err) }); resolve(false); }
   }));
   const save = () => {
-    if (!current) return;
     void change(async () => {
-      if (nameDirty) unwrap(await renameWorkspaceAppLook(current.id, name));
-      if (lookDirty) unwrap(await saveWorkspaceAppLook(current.id, inputOf(f)));
+      if (current && nameDirty) unwrap(await renameWorkspaceAppLook(current.id, name));
+      if (current && lookDirty) unwrap(await saveWorkspaceAppLook(current.id, inputOf(f)));
       if (logoDirty && theme) unwrap(await saveThemeLogo(theme.id, logo.url, logo.ratio));
-    }, lookDirty && !current.applied ? "Saved. Make it the team default so everyone sees it." : "App saved");
+    }, current && lookDirty && !current.applied ? "Saved. Make it the team default so everyone sees it." : "App saved");
   };
-  // Leaving a look with unsaved changes asks first.
-  const leave = async () => !(lookDirty || nameDirty) || (await confirm({ title: "Leave without saving?", description: "What you changed in this look is lost.", confirmLabel: "Leave" }));
+  // Leaving a look with unsaved changes (the logo's draft is dropped too) asks first.
+  const leave = async () => !dirty || (await confirm({ title: "Leave without saving?", description: "What you changed and did not save is lost.", confirmLabel: "Leave" }));
   const select = async (id: string) => {
     if (id === selected || !(await leave())) return;
     setSelected(id);
@@ -283,8 +283,12 @@ export function AppEditor({ looks, choice, mayEdit, demo, theme, mayEditTheme, w
         controls={body}
         preview={<div onClick={pick}><AppScreenPreview look={wear} mode={mode} mark={mark} logo={logo.url} name={workspaceName} /></div>}
         bar={!mayEdit ? undefined : !current ? <>
-          <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">Ziffr&apos;s look is read-only.</p>
+          <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">{logoDirty ? "Unsaved logo" : "Ziffr's look is read-only."}</p>
           <Button type="button" disabled={!can || pending || looks.length >= MAX_LOOKS} onClick={() => void duplicate(null)} className="max-lg:min-h-11"><Copy aria-hidden />Duplicate to edit</Button>
+          {canLogo && <>
+            <Button type="button" variant="outline" disabled={!dirty || pending} onClick={discard} className="max-lg:min-h-11">Discard</Button>
+            <Button type="button" disabled={pending || !logoDirty} onClick={save} className="max-lg:min-h-11">Save</Button>
+          </>}
         </> : <>
           <div role="status" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm max-sm:basis-full">
             {problem ? <>
