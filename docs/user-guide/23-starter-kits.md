@@ -543,6 +543,8 @@ Some Starter Kits create several new Workspaces in your Organisation. Owners and
 - the price words and the titles of the links that come with it;
 - which numbers the new Workspaces pass to each other.
 
-You are the Owner of every new Workspace. If one step fails, nothing is added. A Starter Kit of this kind can be installed once.
+If the kit has things that are made once for each name you list, such as regions, list at least one.
+
+You are the Owner of every new Workspace. If one step fails, nothing is added. A Starter Kit of this kind can be installed once. If Ziffr stops in the middle of installing one, it removes what was made after half an hour; then you can try again. If the kit is unlocked with a code, its Workspaces share one Unlock Number, so a code typed in one unlocks all of them.
 
 To remove it, open **Starter Kits**, then **Installed**, choose **Remove** and type the name of each Workspace it made. This deletes those Workspaces and everything in them. The Workspace you installed it from, and people's accounts, are kept. Only an Owner of all of them can remove it.

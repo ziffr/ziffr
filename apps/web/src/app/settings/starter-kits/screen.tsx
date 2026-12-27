@@ -45,7 +45,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
       {manages && <Offers offers={offers} />}
       <Solutions solutions={solutions} />
       {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Starter Kits.</p>
-        : !installed.length ? <p className="text-sm text-muted-foreground">No Starter Kit yet.{manages ? " Pick one under Find a Starter Kit, or use Import from file." : ""}</p>
+        : !installed.length ? !solutions.length && <p className="text-sm text-muted-foreground">No Starter Kit yet.{manages ? " Pick one under Find a Starter Kit, or use Import from file." : ""}</p>
           : (
             <ul aria-label="Installed in this Workspace" className="stock divide-y divide-[var(--border)] rounded-[var(--radius-card)]">
               {installed.map((p) => (
@@ -76,7 +76,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
     <Tabs value={open} onValueChange={(v) => show(v as PacksView)} className="gap-6">
       <TabsList variant="line" className="w-full flex-wrap justify-start border-b border-[var(--border)] group-data-horizontal/tabs:h-auto">
         {manages && <TabsTrigger value="find" className={TAB}>Find a Starter Kit</TabsTrigger>}
-        <TabsTrigger value="installed" className={TAB}>Installed ({installed.length})</TabsTrigger>
+        <TabsTrigger value="installed" className={TAB}>Installed ({installed.length + solutions.length})</TabsTrigger>
         {drafts && <TabsTrigger value="mine" className={TAB}>My Starter Kits ({drafts.length})</TabsTrigger>}
       </TabsList>
       {manages && (
