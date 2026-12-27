@@ -35,7 +35,15 @@ import { exportMetricValues } from "./metric-values-export";
 import { createViewLink, openViewLink } from "./view-links";
 import { getLatestObservations, getObservations, getSeriesValues } from "./workspace-data";
 import { repoFile } from "./test/repo-file";
-import { workspace } from "./test/db-fixtures";
+import { organisationIdOf, workspace } from "./test/db-fixtures";
+import { submitObservation, submitObservations } from "./api-submissions";
+import { addFeedToMetric, createFeed, createFeedKey, submitFeedObservations } from "./feeds";
+import { actorForSecret } from "./access-keys";
+import type { FeedActor } from "./actor";
+import { recordPastedValues } from "./paste-values";
+import { approveValue } from "./workflows";
+import { openActionsAboutMetrics } from "./metric-actions";
+import { readOfferedMetrics } from "./offered-metrics";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -276,5 +284,84 @@ describe("a Workspace Export of a priced Starter Kit", () => {
     expect(await getObservations(ws, [copied], undefined, { forExport: true })).toHaveLength(1);
     expect((await obs(ws, copied, sara, "2026-02-01")).error?.code).toBe("ZF423");
     expect((await obs(ws, copies.find((m) => m.id !== copied)!.id as number, sara, "2026-02-01")).error).toBeNull();
+  });
+});
+
+describe("each write route on a Locked Kit's Metric", () => {
+  /** What a route answered, whether it threw or returned its refusal, as text. */
+  const said = async (route: () => Promise<unknown>) => {
+    try {
+      return JSON.stringify(await route());
+    } catch (e) {
+      return (e as Error).message;
+    }
+  };
+  async function locked() {
+    const s = await installed();
+    await db().from("metrics").update({ sources: ["web_form", "api"] }).eq("id", s.kit).throwOnError();
+    const slug = (await db().from("metrics").select("slug").eq("id", s.kit).single().throwOnError()).data!.slug as string;
+    const inThirty = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const rows = async () => (await db().from("observations").select("id").eq("metric_id", s.kit).throwOnError()).data!.length;
+    return { ...s, slug, inThirty, rows };
+  }
+
+  it("refuses the API, MCP and Ask Ziffr, which share one submission path", async () => {
+    const { w, actor, slug, inThirty, rows } = await locked();
+    const { secret } = await createAccessKey(actor, { name: "Script", scopes: ["metrics:read", "values:submit"], expiresOn: inThirty });
+    const key = (await actorForKey(secret)) as KeyActor;
+    await lock(w.id);
+    expect(await said(() => submitObservation(key, slug, { period: "2026-02-02", value: 1 }))).toContain(KIT_LOCKED);
+    expect(await said(() => submitObservations(key, [{ metric: slug, period: "2026-02-02", value: 1 }]))).toContain(KIT_LOCKED);
+    expect(await said(() => submitObservations(actor, [{ metric: slug, period: "2026-02-02", value: 1 }]))).toContain(KIT_LOCKED);
+    expect(await rows()).toBe(0);
+  });
+
+  it("refuses a Feed, which is also how Automations send", async () => {
+    const { w, actor, kit, slug, inThirty, rows } = await locked();
+    const { id: feedId } = await createFeed(actor, "CRM");
+    await addFeedToMetric(actor, kit, feedId);
+    const { secret } = await createFeedKey(actor, feedId, { name: "Nightly", expiresOn: inThirty });
+    const feed = (await actorForSecret(secret)) as FeedActor;
+    await lock(w.id);
+    expect(await said(() => submitFeedObservations(feed, [{ metric: slug, period: "2026-02-02", value: 1 }]))).toContain(KIT_LOCKED);
+    expect(await rows()).toBe(0);
+  });
+
+  it("refuses an import of pasted values", async () => {
+    const { w, actor, kit, rows } = await locked();
+    await lock(w.id);
+    const answer = await said(() => recordPastedValues(actor, { text: "Week\tOrders\n2026-02-02\t1\n2026-02-09\t2", metricId: kit }));
+    expect(answer).toContain(KIT_LOCKED);
+    expect(await rows()).toBe(0);
+  });
+
+  it("refuses the approval of a value that was waiting before the lock, and shows no value in the task", async () => {
+    const { w, actor, kit, slug, rows } = await locked();
+    await setAllowedRange(actor, kit, { min: 1, max: 5 });
+    const eva = await w.person("owner");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: kit, user_id: eva, role: "editor" }).throwOnError();
+    await recordOwnValue(actor, kit, { value: "4711" } as never);
+    const task = (await db().from("actions").select("id, asker_id").eq("metric_id", kit).single().throwOnError()).data!;
+    await lock(w.id);
+    const before = await rows();
+    const approver = w.actor(task.asker_id as string);
+    expect(await said(() => approveValue(approver, task.id as number))).toContain(KIT_LOCKED);
+    expect(await said(() => openActionsAboutMetrics(approver, [slug]))).not.toContain("4711");
+    expect(await rows()).toBe(before);
+    expect((await db().from("actions").select("status").eq("id", task.id as number).single()).data!.status).toBe("open");
+  });
+
+  it("serves no value of it as an Offered Metric", async () => {
+    const { w, actor, sara, kit } = await locked();
+    await obs(w.id, kit, sara, "2025-12-29").throwOnError();
+    const target = randomUUID();
+    await db().from("workspaces").insert({ id: target, name: "Company", organisation_id: await organisationIdOf(w.id), accepts_offers: true }).throwOnError();
+    cleanups.unshift(async () => { await db().from("workspaces").delete().eq("id", target); });
+    await db().from("memberships").insert({ workspace_id: target, user_id: sara, role: "member" }).throwOnError();
+    await db().from("offers").insert({ source_workspace_id: w.id, target_workspace_id: target, metric_id: kit, created_by: actor.personId }).throwOnError();
+    const there = { personId: sara, workspaceId: target, role: "member" as const };
+    expect((await readOfferedMetrics(there, [kit], "member"))[kit]?.series).toHaveLength(1);
+    await lock(w.id);
+    expect((await readOfferedMetrics(there, [kit], "member"))[kit]?.series ?? []).toEqual([]);
   });
 });

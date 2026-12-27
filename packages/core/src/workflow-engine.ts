@@ -3,7 +3,7 @@
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
 import { mailName } from "./mail-links";
-import { lockedKitThings } from "./kit-lock.js";
+import { assertKitOpen, lockedKitThings } from "./kit-lock.js";
 import { rollUpAtLock } from "./raw-roll-up";
 import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";
@@ -612,6 +612,8 @@ async function stepHolder(ws: string, task: { assignee_id: string; moved_from_ac
 
 /** Someone who no longer sees a Hierarchy cell decides nothing about its value (spec 0131). */
 async function assertStillSeesCell(ws: string, metricId: number, by: string): Promise<void> {
+  // Every decision on a task passes here: a Locked Kit takes none, and says why.
+  await assertKitOpen(ws, "metric", metricId);
   if (!(await cellsAmong(ws, [metricId])).size) return;
   if (!(await visibleMetricIdsStrict(ws, by, await getMetrics(ws))).has(metricId)) throw new Error("You do not see this number any more. Ask for access on its item of the Hierarchy.");
 }
