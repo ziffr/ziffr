@@ -49,9 +49,9 @@ export function feedProblems(f: FeedInfo, today?: string): { text: string; varia
   return [
     ...(f.refused_today ? [{ text: `${f.refused_today} refused`, variant: "bad" as const }] : []),
     ...(f.last_call_outcome === "refused" && !f.refused_today ? [{ text: "Last batch refused", variant: "bad" as const }] : []),
-    ...(activeKeys(f, today) ? [] : [{ text: "No active key", variant: "bad" as const }]),
+    ...(f.keyless || activeKeys(f, today) ? [] : [{ text: "No active key", variant: "bad" as const }]),
     ...(f.metrics.length ? [] : [{ text: "No Metric", variant: "outline" as const }]),
-    ...(f.last_call ? [] : [{ text: "No call yet", variant: "outline" as const }]),
+    ...(f.keyless || f.last_call ? [] : [{ text: "No call yet", variant: "outline" as const }]),
   ];
 }
 
@@ -66,7 +66,7 @@ export function shownFeeds(feeds: FeedInfo[], find: string, sort: FeedSort): Fee
   return out.sort((a, b) => (sort.up ? by(a, b) : by(b, a)));
 }
 
-const lastCall = (f: FeedInfo) => (f.last_call ? callTime(f.last_call) : "never");
+const lastCall = (f: FeedInfo) => (f.keyless ? "filled by Ziffr" : f.last_call ? callTime(f.last_call) : "never");
 
 function Problems({ feed }: { feed: FeedInfo }) {
   const found = feedProblems(feed);
@@ -166,8 +166,8 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemp
                         <TableCell className="tabular-nums">{f.recorded_today}</TableCell>
                         <TableCell className={f.refused_today ? "tabular-nums text-destructive" : "tabular-nums"}>{f.refused_today}</TableCell>
                         <TableCell className="tabular-nums">{f.metrics.length}</TableCell>
-                        <TableCell className="whitespace-normal">{scheduleSentence(f.schedule.schedule)}</TableCell>
-                        <TableCell className="tabular-nums">{activeKeys(f)}</TableCell>
+                        <TableCell className="whitespace-normal">{f.keyless ? "By Ziffr" : scheduleSentence(f.schedule.schedule)}</TableCell>
+                        <TableCell className="tabular-nums">{f.keyless ? "None needed" : activeKeys(f)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -183,8 +183,8 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemp
                       <Problems feed={f} />
                       <span className="text-muted-foreground">Last call: {lastCall(f)}{f.last_call_outcome ? `, ${f.last_call_outcome}` : ""}</span>
                       <span className="text-muted-foreground">Last 24 hours: {f.recorded_today} recorded, <span className={f.refused_today ? "text-destructive" : undefined}>{f.refused_today} refused</span></span>
-                      <span className="text-muted-foreground">Metrics: {f.metrics.length} · Active keys: {activeKeys(f)}</span>
-                      <span className="text-muted-foreground">{scheduleSentence(f.schedule.schedule)}</span>
+                      <span className="text-muted-foreground">Metrics: {f.metrics.length} · Active keys: {f.keyless ? "none needed" : activeKeys(f)}</span>
+                      {!f.keyless && <span className="text-muted-foreground">{scheduleSentence(f.schedule.schedule)}</span>}
                     </Button>
                   </li>
                 ))}

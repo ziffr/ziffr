@@ -63,6 +63,8 @@ export type FeedInfo = {
   last_call: string | null;
   /** What the last batch came to, in words (never a value): unchanged, changed or refused; null before the first one. */
   last_call_outcome: FeedCallOutcome | null;
+  /** Ziffr fills this Feed itself: it takes no key, makes no calls and runs no automation. */
+  keyless: boolean;
   /** Values recorded and refused in the last 24 hours. */
   recorded_today: number;
   refused_today: number;
@@ -166,7 +168,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
   const zone = (await workspaceClock(actor)).timeZone;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone, keyless").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -188,6 +190,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
       metrics: (tokens ?? []).filter((t) => t.submitter_id === f.person_id).map((t) => ({ id: t.metric_id as number, name: named.get(t.metric_id as number) ?? "" })),
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,
       last_call_outcome: f.last_call_outcome === "unchanged" || f.last_call_outcome === "changed" || f.last_call_outcome === "refused" ? f.last_call_outcome : null,
+      keyless: f.keyless === true,
       recorded_today: recorded,
       refused_today: outcomes.length - recorded,
     };

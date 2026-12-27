@@ -54,11 +54,11 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
   return (
     <div className="space-y-3 px-4 pb-6 text-sm">
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
-        <span>{f.last_call ? `last call ${callTime(f.last_call)}` : "no calls yet"}</span>
+        <span>{f.keyless ? "Ziffr fills this Feed itself. It takes no key." : f.last_call ? `last call ${callTime(f.last_call)}` : "no calls yet"}</span>
         {f.last_call_outcome && <span>last batch: {f.last_call_outcome}</span>}
         <span>last 24 hours: {f.recorded_today} recorded{f.refused_today ? <>, <span className="text-destructive">{f.refused_today} refused</span></> : null}</span>
       </p>
-      <FeedCheckPanel feedId={f.id} feedName={f.name} />
+      {!f.keyless && <FeedCheckPanel feedId={f.id} feedName={f.name} />}
 
       <Part title="Metrics" detail={String(f.metrics.length)} open>
         {f.metrics.length ? <p className="[overflow-wrap:anywhere]">Submits to {f.metrics.map((m) => m.name).join(", ")}.</p> : <p>Submits to no Metric yet: choose it under a Metric’s Settings.</p>}
@@ -68,7 +68,7 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
         </label>
       </Part>
 
-      <Part title="Keys" detail={`${active} active`} open>
+      {!f.keyless && <Part title="Keys" detail={`${active} active`} open>
         <p className="text-muted-foreground">Keep a Feed Key secret, and revoke it if in doubt.</p>
         {f.keys.length > 0 && (
           <ul className="divide-y divide-border rounded-[var(--radius-control)] border border-border">
@@ -109,11 +109,11 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
             <Link href={`/connectors/coming-in/send?feed=${encodeURIComponent(f.id)}`} className={buttonVariants({ size: "sm" }) + " max-md:h-11"}>Next: send values</Link>
           </div>
         )}
-      </Part>
+      </Part>}
 
-      <Part title="Schedule and file">
+      {!f.keyless && <Part title="Schedule and file">
         <FeedScheduleField feedId={f.id} setting={f.schedule} />
-      </Part>
+      </Part>}
 
       <Part title="Rename or delete">
         {renaming === null ? (
