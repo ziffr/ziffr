@@ -6,7 +6,6 @@ import { isDemo } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { trialFeedKey } from "@ziffr/core/trial-feed-key";
 import { SITE_URL } from "@/lib/sign-in";
-import { N8N_REACHES_ZIFFR } from "@/lib/automation";
 import { N8nKey } from "./n8n-key";
 
 /** The page. */
@@ -18,7 +17,7 @@ export default async function TrialN8nPage() {
   return (
     <>
       <PageHeader title="A key for n8n" keepOnPhone sub="Send values to your trial from n8n or any program. The key works until your trial ends." />
-      <N8nKey siteUrl={SITE_URL} workflowUrl={N8N_REACHES_ZIFFR} metric={found.metric} feedKey={found.key} />
+      <N8nKey siteUrl={SITE_URL} metric={found.metric} feedKey={found.key} />
     </>
   );
 }

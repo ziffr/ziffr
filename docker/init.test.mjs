@@ -71,6 +71,9 @@ test("without a domain Automation is inside the stack and on this machine, with 
     assert.match(sites, /https:\/\/ziffr\.internal:8443 \{/);
     // Nothing for it on a published port.
     assert.doesNotMatch(sites, /automation\.internal \{/);
+    // The way Ziffr's Webhooks take is webhooks and forms only, never the editor or n8n's first-account set-up.
+    assert.match(sites, /https:\/\/automation\.internal:8443 \{\n\t@hooks path \/webhook\/\* \/webhook-waiting\/\* \/form\/\* \/form-waiting\/\*\n\thandle @hooks \{\n\t\treverse_proxy automation:5678\n\t\}\n\thandle \{\n\t\trespond 404/);
+    assert.doesNotMatch(sites, /webhook-test/);
     assert.equal(read("ca-needed"), "");
   });
 });
@@ -120,5 +123,27 @@ test("wrong Automation settings stop the start", () => {
     { ZIFFR_AUTOMATION_PUBLIC: "none" },
   ]) {
     withInit({ ...on, ...bad }, ({ result }) => assert.equal(result.status, 1, JSON.stringify(bad)));
+  }
+});
+
+test("with another HTTPS port the address for Automation keeps it, and the proxy answers there inside the stack", () => {
+  const base = { COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com" };
+  withInit({ ...base, ZIFFR_HTTPS_PORT: "9443" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_ZIFFR_URL"), "https://ziffr.example.com:9443");
+    assert.match(read("automation.caddy"), /https:\/\/ziffr\.example\.com:9443 \{\n\timport ziffr\n\}/);
+  });
+  withInit(base, ({ read }) => assert.doesNotMatch(read("automation.caddy"), /import ziffr/));
+  for (const port of ["80", "8000", "1 {"]) withInit({ ...base, ZIFFR_HTTPS_PORT: port }, ({ result }) => assert.equal(result.status, 1, port));
+});
+
+test("a password for the Automation owner in the settings stops the start: only its hash belongs there", () => {
+  for (const COMPOSE_PROFILES of ["automation", ""]) {
+    withInit({ COMPOSE_PROFILES, ZIFFR_AUTOMATION_OWNER_PASSWORD: "a-long-password" }, ({ result, read }) => {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /only its hash, ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH/);
+      assert.doesNotMatch(result.stderr, /a-long-password/);
+      assert.equal(read("app.env"), null);
+    });
   }
 });

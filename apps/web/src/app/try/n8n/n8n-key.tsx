@@ -47,7 +47,7 @@ function N8nWorkflow({ siteUrl, metricSlug, feedKey }: { siteUrl: string; metric
 }
 
 /** The card: a program such as n8n with a Feed Key. */
-export function N8nKey({ siteUrl, workflowUrl = siteUrl, metric, feedKey }: { siteUrl: string; workflowUrl?: string; metric: { name: string; slug: string }; feedKey: GuideFeedKey | null }) {
+export function N8nKey({ siteUrl, metric, feedKey }: { siteUrl: string; metric: { name: string; slug: string }; feedKey: GuideFeedKey | null }) {
   const [key, setKey] = useState<GuideFeedKey | null>(feedKey);
   const [secret, setSecret] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -86,7 +86,7 @@ export function N8nKey({ siteUrl, workflowUrl = siteUrl, metric, feedKey }: { si
             <div className="mt-3">
               <p className="font-medium">Your Feed Key, shown this once. Copy it now:</p>
               <CopyLine text={secret} label="Key" />
-              <N8nWorkflow siteUrl={workflowUrl} metricSlug={metric.slug} feedKey={secret} />
+              <N8nWorkflow siteUrl={siteUrl} metricSlug={metric.slug} feedKey={secret} />
             </div>
           )}
           {key && (

@@ -21,3 +21,10 @@ test("the page processes run the image's health check", () => {
   // Without one, `docker compose up --wait` fails as soon as there are any.
   assert.match(block("\n  pages:\n", "\n  pdf:\n"), /^    healthcheck: \{ disable: false \}$/m);
 });
+
+test("init is given every Automation setting that decides what is opened, also from the command line", () => {
+  // Without PUBLIC, `ZIFFR_AUTOMATION_PUBLIC=hooks docker compose up -d` would publish the editor.
+  for (const name of ["ZIFFR_AUTOMATION_DOMAIN", "ZIFFR_AUTOMATION_PUBLIC", "ZIFFR_HTTPS_PORT"]) {
+    assert.match(block("\n  init:\n", "\n  db:\n"), new RegExp(`^      ${name}: \\$\\{${name}:-`, "m"));
+  }
+});

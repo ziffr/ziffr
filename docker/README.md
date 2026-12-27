@@ -185,7 +185,7 @@ ZIFFR_AUTOMATION_OWNER_EMAIL='you@example.com'
 ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='$2b$10$...'     # in single quotes
 ```
 
-These two lines are applied at every start: change the password by changing the hash, not in n8n. Without them the editor stays at http://localhost:5678 on the server (an SSH tunnel), and its webhooks reach only the containers of this stack.
+These two lines are applied at every start: change the password by changing the hash, not in n8n. The password itself never goes in the settings: Ziffr does not start with `ZIFFR_AUTOMATION_OWNER_PASSWORD` there. Without them the editor stays at http://localhost:5678 on the server (an SSH tunnel), and its webhooks reach only the containers of this stack.
 
 | Setting | What it does |
 |---|---|
@@ -196,8 +196,8 @@ These two lines are applied at every start: change the password by changing the 
 
 What is set up for you:
 
-- **From Ziffr to Automation.** A Webhook in Ziffr may point at `https://<the Automation name>/webhook/...`; the name is added to `ZIFFR_WEBHOOK_PRIVATE_HOSTS`, beside your own entries, and the call stays inside the stack.
-- **From Automation to Ziffr.** Automation Templates downloaded from this Ziffr carry an address n8n can reach: your domain, or, without a domain, `https://ziffr.internal:8443`, a name that exists only inside the stack. Use it too in a flow you build yourself. `http://localhost` does not work from inside n8n. The certificate of these internal names comes from Caddy's own authority, which only Ziffr and Automation trust.
+- **From Ziffr to Automation.** A Webhook in Ziffr may point at `https://<the Automation name>/webhook/...`; the name is added to `ZIFFR_WEBHOOK_PRIVATE_HOSTS`, beside your own entries, and the call stays inside the stack. That way takes only the production addresses of webhooks and forms (`/webhook/`, `/webhook-waiting/`, `/form/`, `/form-waiting/`), not the editor's test addresses (`/webhook-test/`): use the Production URL.
+- **From Automation to Ziffr.** Automation Templates downloaded from this Ziffr carry an address n8n can reach: your domain (with `ZIFFR_HTTPS_PORT` when it is not 443), or, without a domain, `https://ziffr.internal:8443`, a name that exists only inside the stack. Use it too in a flow you build yourself. `http://localhost` does not work from inside n8n. The certificate of these internal names comes from Caddy's own authority, which only Ziffr and Automation trust.
 - **Separation.** It runs as its own user on a network of its own with the proxy. It reaches neither the database, Auth, PostgREST nor the PDF service, and gets none of Ziffr's secrets. It does reach the internet, as flows need to.
 - Usage data, version checks and templates fetched from n8n's servers are off.
 

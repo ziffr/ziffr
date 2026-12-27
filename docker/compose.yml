@@ -51,6 +51,8 @@ services:
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
       ZIFFR_AUTOMATION_DOMAIN: ${ZIFFR_AUTOMATION_DOMAIN:-}
       ZIFFR_AUTOMATION_PORT: ${ZIFFR_AUTOMATION_PORT:-5678}
+      # Without it, `hooks` given on the command line would publish the editor too.
+      ZIFFR_AUTOMATION_PUBLIC: ${ZIFFR_AUTOMATION_PUBLIC:-}
     restart: "no"
 
   db:

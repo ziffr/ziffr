@@ -134,6 +134,15 @@ if (providerEnv.GOTRUE_EXTERNAL_AZURE_ENABLED) providerEnv.GOTRUE_EXTERNAL_AZURE
 // The users are set in docker/compose.yml; a service whose code is broken into finds its own settings and no others.
 // Caddy, the one part reachable from outside, gets nothing here: its address comes straight from compose.yml.
 
+// Only the hash of the Automation owner's password belongs in the settings: a password written there stops the start,
+// whether Automation is on or not, rather than lie in a file or travel to a service.
+if (set(env.ZIFFR_AUTOMATION_OWNER_PASSWORD)) {
+  fail(
+    "ZIFFR_AUTOMATION_OWNER_PASSWORD must not be in the settings: remove it and set only its hash, " +
+      "ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH (docker/README.md, \"Automation\").",
+  );
+}
+
 const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 1004, pdf: 1005, automation: 1000 };
 // The optional PDF service (ADR 0022), on when compose was started with the `pdf` profile. Its secret is shared with the
 // app alone and is all that service knows.
@@ -162,7 +171,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
 const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
 // Of Automation the app gets only what is worked out for it above, never its owner's password hash.
-for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD_HASH", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -351,11 +360,22 @@ function automationSettings() {
   const ownAuthority = own.test(host) || own.test(domain);
   const trust = ownAuthority ? { NODE_EXTRA_CA_CERTS: "/ca/root.crt" } : {};
   const operators = (env.ZIFFR_WEBHOOK_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean);
-  // Port 8443 is published nowhere: these sites are for the stack's own networks.
-  const sites = [`https://${host}:8443 {\n\treverse_proxy automation:5678\n}`];
+  // Webhooks and forms only, 404 for the rest (the editor, n8n's API and its set-up of the first account).
+  const hooksSite = (address) =>
+    `${address} {\n\t@hooks path /webhook/* /webhook-waiting/* /form/* /form-waiting/*\n\thandle @hooks {\n\t\treverse_proxy automation:5678\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}`;
+  // Port 8443 is published nowhere: the sites on it are for the stack's own networks. The first is the way Ziffr's
+  // Webhooks take, so it opens no more than they need.
+  const sites = [hooksSite(`https://${host}:8443`)];
   if (editorOpen) sites.push(`https://${host} {\n\treverse_proxy automation:5678\n}`);
-  if (hooksOnly) {
-    sites.push(`https://${host} {\n\t@hooks path /webhook/* /webhook-waiting/* /form/* /form-waiting/*\n\thandle @hooks {\n\t\treverse_proxy automation:5678\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}`);
+  if (hooksOnly) sites.push(hooksSite(`https://${host}`));
+  // With another HTTPS port than 443, Automation reaches Ziffr at the same address as anyone outside, port included:
+  // an address without it would, from an n8n outside the stack, hand a Feed Key to whatever answers on 443. So the
+  // proxy answers on that port inside the stack too (only its own 443 is published there).
+  if (domain && withPort) {
+    if (!/^\d{1,5}$/.test(httpsPort) || httpsPort === "80" || httpsPort === "8000") {
+      fail(`With Automation and a domain, ZIFFR_HTTPS_PORT cannot be "${httpsPort}": use 443 or another free number, not 80 or 8000.`);
+    }
+    sites.push(`https://${domain}:${httpsPort} {\n\timport ziffr\n}`);
   }
   if (!domain) sites.push("https://ziffr.internal:8443 {\n\timport ziffr\n}");
   return {
@@ -364,7 +384,7 @@ function automationSettings() {
     app: {
       ZIFFR_AUTOMATION_URL: url,
       // Where Automation reaches Ziffr: written into what is downloaded for it, nothing else.
-      ZIFFR_AUTOMATION_ZIFFR_URL: domain ? `https://${domain}` : "https://ziffr.internal:8443",
+      ZIFFR_AUTOMATION_ZIFFR_URL: domain ? `https://${domain}${withPort}` : "https://ziffr.internal:8443",
       ZIFFR_WEBHOOK_PRIVATE_HOSTS: [...new Set([...operators, host])].join(","),
       ...trust,
     },
