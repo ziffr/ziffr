@@ -7,16 +7,16 @@ import { LookList } from "./look-list";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLElement; let root: Root;
-const download = vi.fn(); const select = vi.fn();
-const row = { origin: "Team’s" as const, swatches: ["#000", "#fff"], menu: [] };
+const download = vi.fn(); const select = vi.fn(); const pick = vi.fn();
+const row = { swatches: ["#000", "#fff"], menu: [] };
 
 beforeEach(async () => {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   await act(async () => {
     root.render(
-      <LookList label="App Content" count="2 of 50" selected="a" busy={false} onSelect={select} actions={<button>Load a look file</button>}
+      <LookList label="App Content" count="2 of 50" selected="a" busy={false} onSelect={select} actions={<button>Load a look file</button>} mine={{ checked: "a", disabled: false, onPick: pick }}
         groups={[{ heading: "This Workspace", rows: [
-          { ...row, key: "a", name: "Mine", badge: "Team default", actions: [{ label: "Download", onClick: download }] },
+          { ...row, key: "a", name: "Mine", teamDefault: true, actions: [{ label: "Download", onClick: download }] },
           { ...row, key: "b", name: "<img src=x>", actions: [] },
         ] }]} />,
     );
@@ -36,6 +36,13 @@ describe("LookList", () => {
     expect(download).toHaveBeenCalled();
     await click(button("<img"));
     expect(select).toHaveBeenCalledWith("b");
+  });
+
+  it("picks one's own look with a radio per design", async () => {
+    const radio = (name: string) => host.querySelector<HTMLElement>(`[role="radio"][aria-label="Use ${name} for me"]`)!;
+    expect(radio("Mine").getAttribute("aria-checked")).toBe("true");
+    await click(radio("<img src=x>"));
+    expect(pick).toHaveBeenCalledWith("b");
   });
 
   it("folds, still naming the design shown and keeping its own buttons", async () => {

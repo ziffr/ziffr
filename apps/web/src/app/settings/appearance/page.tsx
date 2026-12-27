@@ -1,5 +1,5 @@
 // One page for everything about appearance (GLOSSARY: Appearance, App Look, App Content), in two tabs: App (the Workspace's
-// App Look and logo, topped by the person's own choice of look) and Content (dashboards, decks, Snapshots, emails, View
+// App Look and logo, and each person's own pick of look) and Content (dashboards, decks, Snapshots, emails, View
 // Links). Light and dark is chosen in the account menu. A Guest has no tabs: the Workspace's parts are not theirs, and
 // their page keeps light and dark. The core checks who may save.
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -11,7 +11,6 @@ import { appLookOffers } from "@ziffr/core/app-look-choice";
 import { workspaceName } from "@ziffr/core/workspace-settings";
 import { standardTheme } from "@ziffr/core/standard-themes";
 import { AppearanceForm } from "./form";
-import { AppLookChoiceSection } from "./look-choice";
 import { ThemesScreen } from "@/app/themes/screen";
 import { AppEditor } from "./app-editor";
 import { AppearanceTabs } from "./tabs";
@@ -33,7 +32,7 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
     ? { id: 0, owner_id: "", name: std.name, tokens: std.tokens, slides: std.slides, is_default: false, updated_at: "" }
     : data.themes.find((t) => t.id === Number(sp.id)) ?? data.themes.find((t) => t.is_default) ?? data.themes[0]);
   const name = data ? await workspaceName(actor) : "";
-  // Older links carry `tab=user`: they land on the App tab, where the person's own choice now is.
+  // Older links carry `tab=user`: they land on the App tab, where the person's own pick now is.
   const asked = sp.tab === "app" || sp.tab === "content" ? sp.tab : sp.tab === "user" || sp["edit-look"] ? "app" : sp.id || sp.standard ? "content" : "app";
   return (
     <FormPage wide title="Appearance">
@@ -41,9 +40,8 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
         initial={asked}
         panels={{
           app: offers ? {
-            own: <AppLookChoiceSection workspace={offers.workspace} looks={offers.looks} choice={offers.choice} demo={demo} />,
-            changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}.`,
-            body: <AppEditor looks={offers.looks} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
+            changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}. “Mine” changes your own only.${offers.mayEditWorkspace ? "" : " Owners and Admins change the looks."}`,
+            body: <AppEditor looks={offers.looks} choice={offers.choice} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
           } : undefined,
           content: {
             changes: "dashboards, decks, Snapshots, mails and View Links, for everyone who sees them.",

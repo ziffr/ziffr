@@ -23,6 +23,8 @@ describe("standard Themes and Theme files", () => {
     const w = await ws(); const sara = await w.person("owner"); const adam = await w.person("admin"); const ben = await w.person("member");
     const id = await addStandardTheme(w.actor(adam, "admin"), "paris");
     await expect(addStandardTheme(w.actor(ben, "member"), "paris")).rejects.toThrow(Forbidden);
+    const fresh = await addStandardTheme(w.actor(adam, "admin"), "paris", { asNew: true });
+    expect((await themesOf(w.id)).find((t) => t.id === fresh)!.name).toBe("New look");
     await expect(addStandardTheme(w.actor(sara), "nope")).rejects.toThrow("no such standard Theme");
     const stored = (await themesOf(w.id)).find((t) => t.id === id)!;
     expect(stored.name).toBe("Paris");
@@ -31,7 +33,7 @@ describe("standard Themes and Theme files", () => {
     expect(res.ok).toBe(true);
     await expect(importTheme(w.actor(ben, "member"), file)).rejects.toThrow(Forbidden);
     const { events } = await auditLog(w.actor(sara));
-    expect(events.filter((e) => e.kind.startsWith("theme.")).map((e) => [e.kind, e.objectName])).toEqual([["theme.imported", "Our look"], ["theme.added", "Paris"]]);
+    expect(events.filter((e) => e.kind.startsWith("theme.")).map((e) => [e.kind, e.objectName])).toEqual([["theme.imported", "Our look"], ["theme.added", "New look"], ["theme.added", "Paris"]]);
   });
 
   it("with reuse, answers the Theme the Workspace has already instead of adding it twice, and checks the permission first", async () => {

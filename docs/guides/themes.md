@@ -27,7 +27,7 @@ For example, Northwind's board deck could start from Oslo, with Northwind's gree
 
 ## Import a Theme file
 
-1. On the tab **Content**, click **Load a look file**.
+1. On the tab **Content**, click **Load a look file**. (The tab **App** has the same button for App Look files.)
 2. Paste the text or choose the file.
 3. Fix any problem Ziffr shows; each one names its line.
 4. Click **Add to the Workspace**.

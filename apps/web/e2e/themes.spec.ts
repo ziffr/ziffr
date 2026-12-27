@@ -14,13 +14,23 @@ test.describe("Themes", { tag: "@themes" }, () => {
     await expect(admin.locator("html")).toHaveAttribute("data-appearance", "dark");
   });
 
-  test("@themes the App Look can be Ziffr's or the Workspace's", async ({ people }) => {
+  test("@themes each look is listed once, with one's own pick beside it, and a loaded one is kept", async ({ people }) => {
     const { admin } = people;
     await admin.goto("/settings/appearance?tab=user");
-    const appLook = admin.getByRole("radiogroup", { name: "App Look" });
-    await expect(appLook.getByRole("radio", { name: /^Ziffr's look/ })).toBeVisible();
+    await admin.waitForLoadState("networkidle");
+    const looks = admin.getByRole("region", { name: "App Looks" });
+    await expect(looks.getByRole("radio", { name: "Use Ziffr's look for me" })).toBeChecked();
     await expect(admin.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(admin.getByRole("textbox", { name: "Menu colour as text" })).toBeVisible();
+    await expect(admin.getByRole("button", { name: "Duplicate to edit" })).toBeVisible();
+    await looks.getByRole("button", { name: "Load a look file" }).click();
+    await admin.getByRole("textbox", { name: "The look file" }).fill(JSON.stringify({ light: { "--color-primary": "#8A1538", "--color-primary-foreground": "#FFFFFF" } }));
+    await admin.getByRole("button", { name: "Add to the Workspace" }).click();
+    const mine = looks.getByRole("radio", { name: "Use Loaded look for me" });
+    await mine.check();
+    await expect(admin.getByRole("textbox", { name: "Name" })).toHaveValue("Loaded look");
+    await expect(mine).toBeEnabled();
+    await admin.reload();
+    await expect(mine).toBeChecked();
   });
 
   test("@themes the two tabs move with the arrow keys and a Guest has none", async ({ people }) => {
@@ -41,9 +51,10 @@ test.describe("Themes", { tag: "@themes" }, () => {
   test("@themes App Content is edited in the page, saved and kept", async ({ people }) => {
     const { admin } = people;
     await admin.goto("/settings/appearance?standard=oslo");
+    await admin.waitForLoadState("networkidle");
     await admin.getByRole("button", { name: "Add to this Workspace" }).click();
     await admin.waitForURL(/[?&]id=/);
-    const save = admin.getByRole("button", { name: "Save App Content" });
+    const save = admin.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeDisabled();
     await admin.getByRole("textbox", { name: "Name" }).fill("Oslo of our own");
     await expect(admin.getByRole("group", { name: "Preview", exact: true })).toBeVisible();

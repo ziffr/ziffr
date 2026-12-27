@@ -8,6 +8,7 @@ import { attemptAsVisitor } from "@/lib/demo-write";
 import * as themes from "@ziffr/core/workspace-themes";
 import { setDashboardFontSet as coreSetDashboardFontSet, setDashboardTheme as coreSetDashboardTheme } from "@ziffr/core/dashboards";
 import { setDeckFontSet as coreSetDeckFontSet } from "@ziffr/core/decks";
+import { STANDARD_THEMES } from "@ziffr/core/standard-themes";
 import type { ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 
 const done = () => revalidatePath("/", "layout");
@@ -43,6 +44,15 @@ export async function duplicateTheme(fromId: number) {
 export async function addStandardTheme(key: string, reuse?: boolean) {
   return attemptAsVisitor("theme-actions:addStandardTheme", async () => {
     const id = await themes.addStandardTheme(await currentActor(), String(key ?? ""), { reuse: reuse === true });
+    done();
+    return id;
+  });
+}
+
+/** A new App Content: a copy of Ziffr's standard one, named "New look". */
+export async function newTheme() {
+  return attemptAsVisitor("theme-actions:newTheme", async () => {
+    const id = await themes.addStandardTheme(await currentActor(), STANDARD_THEMES[0].key, { asNew: true });
     done();
     return id;
   });

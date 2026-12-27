@@ -129,6 +129,7 @@ export const DEMO_CREATES: Readonly<Record<string, keyof typeof DEMO_ROW_CAPS>> 
   "deck-workflow-template-actions:saveAsDeckTemplate": "templates",
   "template-actions:saveTemplate": "templates",
   "theme-actions:addStandardTheme": "themes",
+  "theme-actions:newTheme": "themes",
   "theme-actions:duplicateTheme": "themes",
   "version-actions:saveNamedVersion": "versions",
   "workflow-actions:proposeValueCorrection": "thread_messages",

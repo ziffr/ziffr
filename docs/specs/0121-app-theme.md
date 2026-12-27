@@ -125,3 +125,7 @@ Recommendation: refuse in the editor with the reason, and adjust only for a look
 ## Questions left
 
 None.
+
+## Later change: one list on each tab
+
+The separate "Colours, only for you" cards are gone. Each look appears once in the list, with each person's own pick ("Mine") beside it. The screens say "team default" where this spec says "applied look". "Reset to Ziffr's" in the editor only fills the draft; going back for everyone is "Make team default" on Ziffr's row. A new or loaded look is saved at once.
