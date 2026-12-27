@@ -9,7 +9,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit",
     "test": "vitest run --coverage",
     "test:numbers": "NUMBERS_RUNS=${NUMBERS_RUNS:-1000} NUMBERS_SEED=${NUMBERS_SEED:-random} vitest run src/aggregations src/adding-up src/test/reference src/changes src/writing src/derived src/numbers.test src/analyses src/recipe-functions src/suitability src/takeaways src/methods",
     "test:nightly": "vitest run --config vitest.nightly.config.ts --maxWorkers 2",
