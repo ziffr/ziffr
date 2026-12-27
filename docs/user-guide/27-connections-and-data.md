@@ -247,6 +247,8 @@ The latest 20 values you sent, newest first: when, how, the Metric, what was sen
 
 [This page](app:/connectors/coming-in/send) gives code for your system. Pick a **Metric** and a **Key**; the code follows in **curl**, **JavaScript**, **Python** and **n8n / Zapier**, with **Copy the code**. It is step three of making a Feed; **Send values** there opens it with that Feed's key chosen. After `Bearer` is a placeholder with the key's name: replace it with your key. The page holds no key and sends nothing. **More** explains the answers 200, 400, 401, 409, 422 and 429 and the retry rule. The list also offers your own Access Keys with **Submit values**. If no Metric takes values from a Feed, the page offers **Make a Metric take a Feed**.
 
+On your own installation with Automation switched on and no domain, the **n8n / Zapier** tab shows two addresses: one for the Automation that came with Ziffr, one for tools that run elsewhere.
+
 Owners and Admins find **Templates** above every code tab: ready workflows (not in the demo). Tick Metrics, choose the Feed, pick a **Ready-made template** with **Choose…** (grouped and searchable; those that do not fit the ticked Metrics are greyed, with the reason), answer its questions and press **Download**. **Make a new Feed Key** is ticked: the key is written into the file, so whoever has the file can send values for the Feed's Metrics until you revoke the key. An existing key cannot be read back, so that file holds none. Where a template has several figures you say which fills each Metric, a sheet's link and tab can be typed, and the other system's login is still added in n8n. It can switch between n8n, Make and Zapier; see [Feeds](06-connecting.md#feeds-numbers-from-other-systems). Steps for other systems: [Connect any system to Ziffr](../guides/connect-any-system.md). All answer codes: [Feeds guide](../guides/feeds.md).
 
 ## Library
@@ -363,6 +365,8 @@ The page shows three steps: **Name it**, **Make a key**, **Send values**. Under 
 You can also choose a Feed as a Submitter on a Metric's **Settings** tab.
 
 ### Each Feed
+
+The page lists the Feeds in a table (cards on a narrow screen): name, **Last call**, recorded and refused in the last 24 hours, number of Metrics, schedule and active keys, with a label where something is wrong (refused values, **No active key**, **No Metric**, **No call yet**). Sort by **Name** or **Last call**, or use **Find a Feed**. Click a row to open the Feed in a panel on the right, with its own address (`?feed=`); Back closes it. The panel's groups are **Metrics**, **Keys**, **Schedule and file** and **Rename or delete**.
 
 | What you see | What it means |
 | --- | --- |

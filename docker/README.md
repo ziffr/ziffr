@@ -239,10 +239,6 @@ docker compose exec -T db pg_dump -U postgres -d postgres --format custom > ziff
 docker run --rm -v ziffr_keys:/keys -v "$PWD":/out alpine tar czf /out/ziffr-keys-$(date +%F).tgz -C /keys .
 ```
 
-### Restoring a backup
-
-Restore into a new install or onto the one you have, from the folder of `compose.yml`.
-
 With [Automation](#automation-optional) switched on, back up its volume too, with it stopped for the moment:
 
 ```sh
@@ -252,6 +248,10 @@ docker compose start automation
 ```
 
 It opens only with the keys of the same Installation (`ziffr_keys`). To put it back on a new machine, before the first start of `automation`: `docker volume create ziffr_automation-data`, then unpack the archive into it as for the keys below.
+
+### Restoring a backup
+
+Restore into a new install or onto the one you have, from the folder of `compose.yml`.
 
 1. On a new machine, put the keys back and start only the database, with your file names:
 

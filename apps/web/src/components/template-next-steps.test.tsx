@@ -31,7 +31,7 @@ describe("TemplateNextSteps", () => {
     expect(host.querySelectorAll("ol li")).toHaveLength(3);
     expect(host.querySelector("code")?.textContent).toBe("Ziffr Feed Key: Billing");
     expect(links()).toContainEqual({ text: "Open Check my setup", href: `/connectors/coming-in/feeds?check=${ID}` });
-    expect(links()).toContainEqual({ text: "Make a Feed Key", href: "/connectors/coming-in/feeds" });
+    expect(links()).toContainEqual({ text: "Make a Feed Key", href: `/connectors/coming-in/feeds?feed=${ID}` });
     expect(host.textContent).toContain("lists every Metric as ready");
     expect(host.textContent).toContain("Not yet tried against a real account.");
     expect(host.textContent).toContain("Email me these steps");

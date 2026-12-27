@@ -85,7 +85,7 @@ export function hrefFor(node: FlowNode, slug: string): string | null {
     case "dashboard": case "analysis": return id && `/dashboards/${id}`;
     case "deck": return id && `/decks/${id}`;
     case "workflow": return id && `/workflows?id=${id}`;
-    case "feed": return "/connectors/coming-in/feeds";
+    case "feed": return id ? `/connectors/coming-in/feeds?feed=${id}` : "/connectors/coming-in/feeds";
     case "alert": return "/settings/alerts";
     case "hierarchy": case "added-up": case "item-below": return node.link ? `/hierarchies/items/${id}?number=${encodeURIComponent(node.link.slug ?? "")}` : null;
     case "analysis-canvas": return `/analyze?metric=${encodeURIComponent(slug)}`;

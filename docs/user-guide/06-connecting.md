@@ -62,7 +62,9 @@ A **Feed** reads a number from another system and sends it to Ziffr, for example
 7. Press **Create Feed**. Ziffr checks everything first. If one part is wrong, nothing is saved and it says which.
 8. Copy the key now. It is shown once. For an automation tool, download the file for your tool.
 
-The Feed appears in the list with its last call and the number of values in the last 24 hours. There you can rename or delete it, and change its schedule and keys, each with its own Save button. A Feed Key can only record, never read. Keep it secret, and revoke it if in doubt.
+The Feed appears in the table on the Feeds page. Each row shows its name, the last call (and whether it was unchanged, changed or refused), the values recorded and refused in the last 24 hours, the number of Metrics, how often it runs and the number of keys that still work. A label under the name points out a problem: refused values, no active key, no Metric or no call yet. Press **Name** or **Last call** to sort, or type in **Find a Feed** to search by Feed or Metric name. On a narrow screen each Feed is a card, and **Sort by** orders them.
+
+Click a row (or press Enter on the Feed's name) to open that Feed in a panel on the right. The panel groups its **Metrics** (with **Feed wins over other channels**), **Keys**, **Schedule and file** and **Rename or delete**; open or fold each group. **Check my setup** is at the top. The panel has its own address, so you can bookmark it or send it to another Owner or Admin, and Back closes it. A Feed Key can only record, never read. Keep it secret, and revoke it if in doubt. A new key is shown once; it stays there while you close and reopen the panel, until you leave the page.
 
 Ziffr comes with two ready-made kinds of program for a Feed: one for people who write a little code, and one that needs only a database query per Metric, which suits a data warehouse.
 
@@ -98,7 +100,7 @@ The n8n file holds no list of Metrics: the flow asks Ziffr, so a Metric added la
 
 ### Check my setup
 
-On the Feeds page, press **Check my setup** under a Feed (Owners and Admins; the whole screen on a phone). It says whether the Feed is ready:
+On the Feeds page, open a Feed and press **Check my setup** (Owners and Admins; the whole screen on a phone). It says whether the Feed is ready:
 
 - which Metrics it should fill and which it does, with what to open and change for each one that is not ready (for example "Open Revenue, then Who submits, and add HubSpot")
 - its keys, their end dates and when each was last used (a key never used means your tool has not reached Ziffr: check the credential and the address)
@@ -113,7 +115,7 @@ The optional **Figure** of a Metric on the Feed says which number of the other s
 
 ### Schedule and triggers
 
-Under each Feed, **How often it runs** says when its automation sends: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time and in a time zone (the Workspace's unless you pick another). Until you change it, it is once a day at 06:00. The schedule is written only into files of templates marked as using it. A template without that mark runs on its own timing, and its file says so. After a change, press **Save schedule**, then **Download the file again** and import it in your tool. Zapier shows the schedule as a line to set in the Zap.
+In a Feed's panel, under **Schedule and file**, **How often it runs** says when its automation sends: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time and in a time zone (the Workspace's unless you pick another). Until you change it, it is once a day at 06:00. The schedule is written only into files of templates marked as using it. A template without that mark runs on its own timing, and its file says so. After a change, press **Save schedule**, then **Download the file again** and import it in your tool. Zapier shows the schedule as a line to set in the Zap.
 
 A refused batch is kept under its `Idempotency-Key` for 24 hours and answered the same way, even after you fixed the cause. Change the batch or wait 24 hours (the templates already add a salt to the key).
 
@@ -134,7 +136,7 @@ Every number a Feed sends is kept as a **Raw Record** of its period. The Metric'
 
 ### When a person and a Feed disagree
 
-Each Feed has a switch, **Feed wins over other channels** (Owners and Admins). It is on by default.
+Each Feed's panel has a switch, **Feed wins over other channels** (Owners and Admins). It is on by default.
 
 - **On:** a changed set from the Feed replaces what people entered by hand for that period. Values from other programs stay. The Owners are told which Feed did it. Undoing the Feed's write brings the hand-entered value back.
 - **Off:** the value entered by hand stays, the Feed's set is refused and the Owners are told once.
