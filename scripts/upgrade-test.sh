@@ -83,6 +83,29 @@ echo "== This branch's migrations on top, as the image's migrate step applies th
 db_url="postgresql://postgres:postgres@127.0.0.1:${prefix}22/postgres"
 rm -rf "$work/supabase/migrations" && mkdir "$work/supabase/migrations"
 cp "$repo"/supabase/migrations/* "$work/supabase/migrations/"
+
+# Release-specific: an Installation that ran main between releases (a Workspace holding demo data, a kit installed from a
+# partner) before partner management moved out. Remove once the release has the migration.
+partner_migration=20271231700000_partner_side_out.sql
+partner_check=false
+if ! migration_in_release "$partner_migration"; then
+  partner_check=true
+  mv "$work/supabase/migrations/$partner_migration" "$work/$partner_migration"
+  later=$(cd "$work/supabase/migrations" && ls | awk -v m="$partner_migration" '$0 > m')
+  [ -z "$later" ] || { mkdir "$work/later" && (cd "$work/supabase/migrations" && mv $later "$work/later/"); }
+  (cd "$work" && SUPABASE_TELEMETRY_DISABLED=1 supabase db push --db-url "$db_url" --include-all --yes)
+  psql -q <<'SQL'
+update workspaces set kit_demo_data_at = now(), hold_testers = '{upgrade-test}' where trial_ends_at is not null;
+insert into series_values (metric_id, kind, period_start, value, made_up)
+  select id, 'target', '2026-03-01', 1, true from metrics where slug = 'upgrade-add';
+insert into series_values (metric_id, kind, period_start, value)
+  select id, 'target', '2026-04-01', 2 from metrics where slug = 'upgrade-add';
+insert into pack_installs (workspace_id, pack_id, version, license, source, manifest, from_partner)
+  select id, 'acme/upgrade', '1.0.0', 'MIT', 'upload', '{}', true from workspaces where trial_ends_at is not null;
+SQL
+  mv "$work/$partner_migration" "$work/supabase/migrations/"
+  [ -z "$later" ] || mv "$work"/later/* "$work/supabase/migrations/"
+fi
 (cd "$work" && SUPABASE_TELEMETRY_DISABLED=1 supabase db push --db-url "$db_url" --include-all --yes)
 
 echo "== The Trial Guide's state moved into the Setup Guide's tables, and the demo holds none"
@@ -108,6 +131,16 @@ else
   [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%' and in_period_aggregation is distinct from case submission_rule when 'add' then 'sum' when 'reject' then 'first' else 'last' end")" = 0 ] \
     || { echo "A Submission Rule was not mapped to its In-period Aggregation."; exit 1; }
   [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%'")" = 4 ] || { echo "The seeded Feed Metrics are missing."; exit 1; }
+fi
+
+if $partner_check; then
+  echo "== A filled Workspace stays held, its made-up targets are gone, and a partner's kit keeps its origin"
+  [ "$(psql -tA -c "select count(*) from workspaces where trial_ends_at is not null and hold_sending and hold_testers = '{}'")" = 1 ] \
+    || { echo "The Workspace that held demo data is not held."; exit 1; }
+  [ "$(psql -tA -c "select string_agg(value::int::text, ',') from series_values v join metrics m on m.id = v.metric_id where m.slug = 'upgrade-add'")" = 2 ] \
+    || { echo "Made-up targets were not removed, or a real one was."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from pack_installs where pack_id = 'acme/upgrade' and from_partner")" = 1 ] \
+    || { echo "The partner's kit lost its origin."; exit 1; }
 fi
 
 echo "Upgrade test passed: $tag -> $(git rev-parse --short HEAD)."

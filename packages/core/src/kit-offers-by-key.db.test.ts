@@ -7,7 +7,7 @@ import { hostedInstallation, workspace } from "./test/db-fixtures";
 import { db } from "./db";
 import * as deliveries from "./deliveries";
 import { installPackReport } from "./packs";
-import { updatePack } from "./pack-updates";
+import { uninstallPack, updatePack } from "./pack-updates";
 import { listKeyKitOffers, offerKitWithKey } from "./kit-offers-by-key";
 import { MAX_OFFER_NOTICES_A_DAY, MAX_OFFER_NOTICES_A_DAY_ALL } from "./kit-offer-notice";
 import { acceptKitOffer, declineKitOffer, listKitOffers, previewKitOffer } from "./kit-offers";
@@ -162,6 +162,22 @@ describe("kit offers with a key", () => {
     const offer = await offerKitWithKey(await makeKey(), { pack: kit("1.1.0") });
     await expect(acceptKitOffer(owner, offer.id, yes)).rejects.toThrow(/Uninstall it first/);
     await expect(updatePack(owner, id, JSON.stringify(kit("1.1.0")), { source: "upload", signed: false }, yes, { ownRepository: true })).rejects.toThrow(/did not come from a file/);
+  });
+
+  it("never takes over a Starter Kit a partner installed, until it is uninstalled, also in the database step", async () => {
+    const { owner, makeKey } = await setUp();
+    const file = { source: "upload", signed: false } as const;
+    const { id } = await installPackReport(owner, JSON.stringify(kit()), file, yes);
+    await db().from("pack_installs").update({ from_partner: true }).eq("id", id).throwOnError();
+    const key = await makeKey();
+    const offer = await offerKitWithKey(key, { pack: kit("1.1.0") });
+    await expect(previewKitOffer(owner, offer.id)).rejects.toThrow(/Uninstall it first/);
+    await expect(acceptKitOffer(owner, offer.id, yes)).rejects.toThrow(/Uninstall it first/);
+    await expect(updatePack(owner, id, JSON.stringify(kit("1.1.0")), file, yes, { ownRepository: true })).rejects.toThrow(/did not come from a file/);
+    await uninstallPack(owner, id);
+    await acceptKitOffer(owner, offer.id, yes);
+    const after = await db().from("pack_installs").select("from_partner").eq("workspace_id", owner.workspaceId).single().throwOnError();
+    expect(after.data!.from_partner).toBe(false);
   });
 
   it("caps the notices of one key and of all keys together, and drops web addresses from the Workspace's name", async () => {

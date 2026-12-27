@@ -12,12 +12,15 @@ alter table kit_offers drop column connection_id;
 alter table kit_offers drop column item_names;
 alter table kit_offers alter column access_key_id set not null;
 
--- An offer updates only what was brought in as a file; no install is marked as a connection's any more.
+-- That a Starter Kit ever came from a partner stays (from_partner): a repository's key never takes such a kit over.
+update pack_installs set from_partner = true where kit_connection_id is not null;
+
+-- An offer updates only what was brought in as a file, never what a partner installed (uninstall it first).
 create or replace function update_pack_from_repository(p_workspace uuid, p_install bigint, p_by text, p_install_row jsonb, p_ops jsonb)
   returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   perform pg_advisory_xact_lock(hashtext('ziffr-pack-install:' || p_workspace::text));
-  perform 1 from pack_installs where id = p_install and workspace_id = p_workspace and source = 'upload' for update;
+  perform 1 from pack_installs where id = p_install and workspace_id = p_workspace and source = 'upload' and not from_partner for update;
   if not found then raise exception 'Not installed from a file.' using errcode = 'ZF4K1'; end if;
   return update_pack_with_looks(p_workspace, p_install, p_by, p_install_row, p_ops);
 end $$;
@@ -27,7 +30,6 @@ drop function update_pack_from_kit(uuid, uuid, bigint, text, jsonb, jsonb);
 drop trigger pack_install_leaves_kit_connection on pack_installs;
 drop function pack_install_leaves_kit_connection();
 alter table pack_installs drop column kit_connection_id;
-alter table pack_installs drop column from_partner;
 
 drop function partner_kit_add(uuid, text, text, text, text, text, int, int, bigint, jsonb);
 drop function partner_kit_remove(uuid, uuid);
@@ -84,6 +86,12 @@ drop trigger thread_messages_keep_made_up_action on thread_messages;
 drop function thread_messages_keep_made_up_action();
 drop trigger series_values_made_up_follows_value on series_values;
 drop function series_values_made_up_follows_value();
+-- A filled Workspace was held by its mark alone. It gets the ordinary hold, with no testers, before the mark goes, so
+-- nothing about made-up numbers is sent; its made-up targets and comments are removed, as they could no longer be told apart.
+-- Made-up values keep their own mark, and what a person changed or replied to had already lost it.
+update workspaces set hold_sending = true, hold_testers = '{}' where kit_demo_data_at is not null;
+delete from actions where made_up;
+delete from series_values where made_up;
 alter table actions drop column made_up;
 alter table series_values drop column made_up;
 alter table workspaces drop column kit_demo_data_at;

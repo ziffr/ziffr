@@ -53,10 +53,11 @@ async function waiting(actor: Actor, offerId: unknown) {
   if (found.error) throw new Error("The offer could not be read.");
   const offer = found.data as unknown as (Sender & { id: string; pack_id: string; name: string; version: string; file: string; flows: unknown }) | null;
   if (!offer || withdrawnByRevoking(offer)) throw new Forbidden("That offer is not waiting.");
-  const had = await db().from("pack_installs").select("id, source").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
+  const had = await db().from("pack_installs").select("id, source, from_partner").eq("workspace_id", actor.workspaceId).eq("pack_id", offer.pack_id).maybeSingle();
   if (had.error) throw new Error("The offer could not be read.");
-  // The Workspace's own repository updates only what was brought in as a file: never a Marketplace's Starter Kit.
-  const elsewhere = had.data !== null && had.data.source !== "upload";
+  // The Workspace's own repository updates only what was brought in as a file: never a Marketplace's Starter Kit, nor one
+  // that was ever installed from a partner (from_partner).
+  const elsewhere = had.data !== null && (had.data.source !== "upload" || had.data.from_partner);
   return { offer, installId: had.data ? Number(had.data.id) : null, elsewhere };
 }
 

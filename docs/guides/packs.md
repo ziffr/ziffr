@@ -654,7 +654,7 @@ A Starter Kit with Themes can be installed only by an Owner, since only Owners c
 
 ## Kit Folders
 
-A **Kit Folder** is a Starter Kit kept in a repository of its own, with what belongs beside it:
+A Kit Folder is a Starter Kit kept in a repository of its own, with what belongs beside it:
 
 ```text
 kits/agency-kpis/
