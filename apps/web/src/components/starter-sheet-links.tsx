@@ -6,7 +6,7 @@ import { starterWorkbook, STARTER_SHEET_NAME, STARTER_TABLE_NAME } from "@/lib/s
 import { save } from "@/lib/save-file";
 import { Button } from "@/components/ui/button";
 
-const LINK = "h-auto p-0 align-baseline text-xs font-normal text-foreground underline max-md:min-h-11 pointer-coarse:min-h-11";
+const LINK = "h-auto p-0 align-baseline text-xs font-normal text-foreground underline";
 
 /** The sentence with the two starter files of a row template's download. */
 export function StarterSheetLinks({ startSheet, slugs }: { startSheet: string; slugs: string[] }) {

@@ -168,6 +168,9 @@ async function askableOn(tab: string, actor: Parameters<typeof whoCanBeAsked>[0]
   return tab === "overview" ? whoCanBeAsked(actor, metricId, people.filter((p) => !p.contact).map((p) => p.id)) : [];
 }
 
+/** Whether "What you set up" opens by itself: not beside a template's download, which opens instead (two panels would lie on top of each other). */
+const opensAbout = (sp: { created?: string; template?: string }) => Boolean(sp.created && !sp.template);
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -312,7 +315,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     title: (
       <span className="flex flex-wrap items-center gap-2">
         {metric.name}
-        <Suspense fallback={null}><MetricInfo actor={actor} metricId={metric.id} slug={metric.slug} name={metric.name} justCreated={Boolean(sp.created && canEdit)} note={metric.calculation_note} derived={derived} formula={formula} /></Suspense>
+        <Suspense fallback={null}><MetricInfo actor={actor} metricId={metric.id} slug={metric.slug} name={metric.name} justCreated={canEdit && opensAbout(sp)} note={metric.calculation_note} derived={derived} formula={formula} /></Suspense>
         {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
       </span>
     ),

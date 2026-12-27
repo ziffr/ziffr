@@ -9,6 +9,7 @@ const actions = vi.hoisted(() => ({ createFeed: vi.fn(async () => ({ ok: true, v
 vi.mock("@/app/feed-actions", () => actions);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/app/connectors/send/templates-panel", () => ({ TemplatesPanel: (p: { defaultFeedId: string | null; currentMetricId: number; initialTemplate?: string }) => <div data-testid="templates">{`${p.currentMetricId}|${p.defaultFeedId}|${p.initialTemplate ?? ""}`}</div> }));
 vi.mock("@/lib/action-error", () => ({ shown: (e: unknown) => String(e), unwrap: (r: unknown) => (r as { value?: unknown }).value ?? r }));
 import { FeedControls, FeedFigure } from "./feed-picker";
 
@@ -97,5 +98,28 @@ describe("the figure of a Feed", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(button("Save").disabled).toBe(true);
     expect(actions.setFeedFigure).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Templates button under Who submits", () => {
+  const offer = { templates: [], makeTemplates: [] };
+  const choices = [{ id: "f1", name: "n8n" }, { id: "f2", name: "HubSpot" }];
+  const panel = () => host.querySelector('[data-testid="templates"]')?.textContent;
+
+  it("opens the templates for this Metric with its Feed", async () => {
+    await mount(<FeedControls metric={metric} choices={choices} taken={["f2"]} make="may" offer={offer} />);
+    expect(panel()).toBeUndefined();
+    await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Templates")!.click(); });
+    expect(panel()).toBe("7|f2|");
+  });
+
+  it("opens at once on the template a new Metric was made with", async () => {
+    await mount(<FeedControls metric={metric} choices={choices} taken={["f1"]} make="may" offer={{ ...offer, initial: { template: "google-sheets", feedId: "f1" } }} />);
+    expect(panel()).toBe("7|f1|google-sheets");
+  });
+
+  it("is not there for who may not make a Feed", async () => {
+    await mount(<FeedControls metric={metric} choices={choices} taken={["f1"]} make="ask" offer={offer} />);
+    expect(host.textContent).not.toContain("Templates");
   });
 });

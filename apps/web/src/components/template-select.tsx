@@ -10,7 +10,7 @@ export function TemplateSelect({ id, name, value, onChange, templates }: { id: s
   return (
     <NativeSelect id={id} name={name} value={value} onChange={(e) => onChange(e.target.value)} aria-label="Ready-made template" className="w-full">
       <NativeSelectOption value="">No template</NativeSelectOption>
-      {templates.map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.label}{t.period ? ` (${t.period}ly Metrics only)` : ""}</NativeSelectOption>)}
+      {templates.map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.label}{t.period ? ` (${t.period}ly only)` : ""}</NativeSelectOption>)}
     </NativeSelect>
   );
 }

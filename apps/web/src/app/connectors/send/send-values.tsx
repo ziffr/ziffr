@@ -101,7 +101,7 @@ export function SendValues({ address, metrics, keys, feeds, templates, makeTempl
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">Every code and what to do about it: the Feeds guide, &ldquo;When something goes wrong&rdquo;.</p>
       </details>
-      {canFeed && !demo && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...metrics.feed, ...metrics.person]} feeds={feeds} templates={templates} makeTemplates={makeTemplates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
+      {canFeed && !demo && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...new Map([...metrics.feed, ...metrics.person].map((m) => [m.id, m])).values()]} feeds={feeds} templates={templates} makeTemplates={makeTemplates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
     </section>
   );
 }
