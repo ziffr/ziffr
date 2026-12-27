@@ -1,6 +1,8 @@
 // The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
 import { createDashboard } from "./dashboards";
+import { deleteDashboard } from "./dashboard-deletion";
+import { previewContentDelete } from "./content-delete";
 import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
 import { exportMetricRecord } from "./metric-record";
 import { createDeck, saveDeck } from "./decks";
@@ -131,6 +133,19 @@ describe("a priced Starter Kit", () => {
     const done = await deleteChosenMetrics(actor, kitAll, all, plan.confirm, plan.seen);
     expect(done.stopped).toBeNull();
     expect(done.deleted).toHaveLength(kitAll.length);
+    // The Dashboard itself goes too, as the closed page offers it to its owner.
+    await deleteDashboard(actor, board, "Our week");
+    expect((await db().from("dashboards").select("id").eq("id", board).throwOnError()).data).toEqual([]);
+  });
+
+  it("lets a locked Deck be deleted from Content", async () => {
+    const { w, actor } = await installed();
+    const deck = await createDeck(actor, "Kit deck");
+    await db().rpc("kit_object_add", { p_kind: "deck", p_id: deck, p_workspace: w.id, p_pack: JSON.parse(priced()).id }).throwOnError();
+    await lock(w.id);
+    const items = [{ kind: "deck" as const, id: deck }];
+    const plan = await previewContentDelete(actor, items, { viewLinks: true });
+    expect(plan.items[0]).toMatchObject({ deletable: true });
   });
 
   it("opens again with a code's day, and shows the links after unlock", async () => {

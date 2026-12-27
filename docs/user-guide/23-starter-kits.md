@@ -349,7 +349,7 @@ For Ziffr's own and Marketplace Starter Kits, **Version … comes with this Ziff
 
 Some Starter Kits have a price. Such a kit has a free trial from the day you install it. The top of the Starter Kits page shows each one with the days left, the price in the seller's words and the seller's links.
 
-When the trial is over, or the last day of your unlock code has passed, the kit is locked: what it made can no longer be changed, its Metrics show no value, and its Dashboards, Decks and Workflows are closed. Your numbers are kept. You can still export them and uninstall the kit, and what you made yourself is not touched.
+When the trial is over, or the last day of your unlock code has passed, the kit is locked: what it made can no longer be changed, its Metrics show no value, and its Dashboards, Decks and Workflows are closed. Your numbers are kept. You can still export them and uninstall the kit, and what you made yourself is not touched. The owner of a locked Dashboard or Deck can still delete it from its closed page, and a Metric Owner can still delete the kit's Metrics.
 
 A [Workspace Export](../reference/workspace-export.md) keeps the trial and the lock: a Workspace moved to another Ziffr is locked on the same day there.
 
