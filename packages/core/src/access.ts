@@ -1,5 +1,6 @@
 // Who sees what in a Workspace (GLOSSARY: Share, Viewer, Editor, Group, Token, Thread). These load the facts of one
 // workspace only; the decisions are made by the pure rules in visibility.ts, which ignore rows from any other one.
+import { withoutLocked } from "./kit-lock";
 import { lockedKitThings } from "./kit-lock.js";
 import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
@@ -378,7 +379,7 @@ export async function seriesFor(ws: string, metrics: Metric[], visible: Set<numb
   // A Total is worked out for what this person sees: a period only where they see every part counted, unless it is open.
   const aims: Record<number, Point[]> = {};
   const byId = new Map(metrics.map((m) => [m.id, m]));
-  const [series, breakdowns, { targets, projections }, condensed] = await Promise.all([getSeriesOf(ws, metrics, wanted, {}, { sees: (id) => visible.has(id), aims }), getBreakdowns(ws, wanted), getSeriesValues(ws, wanted), condensedFor(ws, wanted)]);
+  const [series, breakdowns, { targets, projections }, condensed] = await Promise.all([getSeriesOf(ws, metrics, wanted, {}, { sees: (id) => visible.has(id), aims }), getBreakdowns(ws, wanted), getSeriesValues(ws, wanted), condensedFor(ws, await withoutLocked(ws, wanted, (id) => id))]);
   // A Total whose target is its parts' added up has that one, never a series stored under its own name.
   for (const id of wanted) if (byId.get(id)!.total?.targets === "parts") targets[id] = aims[id] ?? [];
   const sent = Object.fromEntries(wanted.map((id) => byId.get(id)!).map((m) => [m.slug, series[m.slug] ?? []]));

@@ -57,6 +57,8 @@ import { MetricDescription } from "./metric-intro";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { metricExtras } from "@ziffr/core/page-data";
+import { lockedKitThings } from "@ziffr/core/kit-lock";
+import { LockedMetric } from "@/components/locked-kit";
 import { can } from "@ziffr/core/actor";
 import { feedNames } from "@ziffr/core/feeds";
 import { mcpAddress } from "@/lib/remote-mcp";
@@ -186,6 +188,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The same reads whether or not the slug exists, then one answer for "missing" and "not shared with you": no name, no hint (rule 3, #3390).
   const visible = await visibleMetricIds(viewer, metrics);
   if (!metric || !visible.has(metric.id)) notFound();
+  // A locked Starter Kit's Metric: named, its values only downloaded.
+  if (actor && (await lockedKitThings(actor.workspaceId)).metric.has(metric.id)) return <LockedMetric name={metric.name} slug={slug} mayExport={actor.role !== "guest" && !demo} />;
   // A Rating's Targets tab holds its one Target, a Step to reach (spec 0122), not targets by period.
   const rating = metric.kind === "rating";
   const { tabs, tab } = tabFor(TABS, asked, actor.role);

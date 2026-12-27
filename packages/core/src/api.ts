@@ -1,6 +1,7 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { withoutLocked } from "./kit-lock";
 import { currentForecasts } from "./forecast-values";
 import { scaleOf } from "./rating-scale";
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
@@ -251,7 +252,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const totals = seen ? await totalParts(ws, metrics, { sees: (id) => seen.has(id) }) : undefined;
   const inRange = (p: { period: string }) => (!range.from || p.period >= range.from) && (!range.to || p.period <= range.to) && (!range.after || p.period > range.after);
   // The Condensed Values of a Metric the key's creator sees stand among its values as the span they were made for.
-  const spans = metric.formula ? [] : ((await condensedFor(ws, [metric.id]))[metric.id] ?? []);
+  const spans = metric.formula ? [] : ((await condensedFor(ws, await withoutLocked(ws, [metric.id], (id) => id)))[metric.id] ?? []);
   const condensed = spans.flatMap((c) => {
     const value = valueOfParts(metric.aggregation, [partOfCondensed(c)], c.of);
     return value === undefined ? [] : [{ period: c.period, value, condensed: c }];

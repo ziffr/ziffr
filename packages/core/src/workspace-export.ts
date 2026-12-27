@@ -833,7 +833,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   }
   if (m.derived) return;
   // Forecasts (spec 0131), asked for by name: written as values marked `forecast`, which an import puts back into their own place.
-  const given = await currentForecasts(ws, [m.id], {}, { held: true });
+  const given = await currentForecasts(ws, [m.id], {}, { held: true, keepLocked: true });
   const givenBy = await names([...new Set(given.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy]).filter((x): x is string => typeof x === "string"))]);
   for (const f of given) {
     if (typeof f.value !== "number" || !Number.isFinite(f.value)) { tally.leftOut++; continue; }

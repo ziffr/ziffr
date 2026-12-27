@@ -423,7 +423,8 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
   // A Workspace that holds what goes out serves no View Link, whenever it was made (spec 0136).
   if (await holdsBack(String(link.workspace_id), "view_link")) return null;
   // A locked Starter Kit's Dashboards and Decks are closed to View Links too.
-  if ((link.object_type === "dashboard" || link.object_type === "deck") && (await lockedKitThings(String(link.workspace_id)))[link.object_type as "dashboard" | "deck"].has(Number(link.object_id))) return null;
+  // A locked kit's dashboard or deck shows nothing through a link; a Snapshot's link points at its dashboard.
+  if ((await lockedKitThings(String(link.workspace_id)))[link.object_type === "deck" ? "deck" : "dashboard"].has(Number(link.object_id))) return null;
   // A Snapshot's link counts for its dashboard (object_id); recordView ignores an id that is gone.
   if (opts.count && (link.object_type === "dashboard" || link.object_type === "deck")) {
     void recordView({ workspaceId: String(link.workspace_id) }, { kind: link.object_type, id: Number(link.object_id) }, "link");

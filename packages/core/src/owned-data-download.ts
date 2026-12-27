@@ -67,11 +67,11 @@ export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId:
   };
   if (wanted.length && (await counted((q) => q.in("metric_id", wanted))) > OWNED_VALUES_PER_FILE) throw new Refused(TOO_MANY);
   if (guest && (await counted((q) => q.eq("submitter_id", personId))) > OWNED_VALUES_PER_FILE) throw new Refused(TOO_MANY);
-  const values = wanted.length ? await getObservations(ws, wanted) : [];
+  const values = wanted.length ? await getObservations(ws, wanted, undefined, { forExport: true }) : [];
   // A Guest (or Contact) takes only the values they sent themselves, on any Metric; chosen in the query, not in memory.
   // A figure made from several people's values (Add up, Average, Min, Max) is not one they sent, so it is left out.
   const single = new Set(metrics.filter((m) => !combinesValues(m)).map((m) => m.id));
-  const own = guest ? (await getObservations(ws, undefined, personId)).filter((o) => single.has(o.metric_id)) : [];
+  const own = guest ? (await getObservations(ws, undefined, personId, { forExport: true })).filter((o) => single.has(o.metric_id)) : [];
   type NoteRow = { metric_id: number; period_start: string; kind: string; words: string | null };
   const noteRows: { data: NoteRow[] | null; error: unknown } = ownedIds.length ? await db().from("value_notes").select("metric_id, period_start, kind, words").in("metric_id", ownedIds) : { data: [], error: null };
   if (noteRows.error) throw new Error(FAILED);

@@ -128,7 +128,7 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
   const [condensed, unapproved, breakdowns, changed] = await Promise.all([
     condensedFor(ws, ids, UNREAD),
     unapprovedTotals(ws, shown.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
-    getBreakdowns(ws, shown.filter((m) => !m.formula).map((m) => m.id)),
+    getBreakdowns(ws, shown.filter((m) => !m.formula).map((m) => m.id), { forExport: true }),
     lastChanged(ws, inputs),
   ]);
   // Read after the values, so a value that arrived while they were read is not written before it is approved.

@@ -41,8 +41,9 @@ const ticks = (i: ContentItem): i is ContentItem & { kind: "view_link" | "dashbo
 
 /** The line's words, as a link where there is a page to open. */
 function Line({ item, owner, part }: { item: ContentItem; owner: string; part?: boolean }) {
-  const path = pathOf(item);
-  const meta = [owner, ...aboutOf(item)].filter(Boolean).join(" · ");
+  // A locked Starter Kit's things are named, not opened.
+  const path = item.locked ? null : pathOf(item);
+  const meta = [owner, ...(item.locked ? ["Locked"] : []), ...aboutOf(item)].filter(Boolean).join(" · ");
   const inside = (
     <>
       <KindIcon kind={item.kind} />

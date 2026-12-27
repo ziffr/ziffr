@@ -13,6 +13,13 @@ import { updateMetricDetails, createMetric, deleteMetric } from "./metrics";
 import { installPackFile } from "./packs";
 import { setUpFromPack } from "./pack-setup";
 import { recordOwnValue } from "./record-own-value";
+import { actorForKey, createAccessKey } from "./access-keys";
+import type { KeyActor } from "./actor";
+import { submitValueTable } from "./api-value-table";
+import { listContent } from "./content-list";
+import { exportMetricValues } from "./metric-values-export";
+import { createViewLink, openViewLink } from "./view-links";
+import { getLatestObservations, getObservations, getSeriesValues } from "./workspace-data";
 import { repoFile } from "./test/repo-file";
 import { workspace } from "./test/db-fixtures";
 
@@ -126,5 +133,43 @@ describe("a priced Starter Kit", () => {
     await trimObject(w.id, { type: "dashboard", id: board }, new Set([metric]), actor.personId, () => new Error("The trim failed."));
     expect((await db().from("widgets").update({ title: "Mine" }).eq("dashboard_id", board).select("id")).error?.code).toBe("ZF423");
     expect((await db().from("observations").insert({ workspace_id: w.id, metric_id: metric, period_start: "2026-01-05", value: 1 })).error?.code).toBe("ZF423");
+  });
+});
+
+describe("a Locked Kit's values", () => {
+  it("are shown by no read, refused from a key, and downloaded by the export", async () => {
+    const { w, actor, sara, kit, own } = await installed();
+    await db().from("metrics").update({ sources: ["web_form", "api"] }).eq("id", kit).throwOnError();
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: kit, period_start: "2026-01-01", value: 4711, submitter_id: sara, source: "api" }).throwOnError();
+    await obs(w.id, own, sara, "2026-01-01").throwOnError();
+    const slug = (await db().from("metrics").select("slug").eq("id", kit).single()).data!.slug as string;
+    const inThirty = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const { secret } = await createAccessKey(actor, { name: "Import", scopes: ["metrics:read", "values:submit"], expiresOn: inThirty });
+    expect(await getLatestObservations(w.id, { metricIds: [kit] })).toHaveLength(1);
+    await lock(w.id);
+
+    expect((await getLatestObservations(w.id)).map((o) => o.metric_id)).toEqual([own]);
+    expect(await getObservations(w.id, [kit])).toEqual([]);
+    expect((await getSeriesValues(w.id, [kit])).targets).toEqual({});
+    expect(await getObservations(w.id, [kit], undefined, { forExport: true })).toHaveLength(1);
+    expect((await exportMetricValues(actor, [slug])).csv).toContain("4711");
+
+    const { results } = await submitValueTable((await actorForKey(secret)) as KeyActor, { metrics: [slug], rows: [{ period: "2026-02-02", values: [1] }] });
+    expect(JSON.stringify(results)).toContain(KIT_LOCKED);
+    expect((await db().from("observations").select("id").eq("metric_id", kit)).data).toHaveLength(1);
+  });
+
+  it("marks its Dashboards as locked in the content list, and their View Links show nothing", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const actor = w.actor(await w.person("owner"));
+    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [actor.personId] });
+    const dashboard = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("name", "Our week").single().throwOnError()).data!.id as number;
+    const token = await createViewLink(actor, "dashboard", dashboard, { label: "Board", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false });
+    expect(await openViewLink(token)).not.toBeNull();
+    await lock(w.id);
+    expect(await openViewLink(token)).toBeNull();
+    const rows = (await listContent(actor, {} as never)).items;
+    expect(rows.find((r) => r.kind === "dashboard" && r.id === dashboard)).toMatchObject({ locked: true });
   });
 });

@@ -11,6 +11,7 @@ import type { Pack, PackPartnerLink } from "@ziffr/pack";
 import { Refused } from "./actor.js";
 import { db } from "./db.js";
 import { workspaceToday } from "./workspace-clock.js";
+import { memoised } from "./workspace-row.js";
 
 /** The things a kit makes that the lock holds. */
 export type KitThing = "metric" | "dashboard" | "deck" | "workflow";
@@ -55,12 +56,15 @@ async function terms(workspaceId: string): Promise<{ today: string; rows: TermsR
   return { rows: (data ?? []) as TermsRow[], today: data?.length ? await workspaceToday(workspaceId) : "" };
 }
 
+// Once per request: every read of values asks.
+const readTerms = memoised("kit-terms", terms);
+
 const isLocked = (r: TermsRow, today: string) => r.open_until !== "infinity" && r.open_until < today;
 
 /** The ids a locked kit holds in this Workspace, by kind; all empty without a locked kit (one query then). */
 export async function lockedKitThings(workspaceId: string): Promise<Record<KitThing, Set<number>>> {
   const out: Record<KitThing, Set<number>> = { metric: new Set(), dashboard: new Set(), deck: new Set(), workflow: new Set() };
-  const { rows, today } = await terms(workspaceId);
+  const { rows, today } = await readTerms(workspaceId);
   const locked = rows.filter((r) => isLocked(r, today)).map((r) => r.pack_id);
   if (!locked.length) return out;
   for (let from = 0; ; from += 1000) {
@@ -69,6 +73,13 @@ export async function lockedKitThings(workspaceId: string): Promise<Record<KitTh
     for (const o of data ?? []) out[o.kind as KitThing].add(Number(o.object_id));
     if ((data?.length ?? 0) < 1000) return out;
   }
+}
+
+/** What a locked kit's Metrics hold is shown nowhere (only data export reads it): these rows without theirs. */
+export async function withoutLocked<T>(workspaceId: string, rows: T[], metricId: (row: T) => number): Promise<T[]> {
+  if (!rows.length) return rows;
+  const locked = (await lockedKitThings(workspaceId)).metric;
+  return locked.size ? rows.filter((r) => !locked.has(Number(metricId(r)))) : rows;
 }
 
 /** Refuses in words when a locked kit holds this thing. */

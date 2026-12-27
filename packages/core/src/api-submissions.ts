@@ -2,6 +2,7 @@
 // submits through its creator's own Token and the same submitValue as a form or Slack, so a program meets every rule a
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
+import { KIT_LOCKED } from "./kit-lock";
 import { createHash, randomUUID } from "node:crypto";
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
@@ -212,6 +213,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
       untouched = false;
       if (e instanceof Forbidden) results.push({ metric, status: "refused", code: "not_found", detail: "Not found." });
       // Nothing of it was recorded; the call asked for room first, so this is a value that crossed the limit in a race.
+      else if (e instanceof Refused && e.message === KIT_LOCKED) results.push({ metric, status: "refused", code: "unprocessable", detail: e.message });
       else if (e instanceof ValuesLimited) results.push({ metric, status: "refused", code: "unprocessable", detail: e.message });
       else {
         console.error("A value of a call with several could not be handled.", e);

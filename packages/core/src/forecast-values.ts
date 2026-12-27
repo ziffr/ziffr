@@ -3,6 +3,7 @@
 // a Metric and period is the forecast; earlier rows are what an Undo brings back. A period with an actual value has no
 // forecast anywhere: the actual has taken its place.
 // SECURITY (AGENTS.md rule 3): these functions take Metric ids the caller has already checked the person may see.
+import { withoutLocked } from "./kit-lock";
 import { randomUUID } from "node:crypto";
 import { changeActionState } from "./action-state";
 import { judgeAgainstRange, rangeWords } from "./allowed-range";
@@ -120,9 +121,10 @@ async function withActual(ws: string, forecasts: Forecast[]): Promise<Set<string
 
 /** The forecasts that stand for these Metrics: the latest per period, only for periods with no actual value yet. One that
  * waits for Approval is left out unless `held` asks for it (the period page and history only). */
-export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean; unreadable?: boolean } = {}): Promise<Forecast[]> {
+export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean; unreadable?: boolean; keepLocked?: boolean } = {}): Promise<Forecast[]> {
   const latest = new Map<string, Forecast>();
-  for (const f of await storedRows(ws, metricIds, window)) latest.set(`${f.metricId} ${f.period}`, f);
+  const stored = await storedRows(ws, metricIds, window);
+  for (const f of more.keepLocked ? stored : await withoutLocked(ws, stored, (r) => r.metricId)) latest.set(`${f.metricId} ${f.period}`, f);
   // One whose value does not open is no number to show, send or ask about; `unreadable` asks for it (to count or remove).
   const all = [...latest.values()].filter((f) => (more.held || !f.held) && (more.unreadable || !f.unreadable.value));
   const actual = await withActual(ws, all);
