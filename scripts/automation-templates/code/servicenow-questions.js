@@ -42,7 +42,12 @@ const ASKS = {
   'changes-closed': { table: 'change_request', group: 'assignment_group', base: [], when: (j) => during('closed_at', j) },
 };
 const path = (table, conditions, avg) => table + '?sysparm_count=true' + (avg ? '&sysparm_avg_fields=' + avg : '') + (conditions.length ? '&sysparm_query=' + encodeURIComponent(conditions.join('^')) : '');
+// ServiceNow leaves out a condition it does not know and answers for everything. So each date field of a figure is first asked something
+// with only one right answer: nothing is from before 1971, and something is from 1971 on.
+const EARLY = '1971-01-01';
+const DATE_FIELD = /^([a-z_]+)>=javascript:/;
 const asked = new Map();
+const put = (q) => { asked.set(q, { key: q, path: q }); return q; };
 const jobs = [];
 for (const j of picked.jobs) {
   const spec = Object.prototype.hasOwnProperty.call(ASKS, j.figure.name) ? ASKS[j.figure.name] : null;
@@ -50,13 +55,18 @@ for (const j of picked.jobs) {
   const group = j.figure.args.group;
   if (group !== undefined && !/^[0-9a-f]{32}$/.test(group)) throw new Error('An assignment group is not a sys_id of 32 characters. No question was asked.');
   const scope = [...spec.base, ...(group === undefined ? [] : [spec.group + '=' + group])];
-  const conditions = [...scope, ...spec.when(j)];
-  const q = path(spec.table, conditions, spec.avg);
+  const when = spec.when(j);
+  const q = put(path(spec.table, [...scope, ...when], spec.avg));
   // "Seen": does this login see any such record at all, whenever it was? It tells a true 0 from a missing right or a wrong sys_id.
-  const seen = path(spec.table, scope);
-  asked.set(q, { key: q, path: q });
-  asked.set(seen, { key: seen, path: seen });
-  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, note: j.note || '', ask: q, seen });
+  const seen = put(path(spec.table, scope));
+  const checks = [];
+  for (const field of new Set(when.map((c) => (DATE_FIELD.exec(c) || [])[1]).filter(Boolean))) {
+    checks.push({ want: 'none', field, key: put(path(spec.table, [...scope, field + '<' + startOfDay(EARLY)])) });
+    checks.push({ want: 'some', field, key: put(path(spec.table, [...scope, field + '>=' + startOfDay(EARLY)])) });
+  }
+  // An SLA figure counts only resolution SLAs: a target that does not exist must match nothing.
+  if (scope.includes(RESOLUTION[1])) checks.push({ want: 'none', field: 'sla.target', key: put(path(spec.table, scope.map((c) => (c === RESOLUTION[1] ? 'sla.target=ziffr_no_such_target' : c)))) });
+  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, note: j.note || '', ask: q, seen, checks });
 }
 if (asked.size === 0) return [{ json: { idle: true, key: 'idle', path: path('incident', ['sys_idISEMPTY']), jobs } }];
 return [...asked.values()].map((q, i) => ({ json: i === 0 ? { ...q, jobs } : q }));

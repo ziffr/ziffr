@@ -30,8 +30,11 @@ async function run(name: string, nodes: Nodes, o: { input?: Item[]; at?: string 
 const month = (slug: string, figure: string) => ({ slug, period: "month", current: "2026-10-01", filled: [], figure });
 const answer = (line: Param) => ({ items: [line] });
 
-async function go(metrics: Param[], o: { settings?: Param; answer?: (q: Q) => Param; at?: string } = {}) {
+const counted = (n: string) => ({ statusCode: 200, body: { items: [{ n }] } });
+async function go(metrics: Param[], o: { settings?: Param; answer?: (q: Q) => Param; subsidiaries?: Param; lines?: Param; at?: string } = {}) {
   const nodes: Nodes = {
+    "Count subsidiaries": [{ json: o.subsidiaries ?? counted("1") }],
+    "Count line subsidiaries": [{ json: o.lines ?? counted("1") }],
     Settings: [{ json: { ...SETTINGS, ...o.settings } }],
     "What is filled": [{ json: { name: "Books", year_start_month: 1, metrics: { items: metrics, next: null } } }],
   };
@@ -94,13 +97,41 @@ describe("netsuite-feed.json", () => {
     await expect(go([month("m", "revenue")], { settings: { accountingBook: "1 OR 1=1" } })).rejects.toThrow(/accountingBook/);
   });
   it("sends a 0 only when such records are seen at other times, and never a mix of currencies", async () => {
-    const quiet = (seen: string) => ({ answer: (q: Q) => answer(q.q.includes("TO_DATE") ? { n: "0", total: "0" } : { n: seen, total: "9" }) });
+    const quiet = (seen: string) => ({ answer: (q: Q) => answer(q.q.includes("TO_DATE") ? { n: "0", total: "0", currencies: "0" } : { n: seen, total: "9", currencies: seen === "0" ? "0" : "1" }) });
     expect((await go([month("r", "revenue")], quiet("4"))).items[0].value).toBe(0);
     // Nothing to send and something to tell: the run fails with the report, so it shows in n8n.
     await expect(go([month("r", "revenue")], quiet("0"))).rejects.toThrow(/nothing is sent/);
     const mixed = await go([month("r", "revenue"), month("n", "new-customers")], { answer: () => answer({ n: "5", total: "10", currencies: "2" }) });
     expect(mixed.items.map((i) => i.metric)).toEqual(["n"]);
     expect(mixed.skipped[0].why).toMatch(/different currencies/);
+  });
+  it("refuses a sum when more than one currency was ever seen, though the period has one", async () => {
+    const seenTwo = { answer: (q: Q) => answer(q.q.includes("TO_DATE") ? { n: "2", total: "10", currencies: "1" } : { n: "9", currencies: "2" }) };
+    const r = await go([month("r", "revenue"), month("o", "sales-orders-value"), month("n", "new-customers")], seenTwo);
+    expect(r.items.map((i) => i.metric)).toEqual(["n"]);
+    expect(r.skipped.map((x) => x.why).join()).toMatch(/different currencies/);
+    for (const figure of ["revenue", "receivables-open", "sales-orders-value"]) {
+      const [, seen] = (await go([month("m", figure)])).questions;
+      expect(seen.q, figure).toContain("COUNT(DISTINCT s.currency) AS currencies");
+    }
+    // A named subsidiary has one base currency.
+    expect((await go([month("r", "revenue:subsidiary=7")], seenTwo)).items).toHaveLength(1);
+    // No currencies in the answer is not taken for one currency.
+    await expect(go([month("r", "revenue")], { answer: () => answer({ n: "5", total: "10" }) })).rejects.toThrow(/currencies/);
+  });
+  it("with oneWorld no, sends a sum only when NetSuite shows no second subsidiary", async () => {
+    const send = async (o: { subsidiaries?: Param; lines?: Param }) => (await go([month("r", "revenue")], { settings: { oneWorld: "no" }, answer: () => answer({ n: "5", total: "10" }), ...o }).catch((e: Error) => e.message));
+    const missing = (text: string) => ({ statusCode: 400, body: { "o:errorDetails": [{ detail: text }] } });
+    for (const ok of [{}, { subsidiaries: missing("Record 'subsidiary' was not found."), lines: missing("Unknown identifier 'subsidiary'.") }, { lines: counted("0") }]) {
+      expect(await send(ok)).toMatchObject({ items: [{ value: 10 }] });
+    }
+    for (const bad of [{ subsidiaries: counted("3") }, { lines: counted("2") }, { subsidiaries: missing("Record 'subsidiary' was not found."), lines: counted("2") }, { subsidiaries: { statusCode: 401, body: { detail: "subsidiary not found" } } }, { lines: { statusCode: 500, body: {} } }]) {
+      expect(await send(bad), JSON.stringify(bad)).toMatch(/oneWorld/);
+    }
+    for (const name of ["Count subsidiaries", "Count line subsidiaries"]) expect(nodeOf(name).parameters).toMatchObject({ method: "POST", options: { redirect: { redirect: { followRedirects: false } }, response: { response: { neverError: true } } } });
+  });
+  it("leaves cancelled sales orders out, however NetSuite writes the status", async () => {
+    for (const q of (await go([month("o", "sales-orders")])).questions) expect(q.q).toContain("t.status NOT IN ('C', 'SalesOrd:C')");
   });
   it("fails, and sends nothing, when an answer is not a count", async () => {
     await expect(go([month("r", "revenue")], { answer: () => ({ error: "no" }) })).rejects.toThrow(/did not answer/);

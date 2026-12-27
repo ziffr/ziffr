@@ -64,7 +64,7 @@ The workflow signs in with **OAuth 2.0 client credentials** (machine to machine)
 
 Token-based authentication (TBA) is not used: n8n's OAuth1 credential cannot hold what NetSuite needs, and Oracle allows no new TBA integrations for REST from release 2027.1.
 
-n8n saves what each node hands on in its execution history, so whoever may open the workflow's executions can read the signed request (5 minutes of use) and the access token (60 minutes, read only, as the role above). If that is too much, switch off saving successful executions in the workflow's settings; the run report is then not kept either.
+n8n saves what each node hands on in its execution history, so whoever may open the workflow's executions can read the signed request (5 minutes of use) and the access token (60 minutes, read only, as the role above). To keep it from being saved, open the workflow's settings and set **Save successful production executions** and **Save failed production executions** to **Do not save**, **Save manual executions** to **No** and **Save execution progress** to **No**. All four matter: a failed or a manual run holds the token too. The run report and the error of a failed run are then not kept either.
 
 ## The figures
 
@@ -74,7 +74,7 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 |---|---|
 | `revenue` | Posted amounts on **Income** accounts for transactions dated in the period (credits minus debits). Other income is not included. |
 | `expenses` | Posted amounts on **Cost of Goods Sold**, **Expense** and **Other Expense** accounts in the period (debits minus credits). |
-| `sales-orders` | Sales orders dated in the period, without cancelled ones. Orders waiting for approval and closed orders are counted. |
+| `sales-orders` | Sales orders dated in the period, without cancelled ones (status `C` or `SalesOrd:C`). Orders waiting for approval and closed orders are counted. |
 | `sales-orders-value` | Their total as on the order (with tax and shipping), in the subsidiary's currency. |
 | `receivables-open` | Balance of the **Accounts Receivable** accounts at the end of the period, unapplied credits and payments taken off. |
 | `receivables-overdue` | What is still unpaid today on invoices that were due before the period's last day ended. |
@@ -86,7 +86,11 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 
 There is no profit or ratio: send `revenue` and `expenses` and make the difference in Ziffr as a calculated Metric.
 
-**Currencies.** Posted amounts are in each subsidiary's own base currency, at the rate of the transaction. A money figure without a subsidiary is sent only if all subsidiaries in it use the same base currency; otherwise nothing is sent and the run says so. It is a plain sum, not a consolidation: intercompany amounts are not eliminated (unless booked in an elimination subsidiary with the same currency) and nothing is revalued. Set the Metric's unit to that currency.
+**Currencies.** Posted amounts are in each subsidiary's own base currency, at the rate of the transaction. A money figure without a subsidiary is sent only if all subsidiaries in it use the same base currency; otherwise nothing is sent and the run says so. "All" means in any period, not only the one being filled.
+
+With `oneWorld` set to `no`, no currency is looked at, so the workflow first checks that the account has no second subsidiary (it counts the subsidiaries, and the subsidiaries on the lines of transactions; an account that says it has no such record or field counts as one company). If that is not shown, no money figure is sent and the run says so: set `oneWorld` to `yes`. Not confirmed on an account without OneWorld.
+
+It is a plain sum, not a consolidation: intercompany amounts are not eliminated (unless booked in an elimination subsidiary with the same currency) and nothing is revalued. Set the Metric's unit to that currency.
 
 **Dates.** The transaction date counts, not the posting period. An entry dated back into a period after Ziffr filled it does not change the value there.
 
@@ -100,6 +104,7 @@ There is no profit or ratio: send `revenue` and `expenses` and make the differen
 |---|---|
 | Sign-in | `POST /services/rest/auth/oauth2/v1/token` with a PS256-signed JWT, scope `rest_webservices`. |
 | Figures | `POST /services/rest/query/v1/suiteql`, one `SELECT` with `SUM` or `COUNT` for each different question, and one more without dates for each. |
+| Subsidiaries | Two counts before the figures (`Subsidiary`, and the subsidiaries on `TransactionLine`), which only matter with `oneWorld` set to `no`. |
 | Ledger | `TransactionAccountingLine` (posting lines of one accounting book), joined to `Transaction`, `Account` and, with subsidiaries, `TransactionLine` and `Subsidiary`. |
 
 | File | Direction | What it does |

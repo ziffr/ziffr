@@ -186,7 +186,7 @@
       "reads": "Service desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A ServiceNow user of its own that may read incidents, requested items, changes and task SLAs and change nothing, with its time zone set to GMT, and an OAuth client credentials registration for it.",
       "usesFeedSchedule": true,
-      "hash": "9fe5812d845c",
+      "hash": "99fe31644a68",
       "tried": null
     },
     {
@@ -198,7 +198,7 @@
       "reads": "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, and tickets rated good and bad, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
       "usesFeedSchedule": true,
-      "hash": "61bf7bf6f8e3",
+      "hash": "dac42f1c0963",
       "tried": null
     },
     {
@@ -210,7 +210,7 @@
       "reads": "Finance numbers, read only: revenue, expenses, sales orders and their value, open and overdue receivables, open payables, cash in bank and new customers, for the whole account or one subsidiary, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A NetSuite integration record with the client credentials grant, mapped with a certificate to a user and a role that may only view these records.",
       "usesFeedSchedule": true,
-      "hash": "bfd2b10b15b3",
+      "hash": "0d4452f8c07c",
       "tried": null
     },
     {
@@ -222,7 +222,7 @@
       "reads": "Subscription numbers, read only: MRR, active, new and cancelled subscriptions, amount invoiced, payments collected and overdue receivables, for all currencies or one, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Zuora user of its own that may run Data Query and change nothing, and an OAuth client for it.",
       "usesFeedSchedule": true,
-      "hash": "51c15273fd80",
+      "hash": "dc4e1e743ecf",
       "tried": null
     },
     {

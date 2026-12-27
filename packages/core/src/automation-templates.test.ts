@@ -148,6 +148,8 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
         if (["closingDays", "lookback"].includes(a.name) && /^\d+$/.test(a.value)) continue;
         // Zuora: whose currency a subscription is counted in: a working default.
         if (a.name === "currencyFrom" && a.value === "account") continue;
+        // Zuora: whether credit memos exist (Invoice Settlement): a working default.
+        if (a.name === "creditMemos" && a.value === "yes") continue;
         // NetSuite: whether the account has subsidiaries, and its primary accounting book: working defaults.
         if ((a.name === "oneWorld" && a.value === "yes") || (a.name === "accountingBook" && a.value === "1")) continue;
         expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
@@ -848,17 +850,17 @@ describe("every Feed template meets the same contract", () => {
         Settings: [{ json: { baseUrl: "https://rest.eu.zuora.com", currencyFrom: "account" } }],
         "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
         Questions: [{ json: { jobs: [{ metric: "m-a", period: "2025-10-01", name: "new-subscriptions", currency: "", note: "", ask: "q2", seen: "q1" }, { metric: "m-b", period: "2025-10-01", name: "amount-invoiced", currency: "", note: "", ask: "q4", seen: "q3" }] } }],
-        "Read totals": [{ json: { data: '{"k":"q1","n":40,"total":0,"currencies":0}\n{"k":"q2","n":3,"total":0,"currencies":0}\n{"k":"q3","n":9,"total":900,"currencies":1}\n{"k":"q4","n":2,"total":1200.5,"currencies":1}\n' } }],
+        "Read totals": [{ json: { data: '{"k":"q1","n":40,"total":0,"currencies":0}\n{"k":"q2","n":3,"total":0,"currencies":0}\n{"k":"q3","n":9,"total":900,"currencies":1,"blank":0}\n{"k":"q4","n":2,"total":1200.5,"currencies":1,"blank":0}\n' } }],
       },
       past: "2025-10-01",
     },
     // The NetSuite template: two month Metrics, and an answer to each of their questions (netsuite-feed-template.test.ts has the rest).
     "netsuite": {
       nodes: {
-        Settings: [{ json: {} }],
+        Settings: [{ json: { oneWorld: "yes" } }],
         "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
         Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "revenue", subsidiary: "", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "new-customers", subsidiary: "", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
-        "Read totals": [{ json: { items: [{ n: "7", total: "700" }] } }, { json: { items: [{ n: "9" }] } }],
+        "Read totals": [{ json: { items: [{ n: "7", total: "700", currencies: "1" }] } }, { json: { items: [{ n: "9", currencies: "1" }] } }],
       },
       past: "2025-10-01",
     },

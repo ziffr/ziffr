@@ -267,14 +267,112 @@
     },
     {
       "parameters": {
-        "jsCode": "// NetSuite (SuiteQL over REST): one question for each different sum or count the jobs of \"Pick periods\" need. NetSuite does the adding\n// up (SUM and COUNT in SuiteQL), so no transaction, name or customer is ever read.\n// A Metric's figure text is data and never gets into a query: a job carries only a figure name of this template's own table and, for one\n// subsidiary, an internal id that table checked as digits (it is checked again here). Everything else in a query is fixed words, the\n// accounting book of the Settings (checked as digits) and days the period helper worked out (checked as YYYY-MM-DD).\n// Transaction dates in NetSuite are calendar days, so the time zone of the Settings only says which day is today.\nconst s = $('Settings').first().json;\nconst picked = $('Pick periods').first().json;\nconst oneWorld = String(s.oneWorld ?? '').trim().toLowerCase();\nif (oneWorld !== 'yes' && oneWorld !== 'no') throw new Error('Settings: oneWorld is yes (your account has subsidiaries) or no.');\nconst book = String(s.accountingBook ?? '').trim() || '1';\nif (!/^[1-9][0-9]{0,9}$/.test(book)) throw new Error('Settings: accountingBook is the internal id of your primary accounting book, usually 1.');\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst date = (day) => {\n  if (!DAY.test(String(day))) throw new Error('A period of Pick periods is not written as days. No question was asked.');\n  return \"TO_DATE('\" + day + \"', 'YYYY-MM-DD')\";\n};\nconst nextDay = (day) => new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);\nconst during = (field, j) => [field + ' >= ' + date(j.from), field + ' < ' + date(nextDay(j.to))];\nconst upTo = (field, j) => [field + ' < ' + date(nextDay(j.to))];\nconst CURRENCIES = ', COUNT(DISTINCT s.currency) AS currencies';\n// The general ledger: posting lines of the accounting book only, on accounts of the named types. \"debit\" figures are debits minus\n// credits, \"credit\" figures the other way round, so that income, costs, money in the bank and amounts owed all read as positive numbers.\nconst ledger = (types, sign, when) => (j, sub) => {\n  const amount = sign === 'credit' ? 'NVL(tal.credit, 0) - NVL(tal.debit, 0)' : 'NVL(tal.debit, 0) - NVL(tal.credit, 0)';\n  const from = ' FROM TransactionAccountingLine tal INNER JOIN Transaction t ON t.id = tal.transaction INNER JOIN Account a ON a.id = tal.account'\n    + (oneWorld === 'yes' ? ' INNER JOIN TransactionLine tl ON tl.transaction = tal.transaction AND tl.id = tal.transactionline INNER JOIN Subsidiary s ON s.id = tl.subsidiary' : '');\n  const scope = [\"tal.posting = 'T'\", 'tal.accountingbook = ' + book, 'a.accttype IN (' + types.map((x) => \"'\" + x + \"'\").join(', ') + ')', ...(sub ? ['tl.subsidiary = ' + sub] : [])];\n  return { select: 'SELECT COUNT(*) AS n, NVL(SUM(' + amount + '), 0) AS total' + (oneWorld === 'yes' ? CURRENCIES : ''), from, scope, when: when('t.trandate', j) };\n};\n// Transactions themselves (sales orders are not posted to the ledger; what is still unpaid stands on the invoice). The header's\n// subsidiary is the one of its main line. Amounts in another currency are brought to the subsidiary's own with the transaction's rate.\nconst header = (filter, amount, when) => (j, sub) => {\n  const from = ' FROM Transaction t' + (oneWorld === 'yes' ? \" INNER JOIN TransactionLine tl ON tl.transaction = t.id AND tl.mainline = 'T' INNER JOIN Subsidiary s ON s.id = tl.subsidiary\" : '');\n  const scope = [...filter, ...(sub ? ['tl.subsidiary = ' + sub] : [])];\n  const select = 'SELECT COUNT(*) AS n' + (amount ? ', NVL(SUM(' + amount + '), 0) AS total' + (oneWorld === 'yes' ? CURRENCIES : '') : '');\n  return { select, from, scope, when: when(j) };\n};\nconst ORDERS = [\"t.type = 'SalesOrd'\", \"t.status <> 'C'\"];\nconst ASKS = {\n  revenue: ledger(['Income'], 'credit', during),\n  expenses: ledger(['COGS', 'Expense', 'OthExpense'], 'debit', during),\n  'receivables-open': ledger(['AcctRec'], 'debit', upTo),\n  'payables-open': ledger(['AcctPay'], 'credit', upTo),\n  'cash-in-bank': ledger(['Bank'], 'debit', upTo),\n  'sales-orders': header(ORDERS, '', (j) => during('t.trandate', j)),\n  'sales-orders-value': header(ORDERS, 'NVL(t.foreigntotal, 0) * NVL(t.exchangerate, 1)', (j) => during('t.trandate', j)),\n  // Due before the period's last day ended and still not paid when the flow runs.\n  'receivables-overdue': header([\"t.type = 'CustInvc'\", \"t.posting = 'T'\"], 'NVL(t.foreignamountunpaid, 0) * NVL(t.exchangerate, 1)', (j) => [...upTo('t.trandate', j), 't.duedate < ' + date(j.to), 'NVL(t.foreignamountunpaid, 0) > 0']),\n  // A customer is new in the period of its first sale.\n  'new-customers': (j, sub) => ({\n    select: 'SELECT COUNT(*) AS n',\n    from: ' FROM Customer c' + (sub ? \" INNER JOIN CustomerSubsidiaryRelationship r ON r.entity = c.id AND r.isprimarysub = 'T'\" : ''),\n    scope: ['c.firstsaledate IS NOT NULL', ...(sub ? ['r.subsidiary = ' + sub] : [])],\n    when: during('c.firstsaledate', j),\n  }),\n};\nconst where = (conditions) => ' WHERE ' + conditions.join(' AND ');\nconst asked = new Map();\nconst jobs = [];\nconst refused = [];\nfor (const j of picked.jobs) {\n  if (!Object.prototype.hasOwnProperty.call(ASKS, j.figure.name)) throw new Error('A figure of Pick periods is not one this template asks for. No question was asked.');\n  const sub = j.figure.args.subsidiary;\n  if (sub !== undefined && !/^[1-9][0-9]{0,9}$/.test(sub)) throw new Error('A subsidiary is not an internal id of digits. No question was asked.');\n  if (sub !== undefined && oneWorld === 'no') { refused.push({ metric: j.metric, period: j.period, why: 'its figure names a subsidiary, but the Settings say the account has none (oneWorld: no)' }); continue; }\n  const spec = ASKS[j.figure.name](j, sub);\n  const q = spec.select + spec.from + where([...spec.scope, ...spec.when]);\n  // \"Seen\": does this login see any such record at all, whenever it was? It tells a true 0 from a missing right or a wrong id.\n  const seen = 'SELECT COUNT(*) AS n' + spec.from + where(spec.scope);\n  asked.set(q, { key: q, q });\n  asked.set(seen, { key: seen, q: seen });\n  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, subsidiary: sub || '', note: j.note || '', ask: q, seen });\n}\nif (asked.size === 0) return [{ json: { idle: true, key: 'idle', q: 'SELECT COUNT(*) AS n FROM Account WHERE id = -1', jobs, refused } }];\nreturn [...asked.values()].map((q, i) => ({ json: i === 0 ? { ...q, jobs, refused } : q }));\n"
+        "method": "POST",
+        "url": "={{ /^https:\\/\\/[A-Za-z0-9-]+\\.suitetalk\\.api\\.netsuite\\.com\\/?$/.test($('Settings').first().json.instanceUrl.trim()) ? $('Settings').first().json.instanceUrl.trim().replace(/\\/+$/, '') + '/services/rest/query/v1/suiteql' : '' }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "transient"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"q\":\"SELECT COUNT(*) AS n FROM Subsidiary\"}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "fe7e0978-9d76-5572-9141-67957a77dff3",
+      "name": "Count subsidiaries",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /^https:\\/\\/[A-Za-z0-9-]+\\.suitetalk\\.api\\.netsuite\\.com\\/?$/.test($('Settings').first().json.instanceUrl.trim()) ? $('Settings').first().json.instanceUrl.trim().replace(/\\/+$/, '') + '/services/rest/query/v1/suiteql' : '' }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"
+            },
+            {
+              "name": "Prefer",
+              "value": "transient"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"q\":\"SELECT COUNT(DISTINCT subsidiary) AS n FROM TransactionLine\"}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "db03ac3d-941a-5218-ac35-9dc0294179e3",
+      "name": "Count line subsidiaries",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// NetSuite (SuiteQL over REST): one question for each different sum or count the jobs of \"Pick periods\" need. NetSuite does the adding\n// up (SUM and COUNT in SuiteQL), so no transaction, name or customer is ever read.\n// A Metric's figure text is data and never gets into a query: a job carries only a figure name of this template's own table and, for one\n// subsidiary, an internal id that table checked as digits (it is checked again here). Everything else in a query is fixed words, the\n// accounting book of the Settings (checked as digits) and days the period helper worked out (checked as YYYY-MM-DD).\n// Transaction dates in NetSuite are calendar days, so the time zone of the Settings only says which day is today.\nconst s = $('Settings').first().json;\nconst picked = $('Pick periods').first().json;\nconst oneWorld = String(s.oneWorld ?? '').trim().toLowerCase();\nif (oneWorld !== 'yes' && oneWorld !== 'no') throw new Error('Settings: oneWorld is yes (your account has subsidiaries) or no.');\nconst book = String(s.accountingBook ?? '').trim() || '1';\nif (!/^[1-9][0-9]{0,9}$/.test(book)) throw new Error('Settings: accountingBook is the internal id of your primary accounting book, usually 1.');\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst date = (day) => {\n  if (!DAY.test(String(day))) throw new Error('A period of Pick periods is not written as days. No question was asked.');\n  return \"TO_DATE('\" + day + \"', 'YYYY-MM-DD')\";\n};\nconst nextDay = (day) => new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);\nconst during = (field, j) => [field + ' >= ' + date(j.from), field + ' < ' + date(nextDay(j.to))];\nconst upTo = (field, j) => [field + ' < ' + date(nextDay(j.to))];\nconst CURRENCIES = ', COUNT(DISTINCT s.currency) AS currencies';\n// The general ledger: posting lines of the accounting book only, on accounts of the named types. \"debit\" figures are debits minus\n// credits, \"credit\" figures the other way round, so that income, costs, money in the bank and amounts owed all read as positive numbers.\nconst ledger = (types, sign, when) => (j, sub) => {\n  const amount = sign === 'credit' ? 'NVL(tal.credit, 0) - NVL(tal.debit, 0)' : 'NVL(tal.debit, 0) - NVL(tal.credit, 0)';\n  const from = ' FROM TransactionAccountingLine tal INNER JOIN Transaction t ON t.id = tal.transaction INNER JOIN Account a ON a.id = tal.account'\n    + (oneWorld === 'yes' ? ' INNER JOIN TransactionLine tl ON tl.transaction = tal.transaction AND tl.id = tal.transactionline INNER JOIN Subsidiary s ON s.id = tl.subsidiary' : '');\n  const scope = [\"tal.posting = 'T'\", 'tal.accountingbook = ' + book, 'a.accttype IN (' + types.map((x) => \"'\" + x + \"'\").join(', ') + ')', ...(sub ? ['tl.subsidiary = ' + sub] : [])];\n  const currencies = oneWorld === 'yes' ? CURRENCIES : '';\n  return { currencies, select: 'SELECT COUNT(*) AS n, NVL(SUM(' + amount + '), 0) AS total' + currencies, from, scope, when: when('t.trandate', j) };\n};\n// Transactions themselves (sales orders are not posted to the ledger; what is still unpaid stands on the invoice). The header's\n// subsidiary is the one of its main line. Amounts in another currency are brought to the subsidiary's own with the transaction's rate.\nconst header = (filter, amount, when) => (j, sub) => {\n  const from = ' FROM Transaction t' + (oneWorld === 'yes' ? \" INNER JOIN TransactionLine tl ON tl.transaction = t.id AND tl.mainline = 'T' INNER JOIN Subsidiary s ON s.id = tl.subsidiary\" : '');\n  const scope = [...filter, ...(sub ? ['tl.subsidiary = ' + sub] : [])];\n  const currencies = amount && oneWorld === 'yes' ? CURRENCIES : '';\n  const select = 'SELECT COUNT(*) AS n' + (amount ? ', NVL(SUM(' + amount + '), 0) AS total' + currencies : '');\n  return { currencies, select, from, scope, when: when(j) };\n};\n// NetSuite gives a status with or without its type in front, so both ways of writing \"cancelled\" are left out.\nconst ORDERS = [\"t.type = 'SalesOrd'\", \"t.status NOT IN ('C', 'SalesOrd:C')\"];\nconst ASKS = {\n  revenue: ledger(['Income'], 'credit', during),\n  expenses: ledger(['COGS', 'Expense', 'OthExpense'], 'debit', during),\n  'receivables-open': ledger(['AcctRec'], 'debit', upTo),\n  'payables-open': ledger(['AcctPay'], 'credit', upTo),\n  'cash-in-bank': ledger(['Bank'], 'debit', upTo),\n  'sales-orders': header(ORDERS, '', (j) => during('t.trandate', j)),\n  'sales-orders-value': header(ORDERS, 'NVL(t.foreigntotal, 0) * NVL(t.exchangerate, 1)', (j) => during('t.trandate', j)),\n  // Due before the period's last day ended and still not paid when the flow runs.\n  'receivables-overdue': header([\"t.type = 'CustInvc'\", \"t.posting = 'T'\"], 'NVL(t.foreignamountunpaid, 0) * NVL(t.exchangerate, 1)', (j) => [...upTo('t.trandate', j), 't.duedate < ' + date(j.to), 'NVL(t.foreignamountunpaid, 0) > 0']),\n  // A customer is new in the period of its first sale.\n  'new-customers': (j, sub) => ({\n    select: 'SELECT COUNT(*) AS n',\n    from: ' FROM Customer c' + (sub ? \" INNER JOIN CustomerSubsidiaryRelationship r ON r.entity = c.id AND r.isprimarysub = 'T'\" : ''),\n    scope: ['c.firstsaledate IS NOT NULL', ...(sub ? ['r.subsidiary = ' + sub] : [])],\n    when: during('c.firstsaledate', j),\n  }),\n};\nconst where = (conditions) => ' WHERE ' + conditions.join(' AND ');\nconst asked = new Map();\nconst jobs = [];\nconst refused = [];\nfor (const j of picked.jobs) {\n  if (!Object.prototype.hasOwnProperty.call(ASKS, j.figure.name)) throw new Error('A figure of Pick periods is not one this template asks for. No question was asked.');\n  const sub = j.figure.args.subsidiary;\n  if (sub !== undefined && !/^[1-9][0-9]{0,9}$/.test(sub)) throw new Error('A subsidiary is not an internal id of digits. No question was asked.');\n  if (sub !== undefined && oneWorld === 'no') { refused.push({ metric: j.metric, period: j.period, why: 'its figure names a subsidiary, but the Settings say the account has none (oneWorld: no)' }); continue; }\n  const spec = ASKS[j.figure.name](j, sub);\n  const q = spec.select + spec.from + where([...spec.scope, ...spec.when]);\n  // \"Seen\": does this login see any such record at all, whenever it was? It tells a true 0 from a missing right or a wrong id.\n  // For money, the currencies of all of them too: a period with one currency says nothing about the ones without bookings in it.\n  const seen = 'SELECT COUNT(*) AS n' + (spec.currencies || '') + spec.from + where(spec.scope);\n  asked.set(q, { key: q, q });\n  asked.set(seen, { key: seen, q: seen });\n  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, subsidiary: sub || '', note: j.note || '', ask: q, seen });\n}\nif (asked.size === 0) return [{ json: { idle: true, key: 'idle', q: 'SELECT COUNT(*) AS n FROM Account WHERE id = -1', jobs, refused } }];\nreturn [...asked.values()].map((q, i) => ({ json: i === 0 ? { ...q, jobs, refused } : q }));\n"
       },
       "id": "f9533d9e-8c53-538d-ab44-312fd999af7c",
       "name": "Questions",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1980,
         300
       ]
     },
@@ -314,7 +412,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1760,
+        2200,
         300
       ],
       "retryOnFail": true,
@@ -323,14 +421,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// NetSuite -> Ziffr: the figures of the jobs of \"Pick periods\". \"Questions\" asked what each job needs (one question may serve several\n// Metrics) and \"Read totals\" answered, in the same order, each with one line of NetSuite's own count and sum. This node makes one plain\n// row { metric, period, value, note? } for each job; it adds, subtracts and divides nothing, it only rounds to two decimals.\n//  - 0 is sent when the login sees such records at other times. When it sees none at all, nothing is sent: that is more often a missing\n//    permission, a wrong subsidiary id or a wrong accounting book than a real nothing, and a wrong 0 would stay;\n//  - a sum over subsidiaries with different base currencies is never sent: it would mix them.\n// A run with nothing to do ends here quietly; a run that has something to tell fails with the report.\n// Only the rows are sent to Ziffr: no transaction, name or customer leaves NetSuite.\n// Periods for a Feed flow (spec 0130 decision 2): which ended period of a Metric a flow fills, whether the figure can still be read\n// for it, and the run report. Plain functions and no imports, because the same text is put into the Code nodes (generate.mjs) and run\n// by the tests. Calendar days are written YYYY-MM-DD and counted in UTC arithmetic after the time zone has named \"today\", so a\n// daylight saving week is seven days like any other.\nconst PERIOD_UNITS = ['day', 'week', 'month', 'quarter', 'year'];\nconst DAY_MS = 86400000;\nconst FIGURE_TEXT = /^[a-zA-Z0-9:=._-]{1,80}$/;\nconst dayMs = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };\nconst dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);\nconst addDays = (s, n) => dayOf(dayMs(s) + n * DAY_MS);\nconst weekdayOf = (s) => new Date(dayMs(s)).getUTCDay(); // 0 Sunday .. 6 Saturday\n/** The calendar day it is now in a time zone (an IANA name); throws for a name that is not one. */\nfunction todayIn(now, tz) {\n  let parts;\n  try { parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now); } catch { throw new Error('Settings: timeZone is not a time zone name such as Europe/Berlin.'); }\n  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));\n  return p.year + '-' + p.month + '-' + p.day;\n}\n/** The first day of the period that holds `day`: quarters and years count from the month the fiscal year starts in, weeks from `weekStart` (0 Sunday, 1 Monday). */\nfunction periodStart(unit, day, yearStartMonth = 1, weekStart = 1) {\n  const y = Number(day.slice(0, 4));\n  const m = Number(day.slice(5, 7));\n  if (unit === 'day') return day;\n  if (unit === 'week') return addDays(day, -((weekdayOf(day) - weekStart + 7) % 7));\n  if (unit === 'month') return day.slice(0, 8) + '01';\n  const pad = (n) => String(n).padStart(2, '0');\n  if (unit === 'year') return (m >= yearStartMonth ? y : y - 1) + '-' + pad(yearStartMonth) + '-01';\n  if (unit === 'quarter') {\n    let qm = m - (((m - yearStartMonth + 12) % 12) % 3);\n    let qy = y;\n    if (qm < 1) { qm += 12; qy -= 1; }\n    return qy + '-' + pad(qm) + '-01';\n  }\n  throw new Error('Not a period: ' + unit);\n}\n/** The last day of the period that starts on `start`. */\nfunction periodEnd(unit, start, yearStartMonth = 1, weekStart = 1) {\n  const next = unit === 'day' ? addDays(start, 1) : unit === 'week' ? addDays(start, 7) : addMonths(start, unit === 'month' ? 1 : unit === 'quarter' ? 3 : 12);\n  return addDays(next, -1);\n}\nfunction addMonths(start, n) {\n  const total = Number(start.slice(0, 4)) * 12 + (Number(start.slice(5, 7)) - 1) + n;\n  return Math.floor(total / 12) + '-' + String((total % 12) + 1).padStart(2, '0') + '-01';\n}\n/** The period that ended most recently before today in the time zone, then the ones before it: [{ start, end }], newest first. */\nfunction endedPeriods(unit, now, tz, count = 1, yearStartMonth = 1, weekStart = 1) {\n  const out = [];\n  let end = addDays(periodStart(unit, todayIn(now, tz), yearStartMonth, weekStart), -1);\n  for (let i = 0; i < count; i++) {\n    const start = periodStart(unit, end, yearStartMonth, weekStart);\n    out.push({ start, end });\n    end = addDays(start, -1);\n  }\n  return out;\n}\nconst daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS);\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst shortDay = (s) => Number(s.slice(8, 10)) + ' ' + MONTHS[Number(s.slice(5, 7)) - 1];\n/** The Value Note of a snapshot figure filed after the closing window (decision 3f). */\nfunction lateNote(daysLate, today) { return 'Approximate: filed ' + daysLate + (daysLate === 1 ? ' day' : ' days') + ' late, read as it stood on ' + shortDay(today); }\n/** Reads a figure text \"name\" or \"name:key=value\" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] }, rest?: pattern text of what follows the \":\" whole, needsRest?: true, as?: the name the figure is read as, toDate?: true } }.\n * The text is only a lookup key: an unknown name or a value the table does not allow is refused with the reason, never passed on. */\nfunction parseFigure(text, table) {\n  const t = String(text ?? '');\n  if (!FIGURE_TEXT.test(t)) return { why: 'its figure is not written as name or name:key=value' };\n  const [name, ...rest] = t.split(':');\n  if (!Object.prototype.hasOwnProperty.call(table, name)) return { why: 'the figure \"' + name + '\" is not one this template reads' };\n  const entry = table[name];\n  const args = {};\n  if (rest.length > 1) return { why: 'its figure has more than one \":\"' };\n  // A figure that names one free word (spec 0130, Google Forms): `rest` is the pattern of everything after the \":\", kept whole as args.rest.\n  if (rest.length === 1 && entry.rest && new RegExp(entry.rest).test(rest[0])) return { figure: { name, kind: entry.kind, args: { rest: rest[0] } } };\n  if (rest.length === 0 && entry.rest && entry.needsRest) return { why: 'the figure \"' + name + '\" needs a \":\" and what it reads' };\n  if (rest.length === 1) {\n    const m = /^([a-z]+)=([a-z0-9._-]+)$/.exec(rest[0]);\n    if (!m) return { why: 'the part of its figure after \":\" is not key=value' };\n    const keys = entry.keys || {};\n    if (!Object.prototype.hasOwnProperty.call(keys, m[1])) return { why: 'the figure \"' + name + '\" has no \"' + m[1] + '\"' };\n    const rule = keys[m[1]];\n    const ok = Array.isArray(rule) ? rule.includes(m[2]) : typeof rule === 'string' ? new RegExp(rule).test(m[2]) : rule.test(m[2]);\n    if (!ok) return { why: 'the value of \"' + m[1] + '\" is not one this template accepts' };\n    args[m[1]] = m[2];\n  }\n  return { figure: { name: entry.as || name, kind: entry.kind, args, ...(entry.toDate ? { toDate: true } : {}) } };\n}\n/** What one run does, from the Feed's Metrics (GET /api/v1/feed, every page): { jobs, skipped }.\n * A job is one Metric and one ended, still empty period with how its figure is read: range (ask for from..to), now (a snapshot inside the\n * closing window) or late (a snapshot after it, filed with a Value Note). A skip always names its reason. `figure` of the Metric is used\n * when the server sends it, else the old slug settings `fallback` { slug: 'figure text' }. */\nfunction pickPeriods(metrics, o) {\n  const jobs = [];\n  const skipped = [];\n  const today = todayIn(o.now, o.tz);\n  const lookback = Math.max(1, Math.min(12, Number(o.lookback) || 1));\n  const closingDays = Number.isFinite(Number(o.closingDays)) ? Number(o.closingDays) : 2;\n  const table = o.figures || null;\n  const seen = new Set();\n  for (const m of metrics) {\n    const slug = String(m && m.slug);\n    if (seen.has(slug)) continue;\n    seen.add(slug);\n    if (!PERIOD_UNITS.includes(m.period)) { skipped.push({ metric: slug, why: 'its period \"' + m.period + '\" is not one this template knows' }); continue; }\n    let figure = null;\n    let named = false; // whether the figure came from the Feed, not from the old settings\n    if (table) {\n      named = m.figure !== undefined && m.figure !== null;\n      const text = named ? m.figure : (o.fallback || {})[slug];\n      if (text === undefined || text === null || text === '') { skipped.push({ metric: slug, why: 'it has no figure, and the Settings do not name it' }); continue; }\n      const parsed = parseFigure(text, table);\n      if (!parsed.figure) { skipped.push({ metric: slug, why: parsed.why }); continue; }\n      figure = parsed.figure;\n    }\n    // Weeks start on the weekday of the Metric's current period, as Ziffr counts them (Monday when it does not say).\n    const weekStart = m.period === 'week' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(m.current)) ? weekdayOf(m.current) : 1;\n    const filled = new Set(Array.isArray(m.filled) ? m.filled : []);\n    const empty = endedPeriods(m.period, o.now, o.tz, lookback, o.yearStartMonth || 1, weekStart).filter((p) => !filled.has(p.start));\n    if (empty.length === 0) { skipped.push({ metric: slug, why: 'the last ' + (lookback === 1 ? 'ended period' : lookback + ' ended periods') + ' already ' + (lookback === 1 ? 'has' : 'have') + ' a value' }); continue; }\n    for (const p of empty) {\n      const job = { metric: slug, unit: m.period, period: p.start, from: p.start, to: p.end, figure, mode: 'range' };\n      // A quarter-to-date figure (\"closed-qtd\"): from the start of the quarter the period starts in up to the period's end, never past that quarter.\n      // The old settings name it too, but they always meant that for a week only: their other periods stay as they were.\n      if (figure && figure.toDate && m.period !== 'year' && (named || m.period === 'week')) {\n        job.from = periodStart('quarter', p.start, o.yearStartMonth || 1);\n        const quarterEnd = periodEnd('quarter', job.from);\n        if (quarterEnd < job.to) job.to = quarterEnd;\n        job.until = quarterEnd; // the last closing day of an open deal that can still close in that quarter\n      }\n      if (figure && figure.kind === 'snapshot') {\n        const late = daysBetween(p.end, today);\n        if (late <= closingDays) job.mode = 'now';\n        else { job.mode = 'late'; job.daysLate = late; job.note = lateNote(late, today); }\n      }\n      jobs.push(job);\n    }\n  }\n  return { today, jobs, skipped };\n}\n/** The run's report: one line for each Metric filed, late or skipped. Fails when the run neither sent nor skipped a Metric with a known reason. */\nfunction runReport(picked, sent) {\n  const lines = [];\n  // A job a source node could not fill is skipped with its reason (it names the metric and the period): it is listed as skipped only, never as filed.\n  const failed = (j) => picked.skipped.some((s) => s.metric === j.metric && (s.period === undefined || s.period === j.period));\n  const done = picked.jobs.filter((j) => !failed(j));\n  for (const j of done) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));\n  for (const s of picked.skipped) lines.push('Skipped: ' + s.metric + ': ' + s.why);\n  if (sent === 0 && picked.skipped.length === 0) throw new Error('This run sent nothing and skipped no Metric with a reason: the Feed lists no Metric, or the figures could not be read.');\n  return { sent, skipped: picked.skipped.length, late: done.filter((j) => j.mode === 'late').length, lines, text: lines.join('\\n') };\n}\nconst picked = $('Pick periods').first().json;\nconst asked = $('Questions').all().map((i) => i.json);\nconst answers = $('Read totals').all().map((i) => i.json);\nconst NUMBER = /^-?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?$/;\nconst byKey = new Map();\nasked.forEach((q, i) => {\n  if (q.idle) return;\n  const line = answers[i] && Array.isArray(answers[i].items) && answers[i].items[0];\n  if (!line || !/^\\d+$/.test(String(line.n))) throw new Error('NetSuite did not answer with a count (question ' + (i + 1) + '). No figure was sent: check instanceUrl and the role of the integration.');\n  byKey.set(q.key, line);\n});\nconst MONEY = ['revenue', 'expenses', 'receivables-open', 'receivables-overdue', 'payables-open', 'cash-in-bank', 'sales-orders-value'];\nconst rows = [];\nconst mine = [...((asked[0] && asked[0].refused) || [])];\nfor (const j of (asked[0] && asked[0].jobs) || []) {\n  const line = byKey.get(j.ask);\n  const all = byKey.get(j.seen);\n  if (!line || !all) throw new Error('A question of this run has no answer. No figure was sent.');\n  if (Number(all.n) === 0) {\n    mine.push({ metric: j.metric, period: j.period, why: 'NetSuite showed no such record at all, whenever it was, so nothing is sent (not 0): either there is none, the role may not see them, or the subsidiary or accounting book is wrong.' });\n    continue;\n  }\n  let value = Number(line.n);\n  if (MONEY.includes(j.name)) {\n    if (!j.subsidiary && Number(line.currencies) > 1) { mine.push({ metric: j.metric, period: j.period, why: 'its subsidiaries keep their books in different currencies; name one with \":subsidiary=<id>\"' }); continue; }\n    if (!NUMBER.test(String(line.total))) throw new Error('NetSuite did not give a sum as a number. No figure was sent.');\n    value = Math.round(Number(line.total) * 100) / 100;\n  }\n  rows.push({ metric: j.metric, period: j.period, value, ...(j.note ? { note: j.note } : {}) });\n}\nconst report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);\nif (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }\nreturn [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];\n"
+        "jsCode": "// NetSuite -> Ziffr: the figures of the jobs of \"Pick periods\". \"Questions\" asked what each job needs (one question may serve several\n// Metrics) and \"Read totals\" answered, in the same order, each with one line of NetSuite's own count and sum. This node makes one plain\n// row { metric, period, value, note? } for each job; it adds, subtracts and divides nothing, it only rounds to two decimals.\n//  - 0 is sent when the login sees such records at other times. When it sees none at all, nothing is sent: that is more often a missing\n//    permission, a wrong subsidiary id or a wrong accounting book than a real nothing, and a wrong 0 would stay;\n//  - a sum over subsidiaries with different base currencies (in the period or ever) is never sent: it would mix them. With \"oneWorld: no\"\n//    a sum is sent only after NetSuite showed there is no more than one subsidiary.\n// A run with nothing to do ends here quietly; a run that has something to tell fails with the report.\n// Only the rows are sent to Ziffr: no transaction, name or customer leaves NetSuite.\n// Periods for a Feed flow (spec 0130 decision 2): which ended period of a Metric a flow fills, whether the figure can still be read\n// for it, and the run report. Plain functions and no imports, because the same text is put into the Code nodes (generate.mjs) and run\n// by the tests. Calendar days are written YYYY-MM-DD and counted in UTC arithmetic after the time zone has named \"today\", so a\n// daylight saving week is seven days like any other.\nconst PERIOD_UNITS = ['day', 'week', 'month', 'quarter', 'year'];\nconst DAY_MS = 86400000;\nconst FIGURE_TEXT = /^[a-zA-Z0-9:=._-]{1,80}$/;\nconst dayMs = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };\nconst dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);\nconst addDays = (s, n) => dayOf(dayMs(s) + n * DAY_MS);\nconst weekdayOf = (s) => new Date(dayMs(s)).getUTCDay(); // 0 Sunday .. 6 Saturday\n/** The calendar day it is now in a time zone (an IANA name); throws for a name that is not one. */\nfunction todayIn(now, tz) {\n  let parts;\n  try { parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now); } catch { throw new Error('Settings: timeZone is not a time zone name such as Europe/Berlin.'); }\n  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));\n  return p.year + '-' + p.month + '-' + p.day;\n}\n/** The first day of the period that holds `day`: quarters and years count from the month the fiscal year starts in, weeks from `weekStart` (0 Sunday, 1 Monday). */\nfunction periodStart(unit, day, yearStartMonth = 1, weekStart = 1) {\n  const y = Number(day.slice(0, 4));\n  const m = Number(day.slice(5, 7));\n  if (unit === 'day') return day;\n  if (unit === 'week') return addDays(day, -((weekdayOf(day) - weekStart + 7) % 7));\n  if (unit === 'month') return day.slice(0, 8) + '01';\n  const pad = (n) => String(n).padStart(2, '0');\n  if (unit === 'year') return (m >= yearStartMonth ? y : y - 1) + '-' + pad(yearStartMonth) + '-01';\n  if (unit === 'quarter') {\n    let qm = m - (((m - yearStartMonth + 12) % 12) % 3);\n    let qy = y;\n    if (qm < 1) { qm += 12; qy -= 1; }\n    return qy + '-' + pad(qm) + '-01';\n  }\n  throw new Error('Not a period: ' + unit);\n}\n/** The last day of the period that starts on `start`. */\nfunction periodEnd(unit, start, yearStartMonth = 1, weekStart = 1) {\n  const next = unit === 'day' ? addDays(start, 1) : unit === 'week' ? addDays(start, 7) : addMonths(start, unit === 'month' ? 1 : unit === 'quarter' ? 3 : 12);\n  return addDays(next, -1);\n}\nfunction addMonths(start, n) {\n  const total = Number(start.slice(0, 4)) * 12 + (Number(start.slice(5, 7)) - 1) + n;\n  return Math.floor(total / 12) + '-' + String((total % 12) + 1).padStart(2, '0') + '-01';\n}\n/** The period that ended most recently before today in the time zone, then the ones before it: [{ start, end }], newest first. */\nfunction endedPeriods(unit, now, tz, count = 1, yearStartMonth = 1, weekStart = 1) {\n  const out = [];\n  let end = addDays(periodStart(unit, todayIn(now, tz), yearStartMonth, weekStart), -1);\n  for (let i = 0; i < count; i++) {\n    const start = periodStart(unit, end, yearStartMonth, weekStart);\n    out.push({ start, end });\n    end = addDays(start, -1);\n  }\n  return out;\n}\nconst daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS);\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst shortDay = (s) => Number(s.slice(8, 10)) + ' ' + MONTHS[Number(s.slice(5, 7)) - 1];\n/** The Value Note of a snapshot figure filed after the closing window (decision 3f). */\nfunction lateNote(daysLate, today) { return 'Approximate: filed ' + daysLate + (daysLate === 1 ? ' day' : ' days') + ' late, read as it stood on ' + shortDay(today); }\n/** Reads a figure text \"name\" or \"name:key=value\" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] }, rest?: pattern text of what follows the \":\" whole, needsRest?: true, as?: the name the figure is read as, toDate?: true } }.\n * The text is only a lookup key: an unknown name or a value the table does not allow is refused with the reason, never passed on. */\nfunction parseFigure(text, table) {\n  const t = String(text ?? '');\n  if (!FIGURE_TEXT.test(t)) return { why: 'its figure is not written as name or name:key=value' };\n  const [name, ...rest] = t.split(':');\n  if (!Object.prototype.hasOwnProperty.call(table, name)) return { why: 'the figure \"' + name + '\" is not one this template reads' };\n  const entry = table[name];\n  const args = {};\n  if (rest.length > 1) return { why: 'its figure has more than one \":\"' };\n  // A figure that names one free word (spec 0130, Google Forms): `rest` is the pattern of everything after the \":\", kept whole as args.rest.\n  if (rest.length === 1 && entry.rest && new RegExp(entry.rest).test(rest[0])) return { figure: { name, kind: entry.kind, args: { rest: rest[0] } } };\n  if (rest.length === 0 && entry.rest && entry.needsRest) return { why: 'the figure \"' + name + '\" needs a \":\" and what it reads' };\n  if (rest.length === 1) {\n    const m = /^([a-z]+)=([a-z0-9._-]+)$/.exec(rest[0]);\n    if (!m) return { why: 'the part of its figure after \":\" is not key=value' };\n    const keys = entry.keys || {};\n    if (!Object.prototype.hasOwnProperty.call(keys, m[1])) return { why: 'the figure \"' + name + '\" has no \"' + m[1] + '\"' };\n    const rule = keys[m[1]];\n    const ok = Array.isArray(rule) ? rule.includes(m[2]) : typeof rule === 'string' ? new RegExp(rule).test(m[2]) : rule.test(m[2]);\n    if (!ok) return { why: 'the value of \"' + m[1] + '\" is not one this template accepts' };\n    args[m[1]] = m[2];\n  }\n  return { figure: { name: entry.as || name, kind: entry.kind, args, ...(entry.toDate ? { toDate: true } : {}) } };\n}\n/** What one run does, from the Feed's Metrics (GET /api/v1/feed, every page): { jobs, skipped }.\n * A job is one Metric and one ended, still empty period with how its figure is read: range (ask for from..to), now (a snapshot inside the\n * closing window) or late (a snapshot after it, filed with a Value Note). A skip always names its reason. `figure` of the Metric is used\n * when the server sends it, else the old slug settings `fallback` { slug: 'figure text' }. */\nfunction pickPeriods(metrics, o) {\n  const jobs = [];\n  const skipped = [];\n  const today = todayIn(o.now, o.tz);\n  const lookback = Math.max(1, Math.min(12, Number(o.lookback) || 1));\n  const closingDays = Number.isFinite(Number(o.closingDays)) ? Number(o.closingDays) : 2;\n  const table = o.figures || null;\n  const seen = new Set();\n  for (const m of metrics) {\n    const slug = String(m && m.slug);\n    if (seen.has(slug)) continue;\n    seen.add(slug);\n    if (!PERIOD_UNITS.includes(m.period)) { skipped.push({ metric: slug, why: 'its period \"' + m.period + '\" is not one this template knows' }); continue; }\n    let figure = null;\n    let named = false; // whether the figure came from the Feed, not from the old settings\n    if (table) {\n      named = m.figure !== undefined && m.figure !== null;\n      const text = named ? m.figure : (o.fallback || {})[slug];\n      if (text === undefined || text === null || text === '') { skipped.push({ metric: slug, why: 'it has no figure, and the Settings do not name it' }); continue; }\n      const parsed = parseFigure(text, table);\n      if (!parsed.figure) { skipped.push({ metric: slug, why: parsed.why }); continue; }\n      figure = parsed.figure;\n    }\n    // Weeks start on the weekday of the Metric's current period, as Ziffr counts them (Monday when it does not say).\n    const weekStart = m.period === 'week' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(m.current)) ? weekdayOf(m.current) : 1;\n    const filled = new Set(Array.isArray(m.filled) ? m.filled : []);\n    const empty = endedPeriods(m.period, o.now, o.tz, lookback, o.yearStartMonth || 1, weekStart).filter((p) => !filled.has(p.start));\n    if (empty.length === 0) { skipped.push({ metric: slug, why: 'the last ' + (lookback === 1 ? 'ended period' : lookback + ' ended periods') + ' already ' + (lookback === 1 ? 'has' : 'have') + ' a value' }); continue; }\n    for (const p of empty) {\n      const job = { metric: slug, unit: m.period, period: p.start, from: p.start, to: p.end, figure, mode: 'range' };\n      // A quarter-to-date figure (\"closed-qtd\"): from the start of the quarter the period starts in up to the period's end, never past that quarter.\n      // The old settings name it too, but they always meant that for a week only: their other periods stay as they were.\n      if (figure && figure.toDate && m.period !== 'year' && (named || m.period === 'week')) {\n        job.from = periodStart('quarter', p.start, o.yearStartMonth || 1);\n        const quarterEnd = periodEnd('quarter', job.from);\n        if (quarterEnd < job.to) job.to = quarterEnd;\n        job.until = quarterEnd; // the last closing day of an open deal that can still close in that quarter\n      }\n      if (figure && figure.kind === 'snapshot') {\n        const late = daysBetween(p.end, today);\n        if (late <= closingDays) job.mode = 'now';\n        else { job.mode = 'late'; job.daysLate = late; job.note = lateNote(late, today); }\n      }\n      jobs.push(job);\n    }\n  }\n  return { today, jobs, skipped };\n}\n/** The run's report: one line for each Metric filed, late or skipped. Fails when the run neither sent nor skipped a Metric with a known reason. */\nfunction runReport(picked, sent) {\n  const lines = [];\n  // A job a source node could not fill is skipped with its reason (it names the metric and the period): it is listed as skipped only, never as filed.\n  const failed = (j) => picked.skipped.some((s) => s.metric === j.metric && (s.period === undefined || s.period === j.period));\n  const done = picked.jobs.filter((j) => !failed(j));\n  for (const j of done) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));\n  for (const s of picked.skipped) lines.push('Skipped: ' + s.metric + ': ' + s.why);\n  if (sent === 0 && picked.skipped.length === 0) throw new Error('This run sent nothing and skipped no Metric with a reason: the Feed lists no Metric, or the figures could not be read.');\n  return { sent, skipped: picked.skipped.length, late: done.filter((j) => j.mode === 'late').length, lines, text: lines.join('\\n') };\n}\nconst picked = $('Pick periods').first().json;\nconst asked = $('Questions').all().map((i) => i.json);\nconst answers = $('Read totals').all().map((i) => i.json);\nconst NUMBER = /^-?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?$/;\nconst byKey = new Map();\nasked.forEach((q, i) => {\n  if (q.idle) return;\n  const line = answers[i] && Array.isArray(answers[i].items) && answers[i].items[0];\n  if (!line || !/^\\d+$/.test(String(line.n))) throw new Error('NetSuite did not answer with a count (question ' + (i + 1) + '). No figure was sent: check instanceUrl and the role of the integration.');\n  byKey.set(q.key, line);\n});\nconst MONEY = ['revenue', 'expenses', 'receivables-open', 'receivables-overdue', 'payables-open', 'cash-in-bank', 'sales-orders-value'];\n// With \"oneWorld: no\" nothing above looks at currencies, so two questions make sure of it. An answer counts when it is 0 or 1 subsidiary,\n// or NetSuite says that it has no such record or field (an account without OneWorld may). A role without the right to see subsidiaries\n// gets the same words for the first, which is why the lines of transactions are asked as well.\nconst noneMissing = (answer) => {\n  const status = Number(answer && answer.statusCode);\n  const body = (answer && answer.body) || {};\n  if (status === 200) return Array.isArray(body.items) && /^[01]$/.test(String(body.items[0] && body.items[0].n));\n  const text = JSON.stringify(body);\n  return status === 400 && /subsidiary/i.test(text) && /not found|unknown identifier/i.test(text);\n};\nconst oneWorld = String($('Settings').first().json.oneWorld ?? '').trim().toLowerCase();\nconst oneCompany = oneWorld === 'yes' || ['Count subsidiaries', 'Count line subsidiaries'].every((name) => noneMissing($(name).first().json));\nconst rows = [];\nconst mine = [...((asked[0] && asked[0].refused) || [])];\nfor (const j of (asked[0] && asked[0].jobs) || []) {\n  const line = byKey.get(j.ask);\n  const all = byKey.get(j.seen);\n  if (!line || !all) throw new Error('A question of this run has no answer. No figure was sent.');\n  if (Number(all.n) === 0) {\n    mine.push({ metric: j.metric, period: j.period, why: 'NetSuite showed no such record at all, whenever it was, so nothing is sent (not 0): either there is none, the role may not see them, or the subsidiary or accounting book is wrong.' });\n    continue;\n  }\n  let value = Number(line.n);\n  if (MONEY.includes(j.name)) {\n    if (!oneCompany) { mine.push({ metric: j.metric, period: j.period, why: 'the Settings say oneWorld: no, but NetSuite did not show that there is only one subsidiary, so the sum is not sent; set oneWorld to yes' }); continue; }\n    if (oneWorld === 'yes' && !j.subsidiary && (Number(all.currencies) !== 1 || (Number(line.n) > 0 && Number(line.currencies) !== 1))) { mine.push({ metric: j.metric, period: j.period, why: 'its subsidiaries keep their books in different currencies; name one with \":subsidiary=<id>\"' }); continue; }\n    if (!NUMBER.test(String(line.total))) throw new Error('NetSuite did not give a sum as a number. No figure was sent.');\n    value = Math.round(Number(line.total) * 100) / 100;\n  }\n  rows.push({ metric: j.metric, period: j.period, value, ...(j.note ? { note: j.note } : {}) });\n}\nconst report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);\nif (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }\nreturn [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];\n"
       },
       "id": "58772f01-80ad-509f-bed2-da18f3393b41",
       "name": "Figures",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2420,
         300
       ]
     },
@@ -343,7 +441,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
+        2640,
         300
       ]
     },
@@ -387,7 +485,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2420,
+        2860,
         300
       ],
       "credentials": {
@@ -406,7 +504,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        3080,
         300
       ]
     },
@@ -515,7 +613,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        2860,
+        3300,
         300
       ]
     },
@@ -528,7 +626,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        3520,
         200
       ]
     },
@@ -541,7 +639,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        3520,
         440
       ]
     },
@@ -572,7 +670,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3080,
+        3520,
         680
       ],
       "credentials": {
@@ -593,7 +691,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        2860,
+        3300,
         500
       ]
     },
@@ -630,7 +728,7 @@
     {
       "parameters": {
         "content": "What it reads\n\nSigns in with the certificate, then asks NetSuite for sums and counts only (SuiteQL, read only). No transaction, name or customer is read.",
-        "width": 1530,
+        "width": 1970,
         "height": 190
       },
       "id": "30ea3306-b1ad-52d0-bb95-09b051d7e694",
@@ -653,7 +751,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2190,
+        2630,
         80
       ]
     },
@@ -668,7 +766,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2410,
+        2850,
         80
       ]
     },
@@ -683,7 +781,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3070,
+        3510,
         300
       ]
     },
@@ -767,6 +865,28 @@
       ]
     },
     "Get access token": {
+      "main": [
+        [
+          {
+            "node": "Count subsidiaries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count subsidiaries": {
+      "main": [
+        [
+          {
+            "node": "Count line subsidiaries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count line subsidiaries": {
       "main": [
         [
           {

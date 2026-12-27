@@ -90,7 +90,7 @@ Example: the monthly Metric "Incidents resolved, Network" takes `incidents-resol
 
 **Open incidents read late.** The backlog cannot be read for a past day. A run within two days after the period ended files it as it stands; a later run does too, with a note that it is approximate (a Feed made with **New Feed** saves no Value Notes: only the run's output says so).
 
-**Zero.** A 0 is sent only when the user sees such records at other times. If it sees none at all (no role, a wrong group id, or a table you do not use), nothing is sent and the run says so.
+**Zero.** A 0 is sent only when the user sees such records at other times. If it sees none at all (no role, a wrong group id, or a table you do not use), nothing is sent and the run says so. The same holds when no such record has the date field filled from 1971 on, for example when nothing was ever resolved.
 
 ## How ServiceNow is read
 
@@ -99,7 +99,7 @@ Example: the monthly Metric "Incidents resolved, Network" takes `incidents-resol
 | Counts | `GET /api/now/stats/<table>?sysparm_count=true` with a fixed `sysparm_query`; one request for each different question, and one more without dates for each table and group. |
 | Average | `sysparm_avg_fields=calendar_stc`, in seconds, divided by 3600. |
 | Days | A period runs from its first day at 0:00 to the day after its last day, in the time zone of **Settings**, written in GMT. |
-| Wrong fields | ServiceNow can ignore a condition it does not know, and count more than asked. That is why you compare the figures once. |
+| Wrong fields | ServiceNow can ignore a condition it does not know, and count more than asked. So for each date field a figure uses, the workflow also asks for records from before 1971 (must be 0) and from 1971 on (must be above 0), and for SLA figures for a target that does not exist (must be 0). If one comes out wrong, nothing is sent for that figure and the run says why. Other conditions are not checked this way: compare the figures once. |
 
 | File | Direction | What it does |
 |---|---|---|

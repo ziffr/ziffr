@@ -20,8 +20,13 @@ const settings = { ziffrUrl: "https://ziffr.example", instanceUrl: "https://acme
 const month = (slug: string, figure: string) => ({ slug, period: "month", current: "2026-10-01", filled: [], figure });
 const FIGURES = ["tickets-opened", "tickets-solved", "tickets-open", "tickets-open-high", "satisfaction-good", "satisfaction-bad"];
 
+/** The control questions as a Zendesk that takes every date answers them: nothing from before 1971, something from 1971 on. */
+const nothing = (q: string) => /<(1970-12-31|1971-01-01)T/.test(q);
+const something = (q: string) => />=(1970-12-31|1971-01-01)T/.test(q);
+const working = (rest: (q: string) => unknown) => (q: string) => (nothing(q) ? 0 : something(q) ? 9 : rest(q));
+
 /** One run up to the rows: the fake answers every search of "Questions" with what `answer` says for its query. */
-async function go(metrics: object[], answer: (query: string) => unknown = () => 4, extra: Partial<typeof settings> = {}) {
+async function go(metrics: object[], answer: (query: string) => unknown = working(() => 4), extra: Partial<typeof settings> = {}) {
   const nodes: Record<string, Item[]> = { Settings: [{ json: { ...settings, ...extra } }], "What is filled": [{ json: { name: "f", year_start_month: 1, metrics: { items: metrics, next: null } } }] };
   nodes["Pick periods"] = await run("Pick periods", nodes);
   nodes.Questions = await run("Questions", nodes);
@@ -67,11 +72,25 @@ describe("zendesk-feed", () => {
   });
 
   it("sends 0 only when such tickets exist at other times", async () => {
-    const quiet = await go([month("a", "satisfaction-bad")], (q) => (q.includes("solved>=") ? 0 : 3));
+    const quiet = await go([month("a", "satisfaction-bad")], working((q) => (q.includes("solved>=") ? 0 : 3)));
     expect(quiet.figures!.rows).toMatchObject([{ value: 0 }]);
     const none = await go([month("a", "satisfaction-bad")], () => 0);
     expect(none.figures!.rows).toEqual([]);
     expect(none.figures!.skipped[0].why).toContain("not 0");
+  });
+
+  it("sends nothing for a figure when Zendesk does not take a date as it was written, and says which", async () => {
+    // Left out, the condition matches everything, also "before 1971".
+    const left = await go([month("a", "tickets-opened"), month("b", "tickets-open")], (q) => (nothing(q) && q.includes("created<") ? 7 : working(() => 4)(q)));
+    expect(left.figures!.rows.map((r) => r.metric)).toEqual(["b"]);
+    expect(left.figures!.skipped[0].why).toContain('did not apply the condition on "created"');
+    // Not understood, it matches nothing: no 0 is filed.
+    const none = await go([month("a", "tickets-solved")], (q) => (q.includes("solved") && /[<>]/.test(q.replace("status<solved", "")) ? 0 : 4));
+    expect(none.figures!.rows).toEqual([]);
+    expect(none.figures!.skipped[0].why).toContain('matched no ticket with a "solved" date');
+    // The controls are asked in the same group and rating.
+    const own = await go([month("a", "satisfaction-good:group=360001234567")]);
+    expect(own.queries.filter((q) => something(q) || nothing(q)).every((q) => q.includes("group:360001234567") && q.includes("satisfaction:good"))).toBe(true);
   });
 
   it("fails on an answer that is not a count, and on another address", async () => {

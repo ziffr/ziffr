@@ -3,6 +3,7 @@
 // node makes one plain row { metric, period, value, note? } for each job; it adds, subtracts and divides nothing but seconds into hours.
 //  - 0 is sent when the login sees such records at other times. When it sees none at all (of that table, or of that assignment group),
 //    nothing is sent: that is more often a missing role or a wrong sys_id than a real nothing, and a wrong 0 would stay;
+//  - nothing is sent for a figure whose control questions come out wrong: ServiceNow then did not apply a condition it was given;
 //  - the average resolution time is not sent for a period in which no incident was resolved.
 // A run with nothing to do ends here quietly; a run that has something to tell fails with the report.
 // Only the rows are sent to Ziffr: no record, name or sys_id leaves n8n.
@@ -25,6 +26,13 @@ for (const j of (asked[0] && asked[0].jobs) || []) {
   if (!stats || !all) throw new Error('A question of this run has no answer. No figure was sent.');
   if (Number(all.count) === 0) {
     mine.push({ metric: j.metric, period: j.period, why: 'ServiceNow showed no such record at all, whenever it was, so nothing is sent (not 0): either there is none, the ServiceNow user may not see them, or the assignment group id is wrong.' });
+    continue;
+  }
+  const wrong = (j.checks || []).find((c) => !byKey.has(c.key) || (c.want === 'none') !== (Number(byKey.get(c.key).count) === 0));
+  if (wrong) {
+    mine.push({ metric: j.metric, period: j.period, why: wrong.want === 'none'
+      ? 'ServiceNow did not apply the condition on "' + wrong.field + '" (it matched records that cannot exist), so the count would be too high and nothing is sent.'
+      : 'ServiceNow matched no record with a "' + wrong.field + '" from 1971 on, so either none is filled or the date condition does not work, and nothing is sent.' });
     continue;
   }
   let value = Number(stats.count);

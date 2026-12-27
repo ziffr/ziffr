@@ -30,6 +30,11 @@ const month = (slug: string, figure: string, extra: Param = {}) => ({ slug, peri
 /** ServiceNow answers numbers as text. */
 const stats = (count: number, avg?: string) => ({ result: { stats: { count: String(count), ...(avg === undefined ? {} : { avg: { calendar_stc: avg } }) } } });
 
+/** The control questions as a ServiceNow that applies every condition answers them: nothing from before 1971, and no made-up SLA target. */
+const early = (q: Q, op: "<" | ">=") => new RegExp(`${op}javascript:gs\\.dateGenerate\\('(1970-12-31|1971-01-01)'`).test(decoded(q));
+const nothing = (q: Q) => early(q, "<") || decoded(q).includes("ziffr_no_such_target");
+const working = (rest: (q: Q) => Param) => (q: Q) => (nothing(q) ? stats(0) : early(q, ">=") ? stats(9) : rest(q));
+
 async function go(metrics: Param[], o: { timeZone?: string; at?: string; answer?: (q: Q) => Param } = {}) {
   const nodes: Nodes = {
     Settings: [{ json: { ziffrUrl: "https://z.example", instanceUrl: "https://acme.service-now.com", timeZone: o.timeZone ?? "UTC" } }],
@@ -38,7 +43,7 @@ async function go(metrics: Param[], o: { timeZone?: string; at?: string; answer?
   nodes["Pick periods"] = await run("Pick periods", nodes, o);
   nodes.Questions = await run("Questions", nodes, o);
   const questions = nodes.Questions.map((i) => i.json as unknown as Q);
-  nodes["Read totals"] = questions.map((q) => ({ json: (o.answer ?? (() => stats(5, "5400")))(q) }));
+  nodes["Read totals"] = questions.map((q) => ({ json: (o.answer ?? working(() => stats(5, "5400")))(q) }));
   const figures = await run("Figures", nodes, o);
   const out = figures.length ? await run("Shape values", nodes, { ...o, input: figures }) : [];
   return {
@@ -79,6 +84,7 @@ describe("servicenow-feed.json", () => {
       const r = await go([month("m", `${name}:group=${GROUP}`)]);
       expect(r.items.map((i) => i.metric), name).toEqual(["m"]);
       for (const p of r.questions.map(decoded)) {
+        if (p.includes("ziffr_no_such_target")) expect(name).toMatch(/^sla-/);
         expect(p.startsWith(`${table}?`), name).toBe(true);
         expect(p, name).toContain(`${field}=${GROUP}`);
       }
@@ -98,9 +104,25 @@ describe("servicenow-feed.json", () => {
     expect(r.items).toEqual([{ metric: "hours", period: "2026-09-01", value: 1.5 }]);
     expect(decoded(r.questions[0])).toContain("sysparm_avg_fields=calendar_stc");
     const dated = (q: Q) => decoded(q).includes("dateGenerate");
-    const zero = await go([month("z", "incidents-opened"), month("hours", "resolve-hours")], { answer: (q) => stats(dated(q) ? 0 : 3) });
+    const zero = await go([month("z", "incidents-opened"), month("hours", "resolve-hours")], { answer: working((q) => stats(dated(q) ? 0 : 3)) });
     expect(zero.items.map((i) => [i.metric, i.value])).toEqual([["z", 0]]);
     await expect(go([month("z", "incidents-opened")], { answer: () => stats(0) })).rejects.toThrow(/no such record/);
+  });
+  it("sends nothing for a figure when ServiceNow does not apply a condition, and says which", async () => {
+    // ServiceNow drops a condition it does not know: the question then matches everything, also "before 1971".
+    const dropped = (field: string) => (q: Q) => (early(q, "<") && decoded(q).includes(`${field}<`) ? stats(7) : working(() => stats(5, "5400"))(q));
+    for (const [figure, field] of [["incidents-opened", "opened_at"], ["incidents-resolved", "resolved_at"], ["resolve-hours", "resolved_at"], ["sla-met", "end_time"], ["requests-closed", "closed_at"]]) {
+      await expect(go([month("m", figure)], { answer: dropped(field) }), figure).rejects.toThrow(`did not apply the condition on "${field}"`);
+    }
+    // A field nobody fills, or a date form that matches nothing: no 0 is filed.
+    const unmatched = (q: Q) => (early(q, ">=") ? stats(0) : working(() => stats(0))(q));
+    await expect(go([month("m", "incidents-resolved")], { answer: (q) => (decoded(q).includes("dateGenerate") ? unmatched(q) : stats(3)) })).rejects.toThrow(/matched no record with a "resolved_at"/);
+    const target = (q: Q) => (decoded(q).includes("ziffr_no_such_target") ? stats(4) : working(() => stats(5))(q));
+    await expect(go([month("m", "sla-breached")], { answer: target })).rejects.toThrow(/sla\.target/);
+    const other = await go([month("m", "sla-met"), month("o", "incidents-open")], { answer: target });
+    expect(other.items.map((i) => i.metric)).toEqual(["o"]);
+    // The controls are asked in the same scope as the figure.
+    for (const p of (await go([month("m", `sla-met:group=${GROUP}`)])).questions.map(decoded)) expect(p).toContain(`task.assignment_group=${GROUP}`);
   });
   it("stops when ServiceNow does not answer with a count, and asks nothing that counts when every period is filled", async () => {
     await expect(go([month("m", "incidents-opened")], { answer: () => ({ error: { message: "User Not Authenticated" } }) })).rejects.toThrow(/did not answer with a count/);

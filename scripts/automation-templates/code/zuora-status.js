@@ -5,7 +5,7 @@ const FILE = /^https:\/\/[a-z0-9.-]+\.amazonaws\.com\/[^\s]*$/i;
 const jobs = $input.all().map((i) => (i.json && i.json.data) || {});
 for (const d of jobs) {
   if (typeof d.id !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(d.id)) throw new Error('Zuora did not answer with a query job. No figure was sent: check baseUrl and the Zuora user\'s permission "Run Data Queries".');
-  if (d.queryStatus === 'failed' || d.queryStatus === 'cancelled') throw new Error('Zuora says the query job ' + d.queryStatus + '. No figure was sent. Open the job under Data Query in Zuora to see why.');
+  if (d.queryStatus === 'failed' || d.queryStatus === 'cancelled') throw new Error('Zuora says the query job ' + d.queryStatus + '. No figure was sent. Open the job under Data Query in Zuora to see why. Without Invoice Settlement set creditMemos to no in Settings; without Charge Metrics, leave mrr out.');
 }
 const done = jobs.every((d) => d.queryStatus === 'completed');
 if (!done && $runIndex >= 59) throw new Error('Zuora had not finished the queries after about 15 minutes. No figure was sent; the next run asks again.');

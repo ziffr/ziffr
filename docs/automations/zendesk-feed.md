@@ -77,6 +77,8 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 
 **Zero.** A 0 is sent only when the user sees such tickets at other times. If it sees none at all (no right, a wrong group id, or no rated ticket for a satisfaction figure), nothing is sent and the run says so.
 
+**Dates are checked.** For each date field a figure uses (`created`, `solved`), the workflow also asks, in the same group and rating, for tickets from before 1971 (must be 0) and from 1971 on (must be above 0). If Zendesk left a date out or did not understand it, one of the two comes out wrong: nothing is sent for that figure and the run says why. So a figure by solved date is sent only once a ticket has been solved.
+
 There is no ratio such as a satisfaction score: send `satisfaction-good` and `satisfaction-bad` and make the share in Ziffr as a calculated Metric.
 
 **Not included: SLA breaches, first reply time and resolution time.** Zendesk's search returns no total for them. Ticket Metrics and SLA events are listed ticket by ticket, and Zendesk Explore, which does total them, offers no public query API that this template could ask. Reading every ticket would be against what this template does.

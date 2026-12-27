@@ -18,13 +18,13 @@ First, in Ziffr, make the Metrics and a [Feed](../guides/feeds.md) (you need to 
 
 <!-- steps:start n8n/zuora (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Zuora make a **user used for nothing else**, with a role of its own: the platform permissions **Run Data Queries (In UI Or API)** and **Data Query UI Access**, read access to subscriptions, accounts, invoices and payments, and **no right to create, change or delete anything**. The workflow can do at most what this user can. If you have several entities, the user's default entity is the one read.
+1. In Zuora make a **user used for nothing else**, with a role of its own: the platform permissions **Run Data Queries (In UI Or API)** and **Data Query UI Access**, read access to subscriptions, accounts, invoices, credit memos, payments and Charge Metrics, and **no right to create, change or delete anything**. The workflow can do at most what this user can. If you have several entities, the user's default entity is the one read.
 2. For that user make an **OAuth client** (Settings, Administration, Manage Users, open the user). Copy the **client ID** and the **client secret** (shown once).
 3. Find your **REST address**: the host of your Zuora environment, such as `https://rest.eu.zuora.com` or `https://rest.apisandbox.zuora.com`.
 4. In n8n make an **OAuth2 API** credential named `Zuora OAuth2`: Grant Type **Client Credentials**, Access Token URL `<your REST address>/oauth/token`, the client ID and secret, Authentication **Body**. Under **Allowed HTTP Request Domains** choose your Zuora REST host only. n8n fetches new access tokens by itself; no one has to sign in again.
 5. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 6. In n8n choose **Workflows, Import from file** and pick `zuora-feed.json`.
-7. Open the **Settings** node: your Zuora REST address (`baseUrl`; only one of Zuora's own REST hosts is taken, since the sign-in is sent there), `currencyFrom` (`account`, or `subscription` if you use Multiple Currencies per account) and your time zone.
+7. Open the **Settings** node: your Zuora REST address (`baseUrl`; only one of Zuora's own REST hosts is taken, since the sign-in is sent there), `currencyFrom` (`account`, or `subscription` if you use Multiple Currencies per account), `creditMemos` (`yes`, or `no` without Invoice Settlement) and your time zone.
 8. In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `mrr` or `payments-collected`. For one currency add `:currency=` and its three letters in lower case. The guide lists the figures.
 9. Choose the credential `Zuora OAuth2` in **Submit query** and **Check jobs**.
 10. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
@@ -46,7 +46,7 @@ On the first run, watch for:
 |---|---|
 | A user and a role used for nothing else | The login the workflow holds can do whatever this user can, also on Zuora's other APIs. You can remove it alone. |
 | **Run Data Queries (In UI Or API)** and **Data Query UI Access** (platform permissions) | Running the queries. |
-| Read access to subscriptions, rate plan charges, accounts, invoices and payments | A query answers only with what the user may see. Which role gives exactly this and nothing more is not confirmed: if a figure is missing or too low, look here first. |
+| Read access to subscriptions, rate plan charges, Charge Metrics, accounts, invoices, credit memos and payments | A query answers only with what the user may see. Which role gives exactly this and nothing more is not confirmed: if a figure is missing or too low, look here first. |
 | **No** right to create, change or delete, and no billing, payment or administration rights | Data Query itself only reads. The rest of Zuora does not. |
 
 ## Sign-in, and what expires when
@@ -65,19 +65,25 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 
 | Figure | What Zuora counts or adds up | Read late |
 |---|---|---|
-| `mrr` | The monthly recurring amount of the recurring charges in effect on the period's last day, of subscriptions running that day. **Before discounts**; one-time and usage charges are not in it. | Approximate |
+| `mrr` | The monthly recurring amount **after discounts** of the recurring charges in effect on the period's last day, of subscriptions running that day (Zuora's own net MRR, from Charge Metrics). One-time and usage charges are not in it. | Approximate |
 | `active-subscriptions` | Subscriptions whose term started on or before the period's last day and had not ended then. | Approximate |
 | `new-subscriptions` | Subscriptions whose original term started in the period. | No note |
 | `cancelled-subscriptions` | Subscriptions in status Cancelled whose cancelled date lies in the period. | No note |
-| `amount-invoiced` | The total (with tax) of **posted** invoices with an invoice date in the period. | No note |
-| `payments-collected` | The amount of **processed** payments with a payment date in the period. | No note |
-| `receivables-overdue` | What is still unpaid today on posted invoices that were due before the period's last day. | Approximate |
+| `amount-invoiced` | The total of **posted** invoices dated in the period, **less posted credit memos** dated in it. **Tax is included.** | No note |
+| `payments-collected` | The amount of **processed** payments with a payment date in the period, tax included. **Refunds are not subtracted.** | No note |
+| `receivables-overdue` | What is still unpaid today on posted invoices that were due before the period's last day, tax included. | Approximate |
+
+Put the same words in each Metric's description (for example "after discounts", "less credit memos, with tax"), so everyone reads the number the same way. The workflow says them on a yellow note too.
+
+**MRR after discounts.** The MRR means the same as in the SaaS metrics Pack. Before it is sent, every recurring charge with a price must have exactly one Charge Metrics row on the period's last day whose amount before discounts equals the charge's. If one is missing, double or different, nothing is sent for MRR and the run says so: a figure before discounts, or one with charges left out, is never filed. Without Charge Metrics in your Data Query the run fails; leave `mrr` out.
+
+**Credit memos.** They exist only with Zuora's Invoice Settlement. Without it, set `creditMemos` to `no` in **Settings** (the amount invoiced is then the posted invoices alone); with `yes` there the run fails.
 
 **Subscription versions.** An amendment makes a new version of a subscription; only the latest version is counted, so a subscription counts once. Drafts and subscriptions waiting for activation or acceptance are not counted. Suspended subscriptions are not in `active-subscriptions` or `mrr`. An ownership transfer makes a new subscription in Zuora and may count as new.
 
-**Posted and draft.** Draft and cancelled invoices are not counted. A **reversed** invoice stays posted and is counted, and **credit memos are not taken off**. Voided payments are not counted; **refunds are not taken off**.
+**Posted and draft.** Draft and cancelled invoices are not counted. A **reversed** invoice stays posted and is counted. Posted credit memos are taken off the amount invoiced, not off overdue receivables unless they were applied to the invoice. Voided payments are not counted.
 
-**One currency:** add `:currency=` and the three letters in lower case, such as `mrr:currency=eur`. A money figure without it is sent only if everything in it has one currency; otherwise nothing is sent and the run says so. Nothing is converted. Set the Metric's unit to that currency. For MRR and the subscription counts the currency is the account's; with Multiple Currencies per account, set `currencyFrom` to `subscription`.
+**One currency:** add `:currency=` and the three letters in lower case, such as `mrr:currency=eur`. A money figure without it is sent only if everything of that kind, in any period, has one currency; otherwise nothing is sent and the run says so. A record without a currency makes the figure fail the same way, also when you name one. Nothing is converted. Set the Metric's unit to that currency. For MRR and the subscription counts the currency is the account's; with Multiple Currencies per account, set `currencyFrom` to `subscription`.
 
 **Dates and time zone.** Invoice, payment and subscription dates in Zuora are calendar days, so nothing is converted. The time zone in **Settings** only says which day is today, and so which periods have ended; set it to your Zuora tenant's time zone. An entry dated back into a period after Ziffr filled it does not change the value there.
 
@@ -105,6 +111,8 @@ n8n saves what each node hands on in its execution history, so whoever may open 
 ## Limits
 
 - Not yet tried against a real tenant.
+- Not confirmed on a tenant: the column names of Charge Metrics and credit memos in Data Query, whether Charge Metrics has a row for older subscriptions, whether its end date counts, how account-level discounts are spread, and that a credit memo's amount is positive. Compare MRR and the amount invoiced with Zuora's reports.
+- A credit memo made by converting a negative invoice is taken off, and that invoice is counted as well, so it may count twice.
 - Only Zuora's own REST hosts (`rest.zuora.com`, `rest.na.zuora.com`, `rest.eu.zuora.com`, `rest.ap.zuora.com` and their sandbox and test hosts).
 - With several entities, only the user's default entity is read.
 - If your Zuora hands out the answer file from another host than `amazonaws.com`, the run stops and says so.

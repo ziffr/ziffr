@@ -26,17 +26,20 @@ const ledger = (types, sign, when) => (j, sub) => {
   const from = ' FROM TransactionAccountingLine tal INNER JOIN Transaction t ON t.id = tal.transaction INNER JOIN Account a ON a.id = tal.account'
     + (oneWorld === 'yes' ? ' INNER JOIN TransactionLine tl ON tl.transaction = tal.transaction AND tl.id = tal.transactionline INNER JOIN Subsidiary s ON s.id = tl.subsidiary' : '');
   const scope = ["tal.posting = 'T'", 'tal.accountingbook = ' + book, 'a.accttype IN (' + types.map((x) => "'" + x + "'").join(', ') + ')', ...(sub ? ['tl.subsidiary = ' + sub] : [])];
-  return { select: 'SELECT COUNT(*) AS n, NVL(SUM(' + amount + '), 0) AS total' + (oneWorld === 'yes' ? CURRENCIES : ''), from, scope, when: when('t.trandate', j) };
+  const currencies = oneWorld === 'yes' ? CURRENCIES : '';
+  return { currencies, select: 'SELECT COUNT(*) AS n, NVL(SUM(' + amount + '), 0) AS total' + currencies, from, scope, when: when('t.trandate', j) };
 };
 // Transactions themselves (sales orders are not posted to the ledger; what is still unpaid stands on the invoice). The header's
 // subsidiary is the one of its main line. Amounts in another currency are brought to the subsidiary's own with the transaction's rate.
 const header = (filter, amount, when) => (j, sub) => {
   const from = ' FROM Transaction t' + (oneWorld === 'yes' ? " INNER JOIN TransactionLine tl ON tl.transaction = t.id AND tl.mainline = 'T' INNER JOIN Subsidiary s ON s.id = tl.subsidiary" : '');
   const scope = [...filter, ...(sub ? ['tl.subsidiary = ' + sub] : [])];
-  const select = 'SELECT COUNT(*) AS n' + (amount ? ', NVL(SUM(' + amount + '), 0) AS total' + (oneWorld === 'yes' ? CURRENCIES : '') : '');
-  return { select, from, scope, when: when(j) };
+  const currencies = amount && oneWorld === 'yes' ? CURRENCIES : '';
+  const select = 'SELECT COUNT(*) AS n' + (amount ? ', NVL(SUM(' + amount + '), 0) AS total' + currencies : '');
+  return { currencies, select, from, scope, when: when(j) };
 };
-const ORDERS = ["t.type = 'SalesOrd'", "t.status <> 'C'"];
+// NetSuite gives a status with or without its type in front, so both ways of writing "cancelled" are left out.
+const ORDERS = ["t.type = 'SalesOrd'", "t.status NOT IN ('C', 'SalesOrd:C')"];
 const ASKS = {
   revenue: ledger(['Income'], 'credit', during),
   expenses: ledger(['COGS', 'Expense', 'OthExpense'], 'debit', during),
@@ -67,7 +70,8 @@ for (const j of picked.jobs) {
   const spec = ASKS[j.figure.name](j, sub);
   const q = spec.select + spec.from + where([...spec.scope, ...spec.when]);
   // "Seen": does this login see any such record at all, whenever it was? It tells a true 0 from a missing right or a wrong id.
-  const seen = 'SELECT COUNT(*) AS n' + spec.from + where(spec.scope);
+  // For money, the currencies of all of them too: a period with one currency says nothing about the ones without bookings in it.
+  const seen = 'SELECT COUNT(*) AS n' + (spec.currencies || '') + spec.from + where(spec.scope);
   asked.set(q, { key: q, q });
   asked.set(seen, { key: seen, q: seen });
   jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, subsidiary: sub || '', note: j.note || '', ask: q, seen });

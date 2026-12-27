@@ -376,6 +376,8 @@ function feedFlow(s, reads) {
   note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
   note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.", x + 430, 660);
   note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
+  // What a figure means where that was a choice, in n8n's own yellow, under the node that makes the rows.
+  if (s.figureNote) note("figures", s.figureNote, x - 20, 460, 300, 460);
   const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "What now", "Route"];
   for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
   w.link("Route", "Check the answers", 0);
@@ -1203,12 +1205,20 @@ const netsuiteReads = (w, x, y) => {
   const token = w.http("Get access token", "POST", netsuiteUrl("/services/rest/auth/oauth2/v1/token"), ["none"], x + 660, y);
   Object.assign(token.parameters, { sendBody: true, contentType: "form-urlencoded", bodyParameters: { parameters: [{ name: "grant_type", value: "client_credentials" }, { name: "client_assertion_type", value: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" }, { name: "client_assertion", value: "={{ $json.token }}" }] }, options: netsuiteOptions() });
   Object.assign(token, netsuiteRetry);
-  w.code("Questions", code("netsuite-questions"), x + 880, y);
+  // For "oneWorld: no" only, "Figures" reads these two: nothing may show a second subsidiary. A "no such record" answer is not a failure.
+  const count = (name, q, nx) => {
+    const n = w.http(name, "POST", netsuiteUrl("/services/rest/query/v1/suiteql"), ["none"], nx, y, { headers: [["Authorization", "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"], ["Prefer", "transient"]], body: JSON.stringify({ q }) });
+    n.parameters.options = { ...netsuiteOptions(), response: { response: { fullResponse: true, neverError: true } } };
+    Object.assign(n, netsuiteRetry);
+  };
+  count("Count subsidiaries", "SELECT COUNT(*) AS n FROM Subsidiary", x + 880);
+  count("Count line subsidiaries", "SELECT COUNT(DISTINCT subsidiary) AS n FROM TransactionLine", x + 1100);
+  w.code("Questions", code("netsuite-questions"), x + 1320, y);
   // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
-  const read = w.http("Read totals", "POST", netsuiteUrl("/services/rest/query/v1/suiteql"), ["none"], x + 1100, y, { headers: [["Authorization", "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"], ["Prefer", "transient"]], body: "={{ JSON.stringify({ q: $json.q }) }}" });
+  const read = w.http("Read totals", "POST", netsuiteUrl("/services/rest/query/v1/suiteql"), ["none"], x + 1540, y, { headers: [["Authorization", "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"], ["Prefer", "transient"]], body: "={{ JSON.stringify({ q: $json.q }) }}" });
   read.parameters.options = netsuiteOptions();
   Object.assign(read, netsuiteRetry);
-  return ["Pick periods", "Sign-in claims", "Sign the claims", "Get access token", "Questions", "Read totals"];
+  return ["Pick periods", "Sign-in claims", "Sign the claims", "Get access token", "Count subsidiaries", "Count line subsidiaries", "Questions", "Read totals"];
 };
 const netsuiteFeed = () => feedFlow({
   ...NETSUITE, key: NETSUITE.id, pagedReader: true,
@@ -1263,7 +1273,8 @@ const zuoraReads = (w, x, y) => {
 const zuoraFeed = () => feedFlow({
   ...ZUORA, key: ZUORA.id, pagedReader: true,
   figures: fill(code("zuora-figures"), { PERIODS: PERIODS_HELPER }),
-  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseUrl", "https://REPLACE-WITH-YOUR-ZUORA-REST-HOST"], ["currencyFrom", "account"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseUrl", "https://REPLACE-WITH-YOUR-ZUORA-REST-HOST"], ["currencyFrom", "account"], ["creditMemos", "yes"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  figureNote: "What the money figures mean\n\n- MRR is after discounts (as in the SaaS metrics Pack).\n- Amount invoiced is posted invoices less posted credit memos.\n- Refunds are not taken off payments collected.\n- Tax is included in amounts invoiced, collected and overdue.\n\nPut the same words in the Metric's description, so everyone reads the number the same way.\n\nWithout Invoice Settlement set creditMemos to no.",
   readMe: "Zuora to Ziffr: values\n\nNot tried against a real Zuora tenant yet.\n\n1. Fill in the Settings node: your Ziffr address, your Zuora REST address and your time zone.\n2. Add the credentials: an OAuth2 API credential named \"Zuora OAuth2\" (grant type Client Credentials, Authentication Body, access token URL <your Zuora REST address>/oauth/token) on Submit query and Check jobs, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: mrr, active-subscriptions, new-subscriptions, cancelled-subscriptions, amount-invoiced, payments-collected, receivables-overdue, with \":currency=eur\" behind it for one currency.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nDetails: docs/automations/zuora-feed.md",
   readNoteText: "What it reads\n\nAsks Zuora Data Query for counts and sums only (read only). A query runs as a job: the flow waits and looks again until it is done. No record, name or customer is read.",
   extraNote: "Not tried against a real Zuora tenant yet.",

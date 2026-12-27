@@ -42,6 +42,10 @@ const ask = (words) => {
   asked.set(query, { key: query, query });
   return query;
 };
+// A date written in a way Zendesk does not take can match nothing, or be left out and match everything. So each date field of a figure
+// is first asked something with only one right answer: nothing is from before 1971, and something is from 1971 on.
+const EARLY = '1971-01-01';
+const DATE_FIELD = /^([a-z_]+)>=/;
 const jobs = [];
 for (const j of picked.jobs) {
   const spec = Object.prototype.hasOwnProperty.call(ASKS, j.figure.name) ? ASKS[j.figure.name] : null;
@@ -50,7 +54,14 @@ for (const j of picked.jobs) {
   if (group !== undefined && !/^[0-9]{1,18}$/.test(group)) throw new Error('A group is not an id of digits. No question was asked.');
   const scope = group === undefined ? [] : ['group:' + group];
   // "Seen": does this login see any such ticket at all, whenever it was? It tells a true 0 from a missing right or a wrong group id.
-  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, note: j.note || '', ask: ask([...scope, ...spec.when(j)]), seen: ask([...scope, ...(spec.any || [])]) });
+  const when = spec.when(j);
+  const any = [...scope, ...(spec.any || [])];
+  const checks = [];
+  for (const field of new Set(when.map((c) => (DATE_FIELD.exec(c) || [])[1]).filter(Boolean))) {
+    checks.push({ want: 'none', field, key: ask([...any, field + '<' + startOfDay(EARLY)]) });
+    checks.push({ want: 'some', field, key: ask([...any, field + '>=' + startOfDay(EARLY)]) });
+  }
+  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, note: j.note || '', ask: ask([...scope, ...when]), seen: ask(any), checks });
 }
 if (asked.size === 0) return [{ json: { idle: true, key: 'idle', query: 'type:ticket created<2000-01-01', jobs } }];
 return [...asked.values()].map((q, i) => ({ json: i === 0 ? { ...q, jobs } : q }));

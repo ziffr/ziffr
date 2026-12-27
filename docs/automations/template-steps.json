@@ -315,13 +315,13 @@
     },
     "n8n/zuora": {
       "steps": [
-        "In Zuora make a **user used for nothing else**, with a role of its own: the platform permissions **Run Data Queries (In UI Or API)** and **Data Query UI Access**, read access to subscriptions, accounts, invoices and payments, and **no right to create, change or delete anything**. The workflow can do at most what this user can. If you have several entities, the user's default entity is the one read.",
+        "In Zuora make a **user used for nothing else**, with a role of its own: the platform permissions **Run Data Queries (In UI Or API)** and **Data Query UI Access**, read access to subscriptions, accounts, invoices, credit memos, payments and Charge Metrics, and **no right to create, change or delete anything**. The workflow can do at most what this user can. If you have several entities, the user's default entity is the one read.",
         "For that user make an **OAuth client** (Settings, Administration, Manage Users, open the user). Copy the **client ID** and the **client secret** (shown once).",
         "Find your **REST address**: the host of your Zuora environment, such as `https://rest.eu.zuora.com` or `https://rest.apisandbox.zuora.com`.",
         "In n8n make an **OAuth2 API** credential named `Zuora OAuth2`: Grant Type **Client Credentials**, Access Token URL `<your REST address>/oauth/token`, the client ID and secret, Authentication **Body**. Under **Allowed HTTP Request Domains** choose your Zuora REST host only. n8n fetches new access tokens by itself; no one has to sign in again.",
         "@feedKey",
         "@import",
-        "Open the **Settings** node: your Zuora REST address (`baseUrl`; only one of Zuora's own REST hosts is taken, since the sign-in is sent there), `currencyFrom` (`account`, or `subscription` if you use Multiple Currencies per account) and your time zone.",
+        "Open the **Settings** node: your Zuora REST address (`baseUrl`; only one of Zuora's own REST hosts is taken, since the sign-in is sent there), `currencyFrom` (`account`, or `subscription` if you use Multiple Currencies per account), `creditMemos` (`yes`, or `no` without Invoice Settlement) and your time zone.",
         "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `mrr` or `payments-collected`. For one currency add `:currency=` and its three letters in lower case. The guide lists the figures.",
         "Choose the credential `Zuora OAuth2` in **Submit query** and **Check jobs**.",
         "@headerAuth",
