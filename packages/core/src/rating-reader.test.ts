@@ -59,6 +59,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/demo-role-packs.ts", "packages/core/src/feed-state.ts", "packages/core/src/feeds.ts", "packages/core/src/fill-in-check.ts", "packages/core/src/first-metric-loop.ts",
   "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
   "packages/core/src/held-sending-settings.ts", // only counts and removes made-up rows; reads no value
+  "packages/core/src/export-runs.ts", // reads which periods hold made-up values, to leave them out; calculates nothing
   "packages/core/src/home-key-numbers.ts",
   "packages/core/src/internal/delivery-send.ts", "packages/core/src/invite-gate.ts", "packages/core/src/late-values.ts", "packages/core/src/metric-delete.ts", "packages/core/src/metric-flow-gather.ts", "packages/core/src/metric-values-export.ts",
   "packages/core/src/note-question.ts", "packages/core/src/operations-figures.ts", "packages/core/src/observation-details.ts", "packages/core/src/owned-data-download.ts", "packages/core/src/pack-after-invite.ts", "packages/core/src/pack-waiting.ts",
