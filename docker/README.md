@@ -189,6 +189,8 @@ These two lines are applied at every start: change the password by changing the 
 
 **When the owner account already exists** (made on the server, or by whoever handed the server to you), and the settings do not hold its password, say so with `ZIFFR_AUTOMATION_OWNER=exists`. Ziffr looks into Automation's database first: without an owner account there, or with a database it cannot read, it does not start, and Automation does not either, so a new one is never open to whoever comes first. To recover, remove the line, run `docker compose up -d`, make the account on the server, then add the line again. Remove it also before you delete the Automation volume.
 
+The owner account is never made through the public address: it answers 404 to n8n's set-up of the first account, with either way of saying who the owner is. After `n8n user-management:reset`, restart Automation and make the owner again on the server: with the two owner lines the start does it; otherwise remove `ZIFFR_AUTOMATION_OWNER=exists`, run `docker compose up -d`, open http://localhost:5678 (from elsewhere: an SSH tunnel), create the account, then add the line again.
+
 **Another way to the editor** (a private network, a proxy of your own): set `ZIFFR_AUTOMATION_EDITOR_URL` to the address people open it at, such as `https://box.internal.example:8443`. Ziffr links there and n8n builds its own links from it; with `https` the sign-in cookie is secure. It opens nothing by itself: the way there is yours to set up, to port 5678 (`ZIFFR_AUTOMATION_PORT`), which listens on 127.0.0.1 only.
 
 | Setting | What it does |

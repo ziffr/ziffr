@@ -381,7 +381,9 @@ function automationSettings() {
   // Port 8443 is published nowhere: the sites on it are for the stack's own networks. The first is the way Ziffr's
   // Webhooks take, so it opens no more than they need.
   const sites = [hooksSite(`https://${host}:8443`)];
-  if (editorOpen) sites.push(`https://${host} {\n\treverse_proxy automation:5678\n}`);
+  // The owner account is never claimed from outside, also not after `n8n user-management:reset`: only on this machine,
+  // through n8n's own port. Caddy compares paths without regard to case, decoded and with slashes merged.
+  if (editorOpen) sites.push(`https://${host} {\n\trespond /rest/owner/setup* 404\n\treverse_proxy automation:5678\n}`);
   if (hooksOnly) sites.push(hooksSite(`https://${host}`));
   // With another HTTPS port than 443, Automation reaches Ziffr at the same address as anyone outside, port included:
   // an address without it would, from an n8n outside the stack, hand a Feed Key to whatever answers on 443. So the
@@ -439,8 +441,9 @@ function editorAddress() {
 }
 
 /**
- * Whether Automation's database says its owner account is set up. n8n may be running, so a copy is read (the volume is
- * mounted read-only). No database, or one that cannot be read, counts as no account.
+ * Whether Automation has a claimed owner account, asked as n8n itself asks: its settings row stays "set up" after
+ * `n8n user-management:reset`, which empties the account. n8n may be running, so a copy is read (the volume is mounted
+ * read-only). No database, or one that cannot be read, counts as no account.
  */
 function automationHasOwner() {
   const from = env.ZIFFR_AUTOMATION_DATA_DIR || "/automation-data";
@@ -453,7 +456,8 @@ function automationHasOwner() {
     const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
     const db = new DatabaseSync(`${copy}/database.sqlite`);
     try {
-      return db.prepare("select value from settings where key = 'userManagement.isInstanceOwnerSetUp'").get()?.value === "true";
+      const claimed = `select 1 from "user" where "roleSlug" = 'global:owner' and kind = 'person' and ("lastActiveAt" is not null or password is not null) limit 1`;
+      return db.prepare(claimed).get() !== undefined;
     } finally {
       db.close();
     }

@@ -89,7 +89,7 @@ test("with a domain the editor is public only once an owner account is set", () 
     assert.equal(read("ca-needed"), null);
 
     assert.equal(again({ ...base, ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: hash }).status, 0);
-    assert.match(read("automation.caddy"), /https:\/\/automation\.ziffr\.example\.com \{\n\treverse_proxy/);
+    assert.match(read("automation.caddy"), /https:\/\/automation\.ziffr\.example\.com \{\n\trespond \/rest\/owner\/setup\* 404\n\treverse_proxy/);
     assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_URL"), "https://automation.ziffr.example.com");
     assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_ZIFFR_URL"), "https://ziffr.example.com");
     assert.equal(value(read("automation.env"), "N8N_INSTANCE_OWNER_MANAGED_BY_ENV"), "true");
@@ -127,31 +127,38 @@ test("an editor address of its own sets the link and n8n's address, with a secur
   }
 });
 
-/** An n8n database that says whether its owner account is set up, in a folder of its own. */
-function n8nData(setUp) {
+/** An n8n database with one owner user as given (null: none), in a folder of its own. Its settings row always says "set up". */
+function n8nData(owner) {
   const dir = mkdtempSync(join(tmpdir(), "ziffr-n8n-data-"));
   const db = new DatabaseSync(join(dir, "database.sqlite"));
   db.exec("create table settings (key text primary key, value text)");
-  db.prepare("insert into settings values ('userManagement.isInstanceOwnerSetUp', ?)").run(String(setUp));
+  db.exec("insert into settings values ('userManagement.isInstanceOwnerSetUp', 'true')");
+  db.exec(`create table "user" ("roleSlug" text, kind text, "lastActiveAt" text, password text)`);
+  if (owner) db.prepare(`insert into "user" values ('global:owner', ?, ?, ?)`).run(owner.kind ?? "person", owner.lastActiveAt ?? null, owner.password ?? null);
   db.close();
   return dir;
 }
 
 test("an owner account that exists opens the editor, and no account refuses the start", () => {
   const base = { COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_OWNER: "exists" };
-  const claimed = n8nData(true);
-  const fresh = n8nData(false);
+  const claimed = n8nData({ password: "x" });
+  const active = n8nData({ lastActiveAt: "2026-01-01" });
+  // What a reset leaves: an owner without password or visit, while the settings row may still say "set up".
+  const reset = n8nData({});
+  const service = n8nData({ kind: "service", password: "x" });
+  const fresh = n8nData(null);
   const empty = mkdtempSync(join(tmpdir(), "ziffr-n8n-data-"));
   const broken = mkdtempSync(join(tmpdir(), "ziffr-n8n-data-"));
   writeFileSync(join(broken, "database.sqlite"), "not a database");
   try {
+    withInit({ ...base, ZIFFR_AUTOMATION_DATA_DIR: active }, ({ result }) => assert.equal(result.status, 0, result.stderr));
     withInit({ ...base, ZIFFR_AUTOMATION_DATA_DIR: claimed }, ({ result, read }) => {
       assert.equal(result.status, 0, result.stderr);
-      assert.match(read("automation.caddy"), /https:\/\/automation\.ziffr\.example\.com \{\n\treverse_proxy/);
+      assert.match(read("automation.caddy"), /https:\/\/automation\.ziffr\.example\.com \{\n\trespond \/rest\/owner\/setup\* 404\n\treverse_proxy/);
       assert.equal(value(read("automation.env"), "N8N_SECURE_COOKIE"), "true");
       assert.doesNotMatch(read("automation.env"), /N8N_INSTANCE_OWNER/);
     });
-    for (const ZIFFR_AUTOMATION_DATA_DIR of [fresh, empty, broken]) {
+    for (const ZIFFR_AUTOMATION_DATA_DIR of [reset, service, fresh, empty, broken]) {
       withInit({ ...base, ZIFFR_AUTOMATION_DATA_DIR }, ({ result, read }) => {
         assert.equal(result.status, 1);
         assert.match(result.stderr, /no owner account yet/);
@@ -161,7 +168,7 @@ test("an owner account that exists opens the editor, and no account refuses the 
     // Where the editor would not be opened anyway, there is nothing to check.
     withInit({ ...base, ZIFFR_AUTOMATION_PUBLIC: "hooks", ZIFFR_AUTOMATION_DATA_DIR: empty }, ({ result }) => assert.equal(result.status, 0, result.stderr));
   } finally {
-    for (const dir of [claimed, fresh, empty, broken]) rmSync(dir, { recursive: true, force: true });
+    for (const dir of [claimed, active, reset, service, fresh, empty, broken]) rmSync(dir, { recursive: true, force: true });
   }
 });
 
