@@ -2,9 +2,10 @@
 // Installation read. The script runs as it is, on a folder of its own.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -112,6 +113,58 @@ test("public hooks only: webhooks and forms, the editor stays private", () => {
   });
 });
 
+test("an editor address of its own sets the link and n8n's address, with a secure cookie over https", () => {
+  const base = { COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_PUBLIC: "hooks" };
+  for (const [given, url, secure] of [["https://Box.tail.example:8443/", "https://box.tail.example:8443", "true"], ["http://10.0.0.5:5678", "http://10.0.0.5:5678", "false"]]) {
+    withInit({ ...base, ZIFFR_AUTOMATION_EDITOR_URL: given }, ({ result, read }) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_URL"), url);
+      assert.equal(value(read("automation.env"), "N8N_EDITOR_BASE_URL"), url);
+      assert.equal(value(read("automation.env"), "N8N_SECURE_COOKIE"), secure);
+      assert.equal(value(read("automation.env"), "WEBHOOK_URL"), "https://automation.ziffr.example.com/");
+      assert.doesNotMatch(read("app.env"), /AUTOMATION_EDITOR_URL/);
+    });
+  }
+});
+
+/** An n8n database that says whether its owner account is set up, in a folder of its own. */
+function n8nData(setUp) {
+  const dir = mkdtempSync(join(tmpdir(), "ziffr-n8n-data-"));
+  const db = new DatabaseSync(join(dir, "database.sqlite"));
+  db.exec("create table settings (key text primary key, value text)");
+  db.prepare("insert into settings values ('userManagement.isInstanceOwnerSetUp', ?)").run(String(setUp));
+  db.close();
+  return dir;
+}
+
+test("an owner account that exists opens the editor, and no account refuses the start", () => {
+  const base = { COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_OWNER: "exists" };
+  const claimed = n8nData(true);
+  const fresh = n8nData(false);
+  const empty = mkdtempSync(join(tmpdir(), "ziffr-n8n-data-"));
+  const broken = mkdtempSync(join(tmpdir(), "ziffr-n8n-data-"));
+  writeFileSync(join(broken, "database.sqlite"), "not a database");
+  try {
+    withInit({ ...base, ZIFFR_AUTOMATION_DATA_DIR: claimed }, ({ result, read }) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(read("automation.caddy"), /https:\/\/automation\.ziffr\.example\.com \{\n\treverse_proxy/);
+      assert.equal(value(read("automation.env"), "N8N_SECURE_COOKIE"), "true");
+      assert.doesNotMatch(read("automation.env"), /N8N_INSTANCE_OWNER/);
+    });
+    for (const ZIFFR_AUTOMATION_DATA_DIR of [fresh, empty, broken]) {
+      withInit({ ...base, ZIFFR_AUTOMATION_DATA_DIR }, ({ result, read }) => {
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /no owner account yet/);
+        assert.equal(read("automation.caddy"), null);
+      });
+    }
+    // Where the editor would not be opened anyway, there is nothing to check.
+    withInit({ ...base, ZIFFR_AUTOMATION_PUBLIC: "hooks", ZIFFR_AUTOMATION_DATA_DIR: empty }, ({ result }) => assert.equal(result.status, 0, result.stderr));
+  } finally {
+    for (const dir of [claimed, fresh, empty, broken]) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("wrong Automation settings stop the start", () => {
   const on = { COMPOSE_PROFILES: "automation" };
   for (const bad of [
@@ -121,6 +174,8 @@ test("wrong Automation settings stop the start", () => {
     { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "ziffr.example.com" },
     { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "a b {" },
     { ZIFFR_AUTOMATION_PUBLIC: "none" },
+    { ZIFFR_AUTOMATION_OWNER: "yes" },
+    ...["ftp://a.example", "a.example", "https://user:pw@a.example", "https://a.example/editor", "https://a.example?x=1", "https://a.example#x", "https://"].map((u) => ({ ZIFFR_AUTOMATION_EDITOR_URL: u })),
   ]) {
     withInit({ ...on, ...bad }, ({ result }) => assert.equal(result.status, 1, JSON.stringify(bad)));
   }

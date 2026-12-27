@@ -10,7 +10,9 @@
 // root to hand each file to its user; the keys themselves (/keys/keys.json) only root reads.
 import { showcaseOnlyOn, showcaseOnlyProblem } from "./showcase-only.mjs";
 import { createHmac, randomBytes } from "node:crypto";
-import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { demoSettingsForClock } from "./clock-schedule.mjs";
 import { authAllowList } from "./auth-allow-list.mjs";
 import { organisationNameForStart } from "./organisation-name.mjs";
@@ -171,7 +173,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
 const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
 // Of Automation the app gets only what is worked out for it above, never its owner's password hash.
-for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -323,8 +325,9 @@ function envFile(values) {
 
 /**
  * What the optional Automation needs: its own settings, the app's settings about it, and the proxy's sites for it.
- * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account set
- * here. ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor then stays on this machine.
+ * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account: one
+ * set here, or one that already exists (ZIFFR_AUTOMATION_OWNER=exists, checked in Automation's database).
+ * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public.
  */
 function automationSettings() {
   const given = (env.ZIFFR_AUTOMATION_DOMAIN ?? "").trim().toLowerCase();
@@ -343,19 +346,31 @@ function automationSettings() {
   if (hash && !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(hash)) {
     fail("ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH is not a bcrypt hash. Keep it in single quotes in .env: it has $ signs.");
   }
-  const editorOpen = Boolean(domain && hash && exposed === "all");
+  const owner = (env.ZIFFR_AUTOMATION_OWNER ?? "").trim().toLowerCase();
+  if (owner && owner !== "exists") fail('ZIFFR_AUTOMATION_OWNER can only be "exists" (Automation already has its owner account), or be left out.');
+  const editorUrl = editorAddress();
+  const editorOpen = Boolean(domain && (hash || owner) && exposed === "all");
+  // Refusing here also keeps n8n from starting (compose.yml: it waits for init), so a site the proxy still serves from
+  // an earlier start never leads to a fresh, unclaimed one.
+  if (editorOpen && !hash && !automationHasOwner()) {
+    fail(
+      "ZIFFR_AUTOMATION_OWNER=exists, but Automation has no owner account yet, or it cannot be read: the first visitor " +
+        "could claim it. Remove the setting, start again, make the account on this machine (or set " +
+        "ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH), then set it again.",
+    );
+  }
   const hooksOnly = Boolean(domain && exposed === "hooks");
   if (domain && !editorOpen && !hooksOnly) {
     console.warn(
       `Ziffr: WARNING: Automation is not opened at https://${host}: the first visitor of a fresh one can claim it. Set ` +
-        "ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH (docker/README.md, \"Automation\"). " +
-        `Until then it answers on this machine only, at http://localhost:${port}.`,
+        "ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH, or ZIFFR_AUTOMATION_OWNER=exists if it has " +
+        `its owner account already (docker/README.md, "Automation"). Until then this machine reaches it at http://localhost:${port}.`,
     );
   }
   const withPort = httpsPort === "443" ? "" : `:${httpsPort}`;
   // What Ziffr sends to and what a person copies from a webhook; without a domain this name exists inside the stack only.
   const hooks = `https://${host}${domain ? withPort : ""}`;
-  const url = editorOpen ? `https://${host}${withPort}` : `http://localhost:${port}`;
+  const url = editorUrl || (editorOpen ? `https://${host}${withPort}` : `http://localhost:${port}`);
   const own = /(^|\.)(localhost|local|internal|home\.arpa)$/;
   const ownAuthority = own.test(host) || own.test(domain);
   const trust = ownAuthority ? { NODE_EXTRA_CA_CERTS: "/ca/root.crt" } : {};
@@ -393,7 +408,7 @@ function automationSettings() {
       WEBHOOK_URL: `${hooks}/`,
       N8N_EDITOR_BASE_URL: url,
       N8N_PROXY_HOPS: "1",
-      N8N_SECURE_COOKIE: editorOpen ? "true" : "false",
+      N8N_SECURE_COOKIE: editorOpen || url.startsWith("https:") ? "true" : "false",
       // Nothing is reported to n8n or fetched from it on its own.
       N8N_DIAGNOSTICS_ENABLED: "false",
       N8N_VERSION_NOTIFICATIONS_ENABLED: "false",
@@ -411,6 +426,43 @@ function automationSettings() {
       ...trust,
     },
   };
+}
+
+/** ZIFFR_AUTOMATION_EDITOR_URL as an origin ("" while unset): where people open the editor, when that is another way. */
+function editorAddress() {
+  const given = (env.ZIFFR_AUTOMATION_EDITOR_URL ?? "").trim();
+  if (!given) return "";
+  // Only the origin: no credentials, path, query or fragment, which would end up in links and in what n8n hands out.
+  if (/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(given) && URL.canParse(given)) return new URL(given).origin;
+  // The value is not echoed: it may hold a password.
+  fail("ZIFFR_AUTOMATION_EDITOR_URL must be an http or https address such as https://automation.internal.example:8443, without user name, password or path.");
+}
+
+/**
+ * Whether Automation's database says its owner account is set up. n8n may be running, so a copy is read (the volume is
+ * mounted read-only). No database, or one that cannot be read, counts as no account.
+ */
+function automationHasOwner() {
+  const from = env.ZIFFR_AUTOMATION_DATA_DIR || "/automation-data";
+  if (!existsSync(`${from}/database.sqlite`)) return false;
+  const copy = mkdtempSync(`${tmpdir()}/ziffr-n8n-`);
+  try {
+    for (const name of ["database.sqlite", "database.sqlite-wal"]) {
+      if (existsSync(`${from}/${name}`)) cpSync(`${from}/${name}`, `${copy}/${name}`);
+    }
+    const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
+    const db = new DatabaseSync(`${copy}/database.sqlite`);
+    try {
+      return db.prepare("select value from settings where key = 'userManagement.isInstanceOwnerSetUp'").get()?.value === "true";
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    console.warn(`Ziffr: Automation's database could not be read (${error.message}).`);
+    return false;
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 }
 
 /** Writes a file only `uid` can read, in one step, so no service ever reads half of it. */

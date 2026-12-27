@@ -185,14 +185,20 @@ ZIFFR_AUTOMATION_OWNER_EMAIL='you@example.com'
 ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='$2b$10$...'     # in single quotes
 ```
 
-These two lines are applied at every start: change the password by changing the hash, not in n8n. The password itself never goes in the settings: Ziffr does not start with `ZIFFR_AUTOMATION_OWNER_PASSWORD` there. Without them the editor stays at http://localhost:5678 on the server (an SSH tunnel), and its webhooks reach only the containers of this stack.
+These two lines are applied at every start: change the password by changing the hash, not in n8n. The password itself never goes in the settings: Ziffr does not start with `ZIFFR_AUTOMATION_OWNER_PASSWORD` there. Without them (and without `ZIFFR_AUTOMATION_OWNER=exists`) the editor stays at http://localhost:5678 on the server (an SSH tunnel), and its webhooks reach only the containers of this stack.
+
+**When the owner account already exists** (made on the server, or by whoever handed the server to you), and the settings do not hold its password, say so with `ZIFFR_AUTOMATION_OWNER=exists`. Ziffr looks into Automation's database first: without an owner account there, or with a database it cannot read, it does not start, and Automation does not either, so a new one is never open to whoever comes first. To recover, remove the line, run `docker compose up -d`, make the account on the server, then add the line again. Remove it also before you delete the Automation volume.
+
+**Another way to the editor** (a private network, a proxy of your own): set `ZIFFR_AUTOMATION_EDITOR_URL` to the address people open it at, such as `https://box.internal.example:8443`. Ziffr links there and n8n builds its own links from it; with `https` the sign-in cookie is secure. It opens nothing by itself: the way there is yours to set up, to port 5678 (`ZIFFR_AUTOMATION_PORT`), which listens on 127.0.0.1 only.
 
 | Setting | What it does |
 |---|---|
 | `ZIFFR_AUTOMATION_DOMAIN` | The host name. Default `automation.<ZIFFR_DOMAIN>`. |
-| `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor stays on this machine. |
+| `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. |
 | `ZIFFR_AUTOMATION_PORT` | The port on 127.0.0.1. Default `5678`. |
 | `ZIFFR_AUTOMATION_OWNER_EMAIL`, `ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH` | The owner account, both or neither. |
+| `ZIFFR_AUTOMATION_OWNER` | `exists`: the owner account is already in Automation (checked at every start). Unset by default. |
+| `ZIFFR_AUTOMATION_EDITOR_URL` | Where people open the editor, if that is another way: an `http` or `https` address without user name, password or path. |
 
 What is set up for you:
 
@@ -205,7 +211,7 @@ Its data (flows, logins to other systems, accounts) is in the volume `ziffr_auto
 
 Upgrade it with Ziffr: each release of `compose.yml` names the n8n version it was tried with. n8n changes its database on a newer version and cannot go back, so back up first.
 
-To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker compose --profile automation rm -sf automation automation-gate automation-ca` and `docker compose up -d`. The volume is kept; delete it yourself if you want it gone.
+To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker compose --profile automation rm -sf automation automation-gate automation-ca` and `docker compose up -d`. The volume is kept; if you want it gone, run `docker compose rm -f init` (the first step holds it too) and then `docker volume rm ziffr_automation-data`.
 
 ## Upgrading
 
