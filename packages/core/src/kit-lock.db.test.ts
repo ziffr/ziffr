@@ -1,11 +1,15 @@
 // The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
 import { createDashboard } from "./dashboards";
+import { setAllowedRange } from "./allowed-range-set";
+import { recheckHeldPeriods } from "./range-hold";
 import { openSnapshot, takeSnapshot } from "./snapshots";
 import { metricHistory } from "./dashboards";
 import { condensedFor } from "./condensed-values";
 import { buildMetricRecord } from "./metric-record";
 import { downloadMyData } from "./personal-data";
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -31,6 +35,17 @@ import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+
+/** A sign-in made just now, which a personal data download asks for. */
+async function signIn(personId: string) {
+  const [email, password] = [`kit-${randomUUID().slice(0, 8)}@example.test`, randomUUID()];
+  const { data, error } = await db().auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw error;
+  cleanups.push(async () => { await db().auth.admin.deleteUser(data.user!.id); });
+  await db().from("profiles").update({ auth_user_id: data.user!.id, email }).eq("id", personId).throwOnError();
+  const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  await client.auth.signInWithPassword({ email, password });
+}
 
 const priced = (more: Record<string, unknown> = {}) => JSON.stringify({
   ...JSON.parse(readFileSync(repoFile("packs/online-shop.pack.json"), "utf8")),
@@ -143,6 +158,20 @@ describe("a priced Starter Kit", () => {
 });
 
 describe("a Locked Kit's values", () => {
+  it("go into no approval task: a held period waits until the kit opens again", async () => {
+    const { w, actor, kit } = await installed();
+    await setAllowedRange(actor, kit, { min: 1, max: 5 });
+    // Held with nobody to ask: the only person sent it.
+    await recordOwnValue(actor, kit, { value: "4711" } as never);
+    await lock(w.id);
+    const eva = await w.person("owner");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: kit, user_id: eva, role: "editor" }).throwOnError();
+    expect(await recheckHeldPeriods(w.id, kit)).toBe(0);
+    expect((await db().from("actions").select("id").eq("metric_id", kit)).data).toEqual([]);
+    await openKit([w.id], (await db().from("kit_terms").select("pack_id").eq("workspace_id", w.id).single()).data!.pack_id as string, "infinity");
+    expect(await recheckHeldPeriods(w.id, kit)).toBe(1);
+  });
+
   it("are shown by no read, refused from a key, and downloaded by the export", async () => {
     const { w, actor, sara, kit, own } = await installed();
     await db().from("metrics").update({ sources: ["web_form", "api"] }).eq("id", kit).throwOnError();
@@ -211,6 +240,7 @@ describe("a Locked Kit's values", () => {
     const record = await buildMetricRecord(actor, [metric]);
     expect(record.rows).toBe(before.rows);
     expect(record.digest).toBe(before.digest);
+    await signIn(actor.personId);
     const mine = JSON.parse((await downloadMyData({ personId: actor.personId }, { sessionStartedAt: new Date() })).json) as unknown;
     expect(JSON.stringify(mine)).toContain("2026-01-05");
   });

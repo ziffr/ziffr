@@ -47,7 +47,7 @@ async function setup(preset = "yes-maybe-no") {
 // Values are sealed with the Workspace Key, so they are opened the way the core opens them.
 const valuesOf = async (id: number) => {
   const rows = (await db().from("observations").select("*").eq("metric_id", id).order("id")).data ?? [];
-  return rows.length ? (await openRows("observations", rows[0].workspace_id as string, rows)).map((o) => o.value) : [];
+  return rows.length ? (await openRows("observations", rows[0].workspace_id as string, rows, "complete")).map((o) => o.value) : [];
 };
 
 describe("who may check in on a new Rating", () => {

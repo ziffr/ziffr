@@ -7,6 +7,7 @@
 import { db } from "./db";
 import { openNames, openOne, openRows, insertSealed, sealRow } from "./sealed-columns";
 import { visibleMetricIds } from "./access";
+import { lockedKitThings } from "./kit-lock";
 import { hasRange, judgeAgainstRange, OUTSIDE_RANGE_REASON, rangeOf, rangeWords, type AllowedRange } from "./allowed-range";
 import { changeActionState } from "./action-state";
 import { deliver, deliverNotice } from "./deliveries";
@@ -103,7 +104,8 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   const { data: held } = await db().from("period_states").select("state, held_for_range").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
   if (!held || held.state !== "approval" || held.held_for_range !== true) return null;
   const metric = await metricOf(ws, metricId);
-  if (!metric) return null;
+  // Security: a Locked Kit's value goes into no task or message; the period stays held until the kit opens again.
+  if (!metric || (await lockedKitThings(ws)).metric.has(metricId)) return null;
   const range = await rangeForWrite(ws, metricId);
   const recordingId = await latestRecordingId(metricId, period);
   if (recordingId === null) return null;
