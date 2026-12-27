@@ -1,7 +1,7 @@
 // Server Section (GLOSSARY: Server Section, Console Sign-in): on a managed server, what the server's management console
 // knows and does, shown inside Ziffr. Ziffr gains nothing on the machine: it asks the console over a socket on the same
 // server (ZIFFR_CONSOLE_SOCKET) for one of a fixed set of views and actions, and proves itself with a key made from the
-// Console Sign-in secret. Ziffr says who is asking; the console decides their role and records what they did.
+// Console Sign-in secret. Ziffr says who is asking; the console decides what they may do and records what they did.
 // Off, and invisible, unless the socket and Console Sign-in are both set up. A login for a connected system never passes
 // through Ziffr: the browser posts it to the console with a one-time ticket.
 import { createHmac } from "node:crypto";
@@ -14,7 +14,7 @@ export const SERVER_VIEWS = ["status", "connect", "logs", "backups", "settings",
 /** One view of the Server Section. */
 export type ServerView = (typeof SERVER_VIEWS)[number];
 /** The actions Ziffr may ask for. Saving a login is not one of them. */
-export const SERVER_ACTIONS = ["restart-n8n", "backup-now", "restore", "export", "window", "call", "mark"] as const;
+export const SERVER_ACTIONS = ["restart-n8n", "backup-now", "restore", "export", "window", "call"] as const;
 /** One action of the Server Section. */
 export type ServerAction = (typeof SERVER_ACTIONS)[number];
 /** How a request or action went, as a word; the screen has the sentence. */
@@ -41,20 +41,20 @@ export async function hasServerSection(actor: { personId: string }, env: Env = p
 /** A field of a login form, as the console describes it. */
 export type ServerField = { name: string; label: string; secret: boolean; optional: boolean };
 /** A system to connect: connected or not, and how. */
-export type ServerSystem = { id: string; label: string; connected: boolean; call: boolean; marked: boolean; where: string; rights: string; fields: ServerField[] };
+export type ServerSystem = { id: string; label: string; connected: boolean; call: boolean; where: string; rights: string; fields: ServerField[] };
 /** What one view shows. */
 export type ServerData =
   | { view: "status"; services: { name: string; running: boolean }[]; diskPercent: number; diskFreeGb: number; lastBackup: string; backupFailed: boolean; version: string }
-  | { view: "connect"; systems: ServerSystem[]; addable: { id: string; label: string }[]; ticket: string; postTo: string }
+  | { view: "connect"; systems: ServerSystem[]; ticket: string; postTo: string }
   | { view: "logs"; services: string[]; service: string | null; text: string | null }
   | { view: "backups"; backups: { kind: string; name: string; at: string; mb: number }[] }
   | { view: "settings"; window: string; windows: string[] }
-  | { view: "access"; admin: string; consultants: string[]; history: { at: string; who: string; action: string; system: string; via: "ziffr" | "page" | null }[] };
+  | { view: "access"; admin: string; history: { at: string; who: string; action: string; system: string; via: "ziffr" | "page" | null }[] };
 
 /** Why nothing is shown: not set up, the person may not, or the console did not answer. */
 export type ServerRefusal = { refused: "off" | "not_allowed" | "second_factor" | "locked" | "unreachable" };
 /** What a view of the Server Section answers. */
-export type ServerPage = { consultant: boolean; views: ServerView[]; handedOver: boolean; kit: string | null; data: ServerData | null };
+export type ServerPage = { views: ServerView[]; handedOver: boolean; data: ServerData | null };
 
 // The answer comes from this server's own console, and is still read field by field: a screen never trusts a shape.
 const text = (v: unknown, most = 2000) => (typeof v === "string" ? v.slice(0, most) : "");
@@ -71,9 +71,8 @@ function read(view: ServerView, raw: unknown): ServerData | null {
     case "connect":
       return {
         view, ticket: text(d.ticket, 100), postTo: secure(d.action),
-        addable: list(d.addable).map((s) => ({ id: text(s.id, 60), label: text(s.label, 80) })),
         systems: list(d.systems).map((s) => ({
-          id: text(s.id, 60), label: text(s.label, 80), connected: s.connected === true, call: s.call === true, marked: s.marked === true, where: text(s.where), rights: text(s.rights),
+          id: text(s.id, 60), label: text(s.label, 80), connected: s.connected === true, call: s.call === true, where: text(s.where), rights: text(s.rights),
           fields: list(s.fields, 20).map((f) => ({ name: text(f.name, 60), label: text(f.label, 120), secret: f.secret === true, optional: f.optional === true })),
         })),
       };
@@ -84,7 +83,7 @@ function read(view: ServerView, raw: unknown): ServerData | null {
     case "settings":
       return { view, window: text(d.window, 20), windows: words(d.windows, 10) };
     case "access":
-      return { view, admin: text(d.admin, 254), consultants: words(d.consultants, 50), history: list(d.history, 100).map((h) => ({ at: text(h.at, 40), who: text(h.who, 254), action: text(h.action, 120), system: text(h.system, 60), via: h.via === "ziffr" || h.via === "page" ? h.via : null })) };
+      return { view, admin: text(d.admin, 254), history: list(d.history, 100).map((h) => ({ at: text(h.at, 40), who: text(h.who, 254), action: text(h.action, 120), system: text(h.system, 60), via: h.via === "ziffr" || h.via === "page" ? h.via : null })) };
   }
 }
 
@@ -136,18 +135,16 @@ export async function serverPage(actor: Actor, view: string, service?: string, e
   const answer = await asked(actor, { action: "view", view, service: text(service, 40) }, env);
   if ("refused" in answer) return answer as ServerRefusal;
   return {
-    consultant: answer.role === "consultant",
     views: SERVER_VIEWS.filter((v) => words(answer.views, 20).includes(v)),
     handedOver: answer.handed_over === true,
-    kit: secure(answer.kit) || null,
     data: read(view as ServerView, answer.data),
   };
 }
 
-/** Asks the console for one of its fixed actions. It checks the person's role again and records the action. */
-export async function serverAction(actor: Actor, action: string, fields: { system?: string; on?: boolean; window?: string; backup?: string } = {}, env: Env = process.env): Promise<{ notice: ServerNotice } | ServerRefusal> {
+/** Asks the console for one of its fixed actions. It checks the person again and records the action. */
+export async function serverAction(actor: Actor, action: string, fields: { system?: string; window?: string; backup?: string } = {}, env: Env = process.env): Promise<{ notice: ServerNotice } | ServerRefusal> {
   if (!(SERVER_ACTIONS as readonly string[]).includes(action)) return { refused: "not_allowed" };
-  const answer = await asked(actor, { action, system: text(fields.system, 60), on: fields.on ? "1" : "", window: text(fields.window, 20), backup: text(fields.backup, 80) }, env);
+  const answer = await asked(actor, { action, system: text(fields.system, 60), window: text(fields.window, 20), backup: text(fields.backup, 80) }, env);
   if ("refused" in answer) return answer as ServerRefusal;
   const notice = SERVER_NOTICES.find((n) => n === answer.notice);
   return { notice: notice ?? "failed" };

@@ -16,7 +16,7 @@ import { isDemo } from "@/lib/auth";
 import { SECOND_FACTOR_PATH, signedInActor } from "@/lib/installation";
 import { currentActor } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
-import { askCall, askExport, askRestore, backUpNow, markSystem, restartEngine, saveWindow } from "./actions";
+import { askCall, askExport, askRestore, backUpNow, restartEngine, saveWindow } from "./actions";
 import { consoleTime } from "./when";
 import { NOTICES, VIA_NAMES, VIEW_NAMES, WINDOW_NAMES } from "./words";
 
@@ -36,7 +36,7 @@ export async function ServerScreen({ view, service, done }: { view: ServerView; 
   const page = await serverPage(actor, view, service);
   if ("refused" in page) {
     if (page.refused === "off") notFound();
-    if (page.refused === "not_allowed") return <Refused words="The Server section is for the people this server's console lists: its administrator and consultants, as Owner or Admin of a Workspace." />;
+    if (page.refused === "not_allowed") return <Refused words="The Server section is for the people this server's console lists: its administrator, as Owner or Admin of a Workspace." />;
     if (page.refused === "locked") return <Refused words="Too many wrong codes. Wait 15 minutes, then open this page again." />;
     if (page.refused === "unreachable") return <Refused words="The server's console did not answer. Try again in a minute." />;
     return (await isInstallationAdmin(actor))
@@ -94,12 +94,9 @@ function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; ti
               <Row name="Ziffr version">{data.version || "unknown"}</Row>
             </dl>
           </SettingsSection>
-          {page.consultant && (
-            <SettingsSection title="Consultant">
-              <Sure ask="Restart n8n" yes="Yes, restart n8n" hint="Automations that are running are interrupted." action={restartEngine} />
-              {page.kit && <p><a className={cn("inline-flex items-center underline", tap)} href={page.kit} target="_blank" rel="noopener noreferrer">Consultant kit (on the server page, with its own sign-in)</a></p>}
-            </SettingsSection>
-          )}
+          <SettingsSection title="Automation">
+            <Sure ask="Restart n8n" yes="Yes, restart n8n" hint="Automations that are running are interrupted." action={restartEngine} />
+          </SettingsSection>
         </>
       );
     case "connect":
@@ -138,20 +135,8 @@ function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; ti
                   </form>
                 </details>
               )}
-              {page.consultant && system.marked && (
-                <form action={markSystem}><input type="hidden" name="system" value={system.id} /><PendingButton variant="ghost" className={tap}>Take off the list</PendingButton></form>
-              )}
             </SettingsSection>
           ))}
-          {page.consultant && data.addable.length > 0 && (
-            <SettingsSection title="Add a system to the list">
-              <form action={markSystem} className="flex flex-wrap items-center gap-2">
-                <input type="hidden" name="on" value="1" />
-                <NativeSelect name="system" aria-label="System">{data.addable.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.label}</NativeSelectOption>)}</NativeSelect>
-                <PendingButton variant="outline" className={tap}>Add</PendingButton>
-              </form>
-            </SettingsSection>
-          )}
         </>
       );
     case "logs":
@@ -202,7 +187,6 @@ function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; ti
           <SettingsSection title="Who has access">
             <dl className="flex flex-col gap-2">
               <Row name="Your administrator">{data.admin}</Row>
-              <Row name="Consultants">{data.consultants.join(", ") || "none"}</Row>
             </dl>
             {!page.handedOver && <p className="text-sm text-muted-foreground">The operator runs this server and can reach it over a private network. The automation engine&apos;s owner account is theirs.</p>}
           </SettingsSection>

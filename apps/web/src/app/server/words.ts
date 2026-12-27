@@ -14,7 +14,7 @@ export const NOTICES: Record<ServerNotice, string> = {
   no_page_account: "Replacing a login needs a code from your account on the server page, and you have none yet. Ask for a set-password link there, then try again.",
   bad_field: "Not accepted. Check what you pasted.",
   expired: "The form was open too long, or was sent twice. Nothing was saved: enter it again.",
-  failed: "That did not work. Try again, or ask your consultant.",
+  failed: "That did not work. Try again, or ask the operator.",
   slow_down: "Too many tries. Wait a while, then try again.",
   restarted: "n8n was restarted.",
   requested: "Your request has reached the operator. They will be in touch.",
