@@ -71,6 +71,11 @@ test.describe("Themes", { tag: "@themes" }, () => {
     await looks.getByRole("button", { name: "Oslo", exact: true }).click();
     await expect(admin).toHaveURL(/[?&]standard=oslo/);
     await expect(looks.getByRole("button", { name: "Oslo", exact: true })).toHaveAttribute("aria-current", "true");
+    // The editor takes up whichever look is chosen.
+    await looks.getByRole("button", { name: "Oslo of our own", exact: true }).click();
+    await expect(admin).toHaveURL(/[?&]id=/);
+    await looks.getByRole("button", { name: "Close" }).click();
+    await expect(admin.getByRole("textbox", { name: "Name" })).toHaveValue("Oslo of our own");
     await admin.reload();
     await expect(admin.getByRole("textbox", { name: "Name" })).toHaveValue("Oslo of our own");
   });
