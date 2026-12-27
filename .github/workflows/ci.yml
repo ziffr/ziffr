@@ -107,7 +107,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # packages/core needs over 4 GB to typecheck, which is at Node's default heap limit on the runner.
       - run: pnpm typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
       # Lint includes the complexity ceiling (eslint.code-health.mjs).
       - run: pnpm lint
       - name: Code health (knip, duplication)
