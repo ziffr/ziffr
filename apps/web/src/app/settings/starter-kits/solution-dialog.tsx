@@ -26,7 +26,7 @@ type Line = { repeat: string; name: string; people: Record<string, string[]> };
 type Picked = Record<string, string[]>;
 
 /** The dialog that says what installing a Kit Solution makes and asks who fills each role. */
-export function SolutionDialog({ preview, from, above, onClose, onInstall }: { preview: SolutionPreview; /** Who offered it, for a Kit Offer. */ from?: string; /** What accepting also accepts, shown above the buttons. */ above?: ReactNode; onClose: () => void; onInstall: (choices: SolutionChoices) => Promise<void> }) {
+export function SolutionDialog({ preview, from, above, waiting = false, onClose, onInstall }: { preview: SolutionPreview; /** Who offered it, for a Kit Offer. */ from?: string; /** What accepting also accepts, shown above the buttons. */ above?: ReactNode; /** Something `above` asks for is still missing. */ waiting?: boolean; onClose: () => void; onInstall: (choices: SolutionChoices) => Promise<void> }) {
   const [picked, setPicked] = useState<Picked>({});
   const [lines, setLines] = useState<Record<string, Line[]>>({});
   // Only what the person changed; everything else is as suggested.
@@ -204,7 +204,7 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
         {preview.blocked && <p role="alert" className="text-sm text-destructive">{preview.blocked}</p>}
         <DialogFooter>
           <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={onClose}>Cancel</Button>
-          <Button className="max-sm:h-11" disabled={!ready || pending} onClick={install}>{pending ? "Creating..." : n === 1 ? "Create the Workspace" : `Create ${n} Workspaces`}</Button>
+          <Button className="max-sm:h-11" disabled={!ready || waiting || pending} onClick={install}>{pending ? "Creating..." : n === 1 ? "Create the Workspace" : `Create ${n} Workspaces`}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

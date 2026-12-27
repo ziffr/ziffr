@@ -29,12 +29,12 @@ export function PartnerPrice({ terms, checked, onChange }: { terms: ShownTerms; 
   );
 }
 
-/** The consent to share name and email address. Installing works without it. */
-export function PartnerContact({ partner, checked, onChange }: { partner: string; checked: boolean; onChange: (checked: boolean) => void }) {
+/** The consent to share name and email address. A priced Starter Kit (`required`) is added only with it. */
+export function PartnerContact({ partner, required = false, checked, onChange }: { partner: string; required?: boolean; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex min-h-11 items-start gap-2 text-sm [overflow-wrap:anywhere] sm:min-h-0">
       <NativeCheckbox checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
-      <span>Send my name and email address to {partner}, so they can contact me about this Starter Kit. You can add it without this.</span>
+      <span>Send my name and email address to {partner}, so they can contact me about this Starter Kit. {required ? "A priced Starter Kit can only be added with this." : "You can add it without this."}</span>
     </label>
   );
 }

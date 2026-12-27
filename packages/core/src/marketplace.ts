@@ -397,6 +397,22 @@ export async function readMarketplacePack(actor: Actor, packId: string, version:
 const offeredPartner = async (actor: Actor, partner: string | undefined) =>
   partner && !(await heldBack(actor.workspaceId, "partner_lead")) ? { partner } : {};
 
+// A priced partner kit is added only with the publisher told who took it: without that yes, nothing is installed or
+// priced. Where nothing may leave the Workspace (Practice, Showcase) it is added and no lead goes.
+async function assertContactAgreed(actor: Actor, file: string, partner: string | undefined, agreed: unknown): Promise<void> {
+  const res = checkSolutionOrPack(file);
+  if (!res.ok || !res.pack.price || (await heldBack(actor.workspaceId, "partner_lead"))) return;
+  if (!partner) throw new Refused("The Marketplace does not say who publishes this priced Starter Kit, so it cannot be added yet.");
+  if (agreed !== partner) throw new Refused(`This priced Starter Kit is added only when you tick to send your name and email address to ${partner}.`);
+}
+
+// Whether the installed Starter Kit has no price, so that a priced version would be the first one.
+async function installedFree(actor: Actor, installId: number): Promise<boolean> {
+  const { data, error } = await db().from("pack_installs").select("manifest").eq("id", installId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error("The installed Starter Kits could not be read.");
+  return !(data?.manifest as { kit_terms?: unknown } | null | undefined)?.kit_terms;
+}
+
 /** Sends the installing person's Partner Lead after an install, when they agreed and the kit is a partner's. */
 async function shareContact(actor: Actor, file: string, partner: string | undefined, agreed: unknown, workspaceIds: string[]): Promise<void> {
   // The consent names the partner the person was shown: for another partner it is none.
@@ -415,6 +431,7 @@ export async function installMarketplaceSolution(actor: Actor, packId: string, v
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, origin, partner } = await signedFile(packId, version);
+  await assertContactAgreed(actor, file, partner, choices?.shareContact);
   const done = await installSolution(actor, file, choices, origin);
   await shareContact(actor, file, partner, choices?.shareContact, done.workspaces.map((w) => w.id));
   return done;
@@ -446,6 +463,7 @@ export async function installFromMarketplace(actor: Actor, packId: string, versi
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, origin, partner } = await signedFile(packId, version);
+  await assertContactAgreed(actor, file, partner, confirmed?.shareContact);
   const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
   await shareContact(actor, file, partner, confirmed?.shareContact, [actor.workspaceId]);
   return id;
@@ -483,7 +501,8 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
     ...offered,
     ...(terms ? { terms } : {}),
     install: async (confirmed, report) => {
-          const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
+      await assertContactAgreed(actor, file, partner, confirmed?.shareContact);
+      const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
       await shareContact(actor, file, partner, confirmed?.shareContact, [actor.workspaceId]);
       return id;
     },
@@ -514,18 +533,26 @@ async function solutionParts(workspaceId: string): Promise<Set<string>> {
   return new Set((data ?? []).map((r) => String((r.solution_installs as unknown as { pack_id: string }).pack_id)));
 }
 
-/** What updating an installed Pack to a Marketplace version would do (Owners and Admins); nothing is written. */
+/** What updating an installed Pack to a Marketplace version would do (Owners and Admins); nothing is written.
+ * `partner` is there when the version puts a price on a free kit: the update then needs the yes to tell them. */
 export async function readMarketplaceUpdate(actor: Actor, installId: number, version: string) {
   assertManages(actor);
-  const { file } = await signedFile(await installedId(actor, installId), version);
-  return readPackUpdate(actor, Number(installId), file);
+  const { file, partner } = await signedFile(await installedId(actor, installId), version);
+  const res = await readPackUpdate(actor, Number(installId), file);
+  if (!res.ok || !res.plan.terms || !(await installedFree(actor, Number(installId)))) return res;
+  return { ...res, ...(await offeredPartner(actor, partner)) };
 }
 
-/** Updates an installed Pack to a Marketplace version, its signature checked (Owners and Admins). */
-export async function updateFromMarketplace(actor: Actor, installId: number, version: string, confirmed: { assistantTexts: boolean; terms?: string }): Promise<UpdatePlan> {
+/** Updates an installed Pack to a Marketplace version, its signature checked (Owners and Admins). A version that puts a
+ * price on a free kit needs the yes to tell its publisher, as an install does. */
+export async function updateFromMarketplace(actor: Actor, installId: number, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string }): Promise<UpdatePlan> {
   assertManages(actor);
-  const { file, origin } = await signedFile(await installedId(actor, installId), version);
-  return updatePack(actor, Number(installId), file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
+  const { file, origin, partner } = await signedFile(await installedId(actor, installId), version);
+  const free = await installedFree(actor, Number(installId));
+  if (free) await assertContactAgreed(actor, file, partner, confirmed?.shareContact);
+  const plan = await updatePack(actor, Number(installId), file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
+  if (free && plan.terms) await shareContact(actor, file, partner, confirmed?.shareContact, [actor.workspaceId]);
+  return plan;
 }
 
 /** Asks the Marketplace which installed Packs have newer versions, for the whole Installation at once, at most once a

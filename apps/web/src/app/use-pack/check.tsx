@@ -121,7 +121,7 @@ export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, d
           </div>
         )}
         {terms && <PartnerPrice terms={terms} checked={answers.terms === terms.mark} onChange={(ok) => onChange({ ...answers, terms: ok ? terms.mark : undefined })} />}
-        {partner && <PartnerContact partner={partner} checked={answers.shareContact === partner} onChange={(on) => onChange({ ...answers, shareContact: on ? partner : undefined })} />}
+        {partner && <PartnerContact partner={partner} required={Boolean(terms)} checked={answers.shareContact === partner} onChange={(on) => onChange({ ...answers, shareContact: on ? partner : undefined })} />}
         {more.length > 0 && <ul role="alert" className={`${NOTE} space-y-1`}>{more.map((p) => <li key={p}>{p}</li>)}</ul>}
       </StepForm>
     </>

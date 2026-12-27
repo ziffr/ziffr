@@ -185,9 +185,9 @@ export async function readMarketplaceUpdatePlan(installId: number, version: stri
 }
 
 /** Updates an installed Pack to a Marketplace version, its signature checked. */
-export async function updateFromTheMarketplace(installId: number, version: string, confirmed: { assistantTexts: boolean; terms?: string }) {
+export async function updateFromTheMarketplace(installId: number, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string }) {
   return attempt(async () => {
-    const plan = await updateFromMarketplace(await currentActor(), Number(installId), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
+    const plan = await updateFromMarketplace(await currentActor(), Number(installId), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms });
     revalidatePath("/", "layout");
     return plan;
   });

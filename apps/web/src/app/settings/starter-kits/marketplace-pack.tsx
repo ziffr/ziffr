@@ -83,7 +83,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
   const guided = setsUp(preview.items.map((i) => i.kind));
   // What is ticked here goes with the install from this page; the guided set-up asks for its own at "Set it up".
   const asks = !guided && (preview.unsigned || preview.assistantTexts.length > 0);
-  const ready = !preview.blocked && (!asks || ((okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length)));
+  const ready = !preview.blocked && (!asks || ((okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length))) && (guided || !(partner && terms) || share);
   const press = () => start(async () => {
     const view = box.current;
     try {
@@ -123,7 +123,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         {/* The guided set-up asks at "Set it up", where the Pack is installed. */}
         {terms && !guided && !preview.blocked && <PartnerPrice terms={terms} checked={okTerms} onChange={setOkTerms} />}
         {/* The guided set-up asks its own at "Set it up", where the Pack is installed. */}
-        {partner && !guided && !preview.blocked && <PartnerContact partner={partner} checked={share} onChange={setShare} />}
+        {partner && !guided && !preview.blocked && <PartnerContact partner={partner} required={Boolean(terms)} checked={share} onChange={setShare} />}
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button size="lg" className="h-11 px-6" disabled={!ready || pending} onClick={press}>{guided ? "Use this Starter Kit" : "Add to my Workspace"}</Button>
           <Button size="lg" variant="outline" className="h-11" onClick={panel.back}><ArrowLeft aria-hidden /> Back to the list</Button>

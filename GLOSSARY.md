@@ -1034,7 +1034,7 @@ What a Starter Kit's publisher says it costs: an amount with a currency, once or
 _Avoid_: Fee, license fee, subscription (for the price)
 
 **Partner Lead**:
-A person's name and email address, sent to the partner who published a Starter Kit in the Marketplace, only when the person ticked that box as they added it. It holds nothing else of them or their Workspace but the Starter Kit and, for a priced one, the day its trial ends.
+A person's name and email address, sent to the partner who published a Starter Kit in the Marketplace, only when the person ticked that box as they added it; a priced Starter Kit from the Marketplace is added, or a free one updated to a priced one, only with that tick (a Practice Workspace and a Showcase send none and need none). It holds nothing else of them or their Workspace but the Starter Kit and, for a priced one, the day its trial ends.
 _Avoid_: Sign-up, contact request, referral
 
 **Kit Trial**:

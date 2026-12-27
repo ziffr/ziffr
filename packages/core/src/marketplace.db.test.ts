@@ -4,7 +4,7 @@
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { checkMarketplaceVersions, findPacks, installFromMarketplace, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
 import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { installPackFile, listInstalledPacks, readPackFile } from "./packs";
@@ -418,15 +418,19 @@ describe("a partner's priced Starter Kit", () => {
 
   it("is not locked by an update that adds a price until the new terms are confirmed", async () => {
     const PRICED_130 = JSON.stringify({ ...JSON.parse(PRICED), version: "1.3.0" });
-    answers["GET /v1/packs/ziffr/saas-metrics/versions/1.3.0"] = () => ({ status: 200, body: JSON.stringify(keys.version(PRICED_130)) });
-    const w = await ws(); const ann = await w.person("owner");
+    answers["GET /v1/packs/ziffr/saas-metrics/versions/1.3.0"] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED_130, NAMED), partner: agreed }) });
+    answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
+    const w = await ws(); const ann = await w.person("owner", { email: `up-${w.id.slice(0, 8)}@lead.test` });
     const id = await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
     const read = await readMarketplaceUpdate(w.actor(ann), id, "1.3.0") as { ok: true; plan: { terms?: { mark: string; trialDays: number } } };
     expect(read.plan.terms?.trialDays).toBe(14);
-    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("has a price");
+    expect(read).toHaveProperty("partner", agreed);
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, terms: read.plan.terms!.mark })).rejects.toThrow("only when you tick");
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, shareContact: agreed })).rejects.toThrow("has a price");
     expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "1.2.0" });
-    await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, terms: read.plan.terms!.mark });
+    await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, shareContact: agreed, terms: read.plan.terms!.mark });
     expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "1.3.0" });
+    expect(leads()).toHaveLength(1);
   });
 
   it("with several Workspaces needs the terms, posts the agreed lead and is held to its id and version", async () => {
@@ -450,6 +454,7 @@ describe("a partner's priced Starter Kit", () => {
     expect(read.solution?.marketplace).toMatchObject({ id: "ziffr/saas-metrics", reviewed: false, report: expect.stringContaining("saas-metrics") });
     await expect(installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: agreed })).rejects.toThrow("has a price");
     expect(leads()).toEqual([]);
+    await expect(installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, terms: read.terms!.mark })).rejects.toThrow("only when you tick");
     await installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, shareContact: agreed, terms: read.terms!.mark });
     expect(leads()).toHaveLength(1);
     // Each Workspace records where its part came from, so a withdrawal reaches it.
@@ -466,21 +471,27 @@ describe("a partner's priced Starter Kit", () => {
     expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
   });
 
-  it("is listed with its price and trial, and installs", async () => {
+  it("is listed with its price and trial, and installs only with the yes to tell the publisher", async () => {
     serve();
-    const w = await ws(); const ann = await w.person("owner");
+    answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
+    const w = await ws(); const ann = await w.person("owner", { email: `list-${w.id.slice(0, 8)}@lead.test` });
     expect((await searchMarketplace(w.actor(ann), ""))[0]).toMatchObject({ id: "acme/crm", trialDays: 90, priceDescription: "Almost free.", priceText: "€1.00 once" });
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
     expect(read.ok && read.partner).toBe("Acme Consulting");
     const terms = read.terms!;
     expect(terms).toMatchObject({ price: "€5.00 once", priceDescription: "Set-up and support.", trialDays: 14 });
     // The terms are the signed file's, not what the listing claimed, and nothing installs without them.
-    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true })).rejects.toThrow("has a price");
-    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: "x".repeat(64) })).rejects.toThrow("has a price");
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed })).rejects.toThrow("has a price");
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: "x".repeat(64) })).rejects.toThrow("has a price");
+    // Neither way of installing takes a priced kit without it.
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: terms.mark })).rejects.toThrow("only when you tick");
+    const guided = await marketplacePackToStart(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    await expect(guided.install({ assistantTexts: true, terms: terms.mark })).rejects.toThrow("only when you tick");
     expect(await listInstalledPacks(w.actor(ann))).toHaveLength(0);
-    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: terms.mark });
-    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
     expect(leads()).toEqual([]);
+    await guided.install({ assistantTexts: true, shareContact: agreed, terms: terms.mark });
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
+    expect(leads()).toHaveLength(1);
   });
 
   it("sends name and address to the Marketplace only when the person agreed", async () => {
@@ -496,19 +507,25 @@ describe("a partner's priced Starter Kit", () => {
     expect(JSON.parse(call.body!).trialEndsOn).toBe(held.data!.trial_last_day);
   });
 
-  it("sends nothing for a partner other than the one shown, or one only the unsigned answer names", async () => {
+  it("is not installed for a partner other than the one shown, or one only the unsigned answer names", async () => {
     serve();
-    answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
     const w = await ws(); const ann = await w.person("owner");
-    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: "Another Firm", terms: await mark(w.actor(ann)) });
-    // Added, but nothing was sent; and a Marketplace that names a partner the statement does not is not believed.
-    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: "Another Firm", terms: await mark(w.actor(ann)) })).rejects.toThrow("only when you tick");
+    // A Marketplace that names a partner the statement does not is not believed.
     for (const change of [{}, { partner: "Another Firm" }]) {
       answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED, change), partner: "Acme Consulting" }) });
-      const v = await ws(); const bo = await v.person("owner");
-      expect(await readMarketplacePack(v.actor(bo), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
-      await installFromMarketplace(v.actor(bo), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(v.actor(bo)) });
+      expect(await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+      await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) })).rejects.toThrow("does not say who publishes");
     }
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(0);
+    expect(leads()).toEqual([]);
+  });
+
+  it("leaves the yes optional for a free kit of a partner", async () => {
+    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(JSON.stringify(NO_THEMES), NAMED), partner: agreed }) });
+    const w = await ws(); const ann = await w.person("owner");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
     expect(leads()).toEqual([]);
   });
 
@@ -530,8 +547,9 @@ describe("a partner's priced Starter Kit", () => {
     await db().from("kit_trials").upsert({ organisation_id: org.data!.organisation_id, pack_id: "ziffr/saas-metrics", trial_last_day: "2020-01-01" }).throwOnError();
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
     expect(read.terms?.had).toEqual({ lastDay: "2020-01-01", ended: true });
-    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: fresh })).rejects.toThrow("has a price");
-    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: read.terms!.mark });
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, terms: fresh })).rejects.toThrow("only when you tick");
+    await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: fresh })).rejects.toThrow("has a price");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: read.terms!.mark });
   });
 
   it("installs even when the lead cannot be delivered", async () => {
