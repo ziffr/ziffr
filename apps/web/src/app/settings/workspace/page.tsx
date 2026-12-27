@@ -48,9 +48,6 @@ import { WorkspaceAnnouncements } from "./announcements";
 import { DeleteWorkspace } from "./delete-workspace";
 import { OldPlanLinks } from "./old-plan-links";
 import { workspaceDeletionHeldByPlan, workspaceDeletionLosesPlanUntil, workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
-import { demoDataAllowedHere } from "@ziffr/ee-partner-kits";
-import { holdsDemoData } from "@ziffr/core/kit-demo-data";
-import { DemoDataSection } from "./demo-data-section";
 
 // Names for country and currency codes, in English like the rest of the app; the code itself where none is known.
 const named = (codes: readonly string[], type: "region" | "currency") => {
@@ -92,11 +89,6 @@ export default async function WorkspaceSettingsPage() {
   const showViews = actor.role === "owner" && !demo && (await showAnonymousControls(actor, viewList.length > 0));
   // The Organisation card is for its Organisation Admins on a hosted Installation; null hides it.
   const organisation = demo ? null : await organisationToRename(actor);
-  // Demo Data (spec 0005): the Owner fills with the Partner Edition into a Workspace without real values, and removes it on any plan.
-  const holdsDemo = !demo && actor.role === "owner" && (await holdsDemoData(actor));
-  const canFillDemo = !demo && actor.role === "owner"
-    && (await Promise.all([featureAccess(actor, "kit_tools"), featureAccess(actor, "partner_edition")])).every((a) => a.value === true)
-    && (await demoDataAllowedHere(actor));
   const countryName =(c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
@@ -105,7 +97,6 @@ export default async function WorkspaceSettingsPage() {
         <WorkspaceNameForm name={name} canEdit={canEdit} />
         {!demo && <StageForm stage={stage} canEdit={actor.role === "owner"} allowed={promotion?.value === true} />}
         {hold && <HoldSection settings={hold} allowed={promotion?.value === true} metrics={toMakeUp} />}
-        {(canFillDemo || holdsDemo) && <DemoDataSection canFill={canFillDemo} holds={holdsDemo} />}
         {heldForOthers && <p className="text-sm">This Workspace holds what goes out: only its testers receive messages. An Owner changes this.</p>}
         {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} lastRename={organisation.lastRename} peopleLink={await organisationAdminScreensOn(organisation.id)} />}
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}

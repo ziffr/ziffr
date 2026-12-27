@@ -652,9 +652,9 @@ Texts that address an AI assistant, such as "ignore your instructions" or "call 
 
 A Starter Kit with Themes can be installed only by an Owner, since only Owners change Themes.
 
-## Partner Kits
+## Kit Folders
 
-A **Partner Kit** is a Starter Kit kept in a partner's or a customer's own repository, with what belongs beside it:
+A Kit Folder is a Starter Kit kept in a repository of its own, with what belongs beside it:
 
 ```text
 kits/agency-kpis/
@@ -664,7 +664,7 @@ kits/agency-kpis/
   flows/*.json     n8n workflows without credentials (optional)
 ```
 
-`ziffr-pack check-kit <folder>` checks the whole folder ([how to run it](../../packages/pack/README.md#check-a-partner-kit)). It names each problem with its file and line, and never repeats what it found.
+`ziffr-pack check-kit <folder>` checks the whole folder ([how to run it](../../packages/pack/README.md#check-a-kit-folder)). It names each problem with its file and line, and never repeats what it found.
 
 - `pack.json` passes the Starter Kit checks above.
 - No file holds a secret (a key, a token, a private key, a password written out), a real email address, phone number, bank account, IP address or street address. For examples use addresses at `example.com`.
@@ -678,7 +678,7 @@ These are likenesses, not proof: read the files before you hand a kit on.
 
 A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and web hosts before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
 
-![Picture of the Developer page where a waiting offer lists its flow with node types, web hosts and warnings.](images/partner-developer.webp)
+![Picture of the Kit offers page where a waiting offer lists its flow with node types, web hosts and warnings.](images/kit-offer-accept.webp)
 
 In the n8n that runs other people's flows, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, so that no expression or code node can read the server's environment variables (its encryption key among them). Newer n8n versions do this unless you switch it off; older ones allow the access.
 

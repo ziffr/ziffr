@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { SITE_URL } from "@/lib/sign-in";
+import { AUTOMATION_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
 import { mailTemplateSteps } from "@ziffr/core/template-steps-mail";
 import { automationTemplateFor, zapierBlocksFor, type TemplateTool } from "@ziffr/core/feed-template-download";
 
@@ -32,9 +33,11 @@ function revalidate() {
 export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string; figures?: Record<string, string>; sheet?: { id: string; tab: string } }) {
   return attempt(async () => {
     const chosen = choice(input);
-    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool: (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool, ...chosen, figures: input?.figures, sheet: input?.sheet });
+    const tool = (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool;
+    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool, ...chosen, figures: input?.figures, sheet: input?.sheet }, N8N_REACHES_ZIFFR);
     revalidate();
-    return r;
+    // Only an Owner or Admin gets this far (the core checked), and the address is the Installation's own setting.
+    return { ...r, automationUrl: tool === "n8n" ? AUTOMATION_URL : null };
   });
 }
 

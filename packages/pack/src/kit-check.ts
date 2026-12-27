@@ -1,4 +1,4 @@
-// The kit check (spec 0005; GLOSSARY: Partner Kit, Pack): what a Partner Kit's folder must pass before it is pushed to
+// The kit check (spec 0005; GLOSSARY: Starter Kit, Pack): what a Starter Kit's folder must pass before it is pushed to
 // Ziffr: the Starter Kit's own checks, the demo file's schema, the shape of each n8n flow, and in every file no secret,
 // no person's own data and no real address. Pure: it is given the files' texts, so a program can run it anywhere.
 // Security: every file is untrusted. Size, depth and counts are limited before anything is walked, nothing is run, and

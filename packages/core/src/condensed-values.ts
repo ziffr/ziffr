@@ -134,13 +134,15 @@ export async function storeCondensedFor(ws: string, metric: Metric, input: Conde
   if (end >= keptFrom(await workspaceToday(ws), MIN_KEEP_MONTHS)) throw new NotCondensed("That span is too recent to condense: values are kept for at least 13 months.");
   const [{ data: overlap }, { data: values }, { data: targets }, { data: locks }] = await Promise.all([
     db().from("condensed_values").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).lte("period_start", end).gte("period_end", input.span).limit(1),
-    db().from("observations").select("id, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", input.span).lte("period_start", end).order("period_start").order("created_at").order("id"),
+    db().from("observations").select("id, period_start, value, value_sealed, made_up").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", input.span).lte("period_start", end).order("period_start").order("created_at").order("id"),
     db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).eq("kind", "target").gte("period_start", input.span).lte("period_start", end).order("period_start"),
     db().from("period_states").select("period_start, state, rejected").eq("workspace_id", ws).eq("metric_id", metric.id).in("state", ["locked", "approval", "submitted"]).gte("period_start", input.span).lte("period_start", end),
   ]);
   // A value waiting for approval, or rejected, is in no number, so it can never become part of a sum that replaces the originals.
   if ((locks ?? []).some((r) => r.state === "approval" || r.rejected)) throw new NotCondensed("Approve or reject the waiting value first.");
   if (overlap?.length) throw new NotCondensed("That span overlaps one condensed already.");
+  // A Condensed Value cannot say what it was made from: a made-up value in a sum would later pass as real in files.
+  if ((values ?? []).some((r) => r.made_up)) throw new NotCondensed("That span holds made-up values. Remove them first.");
   // Values are sealed with the Workspace Key. Condensing keeps only sums, so a value or Target that does not open
   // refuses it: it must never be left out of a sum.
   const valueRows = await openRows("observations", ws, (values ?? []) as Record<string, unknown>[]);

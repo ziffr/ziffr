@@ -7,6 +7,8 @@
 #
 # Without a terminal to ask in (CI, a provisioning script), it takes ZIFFR_DIR, ZIFFR_DOMAIN, ZIFFR_SMTP_URL,
 # ZIFFR_MAIL_FROM and ZIFFR_ORGANISATION_NAME (what the organisation is called) from the environment.
+# ZIFFR_AUTOMATION=1 also runs Automation (it runs on n8n), with ZIFFR_AUTOMATION_DOMAIN and, for its owner account,
+# ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD.
 set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
@@ -27,6 +29,24 @@ ask() { # question default -> answer
   fi
   printf '%s' "$answer"
 }
+
+# A password, not shown while it is typed. Without a terminal it is the default.
+ask_secret() { # question default -> answer
+  if [ -r /dev/tty ] && [ -z "${ZIFFR_NONINTERACTIVE:-}" ]; then
+    printf '%s: ' "$1" > /dev/tty
+    stty -echo < /dev/tty
+    IFS= read -r answer < /dev/tty || answer=""
+    stty echo < /dev/tty
+    printf '\n' > /dev/tty
+    [ -n "$answer" ] || answer="$2"
+  else
+    answer="$2"
+  fi
+  printf '%s' "$answer"
+}
+
+automation_email=""
+automation_password=""
 
 say "Ziffr installer (version ${ZIFFR_VERSION})"
 say "Ziffr is source-available under the Business Source License 1.1: you may run it for your own organisation,"
@@ -82,6 +102,32 @@ else
   case "$smtp$from" in
     *\'*) fail "The mail settings cannot contain a single quote; write them into the settings file by hand." ;;
   esac
+  automation=""
+  automation_domain=""
+  case "$(ask "Also run Automation, to build flows that send values to Ziffr and receive its events? (y/N)" "${ZIFFR_AUTOMATION:-n}")" in
+    y | Y | yes | 1) automation=1 ;;
+  esac
+  if [ -n "$automation" ]; then
+    say "Automation runs on n8n, under n8n's own licence (the Sustainable Use License): you run it for your own organisation."
+    if [ -n "$domain" ]; then
+      automation_domain=$(ask "Name for Automation, also pointed at this machine" "${ZIFFR_AUTOMATION_DOMAIN:-automation.${domain}}")
+      case "$automation_domain" in
+        "$domain" | *[!A-Za-z0-9.-]*) fail "Give Automation a host name of its own, such as automation.example.com." ;;
+      esac
+      # The first visitor to a new n8n can claim it, so it is public only once its owner account exists.
+      say "Its owner account is made now, so that nobody else can claim it. Leave the email empty to keep it private."
+      automation_email=$(ask "Email address of the Automation owner" "${ZIFFR_AUTOMATION_OWNER_EMAIL:-}")
+      if [ -n "$automation_email" ]; then
+        case "$automation_email" in
+          *\'* | *[[:space:]]*) fail "That is not an email address." ;;
+          *@*) ;;
+          *) fail "That is not an email address." ;;
+        esac
+        automation_password=$(ask_secret "Password for it, 12 characters or more" "${ZIFFR_AUTOMATION_OWNER_PASSWORD:-}")
+        [ "$(printf '%s' "$automation_password" | wc -m | tr -d ' ')" -ge 12 ] || fail "The password needs 12 characters or more."
+      fi
+    fi
+  fi
   umask 077
   {
     say "# Ziffr's settings (docker/README.md lists them all). The keys are made on the first start and kept in the"
@@ -89,6 +135,8 @@ else
     say "ZIFFR_DOMAIN=${domain}"
     [ -z "$orgname" ] || say "ZIFFR_ORGANISATION_NAME='${orgname}'"
     [ -z "$demo" ] || say "ZIFFR_DEMO=1"
+    [ -z "$automation" ] || say "COMPOSE_PROFILES=automation"
+    [ -z "$automation_domain" ] || say "ZIFFR_AUTOMATION_DOMAIN=${automation_domain}"
     if [ -n "$smtp" ]; then
       say "ZIFFR_SMTP_URL='${smtp}'"
       say "ZIFFR_MAIL_FROM='${from}'"
@@ -100,6 +148,18 @@ fi
 curl -fsSL "$COMPOSE_URL" -o compose.yml.download || fail "Could not download ${COMPOSE_URL}."
 mv compose.yml.download compose.yml
 say "Wrote $(pwd)/compose.yml."
+
+# Only the bcrypt hash of the Automation owner's password is kept. n8n's own image makes it; the password goes in on
+# standard input, never as an argument.
+if [ -n "$automation_password" ]; then
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' compose.yml)
+  [ -n "$image" ] || fail "compose.yml names no n8n image."
+  hash=$(printf '%s' "$automation_password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))") || fail "Could not prepare the Automation owner account."
+  {
+    say "ZIFFR_AUTOMATION_OWNER_EMAIL='${automation_email}'"
+    say "ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='${hash}'"
+  } >> .env
+fi
 
 say "Starting Ziffr (the first start downloads the images)…"
 docker compose up -d --wait || {
@@ -114,5 +174,15 @@ say "Ziffr is running at ${url:-http://localhost}."
 say "Sign in with your email address; the first workspace you create is yours."
 if ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
   say "No mail server is set: sign-in links land in Mailpit, at http://localhost:8025 on this machine."
+fi
+if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
+  flows=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_URL"' 2> /dev/null || true)
+  say ""
+  say "Automation (it runs on n8n, under n8n's licence) is at ${flows:-http://localhost:5678}."
+  if grep -q '^ZIFFR_AUTOMATION_OWNER_EMAIL=.' .env; then
+    say "First step: sign in there with the owner's email address and password."
+  else
+    say "First step: open it on this machine (from elsewhere over an SSH tunnel) and create the owner account."
+  fi
 fi
 say "Settings: $(pwd)/.env. Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"

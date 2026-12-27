@@ -433,7 +433,7 @@ Once started, a daily job works in small steps (at most 5,000 values per Metric 
 - Before it deletes originals it checks that condensed numbers and targets match; if not, the span stays and the card says which.
 - It leaves periods with open questions, tasks, corrections or approvals until the day after they close.
 - After three failed runs it stops; confirm again with **Confirm again…** (7 days anew).
-- Old projections are deleted in both modes. Condensed periods take no more values. A week across two months is left in days. A value that arrives late for a deleted period is accepted. The Audit Log records each run, with counts only.
+- Old projections are deleted in both modes. Condensed periods take no more values. A week across two months is left in days. A span with [made-up values](32-promotions.md) is not condensed until they are removed. A value that arrives late for a deleted period is accepted. The Audit Log records each run, with counts only.
 
 A Metric another is calculated from cannot be set to **Delete**, and condensing cannot go longer than a calculated Metric reads. Snapshots, decks and View Links keep what they showed; delete them first if they must go. A Workspace can set a [default Retention](25-workspace-settings.md#retention) copied into new Metrics, which you can cancel here. The [Usage page](26-members-and-access.md#usage) may suggest one. The API and assistants can only read it (`retention`, `retention_pending`, and `condensed_from` on a condensed value). It is not available in the demo, and calculated Metrics have none.
 

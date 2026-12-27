@@ -253,7 +253,7 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 **Feature access** lists the features that are not part of every Plan, such as Release Lists, and where each value comes from.
 
-- Without Ziffr Cloud, every feature is on for every account, and the page says so. The exception is the Partner Edition (`partner_edition`), which is given to single accounts only and is off.
+- Without Ziffr Cloud, every feature is on for every account, and the page says so.
 - With Ziffr Cloud, it shows what each Plan gives and each account's override, with reason and end date. Ziffr Cloud sets all of it.
 - The check looks at the account that owns a Workspace, so all of its Workspaces get one answer. When access ends, what exists keeps working; only what adds reach, such as a new Recipient or a new Release, waits.
 
@@ -566,11 +566,11 @@ You never see a Metric's name or value, a note, comment, dashboard or deck conte
 
 ## The Server section
 
-On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator and consultants. You need a second-factor code from the last 8 hours.
+On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. You need a second-factor code from the last 8 hours.
 
-- **Status**: what runs on the server, disk space, the last backup and the Ziffr version. A consultant can restart n8n here. Times in this section are shown in your Workspace's time zone.
+- **Status**: what runs on the server, disk space, the last backup and the Ziffr version. You can restart n8n here. Times in this section are shown in your Workspace's time zone.
 - **Connect**: add or replace the login of each system your automations read. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.
-- **Logs**: for consultants, with secrets and addresses blacked out. Each look is recorded.
+- **Logs**: what the services wrote, with secrets and addresses blacked out. Each look is recorded.
 - **Backups**: see them, start one, or ask for a restore.
 - **Updates and export**: choose when updates are installed, or ask for an export of your data.
 - **Access**: who has access and what was done on the server, and whether through Ziffr or on the server page.

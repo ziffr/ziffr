@@ -1,4 +1,4 @@
-// `ziffr-pack install-flows` (spec 0005; GLOSSARY: Partner Kit, Kit Offer): the step of a repository's release job that puts
+// `ziffr-pack install-flows` (spec 0005; GLOSSARY: Starter Kit, Kit Offer): the step of a repository's release job that puts
 // the accepted flows of a kit into the client's own n8n, switched off. Node only.
 // Security: the n8n key stays in this job (a GitHub Environment secret) and is never sent to Ziffr. Only flows whose hash
 // was accepted in Ziffr are installed. A workflow somebody changed or switched on is left alone. No key and no answer's

@@ -83,6 +83,50 @@ echo "== This branch's migrations on top, as the image's migrate step applies th
 db_url="postgresql://postgres:postgres@127.0.0.1:${prefix}22/postgres"
 rm -rf "$work/supabase/migrations" && mkdir "$work/supabase/migrations"
 cp "$repo"/supabase/migrations/* "$work/supabase/migrations/"
+
+# Release-specific: an Installation that ran main between releases (a Workspace holding demo data, a kit installed from a
+# partner) before partner management moved out. Remove once the release has the migration.
+partner_migration=20271231700000_partner_side_out.sql
+partner_check=false
+if ! migration_in_release "$partner_migration"; then
+  partner_check=true
+  mv "$work/supabase/migrations/$partner_migration" "$work/$partner_migration"
+  later=$(cd "$work/supabase/migrations" && ls | awk -v m="$partner_migration" '$0 > m')
+  [ -z "$later" ] || { mkdir "$work/later" && (cd "$work/supabase/migrations" && mv $later "$work/later/"); }
+  (cd "$work" && SUPABASE_TELEMETRY_DISABLED=1 supabase db push --db-url "$db_url" --include-all --yes)
+  psql -q <<'SQL'
+update workspaces set kit_demo_data_at = now(), hold_testers = '{upgrade-test}' where trial_ends_at is not null;
+insert into series_values (metric_id, kind, period_start, value, made_up)
+  select id, 'target', '2026-03-01', 1, true from metrics where slug = 'upgrade-add';
+insert into series_values (metric_id, kind, period_start, value)
+  select id, 'target', '2026-04-01', 2 from metrics where slug = 'upgrade-add';
+insert into pack_installs (workspace_id, pack_id, version, license, source, manifest, from_partner)
+  select id, 'acme/upgrade', '1.0.0', 'MIT', 'upload', '{}', true from workspaces where trial_ends_at is not null;
+-- A Practice Workspace that held demo data: it cannot turn a hold off, so it gets none.
+insert into workspaces (name, practice_for, kit_demo_data_at) values ('Upgrade Practice', 'upgrade-test', now());
+-- A dashboard with a Snapshot and a frozen View Link marked as demo data, and one of each without the mark.
+insert into dashboards (name, owner_id, workspace_id)
+  select 'upgrade-frozen', 'upgrade-test', id from workspaces where trial_ends_at is not null;
+insert into dashboard_snapshots (id, dashboard_id, period_kind, period_start, period_end, label, taken_by, frozen)
+  select nextval('dashboard_snapshots_id_seq'), d.id, 'month', m.start, m.start + 27, m.label, 'upgrade-test', m.frozen
+    from dashboards d, (values (date '2026-01-01', 'made-up', '{"demoData": true}'::jsonb), (date '2026-02-01', 'real', '{}'::jsonb)) m(start, label, frozen)
+    where d.name = 'upgrade-frozen';
+insert into view_links (token_hash, object_type, object_id, workspace_id, created_by, label, expires_at, frozen)
+  select l.hash, 'dashboard', d.id, d.workspace_id, 'upgrade-test', l.label, date '2030-01-01', l.frozen
+    from dashboards d, (values (repeat('a', 64), 'made-up', '{"demoData": true}'::jsonb), (repeat('b', 64), 'real', '{}'::jsonb)) l(hash, label, frozen)
+    where d.name = 'upgrade-frozen';
+-- Condensed Values made before condensing refused made-up values: one still holding a made-up original, one real.
+insert into observations (workspace_id, metric_id, period_start, value, source, made_up)
+  select workspace_id, id, d.day, 1, 'api', d.fake from metrics, (values (date '2020-01-01', true), (date '2020-02-01', false)) d(day, fake)
+    where slug = 'upgrade-add';
+insert into condensed_values (id, workspace_id, metric_id, period_start, period_end, span, held, of, payload)
+  select gen_random_uuid(), workspace_id, id, d.day, d.last, 'month', 1, 1, '{}' from metrics,
+    (values (date '2020-01-01', date '2020-01-31'), (date '2020-02-01', date '2020-02-29')) d(day, last)
+    where slug = 'upgrade-add';
+SQL
+  mv "$work/$partner_migration" "$work/supabase/migrations/"
+  [ -z "$later" ] || mv "$work"/later/* "$work/supabase/migrations/"
+fi
 (cd "$work" && SUPABASE_TELEMETRY_DISABLED=1 supabase db push --db-url "$db_url" --include-all --yes)
 
 echo "== The Trial Guide's state moved into the Setup Guide's tables, and the demo holds none"
@@ -108,6 +152,24 @@ else
   [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%' and in_period_aggregation is distinct from case submission_rule when 'add' then 'sum' when 'reject' then 'first' else 'last' end")" = 0 ] \
     || { echo "A Submission Rule was not mapped to its In-period Aggregation."; exit 1; }
   [ "$(psql -tA -c "select count(*) from metrics where slug like 'upgrade-%'")" = 4 ] || { echo "The seeded Feed Metrics are missing."; exit 1; }
+fi
+
+if $partner_check; then
+  echo "== A filled Workspace stays held, its made-up targets are gone, and a partner's kit keeps its origin"
+  [ "$(psql -tA -c "select count(*) from workspaces where trial_ends_at is not null and hold_sending and hold_testers = '{}'")" = 1 ] \
+    || { echo "The Workspace that held demo data is not held."; exit 1; }
+  [ "$(psql -tA -c "select string_agg(value::int::text, ',') from series_values v join metrics m on m.id = v.metric_id where m.slug = 'upgrade-add'")" = 2 ] \
+    || { echo "Made-up targets were not removed, or a real one was."; exit 1; }
+  [ "$(psql -tA -c "select count(*) from pack_installs where pack_id = 'acme/upgrade' and from_partner")" = 1 ] \
+    || { echo "The partner's kit lost its origin."; exit 1; }
+  [ "$(psql -tA -c "select hold_sending from workspaces where name = 'Upgrade Practice'")" = f ] \
+    || { echo "A Practice Workspace was held."; exit 1; }
+  [ "$(psql -tA -c "select string_agg(label, ',') from dashboard_snapshots where label in ('made-up', 'real')")" = real ] \
+    || { echo "The Snapshot of made-up numbers was not removed, or a real one was."; exit 1; }
+  [ "$(psql -tA -c "select string_agg(label || ':' || (revoked_at is not null)::text, ',' order by label) from view_links where label in ('made-up', 'real')")" = "made-up:true,real:false" ] \
+    || { echo "The View Link to made-up numbers was not revoked, or a real one was."; exit 1; }
+  [ "$(psql -tA -c "select string_agg(c.period_start::text, ',') from condensed_values c join metrics m on m.id = c.metric_id where m.slug = 'upgrade-add'")" = 2020-02-01 ] \
+    || { echo "A Condensed Value with made-up originals was not removed, or a real one was."; exit 1; }
 fi
 
 echo "Upgrade test passed: $tag -> $(git rev-parse --short HEAD)."

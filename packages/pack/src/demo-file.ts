@@ -1,4 +1,4 @@
-// The demo file of a Partner Kit, `demo.json`, ziffr.demo/1 (spec 0005; GLOSSARY: Partner Kit, Pack): made-up numbers,
+// The demo file of a Starter Kit, `demo.json`, ziffr.demo/1 (spec 0005; GLOSSARY: Starter Kit, Pack): made-up numbers,
 // targets and a few comments for the Metrics of one Starter Kit. Its fields are a subset of a Showcase File's Metric, with
 // the same meaning: positions count periods, 0 the oldest, the last one today's, so every date is relative to today.
 // Security: untrusted input, bounded and strict: no people, no channels, no calendar dates, no unknown fields.

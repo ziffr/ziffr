@@ -345,7 +345,7 @@ async function matchedFigures(actor: Actor, info: FeedTemplateInfo, asked: unkno
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
  * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
-export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput): Promise<TemplateDownload> {
+export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl): Promise<TemplateDownload> {
   assertManagesFeeds(actor);
   const tool = input?.tool ?? "n8n";
   if (!(TEMPLATE_TOOLS as readonly string[]).includes(tool)) throw new Error("Pick n8n or Make.");
@@ -376,7 +376,10 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const file = JSON.parse(JSON.stringify(workflow)) as Workflow;
   const url = file.nodes.find((n) => n.name === "Settings")?.parameters.assignments?.assignments.find((a) => a.name === "ziffrUrl");
   if (!url) throw new Error("The template has no place for the address.");
-  url.value = siteUrl;
+  // Where n8n itself finds this Ziffr: the site address, except beside the self-install's bundled Automation, which reaches
+  // Ziffr inside the stack. The steps and links a person follows keep the site address.
+  assertSiteAddress(n8nReaches);
+  url.value = n8nReaches;
   const set = (name: string, value: string) => {
     for (const a of file.nodes.find((n) => n.name === "Settings")!.parameters.assignments!.assignments) if (a.name === name) a.value = value;
   };

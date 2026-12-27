@@ -228,6 +228,16 @@ describe("a trial's values as CSV", () => {
     await expect(trialValuesCsv(t.actor(await t.person("member"), "member"))).rejects.toBeInstanceOf(Forbidden);
   });
 
+  it("leaves out made-up values", async () => {
+    const t = await trial(48);
+    const m = await t.metric(t.owner, { name: "Made up" });
+    await t.value(m.id, "2026-09-01", 3, t.owner);
+    await db().from("observations").insert({ workspace_id: t.ownerActor.workspaceId, metric_id: m.id, period_start: "2026-10-01", value: 4711, submitter_id: t.ownerActor.personId, source: "web_form", made_up: true }).throwOnError();
+    const csv = await trialValuesCsv(t.ownerActor);
+    expect(csv).toContain('"2026-09-01","3"');
+    expect(csv).not.toContain("4711");
+  });
+
   it("writes values in the Number Style, with ; between fields when the decimal mark is a comma (spec 0022)", async () => {
     const t = await trial(48);
     const m = await t.metric(t.owner, { name: "Margin", unit: "%" });

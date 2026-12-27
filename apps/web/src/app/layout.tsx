@@ -41,7 +41,6 @@ import { SetupLine } from "@/components/setup-line";
 import { SetupReminder } from "@/components/setup-reminder";
 import { reminderUnlessBusy } from "@/lib/setup-reminder";
 import { OverLimitBar } from "@/components/over-limit-bar";
-import { DemoDataBar } from "@/components/demo-data-bar";
 import { AccountDeletionBar } from "@/components/account-deletion-bar";
 import { WorkspaceDeletionBar } from "@/components/workspace-deletion-bar";
 import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
@@ -268,7 +267,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} remindedOnHome={Boolean(reminder)} />}
       <SetupReminder reminder={reminder} />
       {overLimit && <OverLimitBar words={overLimit} />}
-      {!demo && <DemoDataBar actor={actor} />}
       {workspaceGoing && <WorkspaceDeletionBar canCancel={actor.role === "owner"} day={new Date(workspaceGoing.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       <ClosingWorkspacesNotice personId={actor.personId} keyed={!!actor.key} demo={!!demo} workspaceId={workspaceId} />
       {deletion && <AccountDeletionBar now={deletion.path === "now"} day={new Date(deletion.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}

@@ -1,4 +1,4 @@
-// What one n8n flow of a Partner Kit holds and does (spec 0005; GLOSSARY: Partner Kit): the part of it that is installed, what
+// What one n8n flow of a Starter Kit holds and does (spec 0005; GLOSSARY: Starter Kit): the part of it that is installed, what
 // a person is shown before accepting it, and the hashes by which a changed one is recognised. Pure: no Node, no network.
 // Security: the flow is untrusted. Only the listed fields are installed, never a credential, and what is shown is read from
 // exactly those fields. Run it on a flow the kit check (kit-check.ts) has passed.

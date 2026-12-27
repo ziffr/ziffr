@@ -5,7 +5,6 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
-import { holdOf } from "./held-sending";
 import { forgetSlackAccountLinks } from "./slack-account-links";
 import { currentForecasts } from "./forecast-values";
 import { closeForSystem } from "./system-closes";
@@ -432,8 +431,6 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
     db().from("metrics").select("id, slug, name, period, unit, aggregation").eq("workspace_id", workspaceId),
     numberStyleOf(workspaceId),
   ]);
-  // While there is Demo Data, Condensed Values may be made of made-up ones, so none is written.
-  const demo = (await holdOf(workspaceId)).demo;
   if (unread) throw new Error(UNREAD);
   // Names are sealed, so the order by name is made here, on the opened rows.
   const all = (await openRows("metrics", workspaceId, sealedRows)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -442,7 +439,7 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   // A Condensed Value (spec 0033) is one line for its span: `period` is the span's kind, `period_start` its first day,
   // `period_end` its last, `condensed_from` how many of the Metric's periods it was made from; both are empty on a value.
   const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state"].map(cell).join(sep)];
-  const condensed = demo ? ({} as Awaited<ReturnType<typeof condensedFor>>) : await condensedFor(workspaceId, metrics.map((m) => m.id as number), UNREAD);
+  const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), UNREAD);
   for (const m of metrics) {
     const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).eq("made_up", false).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.

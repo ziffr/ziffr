@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { CopyButton } from "@/components/copy-button";
 import { TemplateNextSteps } from "@/components/template-next-steps";
 import { FillFromZapier } from "@/components/fill-from-zapier";
-import type { Made } from "@/components/fill-from-n8n";
+import { AutomationHere, type Made } from "@/components/fill-from-n8n";
 import { StarterSheetLinks } from "@/components/starter-sheet-links";
 import { save } from "@/lib/save-file";
 import { TemplatePicker } from "@/components/template-picker";
@@ -203,6 +203,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
         {done && (
           <div ref={stepsRef} className="scroll-mt-2 space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
             <p className="font-medium">Downloaded <code className="break-all">{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
+            <AutomationHere url={done.automationUrl} />
             {done.login && <p>Still to add in n8n: the other system&rsquo;s own login ({done.login}). Ziffr never sees it.</p>}
             {done.rows && done.startSheet && <StarterSheetLinks startSheet={done.startSheet} slugs={done.metrics.map((m) => m.slug)} />}
             <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id, keyInFile: !!done.key }} />
