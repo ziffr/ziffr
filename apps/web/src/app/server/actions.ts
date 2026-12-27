@@ -1,6 +1,6 @@
 "use server";
 // Server Section (GLOSSARY: Server Section): the buttons of its views. The core checks the person and asks the console,
-// which checks their role again and records what was done. A login is not saved here: see the Connect view.
+// which checks them again and records what was done. A login is not saved here: see the Connect view.
 import { notFound, redirect } from "next/navigation";
 import { serverAction, type ServerView } from "@ziffr/core/server-section";
 import { isDemo } from "@/lib/auth";
@@ -28,5 +28,3 @@ export async function askExport() { await run("settings", "export"); }
 export async function saveWindow(form: FormData) { await run("settings", "window", { window: field(form, "window") }); }
 /** Asks for a call to set one system up. */
 export async function askCall(form: FormData) { await run("connect", "call", { system: field(form, "system") }); }
-/** Puts a system on the list, or takes it off. */
-export async function markSystem(form: FormData) { await run("connect", "mark", { system: field(form, "system"), on: field(form, "on") === "1" }); }

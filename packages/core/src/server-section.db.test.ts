@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   heard = [];
-  reply = { status: 200, body: JSON.stringify({ role: "customer", views: ["status", "nonsense"], handed_over: false, kit: null, data: { services: [{ name: "n8n", running: true }], disk_percent: 4 } }) };
+  reply = { status: 200, body: JSON.stringify({ views: ["status", "nonsense"], handed_over: false, data: { services: [{ name: "n8n", running: true }], disk_percent: 4 } }) };
 });
 afterAll(async () => {
   console_.close();
@@ -73,7 +73,7 @@ describe("server section", () => {
 
   it("asks with the made key and the verified address, and reads only what it knows", async () => {
     const page = await serverPage(me(), "status", undefined, env);
-    expect(page).toMatchObject({ consultant: false, views: ["status"], data: { view: "status", services: [{ name: "n8n", running: true }], diskPercent: 4 } });
+    expect(page).toMatchObject({ views: ["status"], data: { view: "status", services: [{ name: "n8n", running: true }], diskPercent: 4 } });
     expect(heard[0]!.body).toMatchObject({ action: "view", view: "status", email });
     expect(heard[0]!.key).toBe(`Bearer ${createHmac("sha256", env.ZIFFR_CONSOLE_SECRET).update("ziffr-server-section").digest("hex")}`);
   });
@@ -87,7 +87,7 @@ describe("server section", () => {
   });
 
   it("reads who vouched for each entry of the history, and nothing else", async () => {
-    reply = { status: 200, body: JSON.stringify({ role: "customer", views: ["access"], data: { history: [{ action: "a", via: "ziffr" }, { action: "b", via: "page" }, { action: "c", via: "<b>" }] } }) };
+    reply = { status: 200, body: JSON.stringify({ views: ["access"], data: { history: [{ action: "a", via: "ziffr" }, { action: "b", via: "page" }, { action: "c", via: "<b>" }] } }) };
     const page = await serverPage(me(), "access", undefined, env);
     expect("data" in page && page.data?.view === "access" && page.data.history.map((h) => h.via)).toEqual(["ziffr", "page", null]);
   });

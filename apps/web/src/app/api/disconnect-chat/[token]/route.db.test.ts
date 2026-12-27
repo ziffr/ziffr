@@ -52,6 +52,9 @@ describe("/api/disconnect-chat/{token}", () => {
     expect(await telegramChatOf(w.id, sara)).toBeNull();
     expect(await (await GET(req("GET"), ctx(token))).text()).toContain("Already disconnected");
     expect((await GET(req("GET"), ctx("nonsense"))).status).toBe(404);
-    expect((await POST(req("POST"), ctx(`${token.slice(0, -2)}aa`))).status).toBe(404);
+    // A middle character: the last ones carry unused bits, so changing them can leave the signature as it was.
+    const at = token.length - 10;
+    const forged = token.slice(0, at) + (token[at] === "a" ? "b" : "a") + token.slice(at + 1);
+    expect((await POST(req("POST"), ctx(forged))).status).toBe(404);
   });
 });

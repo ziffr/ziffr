@@ -226,7 +226,7 @@ describe("the first Owner is the first Organisation Admin", () => {
 
   const adminsOf = async (org: string) => (await db().from("organisation_admins").select("person_id").eq("organisation_id", org)).data!.map((r) => r.person_id as string);
 
-  it("a new Owner of a Workspace in an Organisation with no Admin left becomes no Admin (an erased consultant, a Workspace handed on)", async () => {
+  it("a new Owner of a Workspace in an Organisation with no Admin left becomes no Admin (an erased Admin, a Workspace handed on)", async () => {
     const w = await ws();
     await w.person("owner");
     const org = await orgOf(w.id);
