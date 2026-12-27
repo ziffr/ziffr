@@ -95,6 +95,10 @@ update workspaces set hold_sending = true, hold_testers = '{}' where kit_demo_da
 -- the links to those (on delete cascade).
 update view_links set revoked_at = coalesce(revoked_at, now()) where frozen->>'demoData' = 'true';
 delete from dashboard_snapshots where frozen->>'demoData' = 'true';
+-- Retention now refuses a span with made-up values. A Condensed Value made before, whose originals are not deleted yet,
+-- would let them be deleted and pass as real later, so it goes.
+delete from condensed_values c where exists (select 1 from observations o
+  where o.metric_id = c.metric_id and o.made_up and o.period_start between c.period_start and c.period_end);
 delete from actions where made_up;
 delete from series_values where made_up;
 alter table actions drop column made_up;

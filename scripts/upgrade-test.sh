@@ -115,6 +115,14 @@ insert into view_links (token_hash, object_type, object_id, workspace_id, create
   select l.hash, 'dashboard', d.id, d.workspace_id, 'upgrade-test', l.label, date '2030-01-01', l.frozen
     from dashboards d, (values (repeat('a', 64), 'made-up', '{"demoData": true}'::jsonb), (repeat('b', 64), 'real', '{}'::jsonb)) l(hash, label, frozen)
     where d.name = 'upgrade-frozen';
+-- Condensed Values made before condensing refused made-up values: one still holding a made-up original, one real.
+insert into observations (workspace_id, metric_id, period_start, value, source, made_up)
+  select workspace_id, id, d.day, 1, 'api', d.fake from metrics, (values (date '2020-01-01', true), (date '2020-02-01', false)) d(day, fake)
+    where slug = 'upgrade-add';
+insert into condensed_values (id, workspace_id, metric_id, period_start, period_end, span, held, of, payload)
+  select gen_random_uuid(), workspace_id, id, d.day, d.last, 'month', 1, 1, '{}' from metrics,
+    (values (date '2020-01-01', date '2020-01-31'), (date '2020-02-01', date '2020-02-29')) d(day, last)
+    where slug = 'upgrade-add';
 SQL
   mv "$work/$partner_migration" "$work/supabase/migrations/"
   [ -z "$later" ] || mv "$work"/later/* "$work/supabase/migrations/"
@@ -160,6 +168,8 @@ if $partner_check; then
     || { echo "The Snapshot of made-up numbers was not removed, or a real one was."; exit 1; }
   [ "$(psql -tA -c "select string_agg(label || ':' || (revoked_at is not null)::text, ',' order by label) from view_links where label in ('made-up', 'real')")" = "made-up:true,real:false" ] \
     || { echo "The View Link to made-up numbers was not revoked, or a real one was."; exit 1; }
+  [ "$(psql -tA -c "select string_agg(c.period_start::text, ',') from condensed_values c join metrics m on m.id = c.metric_id where m.slug = 'upgrade-add'")" = 2020-02-01 ] \
+    || { echo "A Condensed Value with made-up originals was not removed, or a real one was."; exit 1; }
 fi
 
 echo "Upgrade test passed: $tag -> $(git rev-parse --short HEAD)."

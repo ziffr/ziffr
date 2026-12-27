@@ -26,7 +26,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { isPracticeWorkspace } from "./practice";
 import type { CondensedPoint } from "./condensed-parts";
 import type { Metric, Point } from "./types";
-import { allRows, getMetrics } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { daysNow } from "./keep-days";
 import { workspaceToday } from "./workspace-clock";
 import { workspaceClosed } from "./workspace-closed";
@@ -177,9 +177,15 @@ async function condenseSpan(r: Run, span: string, into: Extract<Retention, { the
   const { data: beside } = await db().from("condensed_values").select("id, period_start, period_end, span").eq("workspace_id", ws).eq("metric_id", metric.id).lte("period_start", end).gte("period_end", span);
   const same = (beside ?? []).filter((c) => c.period_start === span && c.period_end === end && c.span === into);
   if ((beside ?? []).length > same.length) { r.tally.mismatches++; r.tally.note = `The span starting ${span} overlaps values condensed into another period before, so it was left as it is.`; return; }
+  // A stored one whose span holds made-up values is taken back, not reused: storing it again is then refused.
+  let reuse = same.length ? String(same[0].id) : null;
+  if (reuse) {
+    const invented = await mustRead(db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", span).lte("period_start", end).eq("made_up", true).limit(1), "The values could not be read.");
+    if (invented.data?.length) { await discardCondensed(ws, reuse); reuse = null; }
+  }
   let id: string;
   try {
-    id = same.length ? String(same[0].id) : await storeCondensedFor(ws, metric, { metricId: metric.id, into, span });
+    id = reuse ?? await storeCondensedFor(ws, metric, { metricId: metric.id, into, span });
   } catch (e) {
     // A span that cannot be condensed (it is too recent, it has no values) stays as it is.
     if (e instanceof NotCondensed) { r.tally.mismatches++; r.tally.note = `The span starting ${span} could not be condensed: ${e.message}`; return; }
