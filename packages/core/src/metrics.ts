@@ -410,7 +410,7 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
  * that history under the default workspace (the demo). Here every row is removed explicitly, in its own workspace.
  * Checks nobody: for the deletion and the operations figures (operations-figures.ts), which have. */
 export async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
-  await markKitRemoval(ws, metricId);
+  await markKitRemoval(ws, "metric", metricId);
   await deleteForecasts(ws, metricId);
   const live = await allRows<{ id: number }>((from, to) => db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).order("id").range(from, to));
   const replaced = await allRows<{ observation_id: number }>((from, to) => db().from("observation_history").select("observation_id").eq("workspace_id", ws).eq("metric_id", metricId).order("observation_id").range(from, to));

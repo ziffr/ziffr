@@ -2,6 +2,7 @@
 // trimming code behind a hand-over (`takeOffUnseen` in handover.ts) and behind "Take it off dashboards and decks I can't see",
 // which the Metric's owner uses after they stopped sharing it. Counts only reach a person who may not see the dashboard or deck.
 import { db } from "./db";
+import { markKitRemoval } from "./kit-lock";
 import { Forbidden, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { visibilityOfMany } from "./access";
@@ -19,6 +20,8 @@ import { widgetMetricIds } from "./widget-metrics";
  * Any failed read or write throws `fail()`. */
 export async function trimObject(ws: string, t: { type: "dashboard" | "deck"; id: number }, gone: ReadonlySet<number>, by: string | null, fail: () => Error): Promise<void> {
   await ensureBaseline(t.type, t.id, by);
+  // Taking Metrics off for a removal works on a locked Starter Kit too.
+  await markKitRemoval(ws, t.type, t.id);
   if (t.type === "dashboard") {
     const { data: widgets, error } = await db().from("widgets").select("id, template, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", t.id);
     if (error) throw fail();

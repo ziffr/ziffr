@@ -30,14 +30,21 @@ export function priceText(price: Pack["price"]): string | null {
 /** Starts the Kit Trial of a priced kit in the Workspaces it was installed into; does nothing for a free kit. An
  * Organisation that had the trial of this kit before gets no new one. */
 export async function startKitTrial(workspaceIds: string[], pack: Pack): Promise<void> {
-  const price = priceText(pack.price);
-  if (!price) return;
-  const links = (pack.partner_links ?? []).map((l) => ({ title: l.title, description: l.description ?? "", url: l.url, opens: l.opens === "trial" ? "trial" : "unlock" }));
+  const t = kitTermsOf(pack);
+  if (!t) return;
   const { error } = await db().rpc("kit_terms_start", {
-    p_workspaces: workspaceIds, p_pack: pack.id, p_name: pack.name, p_price: price,
-    p_description: pack.price_description ?? "", p_links: links, p_days: pack.trial_days ?? 30,
+    p_workspaces: workspaceIds, p_pack: pack.id, p_name: t.name, p_price: t.price_text,
+    p_description: t.price_description, p_links: t.links, p_days: t.days,
   });
   if (error) throw new Error("The trial could not be started.");
+}
+
+/** The terms a priced Starter Kit is installed under, or null for a free one. Kept in the install's manifest, where the database takes them up in the same transaction. */
+export function kitTermsOf(pack: Pack) {
+  const price = priceText(pack.price);
+  if (!price) return null;
+  const links = (pack.partner_links ?? []).map((l) => ({ title: l.title, description: l.description ?? "", url: l.url, opens: l.opens === "trial" ? "trial" : "unlock" }));
+  return { name: pack.name, price_text: price, price_description: pack.price_description ?? "", links, days: pack.trial_days ?? 30 };
 }
 
 type TermsRow = { pack_id: string; name: string; price_text: string; price_description: string; links: PackPartnerLink[]; trial_last_day: string; open_until: string; unlocked: boolean };
@@ -105,8 +112,8 @@ export async function openKit(workspaceIds: string[], packId: string, until: str
   if (error) throw new Error("The Starter Kit could not be unlocked.");
 }
 
-/** Says that a kit's Metric is being removed, so its values may be deleted although the kit is locked: removing is always open. Checks nobody: the caller has. */
-export async function markKitRemoval(workspaceId: string, metricId: number): Promise<void> {
-  const { error } = await db().from("kit_objects").update({ removing_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("kind", "metric").eq("object_id", metricId);
-  if (error) throw new Error("The Metric could not be deleted.");
+/** Says that something is being removed from a kit's Metric, Dashboard or Deck, so that this passes although the kit is locked: a lock never blocks a removal. Checks nobody: the caller has. */
+export async function markKitRemoval(workspaceId: string, kind: "metric" | "dashboard" | "deck", id: number): Promise<void> {
+  const { error } = await db().from("kit_objects").update({ removing_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("kind", kind).eq("object_id", id);
+  if (error) throw new Error("The removal did not work.");
 }

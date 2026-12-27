@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { kitStandings, KIT_LOCKED, openKit } from "./kit-lock";
+import { removeMember } from "./handover";
+import { updatePackFile } from "./pack-updates";
+import { trimObject } from "./take-off";
 import { updateMetricDetails, createMetric, deleteMetric } from "./metrics";
 import { installPackFile } from "./packs";
 import { setUpFromPack } from "./pack-setup";
@@ -70,5 +73,34 @@ describe("a priced Starter Kit", () => {
     expect((await kitStandings(actor))[0]).toMatchObject({ state: "unlocked", daysLeft: null });
     expect((await kitStandings(actor))[0]!.links).toHaveLength(2);
     expect((await obs(w.id, kit, actor.personId, "2026-03-01")).error).toBeNull();
+  });
+
+  it("never blocks the removal of a member who owns a locked Dashboard and Workflow", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const [sara, bob] = [await w.person("owner"), await w.person("admin")];
+    const install = await installPackFile(w.actor(bob), priced(), { unsigned: true, assistantTexts: true });
+    const made = await setUpFromPack(w.actor(bob), install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [bob] });
+    // A step that names bob, so that his removal has to rewrite the Workflow.
+    const flow = (await db().from("workflows").select("id, config").eq("workspace_id", w.id).single().throwOnError()).data!;
+    const config = flow.config as { steps: unknown[] };
+    await db().from("workflows").update({ config: { ...config, steps: [...config.steps, { type: "checklist", assignee: bob, text: "Look" }] } }).eq("id", flow.id).throwOnError();
+    await lock(w.id);
+    const board = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("owner_id", bob).single().throwOnError()).data!.id as number;
+    // Taking an unseen Metric off a locked Dashboard is a removal too.
+    await trimObject(w.id, { type: "dashboard", id: board }, new Set([made.metrics[0]!.id]), sara, () => new Error("The trim failed."));
+    await removeMember(w.actor(sara), bob, sara);
+    expect((await db().from("widgets").select("id").eq("workspace_id", w.id).eq("owner_id", bob).throwOnError()).data).toEqual([]);
+    const flows = (await db().from("workflows").select("config, owner_id").eq("workspace_id", w.id).throwOnError()).data!;
+    expect(flows.every((f) => f.owner_id !== bob && !JSON.stringify(f.config).includes(bob))).toBe(true);
+    expect((await db().from("workflows").update({ name: "Mine now" }).eq("workspace_id", w.id)).error?.code).toBe("ZF423");
+  });
+
+  it("starts the trial when an update gives a free kit a price", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const actor = w.actor(await w.person("owner"));
+    const install = await installPackFile(actor, priced({ price: undefined, price_description: undefined, partner_links: undefined }), { unsigned: true, assistantTexts: true });
+    expect(await kitStandings(actor)).toEqual([]);
+    await updatePackFile(actor, install, priced({ version: "9.0.0" }), { unsigned: true, assistantTexts: true });
+    expect((await kitStandings(actor))[0]).toMatchObject({ state: "trial", daysLeft: 30 });
   });
 });

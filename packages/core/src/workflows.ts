@@ -1,6 +1,7 @@
 // Workflows (GLOSSARY: Workflow, Stand-in, Away, Approval, Self-check, Lock): defining them, giving a Metric one,
 // running them, approving or sending back values, checking one's own, locking periods, stand-ins and away dates. Every function takes the Actor first
 // and works only inside the actor's Workspace.
+import { assertKitOpen } from "./kit-lock";
 import { cleanWhen, MAX_SEND_ANYWAY } from "./missing-rules";
 import { DemoTextRefused, inDemoVisit } from "./demo-visitor-words";
 import { DEMO_METRIC_WORDS } from "./demo-words";
@@ -235,6 +236,7 @@ async function ownWorkflow(actor: Actor, id: number): Promise<WorkflowConfig | n
 export async function saveWorkflow(actor: Actor, id: number | null, name: string, config: WorkflowConfig, opts: { message?: string; keepPeople?: boolean; keepWebhooks?: boolean } = {}): Promise<number> {
   let stored: WorkflowConfig | null = null;
   if (id) stored = await ownWorkflow(actor, id);
+  if (id) await assertKitOpen(actor.workspaceId, "workflow", id);
   const row = { name: String(name ?? "").trim().slice(0, 80) || "Untitled workflow", config: await cleanConfig(actor, config, stored, opts.keepWebhooks, id), updated_at: new Date().toISOString() };
   if (id) await refuseUnseeingApprovers(actor.workspaceId, await metricIdsOn(actor.workspaceId, id), row.config);
   // What is stored carries its numbers sealed for the Workflow (spec 0028); everything above works on the opened config.
