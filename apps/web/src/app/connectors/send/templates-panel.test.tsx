@@ -32,11 +32,29 @@ const draw = (metrics: { id: number; name: string; period: string }[]) => act(()
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name);
 
 describe("TemplatesPanel", () => {
-  it("ticks the first Metric, so the download can start, and names a missing new Feed", () => {
+  it("ticks the first Metric and names the new Feed, so the download can start", () => {
     draw([{ id: 1, name: "Headcount", period: "month" }, { id: 2, name: "Churn", period: "month" }]);
     expect(document.body.querySelector('[role="checkbox"][aria-checked="true"]')).not.toBeNull();
-    expect((button("Download Google Sheets") as HTMLButtonElement).disabled).toBe(true);
-    expect(document.body.textContent).toContain("Name the new Feed.");
+    expect((button("Download Google Sheets") as HTMLButtonElement).disabled).toBe(false);
+    expect((document.body.querySelector('[aria-label="Name of the new Feed"]') as HTMLInputElement).value).toBe("Headcount Feed");
+  });
+
+  it("starts on a new Feed, warns that a key covers a whole existing Feed, and unticks the key after a download", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    vi.mocked(downloadFeedTemplate).mockResolvedValue({ fileName: "z.json", workflow: "{}", startSheet: null, feed: { id: "f2", name: "Headcount Feed" }, key: { secret: "zk_x", expiresOn: "2027-01-01" }, metrics: [], next: { steps: [], watch: [] } } as never);
+    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "HR", metricCount: 3 }]} metrics={[{ id: 1, name: "Headcount", period: "month" }]} />));
+    const select = document.body.querySelector('select[aria-label="Feed"]') as HTMLSelectElement;
+    expect(select.value).toBe("");
+    const choose = (value: string) => act(() => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    choose("f1");
+    expect(document.body.textContent).toContain("all Metrics of this Feed (3 now)");
+    choose("");
+    await act(async () => { button("Download Google Sheets")!.click(); });
+    expect(downloadFeedTemplate).toHaveBeenLastCalledWith(expect.objectContaining({ feedId: null, newFeedName: "Headcount Feed", makeKey: true }));
+    expect(document.body.textContent).toContain("that second file has no key");
+    await act(async () => { button("Download Google Sheets")!.click(); });
+    expect(downloadFeedTemplate).toHaveBeenLastCalledWith(expect.objectContaining({ feedId: "f2", makeKey: false }));
   });
 
   it("offers Make as a second tool with its own file", () => {

@@ -51,14 +51,25 @@ export function periodBlocker(t: TemplateInfo, chosen: PanelMetric[]): string | 
   return other ? `Not for “${other.name}”: it needs a ${t.period}ly Metric.` : null;
 }
 
+/** A name for a new Feed made from here: after the first ticked Metric, numbered when a Feed has that name already. */
+function suggestedFeedName(metric: string | undefined, taken: string[]): string {
+  const base = `${(metric ?? "Ziffr").slice(0, 100)} Feed`;
+  let name = base;
+  for (let i = 2; taken.includes(name); i++) name = `${base} ${i}`;
+  return name;
+}
+
 const FIELD = "h-11 text-base md:h-9 md:text-sm";
 
 /** The slide-in. `currentMetricId` is the Metric picked on the page: it is ticked until the person ticks others.
  * `initialTemplate` opens that template's questions, as after a Metric was made with one. */
-export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string }) {
+export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string }) {
   const [ticked, setTicked] = useState<number[] | null>(null);
-  const [feed, setFeed] = useState(defaultFeedId ?? feeds[0]?.id ?? "");
-  const [newName, setNewName] = useState("");
+  // Never an existing Feed unasked: a key made for it would work for all its Metrics.
+  const [feed, setFeed] = useState(defaultFeedId ?? "");
+  const [typedName, setNewName] = useState<string | null>(null);
+  // The Feed the last download used, kept in the list until the page brings it.
+  const [madeFeed, setMadeFeed] = useState<{ id: string; name: string } | null>(null);
   const [makeKey, setMakeKey] = useState(true);
   const [done, setDone] = useState<(Made & { template: string; tool: Tool; metricIds: number[]; login: string | null; rows: boolean }) | null>(null);
   const [pending, start] = useTransition();
@@ -72,7 +83,10 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   // A fast start: until the person ticks, the page's Metric (else the first one) is ticked.
   const first = metrics.find((m) => m.id === currentMetricId)?.id ?? metrics[0]?.id;
   const ids = ticked ?? (first === undefined ? [] : [first]);
+  const choices: { id: string; name: string; metricCount?: number }[] = madeFeed && !feeds.some((f) => f.id === madeFeed.id) ? [...feeds, madeFeed] : feeds;
+  const newName = typedName ?? suggestedFeedName(metrics.find((m) => ids.includes(m.id))?.name, choices.map((f) => f.name));
   const blocker = downloadBlocker({ ticked: ids.length, feed, newName });
+  const count = choices.find((f) => f.id === feed)?.metricCount;
   // A Make template reads no system, so it has no figure, period, sheet or login of its own.
   const list: TemplateInfo[] = tool === "make" ? makeTemplates.map((t) => ({ ...t, period: null, figures: [], sheet: false, login: null })) : templates;
   const chosen = metrics.filter((m) => ids.includes(m.id));
@@ -93,6 +107,10 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
       })) as Made;
       save(r.fileName, r.workflow, "application/json");
       setDone({ ...r, template: t.id, tool: made, metricIds: ids, login: t.login, rows: t.rows });
+      // A repeat download uses the same Feed and leaves no second live key, unless the person ticks the box again.
+      setMadeFeed(r.feed);
+      setFeed(r.feed.id);
+      setMakeKey(false);
     } catch (e) {
       toast.error("Nothing was made", { description: shown(e) });
     }
@@ -123,7 +141,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
           <>
             <label className="grid gap-1 text-sm"><span className="text-xs font-medium">Feed</span>
               <NativeSelect value={feed} onChange={(e) => setFeed(e.target.value)} aria-label="Feed" className="w-full">
-                {feeds.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}
+                {choices.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}
                 <NativeSelectOption value="">A new Feed…</NativeSelectOption>
               </NativeSelect>
             </label>
@@ -131,6 +149,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             <div className="text-sm">
               <label className="flex min-h-11 items-center gap-2"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} /> Make a new Feed Key</label>
               <p className="text-xs text-muted-foreground">{makeKey ? "The key is written into the file. Whoever has the file can send values for this Feed\u2019s Metrics until you revoke the key." : "An existing key cannot be read back, so the file has none: you paste yours in yourself."}</p>
+              {makeKey && feed && <p className="text-xs font-medium" role="status">The key works for all Metrics of this Feed{count === undefined ? "" : ` (${count} now)`}, not only those ticked here. Choose A new Feed… to keep it to these.</p>}
             </div>
             <ul className="divide-y divide-border">
               {list.map((t) => {
@@ -189,6 +208,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             {done.key && (
               <div className="space-y-1">
                 <p>Your new Feed Key is in the file, and shown this once. Do not share the file.</p>
+                {done.tool !== "zapier" && <p>If you download again, that second file has no key, unless you tick Make a new Feed Key again.</p>}
                 <code className="fig break-all">{done.key.secret}</code>
                 <div><CopyButton text={done.key.secret} what="the Feed Key" className="max-md:h-11" /></div>
               </div>

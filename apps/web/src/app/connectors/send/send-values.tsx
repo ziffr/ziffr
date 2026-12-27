@@ -28,7 +28,7 @@ type PickMetric = { id: number; slug: string; name: string; period: string };
 export type PickKey = { value: string; name: string; route: ExampleRoute; feedId: string | null; feedName: string | null };
 
 /** The picker and the code. `initialFeedId` (from the Feeds page, step 2) preselects that Feed's newest key. */
-export function SendValues({ address, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
+export function SendValues({ address, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
   const first = (initialFeedId && keys.find((k) => k.feedId === initialFeedId)?.value) || keys[0]?.value || "";
   const [keyValue, setKeyValue] = useState(first);
   const key = keys.find((k) => k.value === keyValue);

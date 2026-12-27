@@ -1,8 +1,9 @@
 // A Make scenario that sends values to a Feed (GLOSSARY: Feed, Feed Key, Automation Template; docs/guides/feeds.md):
 // one HTTP "Make a request" module posting to /api/v1/feed/observations, in the blueprint format Make's "Import
-// Blueprint" reads (a name, a flow of modules and metadata). Pure and without secrets: the Feed Key is never in the
-// file, the header holds a placeholder the person replaces in Make (or a Make keychain). Like the Zapier blocks, the
-// body is not valid JSON until each value is filled in, so a scenario run before that records nothing.
+// Blueprint" reads (a name, a flow of modules and metadata). Pure. The Authorization header holds the Feed Key only
+// when the caller passes one just made (the file is then a secret); otherwise a placeholder the person replaces in Make
+// (or a Make keychain). Redirects are not followed, so the header goes to this address only. Like the Zapier blocks,
+// the body is not valid JSON until each value is filled in, so a scenario run before that records nothing.
 
 /** What the list of Make templates shows of one; the same shape as an n8n template's. */
 export type MakeTemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
@@ -44,7 +45,7 @@ export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [], key }: { s
           timeout: "",
           shareCookies: false,
           rejectUnauthorized: true,
-          followRedirect: true,
+          followRedirect: false,
           useQuerystring: false,
           gzip: true,
           bodyType: "raw",

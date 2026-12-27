@@ -66,6 +66,8 @@ describe("the n8n template for some Metrics and a Feed", () => {
     for (const n of holders) {
       expect(JSON.stringify(n.parameters)).toContain(`Bearer ${r.key!.secret}`);
       expect(JSON.stringify(n.parameters.url)).toContain("ziffrUrl");
+      // The node follows no redirect with the key, and keeps its other options.
+      expect(n.parameters.options).toMatchObject({ redirect: { redirect: { followRedirects: false } }, response: expect.anything() });
     }
     expect(r.workflow.split(r.key!.secret).length - 1).toBe(holders.length);
     expect(r.key!.expiresOn > new Date().toISOString().slice(0, 10)).toBe(true);
@@ -154,6 +156,7 @@ describe("the Make blueprint for some Metrics and a Feed", () => {
     expect(r.workflow).toContain(`${SITE}/api/v1/feed/observations`);
     expect(r.workflow).toContain(r.metrics[0].slug);
     expect(r.workflow).toContain(`Bearer ${r.key!.secret}`);
+    expect(r.workflow).toContain('"followRedirect": false');
     expect(await tokens(a.id)).toBe(1);
     const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "feed.template_downloaded")).data);
     expect(events[0].details).toEqual({ template: "send-values", tool: "make", metrics: 1, key: true });

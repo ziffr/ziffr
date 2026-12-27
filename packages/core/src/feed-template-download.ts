@@ -304,13 +304,15 @@ export function templateFigureNames(templateId: string): string[] {
   return [...names];
 }
 
-/** Puts a just-made Feed Key on a node that calls Ziffr, as its Authorization header, in place of the credential. */
+/** Puts a just-made Feed Key on a node that calls Ziffr, as its Authorization header, in place of the credential.
+ * Redirects are switched off, so the header is never carried on to another address. */
 function putKey(node: Node, secret: string) {
   delete node.credentials;
   delete node.parameters.authentication;
   delete node.parameters.genericAuthType;
   const headers = (node.parameters.headerParameters as { parameters?: { name: string; value: string }[] } | undefined)?.parameters ?? [];
   node.parameters.sendHeaders = true;
+  node.parameters.options = { ...(node.parameters.options as object | undefined), redirect: { redirect: { followRedirects: false } } };
   node.parameters.headerParameters = { parameters: [...headers, { name: "Authorization", value: `Bearer ${secret}` }] };
 }
 
