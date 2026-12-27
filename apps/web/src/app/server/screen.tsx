@@ -106,7 +106,9 @@ function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; ti
           {!data.systems.length && <p>None of your automations needs a login yet.</p>}
           {data.systems.map((system) => (
             <SettingsSection key={system.id} title={system.label} description={system.connected ? "connected" : "missing"}>
-              {system.call ? (
+              {system.call && page.handedOver ? (
+                <p>This one needs a sign-in of your own, set up in your automation engine.</p>
+              ) : system.call ? (
                 <>
                   <p>Set up together on a call: you sign in to your system yourself.</p>
                   <form action={askCall}><input type="hidden" name="system" value={system.id} /><PendingButton variant="outline" className={tap}>Ask for a call</PendingButton></form>

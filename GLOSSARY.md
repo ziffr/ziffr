@@ -1037,6 +1037,14 @@ _Avoid_: Upsell, ad
 A Starter Kit kept in a repository of its own with what belongs beside it: made-up numbers in `demo.json`, a guide and n8n flows (spec 0005). Its **kit check** (`ziffr-pack check-kit`) refuses secrets, real addresses and credentials. A flow of a kit is an n8n workflow without credentials (not a Ziffr Workflow). It holds no value of a real Workspace and no person. Not a Showcase File (a whole made-up company) and not a Workspace Export.
 _Avoid_: Bundle
 
+**Unlock Number**:
+The number of one installed priced partner solution, one per kit and the Workspaces it spans (such as `ZF-2345-6789-ABCD-EFGH`). The customer's Owner or Admin gives it to the partner after the deal. It is no secret and unlocks nothing by itself.
+_Avoid_: license number, serial number, installation id
+
+**Unlock Code**:
+The code a partner gets for one Unlock Number and kit, signed by Ziffr's service, with or without a last day. The customer's Owner or Admin types it in; Ziffr checks it with a public key that comes in the release, with no connection to anyone, so it works on every server. A code with a last day cannot be withdrawn early. Not a License (that is for an Installation's paid features) and not an Access Key.
+_Avoid_: license key, activation key, voucher
+
 **Kit Offer**:
 One Starter Kit file offered to a Workspace by a repository, with an Access Key that only offers kits (`kits:offer`). Sending one needs no paid feature. It waits until the Workspace's Owner or Admin accepts it, which installs the Starter Kit, or updates it where it was installed from a file or a key's offer (never one that came from elsewhere; no id starting `ziffr/` is offered), or declines it. It may carry the kit's flows, which are accepted together with it: whoever accepts sees each one's name, node types and web hosts, and only accepted flows are installed, switched off, into the Workspace's own n8n. Installing them from a release job needs the Feature Access key **Kit Tools**. Ziffr keeps the hashes of what was installed, never a key to that n8n. Nothing applies itself, and the sender sees only what became of it. The Workspace's Owners and Admins get a notice when an offer arrives and find offers under **Kit offers**. A program may list its key's offers; none accepts one.
 _Avoid_: Push, deployment, proposal
