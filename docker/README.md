@@ -162,7 +162,7 @@ To switch it off, remove the line, run `docker compose up -d --remove-orphans` a
 
 ## Automation (optional)
 
-Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io), under n8n's own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/): you run it for your own organisation, not as a service for others. Ziffr's license does not cover it.
+Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io), under n8n's own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/): you run it for your own organisation, not as a service for others. Ziffr's license does not cover it. It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
 
 To switch it on, add to your settings file and run `docker compose up -d`:
 

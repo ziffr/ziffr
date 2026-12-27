@@ -330,6 +330,8 @@ function envFile(values) {
  * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public.
  */
 function automationSettings() {
+  // Automation may call any address and send anything: the opposite of an Installation that must send nothing.
+  if (showcaseOnlyOn(env)) fail("Automation cannot run on a Showcase-only Ziffr, which sends nothing: remove it from COMPOSE_PROFILES.");
   const given = (env.ZIFFR_AUTOMATION_DOMAIN ?? "").trim().toLowerCase();
   const host = given || (domain ? `automation.${domain}` : "automation.internal");
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) || host === domain) {

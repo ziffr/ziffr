@@ -181,6 +181,7 @@ test("wrong Automation settings stop the start", () => {
     { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "ziffr.example.com" },
     { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "a b {" },
     { ZIFFR_AUTOMATION_PUBLIC: "none" },
+    { ZIFFR_SHOWCASE_ONLY: "1" },
     { ZIFFR_AUTOMATION_OWNER: "yes" },
     ...["ftp://a.example", "a.example", "https://user:pw@a.example", "https://a.example/editor", "https://a.example?x=1", "https://a.example#x", "https://"].map((u) => ({ ZIFFR_AUTOMATION_EDITOR_URL: u })),
   ]) {
