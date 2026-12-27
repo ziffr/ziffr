@@ -1155,12 +1155,15 @@ async function waitingApproval(ws: string, actionId: number) {
   return { a, state, ctx };
 }
 
+/** A Locked Kit's Approval waits where it is: nobody may be offered it or take it until the kit is unlocked. */
+const kitHolds = async (ws: string, metricId: number) => (await lockedKitThings(ws)).metric.has(metricId);
+
 /** Who a waiting Approval is with and who owns its Workflow, or null. For callers that then check the acting person.
  * `holdersOwn` is false for someone it was moved to who is not the step's own Approver: they decide it, and cannot hand
  * it on (spec 0094). */
 export async function approvalHolder(ws: string, actionId: number): Promise<{ approverId: string; workflowOwnerId: string; holdersOwn: boolean } | null> {
   const w = await waitingApproval(ws, actionId);
-  if (!w) return null;
+  if (!w || await kitHolds(ws, w.ctx.m.id)) return null;
   const approverId = w.a.assignee_id as string;
   let holdersOwn = !w.a.moved_from;
   if (!holdersOwn) {
@@ -1173,7 +1176,7 @@ export async function approvalHolder(ws: string, actionId: number): Promise<{ ap
 /** Which of these people may take a waiting Approval (spec 0094), in the order given. */
 export async function approvalTakersAmong(ws: string, actionId: number, personIds: string[]): Promise<string[]> {
   const w = await waitingApproval(ws, actionId);
-  if (!w) return [];
+  if (!w || await kitHolds(ws, w.ctx.m.id)) return [];
   const { round } = await roundOf(w.ctx, w.state, w.a);
   const may: string[] = [];
   for (const p of personIds) if (p !== w.a.assignee_id && !(await takerRefusal(round, p))) may.push(p);
@@ -1263,6 +1266,7 @@ export async function moveApproval(ws: string, actionId: number, to: string, why
   const w = await waitingApproval(ws, actionId);
   if (!w) throw new Error(NOT_WAITING);
   const { a, state, ctx } = w;
+  await assertKitOpen(ws, "metric", ctx.m.id);
   const previous = a.assignee_id as string;
   const by = why.kind === "handed_over" ? why.by : null;
   if (why.kind === "handed_over" && why.holder !== previous) throw new Error(NOT_WAITING);

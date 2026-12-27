@@ -42,7 +42,9 @@ import { addFeedToMetric, createFeed, createFeedKey, submitFeedObservations } fr
 import { actorForSecret } from "./access-keys";
 import type { FeedActor } from "./actor";
 import { recordPastedValues } from "./paste-values";
-import { approveValue } from "./workflows";
+import { approveValue, saveWorkflow } from "./workflows";
+import { approvalTakers, handOverApproval, handOverOffer } from "./approval-hand-over";
+import { getState, moveApproval, onValue } from "./workflow-engine";
 import { openActionsAboutMetrics } from "./metric-actions";
 import { readOfferedMetrics } from "./offered-metrics";
 
@@ -356,6 +358,26 @@ describe("each write route on a Locked Kit's Metric", () => {
     expect(await said(() => openActionsAboutMetrics(approver, [slug]))).not.toContain("4711");
     expect(await rows()).toBe(before);
     expect((await db().from("actions").select("status").eq("id", task.id as number).single()).data!.status).toBe("open");
+  });
+
+  it("offers a waiting Approval to nobody and moves it nowhere, in the core and in the database", async () => {
+    const { w, actor, sara, kit } = await locked();
+    const eva = await w.person("member");
+    const mia = await w.person("member");
+    const workflowId = await saveWorkflow(actor, null, "Check", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [eva], values: "every" }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(actor, kit, workflowId);
+    for (const p of [eva, mia]) await w.share(kit, p);
+    await obs(w.id, kit, sara, "2026-02-02").throwOnError();
+    await onValue(kit, "2026-02-02", sara);
+    const task = (await getState(kit, "2026-02-02"))!.approval_action_id!;
+    await lock(w.id);
+    expect(await handOverOffer(actor, kit, "2026-02-02")).toBeNull();
+    expect(await said(() => approvalTakers(actor, task))).not.toContain(mia);
+    expect(await said(() => handOverApproval(actor, task, mia))).not.toMatch(/^\d+$/);
+    expect(await said(() => moveApproval(w.id, task, mia, { kind: "away" }))).toContain(KIT_LOCKED);
+    const direct = await db().from("period_states").update({ approval_action_id: task + 1 }).eq("metric_id", kit).eq("period_start", "2026-02-02");
+    expect(direct.error?.code).toBe("ZF423");
+    expect((await getState(kit, "2026-02-02"))!.approval_action_id).toBe(task);
   });
 
   it("serves no value of it as an Offered Metric", async () => {
