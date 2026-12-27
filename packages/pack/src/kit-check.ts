@@ -28,7 +28,7 @@ export function kitFileLimit(name: string): number | null {
 }
 
 // The fields of a Starter Kit that are a web address by their nature, held to their own rules by the Pack check.
-const ADDRESS_FIELD = /^(?:listing\.|setUp\.next\[\d+\]\.link$)/;
+const ADDRESS_FIELD = /^(?:listing\.|(?:workspaces\[\d+\]\.)?setUp\.next\[\d+\]\.link$|partner_links\[\d+\]\.url$)/;
 
 type Add = (file: string, message: string, path?: string, line?: number | null) => void;
 

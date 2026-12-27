@@ -11,7 +11,11 @@ export * from "@ziffr/pack/pack";
  * (ziffr.deck-template/4) are checked with the rest and then left aside: nothing installs, lists or shows them, and the
  * Pack works as it does without them. */
 function asSwitched(res: PackCheck): PackCheck {
-  if (MADE_DECKS_ON || !res.ok) return res;
+  if (!res.ok) return res;
+  // The format holds several Workspaces before anything can set them up: refused here, the one door every install,
+  // update, preview and draft comes through, so none of them reads only the empty `contents`.
+  if (res.pack.workspaces) return { ok: false, problems: [{ path: "workspaces", line: null, message: "This Starter Kit sets up several Workspaces. This Ziffr cannot install that yet." }] };
+  if (MADE_DECKS_ON) return res;
   const decks = res.pack.contents.decks ?? [];
   const drawn = decks.filter((d) => !isDescribedDeckTemplate(d.template));
   if (drawn.length === decks.length) return res;
