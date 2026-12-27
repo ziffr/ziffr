@@ -247,6 +247,8 @@ The latest 20 values you sent, newest first: when, how, the Metric, what was sen
 
 [This page](app:/connectors/coming-in/send) gives code for your system. Pick a **Metric** and a **Key**; the code follows in **curl**, **JavaScript**, **Python** and **n8n / Zapier**, with **Copy the code**. It is step three of making a Feed; **Send values** there opens it with that Feed's key chosen. After `Bearer` is a placeholder with the key's name: replace it with your key. The page holds no key and sends nothing. **More** explains the answers 200, 400, 401, 409, 422 and 429 and the retry rule. The list also offers your own Access Keys with **Submit values**. If no Metric takes values from a Feed, the page offers **Make a Metric take a Feed**.
 
+On your own installation with Automation switched on and no domain, the **n8n / Zapier** tab shows two addresses: one for the Automation that came with Ziffr, one for tools that run elsewhere.
+
 On the n8n / Zapier tab, Owners and Admins find **Templates**: ready workflows. Tick Metrics, choose the Feed, optionally make a new Feed Key (never put in the file) and press **Download**. It can switch between n8n, Make and Zapier; see [Feeds](06-connecting.md#feeds-numbers-from-other-systems). Steps for other systems: [Connect any system to Ziffr](../guides/connect-any-system.md). All answer codes: [Feeds guide](../guides/feeds.md).
 
 ## Library
