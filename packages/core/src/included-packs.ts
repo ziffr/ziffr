@@ -121,10 +121,10 @@ export async function readIncludedPack(actor: Actor, packId: string): Promise<Pa
 /** Installs one of Ziffr's own Packs (Owners and Admins; Owners for one with Themes; never in the demo) through the one
  * install path, as from `included`: no confirmation about the Marketplace, but the one about texts aimed at assistants
  * stays. Called only by a person's click; audited as `pack.installed` with source included. Returns the install's id. */
-export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean } = {}, report?: LooksReport): Promise<number> {
+export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean; terms?: string } = {}, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
 }
 
 /** The bundled file for an install made from the bundle, or a refusal: another source's install is not Ziffr's to update. */
@@ -143,9 +143,9 @@ export async function readIncludedUpdate(actor: Actor, installId: number) {
 
 /** Updates an installed one of Ziffr's own Packs to the bundled version after the person saw what changes (Owners and
  * Admins). What the Workspace changed stays; the new version is offered beside it, as for any Pack. */
-export async function updateIncludedPack(actor: Actor, installId: number, confirmed: { assistantTexts?: boolean } = {}): Promise<UpdatePlan> {
+export async function updateIncludedPack(actor: Actor, installId: number, confirmed: { assistantTexts?: boolean; terms?: string } = {}): Promise<UpdatePlan> {
   assertManages(actor);
-  return updatePack(actor, Number(installId), (await includedInstall(actor, Number(installId))).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+  return updatePack(actor, Number(installId), (await includedInstall(actor, Number(installId))).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
 }
 
 /** One of Ziffr's own Packs as First Steps suggests it: what the Pack file says of itself and why it fits, nothing more. */

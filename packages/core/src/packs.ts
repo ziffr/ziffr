@@ -5,14 +5,14 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
-import { kitTermsOf } from "./kit-lock";
+import { kitTermsOf, CONFIRM_TERMS, shownTerms, type ShownTerms } from "./kit-lock";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseInDemo } from "./demo";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, type Actor, Refused } from "./actor";
 import { audit } from "./audit-log";
 import { canonical } from "./api-submissions";
 import { checkPack, type Pack, type PackPartnerLink } from "./pack";
@@ -78,6 +78,8 @@ export type PackPreview = {
   report?: string | null;
   /** Texts that address an AI assistant, by where they are, for a person to read before installing. */
   assistantTexts: { path: string; text: string }[];
+  /** The price and trial to confirm before installing; only a priced file has them. */
+  terms?: ShownTerms;
   /** Why this person cannot install it here, or null: a Pack with Themes needs an Owner, an installed Pack is not
    * installed twice. */
   blocked: string | null;
@@ -329,7 +331,8 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
     ...(await previewLooks(actor, pack)),
   ];
   const people = previewPeople(pack, stored);
-  return { manifest: browserManifestOf(pack), items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
+  const terms = await shownTerms(actor.workspaceId, pack);
+  return { ...(terms ? { terms } : {}), manifest: browserManifestOf(pack), items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
     // Said before installing: the Hierarchies stay out where the Workspace cannot have them; the rest installs.
     ...(pack.hierarchies?.length ? { hierarchiesNote: (hierarchyKit() ? await hierarchyKit()!.refusal(actor) : NO_HIERARCHIES) } : {}) };
 }
@@ -359,7 +362,7 @@ export function looksLeftOut(pack: Pack, full: unknown): { name: string; reason:
 /** Installs an uploaded Pack file (Owners and Admins; Owners for one with Themes; never in the demo), after the person
  * confirmed the file did not come from the Marketplace, and, when it has any, that they read its texts aimed at
  * assistants. Checked again in full here. One database step: the Pack is installed whole or not at all. Audited. */
-export async function installPackFile(actor: Actor, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }, report?: LooksReport): Promise<number> {
+export async function installPackFile(actor: Actor, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }, report?: LooksReport): Promise<number> {
   return installPack(actor, text, UPLOAD, confirmed, report);
 }
 
@@ -368,7 +371,7 @@ export type LooksReport = (lost: { name: string; reason: string }[]) => void;
 
 /** Installs a Pack's file from `origin`: an unsigned one only after the person confirmed it; texts aimed at assistants
  * only after they were read. Everything else as for an upload. */
-export async function installPack(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }, report?: LooksReport): Promise<number> {
+export async function installPack(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }, report?: LooksReport): Promise<number> {
   const done = await installPackReport(actor, text, origin, confirmed);
   report?.(done.looksLeftOut);
   return done.id;
@@ -376,7 +379,7 @@ export async function installPack(actor: Actor, text: string, origin: PackOrigin
 
 /** `installPack`, and with the id the names of the Analysis Recipes left out because the plan has none (spec 0116: a Starter Kit's
  * Recipes are not installed without `analysis_recipes`; the rest of the Pack is, and the person is told which were left out). */
-export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<{ id: number; leftOut: string[]; looksLeftOut: { name: string; reason: string }[] }> {
+export async function installPackReport(actor: Actor, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }): Promise<{ id: number; leftOut: string[]; looksLeftOut: { name: string; reason: string }[] }> {
   assertManages(actor);
   const res = checkPack(typeof text === "string" ? text : "");
   if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
@@ -385,6 +388,9 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   if (pack.contents.looks?.length) await assertNotMadeUp(actor, "change the Workspace's App Looks");
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
+  // Here, so that no way of installing (upload, offer, Marketplace) starts a trial unseen.
+  const terms = await shownTerms(actor.workspaceId, pack);
+  if (terms && confirmed?.terms !== terms.mark) throw new Refused(CONFIRM_TERMS);
   const blocked = await blockedFor(actor, pack);
   if (blocked) throw new Forbidden(blocked);
   const whole = storedItems(pack);

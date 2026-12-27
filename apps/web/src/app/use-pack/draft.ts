@@ -70,6 +70,7 @@ export function readDraft(kept: string | null, fresh: Answers, steps: StartStep[
     source: raw.source === "typed" || raw.source === "system" ? raw.source : fresh.source,
     // A confirmation is given again: it stands for what the person read just now.
     confirmed: false,
+    shareContact: undefined,
   };
 }
 

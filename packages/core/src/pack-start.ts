@@ -12,6 +12,7 @@
 // (askNow is never set) and nothing is shared unless ticked: whoever was named is asked by their Workflow's next run.
 // What comes back names only what this Owner or Admin may see: the Pack's words, the people of the Workspace by name,
 // and what they just made.
+import type { ShownTerms } from "./kit-lock";
 import { makeDeckFromTemplate } from "./deck-write";
 import { describeFromTemplate, NoSlide } from "./deck-template-slides";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
@@ -73,6 +74,10 @@ export type PackStartOptions = {
   assistantTexts: { path: string; text: string }[];
   /** For a Marketplace Pack not installed yet, the mark of the file this was read from; "Set it up" sends it back. */
   fileMark: string | null;
+  /** Who the person may agree to send their name and address to at "Set it up". */
+  partner?: string;
+  /** The price and trial the person confirms at "Set it up". */
+  terms?: ShownTerms;
   /** The Workspace's day, and when its daily run asks next. */
   clock: { today: string; hour: number; timeZone: string; runHour: number; todayRan: boolean };
   /** A set-up of this person's that stopped half way: what it made, which is kept. */
@@ -129,6 +134,10 @@ export type Source = {
   installId: number | null; pack: { id: string; name: string; version: string }; declarations: StartDeclarations; entries: DrawnEntry[]; templates: DeclaredTemplate[]; assistantTexts: { path: string; text: string }[]; blocked: string | null;
   /** The Preview of a Pack not installed yet. */
   view: PackPreview | null;
+  /** The partner the person may send their name and address to, when this file is a partner's. */
+  partner?: string;
+  /** The price and trial of a priced file, to be confirmed at "Set it up". */
+  terms?: ShownTerms;
   /** For a Pack not installed yet: installing what was just read, and reading it again as the Workspace then has it. */
   add: { install: (confirmed: StartChoices["confirmed"], report?: LooksReport) => Promise<number>; again: () => Promise<Source> } | null;
   /** The mark of a Marketplace file not installed yet. */
@@ -192,7 +201,7 @@ async function marketplaceSource(actor: Actor, packId: string, version: string):
   const read = await marketplacePackToStart(actor, packId, version);
   return {
     installId: null, ...startFromPack(read.pack), assistantTexts: read.preview.assistantTexts, blocked: read.preview.blocked,
-    view: read.preview, fileMark: read.mark, signed: true,
+    view: read.preview, fileMark: read.mark, signed: true, ...(read.partner ? { partner: read.partner } : {}), ...(read.terms ? { terms: read.terms } : {}),
     add: { install: read.install, again: () => marketplaceSource(actor, packId, version) },
   };
 }
@@ -320,6 +329,8 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     people: [...people.values()].filter((p) => p.id !== actor.personId).map(pickable),
     assistantTexts: source.assistantTexts,
     fileMark: source.fileMark,
+    ...(source.partner ? { partner: source.partner } : {}),
+    ...(source.terms ? { terms: source.terms } : {}),
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
     blocked: source.blocked ?? stands.blocked ?? over ?? (preview.step === "preview" ? preview.blocked : null),
@@ -377,7 +388,7 @@ function cleanChoices(input: unknown): StartChoices {
   return {
     ...(lines ? { lines } : {}), ...(who ? { who } : {}), ...(providers ? { providers } : {}), ...(numbers ? { numbers } : {}), ...(shares ? { shares } : {}),
     ...(c.source === undefined ? {} : { source: c.source as "typed" | "system" }),
-    ...(confirmed ? { confirmed: { assistantTexts: confirmed.assistantTexts === true, ...(confirmed.fileMark === undefined ? {} : { fileMark: word(confirmed.fileMark, 64) }) } } : {}),
+    ...(confirmed ? { confirmed: { assistantTexts: confirmed.assistantTexts === true, ...(typeof confirmed.shareContact === "string" ? { shareContact: word(confirmed.shareContact, 100) } : {}), ...(confirmed.terms === undefined ? {} : { terms: word(confirmed.terms, 64) }), ...(confirmed.fileMark === undefined ? {} : { fileMark: word(confirmed.fileMark, 64) }) } } : {}),
   };
 }
 

@@ -181,6 +181,7 @@ export function MarketplacePackCard({ listing: l, drawing, because, tile = 0, in
         </div>
         <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? drawing?.line ?? l.summary}</p>
         {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
+        {l.priceText && <p className="text-xs font-medium [overflow-wrap:anywhere]">{l.priceText}</p>}
         <Creator listing={l} />
       </div>
     </li>
@@ -202,6 +203,7 @@ export function MarketplacePackRow({ listing: l, line, installed, pending, onOpe
             <OpenButton name={l.name} pending={pending} onOpen={onOpen} className="h-auto min-w-0 shrink text-left whitespace-normal" />
             {installed && <InstalledMark />}
           </div>
+          {l.priceText && <p className="text-xs font-medium [overflow-wrap:anywhere]">{l.priceText}</p>}
           <Creator listing={l} />
         </div>
         <p className="line-clamp-2 min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere] @2xl:line-clamp-1">{l.description ?? line ?? l.summary}</p>

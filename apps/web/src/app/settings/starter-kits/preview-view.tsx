@@ -8,6 +8,7 @@
 // Everything in a Pack is shown as text or drawn by Ziffr's own renderer; its only links are its listing's, shown as
 // plain links that tell the site nothing. The button only asks: the core checks the file, who installs and every
 // confirmation again.
+import { PartnerPrice } from "./partner-offer";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
 import { OTHER_NAMES_LABEL } from "@ziffr/core/other-names";
 import { useMemo, useState, useTransition } from "react";
@@ -46,7 +47,7 @@ const ITEM_WIDTH = 300;
 const ITEM_FRAME = 34;
 
 /** What the person ticked before adding the Pack. */
-type PackConfirmed = { unsigned: boolean; assistantTexts: boolean };
+type PackConfirmed = { unsigned: boolean; assistantTexts: boolean; terms?: string };
 
 /** What a guided set-up puts into the Preview in place of its own parts. */
 export type PackUse = {
@@ -85,17 +86,18 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, offer, 
   const panel = useSlideOver();
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
+  const [okTerms, setOkTerms] = useState(false);
   const [pending, start] = useTransition();
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   const own = useMemo(() => packSample(preview.sample.pack, preview.sample.metrics), [preview.sample]);
   const dashboard = preview.items.find((i) => i.kind === "dashboard");
   // A set-up may bring a drawing of its own; every other view draws the first dashboard.
   const theirs = use?.drawing !== undefined;
-  const ready = !preview.blocked && (okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length);
+  const ready = !preview.blocked && (okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length) && (okTerms || !preview.terms);
   const press = () => start(async () => {
     const view = box.current;
     try {
-      await install!({ unsigned: okUnsigned, assistantTexts: okAssistant });
+      await install!({ unsigned: okUnsigned, assistantTexts: okAssistant, terms: okTerms ? preview.terms?.mark : undefined });
       // Only this view goes back: one the person has left meanwhile must not close what they opened since.
       if (view?.isConnected) panel.back();
     } catch (e) {
@@ -140,6 +142,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, offer, 
         {!use && (
           <>
             {offer?.with}
+            {preview.terms && !preview.blocked && <PartnerPrice terms={preview.terms} checked={okTerms} onChange={setOkTerms} />}
             {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : (
               <div className="space-y-2">
                 {preview.unsigned && <label className="flex items-start gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I add a file the Marketplace did not check.</label>}

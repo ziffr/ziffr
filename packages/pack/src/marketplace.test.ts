@@ -86,7 +86,7 @@ const BAD: [MarketplaceAnswerKind, string, unknown, string][] = [
   ["packs", "an id that is a path", { packs: [{ ...LISTING, id: "../../etc/passwd" }] }, "packs[0].id"],
   ["packs", "markup in a name", { packs: [{ ...LISTING, name: "<script>alert(1)</script>" }] }, "packs[0].name"],
   ["packs", "an address in a summary", { packs: [{ ...LISTING, summary: "Go to evil.com now" }] }, "packs[0].summary"],
-  ["packs", "a paid Pack", { packs: [{ ...LISTING, license: "Ziffr-Pack-1.0" }] }, "only free Starter Kits"],
+  ["packs", "a paid Pack", { packs: [{ ...LISTING, license: "Ziffr-Pack-1.0" }] }, "only free or priced Starter Kits"],
   ["packs", "a Pack listed twice", { packs: [LISTING, LISTING] }, "listed twice"],
   ["packs", "a mark that is not true or false", { packs: [{ ...LISTING, newCreator: "yes" }] }, "newCreator"],
   ["version", "only a file", { file: FILE }, "needs the field “statement”"],

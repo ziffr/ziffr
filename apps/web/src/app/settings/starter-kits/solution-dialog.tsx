@@ -2,6 +2,9 @@
 // Before a Starter Kit that sets up several Workspaces is installed (GLOSSARY: Kit Solution, Kit Workspace): how many
 // Workspaces will be made, what each one is for, who fills each role, the price words and the titles of its Partner Links.
 // The core checks every choice again; this sends only ids of Members it was given.
+import { PartnerPrice } from "./partner-offer";
+import { Publisher } from "./pack-logo";
+import { ReportLink } from "./preview-view";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { UNSIGNED_WARNING } from "@ziffr/core/pack";
@@ -23,7 +26,7 @@ type Line = { repeat: string; name: string; people: Record<string, string[]> };
 type Picked = Record<string, string[]>;
 
 /** The dialog that says what installing a Kit Solution makes and asks who fills each role. */
-export function SolutionDialog({ preview, from, above, onClose, onInstall }: { preview: SolutionPreview; /** Who offered it, for a Kit Offer. */ from?: string; /** What accepting also accepts, shown above the buttons. */ above?: ReactNode; onClose: () => void; onInstall: (choices: SolutionChoices) => Promise<void> }) {
+export function SolutionDialog({ preview, from, above, waiting = false, onClose, onInstall }: { preview: SolutionPreview; /** Who offered it, for a Kit Offer. */ from?: string; /** What accepting also accepts, shown above the buttons. */ above?: ReactNode; /** Something `above` asks for is still missing. */ waiting?: boolean; onClose: () => void; onInstall: (choices: SolutionChoices) => Promise<void> }) {
   const [picked, setPicked] = useState<Picked>({});
   const [lines, setLines] = useState<Record<string, Line[]>>({});
   // Only what the person changed; everything else is as suggested.
@@ -32,9 +35,10 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [unsigned, setUnsigned] = useState(false);
   const [assistant, setAssistant] = useState(false);
+  const [okTerms, setOkTerms] = useState(false);
   const [pending, start] = useTransition();
   const n = preview.workspaces.length;
-  const ready = !preview.blocked && (unsigned || !preview.unsigned) && (assistant || !preview.assistantTexts.length);
+  const ready = !preview.blocked && (unsigned || !preview.unsigned) && (assistant || !preview.assistantTexts.length) && (okTerms || !preview.terms);
   const chosenIn = (w: SolutionWorkspacePlan) => Object.entries(chosen).filter(([k, v]) => v && k.startsWith(`${w.key} `)).map(([, v]) => v);
   const picks = (w: SolutionWorkspacePlan) => pickedSolutionTemplates(w.templates, new Set(chosenIn(w)));
   const placesOf = (w: SolutionWorkspacePlan, p: Position) => [...new Set([...p.places, ...picks(w).flatMap((t) => t.places[p.key] ?? [])])];
@@ -58,6 +62,7 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
   const install = () => start(async () => {
     try {
       await onInstall({
+        terms: okTerms ? preview.terms?.mark : undefined,
         unsigned, assistantTexts: assistant,
         people: Object.fromEntries(preview.workspaces.map((w) => [w.key, peopleOf(w)])),
         lines: Object.fromEntries(preview.workspaces.map((w) => [w.key, linesOf(w)])),
@@ -109,6 +114,12 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
             {preview.author}, version {preview.version}.{from ? ` Offered by ${from}.` : ""} This creates {n === 1 ? "one new Workspace" : `${n} new Workspaces`} in your Organisation.
           </DialogDescription>
         </DialogHeader>
+        {preview.marketplace && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Publisher author={preview.author} logo={null} id={preview.marketplace.id} signed fromMarketplace reviewed={preview.marketplace.reviewed} />
+            {preview.marketplace.report && <ReportLink href={preview.marketplace.report} name={preview.name} />}
+          </div>
+        )}
         {preview.description && <p className="text-sm">{preview.description}</p>}
         {(preview.price || preview.trialDays !== null) && (
           <p className="text-sm">
@@ -188,11 +199,12 @@ export function SolutionDialog({ preview, from, above, onClose, onInstall }: { p
             <label className="flex min-h-11 items-start gap-2 sm:min-h-0"><NativeCheckbox checked={assistant} onChange={(e) => setAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants.</label>
           </div>
         )}
+        {preview.terms && <PartnerPrice terms={preview.terms} checked={okTerms} onChange={setOkTerms} />}
         {above}
         {preview.blocked && <p role="alert" className="text-sm text-destructive">{preview.blocked}</p>}
         <DialogFooter>
           <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={onClose}>Cancel</Button>
-          <Button className="max-sm:h-11" disabled={!ready || pending} onClick={install}>{pending ? "Creating..." : n === 1 ? "Create the Workspace" : `Create ${n} Workspaces`}</Button>
+          <Button className="max-sm:h-11" disabled={!ready || waiting || pending} onClick={install}>{pending ? "Creating..." : n === 1 ? "Create the Workspace" : `Create ${n} Workspaces`}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

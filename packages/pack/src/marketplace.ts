@@ -16,6 +16,7 @@ import { checkSchema, MAX_PROBLEMS, parseJson, under, type FormatCheck, type Pro
 import { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, PACK_SIZE_SCHEMA, type PackSize } from "./made-for.js";
 import { HAND_OVER_SCHEMAS, packNaming, packWithHandle, TOKEN, UNCHOSEN_HANDLE } from "./marketplace-publish.js";
 import { checkPack, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
+import { PACK_SOLUTION_LIMITS, SOLUTION_FIELDS, type PackPrice } from "./pack-solutions.js";
 import { checkPackTags, knownPackTags, PACK_TAG_SCHEMA, PACK_TAGS_SCHEMA } from "./pack-tag.js";
 
 export { isWholeText };
@@ -51,6 +52,7 @@ export const MARKETPLACE_CONTRACT = {
   keys: 100,
   key: 40,
   statusRequestBytes: 512,
+  leadRequestBytes: 2_048,
   /** Room for every finding at its longest, with each character escaped. */
   statusBytes: 262_144,
   reasons: 10,
@@ -108,7 +110,10 @@ const LISTING = object(
     name: { ...plainText(PACK_LIMITS.name), minLength: 1 },
     summary: plainText(PACK_LIMITS.summary),
     author: { ...plainText(PACK_LIMITS.author), minLength: 1 },
-    license: { enum: [...PACK_LICENSES], description: "Only the free licenses are offered until a Marketplace takes payments." },
+    license: { enum: [...PACK_LICENSES], description: "A free license, or Ziffr’s own for a priced Starter Kit of a partner." },
+    price: SOLUTION_FIELDS.price,
+    priceDescription: plainText(PACK_SOLUTION_LIMITS.priceDescription),
+    trialDays: { type: "integer", minimum: 1, maximum: PACK_SOLUTION_LIMITS.trialDays, description: "Days of trial of a priced Starter Kit." },
     version: VERSION_RULE,
     newCreator: { type: "boolean", description: "true while the creator is new (spec 0059)." },
     description: { ...plainText(PACK_LIMITS.summary), minLength: 1, description: "Set only when the Marketplace’s moderator replaced the Pack’s description: plain text with no web address." },
@@ -187,7 +192,16 @@ export const MARKETPLACE_SCHEMAS = {
     statement: STATEMENT_TEXT,
     signature: SIGNATURE,
     revocations: REVOCATIONS,
+    partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "The partner who published the Pack. Ziffr offers to send them the name and address of the person installing it." },
   }, ["file", "statement", "signature"])),
+  leadRequest: titled("Marketplace: POST v1/leads (request)", "Sent after an install, only when the person agreed: their name and address, for the partner who published the Pack. Answered 202.", object({
+    id: ID_RULE,
+    name: { ...plainText(120), minLength: 1 },
+    email: { type: "string", minLength: 3, maxLength: 254 },
+    consent: { const: true },
+    partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "The partner named to the person when they agreed; a lead for another partner is refused." },
+    trialEndsOn: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+  }, ["id", "name", "email", "consent", "partner"], { additionalProperties: false })),
   updatesRequest: titled("Marketplace: POST v1/updates (request)", "What an Installation sends: Ziffr's version and the Packs it took from the Marketplace, each once, with its oldest installed version. Nothing else.", object({
     ziffr: { type: "string", maxLength: 40 },
     installed: list({ ...NAMED_VERSION, additionalProperties: false }, MARKETPLACE_CONTRACT.installed, "Packs installed from the Marketplace."),
@@ -205,6 +219,7 @@ export const MARKETPLACE_SCHEMAS = {
     key: KEY_ID,
     signed: MOMENT,
     reviewed: { type: "boolean", description: "true only when a moderator looked at this version" },
+    partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "Only for a file a partner published with a price or links: the partner a Partner Lead may go to. Signed, so only the signing key can say it." },
   }, ["format", "id", "version", "sha256", "key", "signed", "reviewed"], { additionalProperties: false })),
   withdrawal: titled(`Marketplace: a withdrawal (${WITHDRAWAL_FORMAT})`, "That a Pack is withdrawn, or that its withdrawal is taken back. Ed25519 signs the statement's exact bytes. Of two about one Pack, the one with the higher sequence counts.", { oneOf: [withdrawalSchema("withdrawn"), withdrawalSchema("restored")] }),
   revocation: titled(`Marketplace: a key revocation (${REVOCATION_FORMAT})`, "Takes a signing key out of use. Only the reserve key's signature counts.", object({
@@ -233,17 +248,21 @@ export type MarketplaceListing = {
   /** The moderator's words in the place of the Pack's own description, when they replaced it. */
   description?: string;
   audience?: PackAudience; tags?: string[]; madeFor?: PackSize[]; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
+  /** What a partner asks for it; absent is free. Shown, never charged. */
+  price?: PackPrice; priceDescription?: string; trialDays?: number;
 };
 /** A Featured Pack's place among the featured ones and the moderator's line saying why. */
 export type FeaturedPlace = { rank: number; line: string };
 /** What a search asks for: its words, the asker's version, one value for each filter, one tag and one size of screen. */
 export type MarketplaceSearch = { q?: string; ziffr?: string; function?: string; industry?: string; size?: string; customer?: string; tag?: string; madeFor?: PackSize; firstSteps?: boolean };
 /** The signed statement about one file, as read from its text. */
-export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; version: string; sha256: string; key: string; signed: string; reviewed: boolean };
+export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; version: string; sha256: string; key: string; signed: string; reviewed: boolean; partner?: string };
 /** A statement with its signature, as an answer carries a revocation. */
 export type SignedText = { statement: string; signature: string };
 /** The answer for one version of a Pack. */
-export type VersionAnswer = { file: string; revocations?: SignedText[] } & SignedText;
+export type VersionAnswer = { file: string; revocations?: SignedText[]; partner?: string } & SignedText;
+/** What a person who agreed to it sends about themselves to the partner who published a Starter Kit. */
+export type PartnerLead = { id: string; name: string; email: string; consent: true; partner: string; trialEndsOn?: string };
 /** A withdrawal statement, as read from its text: a Pack withdrawn with its reason, or a withdrawal taken back. */
 export type PackWithdrawal = { format: typeof WITHDRAWAL_FORMAT; id: string; sequence: number; key: string; signed: string } & ({ state: "withdrawn"; reason: string } | { state: "restored" });
 /** The answer to the updates question. */
@@ -372,6 +391,9 @@ export function listedExtras(listing: unknown): Pick<MarketplaceListing, "descri
 export const marketplaceVersionPath = (id: string, version: string): string | null =>
   ID.test(id) && VERSION.test(version) ? `v1/packs/${id}/versions/${version}` : null;
 
+/** Where the lead of a person who agreed to it is sent after an install. */
+export const MARKETPLACE_LEAD_PATH = "v1/leads";
+
 /** The path of a Pack's web page under the Marketplace's address, or null when the id is not one. */
 export const marketplacePackPath = (id: string): string | null => (ID.test(id) ? `packs/${id}` : null);
 
@@ -404,9 +426,9 @@ export const statusFindings = (problems: readonly Problem[]): StatusFinding[] =>
   }));
 
 /** The kinds of answers a service sends, and the requests it receives. */
-export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest";
+export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest" | "leadRequest";
 
-/** The problems of a version answer that a schema cannot say: the file is a free Pack Ziffr installs, and the statement
+/** The problems of a version answer that a schema cannot say: the file is a free or priced Pack Ziffr installs, and the statement
  * is about it; with trusted keys, also that its signature and every revocation hold. */
 function versionProblems(v: VersionAnswer, keys: MarketplaceKeys | undefined, at: (path: string, message: string) => void): void {
   // Refused before anything is hashed: its SHA-256 would be another text's too.
@@ -414,7 +436,7 @@ function versionProblems(v: VersionAnswer, keys: MarketplaceKeys | undefined, at
   if (Buffer.byteLength(v.file) > PACK_LIMITS.bytes) at("file", `is more than ${PACK_LIMITS.bytes.toLocaleString("en")} bytes.`);
   const pack = checkPack(v.file);
   if (!pack.ok) at("file", `is not a Starter Kit Ziffr installs: ${pack.problems[0].path} ${pack.problems[0].message}`.trim());
-  else if (!FREE_LICENSES.includes(pack.pack.license) || pack.pack.price) at("file", "is a paid Starter Kit; only free ones are offered.");
+  else if (!FREE_LICENSES.includes(pack.pack.license) && !pack.pack.price) at("file", "has a paid license and names no price.");
   const read = readSigned<PackStatement>(v.statement, MARKETPLACE_SCHEMAS.statement);
   if (!read.ok) return read.problems.forEach((p) => at(under("statement", p).path, p.message));
   const s = read.value;
@@ -474,7 +496,7 @@ export function checkHandOverStatus(text: string, file: string): { ok: true; val
  * With `keys`, signatures and revocations are verified too. */
 export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind, text: string, keys?: MarketplaceKeys): FormatCheck<T> {
   const c = MARKETPLACE_CONTRACT;
-  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes }[kind];
+  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes, leadRequest: c.leadRequestBytes }[kind];
   const parsed = parseJson(text, { maxBytes, maxDepth: 6 });
   if (!parsed.ok) return parsed;
   const problems: Problem[] = checkSchema(MARKETPLACE_SCHEMAS[kind], parsed.value, parsed.lines);
@@ -486,7 +508,7 @@ export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind,
     once("packs", value.packs!.map((p) => p.id));
     const ranks = new Set<number>();
     value.packs!.forEach((p, n) => {
-      if (!FREE_LICENSES.includes(p.license)) at(`packs[${n}].license`, "is a paid license; only free Starter Kits are offered.");
+      if (!FREE_LICENSES.includes(p.license) && !p.price) at(`packs[${n}].license`, "is a paid license; only free or priced Starter Kits are offered.");
       if (p.tags) checkPackTags(p.tags, (path, message) => at(`packs[${n}].${path}`, message));
       if (p.madeFor) checkMadeFor(p.madeFor, (path, message) => at(`packs[${n}].${path}`, message));
       if (p.featured && ranks.has(p.featured.rank)) at(`packs[${n}].featured.rank`, `${p.featured.rank} is given to two Starter Kits.`);

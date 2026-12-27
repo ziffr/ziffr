@@ -13,6 +13,7 @@ import { readUninstallPlan, readUpdate, takeOffer, uninstall, updatePack } from 
 import { PACK_LIMITS, UNSIGNED_WARNING } from "@ziffr/core/pack";
 import type { OfferedItem, UninstallPlan, UpdateItem, UpdatePlan } from "@ziffr/core/pack-updates";
 import { LogoChange } from "./pack-logo";
+import { PartnerPrice } from "./partner-offer";
 import type { Problem } from "@ziffr/core/json-check";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -45,11 +46,12 @@ export function PackActions({ installId, name, children }: { installId: number; 
   const [problems, setProblems] = useState<Problem[]>([]);
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
+  const [okTerms, setOkTerms] = useState(false);
   const [leaving, setLeaving] = useState<UninstallPlan | null>(null);
   // Ticked by default: the relationship that put the publisher's logo there ends with the uninstall (spec 0039).
   const [dropLogo, setDropLogo] = useState(true);
   const run = (f: () => Promise<void>) => start(async () => { try { await f(); } catch (e) { toast.error("Not done", { description: shown(e) }); } });
-  const close = () => { setText(null); setPlan(null); setProblems([]); setOkUnsigned(false); setOkAssistant(false); if (input.current) input.current.value = ""; };
+  const close = () => { setText(null); setPlan(null); setProblems([]); setOkUnsigned(false); setOkAssistant(false); setOkTerms(false); if (input.current) input.current.value = ""; };
   const read = (f: File | undefined) => {
     // The same file chosen again, once fixed, is read again.
     if (input.current) input.current.value = "";
@@ -61,7 +63,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
       if (res.ok) { setText(t); setPlan(res.plan); setProblems([]); } else { setPlan(null); setProblems(res.problems); }
     });
   };
-  const ready = !!plan && !plan.blocked && okUnsigned && (okAssistant || !plan.assistantTexts.length);
+  const ready = !!plan && !plan.blocked && okUnsigned && (okAssistant || !plan.assistantTexts.length) && (okTerms || !plan.terms);
   return (
     <div className="contents">
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
@@ -97,6 +99,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
                 ))}
               </TableBody>
             </Table>
+            {!plan.blocked && plan.terms && <PartnerPrice terms={plan.terms} checked={okTerms} onChange={setOkTerms} />}
             {plan.blocked ? <p role="alert" className="text-sm font-medium">{plan.blocked}</p> : (
               <div className="space-y-2 text-sm">
                 <label className="flex items-start gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I install a file the Marketplace did not check.</label>
@@ -105,7 +108,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
             )}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={close}>Cancel</Button>
-              <Button disabled={!ready || pending} onClick={() => run(async () => { unwrap(await updatePack(installId, text!, { unsigned: okUnsigned, assistantTexts: okAssistant })); toast.success(`${plan.name} updated to ${plan.to}`); close(); router.refresh(); })}>Update to {plan.to}</Button>
+              <Button disabled={!ready || pending} onClick={() => run(async () => { unwrap(await updatePack(installId, text!, { unsigned: okUnsigned, assistantTexts: okAssistant, terms: okTerms ? plan.terms?.mark : undefined })); toast.success(`${plan.name} updated to ${plan.to}`); close(); router.refresh(); })}>Update to {plan.to}</Button>
             </div>
           </DialogContent>
         )}

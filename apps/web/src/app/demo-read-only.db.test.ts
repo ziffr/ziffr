@@ -468,6 +468,7 @@ const CASES: Record<string, Case> = {
   "pack-actions:offerDashboardPacks": { blocked: () => [] },
   "pack-actions:drawMarketplacePacks": { blocked: () => [[{ packId: "ziffr/saas-metrics", version: "1.0.0" }]] },
   "pack-actions:readFromMarketplace": { blocked: () => ["ziffr/saas-metrics", "1.0.0"] },
+  "pack-actions:installSolutionFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", {}] },
   "pack-actions:installFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", { assistantTexts: true }] },
   "pack-actions:readMarketplaceUpdatePlan": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0"] },
   "pack-actions:updateFromTheMarketplace": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0", { assistantTexts: true }] },
