@@ -6,7 +6,7 @@ import { assertScope, creatorOf, Forbidden, type KeyActor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { checkPack } from "./pack";
+import { checkSolutionOrPack } from "./pack";
 import { checkKit } from "@ziffr/pack";
 import { checkedFlows } from "./kit-flow-files";
 import { tellManagersOfKitOffer } from "./kit-offer-notice";
@@ -61,7 +61,7 @@ export async function offerKitWithKey(actor: KeyActor, input: unknown): Promise<
     throw new Error(`The Starter Kit cannot be offered: ${p.path ? `${p.path} ` : ""}${p.message}`);
   }
   // And what this Ziffr can install: an offer it could not accept would still replace a good one that waits.
-  const installable = checkPack(file);
+  const installable = checkSolutionOrPack(file);
   if (!installable.ok) throw new Error(`The Starter Kit cannot be offered: ${installable.problems[0].path} ${installable.problems[0].message}`);
   const { id: packId, name, version } = checked.pack;
   if (packId.startsWith(RESERVED)) throw new Forbidden("A Starter Kit whose id starts with ziffr/ cannot be offered.");

@@ -12,7 +12,7 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`notion-feed.json`](notion-feed.json) | Notion to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the database, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
+| [`notion-feed.json`](notion-feed.json) | Notion to Ziffr | Every day at 9 (UTC) as shipped (the file Ziffr makes for a Feed runs at the Feed's own time): asks Ziffr which periods are filled, reads the database, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
 
 ## The database
 
@@ -60,7 +60,7 @@ On the first run, watch for:
 
 - A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
 - A **past period with no value** is an Import: recorded without the Unusual Value check.
-- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, so for a Metric whose values add up or are all kept, keep only new rows, or use a Metric that takes the latest value.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once, and refuses a changed figure for a Metric whose values add up or are all kept: use a Metric that takes the latest value.
 - Running twice records nothing twice. A **refused value** fails the run; the other values are recorded.
 
 ## Limits

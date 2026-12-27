@@ -38,7 +38,7 @@ rows.forEach((r, n) => {
   if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }
   seen.add(at);
   if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }
-  // A Value Note (such as a late snapshot's "Approximate: filed 4 days late ...") goes with the value, at most 1,000 characters; a State Feed takes none.
+  // A Value Note (such as a late snapshot's "Approximate: filed 4 days late ...") goes with the value, at most 1,000 characters.
   const note = @@NOTES@@ && typeof r.note === 'string' ? r.note.trim().slice(0, 1000) : '';
   items.push({ metric, ...(period === '' ? {} : { period }), value: Number(raw), ...(note !== '' ? { note } : {}) });
 });

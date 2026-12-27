@@ -338,7 +338,7 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     const annKey = await keyOf(w, ann, "member", ["actions:read", "actions:write"]);
     await replyWithKey(annKey, question, { body: dirty }, API);
     await markDoneWithKey(annKey, task, API, dirty);
-    const stored = await db().from("thread_messages").select("*").in("action_id", [task, question]);
+    const stored = await db().from("thread_messages").select("*").in("action_id", [task, question]).order("id");
     const bodies = (await opened("thread_messages", w.id, stored.data)).map((r) => String(r.body));
     expect(bodies).toEqual(["Paynow now", "Marked done: Paynow now"]);
   });

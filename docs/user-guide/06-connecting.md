@@ -90,13 +90,15 @@ The answer says `recorded`. If you send the same set again with a new `Idempoten
 
 On [Send values with a Feed](app:/connectors/coming-in/send), click the **n8n** tab of the call, then **Templates**. It opens a panel with a switch for the tool (**n8n**, **Make**, **Zapier**). Tick the Metrics (the one the call shows is already ticked), pick the Feed or name a new one, and tick **Make a new Feed Key and show it once** if you want a key. A button that cannot be used yet says why.
 
+**Where the numbers are.** A template that reads a sheet asks for it: **Sheet link or id** (paste the link from your browser) and **Tab name** (the name on the tab at the bottom of the sheet; a sheet made by File, Import is often called Untitled), or for Excel **Workbook id**, **Tab name** and **Table name**. The same fields appear after **Create Feed** and under **Fill from n8n**. Ziffr checks what you type, writes it into the file's **Settings** node and keeps it with the Feed for the next download. A field left empty takes what the Feed holds; where it holds nothing the file says `REPLACE-WITH`, and the download names what is still open.
+
 | Tool | What you get | What you still do |
 | --- | --- | --- |
 | n8n | A file to import (**Workflows, Import from file**) with this Ziffr's address, an empty credential **Ziffr Feed Key:** plus the Feed's name, and a **Start here** note | Paste `Bearer`, a space and your key into the credential once, connect the other system, press **Execute workflow** and switch it on |
 | Make | A blueprint (**Import Blueprint** in a scenario) with the steps as a note | Put your key after `Bearer` in the Authorization header and your number where the body says `REPLACE-WITH-NUMBER` |
 | Zapier | Text to copy into a Webhooks by Zapier step | Set the schedule in the Zap |
 
-The n8n file holds no list of Metrics: the flow asks Ziffr, so a Metric added later needs no new download. No file ever holds the Feed Key. After a download, **Next steps** lists what to do with your own values, says whether the template was tried against a real account (or only an earlier version of it), and what to watch on the first run. The last step is **Check my setup**: its link opens that Feed's check, which lists every Metric as ready, and the Feed's last call then shows **changed**. **Email me these steps** sends the same list to your own address, at most three times an hour. It never holds a key. A Nordwind Workspace sends no email, so copy the steps from the screen. The same steps are in the [automation guides](../automations/README.md).
+The n8n file holds no list of Metrics: the flow asks Ziffr, so a Metric added later needs no new download. Every n8n file also has a second start in n8n ("When clicking Execute workflow") beside its schedule, so you can try it at once. No file holds a Feed Key unless you ticked **Make a new Feed Key**. After a download, **Next steps** lists what to do with your own values, says whether the template was tried against a real account (or only an earlier version of it), and what to watch on the first run. The last step is **Check my setup**: its link opens that Feed's check, which lists every Metric as ready, and the Feed's last call then shows **changed**. **Email me these steps** sends the same list to your own address, at most three times an hour. It never holds a key. A Nordwind Workspace sends no email, so copy the steps from the screen. The same steps are in the [automation guides](../automations/README.md).
 
 ### Check my setup
 
@@ -105,7 +107,8 @@ On the Feeds page, open a Feed and press **Check my setup** (Owners and Admins; 
 - which Metrics it should fill and which it does, with what to open and change for each one that is not ready (for example "Open Revenue, then Who submits, and add HubSpot")
 - its keys, their end dates and when each was last used (a key never used means your tool has not reached Ziffr: check the credential and the address)
 - how the last call ended
-- when the automation should run
+- when the automation should run, and whether its template runs on its own timing instead
+- what was not yet given about where the numbers are (sheet, tab, table)
 
 Not sure a key is right? Paste the whole key (a leading `Bearer ` is fine) and press **Check this key**. Ziffr says whether it is one of this Feed's keys, revoked or ended, and forgets it at once. The check sends and reads no value. Metrics you may not change are only counted.
 
@@ -115,7 +118,7 @@ The optional **Figure** of a Metric on the Feed says which number of the other s
 
 ### Schedule and triggers
 
-In a Feed's panel, under **Schedule and file**, **How often it runs** says when its automation sends: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time and in a time zone (the Workspace's unless you pick another). Until you change it, it is once a day at 06:00. The schedule is written only into files of templates marked as using it. A template without that mark runs on its own timing, and its file says so. After a change, press **Save schedule**, then **Download the file again** and import it in your tool. Zapier shows the schedule as a line to set in the Zap.
+In a Feed's panel, under **Schedule and file**, **How often it runs** says when its automation sends: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time and in a time zone (the Workspace's unless you pick another). Until you change it, it is once a day at 06:00. The schedule is written into the files of the sheet and table templates, Notion, Airtable, your own system, CRM forecasts and Google Forms. The monthly reports of Stripe, Shopify, HubSpot, BigQuery and Snowflake run on their own timing; the download and **Check my setup** say so. After a change, press **Save schedule**, then **Download the file again** and import it in your tool. Zapier shows the schedule as a line to set in the Zap.
 
 A refused batch is kept under its `Idempotency-Key` for 24 hours and answered the same way, even after you fixed the cause. Change the batch or wait 24 hours (the templates already add a salt to the key).
 

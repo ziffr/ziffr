@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
+import { installSolution, previewSolutionFile, removeSolution, type SolutionChoices } from "@ziffr/core/solutions";
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
@@ -209,5 +210,27 @@ export async function updateIncludedPackFile(installId: number, confirmed: { ass
     const plan = await updateIncludedPack(await currentActor(), Number(installId), { assistantTexts: confirmed?.assistantTexts === true });
     revalidatePath("/", "layout");
     return plan;
+  });
+}
+
+/** What installing a file that sets up several Workspaces would do, or null for any other file; writes nothing. */
+export async function readSolutionFile(text: string) {
+  return attempt(async () => previewSolutionFile(await currentActor(), text));
+}
+
+/** Installs a Kit Solution from a file, all or nothing; the core checks who asks and every choice. */
+export async function installSolutionFile(text: string, choices: SolutionChoices) {
+  return attempt(async () => {
+    const done = await installSolution(await currentActor(), text, choices);
+    revalidatePath("/", "layout");
+    return done;
+  });
+}
+
+/** Removes an installed Kit Solution with the Workspaces it made, after each name was typed. */
+export async function removeSolutionAction(id: number, typed: Record<string, string>) {
+  return attempt(async () => {
+    await removeSolution(await currentActor(), Number(id), typed);
+    revalidatePath("/", "layout");
   });
 }
