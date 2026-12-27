@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-kit-unlock",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Unlock numbers and unlock codes of a priced partner solution. Paid feature: Ziffr Business License, see ../LICENSE.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

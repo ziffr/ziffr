@@ -100,6 +100,7 @@ export const AUDIT_KINDS = {
   "workspace.moved_in_by_ziffr": "moved in from a Workspace Export, at the Owner's request, the Workspace",
   "kit_offer.sent_by_key": "offered with an Access Key the Starter Kit",
   "kit_offer.accepted": "accepted the offered Starter Kit",
+  "kit_offer.unlocked": "entered an unlock code for the kit",
   "kit_offer.declined": "declined the offered Starter Kit",
   "kit_offer.flows_reported": "installed by release job the flows of the Starter Kit",
   "pack.installed": "installed the Starter Kit",
