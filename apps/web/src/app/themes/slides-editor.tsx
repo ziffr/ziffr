@@ -79,17 +79,17 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
         {s.background_image && <RemoveButton label="Remove background image" onClick={() => set("background_image", null)} />}
       </div>
       {s.logo && (
-        <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-3">
+        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
           <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] bg-muted p-1" role="radiogroup" aria-label="Logo position">
             {POSITIONS.map((p) => (
-              <Button key={p.id} type="button" role="radio" aria-checked={s.logo_position === p.id} variant={s.logo_position === p.id ? "outline" : "ghost"} size="sm" onClick={() => set("logo_position", p.id)} className={cn("min-h-8 text-xs", s.logo_position !== p.id && "text-muted-foreground")}>
+              <Button key={p.id} type="button" role="radio" aria-checked={s.logo_position === p.id} variant={s.logo_position === p.id ? "outline" : "ghost"} size="sm" onClick={() => set("logo_position", p.id)} className={cn("min-h-8 max-lg:min-h-11 text-xs", s.logo_position !== p.id && "text-muted-foreground")}>
                 {p.label}
               </Button>
             ))}
           </div>
           <label className="block text-xs text-muted-foreground">
             Logo width <span className="fig text-foreground">{s.logo_width}px</span>
-            <input type="range" min={40} max={400} step={10} value={s.logo_width} onChange={(e) => set("logo_width", Number(e.target.value))} className="mt-1 w-full accent-[var(--foreground)]" />
+            <input type="range" min={40} max={400} step={10} value={s.logo_width} onChange={(e) => set("logo_width", Number(e.target.value))} className="mt-1 w-full max-lg:h-11 accent-[var(--foreground)]" />
           </label>
         </div>
       )}
@@ -99,7 +99,7 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
         <span className="mt-1 block text-xs text-muted-foreground">A deck can set its own footer.</span>
       </label>
       <div className="grid grid-cols-3 items-end gap-2 text-xs">
-        <label className="flex min-h-9 items-center gap-2 text-sm">
+        <label className="flex min-h-9 max-lg:min-h-11 items-center gap-2 text-sm">
           <Checkbox checked={s.show_slide_number} onCheckedChange={(on) => set("show_slide_number", on)} />
           Numbers
         </label>
@@ -112,7 +112,7 @@ export function SlidesEditor({ s, onChange }: { s: ThemeSlides; onChange: (s: Th
 
 function ImageButton({ label, onChange }: { label: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
-    <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+    <label className="!inline-flex !w-auto min-h-9 max-lg:min-h-11 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
       <ImagePlus aria-hidden className="size-4" /> {label}
       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={onChange} className="sr-only" />
     </label>
@@ -121,7 +121,7 @@ function ImageButton({ label, onChange }: { label: string; onChange: (e: React.C
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="icon" aria-label={label} title={label} onClick={onClick} className="text-muted-foreground">
+    <Button type="button" variant="ghost" size="icon" aria-label={label} title={label} onClick={onClick} className="text-muted-foreground max-lg:size-11">
       <Trash2 className="size-4" />
     </Button>
   );
