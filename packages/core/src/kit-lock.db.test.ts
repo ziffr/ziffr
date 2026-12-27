@@ -10,7 +10,11 @@ import { buildMetricRecord } from "./metric-record";
 import { downloadMyData } from "./personal-data";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { exportWorkspace } from "./workspace-export";
+import { claimUpload, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { kitStandings, KIT_LOCKED, openKit } from "./kit-lock";
@@ -243,5 +247,34 @@ describe("a Locked Kit's values", () => {
     await signIn(actor.personId);
     const mine = JSON.parse((await downloadMyData({ personId: actor.personId }, { sessionStartedAt: new Date() })).json) as unknown;
     expect(JSON.stringify(mine)).toContain("2026-01-05");
+  });
+});
+
+describe("a Workspace Export of a priced Starter Kit", () => {
+  it("carries its terms and lock, and the import is locked too, with every value kept", async () => {
+    const { w, actor, sara, kit, own } = await installed();
+    await obs(w.id, kit, sara, "2025-12-29").throwOnError(); // A Monday: the kit's Metric is weekly.
+    await obs(w.id, own, sara, "2026-01-01").throwOnError();
+    await lock(w.id);
+    await signIn(sara);
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of (await exportWorkspace(actor, { gzip: false })).stream) chunks.push(chunk);
+    const path = join(mkdtempSync(join(tmpdir(), "kit-")), "w.jsonl");
+    writeFileSync(path, Buffer.concat(chunks));
+    const report = await previewWorkspaceImport(sara, await claimUpload(sara), path);
+    writeFileSync(path, Buffer.concat(chunks)); // The preview deletes the file it read.
+    const { id, done } = await startWorkspaceImport(sara, path, { confirmation: report.confirmation });
+    await done;
+    const job = (await db().from("workspace_imports").select("status, problem, workspace_id").eq("id", id).single().throwOnError()).data!;
+    expect(job).toMatchObject({ status: "done", problem: null });
+    const ws = job.workspace_id as string;
+    cleanups.unshift(async () => { await db().from("workspaces").delete().eq("id", ws); });
+    expect((await kitStandings({ workspaceId: ws }))[0]).toMatchObject({ state: "locked" });
+    const copies = (await db().from("metrics").select("id").eq("workspace_id", ws).throwOnError()).data!;
+    // Names are sealed at rest, so the copy is found by what the kit made.
+    const copied = (await db().from("kit_objects").select("object_id").eq("workspace_id", ws).eq("kind", "metric").single().throwOnError()).data!.object_id as number;
+    expect(await getObservations(ws, [copied], undefined, { forExport: true })).toHaveLength(1);
+    expect((await obs(ws, copied, sara, "2026-02-01")).error?.code).toBe("ZF423");
+    expect((await obs(ws, copies.find((m) => m.id !== copied)!.id as number, sara, "2026-02-01")).error).toBeNull();
   });
 });

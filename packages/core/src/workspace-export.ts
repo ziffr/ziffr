@@ -45,7 +45,8 @@ import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { assertCanEditDashboard } from "./dashboards";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { kitRecords } from "./workspace-export-kits";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -758,6 +759,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   await deckRecords(c);
   await workflowRecords(c);
   await shareRecords(c);
+  // Never for the demo, which installs no priced kit.
+  if (!everything) records.push(...(await kitRecords(ws, { metrics: metricLabel, ...c.labelOf })));
   records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
   // Version 4 (spec 0111): never read for the demo, whose people are made up and whose copy is made from the records above.
@@ -782,6 +785,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => "lineage" in r)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LINEAGE_FORMAT;
   // And saved App Looks only by a Ziffr that keeps a list of them.
   if (records.some((r) => r.kind === "app_look")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LOOKS_FORMAT;
+  // And priced kits only by a Ziffr that keeps their lock: an older one would leave it open.
+  if (records.some((r) => r.kind === "kit")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_KITS_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }
