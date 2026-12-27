@@ -44,8 +44,8 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
 }
 
 /** What updating would change, with what to confirm first. `unsigned` asks about a file the Marketplace did not check. */
-export function UpdateDialog({ plan, name, from, unsigned = false, pending, onUpdate, onClose }: {
-  plan: UpdatePlan; name: string; from: string; unsigned?: boolean; pending: boolean;
+export function UpdateDialog({ plan, name, from, unsigned = false, above, pending, onUpdate, onClose }: {
+  plan: UpdatePlan; name: string; from: string; unsigned?: boolean; /** What else is accepted with it, shown above the button. */ above?: React.ReactNode; pending: boolean;
   onUpdate: (c: { unsigned: boolean; assistantTexts: boolean }) => void; onClose: () => void;
 }) {
   const [okAssistant, setOkAssistant] = useState(false);
@@ -60,10 +60,11 @@ export function UpdateDialog({ plan, name, from, unsigned = false, pending, onUp
         <ul className="space-y-1 text-sm">
           {plan.items.map((i) => <li key={i.key}>{i.name}: <span className="text-muted-foreground">{i.change}{i.changedHere ? ", changed here" : ""}</span></li>)}
         </ul>
-        {unsigned && <label className="flex items-start gap-2 text-sm"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I add a file the Marketplace did not check.</label>}
+        {unsigned && <label className="flex items-start gap-2 text-sm max-sm:min-h-11"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} className="mt-0.5" /> I add a file the Marketplace did not check.</label>}
         {plan.assistantTexts.length > 0 && (
-          <label className="flex items-start gap-2 text-sm"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
+          <label className="flex items-start gap-2 text-sm max-sm:min-h-11"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
         )}
+        {above}
         {plan.blocked && <p role="alert" className="text-sm font-medium">{plan.blocked}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" className="max-sm:h-11" onClick={onClose}>Cancel</Button>

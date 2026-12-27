@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { serverPage, SERVER_NOTICES, type ServerData, type ServerPage, type ServerView } from "@ziffr/core/server-section";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
+import { workspaceClock } from "@ziffr/core/workspace-clock";
 import { FormPage, SettingsSection } from "@/components/page-templates";
 import { PendingButton } from "@/components/pending-button";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,10 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { isDemo } from "@/lib/auth";
 import { SECOND_FACTOR_PATH, signedInActor } from "@/lib/installation";
+import { currentActor } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import { askCall, askExport, askRestore, backUpNow, markSystem, restartEngine, saveWindow } from "./actions";
+import { consoleTime } from "./when";
 import { NOTICES, VIA_NAMES, VIEW_NAMES, WINDOW_NAMES } from "./words";
 
 const TITLE = "Server";
@@ -40,6 +43,8 @@ export async function ServerScreen({ view, service, done }: { view: ServerView; 
       ? <Refused words="The Server section needs your second factor. Give a code from your authenticator app, then open this page again."><p><Link className={cn("inline-flex items-center underline", tap)} href={SECOND_FACTOR_PATH}>Give a code</Link></p></Refused>
       : <Refused words="The Server section needs a second factor, which only the people who run this server can set up." />;
   }
+  // Only who got through is certainly in a Workspace, whose time zone the times are written in.
+  const { timeZone } = await workspaceClock(await currentActor());
   const notice = SERVER_NOTICES.find((n) => n === done);
   return (
     <FormPage title={TITLE} sub="This server: what runs on it, its backups and its connected systems.">
@@ -49,7 +54,7 @@ export async function ServerScreen({ view, service, done }: { view: ServerView; 
         ))}
       </nav>
       {notice && <p role="status" className="rounded-md border p-3">{NOTICES[notice]}</p>}
-      {page.data ? <View data={page.data} page={page} /> : <p>The server did not answer. Try again in a minute.</p>}
+      {page.data ? <View data={page.data} page={page} timeZone={timeZone} /> : <p>The server did not answer. Try again in a minute.</p>}
     </FormPage>
   );
 }
@@ -72,7 +77,8 @@ function Sure({ ask, yes, hint, action, children }: { ask: string; yes: string; 
   );
 }
 
-function View({ data, page }: { data: ServerData; page: ServerPage }) {
+function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; timeZone: string }) {
+  const when = (at: string) => consoleTime(at, timeZone);
   switch (data.view) {
     case "status":
       return (
@@ -84,7 +90,7 @@ function View({ data, page }: { data: ServerData; page: ServerPage }) {
             {data.backupFailed && <p role="alert" className="text-destructive">The last backup run failed. The operator has been told.</p>}
             <dl className="flex flex-col gap-2">
               <Row name="Disk">{data.diskPercent} % used, {data.diskFreeGb} GB free</Row>
-              <Row name="Last backup">{data.lastBackup || "none yet"}</Row>
+              <Row name="Last backup">{when(data.lastBackup) || "none yet"}</Row>
               <Row name="Ziffr version">{data.version || "unknown"}</Row>
             </dl>
           </SettingsSection>
@@ -165,7 +171,7 @@ function View({ data, page }: { data: ServerData; page: ServerPage }) {
           <ul className="flex flex-col divide-y">
             {data.backups.map((b) => (
               <li key={b.name} className="py-2">
-                <p>{b.at} <span className="text-muted-foreground">({b.kind}, {b.mb} MB)</span></p>
+                <p>{when(b.at)} <span className="text-muted-foreground">({b.kind}, {b.mb} MB)</span></p>
                 {!page.handedOver && <Sure ask="Ask to restore this one" yes="Yes, ask for a restore" action={askRestore}><input type="hidden" name="backup" value={b.name} /></Sure>}
               </li>
             ))}
@@ -202,7 +208,7 @@ function View({ data, page }: { data: ServerData; page: ServerPage }) {
           </SettingsSection>
           <SettingsSection title="What was done on this server">
             <ul className="flex flex-col divide-y text-sm">
-              {data.history.map((h, i) => <li key={i} className="py-2 [overflow-wrap:anywhere]">{h.at} · {h.who} · {h.action}{h.system && ` · ${h.system}`}{h.via && ` · ${VIA_NAMES[h.via]}`}</li>)}
+              {data.history.map((h, i) => <li key={i} className="py-2 [overflow-wrap:anywhere]">{when(h.at)} · {h.who} · {h.action}{h.system && ` · ${h.system}`}{h.via && ` · ${VIA_NAMES[h.via]}`}</li>)}
             </ul>
           </SettingsSection>
         </>

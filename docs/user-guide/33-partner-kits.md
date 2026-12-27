@@ -20,7 +20,7 @@ Waiting offers are listed under **Offered to you**. Nothing is added by itself.
 
 Waiting offers are listed under **Offered to you**. Nothing is added by itself. An offer from [your own repository](23-starter-kits.md#offers-from-a-kits-own-repository) stands there too, as **From your Access Key** with the key's name, not as a partner's.
 
-- **Look at it** shows the Preview with made-up data, or, when you already have the kit from this partner, what the new version would change. Confirm what is asked and add or update it.
+- **Look at it** shows the Preview with made-up data, or, when you already have the kit from this partner, what the new version would change. Both show the offer's flows with their warnings above the button. Confirm what is asked and add or update it.
 - **Decline** takes it off the list. The partner sees that you declined.
 
 An offered file is one the Marketplace did not check, and you are asked to confirm that.
