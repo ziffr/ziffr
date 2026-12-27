@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 export type PickerTemplate = { id: string; label: string; reads: string; needs: string; group: string; period: string | null; figures: { period: string | null }[] };
 
 /** The groups in the order they are listed. "Anything else" stays at the bottom, whatever is searched. */
-export const TEMPLATE_GROUPS = ["Spreadsheets and tables", "CRM", "Shop and billing", "Data warehouse", "Anything else"];
+export const TEMPLATE_GROUPS = ["Spreadsheets and tables", "CRM", "Shop and billing", "Data warehouse", "Service desk", "Accounting and ERP", "Anything else"];
 const ALWAYS = "Anything else";
 
 /** The periods a template can fill, shortest first; empty when any period works. */

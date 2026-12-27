@@ -20,6 +20,10 @@
     "n8n/salesforce-forecast": null,
     "n8n/pipedrive-forecast": null,
     "n8n/attio-forecast": null,
+    "n8n/servicenow": null,
+    "n8n/netsuite": null,
+    "n8n/zuora": null,
+    "n8n/zendesk": null,
     "n8n/zoho-forecast": {
       "on": "2026-12-22",
       "against": "Zoho CRM, EU data centre, API v7 (COQL)",

@@ -60,6 +60,8 @@ If the numbers sit in a spreadsheet, form or business tool, you do not write a p
 | Google Form or Microsoft Form answers | [Forms](../automations/forms-feed.md), [Google Forms](../automations/google-forms-feed.md) |
 | Stripe, Shopify, HubSpot | [Stripe](../automations/stripe-feed.md), [Shopify](../automations/shopify-feed.md), [HubSpot](../automations/hubspot-feed.md) |
 | BigQuery, Snowflake | [BigQuery](../automations/bigquery-feed.md), [Snowflake](../automations/snowflake-feed.md) |
+| ServiceNow, Zendesk (service desk) | [ServiceNow](../automations/servicenow-feed.md), [Zendesk](../automations/zendesk-feed.md) |
+| NetSuite (finance), Zuora (subscriptions) | [NetSuite](../automations/netsuite-feed.md), [Zuora](../automations/zuora-feed.md) |
 | Airtable, Notion | [Airtable](../automations/airtable-feed.md), [Notion](../automations/notion-feed.md) |
 | A weekly sales forecast from a CRM | [CRM forecasts](../automations/crm-forecast-feeds.md) |
 | GitHub | [GitHub Feed](github-feed.md) |

@@ -269,6 +269,93 @@
         "A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then."
       ]
     },
+    "n8n/netsuite": {
+      "steps": [
+        "In NetSuite switch on **REST Web Services** and **OAuth 2.0** (Setup, Company, Enable Features, SuiteCloud). Make a **role of its own** that may only view: **Log in using OAuth 2.0 Access Tokens**, **REST Web Services**, **SuiteAnalytics Workbook**, and **View** on the reports, lists and transactions your figures need. Give it to a **user used for nothing else**, with access to every subsidiary you report on: one who sees only some gives totals that are too low.",
+        "Make a certificate on your computer (at most 2 years): `openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 730 -subj \"/CN=ziffr-netsuite\" -keyout private.pem -out public.pem`. `private.pem` is the secret; it goes into n8n only.",
+        "In NetSuite make an **integration record** (Setup, Integration, Manage Integrations, New): tick **Client Credentials (Machine To Machine) Grant** and the scope **REST Web Services**, nothing else. Copy the **client ID** (shown once).",
+        "Open **Setup, Integration, Manage Authentication, OAuth 2.0 Client Credentials (M2M) Setup**, choose **Create New**, pick the user, the role and the integration, and upload `public.pem`. Copy the **Certificate ID**.",
+        "In n8n make a **JWT Auth** credential named `NetSuite certificate key`: Key Type **PEM Key**, the whole of `private.pem` as **Private Key**, Algorithm **PS256**. Then delete `private.pem` from your computer, or keep it where you keep secrets.",
+        "@feedKey",
+        "@import",
+        "Open the **Settings** node: your NetSuite REST address (`instanceUrl`, such as `https://1234567.suitetalk.api.netsuite.com`, under Setup, Company, Company Information, Company URLs; only a `suitetalk.api.netsuite.com` address is taken, since the sign-in is sent there), the client ID, the Certificate ID, `oneWorld` (`yes` if the account has subsidiaries), the accounting book (`1`) and your time zone.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `revenue` or `cash-in-bank`. For one subsidiary add `:subsidiary=` and its internal id. The guide lists the figures.",
+        "Choose the credential `NetSuite certificate key` in **Sign the claims**.",
+        "@headerAuth",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your NetSuite report for the same period, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare revenue and expenses with the Income Statement, and the balances with the Balance Sheet, for the same period and subsidiary.",
+        "An error from **Get access token** means the client ID, the Certificate ID, the key or the mapping does not fit, or the certificate has ended. An error from **Read totals** usually means a missing permission. An answer 401 or 403 from Ziffr means the Feed Key is wrong, ended or revoked."
+      ]
+    },
+    "n8n/zendesk": {
+      "steps": [
+        "Sign in to Zendesk as an **admin account used for nothing else**: the workflow acts as the admin who creates the OAuth client, and stops working when that admin loses the right. It must see all the tickets you want counted.",
+        "In **Admin Center, Apps and integrations, APIs, OAuth clients** add a client of the kind **Confidential**. Where your Admin Center lets you limit the client's scopes, allow `read` only. Copy the **identifier** and the **secret** (shown once).",
+        "In n8n make an **OAuth2 API** credential named `Zendesk OAuth2`: Grant Type **Client Credentials**, Access Token URL `https://yourcompany.zendesk.com/oauth/tokens`, the identifier as client ID, the secret, Scope `read` (never leave it empty: Zendesk then gives `read write`), Authentication **Body**. Under **Allowed HTTP Request Domains** choose your Zendesk host only. n8n fetches new access tokens by itself; no one has to sign in again.",
+        "@feedKey",
+        "@import",
+        "Open the **Settings** node: your Zendesk address (`instanceUrl`, such as `https://yourcompany.zendesk.com`; only a `zendesk.com` address is taken, since the token is sent there) and your time zone.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `tickets-opened` or `tickets-open`. For one group add `:group=` and its id. The guide lists the figures.",
+        "Choose the credential `Zendesk OAuth2` in **Read totals**.",
+        "@headerAuth",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every count with a Zendesk search for the same period, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare one count with the same search in Zendesk. Far too few means the admin behind the OAuth client cannot see all tickets, or the group id is wrong.",
+        "An answer 401 or 403 from Zendesk means the client secret is wrong or changed, the scope is missing, or the admin lost the right. An answer 429 means too many searches in a minute. An answer 401 or 403 from Ziffr means the Feed Key is wrong, ended or revoked."
+      ]
+    },
+    "n8n/zuora": {
+      "steps": [
+        "In Zuora make a **user used for nothing else**, with a role of its own: the platform permissions **Run Data Queries (In UI Or API)** and **Data Query UI Access**, read access to subscriptions, accounts, invoices, credit memos, payments and Charge Metrics, and **no right to create, change or delete anything**. The workflow can do at most what this user can. If you have several entities, the user's default entity is the one read.",
+        "For that user make an **OAuth client** (Settings, Administration, Manage Users, open the user). Copy the **client ID** and the **client secret** (shown once).",
+        "Find your **REST address**: the host of your Zuora environment, such as `https://rest.eu.zuora.com` or `https://rest.apisandbox.zuora.com`.",
+        "In n8n make an **OAuth2 API** credential named `Zuora OAuth2`: Grant Type **Client Credentials**, Access Token URL `<your REST address>/oauth/token`, the client ID and secret, Authentication **Body**. Under **Allowed HTTP Request Domains** choose your Zuora REST host only. n8n fetches new access tokens by itself; no one has to sign in again.",
+        "@feedKey",
+        "@import",
+        "Open the **Settings** node: your Zuora REST address (`baseUrl`; only one of Zuora's own REST hosts is taken, since the sign-in is sent there), `currencyFrom` (`account`, or `subscription` if you use Multiple Currencies per account), `creditMemos` (`yes`, or `no` without Invoice Settlement) and your time zone.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `mrr` or `payments-collected`. For one currency add `:currency=` and its three letters in lower case. The guide lists the figures.",
+        "Choose the credential `Zuora OAuth2` in **Submit query** and **Check jobs**.",
+        "@headerAuth",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your Zuora reports for the same period, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare MRR and the subscription counts with your Zuora subscription reports, and the money figures with your invoice and payment lists, for the same period and currency.",
+        "An error from **Submit query** usually means the client ID, secret or REST address does not fit, or a missing permission. **Job status** says when Zuora failed a query. An answer 401 or 403 from Ziffr means the Feed Key is wrong, ended or revoked."
+      ]
+    },
+    "n8n/servicenow": {
+      "steps": [
+        "In ServiceNow make a **user of its own** for this, set its time zone to **GMT** (the counts are wrong by some hours otherwise), and mark it **Web service access only** (or the identity type for integrations). Give it read on incidents, task SLAs, requested items and change requests and nothing that writes, such as the roles `itil` and `snc_read_only`. It must see all of these records: one who sees only some gives counts that are too low.",
+        "In ServiceNow set the system property `glide.oauth.inbound.client.credential.grant_type.enabled` to `true`, then register an inbound integration with the **client credentials** grant and set its **OAuth Application User** to that user. Copy the client id and secret.",
+        "In n8n make an **OAuth2 API** credential named `ServiceNow OAuth2`: Grant Type **Client Credentials**, Access Token URL `https://yourinstance.service-now.com/oauth_token.do`, the client id and secret, Authentication **Body**. Under **Allowed HTTP Request Domains** choose your instance's host only. n8n fetches new access tokens by itself; no one has to sign in again.",
+        "@feedKey",
+        "@import",
+        "Open the **Settings** node: your ServiceNow address (`instanceUrl`, such as `https://yourcompany.service-now.com`; only a `service-now.com` address is taken, since the login is sent there) and your time zone.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `incidents-opened` or `incidents-open`. For one assignment group add `:group=` and its sys_id. The guide lists the figures.",
+        "Choose the ServiceNow credential in **Read totals**.",
+        "@headerAuth",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the counts with a list filtered the same way in ServiceNow, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare one count in ServiceNow with the same filter. A difference of a few records usually means the ServiceNow user's time zone is not GMT; far too few means it cannot see all records.",
+        "An answer 401 from ServiceNow means the client id or secret is wrong or changed, or the user is inactive or locked out. An answer 401 or 403 from Ziffr means the Feed Key is wrong, ended or revoked."
+      ]
+    },
     "n8n/zoho-forecast": {
       "steps": [
         "In Zoho use a **user who may read all deals**, ideally one that can only read: n8n's Zoho login asks for wider scopes than the workflow needs (it covers the whole Zoho CRM node), so a read-only Zoho user keeps it from writing. The workflow itself only sends two COQL queries, which read.",

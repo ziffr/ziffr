@@ -1,0 +1,989 @@
+{
+  "name": "Zuora to Ziffr (values)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Zuora to Ziffr: values\n\nNot tried against a real Zuora tenant yet.\n\n1. Fill in the Settings node: your Ziffr address, your Zuora REST address and your time zone.\n2. Add the credentials: an OAuth2 API credential named \"Zuora OAuth2\" (grant type Client Credentials, Authentication Body, access token URL <your Zuora REST address>/oauth/token) on Submit query and Check jobs, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: mrr, active-subscriptions, new-subscriptions, cancelled-subscriptions, amount-invoiced, payments-collected, receivables-overdue, with \":currency=eur\" behind it for one currency.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nDetails: docs/automations/zuora-feed.md",
+        "width": 460,
+        "height": 420
+      },
+      "id": "f1f1d393-aeec-594a-af94-98e8d523b6df",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "c7b6ad83-d5ef-5767-ad65-db6b9b68960d",
+      "name": "Every day at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "adbba0e3-828f-524e-933f-fc24a8dddd07",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "beaaa9aa-37d0-55d5-9fe6-a6c1d8a0cc23",
+              "name": "baseUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZUORA-REST-HOST",
+              "type": "string"
+            },
+            {
+              "id": "650470b2-dd06-543a-b4d9-48f33f0b1fad",
+              "name": "currencyFrom",
+              "value": "account",
+              "type": "string"
+            },
+            {
+              "id": "d8f0ff24-0fad-58f1-a278-050f89750322",
+              "name": "creditMemos",
+              "value": "yes",
+              "type": "string"
+            },
+            {
+              "id": "5c56d6dd-32f0-5571-94f8-c735c2f968db",
+              "name": "timeZone",
+              "value": "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin",
+              "type": "string"
+            },
+            {
+              "id": "3a1ed888-f30d-5620-bd96-39f02e836b97",
+              "name": "closingDays",
+              "value": "2",
+              "type": "string"
+            },
+            {
+              "id": "c9300ad3-ca64-551d-8bbf-7473956c3ac2",
+              "name": "lookback",
+              "value": "1",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "2a164003-632b-5515-baed-efab5aa2331f",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "cursor",
+                    "value": "={{ $response.body.metrics.next }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !($response.body.metrics && $response.body.metrics.next) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "bf0d0ba5-0282-59e8-8b0d-1615bc776ac9",
+      "name": "What is filled",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pick periods (spec 0130): for every Metric of the Feed, the last ended period that is still empty (and, with lookback, the ones before it),\n// and how its figure is read. The Feed's Metrics come from \"What is filled\", every page of GET /api/v1/feed.\n// Periods for a Feed flow (spec 0130 decision 2): which ended period of a Metric a flow fills, whether the figure can still be read\n// for it, and the run report. Plain functions and no imports, because the same text is put into the Code nodes (generate.mjs) and run\n// by the tests. Calendar days are written YYYY-MM-DD and counted in UTC arithmetic after the time zone has named \"today\", so a\n// daylight saving week is seven days like any other.\nconst PERIOD_UNITS = ['day', 'week', 'month', 'quarter', 'year'];\nconst DAY_MS = 86400000;\nconst FIGURE_TEXT = /^[a-zA-Z0-9:=._-]{1,80}$/;\nconst dayMs = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };\nconst dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);\nconst addDays = (s, n) => dayOf(dayMs(s) + n * DAY_MS);\nconst weekdayOf = (s) => new Date(dayMs(s)).getUTCDay(); // 0 Sunday .. 6 Saturday\n/** The calendar day it is now in a time zone (an IANA name); throws for a name that is not one. */\nfunction todayIn(now, tz) {\n  let parts;\n  try { parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now); } catch { throw new Error('Settings: timeZone is not a time zone name such as Europe/Berlin.'); }\n  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));\n  return p.year + '-' + p.month + '-' + p.day;\n}\n/** The first day of the period that holds `day`: quarters and years count from the month the fiscal year starts in, weeks from `weekStart` (0 Sunday, 1 Monday). */\nfunction periodStart(unit, day, yearStartMonth = 1, weekStart = 1) {\n  const y = Number(day.slice(0, 4));\n  const m = Number(day.slice(5, 7));\n  if (unit === 'day') return day;\n  if (unit === 'week') return addDays(day, -((weekdayOf(day) - weekStart + 7) % 7));\n  if (unit === 'month') return day.slice(0, 8) + '01';\n  const pad = (n) => String(n).padStart(2, '0');\n  if (unit === 'year') return (m >= yearStartMonth ? y : y - 1) + '-' + pad(yearStartMonth) + '-01';\n  if (unit === 'quarter') {\n    let qm = m - (((m - yearStartMonth + 12) % 12) % 3);\n    let qy = y;\n    if (qm < 1) { qm += 12; qy -= 1; }\n    return qy + '-' + pad(qm) + '-01';\n  }\n  throw new Error('Not a period: ' + unit);\n}\n/** The last day of the period that starts on `start`. */\nfunction periodEnd(unit, start, yearStartMonth = 1, weekStart = 1) {\n  const next = unit === 'day' ? addDays(start, 1) : unit === 'week' ? addDays(start, 7) : addMonths(start, unit === 'month' ? 1 : unit === 'quarter' ? 3 : 12);\n  return addDays(next, -1);\n}\nfunction addMonths(start, n) {\n  const total = Number(start.slice(0, 4)) * 12 + (Number(start.slice(5, 7)) - 1) + n;\n  return Math.floor(total / 12) + '-' + String((total % 12) + 1).padStart(2, '0') + '-01';\n}\n/** The period that ended most recently before today in the time zone, then the ones before it: [{ start, end }], newest first. */\nfunction endedPeriods(unit, now, tz, count = 1, yearStartMonth = 1, weekStart = 1) {\n  const out = [];\n  let end = addDays(periodStart(unit, todayIn(now, tz), yearStartMonth, weekStart), -1);\n  for (let i = 0; i < count; i++) {\n    const start = periodStart(unit, end, yearStartMonth, weekStart);\n    out.push({ start, end });\n    end = addDays(start, -1);\n  }\n  return out;\n}\nconst daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS);\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst shortDay = (s) => Number(s.slice(8, 10)) + ' ' + MONTHS[Number(s.slice(5, 7)) - 1];\n/** The Value Note of a snapshot figure filed after the closing window (decision 3f). */\nfunction lateNote(daysLate, today) { return 'Approximate: filed ' + daysLate + (daysLate === 1 ? ' day' : ' days') + ' late, read as it stood on ' + shortDay(today); }\n/** Reads a figure text \"name\" or \"name:key=value\" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] }, rest?: pattern text of what follows the \":\" whole, needsRest?: true, as?: the name the figure is read as, toDate?: true } }.\n * The text is only a lookup key: an unknown name or a value the table does not allow is refused with the reason, never passed on. */\nfunction parseFigure(text, table) {\n  const t = String(text ?? '');\n  if (!FIGURE_TEXT.test(t)) return { why: 'its figure is not written as name or name:key=value' };\n  const [name, ...rest] = t.split(':');\n  if (!Object.prototype.hasOwnProperty.call(table, name)) return { why: 'the figure \"' + name + '\" is not one this template reads' };\n  const entry = table[name];\n  const args = {};\n  if (rest.length > 1) return { why: 'its figure has more than one \":\"' };\n  // A figure that names one free word (spec 0130, Google Forms): `rest` is the pattern of everything after the \":\", kept whole as args.rest.\n  if (rest.length === 1 && entry.rest && new RegExp(entry.rest).test(rest[0])) return { figure: { name, kind: entry.kind, args: { rest: rest[0] } } };\n  if (rest.length === 0 && entry.rest && entry.needsRest) return { why: 'the figure \"' + name + '\" needs a \":\" and what it reads' };\n  if (rest.length === 1) {\n    const m = /^([a-z]+)=([a-z0-9._-]+)$/.exec(rest[0]);\n    if (!m) return { why: 'the part of its figure after \":\" is not key=value' };\n    const keys = entry.keys || {};\n    if (!Object.prototype.hasOwnProperty.call(keys, m[1])) return { why: 'the figure \"' + name + '\" has no \"' + m[1] + '\"' };\n    const rule = keys[m[1]];\n    const ok = Array.isArray(rule) ? rule.includes(m[2]) : typeof rule === 'string' ? new RegExp(rule).test(m[2]) : rule.test(m[2]);\n    if (!ok) return { why: 'the value of \"' + m[1] + '\" is not one this template accepts' };\n    args[m[1]] = m[2];\n  }\n  return { figure: { name: entry.as || name, kind: entry.kind, args, ...(entry.toDate ? { toDate: true } : {}) } };\n}\n/** What one run does, from the Feed's Metrics (GET /api/v1/feed, every page): { jobs, skipped }.\n * A job is one Metric and one ended, still empty period with how its figure is read: range (ask for from..to), now (a snapshot inside the\n * closing window) or late (a snapshot after it, filed with a Value Note). A skip always names its reason. `figure` of the Metric is used\n * when the server sends it, else the old slug settings `fallback` { slug: 'figure text' }. */\nfunction pickPeriods(metrics, o) {\n  const jobs = [];\n  const skipped = [];\n  const today = todayIn(o.now, o.tz);\n  const lookback = Math.max(1, Math.min(12, Number(o.lookback) || 1));\n  const closingDays = Number.isFinite(Number(o.closingDays)) ? Number(o.closingDays) : 2;\n  const table = o.figures || null;\n  const seen = new Set();\n  for (const m of metrics) {\n    const slug = String(m && m.slug);\n    if (seen.has(slug)) continue;\n    seen.add(slug);\n    if (!PERIOD_UNITS.includes(m.period)) { skipped.push({ metric: slug, why: 'its period \"' + m.period + '\" is not one this template knows' }); continue; }\n    let figure = null;\n    let named = false; // whether the figure came from the Feed, not from the old settings\n    if (table) {\n      named = m.figure !== undefined && m.figure !== null;\n      const text = named ? m.figure : (o.fallback || {})[slug];\n      if (text === undefined || text === null || text === '') { skipped.push({ metric: slug, why: 'it has no figure, and the Settings do not name it' }); continue; }\n      const parsed = parseFigure(text, table);\n      if (!parsed.figure) { skipped.push({ metric: slug, why: parsed.why }); continue; }\n      figure = parsed.figure;\n    }\n    // Weeks start on the weekday of the Metric's current period, as Ziffr counts them (Monday when it does not say).\n    const weekStart = m.period === 'week' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(m.current)) ? weekdayOf(m.current) : 1;\n    const filled = new Set(Array.isArray(m.filled) ? m.filled : []);\n    const empty = endedPeriods(m.period, o.now, o.tz, lookback, o.yearStartMonth || 1, weekStart).filter((p) => !filled.has(p.start));\n    if (empty.length === 0) { skipped.push({ metric: slug, why: 'the last ' + (lookback === 1 ? 'ended period' : lookback + ' ended periods') + ' already ' + (lookback === 1 ? 'has' : 'have') + ' a value' }); continue; }\n    for (const p of empty) {\n      const job = { metric: slug, unit: m.period, period: p.start, from: p.start, to: p.end, figure, mode: 'range' };\n      // A quarter-to-date figure (\"closed-qtd\"): from the start of the quarter the period starts in up to the period's end, never past that quarter.\n      // The old settings name it too, but they always meant that for a week only: their other periods stay as they were.\n      if (figure && figure.toDate && m.period !== 'year' && (named || m.period === 'week')) {\n        job.from = periodStart('quarter', p.start, o.yearStartMonth || 1);\n        const quarterEnd = periodEnd('quarter', job.from);\n        if (quarterEnd < job.to) job.to = quarterEnd;\n        job.until = quarterEnd; // the last closing day of an open deal that can still close in that quarter\n      }\n      if (figure && figure.kind === 'snapshot') {\n        const late = daysBetween(p.end, today);\n        if (late <= closingDays) job.mode = 'now';\n        else { job.mode = 'late'; job.daysLate = late; job.note = lateNote(late, today); }\n      }\n      jobs.push(job);\n    }\n  }\n  return { today, jobs, skipped };\n}\n/** The run's report: one line for each Metric filed, late or skipped. Fails when the run neither sent nor skipped a Metric with a known reason. */\nfunction runReport(picked, sent) {\n  const lines = [];\n  // A job a source node could not fill is skipped with its reason (it names the metric and the period): it is listed as skipped only, never as filed.\n  const failed = (j) => picked.skipped.some((s) => s.metric === j.metric && (s.period === undefined || s.period === j.period));\n  const done = picked.jobs.filter((j) => !failed(j));\n  for (const j of done) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));\n  for (const s of picked.skipped) lines.push('Skipped: ' + s.metric + ': ' + s.why);\n  if (sent === 0 && picked.skipped.length === 0) throw new Error('This run sent nothing and skipped no Metric with a reason: the Feed lists no Metric, or the figures could not be read.');\n  return { sent, skipped: picked.skipped.length, late: done.filter((j) => j.mode === 'late').length, lines, text: lines.join('\\n') };\n}\n// Ziffr's answer to \"What is filled\", read before anything else (#3574): the node never fails on a status, so a refused key arrives as an item\n// that holds Ziffr's error, and is said here in plain words instead of looking like a Feed without Metrics.\nfunction checkFeedAnswer(pages) {\n  for (const p of pages) {\n    const e = p && typeof p === 'object' ? p.error : undefined;\n    if (e === undefined || e === null) continue;\n    const code = typeof e === 'object' ? String(e.code ?? '') : '';\n    const message = String(typeof e === 'object' ? (e.message ?? code) : e).slice(0, 300);\n    if (code === 'unauthorized' || code === 'forbidden' || /\\b40[13]\\b/.test(message)) {\n      throw new Error('Ziffr refused the key: ' + message.replace(/\\.?$/, '.') + ' Check the Feed Key in the credential \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) and the address in Settings; \"Check my setup\" on the Feed in Ziffr says whether the key is one of its keys. No figure was sent.');\n    }\n    throw new Error('Ziffr did not hand over the Feed\\'s Metrics' + (code ? ' (' + code + ')' : '') + ': ' + message.replace(/\\.?$/, '.') + ' No figure was sent.');\n  }\n  if (!pages.some((p) => p && typeof p === 'object' && p.metrics && Array.isArray(p.metrics.items))) {\n    throw new Error('Ziffr did not answer with the Feed\\'s Metrics. Check the address in Settings (the one you open Ziffr at) and the Feed Key; \"Check my setup\" on the Feed in Ziffr tells which. No figure was sent.');\n  }\n}\nconst s = $('Settings').first().json;\nconst FIGURES = {\"mrr\":{\"kind\":\"snapshot\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}},\"active-subscriptions\":{\"kind\":\"snapshot\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}},\"new-subscriptions\":{\"kind\":\"range\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}},\"cancelled-subscriptions\":{\"kind\":\"range\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}},\"amount-invoiced\":{\"kind\":\"range\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}},\"payments-collected\":{\"kind\":\"range\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}},\"receivables-overdue\":{\"kind\":\"snapshot\",\"keys\":{\"currency\":\"^[a-z]{3}$\"}}};\nconst FALLBACK = {};\nconst pages = $('What is filled').all().map((i) => i.json);\ncheckFeedAnswer(pages);\nconst metrics = pages.flatMap((p) => (p && p.metrics && Array.isArray(p.metrics.items) ? p.metrics.items : []));\nconst year = pages.length > 0 && pages[0] ? Number(pages[0].year_start_month) : 1;\nconst whole = (name, min, max, fallback) => {\n  const v = String(s[name] ?? '').trim();\n  if (v === '') return fallback;\n  if (!/^\\d+$/.test(v) || Number(v) < min || Number(v) > max) throw new Error('Settings: ' + name + ' is a whole number from ' + min + ' to ' + max + ', or leave it empty.');\n  return Number(v);\n};\nconst picked = pickPeriods(metrics, {\n  now: new Date(),\n  tz: String(s.timeZone || 'UTC').trim() || 'UTC',\n  lookback: whole('lookback', 1, 12, 1),\n  closingDays: whole('closingDays', 0, 14, 2),\n  yearStartMonth: year >= 1 && year <= 12 ? year : 1,\n  figures: FIGURES,\n  fallback: FALLBACK,\n});\nreturn [{ json: picked }];\n"
+      },
+      "id": "94ed91c7-b97e-517d-b846-858c641d1e04",
+      "name": "Pick periods",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zuora (Data Query, read-only SQL): the questions for the jobs of \"Pick periods\", a few to a query job. Zuora does the counting and\n// adding up (COUNT and SUM), so no subscription, invoice, payment, name or customer is ever read.\n// A Metric's figure text is data and never gets into a query: a job carries only a figure name of this template's own table and, for one\n// currency, three letters that table checked (checked again here). Everything else in a query is fixed words and days the period helper\n// worked out (checked as YYYY-MM-DD).\n// Zuora's subscription, invoice and payment dates are calendar days, so the time zone of the Settings only says which day is today.\nconst s = $('Settings').first().json;\nconst picked = $('Pick periods').first().json;\n// The Zuora login is sent to this address, so only one of Zuora's REST hosts is taken.\nif (!/^https:\\/\\/rest(\\.test|\\.sandbox\\.na|\\.apisandbox|\\.na|\\.test\\.eu|\\.sandbox\\.eu|\\.eu|\\.test\\.ap|\\.ap)?\\.zuora\\.com\\/?$/.test(String(s.baseUrl ?? '').trim())) throw new Error('Settings: baseUrl is the REST address of your Zuora environment, such as https://rest.eu.zuora.com.');\nconst from = String(s.currencyFrom ?? '').trim().toLowerCase() || 'account';\nif (from !== 'account' && from !== 'subscription') throw new Error('Settings: currencyFrom is account, or subscription (only with Zuora\\'s Multiple Currencies per account).');\nconst memos = String(s.creditMemos ?? '').trim().toLowerCase() || 'yes';\nif (memos !== 'yes' && memos !== 'no') throw new Error('Settings: creditMemos is yes, or no (only without Zuora\\'s Invoice Settlement).');\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst date = (day) => {\n  if (!DAY.test(String(day))) throw new Error('A period of Pick periods is not written as days. No question was asked.');\n  return \"DATE '\" + day + \"'\";\n};\nconst between = (field, j) => [field + ' >= ' + date(j.from), field + ' <= ' + date(j.to)];\n// A subscription counts once, as its latest version; drafts and ones still waiting are not counted.\nconst SUBS = ' FROM subscription s INNER JOIN account a ON s.accountid = a.id';\nconst SUB_CURRENCY = from === 'subscription' ? 's.currency' : 'a.currency';\nconst CHARGES = ' FROM rateplancharge c INNER JOIN rateplan p ON c.rateplanid = p.id INNER JOIN subscription s ON p.subscriptionid = s.id INNER JOIN account a ON s.accountid = a.id';\nconst latest = (states) => ['s.islatestversion = TRUE', 's.status IN (' + states.map((x) => \"'\" + x + \"'\").join(', ') + ')'];\nconst runningOn = (day) => ['s.subscriptionstartdate <= ' + date(day), '(s.subscriptionenddate IS NULL OR s.subscriptionenddate > ' + date(day) + ')'];\n// Zuora's own net MRR (after discounts) is in Charge Metrics, a row for each stretch of time of a charge, found by subscription and charge\n// number: the row is tied to one of the charge's versions, not always the latest. Every charge is checked against it (see \"unmatched\").\nconst metricsOn = (day) => ' LEFT JOIN (SELECT subscriptionname, chargenumber, COUNT(*) AS cnt, SUM(mrrgrossamount) AS gross, SUM(mrrnetamount) AS net FROM chargemetrics WHERE startdate <= ' + date(day) + ' AND (enddate IS NULL OR enddate > ' + date(day) + ') GROUP BY subscriptionname, chargenumber) m ON m.subscriptionname = s.name AND m.chargenumber = c.chargenumber';\n// A charge that has a price but no row, a row that says another price before discounts, or more than one row: the net figure would be wrong.\nconst UNMATCHED = 'SUM(CASE WHEN m.cnt > 1 OR (COALESCE(c.mrr, 0) <> 0 AND (m.cnt IS NULL OR ABS(COALESCE(m.gross, 0) - c.mrr) > 0.01)) THEN 1 ELSE 0 END)';\n// Posted invoices, and (with Invoice Settlement) posted credit memos taken off, both with tax.\nconst BILLED = \" FROM (SELECT i.amount AS amount, i.currency AS cur, i.invoicedate AS day FROM invoice i WHERE i.status = 'Posted'\"\n  + (memos === 'yes' ? \" UNION ALL SELECT -cm.totalamount AS amount, cm.currency AS cur, cm.memodate AS day FROM creditmemo cm WHERE cm.status = 'Posted'\" : '') + ') x';\nconst ASKS = {\n  // What recurring charges bring each month on the period's last day, after discounts. Discount charges are part of the others' net figure.\n  mrr: (j) => ({ from: CHARGES, join: metricsOn(j.to), check: UNMATCHED, amount: 'm.net', currency: SUB_CURRENCY, scope: [...latest(['Active', 'Cancelled']), \"c.chargetype = 'Recurring'\", \"c.chargemodel NOT LIKE 'Discount%'\"], when: ['c.effectivestartdate <= ' + date(j.to), '(c.effectiveenddate IS NULL OR c.effectiveenddate > ' + date(j.to) + ')', ...runningOn(j.to)] }),\n  'active-subscriptions': (j) => ({ from: SUBS, currency: SUB_CURRENCY, scope: latest(['Active', 'Cancelled']), when: runningOn(j.to) }),\n  'new-subscriptions': (j) => ({ from: SUBS, currency: SUB_CURRENCY, scope: latest(['Active', 'Cancelled', 'Suspended', 'Expired']), when: between('s.subscriptionstartdate', j) }),\n  'cancelled-subscriptions': (j) => ({ from: SUBS, currency: SUB_CURRENCY, scope: latest(['Cancelled']), when: between('s.cancelleddate', j) }),\n  'amount-invoiced': (j) => ({ from: BILLED, amount: 'x.amount', currency: 'x.cur', scope: [], when: between('x.day', j) }),\n  'payments-collected': (j) => ({ from: ' FROM payment y', amount: 'y.amount', currency: 'y.currency', scope: [\"y.status = 'Processed'\"], when: between('y.effectivedate', j) }),\n  // Due before the period's last day and still not paid when the flow runs.\n  'receivables-overdue': (j) => ({ from: ' FROM invoice i', amount: 'i.balance', currency: 'i.currency', scope: [\"i.status = 'Posted'\"], when: ['i.balance > 0', 'i.duedate < ' + date(j.to), 'i.invoicedate <= ' + date(j.to)] }),\n};\nconst asked = new Map();\nconst jobs = [];\nconst part = (sql) => {\n  if (!asked.has(sql)) asked.set(sql, 'q' + (asked.size + 1));\n  return asked.get(sql);\n};\nfor (const j of picked.jobs) {\n  if (!Object.prototype.hasOwnProperty.call(ASKS, j.figure.name)) throw new Error('A figure of Pick periods is not one this template asks for. No question was asked.');\n  const code = j.figure.args.currency;\n  if (code !== undefined && !/^[a-z]{3}$/.test(code)) throw new Error('A currency is not three letters. No question was asked.');\n  const spec = ASKS[j.figure.name](j);\n  // For a sum, a record without a currency is kept in the question, so that it is counted and refused, not quietly left out.\n  const one = code === undefined ? '' : spec.currency + \" = '\" + code.toUpperCase() + \"'\";\n  const only = !one ? [] : [spec.amount ? '(' + one + ' OR ' + spec.currency + ' IS NULL)' : one];\n  const money = spec.amount\n    ? 'COALESCE(SUM(' + spec.amount + '), 0) AS total, COUNT(DISTINCT ' + spec.currency + ') AS currencies, COALESCE(SUM(CASE WHEN ' + spec.currency + ' IS NULL THEN 1 ELSE 0 END), 0) AS blank'\n    : '0 AS total, 0 AS currencies, 0 AS blank';\n  const select = (check) => 'COUNT(*) AS n, ' + money + ', ' + (check ? 'COALESCE(' + check + ', 0)' : '0') + ' AS unmatched';\n  const where = (list) => (list.length ? ' WHERE ' + list.join(' AND ') : '');\n  const scope = [...spec.scope, ...only];\n  // \"Seen\": is there any such record at all, whenever it was? It tells a true 0 from a missing right or a wrong currency.\n  const seen = part(select() + spec.from + where(scope));\n  const ask = part(select(spec.check) + spec.from + (spec.join || '') + where([...scope, ...spec.when]));\n  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, currency: code || '', note: j.note || '', ask, seen });\n}\n// Zuora runs few query jobs at a time, so the questions go into at most five of them.\nconst parts = [...asked].map(([sql, key]) => \"SELECT '\" + key + \"' AS k, \" + sql);\nif (parts.length === 0) parts.push(\"SELECT 'idle' AS k, COUNT(*) AS n, 0 AS total, 0 AS currencies, 0 AS blank, 0 AS unmatched FROM account WHERE id = 'none'\");\nconst size = Math.max(20, Math.ceil(parts.length / 5));\nconst out = [];\nfor (let i = 0; i < parts.length; i += size) out.push({ json: { q: parts.slice(i, i + size).join(' UNION ALL '), ...(i === 0 ? { jobs } : {}) } });\nreturn out;\n"
+      },
+      "id": "a9469c01-6c2a-542b-9858-9bd21b111e90",
+      "name": "Questions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /^https:\\/\\/rest(\\.test|\\.sandbox\\.na|\\.apisandbox|\\.na|\\.test\\.eu|\\.sandbox\\.eu|\\.eu|\\.test\\.ap|\\.ap)?\\.zuora\\.com\\/?$/.test($('Settings').first().json.baseUrl.trim()) ? $('Settings').first().json.baseUrl.trim().replace(/\\/+$/, '') + '/query/jobs' : '' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.q, compression: 'NONE', output: { target: 'S3' }, outputFormat: 'JSON', sourceData: 'LIVE' }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "cc147a93-e496-5911-bf7b-6ca4bcf16082",
+      "name": "Submit query",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "name": "Zuora OAuth2"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "0000ea55-b7d2-5206-b82b-ffc4af573252",
+      "name": "Wait for Zuora",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        300
+      ],
+      "webhookId": "859fcf5e-ca57-5441-8391-8298ea16ad19"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ /^https:\\/\\/rest(\\.test|\\.sandbox\\.na|\\.apisandbox|\\.na|\\.test\\.eu|\\.sandbox\\.eu|\\.eu|\\.test\\.ap|\\.ap)?\\.zuora\\.com\\/?$/.test($('Settings').first().json.baseUrl.trim()) ? $('Settings').first().json.baseUrl.trim().replace(/\\/+$/, '') + '/query/jobs/' + encodeURIComponent($json.data.id) : '' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "c9e023c8-07fe-5612-a224-5aaadd2eb76e",
+      "name": "Check jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "name": "Zuora OAuth2"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zuora: a query is a job that runs for a while. This node looks at what \"Check jobs\" said: it goes on when every job is finished,\n// asks to wait when one is still running, and gives up after 60 looks (about 15 minutes) or when Zuora says a job failed.\n// The answer's file is read without the Zuora sign-in, and only from an Amazon S3 address, where Zuora puts it.\nconst FILE = /^https:\\/\\/[a-z0-9.-]+\\.amazonaws\\.com\\/[^\\s]*$/i;\nconst jobs = $input.all().map((i) => (i.json && i.json.data) || {});\nfor (const d of jobs) {\n  if (typeof d.id !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(d.id)) throw new Error('Zuora did not answer with a query job. No figure was sent: check baseUrl and the Zuora user\\'s permission \"Run Data Queries\".');\n  if (d.queryStatus === 'failed' || d.queryStatus === 'cancelled') throw new Error('Zuora says the query job ' + d.queryStatus + '. No figure was sent. Open the job under Data Query in Zuora to see why. Without Invoice Settlement set creditMemos to no in Settings; without Charge Metrics, leave mrr out.');\n}\nconst done = jobs.every((d) => d.queryStatus === 'completed');\nif (!done && $runIndex >= 59) throw new Error('Zuora had not finished the queries after about 15 minutes. No figure was sent; the next run asks again.');\nreturn jobs.map((d) => {\n  if (done && !FILE.test(String(d.dataFile))) throw new Error('Zuora\\'s answer file is not at an Amazon S3 address, so it is not read. No figure was sent.');\n  return { json: { data: { id: d.id }, done, url: done ? d.dataFile : '' } };\n});\n"
+      },
+      "id": "fafb8592-86a5-5a5d-8e0f-6cf150278190",
+      "name": "Job status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c3f8e9af-894a-5c7e-b953-ac6765167ab2",
+              "leftValue": "={{ $json.done }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ebc579b6-9d4e-56f4-8d55-1a22aa423a5f",
+      "name": "All jobs done?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ /^https:\\/\\/[a-z0-9.-]+\\.amazonaws\\.com\\//i.test($json.url) ? $json.url : '' }}",
+        "authentication": "none",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "5160bbdc-662e-5e31-9680-141f31421958",
+      "name": "Read totals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zuora -> Ziffr: the figures of the jobs of \"Pick periods\". \"Read totals\" answered with one line of Zuora's own count and sum for\n// each question (JSON Lines), found again by its key. This node makes one plain row { metric, period, value, note? } for each job;\n// it adds, subtracts and divides nothing, it only rounds to two decimals.\n//  - 0 is sent when there are such records at other times. When there are none at all, nothing is sent: that is more often a missing\n//    permission or a wrong currency than a real nothing, and a wrong 0 would stay;\n//  - a sum over more than one currency is never sent (in the period, or at all when no currency is named): it would mix them; nor one\n//    with a record that has no currency;\n//  - MRR is sent only when every recurring charge agrees with Zuora's Charge Metrics, so it is never a figure before discounts.\n// A run with nothing to do ends here quietly; a run that has something to tell fails with the report.\n// Only the rows are sent to Ziffr: no record, name or customer leaves Zuora.\n// Periods for a Feed flow (spec 0130 decision 2): which ended period of a Metric a flow fills, whether the figure can still be read\n// for it, and the run report. Plain functions and no imports, because the same text is put into the Code nodes (generate.mjs) and run\n// by the tests. Calendar days are written YYYY-MM-DD and counted in UTC arithmetic after the time zone has named \"today\", so a\n// daylight saving week is seven days like any other.\nconst PERIOD_UNITS = ['day', 'week', 'month', 'quarter', 'year'];\nconst DAY_MS = 86400000;\nconst FIGURE_TEXT = /^[a-zA-Z0-9:=._-]{1,80}$/;\nconst dayMs = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };\nconst dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);\nconst addDays = (s, n) => dayOf(dayMs(s) + n * DAY_MS);\nconst weekdayOf = (s) => new Date(dayMs(s)).getUTCDay(); // 0 Sunday .. 6 Saturday\n/** The calendar day it is now in a time zone (an IANA name); throws for a name that is not one. */\nfunction todayIn(now, tz) {\n  let parts;\n  try { parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now); } catch { throw new Error('Settings: timeZone is not a time zone name such as Europe/Berlin.'); }\n  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));\n  return p.year + '-' + p.month + '-' + p.day;\n}\n/** The first day of the period that holds `day`: quarters and years count from the month the fiscal year starts in, weeks from `weekStart` (0 Sunday, 1 Monday). */\nfunction periodStart(unit, day, yearStartMonth = 1, weekStart = 1) {\n  const y = Number(day.slice(0, 4));\n  const m = Number(day.slice(5, 7));\n  if (unit === 'day') return day;\n  if (unit === 'week') return addDays(day, -((weekdayOf(day) - weekStart + 7) % 7));\n  if (unit === 'month') return day.slice(0, 8) + '01';\n  const pad = (n) => String(n).padStart(2, '0');\n  if (unit === 'year') return (m >= yearStartMonth ? y : y - 1) + '-' + pad(yearStartMonth) + '-01';\n  if (unit === 'quarter') {\n    let qm = m - (((m - yearStartMonth + 12) % 12) % 3);\n    let qy = y;\n    if (qm < 1) { qm += 12; qy -= 1; }\n    return qy + '-' + pad(qm) + '-01';\n  }\n  throw new Error('Not a period: ' + unit);\n}\n/** The last day of the period that starts on `start`. */\nfunction periodEnd(unit, start, yearStartMonth = 1, weekStart = 1) {\n  const next = unit === 'day' ? addDays(start, 1) : unit === 'week' ? addDays(start, 7) : addMonths(start, unit === 'month' ? 1 : unit === 'quarter' ? 3 : 12);\n  return addDays(next, -1);\n}\nfunction addMonths(start, n) {\n  const total = Number(start.slice(0, 4)) * 12 + (Number(start.slice(5, 7)) - 1) + n;\n  return Math.floor(total / 12) + '-' + String((total % 12) + 1).padStart(2, '0') + '-01';\n}\n/** The period that ended most recently before today in the time zone, then the ones before it: [{ start, end }], newest first. */\nfunction endedPeriods(unit, now, tz, count = 1, yearStartMonth = 1, weekStart = 1) {\n  const out = [];\n  let end = addDays(periodStart(unit, todayIn(now, tz), yearStartMonth, weekStart), -1);\n  for (let i = 0; i < count; i++) {\n    const start = periodStart(unit, end, yearStartMonth, weekStart);\n    out.push({ start, end });\n    end = addDays(start, -1);\n  }\n  return out;\n}\nconst daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS);\nconst MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst shortDay = (s) => Number(s.slice(8, 10)) + ' ' + MONTHS[Number(s.slice(5, 7)) - 1];\n/** The Value Note of a snapshot figure filed after the closing window (decision 3f). */\nfunction lateNote(daysLate, today) { return 'Approximate: filed ' + daysLate + (daysLate === 1 ? ' day' : ' days') + ' late, read as it stood on ' + shortDay(today); }\n/** Reads a figure text \"name\" or \"name:key=value\" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] }, rest?: pattern text of what follows the \":\" whole, needsRest?: true, as?: the name the figure is read as, toDate?: true } }.\n * The text is only a lookup key: an unknown name or a value the table does not allow is refused with the reason, never passed on. */\nfunction parseFigure(text, table) {\n  const t = String(text ?? '');\n  if (!FIGURE_TEXT.test(t)) return { why: 'its figure is not written as name or name:key=value' };\n  const [name, ...rest] = t.split(':');\n  if (!Object.prototype.hasOwnProperty.call(table, name)) return { why: 'the figure \"' + name + '\" is not one this template reads' };\n  const entry = table[name];\n  const args = {};\n  if (rest.length > 1) return { why: 'its figure has more than one \":\"' };\n  // A figure that names one free word (spec 0130, Google Forms): `rest` is the pattern of everything after the \":\", kept whole as args.rest.\n  if (rest.length === 1 && entry.rest && new RegExp(entry.rest).test(rest[0])) return { figure: { name, kind: entry.kind, args: { rest: rest[0] } } };\n  if (rest.length === 0 && entry.rest && entry.needsRest) return { why: 'the figure \"' + name + '\" needs a \":\" and what it reads' };\n  if (rest.length === 1) {\n    const m = /^([a-z]+)=([a-z0-9._-]+)$/.exec(rest[0]);\n    if (!m) return { why: 'the part of its figure after \":\" is not key=value' };\n    const keys = entry.keys || {};\n    if (!Object.prototype.hasOwnProperty.call(keys, m[1])) return { why: 'the figure \"' + name + '\" has no \"' + m[1] + '\"' };\n    const rule = keys[m[1]];\n    const ok = Array.isArray(rule) ? rule.includes(m[2]) : typeof rule === 'string' ? new RegExp(rule).test(m[2]) : rule.test(m[2]);\n    if (!ok) return { why: 'the value of \"' + m[1] + '\" is not one this template accepts' };\n    args[m[1]] = m[2];\n  }\n  return { figure: { name: entry.as || name, kind: entry.kind, args, ...(entry.toDate ? { toDate: true } : {}) } };\n}\n/** What one run does, from the Feed's Metrics (GET /api/v1/feed, every page): { jobs, skipped }.\n * A job is one Metric and one ended, still empty period with how its figure is read: range (ask for from..to), now (a snapshot inside the\n * closing window) or late (a snapshot after it, filed with a Value Note). A skip always names its reason. `figure` of the Metric is used\n * when the server sends it, else the old slug settings `fallback` { slug: 'figure text' }. */\nfunction pickPeriods(metrics, o) {\n  const jobs = [];\n  const skipped = [];\n  const today = todayIn(o.now, o.tz);\n  const lookback = Math.max(1, Math.min(12, Number(o.lookback) || 1));\n  const closingDays = Number.isFinite(Number(o.closingDays)) ? Number(o.closingDays) : 2;\n  const table = o.figures || null;\n  const seen = new Set();\n  for (const m of metrics) {\n    const slug = String(m && m.slug);\n    if (seen.has(slug)) continue;\n    seen.add(slug);\n    if (!PERIOD_UNITS.includes(m.period)) { skipped.push({ metric: slug, why: 'its period \"' + m.period + '\" is not one this template knows' }); continue; }\n    let figure = null;\n    let named = false; // whether the figure came from the Feed, not from the old settings\n    if (table) {\n      named = m.figure !== undefined && m.figure !== null;\n      const text = named ? m.figure : (o.fallback || {})[slug];\n      if (text === undefined || text === null || text === '') { skipped.push({ metric: slug, why: 'it has no figure, and the Settings do not name it' }); continue; }\n      const parsed = parseFigure(text, table);\n      if (!parsed.figure) { skipped.push({ metric: slug, why: parsed.why }); continue; }\n      figure = parsed.figure;\n    }\n    // Weeks start on the weekday of the Metric's current period, as Ziffr counts them (Monday when it does not say).\n    const weekStart = m.period === 'week' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(m.current)) ? weekdayOf(m.current) : 1;\n    const filled = new Set(Array.isArray(m.filled) ? m.filled : []);\n    const empty = endedPeriods(m.period, o.now, o.tz, lookback, o.yearStartMonth || 1, weekStart).filter((p) => !filled.has(p.start));\n    if (empty.length === 0) { skipped.push({ metric: slug, why: 'the last ' + (lookback === 1 ? 'ended period' : lookback + ' ended periods') + ' already ' + (lookback === 1 ? 'has' : 'have') + ' a value' }); continue; }\n    for (const p of empty) {\n      const job = { metric: slug, unit: m.period, period: p.start, from: p.start, to: p.end, figure, mode: 'range' };\n      // A quarter-to-date figure (\"closed-qtd\"): from the start of the quarter the period starts in up to the period's end, never past that quarter.\n      // The old settings name it too, but they always meant that for a week only: their other periods stay as they were.\n      if (figure && figure.toDate && m.period !== 'year' && (named || m.period === 'week')) {\n        job.from = periodStart('quarter', p.start, o.yearStartMonth || 1);\n        const quarterEnd = periodEnd('quarter', job.from);\n        if (quarterEnd < job.to) job.to = quarterEnd;\n        job.until = quarterEnd; // the last closing day of an open deal that can still close in that quarter\n      }\n      if (figure && figure.kind === 'snapshot') {\n        const late = daysBetween(p.end, today);\n        if (late <= closingDays) job.mode = 'now';\n        else { job.mode = 'late'; job.daysLate = late; job.note = lateNote(late, today); }\n      }\n      jobs.push(job);\n    }\n  }\n  return { today, jobs, skipped };\n}\n/** The run's report: one line for each Metric filed, late or skipped. Fails when the run neither sent nor skipped a Metric with a known reason. */\nfunction runReport(picked, sent) {\n  const lines = [];\n  // A job a source node could not fill is skipped with its reason (it names the metric and the period): it is listed as skipped only, never as filed.\n  const failed = (j) => picked.skipped.some((s) => s.metric === j.metric && (s.period === undefined || s.period === j.period));\n  const done = picked.jobs.filter((j) => !failed(j));\n  for (const j of done) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));\n  for (const s of picked.skipped) lines.push('Skipped: ' + s.metric + ': ' + s.why);\n  if (sent === 0 && picked.skipped.length === 0) throw new Error('This run sent nothing and skipped no Metric with a reason: the Feed lists no Metric, or the figures could not be read.');\n  return { sent, skipped: picked.skipped.length, late: done.filter((j) => j.mode === 'late').length, lines, text: lines.join('\\n') };\n}\nconst picked = $('Pick periods').first().json;\nconst jobs = $('Questions').first().json.jobs || [];\nconst byKey = new Map();\nfor (const item of $('Read totals').all()) {\n  for (const text of String(item.json.data ?? '').split('\\n')) {\n    if (!text.trim()) continue;\n    let line;\n    try { line = JSON.parse(text); } catch { throw new Error('Zuora\\'s answer file is not JSON Lines. No figure was sent.'); }\n    const low = Object.fromEntries(Object.entries(line).map(([k, v]) => [k.toLowerCase(), v]));\n    byKey.set(String(low.k), low);\n  }\n}\nconst NUMBER = /^-?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?$/;\nconst MONEY = ['mrr', 'amount-invoiced', 'payments-collected', 'receivables-overdue'];\nconst rows = [];\nconst mine = [];\nfor (const j of jobs) {\n  const line = byKey.get(j.ask);\n  const all = byKey.get(j.seen);\n  if (!line || !all || !/^\\d+$/.test(String(line.n)) || !/^\\d+$/.test(String(all.n))) throw new Error('A question of this run has no count as an answer. No figure was sent.');\n  if (Number(all.n) === 0) {\n    mine.push({ metric: j.metric, period: j.period, why: 'Zuora showed no such record at all, whenever it was, so nothing is sent (not 0): either there is none, the user may not see them, or the currency is wrong.' });\n    continue;\n  }\n  let value = Number(line.n);\n  if (MONEY.includes(j.name)) {\n    const skip = (why) => mine.push({ metric: j.metric, period: j.period, why });\n    if (Number(line.blank) !== 0 || Number(all.blank) !== 0) { skip('some of these records have no currency in Zuora, so the sum is not sent; check the records, or currencyFrom in Settings.'); continue; }\n    if ((!j.currency && Number(all.currencies) !== 1) || (Number(line.n) > 0 && Number(line.currencies) !== 1)) { skip('it would mix currencies; name one with \":currency=<code>\", such as \":currency=eur\"'); continue; }\n    if (j.name === 'mrr' && Number(line.unmatched) !== 0) { skip('Zuora\\'s Charge Metrics do not match the recurring charges (missing, double or another price), so the MRR after discounts is not known and nothing is sent.'); continue; }\n    if (!NUMBER.test(String(line.total))) throw new Error('Zuora did not give a sum as a number. No figure was sent.');\n    value = Math.round(Number(line.total) * 100) / 100;\n  }\n  rows.push({ metric: j.metric, period: j.period, value, ...(j.note ? { note: j.note } : {}) });\n}\nconst report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);\nif (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }\nreturn [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];\n"
+      },
+      "id": "a28f1e29-a928-5a01-87a4-d90cb08df84c",
+      "name": "Figures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value, note } leaves: no other field of a row is read.\n// Ziffr's answer to \"What is filled\", read before anything else (#3574): the node never fails on a status, so a refused key arrives as an item\n// that holds Ziffr's error, and is said here in plain words instead of looking like a Feed without Metrics.\nfunction checkFeedAnswer(pages) {\n  for (const p of pages) {\n    const e = p && typeof p === 'object' ? p.error : undefined;\n    if (e === undefined || e === null) continue;\n    const code = typeof e === 'object' ? String(e.code ?? '') : '';\n    const message = String(typeof e === 'object' ? (e.message ?? code) : e).slice(0, 300);\n    if (code === 'unauthorized' || code === 'forbidden' || /\\b40[13]\\b/.test(message)) {\n      throw new Error('Ziffr refused the key: ' + message.replace(/\\.?$/, '.') + ' Check the Feed Key in the credential \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) and the address in Settings; \"Check my setup\" on the Feed in Ziffr says whether the key is one of its keys. No figure was sent.');\n    }\n    throw new Error('Ziffr did not hand over the Feed\\'s Metrics' + (code ? ' (' + code + ')' : '') + ': ' + message.replace(/\\.?$/, '.') + ' No figure was sent.');\n  }\n  if (!pages.some((p) => p && typeof p === 'object' && p.metrics && Array.isArray(p.metrics.items))) {\n    throw new Error('Ziffr did not answer with the Feed\\'s Metrics. Check the address in Settings (the one you open Ziffr at) and the Feed Key; \"Check my setup\" on the Feed in Ziffr tells which. No figure was sent.');\n  }\n}\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\ncheckFeedAnswer([overview]);\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  // A Value Note (such as a late snapshot's \"Approximate: filed 4 days late ...\") goes with the value, at most 1,000 characters.\n  const note = true && typeof r.note === 'string' ? r.note.trim().slice(0, 1000) : '';\n  items.push({ metric, ...(period === '' ? {} : { period }), value: Number(raw), ...(note !== '' ? { note } : {}) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'zuora-' + h.toString(36) + '-' + send.length;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+      },
+      "id": "a53457c5-7fcf-5bbc-b386-8fb52bc2610d",
+      "name": "Shape values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "d14b80fa-03af-5e5d-bd5c-9eabb8cf1c9c",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent or a value was refused; \"Ziffr did not take the values\" says why;\n//  - lookup: the tries ran out; \"What Ziffr recorded\" asks GET /api/v1/idempotency/{key} first, so the error says how far Ziffr got.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 `in_progress`: Ziffr's first call with this key still runs (or a dead one is taken over after 60 s of quiet)\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop('The same Idempotency-Key was used for other numbers.');\n// Any other 409 is waited out with the same key, `in_progress` included. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return out('lookup', { why: said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.') + ' Key: ' + shaped.key + '.' });\nconst itemsDone = status === 409 && code === 'in_progress' && Number.isFinite(Number(err.items_done)) ? Number(err.items_done) : null;\nconst progress = itemsDone === null ? undefined : 'Ziffr is still working on this batch: ' + itemsDone + ' of ' + shaped.items.length + ' items recorded so far.';\nif (progress) console.log(progress);\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error', ...(progress ? { progress } : {}) });\n"
+      },
+      "id": "18367fc5-7400-5bda-a562-acffb6392b08",
+      "name": "What now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lookup"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d184d8c-35d7-50a2-8a44-e7907b998143",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr's answer to a batch of values (spec 0043): one result per item, in the order sent. A refused item fails the run,\n// so that n8n shows it as failed and its owner looks; the rest were recorded all the same (each item stands on its own).\nconst results = Array.isArray($input.first().json.results) ? $input.first().json.results : [];\nconst shaped = $('Shape values').first().json;\nconst refused = results.filter((r) => r.status === 'refused');\nif (refused.length) {\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  throw new Error('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : ''));\n}\nconst count = (s) => results.filter((r) => r.status === s).length;\nreturn [{ json: { recorded: count('recorded'), waitingForApproval: count('awaiting_approval'), proposedAsCorrection: count('locked'), alreadyThere: shaped.settled + count('unchanged'), skippedRows: shaped.skipped } }];\n"
+      },
+      "id": "3af71964-1cc7-5c9c-85d8-c612d0f59bd1",
+      "name": "Check the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\n// It is reached two ways: straight from \"Route\" (the batch will not be taken; the item holds `why`), or after \"What Ziffr recorded\"\n// (the tries ran out; the item is that node's answer to GET /api/v1/idempotency/{key}, and \"What now\" holds the reason).\n// If the lookup fails too, the old message is all there is.\nconst here = $input.first().json;\nlet gave = here;\nlet recorded = '';\nif (here.why === undefined) {\n  gave = $('What now').itemMatching(0).json;\n  const status = Number(here.statusCode ?? here.status);\n  const body = here.body !== null && typeof here.body === 'object' ? here.body : {};\n  if (status === 200 && (body.state === 'running' || body.state === 'done') && Number.isFinite(Number(body.items_total))) {\n    const results = Array.isArray(body.results) ? body.results : [];\n    const refused = results.filter((r) => r && r.status === 'refused');\n    recorded = ' Ziffr has ' + Number(body.items_done) + ' of ' + Number(body.items_total) + ' items recorded' + (body.state === 'running' ? ' (the batch is not finished)' : '') + '.';\n    if (refused.length > 0) recorded += ' Refused: ' + refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ') + (refused.length > 10 ? '; and more' : '') + '. Fix those by hand.';\n    recorded += ' Do not send the recorded ones again, and do not make a new key for the same numbers.';\n  }\n}\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why + recorded);\nreturn [];\n"
+      },
+      "id": "22a7b202-3ec3-5856-8f6e-b01419bbb441",
+      "name": "Ziffr did not take the values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "dedd3900-cbed-56de-bde4-283279cb0dc1",
+      "name": "What Ziffr recorded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3520,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "a477cd5a-319c-5da4-beb7-a5bffdaf10ec",
+      "name": "Wait to try again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3300,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "a0c4c6ff-b77d-5b4d-bef5-e7f0953308fa",
+      "name": "Note Settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "db82c838-e9ac-569d-a5aa-51d5c473fbc9",
+      "name": "Note What is filled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What it reads\n\nAsks Zuora Data Query for counts and sums only (read only). A query runs as a job: the flow waits and looks again until it is done. No record, name or customer is read.",
+        "width": 1970,
+        "height": 190
+      },
+      "id": "175a6a20-8c1b-54f1-92ee-8c18aeb523bb",
+      "name": "Note What it reads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "0c656e55-48df-54de-bd8d-e81e855545f4",
+      "name": "Note Shape values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "width": 660,
+        "height": 190
+      },
+      "id": "6b7d5410-821a-5755-9a4a-5cad1a4065cb",
+      "name": "Note Send to Ziffr",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.",
+        "width": 300,
+        "height": 120
+      },
+      "id": "72e0bd9e-6be8-5658-9aea-ebe6f2d4658a",
+      "name": "Note Ziffr did not take the values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3510,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What the money figures mean\n\n- MRR is after discounts (as in the SaaS metrics Pack).\n- Amount invoiced is posted invoices less posted credit memos.\n- Refunds are not taken off payments collected.\n- Tax is included in amounts invoiced, collected and overdue.\n\nPut the same words in the Metric's description, so everyone reads the number the same way.\n\nWithout Invoice Settlement set creditMemos to no.",
+        "width": 460,
+        "height": 300
+      },
+      "id": "2639a736-430b-53d2-a71c-27eed595045e",
+      "name": "Note figures",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        460
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "bab7e1b0-09cc-5d40-b834-99b6db63693e",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        440
+      ]
+    }
+  ],
+  "connections": {
+    "All jobs done?": {
+      "main": [
+        [
+          {
+            "node": "Read totals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for Zuora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 9": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What is filled": {
+      "main": [
+        [
+          {
+            "node": "Pick periods",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick periods": {
+      "main": [
+        [
+          {
+            "node": "Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Questions": {
+      "main": [
+        [
+          {
+            "node": "Submit query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit query": {
+      "main": [
+        [
+          {
+            "node": "Wait for Zuora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Zuora": {
+      "main": [
+        [
+          {
+            "node": "Check jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check jobs": {
+      "main": [
+        [
+          {
+            "node": "Job status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job status": {
+      "main": [
+        [
+          {
+            "node": "All jobs done?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read totals": {
+      "main": [
+        [
+          {
+            "node": "Figures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Figures": {
+      "main": [
+        [
+          {
+            "node": "Shape values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape values": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [
+          {
+            "node": "What now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What now": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait to try again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "What Ziffr recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What Ziffr recorded": {
+      "main": [
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to try again": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

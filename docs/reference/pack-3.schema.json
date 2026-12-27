@@ -256,6 +256,10 @@
               "pipedrive-forecast",
               "attio-forecast",
               "zoho-forecast",
+              "servicenow",
+              "zendesk",
+              "netsuite",
+              "zuora",
               "google-forms",
               "any"
             ],

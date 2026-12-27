@@ -27,6 +27,10 @@ import salesforceForecastFeed from "../../../docs/automations/salesforce-forecas
 import pipedriveForecastFeed from "../../../docs/automations/pipedrive-forecast-feed.json";
 import attioForecastFeed from "../../../docs/automations/attio-forecast-feed.json";
 import zohoForecastFeed from "../../../docs/automations/zoho-forecast-feed.json";
+import servicenowFeed from "../../../docs/automations/servicenow-feed.json";
+import netsuiteFeed from "../../../docs/automations/netsuite-feed.json";
+import zuoraFeed from "../../../docs/automations/zuora-feed.json";
+import zendeskFeed from "../../../docs/automations/zendesk-feed.json";
 import googleFormsFeed from "../../../docs/automations/google-forms-feed.json";
 import index from "../../../docs/automations/feed-templates.json";
 import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
@@ -82,6 +86,10 @@ const WORKFLOWS: Record<string, Workflow> = {
   "salesforce-forecast-feed.json": salesforceForecastFeed as unknown as Workflow,
   "pipedrive-forecast-feed.json": pipedriveForecastFeed as unknown as Workflow,
   "zoho-forecast-feed.json": zohoForecastFeed as unknown as Workflow,
+  "servicenow-feed.json": servicenowFeed as unknown as Workflow,
+  "netsuite-feed.json": netsuiteFeed as unknown as Workflow,
+  "zuora-feed.json": zuoraFeed as unknown as Workflow,
+  "zendesk-feed.json": zendeskFeed as unknown as Workflow,
   "google-forms-feed.json": googleFormsFeed as unknown as Workflow,
   "any-feed.json": anyFeed as unknown as Workflow,
   "attio-forecast-feed.json": attioForecastFeed as unknown as Workflow,

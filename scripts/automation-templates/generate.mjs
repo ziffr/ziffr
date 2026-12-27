@@ -376,6 +376,8 @@ function feedFlow(s, reads) {
   note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
   note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.", x + 430, 660);
   note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
+  // What a figure means where that was a choice, in n8n's own yellow, under the node that makes the rows.
+  if (s.figureNote) note("figures", s.figureNote, x - 20, 460, 300, 460);
   const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "What now", "Route"];
   for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
   w.link("Route", "Check the answers", 0);
@@ -1094,13 +1096,199 @@ const DAILY_AT_6_RULE = { interval: [{ triggerAtHour: 6 }] };
 /** The files kept next to the generator (never in docs/automations): the fixture flow the period test builds on. */
 export function generateFixtures() { return { "fixtures/period-test-flow.json": JSON.stringify(periodTestFlow().file(), null, 2) + "\n" }; }
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, FORMS, ANY];
+// ---- ServiceNow (service desk numbers): counts and ServiceNow's own average from the Aggregate API, read only ----
+
+// The ServiceNow login is sent to the address of the Settings, so only a service-now.com one is taken: checked in the node
+// "Questions", which says what is wrong, and again in the address of the read, for a read run on its own or rewired.
+const SERVICENOW_ADDRESS = String.raw`/^https:\/\/[A-Za-z0-9-]+\.service-now\.com\/?$/`;
+const SERVICENOW_INSTANCE = "$('Settings').first().json.instanceUrl.trim()";
+const SERVICENOW_CHECK = `// The ServiceNow login is sent to this address, so only a service-now.com one is taken.
+if (!${SERVICENOW_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your ServiceNow address, such as https://yourcompany.service-now.com.');
+`;
+const SERVICENOW = {
+  id: "servicenow", system: "servicenow", label: "ServiceNow", file: "servicenow-feed.json", guide: "servicenow-feed.md", usesFeedSchedule: true,
+  reads: "Service desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A ServiceNow user of its own that may read incidents, requested items, changes and task SLAs and change nothing, with its time zone set to GMT, and an OAuth client credentials registration for it.",
+  fillIn: "your ServiceNow address and your time zone", credLabel: "an OAuth2 API credential with the grant type Client Credentials, named \"ServiceNow OAuth2\"", readNames: ["Read totals"],
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an assignment group as the 32 characters of a sys_id, get any further. */
+const SERVICENOW_GROUP = "^[0-9a-f]{32}$";
+const SERVICENOW_FIGURES = Object.fromEntries([
+  "incidents-opened", "incidents-resolved", "incidents-open", "incidents-open-high", "resolve-hours", "sla-met", "sla-breached", "requests-opened", "requests-closed", "changes-closed",
+].map((name) => [name, { kind: name.startsWith("incidents-open") && name !== "incidents-opened" ? "snapshot" : "range", keys: { group: SERVICENOW_GROUP } }]));
+// The sign-in is OAuth client credentials (n8n's general OAuth2 credential; its ServiceNow credential knows only the grant a person has to
+// renew by hand): n8n asks for a new access token by itself, so a flow that runs unattended keeps signing in.
+/** One Aggregate API question for each item "Questions" hands over. Redirects are not followed, so the login stays on the address checked. Reads can be retried: nothing is changed by asking again. */
+const servicenowRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${SERVICENOW_ADDRESS}.test(${SERVICENOW_INSTANCE}) ? ${SERVICENOW_INSTANCE}.replace(/\\/+$/, '') : '' }}/api/now/stats/{{ $json.path }}`, ["generic", "oAuth2Api", "ServiceNow OAuth2"], x, y, { headers: [["Accept", "application/json"]] });
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000 };
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const servicenowFeed = () => feedFlow({
+  ...SERVICENOW, key: SERVICENOW.id, pagedReader: true,
+  figures: fill(code("servicenow-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-INSTANCE.service-now.com"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  extraNote: "Not tried against a real ServiceNow instance yet. Set the time zone of the ServiceNow user to GMT. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"incidents-opened\", \"incidents-resolved\", \"incidents-open\", \"incidents-open-high\", \"resolve-hours\", \"sla-met\", \"sla-breached\", \"requests-opened\", \"requests-closed\" or \"changes-closed\", for one assignment group with \":group=<sys_id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open incidents are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  pickNode(w, x, y, { figures: SERVICENOW_FIGURES });
+  w.code("Questions", fill(code("servicenow-questions"), { CHECK: SERVICENOW_CHECK.trimEnd() }), x + 220, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  servicenowRead(w, x + 440, y);
+  return ["Pick periods", "Questions", "Read totals"];
+});
+
+// ---- Zendesk (support numbers): Zendesk's own ticket counts from GET /api/v2/search/count, read only ----
+
+// The Zendesk access token is sent to the address of the Settings, so only a zendesk.com one is taken: checked in the node "Questions",
+// which says what is wrong, and again in the address of the read, for a read run on its own or rewired.
+const ZENDESK_ADDRESS = String.raw`/^https:\/\/[A-Za-z0-9-]+\.zendesk\.com\/?$/`;
+const ZENDESK_INSTANCE = "$('Settings').first().json.instanceUrl.trim()";
+const ZENDESK_CHECK = `// The Zendesk access token is sent to this address, so only a zendesk.com one is taken.
+if (!${ZENDESK_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your Zendesk address, such as https://yourcompany.zendesk.com.');
+`;
+const ZENDESK = {
+  id: "zendesk", system: "zendesk", label: "Zendesk", file: "zendesk-feed.json", guide: "zendesk-feed.md", usesFeedSchedule: true,
+  reads: "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, and tickets rated good and bad, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
+  fillIn: "your Zendesk address and your time zone", credLabel: "an OAuth2 API credential with the grant type Client Credentials and the scope read, named \"Zendesk OAuth2\"", readNames: ["Read totals"],
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a group as an id of digits, get any further. */
+const ZENDESK_FIGURES = Object.fromEntries([
+  "tickets-opened", "tickets-solved", "tickets-open", "tickets-open-high", "satisfaction-good", "satisfaction-bad",
+].map((name) => [name, { kind: name === "tickets-open" || name === "tickets-open-high" ? "snapshot" : "range", keys: { group: "^[0-9]{1,18}$" } }]));
+/** One search count for each item "Questions" hands over, a few at a time (search has a rate limit of its own). Redirects are not followed, so the token stays on the address checked. */
+const zendeskRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${ZENDESK_ADDRESS}.test(${ZENDESK_INSTANCE}) ? ${ZENDESK_INSTANCE}.replace(/\\/+$/, '') + '/api/v2/search/count' : '' }}`, ["generic", "oAuth2Api", "Zendesk OAuth2"], x, y, { query: [["query", "={{ $json.query }}"]], headers: [["Accept", "application/json"]] });
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000, batching: { batch: { batchSize: 5, batchInterval: 3000 } } };
+  return Object.assign(n, { retryOnFail: true, maxTries: 5, waitBetweenTries: 5000 });
+};
+const zendeskFeed = () => feedFlow({
+  ...ZENDESK, key: ZENDESK.id, pagedReader: true,
+  figures: fill(code("zendesk-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-SUBDOMAIN.zendesk.com"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  extraNote: "Not tried against a real Zendesk account yet. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"tickets-opened\", \"tickets-solved\", \"tickets-open\", \"tickets-open-high\", \"satisfaction-good\" or \"satisfaction-bad\", for one group with \":group=<id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open tickets are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  pickNode(w, x, y, { figures: ZENDESK_FIGURES });
+  w.code("Questions", fill(code("zendesk-questions"), { CHECK: ZENDESK_CHECK.trimEnd() }), x + 220, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  zendeskRead(w, x + 440, y);
+  return ["Pick periods", "Questions", "Read totals"];
+});
+
+// ---- NetSuite (finance numbers): NetSuite's own sums and counts from SuiteQL over REST, read only ----
+
+// The NetSuite login is sent to the address of the Settings, so only a netsuite.com one is taken: checked in the node "Sign-in claims",
+// which says what is wrong, and again in the addresses of the two requests, for a node run on its own or rewired.
+const NETSUITE_ADDRESS = String.raw`/^https:\/\/[A-Za-z0-9-]+\.suitetalk\.api\.netsuite\.com\/?$/`;
+const NETSUITE_INSTANCE = "$('Settings').first().json.instanceUrl.trim()";
+const netsuiteUrl = (path) => `={{ ${NETSUITE_ADDRESS}.test(${NETSUITE_INSTANCE}) ? ${NETSUITE_INSTANCE}.replace(/\\/+$/, '') + '${path}' : '' }}`;
+const NETSUITE = {
+  id: "netsuite", system: "netsuite", label: "NetSuite", file: "netsuite-feed.json", guide: "netsuite-feed.md", usesFeedSchedule: true,
+  reads: "Finance numbers, read only: revenue, expenses, sales orders and their value, open and overdue receivables, open payables, cash in bank and new customers, for the whole account or one subsidiary, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A NetSuite integration record with the client credentials grant, mapped with a certificate to a user and a role that may only view these records.",
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a subsidiary as an internal id of digits, get any further. */
+const NETSUITE_FIGURES = Object.fromEntries([
+  "revenue", "expenses", "sales-orders", "sales-orders-value", "receivables-open", "receivables-overdue", "payables-open", "cash-in-bank", "new-customers",
+].map((name) => [name, { kind: name === "receivables-overdue" ? "snapshot" : "range", keys: { subsidiary: "^[1-9][0-9]{0,9}$" } }]));
+// The sign-in is OAuth 2.0 client credentials: a request signed with a certificate key, no refresh token to run out. n8n's general JWT
+// credential holds the private key and the JWT node signs with it, so the key is never in the workflow. (Token-based authentication
+// would need a realm n8n's OAuth1 credential does not have, and Oracle ends new integrations with it in 2027.1.)
+/** The request options of both NetSuite requests: no redirect, so the sign-in stays on the address checked, and a time limit. */
+const netsuiteOptions = () => ({ redirect: { redirect: { followRedirects: false } }, timeout: 120000 });
+/** Both requests only read (a token, a query), so asking again is safe. */
+const netsuiteRetry = { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 };
+const netsuiteReads = (w, x, y) => {
+  pickNode(w, x, y, { figures: NETSUITE_FIGURES });
+  w.code("Sign-in claims", fill(code("netsuite-claims"), { ADDRESS: NETSUITE_ADDRESS }), x + 220, y);
+  w.add("Sign the claims", "n8n-nodes-base.jwt", { operation: "sign", useJson: true, claimsJson: "={{ JSON.stringify($json.claims) }}", headerClaims: "={{ JSON.stringify({ typ: 'JWT', kid: $json.certificateId }) }}", options: { algorithm: "PS256" } }, x + 440, y, 1, { credentials: { jwtAuth: { name: "NetSuite certificate key" } } });
+  const token = w.http("Get access token", "POST", netsuiteUrl("/services/rest/auth/oauth2/v1/token"), ["none"], x + 660, y);
+  Object.assign(token.parameters, { sendBody: true, contentType: "form-urlencoded", bodyParameters: { parameters: [{ name: "grant_type", value: "client_credentials" }, { name: "client_assertion_type", value: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" }, { name: "client_assertion", value: "={{ $json.token }}" }] }, options: netsuiteOptions() });
+  Object.assign(token, netsuiteRetry);
+  // For "oneWorld: no" only, "Figures" reads these two: nothing may show a second subsidiary. A "no such record" answer is not a failure.
+  const count = (name, q, nx) => {
+    const n = w.http(name, "POST", netsuiteUrl("/services/rest/query/v1/suiteql"), ["none"], nx, y, { headers: [["Authorization", "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"], ["Prefer", "transient"]], body: JSON.stringify({ q }) });
+    n.parameters.options = { ...netsuiteOptions(), response: { response: { fullResponse: true, neverError: true } } };
+    Object.assign(n, netsuiteRetry);
+  };
+  count("Count subsidiaries", "SELECT COUNT(*) AS n FROM Subsidiary", x + 880);
+  count("Count line subsidiaries", "SELECT COUNT(DISTINCT subsidiary) AS n FROM TransactionLine", x + 1100);
+  w.code("Questions", code("netsuite-questions"), x + 1320, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  const read = w.http("Read totals", "POST", netsuiteUrl("/services/rest/query/v1/suiteql"), ["none"], x + 1540, y, { headers: [["Authorization", "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"], ["Prefer", "transient"]], body: "={{ JSON.stringify({ q: $json.q }) }}" });
+  read.parameters.options = netsuiteOptions();
+  Object.assign(read, netsuiteRetry);
+  return ["Pick periods", "Sign-in claims", "Sign the claims", "Get access token", "Count subsidiaries", "Count line subsidiaries", "Questions", "Read totals"];
+};
+const netsuiteFeed = () => feedFlow({
+  ...NETSUITE, key: NETSUITE.id, pagedReader: true,
+  figures: fill(code("netsuite-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-ACCOUNT-ID.suitetalk.api.netsuite.com"], ["clientId", "REPLACE-WITH-THE-CLIENT-ID"], ["certificateId", "REPLACE-WITH-THE-CERTIFICATE-ID"], ["oneWorld", "yes"], ["accountingBook", "1"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  readMe: "NetSuite to Ziffr: values\n\nNot tried against a real NetSuite account yet.\n\n1. Fill in the Settings node: your Ziffr address, your NetSuite REST address, the client ID, the certificate ID, oneWorld (yes if the account has subsidiaries) and your time zone.\n2. Add the credentials: a JWT Auth credential named \"NetSuite certificate key\" (Key Type PEM Key, your private key) on Sign the claims, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: revenue, expenses, sales-orders, sales-orders-value, receivables-open, receivables-overdue, payables-open, cash-in-bank, new-customers, with \":subsidiary=<id>\" behind it for one subsidiary.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nRenew the certificate before it ends (at most 2 years). Details: docs/automations/netsuite-feed.md",
+  readNoteText: "What it reads\n\nSigns in with the certificate, then asks NetSuite for sums and counts only (SuiteQL, read only). No transaction, name or customer is read.",
+  extraNote: "Not tried against a real NetSuite account yet.",
+}, netsuiteReads);
+
+// ---- Zuora (subscription numbers): Zuora's own counts and sums from Data Query, read only ----
+
+// The Zuora login is sent to the address of the Settings, so only one of Zuora's REST hosts is taken: checked in the node "Questions",
+// which says what is wrong, and again in the addresses of the two requests, for a node run on its own or rewired.
+const ZUORA_ADDRESS = String.raw`/^https:\/\/rest(\.test|\.sandbox\.na|\.apisandbox|\.na|\.test\.eu|\.sandbox\.eu|\.eu|\.test\.ap|\.ap)?\.zuora\.com\/?$/`;
+const ZUORA_HOST = "$('Settings').first().json.baseUrl.trim()";
+const zuoraUrl = (path, tail = "") => `={{ ${ZUORA_ADDRESS}.test(${ZUORA_HOST}) ? ${ZUORA_HOST}.replace(/\\/+$/, '') + '${path}'${tail} : '' }}`;
+const ZUORA_CHECK = `// The Zuora login is sent to this address, so only one of Zuora's REST hosts is taken.
+if (!${ZUORA_ADDRESS}.test(String(s.baseUrl ?? '').trim())) throw new Error('Settings: baseUrl is the REST address of your Zuora environment, such as https://rest.eu.zuora.com.');`;
+const ZUORA = {
+  id: "zuora", system: "zuora", label: "Zuora", file: "zuora-feed.json", guide: "zuora-feed.md", usesFeedSchedule: true,
+  reads: "Subscription numbers, read only: MRR, active, new and cancelled subscriptions, amount invoiced, payments collected and overdue receivables, for all currencies or one, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A Zuora user of its own that may run Data Query and change nothing, and an OAuth client for it.",
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a currency as three letters, get any further. */
+const ZUORA_FIGURES = Object.fromEntries([
+  "mrr", "active-subscriptions", "new-subscriptions", "cancelled-subscriptions", "amount-invoiced", "payments-collected", "receivables-overdue",
+].map((name) => [name, { kind: ["mrr", "active-subscriptions", "receivables-overdue"].includes(name) ? "snapshot" : "range", keys: { currency: "^[a-z]{3}$" } }]));
+// The sign-in is OAuth client credentials (n8n's general OAuth2 credential): n8n asks for a new access token by itself, and the client
+// secret stays in the credential.
+/** One request to Zuora with the login. Redirects are not followed, so the login stays on the address checked. Reads can be retried: a query changes nothing. */
+const zuoraRequest = (w, name, method, url, x, y, extra) => {
+  const n = w.http(name, method, url, ["generic", "oAuth2Api", "Zuora OAuth2"], x, y, extra);
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000 };
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const zuoraReads = (w, x, y) => {
+  pickNode(w, x, y, { figures: ZUORA_FIGURES });
+  w.code("Questions", fill(code("zuora-questions"), { CHECK: ZUORA_CHECK }), x + 220, y);
+  zuoraRequest(w, "Submit query", "POST", zuoraUrl("/query/jobs"), x + 440, y, { body: "={{ JSON.stringify({ query: $json.q, compression: 'NONE', output: { target: 'S3' }, outputFormat: 'JSON', sourceData: 'LIVE' }) }}" });
+  w.add("Wait for Zuora", "n8n-nodes-base.wait", { resume: "timeInterval", amount: 15, unit: "seconds" }, x + 660, y, 1.1, { webhookId: nid(w.key, "queryWaitId") });
+  zuoraRequest(w, "Check jobs", "GET", zuoraUrl("/query/jobs/", " + encodeURIComponent($json.data.id)"), x + 880, y);
+  w.code("Job status", code("zuora-status"), x + 1100, y);
+  w.add("All jobs done?", "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ id: nid(w.key, "doneId"), leftValue: "={{ $json.done }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" }, options: {} }, x + 1320, y, 2.2);
+  // The signed address of the answer file, on Amazon S3: no login goes there.
+  const read = w.http("Read totals", "GET", "={{ /^https:\\/\\/[a-z0-9.-]+\\.amazonaws\\.com\\//i.test($json.url) ? $json.url : '' }}", ["none"], x + 1540, y);
+  read.parameters.options = { redirect: { redirect: { followRedirects: false } }, response: { response: { responseFormat: "text" } }, timeout: 120000 };
+  Object.assign(read, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+  w.link("All jobs done?", "Wait for Zuora", 1);
+  return ["Pick periods", "Questions", "Submit query", "Wait for Zuora", "Check jobs", "Job status", "All jobs done?", "Read totals"];
+};
+const zuoraFeed = () => feedFlow({
+  ...ZUORA, key: ZUORA.id, pagedReader: true,
+  figures: fill(code("zuora-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseUrl", "https://REPLACE-WITH-YOUR-ZUORA-REST-HOST"], ["currencyFrom", "account"], ["creditMemos", "yes"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  figureNote: "What the money figures mean\n\n- MRR is after discounts (as in the SaaS metrics Pack).\n- Amount invoiced is posted invoices less posted credit memos.\n- Refunds are not taken off payments collected.\n- Tax is included in amounts invoiced, collected and overdue.\n\nPut the same words in the Metric's description, so everyone reads the number the same way.\n\nWithout Invoice Settlement set creditMemos to no.",
+  readMe: "Zuora to Ziffr: values\n\nNot tried against a real Zuora tenant yet.\n\n1. Fill in the Settings node: your Ziffr address, your Zuora REST address and your time zone.\n2. Add the credentials: an OAuth2 API credential named \"Zuora OAuth2\" (grant type Client Credentials, Authentication Body, access token URL <your Zuora REST address>/oauth/token) on Submit query and Check jobs, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: mrr, active-subscriptions, new-subscriptions, cancelled-subscriptions, amount-invoiced, payments-collected, receivables-overdue, with \":currency=eur\" behind it for one currency.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nDetails: docs/automations/zuora-feed.md",
+  readNoteText: "What it reads\n\nAsks Zuora Data Query for counts and sums only (read only). A query runs as a job: the flow waits and looks again until it is done. No record, name or customer is read.",
+  extraNote: "Not tried against a real Zuora tenant yet.",
+}, zuoraReads);
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, ZENDESK, NETSUITE, ZUORA, FORMS, ANY];
 
 /** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
 const GROUPS = {
   "google-sheets": "Spreadsheets and tables", excel: "Spreadsheets and tables", airtable: "Spreadsheets and tables", notion: "Spreadsheets and tables", "google-forms": "Spreadsheets and tables",
   hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
-  stripe: "Shop and billing", shopify: "Shop and billing",
+  stripe: "Shop and billing", shopify: "Shop and billing", zuora: "Shop and billing",
+  servicenow: "Service desk", zendesk: "Service desk",
+  netsuite: "Accounting and ERP",
   bigquery: "Data warehouse", snowflake: "Data warehouse",
   any: "Anything else",
 };
@@ -1138,7 +1326,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "zendesk-feed.json": zendeskFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).
