@@ -7,12 +7,12 @@
 // which is why it does not expire. Opening it only asks; the page's button disconnects, drops any code the person had
 // waiting and writes an Audit Log entry. When a notice goes, and when a summary takes its place, is
 // connection-notice-rules.ts. Sending one never fails what caused it.
+import { mailName } from "./mail-links";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { deliverEmailNotice } from "./deliveries";
 import { CONNECTION_NOTICE, NOTICE_HISTORY_HOURS, noticeRef, SUMMARY_NOTICE, whatToSend, type EarlierNotice } from "./connection-notice-rules";
 import { connectedWords, DISCONNECT_PATH, disconnectedWords, summaryWords, type ChatService, type NoticeWords } from "./connection-notice-words";
-import { headerSafe } from "./mail";
 import { openNames } from "./sealed-columns";
 import { unsubscribeSigner } from "./unsubscribe-token";
 
@@ -32,7 +32,7 @@ async function placeAndTime(workspaceId: string, at: Date): Promise<{ workspace:
   } catch {
     when = written("UTC");
   }
-  return { workspace: headerSafe(String(data?.name ?? "Ziffr")), when };
+  return { workspace: mailName(String(data?.name ?? "Ziffr")), when };
 }
 
 /** The connection notices made for this person in this Workspace in the last day. Where they cannot be read, none: a

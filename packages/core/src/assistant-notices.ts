@@ -3,8 +3,8 @@
 // stopping or undoing takes a sign-in and a press. Visibility: only the person gets the names; Owners get the words without them.
 import { db } from "./db";
 import { linkTo } from "./deliveries";
-import { brandedParts, headerSafe, mailOn, sendMail, type MailTransport } from "./mail";
-import { unlinked, mailName } from "./mail-links";
+import { brandedParts, mailOn, sendMail, type MailTransport } from "./mail";
+import { mailName } from "./mail-links";
 
 /** One confirmed change, as its notice email tells it. */
 export type ActionNotice = { /** The kind of Assistant Proposal. */ kind: string; rowId: string; personId: string; workspaceId: string; keyId: number; what: string; owners?: string; until: Date | null };
@@ -40,7 +40,7 @@ const OWNERS_SUBJECT: Record<string, string> = {
 export async function sendActionNotice(n: ActionNotice, transport?: MailTransport): Promise<boolean> {
   if (!(await mailOn())) return false;
   const { data: key } = await db().from("access_keys").select("name").eq("id", n.keyId).maybeSingle();
-  const assistant = unlinked(headerSafe(String(key?.name ?? "your assistant"))).slice(0, 80);
+  const assistant = mailName(String(key?.name ?? "your assistant"));
   const when = n.until ? `It leaves at ${n.until.toISOString().slice(11, 16)} UTC. Until then you can stop it completely.` : "It is done. For 24 hours you can undo what can be undone.";
   const to = await emailOf(n.personId);
   const told = to ? await mail(n.workspaceId, to, "Your assistant did something after your yes", [`Through the assistant “${assistant}”, after a spoken yes: ${n.what}`, when, "If this was not you, open Ziffr and press “This was not me”."], "See it in Ziffr", transport) : false;
@@ -73,7 +73,7 @@ export async function sendProgramWorkspaceNotice(personId: string, workspaceId: 
   if (!(await mailOn())) return;
   const to = await emailOf(personId);
   if (!to) return;
-  const key = unlinked(headerSafe(keyName)).slice(0, 80);
+  const key = mailName(keyName);
   await mail(workspaceId, to, "Your program key created a Workspace", [
     `The key “${key}” created the Workspace ${mailName(quotedName, 90)}, with you as its Owner. The key does not reach it.`,
     `If you did not want it, switch to the Workspace ${mailName(quotedName, 90)}, then open Settings, then Workspace, and delete it. Revoke the key under Settings, Access Keys.`,

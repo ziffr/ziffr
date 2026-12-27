@@ -7,6 +7,7 @@
 // Visibility is the product: ticked items must be ones the actor may see, answered in one sentence whether an id is missing,
 // foreign or hidden; the per-person hand-over reads nothing about the items and answers only counts. No answer, Version
 // or Audit Log line carries the name of an item, so a private item is never named.
+import { mailName } from "./mail-links";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { ServerFault } from "./server-fault";
@@ -172,7 +173,7 @@ export async function handOverContent(
 
   // One notice for the lot, naming no item: the new owner finds them in Content.
   if (answer.done > 0 && options.notify !== false) {
-    const by = await nameOf(actor.personId);
+    const by = mailName(await nameOf(actor.personId));
     const n = answer.done;
     await deliverNotice(ws, { recipientId: to, senderId: actor.personId, subject: `You now own ${n} ${n === 1 ? "item" : "items"}`, text: `${by} handed ${n} ${n === 1 ? "Dashboard or Deck" : "Dashboards and Decks"} over to you. You decide who sees ${n === 1 ? "it" : "them"}. Find ${n === 1 ? "it" : "them"} under Content.`, link: "/content", quiet: true }).catch(() => {});
   }

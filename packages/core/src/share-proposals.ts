@@ -14,8 +14,8 @@ import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { audit } from "./audit-log";
 import { workspaceLook } from "./workspace-look";
-import { brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
-import { unlinked } from "./mail-links";
+import { brandedParts, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
+import { mailName } from "./mail-links";
 import { linkTo } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { assertNotTrial } from "./trials";
@@ -326,7 +326,7 @@ async function connectionName(row: Row): Promise<string | null> {
 }
 
 /** Names people chose go in the body inside quotes after fixed text, on one line, never in the subject. */
-const named = (s: string) => unlinked(headerSafe(s)).replace(/[“”"«»„]/g, "'").slice(0, 80);
+const named = (s: string) => mailName(s).replace(/[“”"«»„]/g, "'");
 
 /** The email a recipient gets with the link. The sender's words are quoted and said to be theirs. */
 export function viewLinkEmail(o: { sender: string; dashboard: string; url: string; endsOn: string; message: string | null }): { subject: string; text: string } {

@@ -22,7 +22,7 @@ const templates = {
   confirmation: linked(AUTH_WORDS.signup.lead, AUTH_WORDS.signup.button),
   recovery: linked(AUTH_WORDS.recovery.lead, AUTH_WORDS.recovery.button),
   invite: linked(AUTH_WORDS.invite.lead, AUTH_WORDS.invite.button),
-  email_change: linked("Open this link to use {{ .NewEmail }} for Ziffr from now on:", "Confirm the new address"),
+  email_change: linked("Someone asked to change the address of your Ziffr account from {{ .Email }} to {{ .NewEmail }}. Confirm only if this was you:", "Confirm the new address"),
   reauthentication: ziffrEmailHtml({ text: `Type this code in Ziffr to confirm that it is you:\n\n{{ .Token }}\n\n${AUTH_ENDING.replace("The link", "The code").replace("without the link", "without it")}`, sentBy: "Sent by Ziffr because this address was used to sign in." }),
 };
 

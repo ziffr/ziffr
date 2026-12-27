@@ -4,6 +4,7 @@
 // every ordinary rule holds (roles, address checks, mail limits, Allowances, the one-time accept); declining, or no answer, sends
 // nothing. Where the Admin already is Owner or Admin of that Workspace the request is approved at once, by them. The table and the
 // inbox are shared with the removal kind (ticket 4), which is a reserved value for now. The Admin sees counts and Workspace names only.
+import { mailName } from "./mail-links";
 import { Forbidden, Refused, type Actor, type WorkspaceRoleName } from "./actor";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
@@ -104,7 +105,8 @@ export async function requestAddPeople(actor: { personId: string; organisationId
     const done = await approveRow({ personId: admin.personId, workspaceId: ws.id, role: held.role as WorkspaceRoleName }, row.id as number);
     return { state: done.invited > 0 ? "approved" : "waiting", invited: done.invited, failed: done.failed };
   }
-  const who = await name(admin.personId);
+  const who = mailName(await name(admin.personId));
+  const space = mailName(ws.name as string);
   // The Owners' own advance switch (spec 0114, Auto-approval): a Member or Guest is added at once, as the Owner who switched it on. The
   // Admin hears only "approved" or "waiting", never why an address could not be invited.
   const auto = await claimAutoApproval(ws.id, admin.organisationId, role, admin.personId, row.id as number);
@@ -112,13 +114,13 @@ export async function requestAddPeople(actor: { personId: string; organisationId
     // The switch has handled it: the Admin is always told "approved", the row is closed, and only the Owners hear which addresses failed.
     const done = await approveRow(auto, row.id as number, true);
     const failedWords = done.failed.length === 0 ? "" : ` ${done.failed.length === 1 ? "One address" : `${done.failed.length} addresses`} could not be invited (${done.failed.map((f) => f.email).join(", ")}). You can invite ${done.failed.length === 1 ? "it" : "them"} yourself.`;
-    await tellOwners(ws.id, `${who} added people to ${ws.name} without asking`,
-      `${who} ${done.invited === 0 ? "tried to add people" : `added ${done.invited === 1 ? "one person" : `${done.invited} people`}`} to ${ws.name} as ${ROLE_WORD[role]}, because you switched on adding people without asking${done.invitedEmails.length ? `: ${done.invitedEmails.join(", ")}` : ""}.${failedWords} You can switch it off in Organisation Requests.`);
+    await tellOwners(ws.id, `${who} added people to ${space} without asking`,
+      `${who} ${done.invited === 0 ? "tried to add people" : `added ${done.invited === 1 ? "one person" : `${done.invited} people`}`} to ${space} as ${ROLE_WORD[role]}, because you switched on adding people without asking${done.invitedEmails.length ? `: ${done.invitedEmails.join(", ")}` : ""}.${failedWords} You can switch it off in Organisation Requests.`);
     return { state: "approved" };
   }
   const { data: org } = await db().from("organisations").select("name").eq("id", admin.organisationId).maybeSingle();
-  await tellApprovers(ws.id, `${who} asks to add people to ${ws.name}`,
-    `${who}, who looks after ${org?.name ?? "your Organisation"} on Ziffr, asks to add ${emails.length === 1 ? "one person" : `${emails.length} people`} to ${ws.name} as ${ROLE_WORD[role]}. Nothing happens until you say yes. You see the addresses and can say yes or no.`);
+  await tellApprovers(ws.id, `${who} asks to add people to ${space}`,
+    `${who}, who looks after ${mailName(String(org?.name ?? "your Organisation"))} on Ziffr, asks to add ${emails.length === 1 ? "one person" : `${emails.length} people`} to ${space} as ${ROLE_WORD[role]}. Nothing happens until you say yes. You see the addresses and can say yes or no.`);
   return { state: "waiting" };
 }
 
@@ -274,7 +276,7 @@ export async function remindOrganisationRequests(now = new Date()): Promise<numb
   let n = 0;
   for (const r of data ?? []) {
     const x = r as unknown as { workspace_id: string; organisation_requests: { kind: string; role: string | null; address_count: number; requested_by: string } };
-    const who = await name(x.organisation_requests.requested_by);
+    const who = mailName(await name(x.organisation_requests.requested_by));
     await tellApprovers(x.workspace_id, "A request to add people is still waiting",
       `${who} asked you two weeks ago to ${x.organisation_requests.kind === "add" ? "add people to this Workspace" : "remove a person from this Workspace"}. It is still waiting for your answer. Nothing happens until you say yes or no.`);
     n++;

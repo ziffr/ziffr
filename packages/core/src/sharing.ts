@@ -1,6 +1,7 @@
 // Sharing (GLOSSARY: Share, Viewer, Editor, Group, View Link): sharing a Metric, dashboard or deck with a person or
 // a Group, "who can see this", and asking for access. Every function takes the Actor first; only the owner shares
 // their own things, only with members of the same Workspace, and Guests share nothing.
+import { mailName } from "./mail-links";
 import { cellsAmong } from "./hierarchy-access";
 import { recheckHeldPeriods } from "./range-hold";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -245,7 +246,7 @@ export async function requestAccess(actor: Actor, type: ObjectType, id: number, 
   if (open) return "You asked already; the owner has it.";
   await db().from("access_requests").insert({ requester_id: actor.personId, object_type: type, object_id: id, workspace_id: actor.workspaceId });
   const { data: me } = await db().from("profiles").select("name").eq("id", actor.personId).single();
-  const who = me?.name ?? "Someone";
+  const who = mailName(me?.name ?? "Someone");
   await effects.notify({ recipientId: obj.owner_id, senderId: actor.personId, subject: `${who} asks to see ${obj.name}`, text: `${who} asks for access to the ${type} ${obj.name}. Grant or decline it under “Who can see this”.`, link: path(type, id, obj.slug) });
   return "Asked. The owner gets a message.";
 }
