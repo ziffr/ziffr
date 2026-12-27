@@ -269,6 +269,29 @@
         "A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then."
       ]
     },
+    "n8n/netsuite": {
+      "steps": [
+        "In NetSuite switch on **REST Web Services** and **OAuth 2.0** (Setup, Company, Enable Features, SuiteCloud). Make a **role of its own** that may only view: **Log in using OAuth 2.0 Access Tokens**, **REST Web Services**, **SuiteAnalytics Workbook**, and **View** on the reports, lists and transactions your figures need. Give it to a **user used for nothing else**, with access to every subsidiary you report on: one who sees only some gives totals that are too low.",
+        "Make a certificate on your computer (at most 2 years): `openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 730 -subj \"/CN=ziffr-netsuite\" -keyout private.pem -out public.pem`. `private.pem` is the secret; it goes into n8n only.",
+        "In NetSuite make an **integration record** (Setup, Integration, Manage Integrations, New): tick **Client Credentials (Machine To Machine) Grant** and the scope **REST Web Services**, nothing else. Copy the **client ID** (shown once).",
+        "Open **Setup, Integration, Manage Authentication, OAuth 2.0 Client Credentials (M2M) Setup**, choose **Create New**, pick the user, the role and the integration, and upload `public.pem`. Copy the **Certificate ID**.",
+        "In n8n make a **JWT Auth** credential named `NetSuite certificate key`: Key Type **PEM Key**, the whole of `private.pem` as **Private Key**, Algorithm **PS256**. Then delete `private.pem` from your computer, or keep it where you keep secrets.",
+        "@feedKey",
+        "@import",
+        "Open the **Settings** node: your NetSuite REST address (`instanceUrl`, such as `https://1234567.suitetalk.api.netsuite.com`, under Setup, Company, Company Information, Company URLs; only a `suitetalk.api.netsuite.com` address is taken, since the sign-in is sent there), the client ID, the Certificate ID, `oneWorld` (`yes` if the account has subsidiaries), the accounting book (`1`) and your time zone.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `revenue` or `cash-in-bank`. For one subsidiary add `:subsidiary=` and its internal id. The guide lists the figures.",
+        "Choose the credential `NetSuite certificate key` in **Sign the claims**.",
+        "@headerAuth",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your NetSuite report for the same period, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare revenue and expenses with the Income Statement, and the balances with the Balance Sheet, for the same period and subsidiary.",
+        "An error from **Get access token** means the client ID, the Certificate ID, the key or the mapping does not fit, or the certificate has ended. An error from **Read totals** usually means a missing permission. An answer 401 or 403 from Ziffr means the Feed Key is wrong, ended or revoked."
+      ]
+    },
     "n8n/servicenow": {
       "steps": [
         "In ServiceNow make a **user of its own** for this, set its time zone to **GMT** (the counts are wrong by some hours otherwise), and mark it **Web service access only** (or the identity type for integrations). Give it read on incidents, task SLAs, requested items and change requests and nothing that writes, such as the roles `itil` and `snc_read_only`. It must see all of these records: one who sees only some gives counts that are too low.",

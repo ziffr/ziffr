@@ -88,7 +88,7 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait", "n8n-nodes-base.merge"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait", "n8n-nodes-base.merge", "n8n-nodes-base.jwt"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
 /** Reads that run beside another one, so the walk along the first output of each node does not meet them. */
 const SIDE_BY_SIDE: Record<string, string[]> = {};
@@ -146,6 +146,8 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
         if (a.value === "" && ["Metric field", "Value field", "Period field", "Period unit", "Metric map"].includes(a.name)) continue;
         // How long after its end a period is still read as "now", and how many ended periods are looked at: working defaults.
         if (["closingDays", "lookback"].includes(a.name) && /^\d+$/.test(a.value)) continue;
+        // NetSuite: whether the account has subsidiaries, and its primary accounting book: working defaults.
+        if ((a.name === "oneWorld" && a.value === "yes") || (a.name === "accountingBook" && a.value === "1")) continue;
         expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
       }
       const send = wf.nodes.find((n) => n.name === "Send to Ziffr")!;
@@ -825,6 +827,16 @@ describe("every Feed template meets the same contract", () => {
         "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
         Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "incidents-resolved", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "incidents-open", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
         "Read totals": [{ json: { result: { stats: { count: "7" } } } }, { json: { result: { stats: { count: "9" } } } }],
+      },
+      past: "2025-10-01",
+    },
+    // The NetSuite template: two month Metrics, and an answer to each of their questions (netsuite-feed-template.test.ts has the rest).
+    "netsuite": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
+        Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "revenue", subsidiary: "", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "new-customers", subsidiary: "", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
+        "Read totals": [{ json: { items: [{ n: "7", total: "700" }] } }, { json: { items: [{ n: "9" }] } }],
       },
       past: "2025-10-01",
     },

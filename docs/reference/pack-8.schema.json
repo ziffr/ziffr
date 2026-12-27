@@ -257,6 +257,7 @@
               "attio-forecast",
               "zoho-forecast",
               "servicenow",
+              "netsuite",
               "google-forms",
               "any"
             ],
@@ -2513,6 +2514,7 @@
                     "attio-forecast",
                     "zoho-forecast",
                     "servicenow",
+                    "netsuite",
                     "google-forms",
                     "any"
                   ],

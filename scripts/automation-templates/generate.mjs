@@ -1135,7 +1135,53 @@ const servicenowFeed = () => feedFlow({
   return ["Pick periods", "Questions", "Read totals"];
 });
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, FORMS, ANY];
+// ---- NetSuite (finance numbers): NetSuite's own sums and counts from SuiteQL over REST, read only ----
+
+// The NetSuite login is sent to the address of the Settings, so only a netsuite.com one is taken: checked in the node "Sign-in claims",
+// which says what is wrong, and again in the addresses of the two requests, for a node run on its own or rewired.
+const NETSUITE_ADDRESS = String.raw`/^https:\/\/[A-Za-z0-9-]+\.suitetalk\.api\.netsuite\.com\/?$/`;
+const NETSUITE_INSTANCE = "$('Settings').first().json.instanceUrl.trim()";
+const netsuiteUrl = (path) => `={{ ${NETSUITE_ADDRESS}.test(${NETSUITE_INSTANCE}) ? ${NETSUITE_INSTANCE}.replace(/\\/+$/, '') + '${path}' : '' }}`;
+const NETSUITE = {
+  id: "netsuite", system: "netsuite", label: "NetSuite", file: "netsuite-feed.json", guide: "netsuite-feed.md", usesFeedSchedule: true,
+  reads: "Finance numbers, read only: revenue, expenses, sales orders and their value, open and overdue receivables, open payables, cash in bank and new customers, for the whole account or one subsidiary, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A NetSuite integration record with the client credentials grant, mapped with a certificate to a user and a role that may only view these records.",
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a subsidiary as an internal id of digits, get any further. */
+const NETSUITE_FIGURES = Object.fromEntries([
+  "revenue", "expenses", "sales-orders", "sales-orders-value", "receivables-open", "receivables-overdue", "payables-open", "cash-in-bank", "new-customers",
+].map((name) => [name, { kind: name === "receivables-overdue" ? "snapshot" : "range", keys: { subsidiary: "^[1-9][0-9]{0,9}$" } }]));
+// The sign-in is OAuth 2.0 client credentials: a request signed with a certificate key, no refresh token to run out. n8n's general JWT
+// credential holds the private key and the JWT node signs with it, so the key is never in the workflow. (Token-based authentication
+// would need a realm n8n's OAuth1 credential does not have, and Oracle ends new integrations with it in 2027.1.)
+/** The request options of both NetSuite requests: no redirect, so the sign-in stays on the address checked, and a time limit. */
+const netsuiteOptions = () => ({ redirect: { redirect: { followRedirects: false } }, timeout: 120000 });
+/** Both requests only read (a token, a query), so asking again is safe. */
+const netsuiteRetry = { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 };
+const netsuiteReads = (w, x, y) => {
+  pickNode(w, x, y, { figures: NETSUITE_FIGURES });
+  w.code("Sign-in claims", fill(code("netsuite-claims"), { ADDRESS: NETSUITE_ADDRESS }), x + 220, y);
+  w.add("Sign the claims", "n8n-nodes-base.jwt", { operation: "sign", useJson: true, claimsJson: "={{ JSON.stringify($json.claims) }}", headerClaims: "={{ JSON.stringify({ typ: 'JWT', kid: $json.certificateId }) }}", options: { algorithm: "PS256" } }, x + 440, y, 1, { credentials: { jwtAuth: { name: "NetSuite certificate key" } } });
+  const token = w.http("Get access token", "POST", netsuiteUrl("/services/rest/auth/oauth2/v1/token"), ["none"], x + 660, y);
+  Object.assign(token.parameters, { sendBody: true, contentType: "form-urlencoded", bodyParameters: { parameters: [{ name: "grant_type", value: "client_credentials" }, { name: "client_assertion_type", value: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" }, { name: "client_assertion", value: "={{ $json.token }}" }] }, options: netsuiteOptions() });
+  Object.assign(token, netsuiteRetry);
+  w.code("Questions", code("netsuite-questions"), x + 880, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  const read = w.http("Read totals", "POST", netsuiteUrl("/services/rest/query/v1/suiteql"), ["none"], x + 1100, y, { headers: [["Authorization", "={{ 'Bearer ' + $('Get access token').first().json.access_token }}"], ["Prefer", "transient"]], body: "={{ JSON.stringify({ q: $json.q }) }}" });
+  read.parameters.options = netsuiteOptions();
+  Object.assign(read, netsuiteRetry);
+  return ["Pick periods", "Sign-in claims", "Sign the claims", "Get access token", "Questions", "Read totals"];
+};
+const netsuiteFeed = () => feedFlow({
+  ...NETSUITE, key: NETSUITE.id, pagedReader: true,
+  figures: fill(code("netsuite-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-ACCOUNT-ID.suitetalk.api.netsuite.com"], ["clientId", "REPLACE-WITH-THE-CLIENT-ID"], ["certificateId", "REPLACE-WITH-THE-CERTIFICATE-ID"], ["oneWorld", "yes"], ["accountingBook", "1"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  readMe: "NetSuite to Ziffr: values\n\nNot tried against a real NetSuite account yet.\n\n1. Fill in the Settings node: your Ziffr address, your NetSuite REST address, the client ID, the certificate ID, oneWorld (yes if the account has subsidiaries) and your time zone.\n2. Add the credentials: a JWT Auth credential named \"NetSuite certificate key\" (Key Type PEM Key, your private key) on Sign the claims, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: revenue, expenses, sales-orders, sales-orders-value, receivables-open, receivables-overdue, payables-open, cash-in-bank, new-customers, with \":subsidiary=<id>\" behind it for one subsidiary.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nRenew the certificate before it ends (at most 2 years). Details: docs/automations/netsuite-feed.md",
+  readNoteText: "What it reads\n\nSigns in with the certificate, then asks NetSuite for sums and counts only (SuiteQL, read only). No transaction, name or customer is read.",
+  extraNote: "Not tried against a real NetSuite account yet.",
+}, netsuiteReads);
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, NETSUITE, FORMS, ANY];
 
 /** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
 const GROUPS = {
@@ -1143,6 +1189,7 @@ const GROUPS = {
   hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
   stripe: "Shop and billing", shopify: "Shop and billing",
   servicenow: "Service desk",
+  netsuite: "Accounting and ERP",
   bigquery: "Data warehouse", snowflake: "Data warehouse",
   any: "Anything else",
 };
@@ -1180,7 +1227,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "netsuite-feed.json": netsuiteFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).

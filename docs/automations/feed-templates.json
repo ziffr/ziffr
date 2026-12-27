@@ -190,6 +190,18 @@
       "tried": null
     },
     {
+      "id": "netsuite",
+      "label": "NetSuite",
+      "group": "Accounting and ERP",
+      "file": "netsuite-feed.json",
+      "guide": "netsuite-feed.md",
+      "reads": "Finance numbers, read only: revenue, expenses, sales orders and their value, open and overdue receivables, open payables, cash in bank and new customers, for the whole account or one subsidiary, for any ended period of a Metric: day, week, month, quarter or year.",
+      "needs": "A NetSuite integration record with the client credentials grant, mapped with a certificate to a user and a role that may only view these records.",
+      "usesFeedSchedule": true,
+      "hash": "bfd2b10b15b3",
+      "tried": null
+    },
+    {
       "id": "google-forms",
       "label": "Google Forms",
       "group": "Spreadsheets and tables",
