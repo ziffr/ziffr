@@ -7,6 +7,7 @@
 // address the test went to), on that channel, in that Workspace, within a day; it is consumed by the test and never read as a
 // number. A person reads only their own channels' state: a channel is about one person's account, so the page asks through
 // `channelTestsOf`, which takes the acting person and returns nobody else's. The Audit Log keeps the channel, never an address.
+import { mailName } from "./mail-links";
 import { Forbidden, type Actor } from "./actor";
 import { recordAudit, audit } from "./audit-log";
 import { db } from "./db";
@@ -82,7 +83,7 @@ export async function startChannelTest(actor: Actor, channel: unknown): Promise<
   const firstName = String(me?.name ?? "").trim().split(/\s+/)[0] ?? "";
   const deliveryId = await deliverTest(actor.workspaceId, {
     recipientId: actor.personId, subject: CHANNEL_TEST_SUBJECT[language],
-    text: channelTestText(channel, { firstName, workspaceName: String(ws?.name ?? ""), language }), via: channel,
+    text: channelTestText(channel, { firstName: mailName(firstName), workspaceName: mailName(String(ws?.name ?? "")), language }), via: channel,
   });
   if (deliveryId) await db().from("channel_tests").update({ delivery_id: deliveryId }).eq("id", row.id);
   const { state, note } = await selfSendOutcome(actor.workspaceId, actor.personId, deliveryId, null);

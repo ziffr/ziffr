@@ -18,13 +18,13 @@ import { db } from "./db";
 import { assertNotMadeUp } from "./made-up-person";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { unlinked } from "./mail-links";
+import { mailName } from "./mail-links";
 import { openNames } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor, type WorkspaceRoleName } from "./actor";
 import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
-import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
+import { addressIn, brandedParts, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
 import { holdOf } from "./held-sending";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
@@ -79,7 +79,7 @@ const ROLE_LABEL: Record<WorkspaceRoleName, string> = { owner: "an Owner", admin
 
 /** A name somebody chose, as it goes into an email: one line, no link, no quote marks of its own, at most 80
  * characters. Always put inside quotes after fixed text, never in a subject. */
-const named = (s: string) => unlinked(headerSafe(s)).replace(/[“”"«»„]/g, "'").slice(0, 80);
+const named = (s: string) => mailName(s).replace(/[“”"«»„]/g, "'");
 
 /** Invitation emails one workspace may send in 24 hours, unless ZIFFR_LIMIT_INVITATION_EMAILS_PER_WORKSPACE_PER_DAY says otherwise (the default). With the next, it keeps an invitation from being a way to
  * mail strangers: anyone who may invite could otherwise send any address mail. */

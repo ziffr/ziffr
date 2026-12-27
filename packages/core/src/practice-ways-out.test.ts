@@ -81,7 +81,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/usage-server-set-up.ts": "asks only this Installation's own Auth (SUPABASE_URL) which sign-in ways are on, and sends nothing to anyone",
   "packages/core/src/usage-server-set-up-cli.ts": "the server operator's --check: calls this Installation's own nightly job on 127.0.0.1 and sends nothing to anyone",
   "packages/core/src/automation-setup-cli.ts": "the server operator's --check: one value sent to this Installation itself on 127.0.0.1, to a test Metric of an admin's Workspace; a Practice Workspace is never one the command manages",
-  "packages/core/src/operator-import.ts": "the operator's copy of an operator import (counts and a digest, no content) to an Installation Admin of hosted Ziffr, of no Workspace; a Practice Workspace is never the customer's imported one",
+  "packages/core/src/operator-import.ts": "the operator's copy of an operator import (counts and the customer id, no content) to an Installation Admin of hosted Ziffr, of no Workspace; a Practice Workspace is never the customer's imported one",
   "packages/core/src/feedback-github.ts": "feedback is refused from a Practice Workspace when it is written",
   "packages/core/src/trial-count.ts": "counts a started trial in the operator's own statistics: only the event's name and the Installation's own address, of no Workspace and no person, and only where ZIFFR_STATS_URL is set (never in the demo or a Practice Workspace, which start no trial)",
   "apps/web/src/lib/turnstile.ts": "the check against bots at sign-in, of no Workspace",

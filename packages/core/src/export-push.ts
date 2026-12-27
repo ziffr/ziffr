@@ -4,6 +4,7 @@
 // SECURITY: a push sends only what openExportRunFile hands out, so visibility, expiry and the Workspace are judged again
 // right before every file, and the Installation's switch is read again too. The job is nobody: no person's rights are used.
 // Nothing about the destination, the storage's answer or an address is logged or mailed.
+import { mailName } from "./mail-links";
 import { holdsBack } from "./held-sending";
 import { db } from "./db";
 import { openExportTarget, PUSH_PROBLEM_WORDS } from "./export-destinations";
@@ -127,6 +128,7 @@ const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long
 
 /** The words of the email: which export, which runs, and what to do. No values and nothing about the destination. */
 export function pushFailedMail(name: string, runs: readonly Failed[], site: string): { subject: string; text: string; action?: { label: string; url: string } } {
+  name = mailName(name);
   const off = runs.length > 0 && runs.every((r) => r.push_problem === "off");
   const changed = runs.some((r) => r.push_problem === "sftp_host_key");
   const problem = changed ? "sftp_host_key" : runs.map((r) => r.push_problem).find((p): p is string => p !== null && p !== "off" && p in PUSH_PROBLEM_WORDS);

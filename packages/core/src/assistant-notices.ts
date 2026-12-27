@@ -4,7 +4,7 @@
 import { db } from "./db";
 import { linkTo } from "./deliveries";
 import { brandedParts, headerSafe, mailOn, sendMail, type MailTransport } from "./mail";
-import { unlinked } from "./mail-links";
+import { unlinked, mailName } from "./mail-links";
 
 /** One confirmed change, as its notice email tells it. */
 export type ActionNotice = { /** The kind of Assistant Proposal. */ kind: string; rowId: string; personId: string; workspaceId: string; keyId: number; what: string; owners?: string; until: Date | null };
@@ -75,7 +75,7 @@ export async function sendProgramWorkspaceNotice(personId: string, workspaceId: 
   if (!to) return;
   const key = unlinked(headerSafe(keyName)).slice(0, 80);
   await mail(workspaceId, to, "Your program key created a Workspace", [
-    `The key “${key}” created the Workspace ${quotedName}, with you as its Owner. The key does not reach it.`,
-    `If you did not want it, switch to the Workspace ${quotedName}, then open Settings, then Workspace, and delete it. Revoke the key under Settings, Access Keys.`,
+    `The key “${key}” created the Workspace ${mailName(quotedName, 90)}, with you as its Owner. The key does not reach it.`,
+    `If you did not want it, switch to the Workspace ${mailName(quotedName, 90)}, then open Settings, then Workspace, and delete it. Revoke the key under Settings, Access Keys.`,
   ], "See your keys", transport, "/settings/keys");
 }

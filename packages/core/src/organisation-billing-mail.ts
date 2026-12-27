@@ -8,6 +8,7 @@
 // written before the send and removed when it fails, so a repeated push sends nothing and a failed mail is tried again. A mail
 // names the Organisation, the Billing Owner and the day, never a figure, an address of someone else or any Workspace content.
 // Nothing here throws into the caller: an unsent copy never undoes a push or a change of billing.
+import { mailName } from "./mail-links";
 import { billingAtOrganisationOnFresh } from "./billing-at-organisation";
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
@@ -107,7 +108,7 @@ export async function tellAdminsAboutPlan(organisationId: string, wasPaying: boo
     const paying = await db().rpc("organisation_is_paying", { p_organisation: organisationId });
     if (paying.error) return;
     const holder = await effectiveBillingOwnerOf(organisationId);
-    const [org, who] = await Promise.all([organisationName(organisationId), nameOf(holder)]);
+    const [org, who] = await Promise.all([organisationName(organisationId).then((n) => mailName(n)), nameOf(holder).then((n) => n && mailName(n))]);
     if (plan.paymentEndsOn) {
       await copyToAdmins(organisationId, holder, "payment_problem", plan.paymentEndsOn, `A payment for the Ziffr Plan of ${org} did not go through`, [
         `The last payment for the Ziffr Plan of ${org} did not go through.`,
@@ -152,7 +153,7 @@ export async function announceBillingMoved(organisationId: string, previous?: st
     const old = data ? ((data.holder as string | null) ?? null) : previous;
     if (old === undefined) { await remember(organisationId, now); return false; }
     if (old === now) { if (!data) await remember(organisationId, now); return false; }
-    const [org, who] = await Promise.all([organisationName(organisationId), nameOf(now)]);
+    const [org, who] = await Promise.all([organisationName(organisationId).then((n) => mailName(n)), nameOf(now).then((n) => n && mailName(n))]);
     const stillHere = old ? (await db().rpc("organisation_person_holds_role", { p_org: organisationId, p_person: old })).data === true : false;
     // One change, one mark: the day the last state was recorded belongs to it. Never an address or a name.
     const mark = `${old ?? "none"}>${now ?? "none"}@${data ? String(data.told_at) : "new"}`.slice(-80);
@@ -205,7 +206,7 @@ export async function sendBillingMigrationMails(organisationId: string): Promise
     const holder = await effectiveBillingOwnerOf(organisationId);
     let told = 0, ok = true;
     if (valid.length >= 2) {
-      const [org, who] = await Promise.all([organisationName(organisationId), nameOf(holder)]);
+      const [org, who] = await Promise.all([organisationName(organisationId).then((n) => mailName(n)), nameOf(holder).then((n) => n && mailName(n))]);
       for (const id of valid.filter((v) => v !== holder)) {
         const r = await tellOnce(organisationId, "migration", "migration", id, `Billing for ${org} is now with one person`, [
           `Billing for ${org} used to be handled Workspace by Workspace. Now one person looks after it for the whole Organisation, and that is ${who}.`,

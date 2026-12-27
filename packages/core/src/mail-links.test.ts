@@ -2,7 +2,8 @@
 // shows where it leads, and the plain-text part keeps Ziffr's addresses whole on their own line without touching what a
 // person wrote.
 import { describe, expect, it } from "vitest";
-import { appendedLink, aroundAction, buttonTo, linkLine, plainWords, shownTarget, unlinked } from "./mail-links";
+import { appendedLink, aroundAction, buttonTo, linkLine, mailName, plainWords, shownTarget, unlinked } from "./mail-links";
+import { ziffrEmailHtml } from "./branded-email";
 
 const OWN = ["https://z.example.test/"];
 
@@ -74,5 +75,16 @@ describe("the button", () => {
 describe("the button of a kept trial's reminder", () => {
   it("names the Workspace settings", () => {
     expect(buttonTo("https://app.example/settings/workspace", ["https://app.example"]).label).toBe("Open Workspace settings");
+  });
+});
+
+describe("mailName", () => {
+  it("keeps an address in a chosen name from becoming a link or a new header line", () => {
+    const name = mailName("Acme\r\nBcc: x@y.test https://evil.test/login www.evil.test <b>");
+    expect(name).not.toMatch(/[\r\n<>]|:\/\/|www\.\S|evil\.test/);
+    const html = ziffrEmailHtml({ text: `Hello ${name},`, preheader: "", sentBy: "Sent by Ziffr." });
+    expect(html).not.toMatch(/href="[^"]*evil/);
+    expect(mailName("a".repeat(200))).toHaveLength(80);
+    expect(mailName("Meyer & Co. KG, U.S.")).toBe("Meyer & Co. KG, U.S.");
   });
 });

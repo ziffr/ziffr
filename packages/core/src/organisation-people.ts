@@ -2,6 +2,7 @@
 // in the Organisation's Workspaces, in which role, how many Metrics each owns (a number, never a name or a value), who has been
 // invited, and how much of each Allowance is used. Also appointing and stepping down, over the guards organisations.ts already has.
 // Everything starts with the gate (organisation-gate.ts) and the Organisation Admin check, and nothing from another Organisation is read.
+import { mailName } from "./mail-links";
 import { Refused } from "./actor";
 import { db } from "./db";
 import { resolveGuestAllowance } from "./guest-allowance";
@@ -168,13 +169,13 @@ export async function appointOrganisationAdmin(actor: { personId: string; organi
   await addOrganisationAdmin(admin, personId);
   if (before.has(personId)) return; // already an Admin: nothing changed, nothing to write or tell
   await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Admin added", actorId: admin.personId, subjectPersonId: personId });
-  const [by, they, org] = await Promise.all([personFacts(admin.personId), personFacts(personId), organisationName(admin.organisationId)]);
-  await tell(they.email, `${by.name} made you an Organisation Admin of ${org}`,
-    `${by.name} has made you an Organisation Admin of ${org} on Ziffr. You can see who works in ${org}'s Workspaces and ask for people to be added or removed. You cannot read what is in them.`);
+  const [by, they, org] = await Promise.all([personFacts(admin.personId), personFacts(personId), organisationName(admin.organisationId).then((n) => mailName(n))]);
+  await tell(they.email, `${mailName(by.name)} made you an Organisation Admin of ${org}`,
+    `${mailName(by.name)} has made you an Organisation Admin of ${org} on Ziffr. You can see who works in ${org}'s Workspaces and ask for people to be added or removed. You cannot read what is in them.`);
   for (const id of before) {
     if (id === admin.personId) continue;
     const other = await personFacts(id);
-    await tell(other.email, `${they.name} is now an Organisation Admin of ${org}`, `${by.name} has made ${they.name} an Organisation Admin of ${org} on Ziffr.`);
+    await tell(other.email, `${mailName(they.name)} is now an Organisation Admin of ${org}`, `${mailName(by.name)} has made ${mailName(they.name)} an Organisation Admin of ${org} on Ziffr.`);
   }
 }
 
@@ -185,10 +186,10 @@ export async function stepDownOrganisationAdmin(actor: { personId: string; organ
   const others = (await listOrganisationAdmins(admin)).filter((a) => a.personId !== admin.personId);
   await leaveOrganisation(admin);
   await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Admin left", actorId: admin.personId, subjectPersonId: admin.personId });
-  const [me, org] = await Promise.all([personFacts(admin.personId), organisationName(admin.organisationId)]);
+  const [me, org] = await Promise.all([personFacts(admin.personId), organisationName(admin.organisationId).then((n) => mailName(n))]);
   for (const o of others) {
     const other = await personFacts(o.personId);
-    await tell(other.email, `${me.name} stepped down as Organisation Admin of ${org}`, `${me.name} has stepped down as an Organisation Admin of ${org} on Ziffr.`);
+    await tell(other.email, `${mailName(me.name)} stepped down as Organisation Admin of ${org}`, `${mailName(me.name)} has stepped down as an Organisation Admin of ${org} on Ziffr.`);
   }
 }
 
