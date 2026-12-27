@@ -251,6 +251,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
             asksAtOnce={options.asksAtOnce && Boolean(actions.askNow) && !tryOut} test={test} onTest={setTest}
             // A Pack not installed yet is installed by "Set it up", so its confirmations stand here.
             assistantTexts={options.pack.installId === null ? options.assistantTexts : []}
+            partner={options.pack.installId === null ? options.partner : undefined}
             onSetUp={() => {
               setAddedPeople(plan!.contacts.length > 0);
               setAskOnDone(options.asksAtOnce && actions.askNow && !tryOut && plan!.asked.some((a) => a.person !== "me") ? { test } : null);

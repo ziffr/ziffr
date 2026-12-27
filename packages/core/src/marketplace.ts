@@ -13,7 +13,7 @@
 // says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
 // preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
 // installs the very bytes it just verified, only when their mark is the one the person looked at.
-import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing as PackListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
 import { knownAudience } from "@ziffr/pack/audience";
 import { isPackTag } from "@ziffr/pack/pack-tag";
 import { createHash } from "node:crypto";
@@ -27,6 +27,10 @@ import { checkPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
 import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead, type LooksReport } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
+import { DEFAULT_TRIAL_DAYS } from "@ziffr/pack/pack-solutions";
+import { priceText } from "./kit-lock";
+import { sendPartnerLead } from "./partner-lead";
+import { installSolution, isSolutionFile, previewSolution, type SolutionChoices, type SolutionPreview } from "./solutions";
 import { privateMailHost } from "./mail-hosts";
 import { rememberListed } from "./marketplace-listed";
 import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
@@ -133,11 +137,12 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
 // The contract's own schemas, so Ziffr holds an answer to exactly what a service is checked against.
 const LISTING = MARKETPLACE_SCHEMAS.packs.properties!.packs.items!;
 // What spec 0072 added is read on its own, so that one part a reader does not take never hides the Pack.
-const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured"];
+const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured", "price", "priceDescription", "trialDays"];
 const BASE_LISTING = { ...LISTING, properties: Object.fromEntries(Object.entries(LISTING.properties!).filter(([name]) => !ADDED.includes(name))) };
 const NAMED_VERSION = MARKETPLACE_SCHEMAS.updates.properties!.updates.items!;
 
-export type { MarketplaceListing };
+/** A listing as Ziffr shows it: a priced one with its price in words. */
+export type MarketplaceListing = PackListing & { priceText?: string };
 
 /** The filters and the Pack Tag a person chose for a search, and whether only First Steps' ready-made sets are asked. */
 export type MarketplaceFilters = { function?: string; industry?: string; size?: string; customer?: string; tag?: string; firstSteps?: boolean };
@@ -150,8 +155,17 @@ const listing = (x: unknown): MarketplaceListing | null => {
   const o = x as MarketplaceListing;
   const { topics, ...extras } = listedExtras(x);
   const known = topics?.filter((t) => (TOPICS as readonly string[]).includes(t));
-  return { id: o.id, name: o.name, summary: o.summary, author: o.author, license: o.license, version: o.version, ...(o.newCreator === true ? { newCreator: true } : {}), ...extras, ...(known?.length ? { topics: known } : {}) };
+  return { id: o.id, name: o.name, summary: o.summary, author: o.author, license: o.license, version: o.version, ...(o.newCreator === true ? { newCreator: true } : {}), ...extras, ...(known?.length ? { topics: known } : {}), ...offered(x as Record<string, unknown>) };
 };
+
+// What a partner asks, each part read on its own: a price Ziffr cannot read leaves the Pack listed without one (its
+// Preview still says the price of the file), and the words are cut to what a line can show.
+function offered(o: Record<string, unknown>) {
+  const read = (name: "price" | "priceDescription" | "trialDays") => (o[name] !== undefined && !checkSchema(LISTING.properties![name], o[name]).length ? o[name] : undefined);
+  const price = read("price") as MarketplaceListing["price"];
+  if (!price) return {};
+  return { price, priceText: priceText(price)!, ...(read("priceDescription") ? { priceDescription: read("priceDescription") as string } : {}), trialDays: (read("trialDays") as number | undefined) ?? DEFAULT_TRIAL_DAYS };
+}
 
 /** No more Featured Packs than the contract allows, those with the first ranks: the others are shown as any Pack. */
 function holdFeatured(listings: MarketplaceListing[]): MarketplaceListing[] {
@@ -174,8 +188,8 @@ function chosen(filters: unknown): MarketplaceFilters {
   return { ...Object.fromEntries(known), ...(isPackTag(given.tag) ? { tag: given.tag } : {}), ...(given.firstSteps === true ? { firstSteps: true } : {}) };
 }
 
-/** Free Packs only: a paid one needs a purchase this Ziffr cannot make yet. */
-const free = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0";
+/** A paid license is offered only with a price a partner asks (spec 0006): Ziffr shows it and charges nothing. */
+const installable = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0" || Boolean(l.price);
 
 /** Where a Pack's hand-over form is posted (spec 0073), or null while the connection is off or its address refused. The
  * person's browser posts it, never this server. */
@@ -207,14 +221,14 @@ function words(query: unknown): string {
   return [...String(query ?? "").slice(0, 4 * MARKETPLACE_CONTRACT.query).replace(/\s+/g, " ").trim()].slice(0, MARKETPLACE_CONTRACT.query).join("");
 }
 
-/** One search of the Marketplace: the free Packs of its answer that Ziffr takes, and whether the answer was full. */
+/** One search of the Marketplace: the Packs of its answer that Ziffr takes, and whether the answer was full. */
 async function searchList(actor: Actor, query: string, filters: unknown, deadlineMs?: number): Promise<{ packs: MarketplaceListing[]; full: boolean }> {
   assertManages(actor);
   const q = words(query);
   const { url } = await connection();
   const answer = await ask(marketplaceSearchPath({ q, ziffr: PACK_ZIFFR_VERSION, ...chosen(filters) }), { deadlineMs }) as { packs?: unknown } | null;
   const all = Array.isArray(answer?.packs) ? answer.packs : [];
-  const found = holdFeatured(all.slice(0, MARKETPLACE_CONTRACT.results).map(listing).filter((l): l is MarketplaceListing => !!l && free(l)));
+  const found = holdFeatured(all.slice(0, MARKETPLACE_CONTRACT.results).map(listing).filter((l): l is MarketplaceListing => !!l && installable(l)));
   // Only what is listed here may be fetched for a card's picture (marketplace-drawings.ts).
   rememberListed(url.href, found);
   // Counted before any listing is left out: a full answer may have been cut, whatever Ziffr takes of it.
@@ -223,7 +237,7 @@ async function searchList(actor: Actor, query: string, filters: unknown, deadlin
   return { packs: found.filter((p) => admin || p.id !== INSTALLATION_ADMIN_PACK), full: all.length >= MARKETPLACE_CONTRACT.results };
 }
 
-/** Searches the Marketplace for free Packs (Owners and Admins), the newest ones when no word is given, in the order it
+/** Searches the Marketplace for Packs (Owners and Admins), the newest ones when no word is given, in the order it
  * answers. All that is sent is the search words, the filters and Pack Tag chosen, and Ziffr's version, so that each Pack
  * is named in a version this Ziffr can read; nothing of the Workspace. */
 export async function searchMarketplace(actor: Actor, query: string, filters?: MarketplaceFilters): Promise<MarketplaceListing[]> {
@@ -329,12 +343,12 @@ const REFUSED: Record<StatementRefusal, string> = {
 /** A version's file from the Marketplace, its Signed Statement checked and the file checked to be the Pack and version
  * asked for. A file whose statement does not hold is refused (specs 0030 and 0059), whatever else it holds. `origin`
  * says what the statement proves, and whether a moderator looked. */
-export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string }> {
+export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string; partner?: string }> {
   const path = marketplaceVersionPath(String(packId), String(version));
   if (!path) throw new Forbidden();
   await assertNotWithdrawn(String(packId));
   const { env } = await connection();
-  const answer = await ask(path, { maxBytes: MARKETPLACE_CONTRACT.versionBytes }) as { file?: unknown; statement?: unknown; signature?: unknown; revocations?: unknown } | null;
+  const answer = await ask(path, { maxBytes: MARKETPLACE_CONTRACT.versionBytes }) as { file?: unknown; statement?: unknown; signature?: unknown; revocations?: unknown; partner?: unknown } | null;
   const keys = trustedKeys(env);
   // Revocations first: one that comes with this very answer already counts for it.
   await keepRevocations(answer?.revocations, keys);
@@ -347,19 +361,52 @@ export async function signedFile(packId: string, version: string): Promise<{ fil
   // problems, which is where a person reads them. Never skip that second check.
   const res = checkPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
-  if (res.ok && (res.pack.license === "Ziffr-Pack-1.0" || res.pack.price)) throw new MarketplaceUnavailable("Paid Starter Kits cannot be installed yet.");
-  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key };
+  if (res.ok && res.pack.license === "Ziffr-Pack-1.0" && !res.pack.price) throw new MarketplaceUnavailable("Paid Starter Kits cannot be installed yet.");
+  const partner = typeof answer!.partner === "string" ? answer!.partner.replace(/\p{C}+/gu, " ").trim().slice(0, PACK_LIMITS.author) : "";
+  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key, ...(partner ? { partner } : {}) };
 }
+
+/** A Marketplace version before it is installed: the Preview of one Workspace's Pack, or of a Starter Kit that sets up
+ * several; `partner` names who the installing person may agree to send their name and address to. */
+export type MarketplaceRead = (
+  | { ok: true; preview: PackPreview; solution?: undefined }
+  | { ok: true; solution: SolutionPreview; preview?: undefined }
+  | Extract<PackRead, { ok: false }>
+) & { partner?: string };
 
 /** A Marketplace Pack's Preview, as for a file, shown as from the Marketplace (Owners and Admins), with the address of
  * its report form. Nothing is written. */
-export async function readMarketplacePack(actor: Actor, packId: string, version: string): Promise<PackRead> {
+export async function readMarketplacePack(actor: Actor, packId: string, version: string): Promise<MarketplaceRead> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  const { file, origin } = await signedFile(packId, version);
+  const { file, origin, partner } = await signedFile(packId, version);
+  const from = partner ? { partner } : {};
+  if (isSolutionFile(file)) return { ok: true, solution: await previewSolution(actor, file, { signed: true }), ...from };
   const read = await previewPack(actor, file, origin);
   const { url } = await connection();
-  return read.ok ? { ok: true, preview: { ...read.preview, report: reportAddress(url, packId, version) } } : read;
+  return read.ok ? { ok: true, preview: { ...read.preview, report: reportAddress(url, packId, version) }, ...from } : read;
+}
+
+/** Sends the installing person's Partner Lead after an install, when they agreed and the kit is a partner's. */
+async function shareContact(actor: Actor, file: string, partner: string | undefined, agreed: unknown): Promise<void> {
+  if (agreed !== true || !partner) return;
+  const res = checkPack(file);
+  if (!res.ok) return;
+  await sendPartnerLead(actor, res.pack, async (path, body, maxBytes) => {
+    const { url, env } = await connection();
+    return (await marketplaceTransport.request(new URL(path, url), { method: "POST", body, maxBytes, env })).status;
+  });
+}
+
+/** Installs a Starter Kit of several Workspaces from the Marketplace, its signature checked: as from a file, without the
+ * words about a file nobody checked. */
+export async function installMarketplaceSolution(actor: Actor, packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean }) {
+  assertManages(actor);
+  await assertMayHavePack(actor, packId);
+  const { file, partner } = await signedFile(packId, version);
+  const done = await installSolution(actor, file, choices, { signed: true });
+  await shareContact(actor, file, partner, choices?.shareContact);
+  return done;
 }
 
 // The report form's address, from the checked address of the Marketplace and an id and version that are ones: a page the
@@ -384,21 +431,25 @@ export async function marketplaceReportLinks(actor: Actor): Promise<{ installId:
 
 /** Installs a Pack from the Marketplace (Owners and Admins; Owners for one with Themes): its signature checked, then
  * every check of an upload; texts aimed at assistants only after they were read. Audited as from the Marketplace. */
-export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean }, report?: LooksReport): Promise<number> {
+export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean }, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  const { file, origin } = await signedFile(packId, version);
-  return installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+  const { file, origin, partner } = await signedFile(packId, version);
+  const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+  await shareContact(actor, file, partner, confirmed?.shareContact);
+  return id;
 }
 
 /** A Marketplace Pack the guided set-up starts before it is installed. `mark` tells one file from another. */
 export type MarketplacePackToStart = {
   pack: Pack;
   preview: PackPreview;
+  /** Who the person may agree to send their name and address to. */
+  partner?: string;
   /** The SHA-256 of the file all of this was read from. */
   mark: string;
   /** Installs that very file, as `installFromMarketplace` does. */
-  install: (confirmed?: { assistantTexts?: boolean }, report?: LooksReport) => Promise<number>;
+  install: (confirmed?: { assistantTexts?: boolean; shareContact?: boolean }, report?: LooksReport) => Promise<number>;
 };
 
 /** A Marketplace version's file, fetched now with its signature and every check, for the guided set-up (Owners and
@@ -406,7 +457,8 @@ export type MarketplacePackToStart = {
 export async function marketplacePackToStart(actor: Actor, packId: string, version: string): Promise<MarketplacePackToStart> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  const { file, origin } = await signedFile(packId, version);
+  const { file, origin, partner } = await signedFile(packId, version);
+  if (isSolutionFile(file)) throw new Refused("This Starter Kit sets up several Workspaces; install it on the Starter Kits page.");
   const res = checkPack(file);
   if (!res.ok) throw new Refused(`The Marketplace's file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
   const { url } = await connection();
@@ -415,7 +467,12 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
     pack: res.pack,
     preview: { ...preview, report: reportAddress(url, packId, version) },
     mark: createHash("sha256").update(file).digest("hex"),
-    install: (confirmed, report) => installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report),
+    ...(partner ? { partner } : {}),
+    install: async (confirmed, report) => {
+      const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
+      await shareContact(actor, file, partner, confirmed?.shareContact);
+      return id;
+    },
   };
 }
 

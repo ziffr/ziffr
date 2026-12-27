@@ -202,7 +202,7 @@ describe("the Marketplace connection", () => {
     const w = await ws(); const ann = await w.person("owner"); const mia = await w.person("member"); const gus = await w.person("guest");
     const form = "https://market.example.com/packs/ziffr/saas-metrics/report?version=1.2.0";
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
-    expect(read.ok && read.preview.report).toBe(form);
+    expect(read.ok && read.preview?.report).toBe(form);
     const id = await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
     sent = [];
     expect(await marketplaceReportLinks(w.actor(ann))).toEqual([{ installId: id, address: form }]);
@@ -231,7 +231,7 @@ describe("the Marketplace connection", () => {
     const w = await ws(); const ann = await w.person("owner");
     answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = () => ({ status: 200, body: JSON.stringify(keys.version(V120, { reviewed: true })) });
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
-    expect(read.ok && read.preview.reviewed).toBe(true);
+    expect(read.ok && read.preview?.reviewed).toBe(true);
     const id = await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
     expect((await listInstalledPacks(w.actor(ann)))[0].reviewed).toBe(true);
     // The next version's statement says nobody looked: the mark goes with it.
@@ -242,7 +242,7 @@ describe("the Marketplace connection", () => {
   it("installs a Pack whose signature holds, as from the Marketplace, without the upload warning", async () => {
     const w = await ws(); const ann = await w.person("owner");
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
-    expect(read.ok && read.preview.unsigned).toBe(false);
+    expect(read.ok && read.preview?.unsigned).toBe(false);
     await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
     const [p] = await listInstalledPacks(w.actor(ann));
     expect(p).toMatchObject({ packId: "ziffr/saas-metrics", version: "1.2.0", source: "marketplace", signed: true });
@@ -398,5 +398,46 @@ describe("the Marketplace connection", () => {
     for (const query of ["", "finance"]) expect(await findPacks(w.actor(ann), query)).toMatchObject({ lines: { "ziffr/finance": line } });
     const found = await findPacks(w.actor(ann), "");
     expect(found.reachable && Object.keys(found.lines!)).toEqual(["ziffr/finance"]);
+  });
+});
+
+describe("a partner's priced Starter Kit", () => {
+  const PRICED = JSON.stringify({ ...NO_THEMES, format: "ziffr.pack/8", ziffr: ">=0.53", price: { amount: 500, currency: "EUR", per: "once" }, price_description: "Set-up and support.", trial_days: 14 });
+  const at = "GET /v1/packs/ziffr/saas-metrics/versions/1.2.0";
+  const leads = () => sent.filter((c) => c.url.endsWith("/v1/leads"));
+  const serve = () => {
+    answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED), partner: "Acme Consulting" }) });
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [
+      { id: "acme/crm", name: "CRM", summary: "S.", author: "Acme", license: "MIT", version: "1.0.0", price: { amount: 500, currency: "EUR", per: "once" }, priceDescription: "Set-up and support.", trialDays: 14 },
+    ] }) });
+  };
+
+  it("is listed with its price and trial, and installs", async () => {
+    serve();
+    const w = await ws(); const ann = await w.person("owner");
+    expect((await searchMarketplace(w.actor(ann), ""))[0]).toMatchObject({ id: "acme/crm", trialDays: 14, priceDescription: "Set-up and support.", priceText: "€5.00 once" });
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    expect(read.ok && read.partner).toBe("Acme Consulting");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true });
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
+    expect(leads()).toEqual([]);
+  });
+
+  it("sends name and address to the Marketplace only when the person agreed", async () => {
+    serve();
+    answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
+    const w = await ws(); const ann = await w.person("owner", { email: `ann-${w.id.slice(0, 8)}@lead.test` });
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: true });
+    const [call] = leads();
+    const { data } = await db().from("profiles").select("name, email").eq("id", ann).single();
+    expect(JSON.parse(call.body!)).toMatchObject({ id: "ziffr/saas-metrics", name: data!.name, email: data!.email, consent: true, trialEndsOn: expect.any(String) });
+  });
+
+  it("installs even when the lead cannot be delivered", async () => {
+    serve();
+    answers["POST /v1/leads"] = () => { throw new Error("down"); };
+    const w = await ws(); const ann = await w.person("owner");
+    await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: true });
+    expect(await listInstalledPacks(w.actor(ann))).toHaveLength(1);
   });
 });

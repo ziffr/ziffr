@@ -177,7 +177,7 @@ export async function previewSolutionFile(actor: Actor, text: unknown): Promise<
 }
 
 /** What installing the file would do; nothing is written. */
-export async function previewSolution(actor: Actor, text: unknown): Promise<SolutionPreview> {
+export async function previewSolution(actor: Actor, text: unknown, from?: { signed: true }): Promise<SolutionPreview> {
   const org = await placeFor(actor);
   const { pack, assistantTexts } = solutionOf(text);
   await healStaleSolutions({ workspaceId: actor.workspaceId, packId: pack.id });
@@ -199,7 +199,7 @@ export async function previewSolution(actor: Actor, text: unknown): Promise<Solu
     installer: actor.personId,
     offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
     people: people.map((p) => ({ id: p.id, name: p.name })),
-    room, unsigned: true, assistantTexts,
+    room, unsigned: !from?.signed, assistantTexts,
     blocked: await blockedFor(actor, pack, room),
   };
 }
@@ -323,10 +323,11 @@ function grantsOf(w: Part): SolutionGrant[] {
 
 /** Installs a Kit Solution: its Workspaces in the same Organisation, each part installed and set up, the people put into
  * their roles, and the Offers between them. All or nothing. */
-export async function installSolution(actor: Actor, text: unknown, choices: SolutionChoices): Promise<{ solutionId: number; workspaces: { id: string; name: string }[] }> {
+export async function installSolution(actor: Actor, text: unknown, choices: SolutionChoices, from?: { signed: true }): Promise<{ solutionId: number; workspaces: { id: string; name: string }[] }> {
   const org = await placeFor(actor);
   const { pack, raw, assistantTexts } = solutionOf(text);
-  if (!choices?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
+  // `from` is set by the Marketplace module alone, after it checked the signature; never pass a caller's value.
+  if (!from?.signed && !choices?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (assistantTexts.length && !choices.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
   await healStaleSolutions({ workspaceId: actor.workspaceId, packId: pack.id });
   const blocked = await blockedFor(actor, pack, await roomIn(org.id));

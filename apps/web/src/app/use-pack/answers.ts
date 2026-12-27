@@ -30,6 +30,8 @@ export type Answers = {
   shares: Record<string, boolean>;
   /** The words aimed at assistants were read. */
   confirmed: boolean;
+  /** Send my name and address to the partner who published it. */
+  shareContact?: boolean;
   /** The next id of a line or a provider. */
   next: number;
 };
@@ -125,7 +127,7 @@ export function toChoices(answers: Answers, steps: StartStep[], style: NumberSty
     }
     if (s.step === "source") choices.source = answers.source;
   }
-  if (answers.confirmed) choices.confirmed = { assistantTexts: true };
+  if (answers.confirmed || answers.shareContact) choices.confirmed = { assistantTexts: answers.confirmed, ...(answers.shareContact ? { shareContact: true } : {}) };
   return choices;
 }
 

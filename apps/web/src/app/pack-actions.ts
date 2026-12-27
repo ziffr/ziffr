@@ -10,7 +10,7 @@ import { installSolution, previewSolutionFile, removeSolution, type SolutionChoi
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
-import { findPacks, installFromMarketplace, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
+import { findPacks, installFromMarketplace, installMarketplaceSolution, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
 import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
 import { dashboardPackOffer } from "@ziffr/core/dashboard-pack-offer";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
@@ -161,12 +161,21 @@ export async function readFromMarketplace(packId: string, version: string) {
 }
 
 /** Installs a Pack from the Marketplace, its signature checked. */
-export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean }) {
+export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
+    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: confirmed?.shareContact === true }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
+  });
+}
+
+/** Installs a Starter Kit of several Workspaces from the Marketplace, its signature checked. */
+export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean }) {
+  return attempt(async () => {
+    const done = await installMarketplaceSolution(await currentActor(), String(packId ?? ""), String(version ?? ""), choices);
+    revalidatePath("/", "layout");
+    return done;
   });
 }
 

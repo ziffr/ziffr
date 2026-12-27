@@ -1033,6 +1033,10 @@ _Avoid_: Bundle, package, suite, instance
 What a Starter Kit's publisher says it costs: an amount with a currency, once or per month or year, or on request, with a few words explaining it and the days of trial (30 unless stated). A Starter Kit without one is free. Shown to people; Ziffr never charges it.
 _Avoid_: Fee, license fee, subscription (for the price)
 
+**Partner Lead**:
+A person's name and email address, sent to the partner who published a Starter Kit in the Marketplace, only when the person ticked that box as they added it. It holds nothing else of them or their Workspace but the Starter Kit and, for a priced one, the day its trial ends.
+_Avoid_: Sign-up, contact request, referral
+
 **Kit Trial**:
 The free days a Starter Kit with a Kit Price has from its install: as many as its file says, else 30. An Organisation gets the trial of one kit once.
 _Avoid_: Demo period, grace period

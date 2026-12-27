@@ -93,7 +93,11 @@ A listing may add these fields, all optional:
 
 Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, an unknown size in `madeFor`, a malformed `featured` and any beyond the third, and keeps the Starter Kit. The signed file, not the listing, says what a Starter Kit is.
 
-Only free licenses are offered: `CC-BY-4.0` and `MIT`. Ziffr drops a listing that does not pass and ignores fields it does not know.
+A listing may also carry `price` (as in `ziffr.pack/8`), `priceDescription` and `trialDays`, which only a partner's Starter Kit has. The licenses offered are `CC-BY-4.0` and `MIT`, and `Ziffr-Pack-1.0` only with a `price`. Ziffr drops a listing that does not pass and ignores fields it does not know.
+
+## The partner lead
+
+A version answer for a partner's Starter Kit names the `partner`. If the person agrees while adding it, Ziffr sends `POST v1/leads` with `{ "id", "name", "email", "consent": true, "trialEndsOn"? }` (at most 2 KB), the name and address read from that person's own profile. Any 2xx answer is taken; a failure changes nothing about the installation and is not retried.
 
 ## A version, and the signed statement
 

@@ -3,6 +3,7 @@
 // one place before anything happens: who does what, who is asked and when, what is made, what is left out, the proposed
 // Shares, the confirmations and why it cannot go on. Nothing is sent by "Set it up".
 // It shows only the plan of the person's own answers, in names they may see.
+import { PartnerContact } from "@/app/settings/starter-kits/partner-offer";
 import { useId } from "react";
 import { ScreenHeading } from "@/app/first-steps/parts";
 import type { StartPlan } from "@ziffr/core/pack-start-plan";
@@ -23,6 +24,8 @@ type Props = {
   blocked: string | null;
   /** The texts aimed at assistants to be confirmed before the Pack is installed. */
   assistantTexts: { path: string; text: string }[];
+  /** The partner the person may send their name and address to. */
+  partner?: string;
   /** Whether the first request may go at once (not where a trial's invitations are locked), and the test copy's tick. */
   asksAtOnce: boolean;
   test: boolean;
@@ -78,7 +81,7 @@ function Shares({ plan, answers, onChange }: Pick<Props, "answers" | "onChange">
 }
 
 /** Everything before it happens, and "Set it up". */
-export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, declarations, clock, room, blocked, assistantTexts, asksAtOnce, test, onTest }: Props) {
+export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, declarations, clock, room, blocked, assistantTexts, partner, asksAtOnce, test, onTest }: Props) {
   const confirm = assistantTexts.length > 0 && !answers.confirmed;
   const problem = blocked ?? failed ?? (!plan ? "Checking your answers…" : plan.problems[0] ?? (confirm ? "Tick that you read the words aimed at assistants." : null));
   const more = !blocked && plan ? plan.problems.slice(1) : [];
@@ -114,6 +117,7 @@ export function CheckScreen({ steps, answers, onChange, onSetUp, plan, failed, d
             <Tick title="I read the words aimed at assistants." checked={answers.confirmed} onChange={(confirmed) => onChange({ ...answers, confirmed })} />
           </div>
         )}
+        {partner && <PartnerContact partner={partner} checked={answers.shareContact === true} onChange={(shareContact) => onChange({ ...answers, shareContact })} />}
         {more.length > 0 && <ul role="alert" className={`${NOTE} space-y-1`}>{more.map((p) => <li key={p}>{p}</li>)}</ul>}
       </StepForm>
     </>

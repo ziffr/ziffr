@@ -126,7 +126,9 @@ When a newer Ziffr brings a newer version of a Starter Kit you installed, it sho
 
 ## From the Marketplace
 
-When an Installation Admin turned on the Marketplace connection, **Find a Starter Kit** shows the Marketplace's free Starter Kits instead of those that come with Ziffr.
+When an Installation Admin turned on the Marketplace connection, **Find a Starter Kit** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher.
+
+For a partner's Starter Kit you can tick **Send my name and email address to …** as you add it, so the partner can contact you. It is not ticked for you, and the Starter Kit is added either way. Only your name, email address, which Starter Kit and, for a priced one, the day the trial ends are sent.
 
 1. Choose a card or a line to open the Starter Kit's page.
 2. Read what happens, what you need and, under **What it adds**, every item.
