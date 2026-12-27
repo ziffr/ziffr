@@ -61,7 +61,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/held-sending-settings.ts", // only counts and removes made-up rows; reads no value
   "packages/core/src/export-runs.ts", // reads which periods hold made-up values, to leave them out; calculates nothing
   "packages/core/src/home-key-numbers.ts",
-  "packages/core/src/internal/delivery-send.ts", "packages/core/src/invite-gate.ts", "packages/core/src/late-values.ts", "packages/core/src/metric-delete.ts", "packages/core/src/metric-flow-gather.ts", "packages/core/src/metric-values-export.ts",
+  "packages/core/src/internal/delivery-send.ts", "packages/core/src/invite-gate.ts", "packages/core/src/late-values.ts", "packages/core/src/metric-delete.ts", "packages/core/src/metric-record.ts", "packages/core/src/metric-flow-gather.ts", "packages/core/src/metric-values-export.ts",
   "packages/core/src/note-question.ts", "packages/core/src/operations-figures.ts", "packages/core/src/observation-details.ts", "packages/core/src/owned-data-download.ts", "packages/core/src/pack-after-invite.ts", "packages/core/src/pack-waiting.ts",
   "packages/core/src/page-data.ts", "packages/core/src/paste-template.ts", "packages/core/src/paste-values.ts", "packages/core/src/period-record.ts", "packages/core/src/period-still-asked.ts",
   "packages/core/src/period-timeline.ts", "packages/core/src/practice-fill.ts", "packages/core/src/practice-show.ts", "packages/core/src/practice-workspace.ts", "packages/core/src/prompt-reply.ts", "packages/core/src/questions.ts",

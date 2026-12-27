@@ -15,6 +15,9 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "metric_change_batches",
   // The unlock number of a kit installed there (spec 0006): a number and a signed code; it sends nothing and lets nobody in.
   "kit_unlock_workspaces",
+  // The trial and the things of a priced Starter Kit (spec 0006): words, days and ids; they only lock, send nothing and let nobody in.
+  "kit_objects",
+  "kit_terms",
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",
