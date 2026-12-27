@@ -97,7 +97,8 @@ async function storedRows(ws: string, metricIds: number[], window: { from?: stri
     out.push(...((data ?? []) as Row[]));
     if ((data?.length ?? 0) < PAGE) break;
   }
-  return (await openRows("forecasts", ws, out)).map((r, i) => toForecast(r, out[i]!));
+  // Every forecast, a locked Metric's too: the caller leaves those out unless it exports (currentForecasts).
+  return (await openRows("forecasts", ws, out, { forExport: true })).map((r, i) => toForecast(r, out[i]!));
 }
 
 /** Every stored forecast of one Metric, replaced ones included, oldest first: for its Metric Record only. */
@@ -279,7 +280,8 @@ export const previewForecast = (note: string | null = null): Recording => foreca
 export async function forecastOfTask(ws: string, actionId: number): Promise<Forecast | null> {
   const { data, error } = await db().from("forecasts").select("*").eq("workspace_id", ws).eq("approval_action_id", actionId).maybeSingle();
   if (error) throw new Error(UNREAD);
-  return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]!, data as Row) : null;
+  const [open] = data ? ((await openRows("forecasts", ws, [data as Row])) as Row[]) : [];
+  return open ? toForecast(open, data as Row) : null;
 }
 
 /** The held forecast that still waits at this very Approval task (not replaced, no actual value since), or null: what a

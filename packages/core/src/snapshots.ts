@@ -9,6 +9,7 @@
 // as on the live dashboard; until then they are drafts for the dashboard's owner and Editors who see all they kept.
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
+import { lockedKitThings } from "./kit-lock";
 import { readsAllRatings, settingsWithoutNamers } from "./rating-widget-guard";
 import { readsAllSeen } from "./what-changed-rank";
 import { track } from "./analytics";
@@ -480,12 +481,12 @@ function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
  * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. It must only be
  * passed by code serving a signed-in person (web pages), never by key, link, job, email or export code. The Deck PDF/PPTX export is
  * built in the browser from the page data, so a signed-in member's exported file holds the same numbers as their screen (the owner's open question; behaviour unchanged). */
-export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean; noGoals?: boolean } = {}): Promise<OpenSnapshot> {
+export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean; noGoals?: boolean; forExport?: boolean } = {}): Promise<OpenSnapshot> {
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;
   const words = await readWords(actor.workspaceId, row);
   const data = await inKeptFonts(actor.workspaceId, keptDay(frozen.data, row), frozen.fontSet);
-  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
+  const seen = await forReader(actor, withWords(frozen.widgets, words), data, frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined, opts.forExport);
   const ids = seen.data.metrics.map((m) => m.id);
   const kept = keptMissing(frozen.missing);
   const now = ids.length ? await recordedNow(actor, ids) : null;
@@ -525,11 +526,13 @@ export async function keptRests(ws: string, snapshotId: number): Promise<KeptDat
  * title and settings can name it. `hidden` counts the widgets left out. A Guest is shown no one else of the people it
  * kept (the Workspace's, as its taker saw them). A Metric deleted since is given to who saw it when it was deleted,
  * its name marked, and named in `deleted`. */
-export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[], offered?: Record<number, OfferedTile>): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
+export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[], offered?: Record<number, OfferedTile>, forExport = false): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
   const [{ visible: seen, deleted }, yearStart, numberStyle] = await Promise.all([seenInSnapshots(actor.workspaceId, actor.personId), yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId)]);
   // A View Link also keeps to the Metrics agreed when it was made.
   // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
   const visible = new Set([...(allowed ? [...seen].filter((m) => allowed.includes(m)) : seen), ...Object.keys(offered ?? {}).map(Number)]);
+  // What a Locked Kit holds is taken out of a kept copy too; only a data export reads it.
+  if (!forExport) for (const id of (await lockedKitThings(actor.workspaceId)).metric) visible.delete(id);
   const shown = withoutCutSectionWords(widgets, widgets.flatMap((w) => widgetForReader(w, (m) => visible.has(m)) ?? [])).map((w) => withoutKeptResult(w)); // a saved result is never frozen into or read from a Snapshot
   const ids = new Set(data.metrics.map((m) => m.id).filter((m) => visible.has(m)));
   // Quarters are drawn from the workspace's year start now: a Snapshot taken under another keeps its values, and

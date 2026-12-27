@@ -57,8 +57,7 @@ import { MetricDescription } from "./metric-intro";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { metricExtras } from "@ziffr/core/page-data";
-import { lockedKitThings } from "@ziffr/core/kit-lock";
-import { LockedMetric } from "@/components/locked-kit";
+import { lockedMetricPage } from "@/components/locked-kit";
 import { can } from "@ziffr/core/actor";
 import { feedNames } from "@ziffr/core/feeds";
 import { mcpAddress } from "@/lib/remote-mcp";
@@ -173,6 +172,9 @@ async function askableOn(tab: string, actor: Parameters<typeof whoCanBeAsked>[0]
 /** Whether "What you set up" opens by itself: not beside a template's download, which opens instead (two panels would lie on top of each other). */
 const opensAbout = (sp: { created?: string; template?: string }) => Boolean(sp.created && !sp.template);
 
+/** The points the page draws: a daily Metric's latest ones only. */
+const drawnPoints = <T,>(period: string, all: T[]) => (period === "day" ? all.slice(-DAILY_WINDOW) : all);
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -189,7 +191,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const visible = await visibleMetricIds(viewer, metrics);
   if (!metric || !visible.has(metric.id)) notFound();
   // A locked Starter Kit's Metric: named, its values only downloaded.
-  if (actor && (await lockedKitThings(actor.workspaceId)).metric.has(metric.id)) return <LockedMetric name={metric.name} slug={slug} mayExport={actor.role !== "guest" && !demo} />;
+  const locked = await lockedMetricPage(actor, metric, slug, demo);
+  if (locked) return locked;
   // A Rating's Targets tab holds its one Target, a Step to reach (spec 0122), not targets by period.
   const rating = metric.kind === "rating";
   const { tabs, tab } = tabFor(TABS, asked, actor.role);
@@ -199,7 +202,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const ownerName = peopleById[metric.owner_id]?.name ?? "the owner";
 
   const all = series[slug] ?? [];
-  const points = metric.period === "day" ? all.slice(-DAILY_WINDOW) : all;
+  const points = drawnPoints(metric.period, all);
   const fc = bestForecast(points, metric.period, SEASON_LENGTH[metric.period]);
   // The band drawn on the chart is the range the forecast Takeaway writes for the same period: one range, in the picture and in the words.
   const fcBand = fc ? withTakeawayBand(fc.points) : null;

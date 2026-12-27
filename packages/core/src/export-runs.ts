@@ -124,9 +124,9 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
   if (!shown.length) return [];
   const ids = shown.map((m) => m.id);
   const inputs = withInputs(all, ids);
-  const series = await getSeriesOf(ws, all, ids, {}, { sees: (id) => seen.has(id) });
+  const series = await getSeriesOf(ws, all, ids, {}, { sees: (id) => seen.has(id) }, { forExport: true });
   const [condensed, unapproved, breakdowns, changed] = await Promise.all([
-    condensedFor(ws, ids, UNREAD),
+    condensedFor(ws, ids, UNREAD, { forExport: true }),
     unapprovedTotals(ws, shown.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
     getBreakdowns(ws, shown.filter((m) => !m.formula).map((m) => m.id), { forExport: true }),
     lastChanged(ws, inputs),

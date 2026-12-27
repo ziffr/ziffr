@@ -445,6 +445,8 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // withdrawn, its maker lost the right) turns dark at once: its stored values are dropped, the link stays for its other tiles.
     const offered = await frozenOffered(String(link.workspace_id), String(link.created_by), copy.offered);
     const dark = new Set(Object.entries(offered ?? {}).filter(([, t]) => t.state !== "available").map(([id]) => Number(id)));
+    // What a Locked Kit holds is in no copy either, however long ago it was made.
+    for (const id of (await lockedKitThings(String(link.workspace_id))).metric) dark.add(id);
     // A calculation over offered numbers the source has not opened beyond members is judged now too, as the Offers stand (spec 0104 decision 4).
     for (const id of await closedForOutsiders(String(link.workspace_id), frozen.data.metrics.map((m) => m.id))) dark.add(id);
     if (dark.size && isDescribed(document)) {

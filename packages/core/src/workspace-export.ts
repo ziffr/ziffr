@@ -821,7 +821,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   // Series: the Target Series first, then Projections, each by period. A Target Series point is one number: the upper
   // end of the range for a Metric where lower is better, the lower end otherwise (compare.ts, targetFor).
   const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).order("kind").order("period_start").order("id").range(from, to));
-  for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
+  for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })), { forExport: true })) as unknown as { kind: string; period_start: string; value: unknown }[]) {
     // A Total that takes its Metrics' targets has none of its own to carry.
     if (m.noTargets && r.kind === "target") continue;
     if (typeof r.value !== "number") { tally.leftOut++; continue; }
@@ -850,7 +850,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
     const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).eq("made_up", false).gt("id", after).order("id").limit(BATCH);
     if (!data?.length) return;
     after = data[data.length - 1].id as number;
-    const rows = await openRows("observations", ws, data);
+    const rows = await openRows("observations", ws, data, { forExport: true });
     const ids = rows.map((r) => r.id as number);
     const parts = new Map<number, { id: number; parent: number | null; label: string; value: number }[]>();
     for (let i = 0; i < ids.length; i += 200) {

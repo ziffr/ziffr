@@ -1,5 +1,9 @@
 // The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
+import { createDashboard } from "./dashboards";
+import { openSnapshot, takeSnapshot } from "./snapshots";
+import { metricHistory } from "./dashboards";
+import { condensedFor } from "./condensed-values";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -171,5 +175,24 @@ describe("a Locked Kit's values", () => {
     expect(await openViewLink(token)).toBeNull();
     const rows = (await listContent(actor, {} as never)).items;
     expect(rows.find((r) => r.kind === "dashboard" && r.id === dashboard)).toMatchObject({ locked: true });
+  });
+
+  it("are in no Metric history, spreadsheet file, condensed values or kept Snapshot, while the export still reads them", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const actor = w.actor(await w.person("owner"));
+    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], submitters: [actor.personId] });
+    const metric = made.metrics[0]!.id;
+    await obs(w.id, metric, actor.personId, "2026-01-05").throwOnError();
+    // A board of the person's own, not the kit's, that draws the kit's Metric.
+    const dashboard = await createDashboard(actor, "Mine");
+    await db().from("widgets").insert({ workspace_id: w.id, owner_id: actor.personId, dashboard_id: dashboard, template: "number", settings: {}, metric_ids: [metric], x: 0, y: 0, w: 4, h: 3 }).throwOnError();
+    const snapshot = (await takeSnapshot(actor, dashboard, { kind: "week", start: "2026-01-05" }));
+    await lock(w.id);
+
+    expect((await metricHistory(actor, metric)).observations).toEqual([]);
+    expect(await condensedFor(w.id, [metric])).toEqual({});
+    expect((await openSnapshot(actor, snapshot)).data.metrics.map((m) => m.id)).not.toContain(metric);
+    expect((await openSnapshot(actor, snapshot, { forExport: true })).data.metrics.map((m) => m.id)).toContain(metric);
   });
 });

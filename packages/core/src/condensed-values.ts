@@ -94,7 +94,7 @@ function pointFrom(row: Record<string, unknown>): CondensedPoint | null {
 /** The Condensed Values of some Metrics of a Workspace, per Metric id, oldest span first, with their numbers opened.
  * It answers for the Metrics named and does not check who may see them: the caller asks only about those the viewer
  * sees (access.ts), as it does for the series. */
-export async function condensedFor(ws: string, metricIds: readonly number[], unread?: string): Promise<Record<number, CondensedPoint[]>> {
+export async function condensedFor(ws: string, metricIds: readonly number[], unread?: string, opts: { forExport?: boolean } = {}): Promise<Record<number, CondensedPoint[]>> {
   const out: Record<number, CondensedPoint[]> = {};
   for (let i = 0; i < metricIds.length; i += AT_A_TIME) {
     const ids = metricIds.slice(i, i + AT_A_TIME);
@@ -102,7 +102,7 @@ export async function condensedFor(ws: string, metricIds: readonly number[], unr
       const page = db().from("condensed_values").select("id, metric_id, period_start, period_end, span, held, of, locked, payload, condensed_on").eq("workspace_id", ws).in("metric_id", ids).order("metric_id").order("period_start").range(from, to);
       return unread ? mustRead<Record<string, unknown>>(page, unread) : page;
     });
-    for (const row of await openRows("condensed_values", ws, rows)) {
+    for (const row of await openRows("condensed_values", ws, rows, opts)) {
       const point = pointFrom(row);
       if (point) (out[Number(row.metric_id)] ??= []).push(point);
     }

@@ -139,8 +139,7 @@ const toObservation = (o: Record<string, unknown>, names = false): Observation =
 /** Observations as stored, their values opened and read as numbers. A value that does not open (changed in the database,
  * or under a destroyed key) is left out: a missing value, never its ciphertext or a made-up number. */
 export async function openObservations(ws: string, rows: Record<string, unknown>[] | null | undefined, names = false, keepLocked = false): Promise<Observation[]> {
-  const stored = keepLocked ? (rows ?? []) : await withoutLocked(ws, rows ?? [], (r) => r.metric_id as number);
-  const opened = await openRows("observations", ws, stored);
+  const opened = await openRows("observations", ws, rows ?? [], { forExport: keepLocked });
   // The name of an imported value's submitter is personal data that only the Metric page shows (to everyone but Guests): it stays off every other read.
   return opened.filter((o) => typeof o.value === "number" && Number.isFinite(o.value)).map((o) => toObservation(o, names));
 }
@@ -178,8 +177,8 @@ const OBSERVATION_COLUMNS = ["id", "metric_id", "period_start", "value", "value_
  * SECURITY (AGENTS.md rule 3, spec 0107): a period waiting for approval, or rejected, has NO number here, so no chart,
  * Derived Metric, Total, Method, Snapshot, export, API or MCP answer can carry a value nobody has vouched for. `withHeld`
  * is for the few readers that must see it (listed in held-readers.test.ts), each saying why at its call. */
-export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("latest_observation_rows", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
+export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean; forExport?: boolean } = {}): Promise<Observation[]> {
+  return valuesRead(ws, await db().rpc("latest_observation_rows", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }), filter.forExport);
 }
 
 /** The latest value of each of a Metric's last `points` periods, for lists with a trend line. A period waiting for
@@ -316,7 +315,7 @@ async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets:
 /** The plotted series of some Metrics only, read with what the Derived ones among them are computed from; optionally
  * of some periods only (period starts, both included). `reader` says what the reader of these series sees: without it
  * no Total has a value, nor a formula that reads one. */
-export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader, opts: { withHeld?: boolean } = {}) {
+export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader, opts: { withHeld?: boolean; forExport?: boolean } = {}) {
   const wanted = withInputs(metrics, ids);
   if (!wanted.length) return buildSeries(metrics, []);
   const yearStart = await yearStartOf(ws);
@@ -324,7 +323,7 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
   // would give its edge periods a value from part of their inputs, so the inputs are read from the start of the period the window
   // begins in to the end of the one it ends in (a week may begin three days before its month), and the series cut to the window after.
   const reach = widenedWindow(metrics.filter((m) => wanted.includes(m.id)), window, yearStart);
-  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...reach, withHeld: opts.withHeld }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
+  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...reach, withHeld: opts.withHeld, forExport: opts.forExport }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
   const series = buildSeries(metrics, values, targets, totals, yearStart, await workspaceToday(ws));
   if (reach === window) return series;
   for (const slug of Object.keys(series)) series[slug] = series[slug].filter((p) => (!window.from || p.period >= window.from) && (!window.to || p.period <= window.to));
