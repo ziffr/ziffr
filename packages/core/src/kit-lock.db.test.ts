@@ -1,6 +1,9 @@
 // The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
 import { createDashboard } from "./dashboards";
+import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
+import { exportMetricRecord } from "./metric-record";
+import { createDeck, saveDeck } from "./decks";
 import { setAllowedRange } from "./allowed-range-set";
 import { recheckHeldPeriods } from "./range-hold";
 import { openSnapshot, takeSnapshot } from "./snapshots";
@@ -69,7 +72,8 @@ const priced = (more: Record<string, unknown> = {}) => JSON.stringify({
   ...more,
 });
 
-async function installed() {
+/** `board` also sets up the kit's own Dashboard, with all five of its Metrics. */
+async function installed(board = false) {
   const w = await workspace(); cleanups.push(w.cleanup);
   const sara = await w.person("owner");
   const actor = w.actor(sara);
@@ -77,9 +81,11 @@ async function installed() {
   const forget = async () => { await db().from("kit_trials").delete().eq("pack_id", JSON.parse(priced()).id).throwOnError(); };
   await forget(); cleanups.push(forget);
   const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
-  const made = await setUpFromPack(actor, install, { metrics: ["orders"], dashboard: undefined, submitters: [sara] });
+  const made = await setUpFromPack(actor, install, board
+    ? { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [sara] }
+    : { metrics: ["orders"], dashboard: undefined, submitters: [sara] });
   const own = await createMetric(actor, { name: "Our own number", period: "month", submitters: [sara] });
-  return { w, actor, sara, kit: made.metrics[0]!.id, own: own.id };
+  return { w, actor, sara, kit: made.metrics[0]!.id, kitAll: made.metrics.map((m) => m.id), own: own.id };
 }
 const lock = (ws: string) => db().from("kit_terms").update({ trial_last_day: "2000-01-01", open_until: "2000-01-01" }).eq("workspace_id", ws).throwOnError();
 const obs = (ws: string, metric: number, person: string, period: string) => db().from("observations").insert({ workspace_id: ws, metric_id: metric, period_start: period, value: 1, submitter_id: person, source: "api" });
@@ -112,6 +118,19 @@ describe("a priced Starter Kit", () => {
     expect((await obs(w.id, own, sara, "2026-02-01")).error).toBeNull();
     // Removal stays possible.
     await deleteMetric(actor, kit, "Orders");
+  });
+
+  it("lets the kit's Metrics be deleted from its own locked Dashboard, with its View Link", async () => {
+    const { w, actor, kitAll } = await installed(true);
+    const board = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("owner_id", actor.personId).single().throwOnError()).data!.id as number;
+    await createViewLink(actor, "dashboard", board, { label: "Board", expires: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10), frozen: false });
+    await lock(w.id);
+    const all = { dashboards: true, decks: true, viewLinks: true };
+    await exportMetricRecord(actor, kitAll);
+    const plan = await planMetricDelete(actor, kitAll, all);
+    const done = await deleteChosenMetrics(actor, kitAll, all, plan.confirm, plan.seen);
+    expect(done.stopped).toBeNull();
+    expect(done.deleted).toHaveLength(kitAll.length);
   });
 
   it("opens again with a code's day, and shows the links after unlock", async () => {
@@ -310,7 +329,13 @@ describe("a Workspace Export of a priced Starter Kit", () => {
   });
 
   it("carries its terms and lock, and the import is locked too, with every value kept", async () => {
-    const { w, actor, sara, kit, own } = await installed();
+    const { w, actor, sara, kit, own } = await installed(true);
+    const deck = await createDeck(actor, "Kit deck");
+    await saveDeck(actor, deck, { store: {
+      "shape:f": { id: "shape:f", typeName: "shape", type: "frame", parentId: "page:page", props: { w: 1280, h: 720, name: "One" }, meta: {} },
+      "shape:w": { id: "shape:w", typeName: "shape", type: "ziffr-widget", parentId: "shape:f", props: { w: 600, h: 300, template: "line", metricIds: [kit], settings: "{}" }, meta: {} },
+    } });
+    await db().rpc("kit_object_add", { p_kind: "deck", p_id: deck, p_workspace: w.id, p_pack: JSON.parse(priced()).id }).throwOnError();
     await obs(w.id, kit, sara, "2025-12-29").throwOnError(); // A Monday: the kit's Metric is weekly.
     await obs(w.id, own, sara, "2026-01-01").throwOnError();
     await lock(w.id);
@@ -328,12 +353,17 @@ describe("a Workspace Export of a priced Starter Kit", () => {
     const ws = job.workspace_id as string;
     cleanups.unshift(async () => { await db().from("workspaces").delete().eq("id", ws); });
     expect((await kitStandings({ workspaceId: ws }))[0]).toMatchObject({ state: "locked" });
+    // The locked Dashboard and Deck came along, still locked.
+    for (const t of ["dashboards", "decks"] as const) expect((await db().from(t).select("id").eq("workspace_id", ws).throwOnError()).data!.length).toBeGreaterThan(0);
+    const held = (await db().from("kit_objects").select("kind, object_id").eq("workspace_id", ws).throwOnError()).data!;
+    expect(held.map((o) => o.kind)).toEqual(expect.arrayContaining(["dashboard", "deck", "metric"]));
     const copies = (await db().from("metrics").select("id").eq("workspace_id", ws).throwOnError()).data!;
     // Names are sealed at rest, so the copy is found by what the kit made.
-    const copied = (await db().from("kit_objects").select("object_id").eq("workspace_id", ws).eq("kind", "metric").single().throwOnError()).data!.object_id as number;
+    const kits = held.filter((o) => o.kind === "metric").map((o) => o.object_id as number);
+    const [copied] = (await getObservations(ws, kits, undefined, { forExport: true })).map((o) => o.metric_id);
     expect(await getObservations(ws, [copied], undefined, { forExport: true })).toHaveLength(1);
     expect((await obs(ws, copied, sara, "2026-02-01")).error?.code).toBe("ZF423");
-    expect((await obs(ws, copies.find((m) => m.id !== copied)!.id as number, sara, "2026-02-01")).error).toBeNull();
+    expect((await obs(ws, copies.find((m) => !kits.includes(m.id as number))!.id as number, sara, "2026-02-01")).error).toBeNull();
   });
 });
 

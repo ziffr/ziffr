@@ -17,6 +17,9 @@ import { readersNow } from "./deleted-metrics";
 import { describedDeck } from "./deck-form";
 import { dropSlidesOfMetrics } from "./deck-write";
 import { saveDeck } from "./decks";
+import { lockedKitThings } from "./kit-lock";
+import { trimObject } from "./take-off";
+import { recordVersion } from "./versions";
 import { refuseInDemo } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { formulaInputs } from "./formula";
@@ -109,8 +112,9 @@ async function facts(actor: Actor, ids: unknown): Promise<Facts> {
     allRows<{ id: number; object_type: "dashboard" | "deck"; object_id: number; label: string | null; expires_at: string; metric_ids: unknown[] | null; snapshot_id: number | null }>((from, to) =>
       mustRead(db().from("view_links").select("id, object_type, object_id, label, expires_at, metric_ids, snapshot_id").eq("workspace_id", ws).is("revoked_at", null).gte("expires_at", today).order("id").range(from, to), UNREAD)),
     read<{ id: number; name: string; owner_id: string }>("dashboards", "id, name, owner_id"),
-    visibleDashboards(ws, actor.personId),
-    visibleDecks(ws, actor.personId),
+    // A Locked Kit's boards count too, or its Metrics could never be deleted.
+    visibleDashboards(ws, actor.personId, undefined, false, true),
+    visibleDecks(ws, actor.personId, undefined, false, true),
   ]);
   const roles = new Map(dashboards.map((d) => [d.id, d.role]));
   const deckSeen = new Map(decks.map((d) => [d.id, d]));
@@ -352,16 +356,29 @@ export type DeleteResult = { deleted: { id: number; name: string; values: number
 
 /** Takes the Metrics off the decks and dashboards and revokes the View Links, as the ticks said and as by hand. */
 async function makeChanges(actor: Actor, f: Facts, going: ReadonlySet<number>, done: { changed: number }): Promise<void> {
+  // A Locked Kit's board refuses an edit, so what goes leaves it as a removal does.
+  const locked = await lockedKitThings(actor.workspaceId);
+  const unread = () => new Error(UNREAD);
+  const trimmed = new Set<number>();
   // Decks first: a deck's save checks the most, so what could refuse does so before anything else has changed.
   for (const d of f.decks.filter((x) => x.changeable && x.uses.some((id) => going.has(id)))) {
     // A made deck is not saved as the slide editor's: its slides are dropped by its own writer.
-    if (describedDeck(d.document, d.made)) await dropSlidesOfMetrics(actor, d.id, going);
+    if (locked.deck.has(d.id)) await trimObject(actor.workspaceId, { type: "deck", id: d.id }, going, actor.personId, unread);
+    else if (describedDeck(d.document, d.made)) await dropSlidesOfMetrics(actor, d.id, going);
     else await saveDeck(actor, d.id, deckWithout(d.document, going, d.made).document);
     done.changed++;
   }
   for (const { widget, rest } of widgetChanges(f, going)) {
+    const board = widget.place.id;
+    if (board !== null && locked.dashboard.has(board)) {
+      if (!trimmed.has(board)) {
+        await trimObject(actor.workspaceId, { type: "dashboard", id: board }, going, actor.personId, unread);
+        await recordVersion("dashboard", board, actor.personId);
+        trimmed.add(board);
+      }
+    }
     // Settings are sealed in storage and are not sent back: only the list changes.
-    if (rest) await updateWidget(actor, widget.id, { metricIds: rest });
+    else if (rest) await updateWidget(actor, widget.id, { metricIds: rest });
     else await removeWidget(actor, widget.id);
     done.changed++;
   }

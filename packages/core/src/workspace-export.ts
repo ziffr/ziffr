@@ -243,14 +243,14 @@ type Ctx = {
 
 /** The dashboards the file is made of: those the actor sees, or every one. */
 async function dashboardsOf(c: Ctx) {
-  if (!c.everything) return visibleDashboards(c.ws, c.actor.personId);
+  if (!c.everything) return visibleDashboards(c.ws, c.actor.personId, undefined, false, true);
   const { data } = await db().from("dashboards").select("*").eq("workspace_id", c.ws).order("id");
   return (await openRows("dashboards", c.ws, data)) as Awaited<ReturnType<typeof visibleDashboards>>;
 }
 
 /** The decks the file is made of: those the actor sees, or every one. */
 async function decksOf(c: Ctx): Promise<{ id: number }[]> {
-  if (!c.everything) return visibleDecks(c.ws, c.actor.personId);
+  if (!c.everything) return visibleDecks(c.ws, c.actor.personId, undefined, false, true);
   const { data } = await db().from("decks").select("id").eq("workspace_id", c.ws).order("id");
   return (data ?? []).map((d) => ({ id: d.id as number }));
 }

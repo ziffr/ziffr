@@ -197,8 +197,9 @@ export type DashboardAccess = Dashboard & { role: "owner" | ShareRole };
 export type ExpandedShares = readonly (Share & { workspace_id: string })[];
 
 /** Dashboards of the current workspace the viewer owns or that were shared with them. `shares` saves reading them
- * again when the caller already has them. */
-export async function visibleDashboards(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DashboardAccess[]> {
+ * again when the caller already has them. `includeLocked` keeps a Locked Kit's, with the same role check, only for the
+ * export and for removal (they take data out or delete it; they open nothing). */
+export async function visibleDashboards(ws: string, viewer: string, shares?: ExpandedShares, strict = false, includeLocked = false): Promise<DashboardAccess[]> {
   const [dashboards, all, locked] = await Promise.all([
     strict ? readDashboards(ws, true) : dashboardsOnce(ws),
     shares ?? getBoardShares(ws, strict),
@@ -206,7 +207,7 @@ export async function visibleDashboards(ws: string, viewer: string, shares?: Exp
   ]);
   const allDashboardRoles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // A locked Starter Kit's Dashboards are closed to everyone (kit-lock.ts).
-  const roles = new Map([...allDashboardRoles].filter(([id]) => !locked.dashboard.has(id)));
+  const roles = new Map([...allDashboardRoles].filter(([id]) => includeLocked || !locked.dashboard.has(id)));
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
   return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...withoutLineage(d), role: roles.get(d.id)! }));
 }
@@ -221,7 +222,7 @@ export type DeckAccess = { id: number; name: string; owner_id: string; updated_a
 
 /** Decks of the current workspace the viewer owns or that were shared with them (directly or through a Group).
  * `shares` saves reading them again when the caller already has them. */
-export async function visibleDecks(ws: string, viewer: string, shares?: ExpandedShares, strict = false): Promise<DeckAccess[]> {
+export async function visibleDecks(ws: string, viewer: string, shares?: ExpandedShares, strict = false, includeLocked = false): Promise<DeckAccess[]> {
   const [decks, all, locked] = await Promise.all([
     strict ? readDecks(ws, true) : decksOnce(ws),
     shares ?? getBoardShares(ws, strict),
@@ -229,7 +230,7 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
   ]);
   const allDeckRoles = objectRoles(ws, viewer, "deck", decks, all);
   // A locked Starter Kit's Decks are closed to everyone (kit-lock.ts).
-  const roles = new Map([...allDeckRoles].filter(([id]) => !locked.deck.has(id)));
+  const roles = new Map([...allDeckRoles].filter(([id]) => includeLocked || !locked.deck.has(id)));
   // Newest first; the id breaks a tie so the order is the same on every read.
   return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
 }

@@ -82,7 +82,7 @@ async function facts(actor: Actor, wanted: { kind: string; id: number }[]): Prom
   const tplIds = wanted.filter((w) => w.kind === "deck_template").map((w) => w.id);
   if (deckIds.length) {
     // Only decks the actor sees: an Owner or Admin has no more sight than a Member here.
-    const seen = new Map((await visibleDecks(ws, actor.personId, undefined, true)).map((d) => [d.id, d]));
+    const seen = new Map((await visibleDecks(ws, actor.personId, undefined, true, true)).map((d) => [d.id, d]));
     const { data, error } = await db().from("decks").select("id, name, owner_id, document").eq("workspace_id", ws).in("id", deckIds);
     if (error) throw new ServerFault(UNREAD);
     const may = await mayTake((data ?? []).map((d) => d.owner_id as string));
