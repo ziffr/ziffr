@@ -101,6 +101,8 @@ export const AUDIT_KINDS = {
   "kit_offer.sent_by_key": "offered with an Access Key the Starter Kit",
   "kit_offer.accepted": "accepted the offered Starter Kit",
   "kit_offer.unlocked": "entered an unlock code for the kit",
+  "solution.installed": "installed a Starter Kit that made Workspaces",
+  "solution.removed": "removed a Starter Kit and the Workspaces it made",
   "kit_offer.declined": "declined the offered Starter Kit",
   "kit_offer.flows_reported": "installed by release job the flows of the Starter Kit",
   "pack.installed": "installed the Starter Kit",

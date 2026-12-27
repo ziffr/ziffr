@@ -1,0 +1,86 @@
+// Installing and removing a Starter Kit that sets up several Workspaces (GLOSSARY: Kit Solution, Kit Workspace, Offer):
+// all or nothing, only for Owners and Admins, a person in a role joins that one Workspace, and removal takes it all.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { installSolution, listSolutions, previewSolution, removeSolution } from "./solutions";
+import { workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+beforeAll(async () => { await db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }).throwOnError(); });
+afterAll(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); });
+
+const entry = (key: string, name: string) => ({ key, metric: { format: "ziffr.metric/1", name, period: "month", aggregation: "sum", polarity: "higher" } });
+const kit = (more: Record<string, unknown> = {}) => JSON.stringify({
+  format: "ziffr.pack/8", id: "acme/revenue", name: "Revenue kit", version: "1.0.0", summary: "Numbers for a revenue team.", author: { name: "Acme" }, license: "Ziffr-Pack-1.0", ziffr: ">=0.53",
+  price: "on_request", partner_links: [{ title: "The course", description: "Twelve lessons.", url: "https://learn.acme.io/course?x=1" }],
+  contents: {},
+  workspaces: [
+    { key: "leads", name: "Leads", contents: { metrics: [entry("leads", "Leads")] }, positions: [{ key: "cmo", name: "CMO", people: "one" }] },
+    { key: "sales", name: "Sales", contents: { metrics: [entry("deals", "Deals")] } },
+  ],
+  offers: [{ from: "leads", metric: "leads", to: "sales" }],
+  ...more,
+});
+
+async function setUp() {
+  const w = await workspace(); cleanups.push(w.cleanup);
+  const owner = await w.person("owner");
+  const cmo = await w.person("member");
+  cleanups.unshift(async () => {
+    const made = await db().from("solution_workspaces").select("workspace_id, solution_installs!inner(workspace_id)").eq("solution_installs.workspace_id", w.id);
+    for (const m of made.data ?? []) await db().from("workspaces").delete().eq("id", m.workspace_id);
+    await db().from("solution_installs").delete().eq("workspace_id", w.id);
+  });
+  return { w, owner, cmo };
+}
+const rolesIn = async (ws: string) => (await db().from("memberships").select("user_id, role").eq("workspace_id", ws)).data ?? [];
+const yes = { unsigned: true, assistantTexts: true };
+
+describe("a Starter Kit that sets up several Workspaces", () => {
+  it("says what it would make, without a Partner Link's address", async () => {
+    const { w, owner } = await setUp();
+    const p = await previewSolution(w.actor(owner), kit());
+    expect(p.workspaces.map((x) => x.name)).toEqual(["Leads", "Sales"]);
+    expect(p.price).toBe("Price on request");
+    expect(p.links).toEqual([{ title: "The course", description: "Twelve lessons.", host: "learn.acme.io", after: null }]);
+    expect(JSON.stringify(p)).not.toContain("/course");
+  });
+
+  it("is for Owners and Admins only, and takes only Members of this Workspace", async () => {
+    const { w, owner, cmo } = await setUp();
+    await expect(previewSolution(w.actor(cmo, "member"), kit())).rejects.toThrow();
+    await expect(installSolution(w.actor(cmo, "member"), kit(), yes)).rejects.toThrow();
+    await expect(installSolution(w.actor(owner), kit(), { ...yes, people: { leads: [{ position: "cmo", people: ["t-someone-else"] }] } })).rejects.toThrow(/Members/);
+    expect(await listSolutions(w.actor(owner))).toEqual([]);
+  });
+
+  it("makes the Workspaces, puts each person only where their role is, shares the numbers, and removes it all", async () => {
+    const { w, owner, cmo } = await setUp();
+    const made = await installSolution(w.actor(owner), kit(), { ...yes, people: { leads: [{ position: "cmo", people: [cmo] }] } });
+    const [leads, sales] = made.workspaces;
+    expect((await rolesIn(leads!.id)).map((m) => [m.user_id, m.role]).sort()).toEqual([[cmo, "member"], [owner, "owner"]].sort());
+    expect((await rolesIn(sales!.id)).map((m) => m.user_id)).toEqual([owner]);
+    const offers = await db().from("offers").select("source_workspace_id, target_workspace_id").eq("source_workspace_id", leads!.id);
+    expect(offers.data).toEqual([{ source_workspace_id: leads!.id, target_workspace_id: sales!.id }]);
+    await expect(installSolution(w.actor(owner), kit(), yes)).rejects.toThrow(/installed already/);
+    const listed = await listSolutions(w.actor(owner));
+    expect(listed[0]!.workspaces.map((x) => x.name).sort()).toEqual(["Leads", "Sales"]);
+    await expect(removeSolution(w.actor(owner), made.solutionId, { [leads!.id]: "Leads" })).rejects.toThrow(/Type the name of Sales/);
+    await removeSolution(w.actor(owner), made.solutionId, { [leads!.id]: "Leads", [sales!.id]: "Sales" }, async () => ({ messageId: "x" }));
+    expect((await db().from("workspaces").select("id").in("id", [leads!.id, sales!.id])).data).toEqual([]);
+    expect(await listSolutions(w.actor(owner))).toEqual([]);
+  });
+
+  it("leaves nothing behind when a step fails", async () => {
+    const { w, owner } = await setUp();
+    const before = (await db().from("workspaces").select("id", { count: "exact", head: true }).in("name", ["Leads", "Broken"])).count;
+    // The second part's Derived Metric reads an entry that is not there for it to read, which only its set-up finds out.
+    const bad = JSON.parse(kit()) as { workspaces: { contents: { metrics: unknown[] } }[]; offers: unknown[] };
+    bad.workspaces[1]!.contents.metrics = [entry("deals", "Same name"), entry("other", "Same name")];
+    await expect(installSolution(w.actor(owner), JSON.stringify(bad), yes)).rejects.toThrow();
+    expect((await db().from("workspaces").select("id", { count: "exact", head: true }).in("name", ["Leads", "Broken"])).count).toBe(before);
+    expect(await listSolutions(w.actor(owner))).toEqual([]);
+    expect((await db().from("solution_installs").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+  });
+});

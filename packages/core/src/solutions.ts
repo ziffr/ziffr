@@ -1,0 +1,310 @@
+// A Starter Kit that sets up several Workspaces (GLOSSARY: Kit Solution, Starter Kit, Kit Workspace, Position, Offer,
+// Workspace Allowance): what installing it would make, installing it all or nothing, and removing it as a whole.
+//
+// Security: the file is untrusted input and is checked in full on the server (checkSolutionOrPack); everything chosen in the
+// browser (people, line names, typed names) is checked again here. Only an Owner or Admin who may create Workspaces in the
+// Organisation gets anything. A person put into a role becomes a Member of that one Workspace and of no other. Partner Links'
+// addresses never go to the browser before installing, only their titles and host names. If any step fails, every Workspace
+// made so far is deleted again.
+import { db } from "./db";
+import { Forbidden, Refused, type Actor } from "./actor";
+import { audit } from "./audit-log";
+import { assertManages, installPackReport, type PackOrigin } from "./packs";
+import { checkSolutionOrPack, type Pack } from "./pack";
+import { createWorkspace } from "./page-data";
+import { checkChosenOrganisation } from "./new-workspace-placement";
+import { installationIsHosted, organisationOfWorkspaceId } from "./organisations";
+import { resolveWorkspaceAllowance } from "./workspace-allowance";
+import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
+import { makeOffer } from "./offers";
+import { setUpFromPack } from "./pack-setup";
+import { planPackSetup } from "./pack-setup-plan";
+import { setupPeople, type PackSetupInput } from "./pack-setup-build";
+import { deleteWorkspaceWith } from "./unused-workspaces";
+import { deleteWorkspaceNow, whyWorkspaceStays } from "./workspace-deletion-request";
+import type { MailTransport } from "./mail";
+
+/** The most lines one Repeat of a Kit Workspace is installed with. */
+const LINES_MAX = 50;
+const UPLOAD: PackOrigin = { source: "upload", signed: false };
+
+type Part = NonNullable<Pack["workspaces"]>[number];
+
+/** One Kit Workspace as the screen lists it before installing. */
+export type SolutionWorkspacePlan = {
+  key: string; name: string; summary: string;
+  metrics: number; dashboards: number; workflows: number;
+  /** Its roles: the Positions people are picked for; `repeat` names the Repeat whose lines each have their own. */
+  positions: { key: string; name: string; people: "one" | "several"; repeat: string | null; hint: string }[];
+  repeats: { key: string; name: string }[];
+};
+
+/** What installing a Kit Solution would do. */
+export type SolutionPreview = {
+  name: string; version: string; author: string; description: string;
+  /** The price words the file carries, shown as text; nothing is charged here. */
+  price: string | null; priceDescription: string; trialDays: number | null;
+  links: { title: string; description: string; host: string; after: "trial" | "unlock" | null }[];
+  workspaces: SolutionWorkspacePlan[];
+  offers: { from: string; to: string; metric: string }[];
+  /** The people who can be put into a role: the Members of the Workspace installed from. */
+  people: { id: string; name: string }[];
+  /** How many more Workspaces the Organisation may hold, or null when there is no limit. */
+  room: number | null;
+  unsigned: boolean;
+  assistantTexts: { path: string; text: string }[];
+  /** Why this person cannot install it now, or null. */
+  blocked: string | null;
+};
+
+/** What the person installing chose. */
+export type SolutionChoices = {
+  unsigned: boolean; assistantTexts: boolean;
+  /** Per Kit Workspace key, the people of each Position of no Repeat. */
+  people?: Record<string, { position: string; people: string[] }[]>;
+  /** Per Kit Workspace key, the lines of its Repeats, each with the people of its own Positions. */
+  lines?: Record<string, { repeat: string; name: string; people?: { position: string; people: string[] }[] }[]>;
+};
+
+/** Where a file is from if it is a Kit Solution: the parsed Pack, or an error naming what is wrong. */
+function solutionOf(text: unknown): { pack: Pack & { workspaces: Part[] }; raw: Record<string, unknown>; assistantTexts: { path: string; text: string }[] } {
+  const source = typeof text === "string" ? text : "";
+  const res = checkSolutionOrPack(source);
+  if (!res.ok) throw new Error(`The Starter Kit cannot be installed: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+  if (!res.pack.workspaces) throw new Error("This Starter Kit sets up no Workspaces of its own; install it on the Starter Kits page.");
+  return { pack: res.pack as Pack & { workspaces: Part[] }, raw: JSON.parse(source.replace(/^\uFEFF/, "")) as Record<string, unknown>, assistantTexts: res.assistantTexts };
+}
+
+/** Whether a file is a Kit Solution (and passes the check). */
+export function isSolutionFile(text: unknown): boolean {
+  const res = checkSolutionOrPack(typeof text === "string" ? text : "");
+  return res.ok && Boolean(res.pack.workspaces);
+}
+
+/** The Organisation new Workspaces go into, after checking that this person may create Workspaces there. */
+async function placeFor(actor: Actor): Promise<{ id: string; hosted: boolean }> {
+  assertManages(actor);
+  const org = await organisationOfWorkspaceId(actor.workspaceId);
+  const hosted = await installationIsHosted();
+  // On hosted Ziffr only the Organisation's Admins make Workspaces in it (#2105).
+  if (hosted) await checkChosenOrganisation(actor.personId, org.id);
+  return { id: org.id, hosted };
+}
+
+async function roomIn(orgId: string): Promise<number | null> {
+  const allowance = await resolveWorkspaceAllowance(orgId);
+  if (allowance === null) return null;
+  const { data, error } = await db().rpc("organisation_workspace_count", { p_org: orgId });
+  if (error || typeof data !== "number") throw new Error("The Workspaces could not be counted.");
+  return Math.max(0, allowance - data);
+}
+
+/** Why it cannot be installed here now, or null. */
+async function blockedFor(actor: Actor, pack: Pack & { workspaces: Part[] }, room: number | null): Promise<string | null> {
+  const had = await db().from("solution_installs").select("id").eq("workspace_id", actor.workspaceId).eq("pack_id", pack.id).maybeSingle();
+  if (had.error) throw new Error("The installed Starter Kits could not be read.");
+  if (had.data) return `${pack.name} is installed already.`;
+  const n = pack.workspaces.length;
+  if (room !== null && n > room) return `This Starter Kit makes ${n} Workspaces and your plan has room for ${room} more.`;
+  if (pack.offers?.length && !(await offersAreOn())) return "This Starter Kit shares numbers between its Workspaces, and Offers are not available here yet.";
+  return null;
+}
+
+async function members(actor: Actor) {
+  return [...(await setupPeople(actor)).values()].filter((p) => p.kind === "member");
+}
+
+const priceText = (price: Pack["price"]): string | null =>
+  !price ? null : price === "on_request" ? "Price on request" : `${price.amount} ${price.currency} per ${price.per}`;
+
+/** What installing the file would do; nothing is written. */
+export async function previewSolution(actor: Actor, text: unknown): Promise<SolutionPreview> {
+  const org = await placeFor(actor);
+  const { pack, assistantTexts } = solutionOf(text);
+  const [room, people] = await Promise.all([roomIn(org.id), members(actor)]);
+  const entries = new Map(pack.workspaces.map((w) => [w.key, new Map((w.contents.metrics ?? []).map((m) => [m.key, String(m.metric.name ?? m.key)]))]));
+  const names = new Map(pack.workspaces.map((w) => [w.key, w.name]));
+  return {
+    name: pack.name, version: pack.version, author: pack.author.name, description: pack.summary ?? "",
+    price: priceText(pack.price), priceDescription: pack.price_description ?? "", trialDays: pack.trial_days ?? null,
+    links: (pack.partner_links ?? []).map((l) => ({ title: l.title, description: l.description ?? "", host: new URL(l.url).host, after: l.opens ?? null })),
+    workspaces: pack.workspaces.map((w) => ({
+      key: w.key, name: w.name, summary: w.summary ?? "",
+      metrics: w.contents.metrics?.length ?? 0, dashboards: w.contents.dashboards?.length ?? 0, workflows: w.contents.workflows?.length ?? 0,
+      positions: (w.positions ?? []).map((p) => ({ key: p.key, name: p.name, people: p.people, repeat: p.per ?? null, hint: p.hint ?? "" })),
+      repeats: (w.repeats ?? []).map((r) => ({ key: r.key, name: r.name })),
+    })),
+    offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
+    people: people.map((p) => ({ id: p.id, name: p.name })),
+    room, unsigned: true, assistantTexts,
+    blocked: await blockedFor(actor, pack, room),
+  };
+}
+
+/** The file of one Kit Workspace on its own: what the file says of the whole, with that Workspace's part. */
+function partFile(raw: Record<string, unknown>, key: string): string {
+  const { workspaces, offers: _o, partner_links: _l, price: _p, price_description: _d, trial_days: _t, ...whole } = raw;
+  const part = (workspaces as Record<string, unknown>[]).find((w) => w.key === key)!;
+  const { key: _k, name: _n, summary: _s, ...own } = part;
+  return JSON.stringify({ ...whole, ...own });
+}
+
+/** The people of each Position of no Repeat: those picked, else the person installing. */
+function filled(w: Part, repeat: string | null, chosen: { position: string; people: string[] }[] | undefined, actor: Actor, allowed: ReadonlySet<string>) {
+  return (w.positions ?? []).filter((p) => (p.per ?? null) === repeat).map((p) => {
+    const given = Array.isArray(chosen) ? chosen.find((c) => c?.position === p.key)?.people : undefined;
+    const ids = [...new Set((Array.isArray(given) ? given.slice(0, 21) : []).map(String).filter(Boolean))];
+    if (ids.some((id) => !allowed.has(id))) throw new Forbidden("Pick Members of this Workspace.");
+    return { position: p.key, people: ids.length ? ids : [actor.personId] };
+  });
+}
+
+/** What Set up is given for one Kit Workspace. */
+function setUpInput(w: Part, choices: SolutionChoices, actor: Actor, allowed: ReadonlySet<string>): PackSetupInput {
+  const given = Array.isArray(choices.lines?.[w.key]) ? choices.lines![w.key].slice(0, LINES_MAX * 5 + 1) : [];
+  if (given.length > LINES_MAX * 5) throw new Error("List fewer lines.");
+  const lines = given.map((l) => ({ repeat: String(l?.repeat), name: String(l?.name ?? ""), people: filled(w, String(l?.repeat), l?.people, actor, allowed) }));
+  const repeated = new Set(lines.map((l) => l.repeat));
+  const only = <T extends { key: string; repeat?: string }>(list: T[] | undefined, repeat: string | undefined) => {
+    const of = (list ?? []).filter((x) => x.repeat === repeat);
+    return of.length === 1 ? of[0]!.key : undefined;
+  };
+  const boards = w.contents.dashboards as { key: string; repeat?: string }[] | undefined;
+  const flows = w.contents.workflows as { key: string; repeat?: string }[] | undefined;
+  const dashboard = only(boards, undefined);
+  const workflow = only(flows, undefined);
+  const perLine = (list: typeof boards) => [...repeated].flatMap((r) => { const key = only(list, r); return key ? [{ key }] : []; });
+  return {
+    metrics: (w.contents.metrics ?? []).map((m) => m.key),
+    ...(dashboard ? { dashboard: { key: dashboard } } : {}),
+    ...(workflow ? { workflow: { key: workflow } } : {}),
+    lineDashboards: perLine(boards),
+    lineWorkflows: perLine(flows),
+    people: filled(w, null, choices.people?.[w.key], actor, allowed),
+    lines,
+  };
+}
+
+/** Deletes a Workspace this install made a moment ago; its people stay. A failure is logged and does not stop the rest. */
+async function undo(personId: string, workspaceId: string) {
+  try {
+    await deleteWorkspaceWith(workspaceId, () => db().rpc("delete_workspace_now", { p_workspace: workspaceId, p_person: personId }), true);
+  } catch (e) {
+    console.error(`Solution install: Workspace ${workspaceId} could not be removed again (${(e as Error).name})`);
+  }
+}
+
+/** Installs a Kit Solution: its Workspaces in the same Organisation, each part installed and set up, the people put into
+ * their roles, and the Offers between them. All or nothing. */
+export async function installSolution(actor: Actor, text: unknown, choices: SolutionChoices): Promise<{ solutionId: number; workspaces: { id: string; name: string }[] }> {
+  const org = await placeFor(actor);
+  const { pack, raw, assistantTexts } = solutionOf(text);
+  if (!choices?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
+  if (assistantTexts.length && !choices.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
+  const blocked = await blockedFor(actor, pack, await roomIn(org.id));
+  if (blocked) throw new Refused(blocked);
+  const allowed = new Set((await members(actor)).map((p) => p.id));
+  // Everything chosen is checked before anything is made.
+  const parts = pack.workspaces.map((w) => ({ w, file: partFile(raw, w.key), input: setUpInput(w, choices, actor, allowed) }));
+
+  const claim = await db().from("solution_installs").insert({ workspace_id: actor.workspaceId, pack_id: pack.id, version: pack.version, name: pack.name, installed_by: actor.personId }).select("id").single();
+  if (claim.error || !claim.data) throw new Refused(claim.error?.code === "23505" ? `${pack.name} is installed already.` : "The Starter Kit could not be installed; nothing was added.");
+  const solutionId = Number(claim.data.id);
+  const made = new Map<string, { id: string; name: string; metrics: { key: string; id: number }[] }>();
+  try {
+    for (const { w, file, input } of parts) {
+      const id = await createWorkspace(actor.personId, w.name, org.hosted ? org.id : undefined);
+      const entry = { id, name: w.name, metrics: [] as { key: string; id: number }[] };
+      made.set(w.key, entry);
+      const noted = await db().from("solution_workspaces").insert({ solution_id: solutionId, workspace_id: id, kit_key: w.key });
+      if (noted.error) throw new Error("The Starter Kit could not be installed.");
+      const there: Actor = { personId: actor.personId, workspaceId: id, role: "owner" };
+      // Only the people put into a role here become Members, of this Workspace alone.
+      const joiners = [...new Set([...(input.people ?? []), ...(input.lines ?? []).flatMap((l) => l.people ?? [])].flatMap((p) => p.people))].filter((p) => p !== actor.personId);
+      if (joiners.length) {
+        const joined = await db().from("memberships").insert(joiners.map((user_id) => ({ workspace_id: id, user_id, role: "member" })));
+        if (joined.error) throw new Error("The people could not be added.");
+      }
+      const installed = await installPackReport(there, file, UPLOAD, choices);
+      if (input.metrics.length) {
+        const plan = await planPackSetup(there, installed.id, input);
+        const result = await setUpFromPack(there, installed.id, { ...input, shares: plan.shares.map((s) => s.id) });
+        entry.metrics = result.metrics.map((m) => ({ key: m.key, id: m.id }));
+      }
+    }
+    for (const to of new Set((pack.offers ?? []).map((o) => o.to))) await setAcceptsOffers({ personId: actor.personId, workspaceId: made.get(to)!.id, role: "owner" }, true);
+    for (const offer of pack.offers ?? []) {
+      const from = made.get(offer.from)!;
+      // An entry of a Repeat without lines makes no Metric yet, so there is none to offer.
+      for (const m of from.metrics.filter((x) => x.key === offer.metric)) {
+        await makeOffer({ personId: actor.personId, workspaceId: from.id, role: "owner" }, { metricId: m.id, targetWorkspaceId: made.get(offer.to)!.id });
+      }
+    }
+    const done = await db().from("solution_installs").update({ state: "installed" }).eq("id", solutionId);
+    if (done.error) throw new Error("The Starter Kit could not be installed.");
+  } catch (e) {
+    for (const w of made.values()) await undo(actor.personId, w.id);
+    await db().from("solution_installs").delete().eq("id", solutionId);
+    throw new Refused(`Nothing was added. ${(e as Error).message}`);
+  }
+  await audit(actor, { kind: "solution.installed", object: { type: "pack", id: String(solutionId), name: pack.name }, details: { pack: pack.id, version: pack.version, workspaces: made.size } });
+  return { solutionId, workspaces: [...made.values()].map(({ id, name }) => ({ id, name })) };
+}
+
+/** One installed Kit Solution, as the Workspace it was installed from or one of its own Workspaces sees it. */
+export type InstalledSolution = {
+  id: number; packId: string; name: string; version: string; installedAt: string;
+  /** Only the Workspaces the asking person belongs to are named. */
+  workspaces: { id: string; name: string; owner: boolean }[];
+  others: number;
+};
+
+async function solutionRows(actor: Actor) {
+  assertManages(actor);
+  const here = await db().from("solution_workspaces").select("solution_id").eq("workspace_id", actor.workspaceId);
+  const from = await db().from("solution_installs").select("id").eq("workspace_id", actor.workspaceId);
+  if (here.error || from.error) throw new Error("The installed Starter Kits could not be read.");
+  const ids = [...new Set([...(here.data ?? []).map((r) => Number(r.solution_id)), ...(from.data ?? []).map((r) => Number(r.id))])];
+  if (!ids.length) return [];
+  const { data, error } = await db().from("solution_installs").select("id, pack_id, name, version, installed_at, solution_workspaces(workspace_id, workspaces(name))").eq("state", "installed").in("id", ids).order("id");
+  if (error) throw new Error("The installed Starter Kits could not be read.");
+  return (data ?? []) as unknown as { id: number; pack_id: string; name: string; version: string; installed_at: string; solution_workspaces: { workspace_id: string; workspaces: { name: string } | null }[] }[];
+}
+
+/** The installed Kit Solutions of this Workspace (Owners and Admins). */
+export async function listSolutions(actor: Actor): Promise<InstalledSolution[]> {
+  const rows = await solutionRows(actor);
+  if (!rows.length) return [];
+  const mine = await db().from("memberships").select("workspace_id, role").eq("user_id", actor.personId);
+  if (mine.error) throw new Error("The installed Starter Kits could not be read.");
+  const roles = new Map((mine.data ?? []).map((m) => [m.workspace_id as string, m.role as string]));
+  return rows.map((r) => {
+    const known = r.solution_workspaces.filter((w) => roles.has(w.workspace_id));
+    return {
+      id: Number(r.id), packId: r.pack_id, name: r.name, version: r.version, installedAt: r.installed_at,
+      workspaces: known.map((w) => ({ id: w.workspace_id, name: w.workspaces?.name ?? "", owner: roles.get(w.workspace_id) === "owner" })),
+      others: r.solution_workspaces.length - known.length,
+    };
+  });
+}
+
+/** Removes a Kit Solution as a whole: every Workspace it made is deleted, each confirmed by typing its name, as when
+ * deleting a Workspace. The person must be an Owner of all of them. The Workspace it was installed from, and people's
+ * accounts, are kept. Everything is checked before the first Workspace goes. */
+export async function removeSolution(actor: Actor, solutionId: number, typed: Record<string, string>, transport?: MailTransport): Promise<void> {
+  const row = (await solutionRows(actor)).find((r) => Number(r.id) === Number(solutionId));
+  if (!row) throw new Forbidden("That Starter Kit is not installed here.");
+  const ids = row.solution_workspaces.map((w) => w.workspace_id);
+  const mine = await db().from("memberships").select("workspace_id").eq("user_id", actor.personId).eq("role", "owner").in("workspace_id", ids);
+  if (mine.error || (mine.data ?? []).length !== ids.length) throw new Forbidden("Only an Owner of every Workspace of this Starter Kit can remove it.");
+  if (ids.includes(actor.workspaceId)) throw new Refused("Switch to the Workspace you installed it from: you are in one of the Workspaces that would be deleted.");
+  for (const w of row.solution_workspaces) {
+    if (String(typed?.[w.workspace_id] ?? "").trim() !== (w.workspaces?.name ?? "").trim()) throw new Refused(`Type the name of ${w.workspaces?.name ?? "each Workspace"} to delete it.`);
+    const why = await whyWorkspaceStays(w.workspace_id);
+    if (why) throw new Refused(why);
+  }
+  for (const w of row.solution_workspaces) await deleteWorkspaceNow({ personId: actor.personId, workspaceId: w.workspace_id, role: "owner" }, typed[w.workspace_id], transport);
+  const gone = await db().from("solution_installs").delete().eq("id", Number(row.id));
+  if (gone.error) throw new Error("The record of the Starter Kit could not be removed.");
+  await audit(actor, { kind: "solution.removed", object: { type: "pack", id: String(row.id), name: row.name }, details: { pack: row.pack_id, version: row.version, workspaces: ids.length } });
+}
