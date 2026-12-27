@@ -13,6 +13,8 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "app_looks",
   // A sealed Undo record only its own person reads; it reaches nothing outside and lets nobody in (spec 0138).
   "metric_change_batches",
+  // The unlock number of a kit installed there (spec 0006): a number and a signed code; it sends nothing and lets nobody in.
+  "kit_unlock_workspaces",
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",
