@@ -2,7 +2,7 @@
 
 This n8n workflow reads one Airtable table and records its numbers as the values of your Metrics. Use it when a team already keeps the numbers, or the rows behind them, in Airtable.
 
-It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your Airtable and never holds your Airtable login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your Airtable and never holds your Airtable login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that you keep in an n8n credential (a file downloaded in Ziffr with a new key holds the key itself, so do not share that file).
 
 <!-- tried:start n8n/airtable (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -48,7 +48,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 
 <!-- steps:start n8n/airtable (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In Airtable make a personal access token at airtable.com/create/tokens. Give it the scope `data.records:read` (and `webhook:manage` only if you use the change path in the guide) and access to **that one base**. Copy the token: it is shown once.
 3. Find the ids: open the table in Airtable; its address looks like `https://airtable.com/appXXXXXXXXXXXXXX/tblYYYYYYYYYYYYYY/...`. The part starting with `app` is the base id, the part starting with `tbl` is the table id.
 4. In n8n choose **Workflows, Import from file** and pick `airtable-feed.json`.

@@ -168,7 +168,7 @@ async function askableOn(tab: string, actor: Parameters<typeof whoCanBeAsked>[0]
   return tab === "overview" ? whoCanBeAsked(actor, metricId, people.filter((p) => !p.contact).map((p) => p.id)) : [];
 }
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
@@ -423,7 +423,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
-          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} />}
+          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} asked={{ template: sp.template, feed: sp.feed }} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
         </div>

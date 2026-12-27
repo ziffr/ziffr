@@ -24,7 +24,7 @@ export const MAKE_KEY_PLACEHOLDER = "Bearer REPLACE-WITH-YOUR-FEED-KEY";
 export const MAKE_VALUE_PLACEHOLDER = "REPLACE-WITH-NUMBER";
 
 /** The blueprint for these Metric slugs (the caller has checked them against the slug rule and the address). */
-export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [] }: { siteUrl: string; metricSlugs: string[]; steps?: string[] }) {
+export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [], key }: { siteUrl: string; metricSlugs: string[]; steps?: string[]; /** A Feed Key made for this very download; left out, the placeholder stands. */ key?: string }) {
   const items = metricSlugs.map((slug) => `{"metric":${JSON.stringify(slug)},"value":${MAKE_VALUE_PLACEHOLDER}}`);
   return {
     name: "Send values to Ziffr",
@@ -38,7 +38,7 @@ export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [] }: { siteUr
           url: `${siteUrl.replace(/\/+$/, "")}/api/v1/feed/observations`,
           method: "post",
           qs: [],
-          headers: [{ name: "Authorization", value: MAKE_KEY_PLACEHOLDER }],
+          headers: [{ name: "Authorization", value: key ? `Bearer ${key}` : MAKE_KEY_PLACEHOLDER }],
           authUser: "",
           authPass: "",
           timeout: "",

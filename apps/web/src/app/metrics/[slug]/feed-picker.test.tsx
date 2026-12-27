@@ -20,7 +20,7 @@ async function mount(node: React.ReactNode) {
 }
 afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.clearAllMocks(); });
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === words)!;
-const metric = { id: 7, name: "Revenue" };
+const metric = { id: 7, name: "Revenue", period: "monthly" };
 
 describe("values from a Feed", () => {
   it("with no Feed left, offers Create a Feed to who may, and adds the new Feed to the Metric", async () => {
@@ -34,7 +34,7 @@ describe("values from a Feed", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { button("Create and add").click(); await new Promise((r) => setTimeout(r, 5)); });
-    expect(actions.createFeed).toHaveBeenCalledWith("HubSpot");
+    expect(actions.createFeed).toHaveBeenCalledWith("HubSpot", undefined);
     expect(actions.addFeedToMetric).toHaveBeenCalledWith(7, "feed-1");
   });
 

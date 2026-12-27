@@ -48,7 +48,7 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(m!.sources).toContain("api");
   });
 
-  it("makes a Feed Key only when asked, shows it once and keeps it out of the file and the audit event", async () => {
+  it("makes a Feed Key only when asked, shows it once, writes it into the file and keeps it out of the audit event", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const { id: feedId } = await createFeed(w.actor(sara), "HR sheet");
@@ -59,7 +59,15 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(r.next.steps[r.next.steps.length - 1].text).toContain(`${SITE}/connectors/coming-in/feeds?check=${feedId}`);
     expect(r.next.steps.map((x) => x.text).join("\n")).not.toContain(r.key!.secret);
     expect((await db().from("access_keys").select("id").eq("feed_id", feedId)).data).toHaveLength(1);
-    expect(r.workflow).not.toContain(r.key!.secret);
+    // The key is in the Authorization header of the nodes that call Ziffr and nowhere else in the file.
+    const flow = JSON.parse(r.workflow) as { nodes: { parameters: Record<string, unknown> }[] };
+    const holders = flow.nodes.filter((n) => JSON.stringify(n).includes(r.key!.secret));
+    expect(holders.length).toBeGreaterThan(0);
+    for (const n of holders) {
+      expect(JSON.stringify(n.parameters)).toContain(`Bearer ${r.key!.secret}`);
+      expect(JSON.stringify(n.parameters.url)).toContain("ziffrUrl");
+    }
+    expect(r.workflow.split(r.key!.secret).length - 1).toBe(holders.length);
     expect(r.key!.expiresOn > new Date().toISOString().slice(0, 10)).toBe(true);
     expect(r.key!.expiresOn <= new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10)).toBe(true);
     // The key acts for that Feed: it may record values for the Metric and nothing else.
@@ -138,14 +146,14 @@ describe("the n8n template for some Metrics and a Feed", () => {
 });
 
 describe("the Make blueprint for some Metrics and a Feed", () => {
-  it("has this Ziffr's address and the Metrics' slugs, never the key, and the audit event names the tool", async () => {
+  it("has this Ziffr's address, the Metrics' slugs and the new key, and the audit event names the tool", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const r = await automationTemplateFor(w.actor(sara), SITE, { template: makeTemplates()[0].id, tool: "make", metrics: [a.id], feed: { name: "Make" }, makeKey: true });
     expect(r.fileName).toBe("ziffr-make-send-values.blueprint.json");
     expect(r.workflow).toContain(`${SITE}/api/v1/feed/observations`);
     expect(r.workflow).toContain(r.metrics[0].slug);
-    expect(r.workflow).not.toContain(r.key!.secret);
+    expect(r.workflow).toContain(`Bearer ${r.key!.secret}`);
     expect(await tokens(a.id)).toBe(1);
     const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "feed.template_downloaded")).data);
     expect(events[0].details).toEqual({ template: "send-values", tool: "make", metrics: 1, key: true });
@@ -351,5 +359,43 @@ describe("the Feed's schedule in the file", () => {
     expect(make.scheduleNote).toBeNull(); // a Make blueprint has no Schedule node and follows no Feed schedule yet
     const zap = await zapierBlocksFor(w.actor(sara), SITE, { metrics: [a.id], feed: { id: feedId }, makeKey: false });
     expect(zap.scheduleNote).toBe("Every 3 days at 05:00, UTC");
+  });
+});
+
+describe("what the download fills in from the screen", () => {
+  it("writes a new key into a Make blueprint, and none when no key is made", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const input = { tool: "make" as const, template: makeTemplates()[0].id, metrics: [a.id], feed: { name: "Make feed" } };
+    const r = await automationTemplateFor(w.actor(sara), SITE, { ...input, makeKey: true });
+    expect(r.workflow.split(r.key!.secret).length - 1).toBe(1);
+    expect(r.workflow).toContain(`Bearer ${r.key!.secret}`);
+    const none = await automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { id: r.feed.id }, makeKey: false });
+    expect(none.workflow).not.toMatch(/zk_/);
+  });
+
+  it("fills the sheet id and tab name, and refuses anything else before making a thing", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const input = { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false };
+    for (const sheet of [{ id: 'x"}],"nodes":[' }, { tab: "={{ $env.SECRET }}" }]) {
+      await expect(automationTemplateFor(w.actor(sara), SITE, { ...input, sheet })).rejects.toThrow();
+    }
+    await expect(automationTemplateFor(w.actor(sara), SITE, { ...input, template: "stripe", figures: { [a.id]: "anything" } })).rejects.toThrow(/which figure/);
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
+    const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcd";
+    const r = await automationTemplateFor(w.actor(sara), SITE, { ...input, sheet: { id: `https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`, tab: "Numbers 2026" } });
+    const values = settingsOf(r.workflow).map((x) => x.value);
+    expect(values).toContain(id);
+    expect(values).toContain("Numbers 2026");
+    // Without a template that needs a period of its own, the new Feed keeps each period's notes.
+    expect((await db().from("feeds").select("update_mode").eq("person_id", r.feed.id).single()).data!.update_mode).toBe("events");
+  });
+
+  it("does not offer a monthly template for a Metric of another period", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Weekly", period: "week" });
+    await expect(automationTemplateFor(w.actor(sara), SITE, { template: "stripe", metrics: [a.id], feed: { name: "Billing" }, makeKey: false })).rejects.toThrow(/month/i);
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
   });
 });

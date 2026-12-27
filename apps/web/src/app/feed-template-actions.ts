@@ -29,10 +29,10 @@ function revalidate() {
 }
 
 /** Makes the template's file (n8n or Make; any other tool is refused by the core) for these Metrics and Feed; a new Feed key is returned this once. */
-export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string }) {
+export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string; figures?: Record<string, string>; sheet?: { id: string; tab: string } }) {
   return attempt(async () => {
     const chosen = choice(input);
-    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool: (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool, ...chosen });
+    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool: (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool, ...chosen, figures: input?.figures, sheet: input?.sheet });
     revalidate();
     return r;
   });
@@ -49,7 +49,7 @@ export async function makeZapierBlocks(input: Choice) {
 }
 
 /** Emails the steps of a template to the signed-in person's own address (never one from the browser); no key is in it. The core limits it to a few an hour. */
-export async function emailTemplateSteps(input: { tool: string; template: string; metrics: number[]; feedId: string }) {
+export async function emailTemplateSteps(input: { tool: string; template: string; metrics: number[]; feedId: string; keyInFile?: boolean }) {
   return attempt(async () => {
     const tool = String(input?.tool);
     await mailTemplateSteps(await currentActor(), SITE_URL, {
@@ -57,6 +57,7 @@ export async function emailTemplateSteps(input: { tool: string; template: string
       template: String(input?.template ?? ""),
       metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
       feedId: String(input?.feedId ?? ""),
+      keyInFile: input?.keyInFile === true,
     });
     return { sent: true as const };
   });

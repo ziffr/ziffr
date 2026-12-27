@@ -2,6 +2,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { FoldGroup } from "@/components/fold-group";
 import { WhoSendsIt } from "./who-sends-it";
 import { feedChoices } from "@ziffr/core/feeds";
+import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { randomUUID } from "node:crypto";
@@ -207,7 +208,8 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             initial={people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => p.id)}
             viewer={viewer}
             feeds={feeds}
-            mayCreateFeeds={actor.role === "owner" || actor.role === "admin"}
+            mayCreateFeeds={!demo && (actor.role === "owner" || actor.role === "admin")}
+            templates={!demo && (actor.role === "owner" || actor.role === "admin") ? feedTemplates().map(({ id, label, period }) => ({ id, label, period })) : []}
           >
             {copy?.workflow && (
               <F label="Workflow" hint="The path its values take each period, as for the original.">

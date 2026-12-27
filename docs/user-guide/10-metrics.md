@@ -206,6 +206,8 @@ A Metric's page has one main button, **Record a value** for whoever submits the 
 | **⋯** → **Who can see this** | Opens a panel on the right that lists the people of the Workspace with why each has access (owner, a Share, a Group, a shared dashboard or deck, or sending in values) or "No access". For a Guest, people outside what is shared with them show as "Someone". | Everyone who sees the Metric |
 | **⋯** → **Versions** | Shows earlier states of the description and of how it is defined ([how it works](12-managing-metrics.md#versions)). | Everyone who sees the Metric |
 
+**A Feed and a ready-made template.** Owners and Admins can set this up as they create a Metric: under **Who sends it**, choose an existing Feed or **A new Feed…**, name it, and pick a **Ready-made template** if one fits. After **Create**, the download opens. A Metric with no Feed offers the same under **Who submits**, and **Templates** there opens the download again. With **Make a new Feed Key** ticked the file holds the key: do not share it. A template for another period than the Metric's is not offered for it. Not in the demo.
+
 On [Analyze](19-analyze.md), **Add earlier values** under a question with too little history opens the same dialog with the ways that take pasted or uploaded values.
 
 On a phone, **⋯** stays beside the Metric's name when you may neither change nor share the Metric. The **Fill past periods** dialogs fit the screen: the title and **Close** stay where they are, the rest scrolls inside the dialog, and each button sits under its text.

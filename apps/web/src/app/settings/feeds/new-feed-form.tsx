@@ -16,7 +16,7 @@ import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SettingsSection } from "@/components/page-templates";
 import { CopyButton } from "@/components/copy-button";
-import { save } from "@/components/fill-from-n8n";
+import { save } from "@/lib/save-file";
 import { createFeedWithSetup } from "@/app/feed-actions";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";

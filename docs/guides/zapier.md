@@ -42,7 +42,7 @@ Ziffr can write the URL, headers and body for you, with your address and slugs i
 2. Choose the tab **n8n / Zapier**, press **Templates**, then **Zapier**.
 3. Under **Metrics**, tick the Metrics. Choose the **Feed**.
 4. Press **Fill from Zapier**. Choose the Feed in **Sent by**, or **A new Feed…**.
-5. Keep **Make a Feed Key for it and show it once (it ends within a year)** ticked, unless you already copied a key.
+5. Keep **Make a new Feed Key** ticked, unless you already copied a key.
 6. Press **Show the copy blocks**.
 
 You see **Copy these into Zapier** with a **Copy** button for the URL, each header and the data, and a line saying how often to run the Zap. The Feed now takes values for the ticked Metrics. Copy the key before you press **Done**.
@@ -203,7 +203,7 @@ The same list the app shows after you fill from Zapier.
 
 <!-- steps:start zapier/custom-request (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In Zapier make a Zap: a trigger from your system (or **Schedule by Zapier**), then, if the trigger does not carry the number, a step that reads it.
 3. Add the app **Webhooks by Zapier** with the event **Custom Request** (it needs a Zapier plan with Webhooks) and paste the method, the URL (`https://your-ziffr.example`), the headers and the body from the copy blocks Ziffr showed.
 4. In the Authorization header put your Feed Key after `Bearer `. In the body replace each `[number for …]` with the field from the earlier step. Until you do, the body is not valid JSON and a run records nothing. The slugs in the body are `metric-slug`.
