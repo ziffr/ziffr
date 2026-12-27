@@ -258,6 +258,7 @@
               "zoho-forecast",
               "servicenow",
               "netsuite",
+              "zuora",
               "google-forms",
               "any"
             ],

@@ -146,6 +146,8 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
         if (a.value === "" && ["Metric field", "Value field", "Period field", "Period unit", "Metric map"].includes(a.name)) continue;
         // How long after its end a period is still read as "now", and how many ended periods are looked at: working defaults.
         if (["closingDays", "lookback"].includes(a.name) && /^\d+$/.test(a.value)) continue;
+        // Zuora: whose currency a subscription is counted in: a working default.
+        if (a.name === "currencyFrom" && a.value === "account") continue;
         // NetSuite: whether the account has subsidiaries, and its primary accounting book: working defaults.
         if ((a.name === "oneWorld" && a.value === "yes") || (a.name === "accountingBook" && a.value === "1")) continue;
         expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
@@ -827,6 +829,16 @@ describe("every Feed template meets the same contract", () => {
         "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
         Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "incidents-resolved", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "incidents-open", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
         "Read totals": [{ json: { result: { stats: { count: "7" } } } }, { json: { result: { stats: { count: "9" } } } }],
+      },
+      past: "2025-10-01",
+    },
+    // The Zuora template: two month Metrics and the one answer file of its query job (zuora-feed-template.test.ts has the rest).
+    "zuora": {
+      nodes: {
+        Settings: [{ json: { baseUrl: "https://rest.eu.zuora.com", currencyFrom: "account" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
+        Questions: [{ json: { jobs: [{ metric: "m-a", period: "2025-10-01", name: "new-subscriptions", currency: "", note: "", ask: "q2", seen: "q1" }, { metric: "m-b", period: "2025-10-01", name: "amount-invoiced", currency: "", note: "", ask: "q4", seen: "q3" }] } }],
+        "Read totals": [{ json: { data: '{"k":"q1","n":40,"total":0,"currencies":0}\n{"k":"q2","n":3,"total":0,"currencies":0}\n{"k":"q3","n":9,"total":900,"currencies":1}\n{"k":"q4","n":2,"total":1200.5,"currencies":1}\n' } }],
       },
       past: "2025-10-01",
     },

@@ -1181,13 +1181,63 @@ const netsuiteFeed = () => feedFlow({
   extraNote: "Not tried against a real NetSuite account yet.",
 }, netsuiteReads);
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, NETSUITE, FORMS, ANY];
+// ---- Zuora (subscription numbers): Zuora's own counts and sums from Data Query, read only ----
+
+// The Zuora login is sent to the address of the Settings, so only one of Zuora's REST hosts is taken: checked in the node "Questions",
+// which says what is wrong, and again in the addresses of the two requests, for a node run on its own or rewired.
+const ZUORA_ADDRESS = String.raw`/^https:\/\/rest(\.test|\.sandbox\.na|\.apisandbox|\.na|\.test\.eu|\.sandbox\.eu|\.eu|\.test\.ap|\.ap)?\.zuora\.com\/?$/`;
+const ZUORA_HOST = "$('Settings').first().json.baseUrl.trim()";
+const zuoraUrl = (path, tail = "") => `={{ ${ZUORA_ADDRESS}.test(${ZUORA_HOST}) ? ${ZUORA_HOST}.replace(/\\/+$/, '') + '${path}'${tail} : '' }}`;
+const ZUORA_CHECK = `// The Zuora login is sent to this address, so only one of Zuora's REST hosts is taken.
+if (!${ZUORA_ADDRESS}.test(String(s.baseUrl ?? '').trim())) throw new Error('Settings: baseUrl is the REST address of your Zuora environment, such as https://rest.eu.zuora.com.');`;
+const ZUORA = {
+  id: "zuora", system: "zuora", label: "Zuora", file: "zuora-feed.json", guide: "zuora-feed.md", usesFeedSchedule: true,
+  reads: "Subscription numbers, read only: MRR, active, new and cancelled subscriptions, amount invoiced, payments collected and overdue receivables, for all currencies or one, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A Zuora user of its own that may run Data Query and change nothing, and an OAuth client for it.",
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a currency as three letters, get any further. */
+const ZUORA_FIGURES = Object.fromEntries([
+  "mrr", "active-subscriptions", "new-subscriptions", "cancelled-subscriptions", "amount-invoiced", "payments-collected", "receivables-overdue",
+].map((name) => [name, { kind: ["mrr", "active-subscriptions", "receivables-overdue"].includes(name) ? "snapshot" : "range", keys: { currency: "^[a-z]{3}$" } }]));
+// The sign-in is OAuth client credentials (n8n's general OAuth2 credential): n8n asks for a new access token by itself, and the client
+// secret stays in the credential.
+/** One request to Zuora with the login. Redirects are not followed, so the login stays on the address checked. Reads can be retried: a query changes nothing. */
+const zuoraRequest = (w, name, method, url, x, y, extra) => {
+  const n = w.http(name, method, url, ["generic", "oAuth2Api", "Zuora OAuth2"], x, y, extra);
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000 };
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const zuoraReads = (w, x, y) => {
+  pickNode(w, x, y, { figures: ZUORA_FIGURES });
+  w.code("Questions", fill(code("zuora-questions"), { CHECK: ZUORA_CHECK }), x + 220, y);
+  zuoraRequest(w, "Submit query", "POST", zuoraUrl("/query/jobs"), x + 440, y, { body: "={{ JSON.stringify({ query: $json.q, compression: 'NONE', output: { target: 'S3' }, outputFormat: 'JSON', sourceData: 'LIVE' }) }}" });
+  w.add("Wait for Zuora", "n8n-nodes-base.wait", { resume: "timeInterval", amount: 15, unit: "seconds" }, x + 660, y, 1.1, { webhookId: nid(w.key, "queryWaitId") });
+  zuoraRequest(w, "Check jobs", "GET", zuoraUrl("/query/jobs/", " + encodeURIComponent($json.data.id)"), x + 880, y);
+  w.code("Job status", code("zuora-status"), x + 1100, y);
+  w.add("All jobs done?", "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ id: nid(w.key, "doneId"), leftValue: "={{ $json.done }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" }, options: {} }, x + 1320, y, 2.2);
+  // The signed address of the answer file, on Amazon S3: no login goes there.
+  const read = w.http("Read totals", "GET", "={{ /^https:\\/\\/[a-z0-9.-]+\\.amazonaws\\.com\\//i.test($json.url) ? $json.url : '' }}", ["none"], x + 1540, y);
+  read.parameters.options = { redirect: { redirect: { followRedirects: false } }, response: { response: { responseFormat: "text" } }, timeout: 120000 };
+  Object.assign(read, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+  w.link("All jobs done?", "Wait for Zuora", 1);
+  return ["Pick periods", "Questions", "Submit query", "Wait for Zuora", "Check jobs", "Job status", "All jobs done?", "Read totals"];
+};
+const zuoraFeed = () => feedFlow({
+  ...ZUORA, key: ZUORA.id, pagedReader: true,
+  figures: fill(code("zuora-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseUrl", "https://REPLACE-WITH-YOUR-ZUORA-REST-HOST"], ["currencyFrom", "account"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  readMe: "Zuora to Ziffr: values\n\nNot tried against a real Zuora tenant yet.\n\n1. Fill in the Settings node: your Ziffr address, your Zuora REST address and your time zone.\n2. Add the credentials: an OAuth2 API credential named \"Zuora OAuth2\" (grant type Client Credentials, Authentication Body, access token URL <your Zuora REST address>/oauth/token) on Submit query and Check jobs, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: mrr, active-subscriptions, new-subscriptions, cancelled-subscriptions, amount-invoiced, payments-collected, receivables-overdue, with \":currency=eur\" behind it for one currency.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nDetails: docs/automations/zuora-feed.md",
+  readNoteText: "What it reads\n\nAsks Zuora Data Query for counts and sums only (read only). A query runs as a job: the flow waits and looks again until it is done. No record, name or customer is read.",
+  extraNote: "Not tried against a real Zuora tenant yet.",
+}, zuoraReads);
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, NETSUITE, ZUORA, FORMS, ANY];
 
 /** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
 const GROUPS = {
   "google-sheets": "Spreadsheets and tables", excel: "Spreadsheets and tables", airtable: "Spreadsheets and tables", notion: "Spreadsheets and tables", "google-forms": "Spreadsheets and tables",
   hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
-  stripe: "Shop and billing", shopify: "Shop and billing",
+  stripe: "Shop and billing", shopify: "Shop and billing", zuora: "Shop and billing",
   servicenow: "Service desk",
   netsuite: "Accounting and ERP",
   bigquery: "Data warehouse", snowflake: "Data warehouse",
@@ -1227,7 +1277,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "netsuite-feed.json": netsuiteFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).

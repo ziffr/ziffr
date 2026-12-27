@@ -202,6 +202,18 @@
       "tried": null
     },
     {
+      "id": "zuora",
+      "label": "Zuora",
+      "group": "Shop and billing",
+      "file": "zuora-feed.json",
+      "guide": "zuora-feed.md",
+      "reads": "Subscription numbers, read only: MRR, active, new and cancelled subscriptions, amount invoiced, payments collected and overdue receivables, for all currencies or one, for any ended period of a Metric: day, week, month, quarter or year.",
+      "needs": "A Zuora user of its own that may run Data Query and change nothing, and an OAuth client for it.",
+      "usesFeedSchedule": true,
+      "hash": "51c15273fd80",
+      "tried": null
+    },
+    {
       "id": "google-forms",
       "label": "Google Forms",
       "group": "Spreadsheets and tables",
