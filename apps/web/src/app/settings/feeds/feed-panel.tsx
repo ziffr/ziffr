@@ -68,8 +68,8 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
         </label>
       </Part>
 
-      {!f.keyless && <Part title="Keys" detail={`${active} active`} open>
-        <p className="text-muted-foreground">Keep a Feed Key secret, and revoke it if in doubt.</p>
+      {(!f.keyless || active > 0) && <Part title="Keys" detail={`${active} active`} open>
+        <p className="text-muted-foreground">{f.keyless ? "Ziffr fills this Feed itself, so it needs no key. Revoke any key left from before." : "Keep a Feed Key secret, and revoke it if in doubt."}</p>
         {f.keys.length > 0 && (
           <ul className="divide-y divide-border rounded-[var(--radius-control)] border border-border">
             {f.keys.map((k) => (
@@ -83,7 +83,7 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
             ))}
           </ul>
         )}
-        {!addingKey ? <Button type="button" variant={active ? "outline" : "default"} size="sm" className="max-md:h-11" onClick={() => setAddingKey(true)}>{active ? "New Feed Key" : "Make a key"}</Button> : (
+        {f.keyless ? null : !addingKey ? <Button type="button" variant={active ? "outline" : "default"} size="sm" className="max-md:h-11" onClick={() => setAddingKey(true)}>{active ? "New Feed Key" : "Make a key"}</Button> : (
           <form className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); run(async () => { onKeyMade(unwrap(await createFeedKey(f.id, { name: keyName, expiresOn: expires }))); setKeyName(""); setAddingKey(false); }, "Key created"); }}>
             <Field>
               <FieldLabel htmlFor={`feed-key-name-${f.id}`}>Key name</FieldLabel>

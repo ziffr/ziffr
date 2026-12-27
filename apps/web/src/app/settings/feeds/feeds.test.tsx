@@ -92,3 +92,10 @@ describe("a Feed Ziffr fills itself", () => {
     expect(found).not.toContain("No call yet");
   });
 });
+
+describe("a Feed Ziffr fills itself that still has a key", () => {
+  it("is flagged, so the key is seen and can be revoked", () => {
+    const key = { id: 9, name: "Old", prefix: "abc", expires_on: "2999-01-01", revoked: false, last_used_at: null };
+    expect(feedProblems(feed("feed-u", "Usage", { keyless: true, keys: [key] })).map((p) => p.text)).toContain("Has a key it does not need");
+  });
+});
