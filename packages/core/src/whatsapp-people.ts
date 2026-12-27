@@ -10,6 +10,7 @@
 // window in which free text may be sent. A confirmation message to the chat is OWED after a link, and the four digits of
 // a Contact's confirmation are owed to their chat: `confirmation_owed_at` and `digits_told_at` say so, and the sending
 // (whatsapp-send.ts) clears them.
+import { mailName } from "./mail-links";
 import { assertNotMadeUp } from "./made-up-person";
 import { assertWayOpen, isPracticeWorkspace, wayClosed } from "./practice";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
@@ -21,7 +22,7 @@ import { whatsAppHolderOf } from "./whatsapp-organisation";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
-import { headerSafe, mailOn } from "./mail";
+import { mailOn } from "./mail";
 import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 import { openRows, sealRow } from "./sealed-columns";
 import { normaliseForIndex, workspaceCipher } from "./workspace-keys";
@@ -234,7 +235,7 @@ async function askContactToConfirm(workspaceId: string, personId: string, who: W
     const delivery = await deliverEmailNotice(workspaceId, {
       recipientId: personId, subject: "Confirm WhatsApp for Ziffr",
       text: [
-        `A WhatsApp account asks to be connected to you in the workspace “${headerSafe(String(w?.name ?? "Ziffr"))}” on Ziffr, started from your personal form link.`,
+        `A WhatsApp account asks to be connected to you in the workspace “${mailName(String(w?.name ?? "Ziffr"))}” on Ziffr, started from your personal form link.`,
         "If you confirm, Ziffr sends that account your messages from this workspace, about every number you are asked for: requests, reminders, questions and replies, which can quote values. Answers from it count as yours.",
         `If you started this yourself, open the link, type the four-digit number the Ziffr WhatsApp number sent to your own chat, and press Confirm within ${WHATSAPP_CONFIRM_MINUTES} minutes. Never type a number someone else gave you. Otherwise ignore this email. Nothing is connected without your confirmation.`,
       ].join("\n\n"),
@@ -304,7 +305,7 @@ export async function confirmWhatsApp(token: string, number: unknown): Promise<W
     await deliverNotice(f.workspaceId, {
       recipientId: f.personId, senderId: null, via: "email", subject: "WhatsApp is connected to Ziffr",
       text: [
-        `WhatsApp is now connected to you in the workspace “${headerSafe(workspace)}” on Ziffr.`,
+        `WhatsApp is now connected to you in the workspace “${mailName(workspace)}” on Ziffr.`,
         "From now on, Ziffr can send that account your messages from this workspace, and answers from it count as yours.",
         "To stop it, send STOP ALL to the Ziffr WhatsApp number from that account. If you did not confirm this, tell an Owner or Admin of the workspace at once.",
       ].join("\n\n"),

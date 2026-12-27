@@ -8,6 +8,7 @@
 // the code's SHA-256 is stored, and the code is never logged or audited. The link is `/act#<code>`: a browser never sends
 // the part after `#`, so the code is in no request address or Referer; the page posts it in a body.
 import { createHash, randomBytes } from "node:crypto";
+import { mailName } from "./mail-links";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
@@ -260,12 +261,13 @@ async function tellLinkWasUsed(ctx: Context, what: ActionLinkAct["kind"]): Promi
   const did = what === "answer" ? "answered a question" : what === "approve" ? "approved a value" : "sent a value back";
   const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", ctx.link.workspaceId).eq("role", "owner");
   const told = new Set([ctx.link.personId, ...(owners ?? []).map((o) => String(o.user_id))]);
+  const person = mailName(ctx.view.person);
   for (const id of told) {
     const you = id === ctx.link.personId;
     await deliverNotice(ctx.link.workspaceId, {
       recipientId: id, senderId: null, quiet: false,
-      subject: you ? "Your link was used" : `A link of ${ctx.view.person} was used`,
-      text: `${you ? "Your" : `${ctx.view.person}'s`} link in a message from Ziffr was used to open it and ${did}, on ${ctx.view.metricName}. ${you ? "If this was not you, open this item in Ziffr and press “This wasn’t me”: your links are ended and the Owners are told." : `If it was not them, they can say so in Ziffr, or you can end their links and, for a Question, reopen it.`}`,
+      subject: you ? "Your link was used" : `A link of ${person} was used`,
+      text: `${you ? "Your" : `${person}'s`} link in a message from Ziffr was used to open it and ${did}, on ${ctx.view.metricName}. ${you ? "If this was not you, open this item in Ziffr and press “This wasn’t me”: your links are ended and the Owners are told." : `If it was not them, they can say so in Ziffr, or you can end their links and, for a Question, reopen it.`}`,
       link: `/actions/${ctx.link.actionId}`,
     }).catch((e) => console.error("The notice of a used link was not sent:", e instanceof Error ? e.message : e));
   }

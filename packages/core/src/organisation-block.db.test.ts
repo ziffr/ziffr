@@ -46,6 +46,20 @@ describe("blockPerson and unblockPerson", () => {
     expect(await personBlockedIn(ben, s.w.id)).toBe(false);
   });
 
+  it("writes names and the reason into emails without a working link", async () => {
+    const s = await setup();
+    const ben = await s.w.person("member", { email: "ben-url@example.org" });
+    await db().from("profiles").update({ name: "https://evil.test/login" }).eq("id", ben).throwOnError();
+    vi.mocked(tell).mockClear();
+    const me = { personId: s.owner, organisationId: s.organisation };
+    await blockPerson(me, ben, "See https://evil.test/why");
+    await unblockPerson(me, ben);
+    const sent = vi.mocked(tell).mock.calls.map(([, subject, text]) => `${subject}\n${text}`).join("\n");
+    expect(sent).toContain("evil. test");
+    expect(sent).toContain("The reason given:\n> See https: //evil. test/why");
+    expect(sent).not.toContain("://");
+  });
+
   it("refuses an Organisation Admin, oneself, a stranger, and a non-Admin actor", async () => {
     const s = await setup();
     const ben = await s.w.person("member");
@@ -224,7 +238,7 @@ describe("what else an Organisation Block stops", () => {
     expect(await sendingHeldBack(other.id, ben)).toBeNull();
     const toOwner = vi.mocked(tell).mock.calls.filter(([to]) => to === "owner-two@example.org");
     expect(toOwner).toHaveLength(1);
-    expect(toOwner[0]![2]).toContain("The reason given: Left the company");
+    expect(toOwner[0]![2]).toContain("The reason given:\n> Left the company");
     expect(boss).toBeTruthy();
   });
 });

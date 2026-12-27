@@ -9,6 +9,7 @@
 // rules); a person reaches only their own rows, and a row of someone else or another Workspace is answered like one
 // that is not there. Admins read the list with masked addresses and the log's statuses, never what was sent.
 import { randomUUID } from "node:crypto";
+import { mailName } from "./mail-links";
 import { Forbidden, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
 import { db } from "./db";
@@ -302,7 +303,7 @@ export async function removePersonalWebhook(actor: Actor, id: string): Promise<v
   const owner = String(row.owner_id);
   await audit(actor, { kind: "webhook.personal_removed", object: { type: "webhook", id: String(row.id), name: String(row.name) }, details: { address, owner_id: owner } });
   const { data: me } = await db().from("profiles").select("id, name").eq("id", actor.personId).maybeSingle();
-  const by = String((me ? (await openNames(actor.workspaceId, [me]))[0].name : null) ?? "An Admin");
+  const by = mailName(String((me ? (await openNames(actor.workspaceId, [me]))[0].name : null) ?? "An Admin"));
   try {
     await deliverNotice(actor.workspaceId, { recipientId: owner, senderId: actor.personId, subject: `Your Webhook was removed: ${String(row.name)}`, text: `${by} removed your Webhook "${String(row.name)}" (${address}). Nothing more is sent to it.`, link: "/settings" });
   } catch (e) {

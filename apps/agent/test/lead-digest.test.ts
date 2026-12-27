@@ -38,7 +38,7 @@ describe("the daily lead digest", () => {
     expect(body).toContain("a@acme.example (business address)");
     expect(body).toContain("asked for a follow-up");
     expect(body).toContain("b@gmail.example (free mail address)");
-    expect(body).toContain("agreed to stay in touch (consent sentence c-2026-12-09)");
+    expect(body).toContain("agreed to stay in touch"); expect(body).not.toContain("c-2026-12-09");
     expect(body).toContain("Note: Call me");
     expect(body).toContain("Business addresses: 1. Free mail addresses: 1.");
     expect(body).toContain("UTC"); expect(body).toContain("Europe/Berlin");

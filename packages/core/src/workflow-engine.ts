@@ -2,6 +2,7 @@
 // Lock, Feed).
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
+import { mailName } from "./mail-links";
 import { rollUpAtLock } from "./raw-roll-up";
 import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";
@@ -1305,7 +1306,7 @@ async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: str
     const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ctx.ws).eq("user_id", previous).maybeSingle();
     if (!member) return;
     // A Guest sees nobody else of the Workspace, also not in what is sent to them.
-    const name = (id: string) => (member.role === "guest" ? null : names.get(id) ?? null);
+    const name = (id: string) => (member.role === "guest" || !names.has(id) ? null : mailName(names.get(id)!));
     const what = `your approval of ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}`;
     const now = name(to) ?? "someone else";
     const text = by === null ? `You are Away, so Ziffr gave ${what} to ${now}.` : `${name(by) ?? "Someone"} handed ${what} to ${now}.`;

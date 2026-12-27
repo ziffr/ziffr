@@ -4,7 +4,7 @@
 // letters/digits/dot/hyphen domain. Logs and errors never carry an address or message text.
 import type { DatabaseSync } from "node:sqlite";
 import { OWNER_MAIL_NAME, mailSender, oneLine, type MailTransport } from "./lead-digest.ts";
-import { logoAttachment } from "./booking-mail.ts";
+import { mailPage, para, wordmarkAttachments } from "./mail-layout.ts";
 import { MAX_NOTE_CHARS } from "./leads.ts";
 import { contactHtml, instantHtml } from "./owner-mail-html.ts";
 import { runBurnAlerts, type SpendSettings } from "./spend.ts";
@@ -40,7 +40,7 @@ function renderContact(r: Row): { subject: string; text: string; html: string } 
 export function renderInstant(r: Row): { subject: string; text: string; html: string } {
   const kind = r.email_kind === "business" ? "business address" : r.email_kind === "free_mail" ? "free mail address" : "address type unknown";
   const consent = r.purpose === "stay_in_touch"
-    ? `yes (consent sentence ${oneLine(r.consent_id, 60) || "unknown"}, at ${r.consent_ts ? stamp(r.consent_ts) : "unknown time"})` : "no (asked for a follow-up only)";
+    ? `yes, on ${r.consent_ts ? stamp(r.consent_ts) : "an unknown date"}` : "no (asked for a follow-up only)";
   const out = ["Hello,", "", "a new lead just left an address in the Ziffr chat.", "",
     `Address: ${oneLine(r.email, 254)} (${kind})`, `Left at: ${stamp(r.ts)}`, `Why: ${r.purpose === "stay_in_touch" ? "agreed to stay in touch" : "asked for a follow-up"}`,
     `Consent to stay in touch: ${consent}`];
@@ -50,7 +50,7 @@ export function renderInstant(r: Row): { subject: string; text: string; html: st
   if (note) out.push(`Note: ${note}`);
   out.push("", "To delete everything about this address: pnpm --filter @ziffr/agent leads:forget <the address above>",
     "The daily summary will still list this lead.", "", "Sent by the Ziffr Sales Agent notify service. It never writes to visitors.");
-  const html = instantHtml({ ts: r.ts, purpose: r.purpose, email: oneLine(r.email, 254), kind: r.email_kind, consentId: oneLine(r.consent_id, 60) || null, note, language: r.language ? oneLine(r.language, 20) : null, when: stamp(r.ts) });
+  const html = instantHtml({ ts: r.ts, purpose: r.purpose, email: oneLine(r.email, 254), kind: r.email_kind, note, language: r.language ? oneLine(r.language, 20) : null, when: stamp(r.ts) });
   return { subject: `New Ziffr chat lead: ${subjectDomain(r.email)}`, text: out.join("\n") + "\n", html };
 }
 
@@ -80,7 +80,7 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
       try {
         if (Number(db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending' WHERE id = ? AND (instant_at IS NULL OR instant_state = 'retry')").run(nowMs, r.id).changes) !== 1) continue;
         const { subject, text, html } = renderContact(r);
-        const mail = { from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.salesTo ?? "sales@ziffr.net", subject, text, html, attachments: [logoAttachment()] };
+        const mail = { from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.salesTo ?? "sales@ziffr.net", subject, text, html, attachments: wordmarkAttachments() };
         // A refused Reply-To must not hold the enquiry back for good: then it goes without one (the address is in the text).
         try { await transport.sendMail({ ...mail, replyTo: r.email }).catch(() => transport.sendMail(mail)); }
         catch (e) { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); throw e; }
@@ -105,7 +105,7 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
         for (const r of rows.slice(0, room)) {
           if (Number(claim.run(nowMs, r.id).changes) !== 1) continue;
           const { subject, text, html } = renderInstant(r);
-          try { await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: [logoAttachment()] }); }
+          try { await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: wordmarkAttachments() }); }
           catch (e) { try { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); } catch { /* stale release frees it */ } throw e; }
           res.sent++;
           try { mark.run(nowMs, "sent", r.id); } catch { console.warn("lead-notify: mail sent but could not be marked; the claim stays to avoid a duplicate"); }
@@ -113,7 +113,7 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
         const over = rows.slice(room);
         if (over.length) {
           if (lastMore === null || nowMs - lastMore >= HOUR) {
-            await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject: "Ziffr chat: more leads are waiting",
+            await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject: "Ziffr chat: more leads are waiting", html: mailPage("Ziffr chat: more leads are waiting", "More leads are waiting", para("More new leads came in than we mail about one by one in an hour. You will find them all in the daily summary."), "Sent by the Ziffr chat. It never writes to visitors."), attachments: wordmarkAttachments(),
               text: "Hello,\n\nmore new leads came in than the instant mails allow per hour. They are not mailed one by one; see the daily summary.\n" });
             lastMore = nowMs;
           }

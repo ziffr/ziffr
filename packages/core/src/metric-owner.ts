@@ -2,6 +2,7 @@
 // already sees it; an Owner or Admin gives any Metric to any Member who can own things. A Guest, a Contact and an Access
 // Key never take it or give it away. The old owner keeps seeing and filling in the Metric as its Editor, the new owner
 // is told through their Delivery Preference once Quiet Hours end, and the Audit Log records from, to and by whom.
+import { mailName } from "./mail-links";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
 import { Forbidden, Refused, type Actor } from "./actor";
@@ -72,10 +73,12 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   await recordVersion("metric", m.id as number, actor.personId, { message: `Handed over from ${fromName} to ${toName}`, always: true, handover: { from, to: toId } });
   // Told like a reminder: by their own way, and not during their Quiet Hours; the old owner too, when someone else did it.
   const link = `/metrics/${m.slug}`;
+  // People chose these names: the notices also go by email, so they stand there cleaned.
+  const [wasSaid, nowSaid, bySaid] = [mailName(fromName), mailName(toName), mailName(byName)];
   const tell = options.tell ?? ((n: Parameters<typeof deliverNotice>[1]) => deliverNotice(ws, n));
   const lose = "If a Share of theirs on it ends, their Derived Metrics, Alerts and Personal Webhooks on it stop.";
-  await tell({ recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? fromName : byName} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${fromName} stays on as Editor. ${lose}`, link, quiet: true });
-  if (actor.personId !== from) await tell({ recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${toName}`, text: `${byName} handed the Metric ${m.name} over to ${toName}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
+  await tell({ recipientId: toId, senderId: actor.personId, subject: `You now own ${m.name}`, text: `${actor.personId === from ? wasSaid : bySaid} handed the Metric ${m.name} over to you. You decide who sees it and who sends its values; ${wasSaid} stays on as Editor. ${lose}`, link, quiet: true });
+  if (actor.personId !== from) await tell({ recipientId: from, senderId: actor.personId, subject: `${m.name} was handed over to ${nowSaid}`, text: `${bySaid} handed the Metric ${m.name} over to ${nowSaid}.${keepOld ? ` You stay on as Editor, so you still see it and can fill in values. ${lose}` : ""}`, link, quiet: true });
   // Offers the previous owner made of it end with the hand-over (spec 0088, D3); the new owner is told. Never fails the hand-over.
   await offersAfterHandOver(ws, { id: m.id as number, name: m.name as string, slug: m.slug as string }, toId, actor.personId, options.tell);
 }

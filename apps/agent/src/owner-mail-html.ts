@@ -1,11 +1,11 @@
 // The HTML parts of the owner's mails (spec 0099): daily summary, instant new-lead mail and burn alert, in Ziffr's look (mail-layout.ts). The plain
-// text of each mail stays the fallback and is built elsewhere. Visitor text (address, note, consent id) is escaped and bounded; the Reply link is
+// text of each mail stays the fallback and is built elsewhere. Visitor text (address, note) is escaped and bounded; the Reply link is
 // only made for a plain address. Dollars and counts only otherwise.
-import { esc, card, figureTable, label, note, ownerMailPage, para, button } from "./mail-layout.ts";
+import { GROUND, INK, MUTED, esc, card, figureTable, label, note, mailPage, para, button } from "./mail-layout.ts";
 import type { CostFigures } from "./spend.ts";
 
 /** One lead as the mails show it; `kind` is the address type from the lead row. */
-export interface LeadView { ts: number; purpose: string; email: string; kind: string | null; consentId: string | null; note: string; language: string | null; when: string }
+export interface LeadView { ts: number; purpose: string; email: string; kind: string | null; note: string; language: string | null; when: string }
 
 const money = (n: number): string => `$${n.toFixed(2)}`;
 const pct = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -22,12 +22,12 @@ function leadCard(l: LeadView): string {
   const title = l.kind === "business" && domain ? domain : l.kind === "free_mail" ? "Private address" : "New lead";
   const kind = l.kind === "business" ? "business address" : l.kind === "free_mail" ? "free mail address" : "address type unknown";
   const ask = l.purpose === "business" ? "Asked about a paid plan" : l.purpose === "stay_in_touch" ? "Agreed to stay in touch" : "Asked for a follow-up";
-  const consent = l.purpose === "stay_in_touch" ? `Yes${l.consentId ? ` (sentence ${esc(l.consentId)})` : ""}` : "No, follow-up only";
+  const consent = l.purpose === "stay_in_touch" ? "Yes" : "No, follow-up only";
   const href = replyHref(l.email);
-  const rows: Array<[string, string]> = [["Address", `${esc(l.email)} <span class="muted" style="color:#625f55;font-weight:400">(${kind})</span>`], ["Asked", esc(ask)], ["Consent", consent], ["Time", esc(l.when)]];
+  const rows: Array<[string, string]> = [["Address", `${esc(l.email)} <span class="muted" style="color:${MUTED};font-weight:400">(${kind})</span>`], ["Asked", esc(ask)], ["Consent", consent], ["Time", esc(l.when)]];
   if (l.language) rows.push(["Language", esc(l.language)]);
   if (l.note) rows.push(["Message", esc(l.note)]);
-  return card(`<p class="ink" style="margin:0 0 6px;font-size:17px;font-weight:700;color:#1c1b18">${esc(title)}</p>${figureTable(rows)}${href ? button(href, "Reply") : ""}`);
+  return card(`<p class="ink" style="margin:0 0 6px;font-size:17px;font-weight:700;color:${INK}">${esc(title)}</p>${figureTable(rows)}${href ? button(href, "Reply") : ""}`);
 }
 
 /** The mail to sales for one contact-form message. The caller has already cut every text to a single bounded line. */
@@ -38,7 +38,7 @@ export function contactHtml(c: { name: string; company: string; email: string; p
   rows.push(["Time", esc(c.when)]);
   if (c.message) rows.push(["Message", esc(c.message)]);
   const href = replyHref(c.email, c.plan ? `Ziffr ${c.plan}` : "Ziffr plans");
-  return ownerMailPage("A plan enquiry", para(`Someone asked about ${c.plan ? `the ${esc(c.plan)} plan` : "a plan"} on ziffr.net.`) + card(figureTable(rows) + (href ? button(href, "Reply") : "")), "Sent by the Ziffr Sales Agent notify service. It never writes to visitors.");
+  return mailPage("A plan enquiry", "A plan enquiry", para(`Someone asked about ${c.plan ? `the ${esc(c.plan)} plan` : "a plan"} on ziffr.net.`) + card(figureTable(rows) + (href ? button(href, "Reply") : "")), "Sent by the Ziffr chat. It never writes to visitors.");
 }
 
 /** The spend table; `credits` shows only when a balance is set. */
@@ -61,18 +61,18 @@ export function digestHtml(a: { title: string; intro: string; leads: LeadView[];
   }
   if (a.leads.length) parts.push(label(a.leads.length === 1 ? "The lead" : "The leads"), a.leads.map(leadCard).join(""));
   if (a.more > 0) parts.push(para(esc(`${a.more} more new lead(s) are not listed here; they will come in the next summary.`)));
-  return ownerMailPage(a.title, parts.join("\n"), "Sent by the Ziffr Sales Agent service. It never writes to visitors itself.");
+  return mailPage(a.title, a.title, parts.join("\n"), "Sent by the Ziffr chat. It never writes to visitors itself.");
 }
 
 /** The instant mail for one new lead. */
 export function instantHtml(l: LeadView): string {
-  return ownerMailPage("A new lead in the Ziffr chat", para("Someone just left an address in the chat.") + leadCard(l) + para(`<span class="muted" style="font-size:14px;color:#625f55">The daily summary will still list this lead.</span>`), "Sent by the Ziffr Sales Agent notify service. It never writes to visitors.");
+  return mailPage("A new lead in the Ziffr chat", "A new lead in the Ziffr chat", para("Someone just left an address in the chat.") + leadCard(l) + para(`<span class="muted" style="font-size:14px;color:${MUTED}">The daily summary will still list this lead.</span>`), "Sent by the Ziffr chat. It never writes to visitors.");
 }
 
 /** The burn alert page: what happened, as a clear note, and how to switch the chat off. */
 export function burnAlertHtml(why: string, capUsd: number): string {
-  const cmd = (c: string): string => `<p style="margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#f4f3ef;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#1c1b18" class="inner ink">${esc(c)}</p>`;
-  return ownerMailPage("The Ziffr chat is spending fast", note(`<strong>${esc(why)}</strong>`) + label("Switch the chat off now (no restart needed)") + cmd("docker exec ziffr-agent-agent-1 touch /data/OFF")
+  const cmd = (c: string): string => `<p style="margin:0 0 12px;padding:10px 12px;border-radius:8px;background:${GROUND};font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:${INK}" class="inner ink">${esc(c)}</p>`;
+  return mailPage("The Ziffr chat is spending fast", "The Ziffr chat is spending fast", note(`<strong>${esc(why)}</strong>`) + label("Switch the chat off now (no restart needed)") + cmd("docker exec ziffr-agent-agent-1 touch /data/OFF")
     + label("Switch it on again") + cmd("docker exec ziffr-agent-agent-1 rm /data/OFF")
-    + para(esc(`The daily cap of ${money(capUsd)} stops the chat anyway; it then shows the hand-off instead of answering.`)), "You get at most one mail per reason every 6 hours. Sent by the Ziffr Sales Agent notify service.");
+    + para(esc(`The daily cap of ${money(capUsd)} stops the chat anyway; it then shows the hand-off instead of answering.`)), "You get at most one mail per reason every 6 hours. Sent by the Ziffr chat.");
 }

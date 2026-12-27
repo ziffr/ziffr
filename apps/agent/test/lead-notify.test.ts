@@ -28,7 +28,7 @@ describe("the instant lead mail", () => {
     expect(t.sent).toHaveLength(2);
     expect(t.sent[0].subject).toBe("New Ziffr chat lead: acme.example");
     expect(t.sent[0].text).toContain("a@acme.example (business address)");
-    expect(t.sent[0].text).toContain("consent sentence c-1");
+    expect(t.sent[0].text).toContain("yes, on "); expect(t.sent[0].text).not.toContain("c-1");
     expect(t.sent[0].text).toContain("leads:forget");
   });
   it("marks nothing on failure and succeeds on the retry", async () => {

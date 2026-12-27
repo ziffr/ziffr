@@ -22,9 +22,9 @@ import { sendingLimitDefault } from "./sending-limits";
 import { settingsInEffect, settingsInEffectFresh, type Settings } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { signDigestToken } from "./usage-digest-token";
-import { emailHtml, emailLogo, LOGO_CID, WORDMARK_CID, ziffrEmailHtml, type EmailContent } from "./branded-email";
+import { emailHtml, emailLogo, LOGO_CID, WORDMARK_CID, ziffrEmailHtml, LAYOUT_MARK, type EmailContent } from "./branded-email";
 import { EMAIL_WORDMARK_PNG } from "./email-wordmark.generated";
-import { appendedLink, buttonTo, plainWords, unlinked, type MailAction } from "./mail-links";
+import { appendedLink, buttonTo, plainWords, mailName, unlinked, type MailAction } from "./mail-links";
 import { workspaceLook } from "./workspace-look";
 import { claimTrialSend, keepInOutbox } from "./trials";
 import { sendingHeldBack } from "./user-block";
@@ -74,7 +74,7 @@ export type OutgoingMail = { to: string; subject: string; text: string; html?: s
 export type SentBy = { name: string; email?: string | null; did: string };
 
 /** The line that says so, in Ziffr's own words (also added to the plain text): the Workspace's brand never replaces it. */
-export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for ${unlinked(headerSafe(by.name))}${by.email ? ` (${unlinked(headerSafe(by.email))})` : ""}, who ${by.did} ${unlinked(headerSafe(workspace))}.`;
+export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for ${mailName(by.name)}${by.email ? ` (${unlinked(headerSafe(by.email))})` : ""}, who ${by.did} ${mailName(workspace)}.`;
 
 /** The HTML part, logo and sender name of an email in a Workspace's Theme (GLOSSARY: Theme), for the words in `text`. The
  * From name is always "<Workspace> via <Installation's sender name>", so the brand never passes for Ziffr itself. */
@@ -83,7 +83,7 @@ export async function brandedParts(workspaceId: string, content: Pick<EmailConte
   try {
     const look = await workspaceLook(workspaceId);
     const logo = emailLogo(look) ?? undefined;
-    return { html: emailHtml(look, { ...content, ...(by ? { sentBy: sentByLine(by, look.name) } : {}) }, { logo: Boolean(logo) }), ...(logo ? { logo } : {}), fromName: look.name };
+    return { html: emailHtml(look, { ...content, ...(by ? { sentBy: sentByLine(by, look.name) } : {}) }, { logo: Boolean(logo) }), ...(logo ? { logo } : {}), fromName: mailName(look.name) };
   } catch {
     return { html: inZiffrsLook(content) };
   }
@@ -92,12 +92,17 @@ export async function brandedParts(workspaceId: string, content: Pick<EmailConte
 /** The HTML of an email that carries no Workspace's brand. */
 const inZiffrsLook = (content: Pick<EmailContent, "text" | "stop" | "action" | "preferences">) => ziffrEmailHtml({ ...content, sentBy: "Sent by Ziffr." });
 
+// The mail's own page when it is Ziffr's layout, else its words drawn in Ziffr's look: an HTML part a caller built
+// some other way is never sent.
+const inLayout = (mail: Pick<OutgoingMail, "text" | "html" | "action">): string =>
+  mail.html?.includes(LAYOUT_MARK) ? mail.html : inZiffrsLook({ text: mail.text, action: mail.action });
+
 /** An email as it leaves, whoever worded it: the plain text with each address Ziffr added (its action and its stop
  * link) on a line of its own in angle brackets, and always an HTML part beside it, in Ziffr's own look when the caller
  * brought none. Every send goes through this. */
 export function composed(mail: OutgoingMail): OutgoingMail {
   const added = [mail.action?.url, mail.unsubscribe].filter((u): u is string => Boolean(u));
-  return { ...mail, text: plainWords(mail.text, added), html: mail.html ?? inZiffrsLook({ text: mail.text, action: mail.action }) };
+  return { ...mail, text: plainWords(mail.text, added), html: inLayout(mail) };
 }
 
 /** Sends one email and returns the provider's Message-ID; tests pass their own. */
@@ -212,12 +217,14 @@ export function smtpMessage(mail: OutgoingMail, settings: Settings): SendMailOpt
   const sender = mail.from ?? String(settings.ZIFFR_MAIL_FROM);
   const name = sender.match(/^\s*([^<]+?)\s*</)?.[1];
   const address = fromAddress(settings, sender);
-  const attachments = [...pictures(mail), ...(mail.files ?? []).map((f) => ({ ...f, contentDisposition: "attachment" as const }))];
+  // The last step before the wire: whatever built this message, it leaves in Ziffr's layout.
+  const html = inLayout(mail);
+  const attachments = [...pictures({ ...mail, html }), ...(mail.files ?? []).map((f) => ({ ...f, contentDisposition: "attachment" as const }))];
   return {
     // "<Workspace> via Ziffr": the Workspace's name is a label, Ziffr's own sender name stays in it.
     from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address } : name ? { name: headerSafe(name), address } : address,
     to: mail.to, subject: mail.subject, text: mail.text, ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
-    ...(mail.html ? { html: mail.html } : {}),
+    html,
     ...(attachments.length ? { attachments } : {}),
     // Automated mail: no out-of-office replies to it (RFC 3834). One-click unsubscribe where it applies (RFC 8058).
     headers: {

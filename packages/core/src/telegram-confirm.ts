@@ -12,12 +12,13 @@
 // link; the hash also says how many tries were spent. TELEGRAM_CONFIRM_TRIES wrong numbers end the request. One thing
 // waits per person: a newer code or a newer request ends the last. The emails per person are limited in the database.
 import { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { mailName } from "./mail-links";
 import { telegramAccountName } from "./connection-notice-words";
 import { tellDisconnected } from "./connection-notices";
 import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
-import { headerSafe, mailOn } from "./mail";
+import { mailOn } from "./mail";
 import { openNames } from "./sealed-columns";
 import { secretsKey } from "./secrets";
 import { settingsInEffect } from "./settings-in-effect";
@@ -115,7 +116,7 @@ export async function askContactToConfirm(workspaceId: string, personId: string,
     const delivery = await deliverEmailNotice(workspaceId, {
       recipientId: personId, subject: "Confirm Telegram for Ziffr",
       text: [
-        `A Telegram account asks to be connected to you in the workspace “${headerSafe(workspace)}” on Ziffr, started from your personal form link.`,
+        `A Telegram account asks to be connected to you in the workspace “${mailName(workspace)}” on Ziffr, started from your personal form link.`,
         `Telegram account: ${account}`,
         "If you confirm, Ziffr sends that account your messages from this workspace, about every number you are asked for: requests, reminders, questions and replies, which can quote values. Answers from it count as yours.",
         `If you started this yourself, open the link, type the four-digit number the Ziffr bot sent to your own Telegram chat, and press Confirm within ${TELEGRAM_CONFIRM_MINUTES} minutes. Never type a number someone else gave you. Otherwise ignore this email. Nothing is connected without your confirmation.`,
@@ -206,7 +207,7 @@ export async function confirmTelegram(token: string, number: unknown): Promise<T
     await deliverNotice(f.workspaceId, {
       recipientId: f.personId, senderId: null, via: "email", subject: "Telegram is connected to Ziffr",
       text: [
-        `Telegram is now connected to you in the workspace “${headerSafe(workspace)}” on Ziffr.\nTelegram account: ${f.account}`,
+        `Telegram is now connected to you in the workspace “${mailName(workspace)}” on Ziffr.\nTelegram account: ${f.account}`,
         "From now on, Ziffr can send that account your messages from this workspace, and answers from it count as yours.",
         "To stop it, send /stop to the Ziffr bot from that account. If you did not confirm this, tell an Owner or Admin of the workspace at once.",
       ].join("\n\n"),

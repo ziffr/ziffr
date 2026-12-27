@@ -12,6 +12,7 @@ import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { signInvitationStopToken } from "@ziffr/core/invitation-stop";
 import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core/mail";
+import { mailName } from "@ziffr/core/mail-links";
 import { claimTrialReleaseMail } from "@ziffr/core/trial-release-lists";
 import { assertMayLeave, neverRouted } from "@ziffr/core/practice";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
@@ -78,7 +79,7 @@ export async function inviteRecipient(actor: Actor, listId: string, address: str
   try {
     await sendMail({
       to, subject: `${domain} shares numbers with you`, unsubscribe: stopUrl,
-      text: `${domain} (verified) shares numbers with you on Ziffr, in the list "${list.name}".\n\nTo see them, open ${deps.base}/r and ask for a sign-in link for this address. Open the link in the same browser you asked from.\n\nIf you did not expect this, ignore this message: nothing happens until you ask for the link.\n\nDo not invite me again (from any workspace on this Ziffr): ${stopUrl}`,
+      text: `${domain} (verified) shares numbers with you on Ziffr, in the list "${mailName(list.name)}".\n\nTo see them, open ${deps.base}/r and ask for a sign-in link for this address. Open the link in the same browser you asked from.\n\nIf you did not expect this, ignore this message: nothing happens until you ask for the link.\n\nDo not invite me again (from any workspace on this Ziffr): ${stopUrl}`,
     }, actor.workspaceId, deps.transport);
     // Only now may notices go to this Recipient: an invitation that was held never makes them live for notices (spec 0081).
     await db().from("release_list_recipients").update({ invited_mail_at: new Date().toISOString() }).eq("id", id);

@@ -9,12 +9,13 @@
 // Installation's secrets key. TEAMS_CONFIRM_TRIES wrong numbers end the request. One thing waits per person: a newer
 // code or request ends the last. The emails per person are limited in the database.
 import { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { mailName } from "./mail-links";
 import { teamsAccountName } from "./connection-notice-words";
 import { tellDisconnected } from "./connection-notices";
 import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
-import { headerSafe, mailOn } from "./mail";
+import { mailOn } from "./mail";
 import { heldBack, practiceFor } from "./practice";
 import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 import { openNames } from "./sealed-columns";
@@ -131,7 +132,7 @@ export async function askTeamsContactToConfirm(workspaceId: string, personId: st
     const delivery = await deliverEmailNotice(workspaceId, {
       recipientId: personId, subject: "Confirm Teams for Ziffr",
       text: [
-        `A Microsoft Teams account asks to be connected to you in the workspace “${headerSafe(workspace)}” on Ziffr, with a code from your personal form.`,
+        `A Microsoft Teams account asks to be connected to you in the workspace “${mailName(workspace)}” on Ziffr, with a code from your personal form.`,
         `Teams account: ${shown}`,
         "If you confirm, Ziffr can send that account your messages from this workspace, about every number you are asked for: requests, reminders, questions and replies, which can quote values. Answers from it count as yours.",
         `If you started this yourself, open the link, type the four-digit number the Ziffr app sent to your own Teams chat, and press Confirm within ${TEAMS_CONFIRM_MINUTES} minutes. Never type a number someone else gave you. Otherwise ignore this email. Nothing is connected without your confirmation.`,
@@ -214,7 +215,7 @@ export async function confirmTeams(token: string, number: unknown): Promise<Team
     await deliverNotice(f.workspaceId, {
       recipientId: f.personId, senderId: null, via: "email", subject: "Teams is connected to Ziffr",
       text: [
-        `Microsoft Teams is now connected to you in the workspace “${headerSafe(workspace)}” on Ziffr.\nTeams account: ${f.account}`,
+        `Microsoft Teams is now connected to you in the workspace “${mailName(workspace)}” on Ziffr.\nTeams account: ${f.account}`,
         "From now on, Ziffr can send that account your messages from this workspace, and answers from it count as yours.",
         "To stop it, remove the Ziffr app in Teams from that account. If you did not confirm this, tell an Owner or Admin of the workspace at once.",
       ].join("\n\n"),

@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.ts";
-import { bookingIcs, foldLine, logoAttachment, renderBookingMail, type Booking } from "../src/booking-mail.ts";
+import { bookingIcs, foldLine, renderBookingMail, type Booking } from "../src/booking-mail.ts";
+import { LAYOUT_MARK, wordmarkAttachments } from "../src/mail-layout.ts";
 import { createCalendlyPoller, loadCalendlySettings, type BookingMail, type BookingTransport } from "../src/calendly-notify.ts";
 
 const T = 1_800_000_000_000, MIN = 60_000, H = 3_600_000;
@@ -60,7 +61,7 @@ describe("the booking mail", () => {
     expect((await createCalendlyPoller(db, t, cfg, w2.fetchFn).tick(T + 6 * MIN)).sent).toBe(0); // restart
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0].to).toBe("new@acme.example");
-    expect(t.sent[0].attachments.map((a) => a.filename)).toEqual(["ziffr-logo.png", "invite.ics"]); expect(t.sent[0].attachments[0].cid).toBe("ziffr-logo");
+    expect(t.sent[0].attachments.map((a) => a.filename)).toEqual(["ziffr-wordmark.png", "ziffr-wordmark-dark.png", "invite.ics"]); expect(t.sent[0].attachments[0].cid).toBe("ziffr-wordmark");
     expect(JSON.stringify(db.prepare("SELECT * FROM bookings").all())).not.toMatch(/acme|Ada/);
   });
   it("waits for its next due time", async () => {
@@ -125,18 +126,17 @@ describe("the mail text and calendar file", () => {
   it("never puts a hostile name into the mail and has no images or scripts", () => {
     const m = renderBookingMail(B, T);
     expect(m.html).not.toContain("<script>"); expect(m.html).not.toContain("&lt;script&gt;"); expect(m.html).toContain("Hi,");
-    expect(m.html).not.toMatch(/<script/i); expect(m.html.match(/<img[^>]*>/g)).toHaveLength(1); expect(m.html.match(/src="[^"]*"/g)).toEqual(['src="cid:ziffr-logo"']);
+    expect(m.html).not.toMatch(/<script/i); expect(m.html.match(/src="[^"]*"/g)).toEqual(['src="cid:ziffr-wordmark"', 'src="cid:ziffr-wordmark-dark"']);
     expect(m.text).not.toMatch(/\nBcc:/); expect(m.text).toContain("https://meet.google.com/abc");
     expect(m.html).toContain("a=1&amp;b=2");
     expect(renderBookingMail({ ...B, joinUrl: "javascript:alert(1)" }, T).html).not.toContain("javascript:");
   });
-  it("carries the logo as a cid attachment with alt text, no remote resources, and a button colour no link rule can change", () => {
-    const m = renderBookingMail(B, T), a = logoAttachment();
-    expect(m.html).toMatch(/<img src="cid:ziffr-logo" width="120" height="52" alt="Ziffr"/);
-    expect(a.cid).toBe("ziffr-logo"); expect(a.contentType).toBe("image/png"); expect(a.content.length).toBeLessThan(15_000); expect(a.content.subarray(1, 4).toString()).toBe("PNG");
+  it("is in Ziffr's layout with the wordmark attached, no remote resources, and a button colour no link rule can change", () => {
+    const m = renderBookingMail(B, T);
+    expect(m.html).toContain(LAYOUT_MARK); expect(wordmarkAttachments().map((a) => a.cid)).toEqual(["ziffr-wordmark", "ziffr-wordmark-dark"]);
     expect(m.html).not.toMatch(/url\(|@import|<link/i);
-    expect(m.html).toContain("color:#ffffff;text-decoration:none"); expect(m.html).toContain(".btn1{color:#1c1b18 !important}"); expect(m.html).toContain(".btn2{color:#f0eee8 !important}");
-    expect(m.html).not.toMatch(/[;}{]a\{/); expect(m.html).toContain(".lnk{color:#7fa6f0 !important}");
+    expect(m.html).toContain("color:#ffffff;text-decoration:none"); expect(m.html).toContain(".btn1{color:"); expect(m.html).toContain(".btn2{color:");
+    expect(m.html).not.toMatch(/[;}{]a\{/); expect(m.html).toContain(".lnk{color:");
     expect(m.html).toContain("You are getting this because you booked a call at ziffr.net"); expect(m.html).toContain("Stefan, Founder of Ziffr"); expect(m.html).toContain("Try the demo");
   });
   it("makes a PUBLISH calendar file with a stable UID, UTC times and folded lines", () => {

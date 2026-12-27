@@ -8,7 +8,7 @@
 // action the caller names is a button, and every address in the words shows where it leads, cut short (mail-links.ts).
 // The plain-text part is the caller's own text and is always sent too. Pure.
 import { EMAIL_COLOURS, EMAIL_FONT_STACK, EMAIL_RADIUS } from "@ziffr/design-tokens/email";
-import { aroundAction, shownTarget, unlinked, type MailAction } from "./mail-links";
+import { aroundAction, mailName, shownTarget, type MailAction } from "./mail-links";
 import { contrastRatio, onFill, readableOn, type ThemeLook } from "./theme-look";
 import { fontOf } from "./themes";
 
@@ -20,6 +20,10 @@ export const WORDMARK_CID = { light: "ziffr-wordmark", dark: "ziffr-wordmark-dar
 
 /** The size an email shows either wordmark picture at, its clear space included (scripts/app-icons.mjs). */
 export const WORDMARK_SIZE = { width: 90, height: 48 } as const;
+
+/** The mark every page of this layout carries. An HTML part without it is not Ziffr's layout, and no mail leaves with
+ * one (mail.ts). Words people wrote cannot make it: they are escaped. */
+export const LAYOUT_MARK = "<!--ziffr-layout-->";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -101,7 +105,7 @@ export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?:
   const width = Math.min(look.logoWidth, 200);
   const height = Math.max(16, Math.min(56, Math.round(width / look.logoRatio)));
   // A name people chose is never a link in the header or the footer, also not one a mail app would make by itself.
-  const name = unlinked(look.name);
+  const name = mailName(look.name);
   return layout({
     name,
     light: { canvas: look.canvas, surface: look.surface, ink: look.ink, muted: look.muted, rule: look.rule, accent: look.accent },
@@ -112,7 +116,7 @@ export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?:
       : `<span class="ink" style="font:600 20px/1.2 ${heading};color:${base.ink};">${esc(name)}</span>`,
     headerPadding: "24px 28px 8px",
     // Ziffr's own identity stays in every email: whatever the Theme's footer says, this line says who sent it and through what.
-    footer: [unlinked(look.footer), content.sentBy ?? `Sent by Ziffr for ${name}`],
+    footer: [mailName(look.footer, 500), content.sentBy ?? `Sent by Ziffr for ${name}`],
   }, content, opts.scheme);
 }
 
@@ -197,6 +201,7 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
     .flatMap(([url, label]) => url ? [`<a href="${esc(safeUrl(url))}" class="muted" style="color:${base.muted};text-decoration:underline;">${label}</a>`] : []);
   const preferences = own.length ? `<p style="margin:0 0 8px;font-size:13px;">${own.join(" &nbsp;&middot;&nbsp; ")}</p>` : "";
   return `<!doctype html>
+${LAYOUT_MARK}
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(name)}</title><style>${css}</style></head>
 <body class="bg" style="margin:0;padding:0;background-color:${base.canvas};">
 ${content.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(content.preheader)}</div>` : ""}
