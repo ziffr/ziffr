@@ -3,6 +3,7 @@
 // A Metric and a Feed Key by their names, the language, and the code to copy. All text comes from lib/connect-examples
 // (pure). Security: the page holds no key and sends nothing; a key is chosen by the name it was given and the code carries
 // a placeholder with that name, never the key's value (shown once when it was made, then unreadable).
+import type { MakeTemplateInfo } from "@ziffr/core/make-blueprint";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Workflow } from "lucide-react";
@@ -22,12 +23,12 @@ const ANSWERS: [string, string][] = [
 ];
 
 /** A Metric as the picker shows it; the option's value is its slug. */
-type PickMetric = { id: number; slug: string; name: string };
+type PickMetric = { id: number; slug: string; name: string; period: string };
 /** A key as the picker shows it: by the name it was given (its value is never known here). */
 export type PickKey = { value: string; name: string; route: ExampleRoute; feedId: string | null; feedName: string | null };
 
 /** The picker and the code. `initialFeedId` (from the Feeds page, step 2) preselects that Feed's newest key. */
-export function SendValues({ address, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
+export function SendValues({ address, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
   const first = (initialFeedId && keys.find((k) => k.feedId === initialFeedId)?.value) || keys[0]?.value || "";
   const [keyValue, setKeyValue] = useState(first);
   const key = keys.find((k) => k.value === keyValue);
@@ -77,7 +78,7 @@ export function SendValues({ address, metrics, keys, feeds, templates, makeTempl
       )}
       <div role="tablist" aria-label="Language" className="flex flex-wrap items-center gap-1">
         {examples.map((e) => <Button key={e.id} role="tab" aria-selected={e.id === shown.id} size="sm" variant={e.id === shown.id ? "default" : "outline"} className="max-md:h-11" onClick={() => setWhich(e.id)}>{e.label}</Button>)}
-        {shown.id === "n8n" && canFeed && <Button size="sm" variant="outline" className="ml-auto max-md:h-11" onClick={() => setPanel(true)}><Workflow aria-hidden /> Templates</Button>}
+        {canFeed && !demo && <Button size="sm" variant="outline" className="ml-auto max-md:h-11" onClick={() => setPanel(true)}><Workflow aria-hidden /> Templates</Button>}
       </div>
       <div className="relative">
         <pre className="overflow-x-auto rounded-[var(--radius-control)] bg-muted p-3 text-xs leading-relaxed" tabIndex={0}><code>{shown.text}</code></pre>
@@ -100,7 +101,7 @@ export function SendValues({ address, metrics, keys, feeds, templates, makeTempl
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">Every code and what to do about it: the Feeds guide, &ldquo;When something goes wrong&rdquo;.</p>
       </details>
-      {canFeed && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...metrics.feed, ...metrics.person]} feeds={feeds} templates={templates} makeTemplates={makeTemplates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
+      {canFeed && !demo && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...new Map([...metrics.feed, ...metrics.person].map((m) => [m.id, m])).values()]} feeds={feeds} templates={templates} makeTemplates={makeTemplates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
     </section>
   );
 }

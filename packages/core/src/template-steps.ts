@@ -9,8 +9,8 @@
 export type Step = { text: string; link?: "feeds" | "check" };
 /** The steps and the things to watch on the first run of one template. */
 export type TemplateSteps = { steps: Step[]; watch: string[]; /** The honest line about trials against a real account (template-tried.ts), when known. */ tried?: string };
-/** What fills the placeholders: this Ziffr's address, the Feed's name, the Metrics' slugs, the file's name, the name of the credential slot the file holds ("Ziffr Feed Key: <Feed name>") and the link to the Feed's Check my setup, written out in full. Never a key. */
-export type StepValues = { address: string; feed: string; slugs: string[]; file: string; credential: string; checkLink: string };
+/** What fills the placeholders: this Ziffr's address, the Feed's name, the Metrics' slugs, the file's name, the name of the credential slot the file holds ("Ziffr Feed Key: <Feed name>") and the link to the Feed's Check my setup, written out in full. Never a key; `keyInFile` only says the file already holds one. */
+export type StepValues = { address: string; feed: string; slugs: string[]; file: string; credential: string; checkLink: string; keyInFile?: boolean };
 
 type SharedStep = string | { text: string; link?: "feeds" | "check" };
 /** The shape of `template-steps.json`. */
@@ -80,7 +80,9 @@ export function stepsOf(data: StepsData, key: string, v: StepValues): TemplateSt
     if (!list) throw new Error(`Watch list "@${m[1]}" is not in the shared lists.`);
     return list.map((x) => fill(x, v));
   });
-  return { steps: t.steps.map((s) => resolveStep(data, s, v)), watch };
+  // A file that already holds its key needs no key to be made, and no credential to be filled.
+  const steps = v.keyInFile ? t.steps.flatMap((s) => (s === "@feedKey" || /Feed Key after `Bearer/.test(s) ? [] : s === "@headerAuth" ? ["@keyInFile"] : [s])) : t.steps;
+  return { steps: steps.map((s) => resolveStep(data, s, v)), watch };
 }
 
 /** Plain words for an email or a plain-text line: the `code` and **bold** marks taken off. */

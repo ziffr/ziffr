@@ -26,6 +26,8 @@ import { attempt } from "@/lib/action-result";
 import { asVisitor, attemptAsVisitor } from "@/lib/demo-write";
 import { isActionError, type ActionError } from "@/lib/action-error";
 import { LimitReached } from "@ziffr/core/workspace-limits";
+import * as feeds from "@ziffr/core/feeds";
+import { templateFeedMode } from "@ziffr/core/feed-template-slots";
 import type { SourceId } from "@ziffr/core/types";
 
 // Thin calls into the core, which checks who acts and in which Workspace. Demo Mode's "view as" lives here: it only
@@ -64,8 +66,25 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
     const back = num("duplicate_of") ? `copy=${num("duplicate_of")}` : num("from_catalog_id") ? `catalog=${num("from_catalog_id")}` : "scratch=1";
     redirect(`/metrics/new?${back}`);
   }
+  // "A new Feed" and a template (Owners and Admins, never in the demo: the core refuses): the Feed is made and linked now,
+  // and the Metric's page opens the template's download. A failure leaves the Metric, and says it is only partly set up.
+  const newFeed = String(form.get("new_feed") ?? "").trim();
+  const template = String(form.get("template") ?? "");
+  let feedId = String(form.get("feeds") ?? "");
+  let partly = "warning" in made && Boolean(made.warning);
+  if (newFeed && "id" in made) {
+    try {
+      const by = await currentActor();
+      feedId = (await feeds.createFeed(by, newFeed, template ? templateFeedMode(template) : "state")).id;
+      await feeds.addFeedToMetric(by, made.id, feedId);
+    } catch {
+      partly = true;
+      feedId = "";
+    }
+  }
   revalidatePath("/", "layout");
-  redirect(`/metrics/${made.slug}?created=1${"warning" in made && made.warning ? "&partly=1" : ""}`);
+  const open = template && feedId ? `&tab=settings&template=${encodeURIComponent(template)}&feed=${encodeURIComponent(feedId)}` : "";
+  redirect(`/metrics/${made.slug}?created=1${partly ? "&partly=1" : ""}${open}`);
 }
 
 /** Creates a Derived Metric from the "Calculated from other Metrics" form: back to the form with the core's words

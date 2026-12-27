@@ -2,7 +2,7 @@
 
 This n8n workflow reads a Notion database every morning and records its numbers as the values of your Metrics. Use it when your team keeps the numbers in Notion.
 
-It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your Notion and never holds your Notion login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your Notion and never holds your Notion login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that you keep in an n8n credential (a file downloaded in Ziffr with a new key holds the key itself, so do not share that file).
 
 <!-- tried:start n8n/notion (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -34,7 +34,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 
 <!-- steps:start n8n/notion (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In Notion make an internal integration: open notion.so/profile/integrations, choose **New integration**, type **Internal**, and give it **Read content** access only. Copy its secret.
 3. **Share the database with the integration.** This is the step people miss: an integration sees nothing until a page is shared with it. Open the database in Notion, choose the **...** menu at the top right, then **Connections**, and add your integration. Without this the run stops with an error saying the database cannot be found.
 4. Copy the database's id: the 32 characters in its address, between the last `/` and the `?` (open the database as a full page first).

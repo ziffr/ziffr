@@ -2,7 +2,7 @@
 
 This n8n workflow reads a Google Sheet every morning and records its numbers as the values of your Metrics. Use it when somebody already keeps numbers such as headcount, absence or monthly cost in a sheet and nobody should have to retype them.
 
-It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Google account. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your Google account. It sends through a [Feed](../guides/feeds.md), with a Feed Key that you keep in an n8n credential (a file downloaded in Ziffr with a new key holds the key itself, so do not share that file).
 
 <!-- tried:start n8n/google-sheets (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -44,9 +44,9 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 
 <!-- steps:start n8n/google-sheets (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
-1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In n8n choose **Workflows, Import from file** and pick `google-sheets-feed.json`.
-3. Open the **Settings** node and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
+3. Open the **Settings** node and check the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab; fill in what you did not type at download. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
 4. Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.
 5. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
 6. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).

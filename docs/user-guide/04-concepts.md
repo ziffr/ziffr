@@ -41,7 +41,7 @@ When you look at a longer period, the **Aggregation** decides how values combine
 
 ## Someone gives each value
 
-The people who send values are **Submitters**: a Member of the team, a Guest, a **Contact** who never signs in (such as a bookkeeper), or a **Feed**, a program that reads another system.
+The people who send values are **Submitters**: a Member of the team, a Guest, a **Contact** who never signs in (such as a bookkeeper), or a **Feed**, a program that reads another system. Where a Metric gets its Feed, Owners and Admins are offered a **ready-made template** for that program ([Metrics](10-metrics.md)).
 
 Values arrive through a **Source**: the personal form link, email, Slack, Telegram, Microsoft Teams, WhatsApp (a preview) or the API. Which ones a Metric accepts is set on the Metric. Ziffr knows who may send which number: a **Token** links one Submitter to one Metric. You never see it; you just answer the message you got.
 

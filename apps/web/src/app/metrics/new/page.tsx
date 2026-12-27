@@ -1,7 +1,9 @@
 import { NativeSelect } from "@/components/ui/native-select";
 import { FoldGroup } from "@/components/fold-group";
 import { WhoSendsIt } from "./who-sends-it";
+import { PeriodField, PeriodProvider } from "./period";
 import { feedChoices } from "@ziffr/core/feeds";
+import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { randomUUID } from "node:crypto";
@@ -54,7 +56,6 @@ import { CalculatedTabs } from "./calculated-tabs";
 import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
-import { PeriodOptions } from "@/components/period-options";
 import { teamsOffered } from "@ziffr/core/teams-api";
 import { AggregationSelect } from "./aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
@@ -176,6 +177,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           <p className="mt-2 text-sm text-muted-foreground">Owner: you ({people.find((p) => p.id === viewer)?.name}). The owner keeps the description up to date and accepts corrections to its values.</p>
         </div>
         <UnitProvider format={d.format} unit={d.unit} unitPosition={d.unit_position} decimals={d.decimals} money={money} numberStyle={numberStyle} maxDecimals={4} idPrefix="new">
+        <PeriodProvider initial={d.period}>
         <div className="space-y-4">
           <Section title="What do you want to follow?">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -188,9 +190,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               <UnitInput />
               <UnitExample className="-mt-2 text-xs text-muted-foreground sm:col-span-2" />
               <F label="How often" hint="One value per period.">
-                <NativeSelect name="period" defaultValue={d.period} className="w-full">
-                  <PeriodOptions />
-                </NativeSelect>
+                <PeriodField />
               </F>
               <F label="Which way is good">
                 <NativeSelect name="polarity" defaultValue={d.polarity} className="w-full">
@@ -207,7 +207,8 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             initial={people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => p.id)}
             viewer={viewer}
             feeds={feeds}
-            mayCreateFeeds={actor.role === "owner" || actor.role === "admin"}
+            mayCreateFeeds={!demo && (actor.role === "owner" || actor.role === "admin")}
+            templates={!demo && (actor.role === "owner" || actor.role === "admin") ? feedTemplates().map(({ id, label, reads, needs, group, period, figures }) => ({ id, label, reads, needs, group, period, figures })) : []}
           >
             {copy?.workflow && (
               <F label="Workflow" hint="The path its values take each period, as for the original.">
@@ -281,6 +282,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
             <p id="new-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>
           </Section>
         </div>
+        </PeriodProvider>
         </UnitProvider>
       </CreateForm>
     </>

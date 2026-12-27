@@ -20,7 +20,7 @@ import { downloadFileName, nextStepsFor, stepsKey } from "./template-steps-data"
 export const TEMPLATE_STEPS_MAILS_PER_HOUR = 3;
 
 /** What the mail is for: the tool and template, the Metrics (by id) and the Feed (by id) the person downloaded for. */
-export type TemplateStepsMailInput = { tool: "n8n" | "make" | "zapier"; template: string; metrics: number[]; feedId: string };
+export type TemplateStepsMailInput = { tool: "n8n" | "make" | "zapier"; template: string; metrics: number[]; feedId: string; /** The downloaded file already holds its key (never the key itself). */ keyInFile?: boolean };
 
 /** The person asked for these steps too often. */
 export class TemplateStepsMailLimit extends Refused {
@@ -38,7 +38,7 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   const metrics = await checkedMetrics(actor, input.metrics);
   const feedName = unlinked(headerSafe(feed.name)).replace(/[“”"«»„]/g, "'").slice(0, 80);
   // The credential name is made from the Feed's name alone and the check link from this Installation's own address and the Feed's id as the database has it (liveFeed found it in the acting person's Workspace): neither holds a key or text from the browser.
-  const next = nextStepsFor(input.tool, String(input.template), { address: siteUrl, feed: feedName, slugs: metrics.map((m) => m.slug), file: downloadFileName(input.tool, String(input.template)), credential: unlinked(feedCredentialName(feedName)), checkLink: feedCheckLink(siteUrl, feed.person_id) });
+  const next = nextStepsFor(input.tool, String(input.template), { address: siteUrl, feed: feedName, slugs: metrics.map((m) => m.slug), file: downloadFileName(input.tool, String(input.template)), credential: unlinked(feedCredentialName(feedName)), checkLink: feedCheckLink(siteUrl, feed.person_id), keyInFile: input.keyInFile === true && input.tool !== "zapier" });
   if (!next) throw new Error("This template has no steps.");
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr, so these steps cannot be sent. Copy them from the screen instead.");
   const { data: me } = await db().from("profiles").select("email").eq("id", actor.personId).maybeSingle();
@@ -53,7 +53,7 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   if (count >= TEMPLATE_STEPS_MAILS_PER_HOUR) throw new TemplateStepsMailLimit();
 
   const base = siteUrl.replace(/\/+$/, "");
-  const button = { label: "Make the Feed Key", url: `${base}/connectors/coming-in/feeds` };
+  const button = { label: input.keyInFile === true && input.tool !== "zapier" ? "Open the Feeds" : "Make the Feed Key", url: `${base}/connectors/coming-in/feeds` };
   const numbered = next.steps.map((s, i) => `${i + 1}. ${plain(s.text)}`).join("\n");
   const watch = next.watch.map((w) => `- ${plain(w)}`).join("\n");
   const paragraphs = [
@@ -61,7 +61,7 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
     numbered,
     ...(next.tried ? [next.tried] : []),
     "On the first run, watch for:\n" + watch,
-    "Your Feed Key is not in this email, so that nobody else can use it. Make a new one with the button below and paste it into your tool.",
+    input.keyInFile === true && input.tool !== "zapier" ? "Your Feed Key is not in this email. It is in the file you downloaded, so do not share that file." : "Your Feed Key is not in this email, so that nobody else can use it. Make a new one with the button below and paste it into your tool.",
   ];
   const text = [...paragraphs, `<${button.url}>`].join("\n\n");
   await auditOrRefuse(actor, { kind: "feed.template_steps_mailed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { template: stepsKey(input.tool, String(input.template)), tool: input.tool, metrics: metrics.length } });
