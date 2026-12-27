@@ -2,7 +2,7 @@
 // Installation read. The script runs as it is, on a folder of its own.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -27,4 +27,98 @@ test("the job that fills the demo is told where nothing may fill it", () => {
   assert.match(settings, /export ZIFFR_SHOWCASE_ONLY=.?1/);
   assert.match(settings, /export ZIFFR_DEMO=.?0/);
   assert.doesNotMatch(migrateSettings({ ZIFFR_DEMO: "0" }), /ZIFFR_SHOWCASE_ONLY/);
+});
+
+/** Runs init on folders of its own and hands the written files to `check`; `again` runs it once more with other settings. */
+function withInit(env, check) {
+  const dir = mkdtempSync(join(tmpdir(), "ziffr-init-"));
+  const run = (vars) => spawnSync(process.execPath, ["--import", noChown, fileURLToPath(new URL("./init.mjs", import.meta.url))], { env: { PATH: process.env.PATH, ZIFFR_KEYS_DIR: dir, ZIFFR_AUTOMATION_DIR: dir, ZIFFR_PROXY_SITES_DIR: dir, ...vars }, encoding: "utf8" });
+  const read = (file) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), "utf8") : null);
+  try {
+    check({ result: run(env), read, again: run });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const value = (text, name) => new RegExp(`export ${name}='([^']*)'`).exec(text)?.[1];
+const hash = `$2b$10$${"a".repeat(53)}`;
+
+test("with Automation off nothing is written for it and its settings do not reach the app", () => {
+  withInit({ ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: hash }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(read("automation.env"), null);
+    assert.equal(read("automation.caddy"), null);
+    assert.doesNotMatch(read("app.env"), /AUTOMATION|NODE_EXTRA_CA_CERTS/);
+  });
+});
+
+test("without a domain Automation is inside the stack and on this machine, with the stack's own authority", () => {
+  withInit({ COMPOSE_PROFILES: "pdf, automation", ZIFFR_PDF_DIR: tmpdir(), ZIFFR_WEBHOOK_PRIVATE_HOSTS: "nas.lan, automation.internal" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    const app = read("app.env");
+    assert.equal(value(app, "ZIFFR_AUTOMATION_URL"), "http://localhost:5678");
+    assert.equal(value(app, "ZIFFR_AUTOMATION_ZIFFR_URL"), "https://ziffr.internal:8443");
+    assert.equal(value(app, "ZIFFR_WEBHOOK_PRIVATE_HOSTS"), "nas.lan,automation.internal");
+    assert.equal(value(app, "NODE_EXTRA_CA_CERTS"), "/ca/root.crt");
+    const own = read("automation.env");
+    assert.equal(value(own, "WEBHOOK_URL"), "https://automation.internal/");
+    assert.equal(value(own, "N8N_SECURE_COOKIE"), "false");
+    assert.match(value(own, "N8N_ENCRYPTION_KEY"), /^[0-9a-f]{64}$/);
+    // None of Ziffr's secrets.
+    assert.doesNotMatch(own, /SUPABASE|ZIFFR_|JWT|PGPASSWORD/);
+    const sites = read("automation.caddy");
+    assert.match(sites, /https:\/\/automation\.internal:8443 \{/);
+    assert.match(sites, /https:\/\/ziffr\.internal:8443 \{/);
+    // Nothing for it on a published port.
+    assert.doesNotMatch(sites, /automation\.internal \{/);
+    assert.equal(read("ca-needed"), "");
+  });
+});
+
+test("with a domain the editor is public only once an owner account is set", () => {
+  const base = { COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_SMTP_URL: "smtp://mail.example.com:25" };
+  withInit(base, ({ result, read, again }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /can claim it/);
+    assert.doesNotMatch(read("automation.caddy"), /automation\.ziffr\.example\.com \{/);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_URL"), "http://localhost:5678");
+    assert.equal(read("ca-needed"), null);
+
+    assert.equal(again({ ...base, ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: hash }).status, 0);
+    assert.match(read("automation.caddy"), /https:\/\/automation\.ziffr\.example\.com \{\n\treverse_proxy/);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_URL"), "https://automation.ziffr.example.com");
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_ZIFFR_URL"), "https://ziffr.example.com");
+    assert.equal(value(read("automation.env"), "N8N_INSTANCE_OWNER_MANAGED_BY_ENV"), "true");
+    assert.doesNotMatch(read("app.env"), /OWNER|\$2b/);
+
+    // Switched off again: the files go.
+    assert.equal(again({ ...base, COMPOSE_PROFILES: "" }).status, 0);
+    assert.equal(read("automation.caddy"), null);
+    assert.equal(read("automation.env"), null);
+  });
+});
+
+test("public hooks only: webhooks and forms, the editor stays private", () => {
+  withInit({ COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "flows.example.com", ZIFFR_AUTOMATION_PUBLIC: "hooks", ZIFFR_HTTPS_PORT: "8443" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    const sites = read("automation.caddy");
+    assert.match(sites, /https:\/\/flows\.example\.com \{\n\t@hooks path \/webhook\/\* \/webhook-waiting\/\* \/form\/\* \/form-waiting\/\*/);
+    assert.match(sites, /respond 404/);
+    assert.equal(value(read("automation.env"), "WEBHOOK_URL"), "https://flows.example.com:8443/");
+    assert.equal(value(read("automation.env"), "N8N_EDITOR_BASE_URL"), "http://localhost:5678");
+  });
+});
+
+test("wrong Automation settings stop the start", () => {
+  const on = { COMPOSE_PROFILES: "automation" };
+  for (const bad of [
+    { ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com" },
+    { ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: "secret" },
+    { ZIFFR_AUTOMATION_DOMAIN: "automation.example.com" },
+    { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "ziffr.example.com" },
+    { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "a b {" },
+    { ZIFFR_AUTOMATION_PUBLIC: "none" },
+  ]) {
+    withInit({ ...on, ...bad }, ({ result }) => assert.equal(result.status, 1, JSON.stringify(bad)));
+  }
 });

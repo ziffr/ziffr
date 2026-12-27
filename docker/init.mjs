@@ -58,6 +58,9 @@ keep("authHookSecret", () => `v1,whsec_${randomBytes(32).toString("base64")}`);
 // The secret the app and the optional PDF service share (ADR 0022).
 const pdfSecret = set(env.ZIFFR_PDF_SECRET) ? env.ZIFFR_PDF_SECRET : keep("pdfSecret", () => random(32));
 
+// Encrypts the credentials Automation keeps. Made once, like the rest, so the `keys` volume's backup holds it.
+keep("automationKey", () => random(32, "hex"));
+
 writeAtomic(keptFile, JSON.stringify(kept, null, 2), 0o600);
 chownSync(keptFile, 0, 0);
 
@@ -131,10 +134,13 @@ if (providerEnv.GOTRUE_EXTERNAL_AZURE_ENABLED) providerEnv.GOTRUE_EXTERNAL_AZURE
 // The users are set in docker/compose.yml; a service whose code is broken into finds its own settings and no others.
 // Caddy, the one part reachable from outside, gets nothing here: its address comes straight from compose.yml.
 
-const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 1004, pdf: 1005 };
+const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 1004, pdf: 1005, automation: 1000 };
 // The optional PDF service (ADR 0022), on when compose was started with the `pdf` profile. Its secret is shared with the
 // app alone and is all that service knows.
 const pdfOn = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("pdf");
+// The optional Automation (it runs on n8n), on with the `automation` profile (compose.yml). Its name is its own host
+// under the domain, or automation.internal inside the stack without one; compose.yml works it out the same way.
+const automation = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("automation") ? automationSettings() : null;
 const jobSecret = set(env.ZIFFR_JOB_SECRET) ? env.ZIFFR_JOB_SECRET : kept.jobSecret;
 const authHookSecret = set(env.ZIFFR_AUTH_HOOK_SECRET) ? env.ZIFFR_AUTH_HOOK_SECRET : kept.authHookSecret;
 // The demo is offered on a laptop; on a domain only when asked for (ZIFFR_DEMO=1), as an Installation for a team
@@ -154,7 +160,9 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 
 // The app's own settings from .env (Slack, replies by email, providers offered, the user guide…): every ZIFFR_*
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
-const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES"]);
+const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
+// Of Automation the app gets only what is worked out for it above, never its owner's password hash.
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD_HASH", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -164,6 +172,7 @@ const files = {
   app: {
     ...appOwn,
     ...(pdfOn ? { ZIFFR_PDF_RENDER_URL: "http://pdf:3100", ZIFFR_PDF_SECRET: pdfSecret } : {}),
+    ...(automation ? automation.app : {}),
     SUPABASE_URL: "http://proxy:8000",
     // The app's reads and changes go straight to PostgREST: a page makes dozens, and the proxy only takes a path prefix off.
     SUPABASE_REST_URL: "http://rest:3000",
@@ -245,8 +254,7 @@ const files = {
 // Shell lines that set each value only when the service was not given it already (.env wins).
 const quote = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
 for (const [service, values] of Object.entries(files)) {
-  const text = Object.entries(values).map(([k, v]) => `[ -n "\${${k}:-}" ] || export ${k}=${quote(v)}`).join("\n") + "\n";
-  writeOwn(`${DIR}/${service}.env`, text, UID[service]);
+  writeOwn(`${DIR}/${service}.env`, envFile(values), UID[service]);
 }
 
 // PostgREST reads its configuration from this file (its image has no shell).
@@ -269,6 +277,19 @@ if (pdfOn) {
   writeOwn(`${PDF_DIR}/secret`, pdfSecret, UID.pdf);
 }
 
+// The settings of Automation in a volume only it reads, and the sites the proxy adds for it. Taken away while off.
+const AUTOMATION_DIR = env.ZIFFR_AUTOMATION_DIR || "/automation-conf";
+const SITES_DIR = env.ZIFFR_PROXY_SITES_DIR || "/proxy-sites";
+const automationFiles = [`${AUTOMATION_DIR}/automation.env`, `${SITES_DIR}/automation.caddy`, `${SITES_DIR}/ca-needed`];
+if (automation) {
+  writeOwn(automationFiles[0], envFile(automation.env), UID.automation);
+  writeAtomic(automationFiles[1], automation.sites, 0o444);
+  if (automation.ownAuthority) writeAtomic(automationFiles[2], "", 0o444);
+  else rmSync(automationFiles[2], { force: true });
+} else {
+  for (const file of automationFiles) rmSync(file, { force: true });
+}
+
 // Where `migrate` notes that the demo was filled in.
 mkdirSync(`${DIR}/state`, { recursive: true });
 chownSync(`${DIR}/state`, UID.migrate, UID.migrate);
@@ -285,6 +306,92 @@ if (domain && !demoOnly && !set(env.ZIFFR_SMTP_URL)) {
   );
 }
 console.log(`Ziffr: keys ready; reached at ${siteUrl}; mail through ${smtp.hostname}; demo ${demoOnly ? "only" : demo === "0" ? "off" : "on"}.`);
+
+/** Shell lines that set each value only when the service was not given it already. */
+function envFile(values) {
+  return Object.entries(values).map(([k, v]) => `[ -n "\${${k}:-}" ] || export ${k}=${quote(v)}`).join("\n") + "\n";
+}
+
+/**
+ * What the optional Automation needs: its own settings, the app's settings about it, and the proxy's sites for it.
+ * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account set
+ * here. ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor then stays on this machine.
+ */
+function automationSettings() {
+  const given = (env.ZIFFR_AUTOMATION_DOMAIN ?? "").trim().toLowerCase();
+  const host = given || (domain ? `automation.${domain}` : "automation.internal");
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) || host === domain) {
+    fail(`ZIFFR_AUTOMATION_DOMAIN must be a host name of its own such as automation.example.com (got "${host}").`);
+  }
+  if (!domain && given) fail("ZIFFR_AUTOMATION_DOMAIN needs ZIFFR_DOMAIN: without a domain Automation is reached on this machine only.");
+  const exposed = (env.ZIFFR_AUTOMATION_PUBLIC ?? "").trim().toLowerCase() || "all";
+  if (exposed !== "all" && exposed !== "hooks") fail('ZIFFR_AUTOMATION_PUBLIC must be "all" (the default) or "hooks" (only webhooks and forms).');
+  const port = env.ZIFFR_AUTOMATION_PORT || "5678";
+  if (!/^\d{1,5}$/.test(port)) fail("ZIFFR_AUTOMATION_PORT must be a port number.");
+  const email = (env.ZIFFR_AUTOMATION_OWNER_EMAIL ?? "").trim();
+  const hash = (env.ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH ?? "").trim();
+  if (!email !== !hash) fail("Set both ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH, or neither.");
+  if (hash && !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(hash)) {
+    fail("ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH is not a bcrypt hash. Keep it in single quotes in .env: it has $ signs.");
+  }
+  const editorOpen = Boolean(domain && hash && exposed === "all");
+  const hooksOnly = Boolean(domain && exposed === "hooks");
+  if (domain && !editorOpen && !hooksOnly) {
+    console.warn(
+      `Ziffr: WARNING: Automation is not opened at https://${host}: the first visitor of a fresh one can claim it. Set ` +
+        "ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH (docker/README.md, \"Automation\"). " +
+        `Until then it answers on this machine only, at http://localhost:${port}.`,
+    );
+  }
+  const withPort = httpsPort === "443" ? "" : `:${httpsPort}`;
+  // What Ziffr sends to and what a person copies from a webhook; without a domain this name exists inside the stack only.
+  const hooks = `https://${host}${domain ? withPort : ""}`;
+  const url = editorOpen ? `https://${host}${withPort}` : `http://localhost:${port}`;
+  const own = /(^|\.)(localhost|local|internal|home\.arpa)$/;
+  const ownAuthority = own.test(host) || own.test(domain);
+  const trust = ownAuthority ? { NODE_EXTRA_CA_CERTS: "/ca/root.crt" } : {};
+  const operators = (env.ZIFFR_WEBHOOK_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean);
+  // Port 8443 is published nowhere: these sites are for the stack's own networks.
+  const sites = [`https://${host}:8443 {\n\treverse_proxy automation:5678\n}`];
+  if (editorOpen) sites.push(`https://${host} {\n\treverse_proxy automation:5678\n}`);
+  if (hooksOnly) {
+    sites.push(`https://${host} {\n\t@hooks path /webhook/* /webhook-waiting/* /form/* /form-waiting/*\n\thandle @hooks {\n\t\treverse_proxy automation:5678\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}`);
+  }
+  if (!domain) sites.push("https://ziffr.internal:8443 {\n\timport ziffr\n}");
+  return {
+    ownAuthority,
+    sites: sites.join("\n") + "\n",
+    app: {
+      ZIFFR_AUTOMATION_URL: url,
+      // Where Automation reaches Ziffr: written into what is downloaded for it, nothing else.
+      ZIFFR_AUTOMATION_ZIFFR_URL: domain ? `https://${domain}` : "https://ziffr.internal:8443",
+      ZIFFR_WEBHOOK_PRIVATE_HOSTS: [...new Set([...operators, host])].join(","),
+      ...trust,
+    },
+    env: {
+      N8N_ENCRYPTION_KEY: kept.automationKey,
+      WEBHOOK_URL: `${hooks}/`,
+      N8N_EDITOR_BASE_URL: url,
+      N8N_PROXY_HOPS: "1",
+      N8N_SECURE_COOKIE: editorOpen ? "true" : "false",
+      // Nothing is reported to n8n or fetched from it on its own.
+      N8N_DIAGNOSTICS_ENABLED: "false",
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false",
+      N8N_VERSION_NOTIFICATIONS_WHATS_NEW_ENABLED: "false",
+      N8N_TEMPLATES_ENABLED: "false",
+      N8N_PERSONALIZATION_ENABLED: "false",
+      N8N_DYNAMIC_BANNERS_ENABLED: "false",
+      N8N_HIRING_BANNER_ENABLED: "false",
+      EXTERNAL_FRONTEND_HOOKS_URLS: "",
+      N8N_DIAGNOSTICS_CONFIG_FRONTEND: "",
+      N8N_DIAGNOSTICS_CONFIG_BACKEND: "",
+      ...(hash
+        ? { N8N_INSTANCE_OWNER_MANAGED_BY_ENV: "true", N8N_INSTANCE_OWNER_EMAIL: email, N8N_INSTANCE_OWNER_PASSWORD_HASH: hash, N8N_INSTANCE_OWNER_FIRST_NAME: "Owner", N8N_INSTANCE_OWNER_LAST_NAME: "Ziffr" }
+        : {}),
+      ...trust,
+    },
+  };
+}
 
 /** Writes a file only `uid` can read, in one step, so no service ever reads half of it. */
 function writeOwn(file, text, uid) {

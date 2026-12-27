@@ -8,6 +8,8 @@
 # first start and kept in the `keys` volume: back it up with the `db` volume. Needs Docker Compose 2.24 or newer.
 #
 # Only `proxy` is reachable from outside (ports 80 and 443), and Mailpit's inbox on this machine only (127.0.0.1:8025).
+# COMPOSE_PROFILES=automation adds Automation (it runs on n8n), set up to work with this Ziffr (docker/README.md,
+# "Automation"); `pdf,automation` turns on both.
 # The database, Auth, PostgREST and the app sit on the project's own network. With a domain, the demo is off unless
 # ZIFFR_DEMO=1, and a mail server should be set before anyone else signs in.
 # Tips by email are off (ZIFFR_TIPS) and, once on, wait for a person's yes. ZIFFR_TIPS_DEFAULT_FOR_TRIALS=true switches
@@ -37,7 +39,7 @@ services:
     entrypoint: [node, docker/init.mjs]
     command: []
     env_file: [{ path: .env, required: false }]
-    volumes: ["keys:/keys", "pdf:/pdf"]
+    volumes: ["keys:/keys", "pdf:/pdf", "automation-conf:/automation-conf", "proxy-sites:/proxy-sites"]
     # Also when given on the command line rather than in .env. Put them in .env to keep them for the next start.
     environment:
       ZIFFR_DOMAIN: ${ZIFFR_DOMAIN:-}
@@ -45,8 +47,10 @@ services:
       ZIFFR_HTTPS_PORT: ${ZIFFR_HTTPS_PORT:-443}
       # What the Organisation is called (docker/organisation-name.mjs); applied only while it is still called "Installation".
       ZIFFR_ORGANISATION_NAME: ${ZIFFR_ORGANISATION_NAME:-}
-      # `pdf` here turns the optional PDF service on (ADR 0022).
+      # `pdf` here turns the optional PDF service on (ADR 0022), `automation` the optional Automation.
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
+      ZIFFR_AUTOMATION_DOMAIN: ${ZIFFR_AUTOMATION_DOMAIN:-}
+      ZIFFR_AUTOMATION_PORT: ${ZIFFR_AUTOMATION_PORT:-5678}
     restart: "no"
 
   db:
@@ -139,9 +143,12 @@ services:
       # A name of its own for the PDF service: Chromium opens no plain http address whose host is `app`, because .app is
       # on its built-in list of https-only domains (the page is then refused before the app is asked).
       pdf: { aliases: [ziffr-app] }
+    # `ca` holds the certificate of the stack's own authority, only when Automation needs it (see `automation-ca`).
+    volumes: ["keys:/keys:ro", "ca:/ca:ro"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
+      automation-ca: { condition: service_completed_successfully, required: false }
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s
@@ -160,9 +167,11 @@ services:
       # Drawing a page makes many short-lived objects: with more room for them Node collects less often (some 5 % less work
       # per page, for up to about 100 MB of memory).
       NODE_OPTIONS: --max-semi-space-size=32
+    volumes: ["keys:/keys:ro", "ca:/ca:ro"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       init: { condition: service_completed_successfully, restart: true }
+      automation-ca: { condition: service_completed_successfully, required: false }
     # The image's own: `up --wait` fails on a running service whose health check is switched off.
     healthcheck: { disable: false }
     deploy: { replicas: "${ZIFFR_PAGE_PROCESSES:-0}" }
@@ -200,6 +209,86 @@ services:
       timeout: 3s
       start_period: 10s
 
+  # The optional Automation (docker/README.md, "Automation"), on with COMPOSE_PROFILES=automation. It runs on n8n,
+  # under n8n's own Sustainable Use License, run by you for your own organisation. It is given none of Ziffr's secrets and
+  # is on a network of its own, shared with the proxy alone: it reaches Ziffr as anyone outside does (and the internet),
+  # never the database, Auth, PostgREST or the PDF service. docker/init.mjs writes its settings, with the key that
+  # encrypts its credentials, into a volume only it reads. Its workflows and credentials are in one volume.
+  automation:
+    profiles: [automation]
+    image: docker.n8n.io/n8nio/n8n:3.7.6
+    user: "1000:1000"
+    entrypoint: [/bin/sh, -c, ". /ziffr/automation.env && exec /docker-entrypoint.sh"]
+    volumes: ["automation-data:/home/node/.n8n", "automation-conf:/ziffr:ro", "ca:/ca:ro"]
+    networks: [automation]
+    # This machine only. People reach it through the proxy, at its own host name, when there is a domain.
+    ports: ["127.0.0.1:${ZIFFR_AUTOMATION_PORT:-5678}:5678"]
+    depends_on:
+      init: { condition: service_completed_successfully, restart: true }
+      automation-ca: { condition: service_completed_successfully }
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    restart: unless-stopped
+
+  # The way from Ziffr to the webhooks of Automation. Ziffr sends only over https, to the name people use: inside the
+  # stack that name is this service, which passes the bytes on to the proxy (docker/automation-gate.mjs). A service of
+  # its own, so that with Automation off the name means again whatever it means outside.
+  automation-gate:
+    <<: *ziffr
+    profiles: [automation]
+    user: "1006:1006"
+    command: [node, docker/automation-gate.mjs]
+    volumes: []
+    # `up --wait` fails on a running service whose health check is switched off, so it has one of its own.
+    healthcheck:
+      disable: false
+      test: [CMD, node, -e, "require('net').connect(443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+    environment:
+      ZIFFR_HTTPS_PORT: ${ZIFFR_HTTPS_PORT:-443}
+    networks:
+      default: { aliases: ["${ZIFFR_AUTOMATION_DOMAIN:-automation.${ZIFFR_DOMAIN:-internal}}"] }
+    depends_on: { proxy: { condition: service_started } }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Where the stack's names have no public certificate (no domain, or a .localhost or .internal one), the proxy signs them
+  # with an authority of its own. This hands that authority's certificate (never its key) to the app and Automation,
+  # which then trust it besides the usual ones. Does nothing otherwise.
+  automation-ca:
+    profiles: [automation]
+    image: caddy:2.10.2-alpine
+    command:
+      - /bin/sh
+      - -c
+      - |
+        [ -e /sites/ca-needed ] || exit 0
+        for i in $$(seq 60); do
+          if [ -s /data/caddy/pki/authorities/local/root.crt ]; then
+            install -m 0444 /data/caddy/pki/authorities/local/root.crt /ca/root.crt
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "Ziffr: the proxy made no certificate authority." >&2
+        exit 1
+    volumes: ["caddy-data:/data:ro", "proxy-sites:/sites:ro", "ca:/ca"]
+    network_mode: none
+    depends_on:
+      init: { condition: service_completed_successfully }
+      proxy: { condition: service_started }
+    restart: "no"
+
   # Calls the two jobs: Workflows every hour, deliveries every five minutes (docker/clock.mjs). Knows only the job
   # secret.
   clock:
@@ -229,11 +318,17 @@ services:
       - ${ZIFFR_HTTPS_PORT:-443}:443
       - ${ZIFFR_HTTPS_PORT:-443}:443/udp
     configs: [{ source: caddyfile, target: /etc/caddy/Caddyfile }]
+    networks:
+      # `gateway-inner` is the address of the app's way to Auth and PostgREST below: on this network only, not on that of
+      # Automation.
+      default: { aliases: [gateway-inner] }
+      # Where Automation reaches Ziffr: at its domain, or without one at ziffr.internal.
+      automation: { aliases: ["${ZIFFR_DOMAIN:-ziffr.internal}"] }
     # Compose does not start a service again when the text of its config changes, but it does when a label does: so `up -d`
     # brings in an edited Caddyfile and page processes switched on or off. docker/proxy-config.test.mjs keeps the hash true.
     labels:
-      net.ziffr.caddyfile: "e734ab29fce5-${ZIFFR_PAGE_PROCESSES:-0}"
-    volumes: ["caddy-data:/data", "caddy-config:/config"]
+      net.ziffr.caddyfile: "49c0d7cb5053-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}"
+    volumes: ["caddy-data:/data", "caddy-config:/config", "proxy-sites:/ziffr-proxy:ro"]
     restart: unless-stopped
 
   # Catches every email while no mail server is set (ZIFFR_SMTP_URL), so the first sign-in link can be read at
@@ -261,8 +356,8 @@ configs:
       	admin off
       }
 
-      # What people reach: the domain with HTTPS, or plain HTTP on any host name without one.
-      {$$ZIFFR_SITE_ADDRESS} {
+      # Ziffr as it is reached from outside.
+      (ziffr) {
       	encode zstd gzip
       	# Of Auth, only what a browser must reach: the link in a sign-in email, and a provider's way in and back, and
       	# only as a browser reaches them (GET), so codes cannot be tried by POST. Everything else of Auth, and
@@ -329,8 +424,17 @@ configs:
       	}
       }
 
+      # What people reach: the domain with HTTPS, or plain HTTP on any host name without one.
+      {$$ZIFFR_SITE_ADDRESS} {
+      	import ziffr
+      }
+
+      # The sites of the optional Automation, written by docker/init.mjs; none while it is off.
+      import /ziffr-proxy/*.caddy
+
       # The app's way to Auth and PostgREST, as Supabase's own gateway would offer them. No port is published.
       :8000 {
+      	bind gateway-inner
       	handle_path /auth/v1/* {
       		reverse_proxy auth:9999
       	}
@@ -345,6 +449,8 @@ networks:
   authhook: { internal: true }
   # The app and the PDF service only, with no way out.
   pdf: { internal: true }
+  # Automation and the proxy only. Not internal: Automation talks to the services it fetches numbers from.
+  automation: {}
 
 volumes:
   db:
@@ -353,3 +459,10 @@ volumes:
   pdf:
   caddy-data:
   caddy-config:
+  # The sites the proxy adds for Automation, its settings with its encryption key (written again from `keys` on every
+  # start), its own data (workflows, credentials: back this up), and the certificate of the stack's authority. Made
+  # whether Automation is on or not; empty while it is off.
+  proxy-sites:
+  automation-conf:
+  automation-data:
+  ca:
