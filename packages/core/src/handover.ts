@@ -154,7 +154,7 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
     for (const { id } of open) await audit(actor, { kind: "metric.total_closed", object: { type: "metric", id: id as number, name: names.get(id as number) ?? "" }, details: { reason: "handed over" } });
   }
   // Automatic Snapshots are taken in the owner's name, with what they see (spec 0013): the successor chooses again.
-  if (owned.dashboard.length) await db().from("dashboards").update({ snapshot_every: null }).eq("workspace_id", ws).in("id", owned.dashboard);
+  if (owned.dashboard.length) await db().from("dashboards").update({ snapshot_every: null }).eq("workspace_id", ws).in("id", owned.dashboard).throwOnError();
   // Taking someone's Metrics for oneself by one's role is a hand-over like any other: audited, so a round trip is seen.
   if (successorId === actor.personId && owned.metric.length) {
     const names = new Map((await getMetrics(ws)).map((m) => [m.id, m.name]));

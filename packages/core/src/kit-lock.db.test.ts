@@ -166,11 +166,14 @@ describe("a priced Starter Kit", () => {
     const flow = (await db().from("workflows").select("id, config").eq("workspace_id", w.id).single().throwOnError()).data!;
     const config = flow.config as { steps: unknown[] };
     await db().from("workflows").update({ config: { ...config, steps: [...config.steps, { type: "checklist", assignee: bob, text: "Look" }] } }).eq("id", flow.id).throwOnError();
+    // Automatic Snapshots are on: the hand-over switches them off, locked or not.
+    await db().from("dashboards").update({ snapshot_every: "week" }).eq("workspace_id", w.id).eq("owner_id", bob).throwOnError();
     await lock(w.id);
     const board = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("owner_id", bob).single().throwOnError()).data!.id as number;
     // Taking an unseen Metric off a locked Dashboard is a removal too.
     await trimObject(w.id, { type: "dashboard", id: board }, new Set([made.metrics[0]!.id]), sara, () => new Error("The trim failed."));
     await removeMember(w.actor(sara), bob, sara);
+    expect((await db().from("dashboards").select("snapshot_every, owner_id").eq("id", board).single().throwOnError()).data).toEqual({ snapshot_every: null, owner_id: sara });
     expect((await db().from("widgets").select("id").eq("workspace_id", w.id).eq("owner_id", bob).throwOnError()).data).toEqual([]);
     const flows = (await db().from("workflows").select("config, owner_id").eq("workspace_id", w.id).throwOnError()).data!;
     expect(flows.every((f) => f.owner_id !== bob && !JSON.stringify(f.config).includes(bob))).toBe(true);

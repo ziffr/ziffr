@@ -205,9 +205,10 @@ create trigger kit_guard before insert or delete or update of value, value_seale
 create function kit_guard_self() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if not kit_locked(tg_argv[0], new.id) or kit_releasing() then return new; end if;
-  -- A lock never blocks a removal: an emptied reference passes when the Workflow or Theme it named is really gone.
+  -- A lock never blocks a removal: an emptied reference passes when the Workflow or Theme it named is really gone, and
+  -- automatic Snapshots may be switched off (a hand-over does that).
   if exists (select 1 from jsonb_each(to_jsonb(new)) e where e.value is distinct from to_jsonb(old) -> e.key and e.key <> 'updated_at'
-      and not (e.value = 'null'::jsonb and (
+      and not (e.value = 'null'::jsonb and (e.key = 'snapshot_every' or
         (e.key = 'workflow_id' and not exists (select 1 from workflows where id = (to_jsonb(old) ->> 'workflow_id')::bigint))
         or (e.key = 'theme_id' and not exists (select 1 from themes where id = (to_jsonb(old) ->> 'theme_id')::bigint))))) then
     perform kit_refuse();
