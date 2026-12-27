@@ -1,35 +1,34 @@
 "use client";
-// App Content (GLOSSARY: Theme, App Content; spec 0121): the Content tab of Appearance. Pick one in the list, change it
+// App Content (GLOSSARY: Theme, App Content; spec 0121): the Content tab of Appearance. Pick one in the panel of all looks, change it
 // in the controls and see a slide, real widgets and a mail wear it. The same editor frame as the App tab.
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { ChartColumn, CircleCheck, Copy, Image as ImageIcon, Layers, Moon, Pencil, Presentation, SquareRoundCorner, Type, FileDown, GitBranch, Plus, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
+import { ChartColumn, CircleCheck, Copy, Image as ImageIcon, Layers, Moon, Presentation, SquareRoundCorner, Type, FileDown, GitBranch, Plus, Sparkles, Trash2, Undo2, Upload, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
+import { LoadLookDialog } from "@/components/load-look-dialog";
 import { ThemeScope } from "@/components/theme-scope";
 import { ReadOnlyFrame } from "@/components/read-only-frame";
 import { sampleCanvasData, sampleWidget } from "@ziffr/core/sample-data";
 import { ContentSummary } from "./content-summary";
 import { SampleSlide } from "./sample-slide";
 import { VersionsPanel } from "@/components/versions-panel";
-import { addStandardTheme, deleteTheme, duplicateTheme, importTheme, saveTheme, setDefaultFontSet, setDefaultTheme, themeLogoSource } from "@/app/theme-actions";
+import { addStandardTheme, deleteTheme, duplicateTheme, importTheme, newTheme, saveTheme, setDefaultFontSet, setDefaultTheme, themeLogoSource } from "@/app/theme-actions";
 import { FontsPicker } from "@/components/fonts-picker";
 import { fontSet } from "@ziffr/core/font-sets";
 import { downloadTheme } from "@/lib/theme-download";
 import { isActionError } from "@/lib/action-error";
 import { checkThemeFile, THEME_FILE_LIMITS } from "@ziffr/core/theme-file";
 import { STANDARD_THEMES } from "@ziffr/core/standard-themes";
-import type { Problem } from "@ziffr/core/json-check";
 import { slideDesign, slideTones } from "@ziffr/core/themes";
 import { darkOf, tokensForViewer } from "@ziffr/core/theme-dark";
 import { SlidesEditor } from "./slides-editor";
 import { EmailPreview } from "./email-preview";
 import type { CanvasData, FontId, Theme, ThemeSlides, ThemeTokens } from "@ziffr/core/types";
-import { LookList } from "@/components/look-list";
+import { LookList, ShownLook } from "@/components/look-list";
 import { contentCauses, contentLabel, contentNotes, fixContent, keepContentInStep, withColour } from "@/lib/app-content-draft";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -73,6 +72,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   // The colours as they were before the last change by hand, for "Undo this change".
   const [before, setBefore] = useState<ThemeTokens | null>(null);
   const [importing, setImporting] = useState(false);
+  const [allLooks, setAllLooks] = useState(false);
   // The preview as designed, or in the dark variant (#583): what a viewer in a dark Appearance sees.
   const [previewDark, setPreviewDark] = useState<"designed" | "dark">("designed");
   // The last thing changed: the parts of the preview that are drawn with it are outlined.
@@ -113,9 +113,11 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
     if (!(await confirm({ title: "Reset to Ziffr's?", description: "The colours, fonts and corners become Ziffr's. Logo and slide settings stay. Save to keep it.", confirmLabel: "Reset" }))) return;
     resetMarks(); setBefore(t); setT(STANDARD_THEMES[0].tokens);
   };
-  // A save or a restored Version brings a newer Theme: the draft starts again from it.
-  const [seen, setSeen] = useState(current.updated_at);
-  if (seen !== current.updated_at) { setSeen(current.updated_at); setVersions(false); discard(); }
+  // Another look, a save or a restored Version: the draft starts again from it. The screen itself stays, so the panel of
+  // all looks stays open.
+  const stamp = JSON.stringify([current.id, standardKey, current.updated_at]);
+  const [seen, setSeen] = useState(stamp);
+  if (seen !== stamp) { setSeen(stamp); setVersions(false); setPreviewDark("designed"); setSync(true); discard(); }
 
   // The widgets and the slide are drawn on Sample Data: every Workspace sees the same full preview, and none of its numbers.
   const sample = useMemo(() => sampleCanvasData(data.viewer, data.numberStyle), [data.viewer]);
@@ -167,39 +169,59 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
     if (!(await confirm({ title: `Delete ${x.name}?`, description: "Dashboards and decks that use it switch to the team default.", confirmLabel: "Delete" }))) return;
     act(async () => { unwrap(await deleteTheme(x.id)); if (x.id === current.id && !standardKey) router.push("/settings/appearance?tab=content#app-content"); });
   };
+  const create = async () => { if (await leave()) act(async () => { const id = unwrap(await newTheme()); open(`id=${id}`); }); };
+  const load = async () => { if (await leave()) setImporting(true); };
   const add = async (key: string) => { if (await leave()) act(async () => { const id = unwrap(await addStandardTheme(key)); open(`id=${id}`); }); };
   const swatches = (x: ThemeTokens) => [x.surface, x.ink, x.accent, x.data[0]];
   const selected = standardKey ? `standard:${standardKey}` : `id:${current.id}`;
 
   const list = (
     <LookList
-      label="App Content" count={`${data.themes.length} of ${MAX_THEMES}`} selected={selected} busy={pending}
+      label="App Content" count={`${data.themes.length} of ${MAX_THEMES}`} selected={selected} busy={pending} open={allLooks} onOpenChange={setAllLooks}
       onSelect={(key) => { if (key !== selected) void show(key.replace(":", "=")); }}
-      actions={manages && <Button type="button" variant="outline" size="sm" disabled={pending || data.themes.length >= MAX_THEMES} onClick={() => setImporting(true)} className="max-lg:min-h-11"><Upload aria-hidden />Load a look file</Button>}
+      actions={manages && <>
+        <Button type="button" variant="outline" size="sm" disabled={pending || data.themes.length >= MAX_THEMES} onClick={() => void create()} className="max-lg:min-h-11"><Plus aria-hidden />New look</Button>
+        <Button type="button" variant="outline" size="sm" disabled={pending || data.themes.length >= MAX_THEMES} onClick={() => void load()} className="max-lg:min-h-11"><Upload aria-hidden />Load a look file</Button>
+      </>}
       groups={[
         { heading: "This Workspace", empty: "None yet. Add a standard one.", rows: data.themes.map((x) => ({
-          key: `id:${x.id}`, name: x.name, origin: "Team’s" as const, swatches: swatches(x.tokens), badge: x.is_default ? "Team default" : null,
-          actions: [
-            ...(manages && !x.is_default ? [{ label: "Make team default", disabled: pending, onClick: () => makeDefault(x) }] : []),
-            { label: "Download", icon: FileDown, onClick: () => download(x) },
-          ],
-          onRename: manages ? (to: string) => rename(x, to) : undefined,
+          key: `id:${x.id}`, name: x.name, swatches: swatches(x.tokens), teamDefault: x.is_default,
+          onRename: manages ? (to: string) => rename(x, to) : undefined, renameBefore: "Duplicate",
           menu: [
-            { label: manages ? "Edit" : "Show", icon: Pencil, onClick: () => void show(`id=${x.id}`) },
-            ...(manages ? [{ label: "Duplicate", icon: Copy, disabled: pending, onClick: () => void duplicate(x) }] : []),
-            ...(manages ? [{ label: x.is_default ? "Delete (team default)" : "Delete", icon: Trash2, disabled: x.is_default || pending, onClick: () => void remove(x) }] : []),
+            ...(manages && !x.is_default ? [{ label: "Make team default", icon: Check, disabled: pending, onClick: () => makeDefault(x) }] : []),
+            { label: "Download", icon: FileDown, onClick: () => download(x) },
+            ...(manages ? [
+              { label: "Duplicate", icon: Copy, disabled: pending, onClick: () => void duplicate(x) },
+              { label: x.is_default ? "Delete (team default)" : "Delete", icon: Trash2, disabled: x.is_default || pending, onClick: () => void remove(x) },
+            ] : []),
           ],
         })) },
-        { heading: "Standard App Content", rows: STANDARD_THEMES.map((x) => ({
-          key: `standard:${x.key}`, name: x.name, origin: "Standard" as const, swatches: swatches(x.tokens),
-          actions: [
-            ...(manages ? [{ label: "Add", icon: Plus, disabled: pending, onClick: () => void add(x.key) }] : []),
+        { heading: "Standard", rows: STANDARD_THEMES.map((x) => ({
+          key: `standard:${x.key}`, name: x.name, swatches: swatches(x.tokens),
+          menu: [
+            ...(manages ? [{ label: "Add to Workspace", icon: Plus, disabled: pending, onClick: () => void add(x.key) }] : []),
             { label: "Download", icon: FileDown, onClick: () => downloadTheme(x.name, x.tokens, x.slides) },
           ],
-          menu: [],
         })) },
       ]}
-    />
+    >
+      {dialog}
+      {importing && (
+        <LoadLookDialog
+          hint="Paste the file or upload it. It holds colours, fonts and slide settings only, never a logo or an image; set those afterwards."
+          placeholder='{ "format": "ziffr.theme/1", … }' maxBytes={THEME_FILE_LIMITS.bytes}
+          check={(text) => { const c = checkThemeFile(text); return c.ok ? { name: c.value.name, problems: [] } : { problems: c.problems }; }}
+          onSave={async (text) => {
+            const res = await importTheme(text);
+            if (isActionError(res)) { toast.error("Not done", { description: res.error }); return []; }
+            if (!res.ok) return res.problems;
+            setImporting(false); toast.success("Added to this Workspace"); open(`id=${res.id}`); router.refresh();
+            return [];
+          }}
+          onClose={() => setImporting(false)}
+        />
+      )}
+    </LookList>
   );
 
   const body = (
@@ -291,13 +313,12 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
 
   return (
     <div className="min-w-0">
-      {dialog}
       {list}
       <EditorFrame
         controlsRef={controls}
         nav={can ? <SectionRail box={controls} items={SECTIONS} onJump={(id) => revealIn(controls.current, `[data-group="${id}"]`)} /> : undefined}
         toolbar={<>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium max-sm:basis-full">{current.name}</p>
+          <ShownLook name={current.name} swatches={swatches(current.tokens)} teamDefault={current.is_default} onAll={() => setAllLooks(true)} />
           {darkVariant && <PreviewSwitch label="Preview as" value={previewDark} onChange={setPreviewDark} options={[{ id: "designed", label: "As designed" }, { id: "dark", label: "In dark" }]} />}
           {can && <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void duplicate(current)} className="max-lg:min-h-11"><Copy aria-hidden />Duplicate</Button>}
           <Button type="button" variant="outline" size="sm" onClick={() => download(current)} className="max-lg:min-h-11"><FileDown aria-hidden />Download the look</Button>
@@ -318,11 +339,10 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
           </div>
           <Button type="button" variant="ghost" disabled={pending} onClick={() => void reset()} className="max-lg:min-h-11">Reset to Ziffr&apos;s</Button>
           <Button type="button" variant="outline" disabled={pending || !dirty} onClick={discard} className="max-lg:min-h-11">Discard</Button>
-          <Button type="button" disabled={pending || !dirty || !name.trim()} onClick={() => act(() => saveTheme(current.id, name, t, slides), "App Content saved")} className="max-lg:min-h-11">Save App Content</Button>
+          <Button type="button" disabled={pending || !dirty || !name.trim()} onClick={() => act(() => saveTheme(current.id, name, t, slides), "App Content saved")} className="max-lg:min-h-11">Save</Button>
         </> : undefined}
       />
 
-      {importing && <ImportDialog onClose={() => setImporting(false)} onImported={(id) => { setImporting(false); toast.success("App Content imported"); open(`id=${id}`); router.refresh(); }} />}
       {versions && (
         <Dialog open onOpenChange={(o) => { if (!o) setVersions(false); }}>
           <DialogContent size="lg">
@@ -345,48 +365,5 @@ function HexRow({ value, onChange, ...rest }: Omit<React.ComponentProps<typeof C
         if (/^#[0-9a-f]{6}$/i.test(hex)) { setTyped(null); onChange(hex.toUpperCase()); } else setTyped(v);
       }} />
     </div>
-  );
-}
-
-/** Importing an App Content file: checked as it is pasted, then again by the core on the server, whatever this page checked. */
-function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (id: number) => void }) {
-  const [text, setText] = useState("");
-  const [refused, setRefused] = useState<Problem[] | null>(null);
-  const [busy, run] = useTransition();
-  const picker = useRef<HTMLInputElement>(null);
-  const check = useMemo(() => (text.trim() ? checkThemeFile(text) : null), [text]);
-  const problems = refused ?? (check && !check.ok ? check.problems : []);
-  const read = async (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > THEME_FILE_LIMITS.bytes) { toast.error(`That file is ${f.size.toLocaleString("en")} bytes; an App Content file has at most ${THEME_FILE_LIMITS.bytes.toLocaleString("en")}.`); return; }
-    const content = await f.text();
-    setRefused(null);
-    setText(content);
-  };
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent size="lg">
-        <DialogTitle>Import an App Content file</DialogTitle>
-        <p className="text-sm text-muted-foreground">Paste the file or upload it. It holds colours, fonts and slide settings only, never a logo or an image; set those after importing.</p>
-        <Textarea aria-label="The App Content file" value={text} onChange={(e) => { setRefused(null); setText(e.target.value); }} rows={10} spellCheck={false} className="font-mono text-xs" placeholder='{ "format": "ziffr.theme/1", … }' />
-        {problems.length > 0 && (
-          <ul aria-live="polite" className="space-y-0.5 text-xs text-destructive">
-            {problems.slice(0, 20).map((p, i) => <li key={i}>{p.line ? `Line ${p.line}: ` : ""}{p.path ? <code>{p.path}</code> : null}{p.path ? " " : ""}{p.message}</li>)}
-            {problems.length > 20 && <li>…and {problems.length - 20} more.</li>}
-          </ul>
-        )}
-        {check?.ok && <p aria-live="polite" className="text-xs text-muted-foreground">“{check.value.name}” passes the checks.</p>}
-        <div className="flex gap-2">
-          <input ref={picker} type="file" accept="application/json,.json" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
-          <Button type="button" variant="outline" size="sm" onClick={() => picker.current?.click()}><Upload aria-hidden /> Upload a file</Button>
-          <Button type="button" size="sm" disabled={!check?.ok || busy} onClick={() => run(async () => {
-            const res = await importTheme(text);
-            if (isActionError(res)) toast.error("Not done", { description: res.error });
-            else if (res.ok) onImported(res.id);
-            else setRefused(res.problems);
-          })}><Plus aria-hidden /> Add to the Workspace</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }

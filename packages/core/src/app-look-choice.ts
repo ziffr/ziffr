@@ -204,7 +204,7 @@ export async function deleteAppLook(actor: Actor, id: unknown): Promise<void> {
   if (error) throw new Error("The App Look could not be deleted.");
   if (!data) {
     const still = await own().select("id").eq("workspace_id", actor.workspaceId).eq("id", id).maybeSingle();
-    if (still.data) throw new Error("This look is applied. Apply another one, or go back to Ziffr's look, before deleting it.");
+    if (still.data) throw new Error("This look is the team default. Make another one the team default before deleting it.");
     throw noSuchLook();
   }
   await logged(actor, "deleted", { name: data.name as string });

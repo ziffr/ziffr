@@ -347,9 +347,9 @@ There is no picture of the slides, so open the file and look before you pass it 
 
 Open it from **Appearance** in **Settings** (the **Content** tab), or with the **App Content** link on the Decks page. The old address /themes brings you there too. Guests have no **Content** tab. Everyone can look; only Owners and Admins change it.
 
-The table at the top lists the designs: the Workspace's Themes under **This Workspace** and the standard ones under **Standard App Content**. Each row shows the colours, the name, where it comes from (**Team’s** or **Standard**) and marks: **Shown** for the one on the page, **Team default** for the one used wherever nothing else was picked. Choose a name to show it. The heading folds the table; folded, it still names the Theme shown.
+The tab opens on the editor. Its top bar names the Theme shown, with its colours and, for the one used wherever nothing else was picked, **Team default**. **All looks** opens a panel at the side (the whole screen on a phone) with the Workspace's Themes under **This Workspace** and the standard ones under **Standard**. Choose a name to show it in the editor; the panel stays open until you close it.
 
-**Load a look file** stands above the table. Each row has **Download**, a Theme of the Workspace also **Make team default**, and a standard one **Add**.
+**New look** and **Load a look file** stand at the top of the panel. **New look** adds a copy of Ziffr Light named "New look" and opens it. **More for …** at the end of a row has **Download**, on a Theme of the Workspace also **Make team default**, and on a standard one **Add to Workspace**.
 
 The standard ones are:
 
@@ -429,20 +429,20 @@ Below the groups, Owners and Admins pick the team default **Fonts**, saved at on
 
 ### Manage Themes
 
-The buttons are in the table's rows and above the picture; **More for …** at the end of a row holds the rest.
+Most choices are in a row's menu in the panel (**More for …**); some are also above the picture.
 
 | Choice | What it does |
 |---|---|
-| **Duplicate** | Copies the Theme. This is how you start a new one, as is **Add** on a standard one. |
+| **Duplicate** | Copies the Theme. **New look**, and **Add to Workspace** on a standard one, start a Theme too. |
 | **Download** (above the picture: **Download the look**) | Saves a `.ziffr-theme.json` file (colours, fonts, cards, slide settings; no logo or image). Open to everyone, also for Standards. |
 | **Versions** | Shows earlier states and lets you go back. |
 | **Make team default** | Uses it wherever nothing else was picked. |
-| **Rename** (in **More for …**) | Changes the name; the **Name** field does the same. |
-| **Delete** (in **More for …**) | Removes it after you confirm; dashboards and decks switch to the team default. The team default itself cannot be deleted. |
+| **Rename** | Changes the name; the **Name** field does the same. |
+| **Delete** | Removes it after you confirm; dashboards and decks switch to the team default. The team default itself cannot be deleted. |
 
 **Make team default**, **Duplicate**, **Rename** and **Delete** are for Owners and Admins. A Workspace keeps at most 50 Themes.
 
-**Load a Theme file:** choose **Load a look file**, paste or upload the file, and choose **Add to the Workspace** once it "passes the checks". It becomes a new Theme and is noted in the Audit Log. How to write a file is in the [Themes guide](../guides/themes.md).
+**Load a Theme file:** open **All looks**, choose **Load a look file**, paste or upload the file, and choose **Add to the Workspace** once it "passes the checks". It becomes a new Theme and is noted in the Audit Log. How to write a file is in the [Themes guide](../guides/themes.md).
 
 ### Outside the app
 
@@ -452,7 +452,7 @@ The team default Theme also dresses what Ziffr sends and shows outside the app (
 |---|---|
 | Mails (Prompts, reminders, Alerts, invitations, usage digest, Share Proposals) | Logo or Workspace name, accent bar, footer and fonts. Only a PNG or JPEG logo up to about 150 KB is attached. Dark mail apps get Ziffr's dark colours with your accent. Plain text is always sent too. |
 | Form link and View Link pages | Logo or name under an accent bar (see [the personal form link](11-adding-values.md#the-personal-form-link) and [View Links](18-findings-and-sharing.md#view-links)). |
-| Ziffr's own frame | Accent, fonts and logo, unless a look was saved on the App tab or someone chose Ziffr's look. A starter Theme changes nothing; high contrast stays as it is. |
+| Ziffr's own frame | Accent, fonts and logo, unless a look on the App tab is the team default or someone chose another. A starter Theme changes nothing; high contrast stays as it is. |
 | Slack | A side bar in the accent. |
 
 In mails the From name is always "<Workspace> via Ziffr" and the footer "Sent by Ziffr for …"; an invitation or shared dashboard names the sender. Sign-in mails and mails without a Workspace stay in Ziffr's own look. Links are buttons or short words, never long addresses; the plain-text version has every link in full between angle brackets.
@@ -470,26 +470,30 @@ In the demo, where visitors may change things, you can copy, add and shape Theme
 
 ## The App tab
 
-The **App** tab holds the Workspace's **saved looks** for Ziffr's own screens. One of them can be applied: everyone in the Workspace wears it who has not chosen another under **Colours** at the top of this tab (marked **Only for you**). Owners and Admins manage the looks, Members see them, Guests do not have the tab.
+The **App** tab holds the Workspace's looks for Ziffr's own screens. One of them is the **Team default**: everyone in the Workspace wears it who has not chosen another. Owners and Admins manage the looks. Members see the list, pick their own and download looks. Guests do not have the tab.
 
-A Workspace keeps at most 20 saved looks. They are listed in a table like [App Content](#the-app-content-page)'s: colours, name, **Team’s**, and the marks **Shown** and **Applied**. The heading folds it. Each row has these actions:
+The tab opens on the editor. Its top bar names the look shown, with its colours and **Team default** where it is one. **All looks** opens the panel of looks, like the one on [the Content tab](#the-app-content-page): the Workspace's saved looks (at most 20) under **This Workspace**, and **Ziffr's look** under **Standard**. Choose a name to show it in the editor.
 
-- **Apply** makes it the Workspace's look, after you confirm.
-- **Download** saves it as a file.
-- **More for …** has **Edit**, **Rename** and **Delete**.
+The dot in front of a look is your own pick. It changes your screens only, is saved for each Workspace on its own and is kept when you sign out. Picking the team default follows it, also when it changes later. Picking any other look keeps that one; if it is deleted, you see the team default again.
 
-**New look** starts from Ziffr's look. **Load a look file** adds the file to the list and replaces nothing. A new or loaded look changes nothing for anyone until you apply it.
+| Choice | What it does |
+|---|---|
+| **Make team default** | Makes it the Workspace's look, after you confirm. On **Ziffr's look** this goes back to Ziffr's colours for everyone; saved looks and the logo stay. |
+| **Download** | Saves it as a file. Open to everyone. |
+| **Rename**, **Duplicate**, **Delete** | For Owners and Admins. **Ziffr's look** only has **Duplicate**. The team default cannot be deleted. |
+
+These are in a row's menu (**More for …**). **New look** saves a copy of Ziffr's look under the name "New look" and opens it. **Load a look file** takes a pasted or uploaded file, lists what is wrong with it, and saves it at once, named after the file (else "Loaded look"). Neither changes anything for anyone until the look is picked or made the team default.
 
 To edit a look:
 
-1. Open **Appearance** and the **App** tab, and pick the look in the list.
-2. Pick a section: **Menu**, **Logo**, **Buttons**, **Page**, **Text**, **Lines**, **Status**, **Charts**, **Fonts** or **Corners**. Each colour has a picker and a hex field (rgb(r g b) and oklch(L C H) work too). Choose **Light** or **Dark** to set each.
+1. Open **Appearance** and the **App** tab, choose **All looks**, pick the look and close the panel. **Ziffr's look** is read-only: choose **Duplicate to edit** to work on a copy.
+2. Set the **Name**, then pick a section: **Menu**, **Logo**, **Buttons**, **Page**, **Text**, **Lines**, **Status**, **Charts**, **Fonts** or **Corners**. Each colour has a picker and a hex field (rgb(r g b) and oklch(L C H) work too). Choose **Light** or **Dark** to set each.
 3. Watch the picture; nothing changes until you save.
-4. Choose **Save**. If this is the applied look, everyone sees the change.
+4. Choose **Save**. If this is the team default, everyone who wears it sees the change.
 
-Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Start from Ziffr's look** and **Download the look** are above the picture. The logo is the team default App Content's, so it shows on slides and mails too. These colours and fonts replace the ones App Content gives the app.
+Empty fields keep Ziffr's value, and an empty dark colour is worked out from the light one. **Duplicate** and **Download the look** are above the picture. The logo is the team default App Content's, so it shows on slides and mails too; you can add, replace or remove it and **Save** whichever look is shown, also **Ziffr's look**. These colours and fonts replace the ones App Content gives the app.
 
-Ziffr checks contrast: text needs 4.5:1, outlines and chart colours 3:1. A failing pair is named, **Make readable** fixes it, and **Save** stays off until all pass. **Discard** returns to the saved look and **Reset to Ziffr's** stops applying any look after you confirm with **Reset**; your saved looks and the logo stay. The applied look cannot be deleted: apply another one or reset first. High contrast ignores any look, and the Ziffr wordmark stays.
+Ziffr checks contrast: text needs 4.5:1, outlines and chart colours 3:1. A failing pair is named, **Make readable** fixes it, and **Save** stays off until all pass. **Discard** returns to the saved look. **Reset to Ziffr's** fills the fields with Ziffr's values; nothing changes until you save. High contrast ignores any look, and the Ziffr wordmark stays.
 
 ## Related
 

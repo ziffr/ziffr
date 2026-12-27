@@ -768,6 +768,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   ],
   themes: [
     "theme-actions:addStandardTheme",
+    "theme-actions:newTheme",
     "theme-actions:duplicateTheme",
   ],
   versions: [

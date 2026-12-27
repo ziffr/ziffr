@@ -1,33 +1,35 @@
 "use client";
-// The table both tabs of Appearance choose a design from (GLOSSARY: App Look, App Content): one row per design with a
-// glimpse of its colours, its name, where it comes from and whether it is shown or the default. The section folds; folded
-// it still names the design shown. It draws and hands on only; who may do what is decided by the caller and checked again
-// by the core. SECURITY: a name is a person's text and is only ever drawn as text.
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Ellipsis, Type, type LucideIcon } from "lucide-react";
+// How both tabs of Appearance choose a design (GLOSSARY: App Look, App Content): the editor's top bar names the one shown,
+// and "All looks" opens a Slide-over with one row per design: a glimpse of its colours, its name, whether it is the team
+// default and a menu; where each person picks their own (App), a radio comes first. It draws and hands on only; who may do
+// what is decided by the caller and checked again by the core. SECURITY: a name is a person's text and is only ever drawn
+// as text.
+import { useState } from "react";
+import { Ellipsis, PanelRight, Type, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-/** Something that can be done with a row: a button beside it, or an entry of its menu. */
+/** An entry of a row's menu. */
 type LookAction = { label: string; icon?: LucideIcon; onClick: () => void; disabled?: boolean };
 
-/** One design. `swatches` are its colours side by side; `onRename` puts Rename second in the menu and answers whether the name was saved. */
+/** One design. `swatches` are its colours side by side; `onRename` puts Rename into the menu and answers whether the name was saved. */
 export type LookRow = {
   key: string;
   name: string;
-  origin: "Team’s" | "Standard";
   swatches: string[];
-  /** Marks worth a badge, like "Applied" or "Team default". */
-  badge?: string | null;
+  /** The team's default: everyone wears it who has not chosen another. */
+  teamDefault?: boolean;
+  /** It cannot be picked as one's own (it cannot be read). */
+  notMine?: boolean;
   problem?: string | null;
-  /** Always visible as buttons. */
-  actions: LookAction[];
   menu: LookAction[];
+  /** Where Rename goes in the menu: before this entry (at the end when it has none of that name). */
+  renameBefore?: string;
   onRename?: (name: string) => Promise<boolean>;
 };
 
@@ -40,123 +42,105 @@ function Swatches({ colours }: { colours: string[] }) {
   );
 }
 
-/**
- * The designs as a table under a heading that folds it, with the list's own buttons always in sight. `selected` is the key
- * of the one shown (null: none of them, then `unsaved` names what is shown). A group without rows says `empty`.
- */
-export function LookList({ label, count, actions, groups, selected, unsaved, busy, onSelect }: {
-  label: string; count: string; actions: React.ReactNode; groups: { heading?: string; rows: LookRow[]; empty?: string }[];
-  selected: string | null; unsaved?: { name: string; swatches: string[] }; busy: boolean; onSelect: (key: string) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  const [renaming, setRenaming] = useState<{ key: string; name: string } | null>(null);
-  const shown = groups.flatMap((g) => g.rows).find((r) => r.key === selected);
-  const current = shown ?? unsaved;
-  // The table scrolls on its own: the row shown is brought into its view, without moving the page.
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const list = box.current;
-    const row = list?.querySelector<HTMLElement>("[data-shown]");
-    if (!list || !row) return;
-    const below = row.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
-    if (below > 0) list.scrollTop += below;
-  }, [selected, open]);
+/** The start of the editor's top bar: the design shown, and the button that opens the list of all of them. */
+export function ShownLook({ name, swatches, teamDefault, onAll }: { name: string; swatches: string[]; teamDefault: boolean; onAll: () => void }) {
   return (
-    <Collapsible open={open} onOpenChange={setOpen} render={<section aria-label={label} />} className="mb-3 rounded-[var(--radius-card)] border border-border bg-card">
-      <div className={cn("flex flex-wrap items-center gap-2 px-3 py-2", open && "border-b border-border")}>
-        <h2 className="flex-auto text-sm font-medium">
-          <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" className="-ml-2 gap-1.5 px-2 max-lg:min-h-11" />}>
-            <ChevronDown aria-hidden className={cn("transition-transform", !open && "-rotate-90")} />
-            {label} <span className="font-normal text-muted-foreground">{count}</span>
-          </CollapsibleTrigger>
-        </h2>
-        {actions}
-        {!open && current && (
-          <p className="flex min-w-0 basis-full items-center gap-2 text-sm">
-            <Swatches colours={current.swatches} />
-            <span className="min-w-0 break-words">{current.name}</span>
-            {shown?.badge && <Badge variant="secondary">{shown.badge}</Badge>}
-          </p>
-        )}
+    <>
+      <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full">
+        <Swatches colours={swatches} />
+        <p data-slot="shown-look" className="min-w-0 break-words text-sm font-medium">{name}</p>
+        {teamDefault && <Badge className="shrink-0">Team default</Badge>}
       </div>
-      <CollapsibleContent>
-        <div ref={box} className="max-h-96 overflow-y-auto">
-          <Table className="max-sm:block">
-            <TableHeader className="max-sm:sr-only">
-              <TableRow>
-                <TableHead scope="col" className="px-3">Design</TableHead>
-                <TableHead scope="col">From</TableHead>
-                <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col"><span className="sr-only">Actions</span></TableHead>
-              </TableRow>
-            </TableHeader>
-            {groups.map((g, i) => (
-              <TableBody key={g.heading ?? i} className="border-t border-border max-sm:block">
-                {g.heading && (
-                  <TableRow className="hover:bg-transparent max-sm:block">
-                    <TableHead scope="colgroup" colSpan={4} className="h-8 px-3 text-xs max-sm:block max-sm:pt-2">{g.heading}</TableHead>
-                  </TableRow>
-                )}
-                {!g.rows.length && (
-                  <TableRow className="max-sm:block"><TableCell colSpan={4} className="whitespace-normal px-3 py-3 text-muted-foreground max-sm:block">{g.empty}</TableCell></TableRow>
-                )}
-                {g.rows.map((l) => {
-                  const on = l.key === selected;
-                  const rename: LookAction[] = l.onRename ? [{ label: "Rename", icon: Type, onClick: () => setRenaming({ key: l.key, name: l.name }) }] : [];
-                  const menu = [...l.menu.slice(0, 1), ...rename, ...l.menu.slice(1)];
-                  const cell = "whitespace-normal py-1.5 max-sm:block max-sm:p-0";
-                  if (l.onRename && renaming?.key === l.key) return (
-                    <TableRow key={l.key} data-shown={on ? "" : undefined} className="max-sm:block">
-                      <TableCell colSpan={4} className="whitespace-normal px-3 py-1.5 max-sm:block">
-                        <form className="flex min-w-0 flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); if (await l.onRename!(renaming.name)) setRenaming(null); }}>
-                          <Input autoFocus aria-label="Name of the look" value={renaming.name} maxLength={60} onChange={(e) => setRenaming({ key: l.key, name: e.target.value })} className="h-11 min-w-0 flex-1 max-sm:basis-full max-lg:text-base lg:h-8" />
-                          <Button type="submit" size="sm" disabled={busy || !renaming.name.trim()} className="max-lg:min-h-11">Save name</Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => setRenaming(null)} className="max-lg:min-h-11">Cancel</Button>
-                        </form>
-                      </TableCell>
-                    </TableRow>
-                  );
-                  return (
-                    <TableRow key={l.key} data-shown={on ? "" : undefined} data-state={on ? "selected" : undefined} className="max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:px-3 max-sm:py-2">
-                      <TableCell className={cn(cell, "w-full px-3 max-sm:basis-full")}>
-                        <Button type="button" variant="ghost" aria-current={on ? "true" : undefined} onClick={() => onSelect(l.key)} className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 whitespace-normal px-1 text-left font-normal lg:min-h-9">
-                          <Swatches colours={l.swatches} />
-                          <span className="min-w-0 break-words">{l.name}</span>
-                        </Button>
-                      </TableCell>
-                      <TableCell className={cn(cell, "whitespace-nowrap text-muted-foreground")}>{l.origin}</TableCell>
-                      <TableCell className={cell}>
-                        <span className="flex flex-wrap items-center gap-1">
-                          {on && <Badge variant="outline">Shown</Badge>}
-                          {l.badge && <Badge variant="secondary">{l.badge}</Badge>}
-                          {l.problem && <span className="text-xs text-destructive">{l.problem}</span>}
-                        </span>
-                      </TableCell>
-                      <TableCell className={cn(cell, "pr-3 max-sm:basis-full")}>
-                        <div className="flex items-center justify-end gap-2 max-sm:flex-wrap max-sm:pt-1">
-                          {l.actions.map((a) => (
-                            <Button key={a.label} type="button" variant="outline" size="sm" disabled={a.disabled} onClick={a.onClick} className="max-lg:min-h-11">
-                              {a.icon && <a.icon aria-hidden />}{a.label}<span className="sr-only"> {l.name}</span>
-                            </Button>
-                          ))}
-                          {menu.length > 0 && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger render={<Button type="button" variant="ghost" className="size-11 p-0 lg:size-8" />}><Ellipsis aria-hidden /><span className="sr-only">More for {l.name}</span></DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="min-w-52">
-                                {menu.map((m) => <DropdownMenuItem key={m.label} disabled={m.disabled} onClick={m.onClick} className="max-lg:min-h-11">{m.icon && <m.icon aria-hidden />}{m.label}</DropdownMenuItem>)}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            ))}
-          </Table>
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+      <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={onAll} className="max-lg:min-h-11"><PanelRight aria-hidden />All looks</Button>
+    </>
   );
+}
+
+// The shown row is brought into the panel's view when it is drawn.
+const intoView = (row: HTMLElement | null) => row?.scrollIntoView?.({ block: "nearest" });
+
+/**
+ * The Slide-over of all designs. `selected` is the key of the one shown in the editor; choosing another keeps the panel
+ * open. `mine` adds each person's own pick as radios: the key checked, and what picking another does. A group without rows
+ * says `empty`. `children` are the dialogs of the page: while the panel is open they are nested in it, so that answering
+ * one is not a tap beside the panel.
+ */
+export function LookList({ label, count, actions, groups, selected, mine, busy, onSelect, open, onOpenChange, footer, children }: {
+  label: string; count: string; actions: React.ReactNode; groups: { heading: string; rows: LookRow[]; empty?: string }[];
+  selected: string; mine?: { checked: string; disabled: boolean; onPick: (key: string) => void }; busy: boolean; onSelect: (key: string) => void;
+  open: boolean; onOpenChange: (open: boolean) => void; footer?: string; children?: React.ReactNode;
+}) {
+  const [renaming, setRenaming] = useState<{ key: string; name: string } | null>(null);
+  const change = (next: boolean) => { if (!next) setRenaming(null); onOpenChange(next); };
+  return (
+    <>
+      {!open && children}
+      <Sheet open={open} onOpenChange={change}>
+        <SheetContent className="gap-0 overflow-hidden max-sm:max-w-none">
+          <SheetHeader className="border-b-0 pb-2">
+            <SheetTitle>{label} <span className="text-sm font-normal text-muted-foreground">{count}</span></SheetTitle>
+          </SheetHeader>
+          <div className={cn("flex flex-wrap gap-2 border-b border-border px-4", actions && "pb-3")}>{actions}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
+            <Picking mine={mine}>
+              {groups.map((g) => (
+                <section key={g.heading} aria-label={g.heading}>
+                  <h3 className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{g.heading}</h3>
+                  {!g.rows.length && <p className="px-4 py-2 text-muted-foreground">{g.empty}</p>}
+                  <ul>
+                    {g.rows.map((l) => {
+                      const on = l.key === selected;
+                      if (l.onRename && renaming?.key === l.key) return (
+                        <li key={l.key} className="px-4 py-1.5">
+                          <form className="flex min-w-0 flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); if (await l.onRename!(renaming.name)) setRenaming(null); }}>
+                            <Input autoFocus aria-label="Name of the look" value={renaming.name} maxLength={60} onChange={(e) => setRenaming({ key: l.key, name: e.target.value })}
+                              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setRenaming(null); } }} className="h-11 min-w-0 basis-full max-lg:text-base lg:h-8" />
+                            <Button type="submit" size="sm" disabled={busy || !renaming.name.trim()} className="max-lg:min-h-11">Save name</Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setRenaming(null)} className="max-lg:min-h-11">Cancel</Button>
+                          </form>
+                        </li>
+                      );
+                      const rename: LookAction[] = l.onRename ? [{ label: "Rename", icon: Type, onClick: () => setRenaming({ key: l.key, name: l.name }) }] : [];
+                      const at = l.menu.findIndex((m) => m.label === l.renameBefore);
+                      const menu = at < 0 ? [...l.menu, ...rename] : [...l.menu.slice(0, at), ...rename, ...l.menu.slice(at)];
+                      return (
+                        <li key={l.key} ref={on ? intoView : undefined} data-shown={on ? "" : undefined} className={cn("flex items-center gap-1 py-0.5 pr-2", mine ? "pl-1" : "pl-3", on && "bg-muted")}>
+                          {mine && (
+                            <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                              <RadioGroupItem value={l.key} disabled={mine.disabled || l.notMine} aria-label={`Use ${l.name} for me`} />
+                            </label>
+                          )}
+                          <Button type="button" variant="ghost" aria-current={on ? "true" : undefined} onClick={() => onSelect(l.key)} className="h-auto min-h-11 min-w-0 flex-1 justify-start gap-2 whitespace-normal px-1 text-left font-normal">
+                            <Swatches colours={l.swatches} />
+                            <span className="min-w-0 break-words">
+                              {l.name}
+                              {l.problem && <span className="block text-xs text-destructive">{l.problem}</span>}
+                            </span>
+                          </Button>
+                          {l.teamDefault && <Badge className="shrink-0">Team default</Badge>}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger render={<Button type="button" variant="ghost" className="size-11 shrink-0 p-0" />}><Ellipsis aria-hidden /><span className="sr-only">More for {l.name}</span></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="min-w-52">
+                              {menu.map((m) => <DropdownMenuItem key={m.label} disabled={m.disabled} onClick={m.onClick} className="max-lg:min-h-11">{m.icon && <m.icon aria-hidden />}{m.label}</DropdownMenuItem>)}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </Picking>
+          </div>
+          {footer && <p className="border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-muted-foreground">{footer}</p>}
+          {open && children}
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+/** The radios of one's own pick are one choice across both groups. */
+function Picking({ mine, children }: { mine?: { checked: string; onPick: (key: string) => void }; children: React.ReactNode }) {
+  return mine ? <RadioGroup value={mine.checked} onValueChange={(key) => mine.onPick(String(key))} aria-label="Your own look" className="block">{children}</RadioGroup> : <>{children}</>;
 }

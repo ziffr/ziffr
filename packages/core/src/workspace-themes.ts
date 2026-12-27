@@ -128,7 +128,7 @@ async function assertRoom(actor: Actor) {
 /** Adds a standard Theme (STANDARD_THEMES) to the Workspace as an ordinary Theme of its own, which can be changed
  * like any other (Owners and Admins; audited). Returns its id. With `reuse`, a Workspace that has it already
  * (`addedStandardTheme`) gets that Theme's id and no second copy: how the Theme picker adds one. */
-export async function addStandardTheme(actor: Actor, key: string, { reuse = false }: { reuse?: boolean } = {}): Promise<number> {
+export async function addStandardTheme(actor: Actor, key: string, { reuse = false, asNew = false }: { reuse?: boolean; asNew?: boolean } = {}): Promise<number> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const std = standardTheme(key);
@@ -140,10 +140,12 @@ export async function addStandardTheme(actor: Actor, key: string, { reuse = fals
     if (added) return Number(added.id);
   }
   await assertRoom(actor);
-  const { data, error } = await db().from("themes").insert({ owner_id: actor.personId, name: std.name, tokens: std.tokens, slides: std.slides, workspace_id: actor.workspaceId }).select("id").single();
+  // A "new look" is a copy of a standard one under a fixed name, for its maker to rename.
+  const name = asNew ? "New look" : std.name;
+  const { data, error } = await db().from("themes").insert({ owner_id: actor.personId, name, tokens: std.tokens, slides: std.slides, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The theme could not be added.");
   await recordVersion("theme", data.id, actor.personId, { message: `Added the standard Theme ${std.name}` });
-  await audit(actor, { kind: "theme.added", object: { type: "theme", id: Number(data.id), name: std.name }, details: { standard: std.key } });
+  await audit(actor, { kind: "theme.added", object: { type: "theme", id: Number(data.id), name }, details: { standard: std.key } });
   return Number(data.id);
 }
 

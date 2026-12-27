@@ -7,9 +7,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export type AppearanceTab = "app" | "content";
 const LABELS: Record<AppearanceTab, string> = { app: "App", content: "Content" };
 
-/** The tab bar and its panels. `panels` holds what this person may see; a tab without a panel is not offered. `own` is what
- * a tab changes for this person alone, drawn above the line saying what the rest changes. */
-export function AppearanceTabs({ initial, panels }: { initial: AppearanceTab; panels: Partial<Record<AppearanceTab, { own?: React.ReactNode; changes: string; body: React.ReactNode }>> }) {
+/** The tab bar and its panels. `panels` holds what this person may see; a tab without a panel is not offered. `changes`
+ * says what the tab changes, and for whom. */
+export function AppearanceTabs({ initial, panels }: { initial: AppearanceTab; panels: Partial<Record<AppearanceTab, { changes: string; body: React.ReactNode }>> }) {
   const has = (t: AppearanceTab) => (panels[t] ? t : "content");
   const [tab, setTab] = useState<AppearanceTab>(has(initial));
   // A link to another App Content, or to another tab, arrives as a new `initial`.
@@ -34,7 +34,6 @@ export function AppearanceTabs({ initial, panels }: { initial: AppearanceTab; pa
       </TabsList>
       {ids.map((t) => (
         <TabsContent key={t} value={t} keepMounted className="flex min-w-0 flex-col gap-3 data-[hidden]:hidden [&[hidden]]:hidden">
-          <Fragment key="own">{panels[t]!.own}</Fragment>
           <p className="text-sm text-muted-foreground">This changes: {panels[t]!.changes}</p>
           {/* A key of its own: React asks one of an element that the server hands over beside another child. */}
           <Fragment key="body">{panels[t]!.body}</Fragment>
