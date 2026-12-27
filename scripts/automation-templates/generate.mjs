@@ -1135,6 +1135,44 @@ const servicenowFeed = () => feedFlow({
   return ["Pick periods", "Questions", "Read totals"];
 });
 
+// ---- Zendesk (support numbers): Zendesk's own ticket counts from GET /api/v2/search/count, read only ----
+
+// The Zendesk access token is sent to the address of the Settings, so only a zendesk.com one is taken: checked in the node "Questions",
+// which says what is wrong, and again in the address of the read, for a read run on its own or rewired.
+const ZENDESK_ADDRESS = String.raw`/^https:\/\/[A-Za-z0-9-]+\.zendesk\.com\/?$/`;
+const ZENDESK_INSTANCE = "$('Settings').first().json.instanceUrl.trim()";
+const ZENDESK_CHECK = `// The Zendesk access token is sent to this address, so only a zendesk.com one is taken.
+if (!${ZENDESK_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your Zendesk address, such as https://yourcompany.zendesk.com.');
+`;
+const ZENDESK = {
+  id: "zendesk", system: "zendesk", label: "Zendesk", file: "zendesk-feed.json", guide: "zendesk-feed.md", usesFeedSchedule: true,
+  reads: "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, and tickets rated good and bad, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
+  fillIn: "your Zendesk address and your time zone", credLabel: "an OAuth2 API credential with the grant type Client Credentials and the scope read, named \"Zendesk OAuth2\"", readNames: ["Read totals"],
+};
+/** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a group as an id of digits, get any further. */
+const ZENDESK_FIGURES = Object.fromEntries([
+  "tickets-opened", "tickets-solved", "tickets-open", "tickets-open-high", "satisfaction-good", "satisfaction-bad",
+].map((name) => [name, { kind: name === "tickets-open" || name === "tickets-open-high" ? "snapshot" : "range", keys: { group: "^[0-9]{1,18}$" } }]));
+/** One search count for each item "Questions" hands over, a few at a time (search has a rate limit of its own). Redirects are not followed, so the token stays on the address checked. */
+const zendeskRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${ZENDESK_ADDRESS}.test(${ZENDESK_INSTANCE}) ? ${ZENDESK_INSTANCE}.replace(/\\/+$/, '') + '/api/v2/search/count' : '' }}`, ["generic", "oAuth2Api", "Zendesk OAuth2"], x, y, { query: [["query", "={{ $json.query }}"]], headers: [["Accept", "application/json"]] });
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000, batching: { batch: { batchSize: 5, batchInterval: 3000 } } };
+  return Object.assign(n, { retryOnFail: true, maxTries: 5, waitBetweenTries: 5000 });
+};
+const zendeskFeed = () => feedFlow({
+  ...ZENDESK, key: ZENDESK.id, pagedReader: true,
+  figures: fill(code("zendesk-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-SUBDOMAIN.zendesk.com"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
+  extraNote: "Not tried against a real Zendesk account yet. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"tickets-opened\", \"tickets-solved\", \"tickets-open\", \"tickets-open-high\", \"satisfaction-good\" or \"satisfaction-bad\", for one group with \":group=<id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open tickets are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  pickNode(w, x, y, { figures: ZENDESK_FIGURES });
+  w.code("Questions", fill(code("zendesk-questions"), { CHECK: ZENDESK_CHECK.trimEnd() }), x + 220, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  zendeskRead(w, x + 440, y);
+  return ["Pick periods", "Questions", "Read totals"];
+});
+
 // ---- NetSuite (finance numbers): NetSuite's own sums and counts from SuiteQL over REST, read only ----
 
 // The NetSuite login is sent to the address of the Settings, so only a netsuite.com one is taken: checked in the node "Sign-in claims",
@@ -1231,14 +1269,14 @@ const zuoraFeed = () => feedFlow({
   extraNote: "Not tried against a real Zuora tenant yet.",
 }, zuoraReads);
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, NETSUITE, ZUORA, FORMS, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, SERVICENOW, ZENDESK, NETSUITE, ZUORA, FORMS, ANY];
 
 /** The group a person finds each template under in the picker (apps/web `components/template-picker.tsx` lists the groups). */
 const GROUPS = {
   "google-sheets": "Spreadsheets and tables", excel: "Spreadsheets and tables", airtable: "Spreadsheets and tables", notion: "Spreadsheets and tables", "google-forms": "Spreadsheets and tables",
   hubspot: "CRM", "hubspot-forecast": "CRM", "salesforce-forecast": "CRM", "pipedrive-forecast": "CRM", "attio-forecast": "CRM", "zoho-forecast": "CRM",
   stripe: "Shop and billing", shopify: "Shop and billing", zuora: "Shop and billing",
-  servicenow: "Service desk",
+  servicenow: "Service desk", zendesk: "Service desk",
   netsuite: "Accounting and ERP",
   bigquery: "Data warehouse", snowflake: "Data warehouse",
   any: "Anything else",
@@ -1277,7 +1315,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "zendesk-feed.json": zendeskFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).

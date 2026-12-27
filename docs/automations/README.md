@@ -37,7 +37,7 @@ If you change the schedule later, download the file again and import it: the sch
 | A data warehouse | [BigQuery](bigquery-feed.md), [Snowflake](snowflake-feed.md) |
 | A CRM | [HubSpot](hubspot-feed.md) |
 | A CRM, sales forecast | [What they share](crm-forecast-feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md), [Pipedrive](pipedrive-forecast-feed.md), [Attio](attio-forecast-feed.md), [Zoho CRM](zoho-forecast-feed.md) |
-| A service desk (ITSM) | [ServiceNow](servicenow-feed.md) |
+| A service desk (ITSM) | [ServiceNow](servicenow-feed.md), [Zendesk](zendesk-feed.md) |
 | Shop and billing (subscription numbers) | [Zuora](zuora-feed.md) |
 | Accounting and ERP (finance figures) | [NetSuite](netsuite-feed.md) |
 | Make or Zapier | [Make](make-feed.md), [Zapier](../guides/zapier.md) |

@@ -42,6 +42,8 @@ export const SECTIONS: readonly DigestSection[] = [
     ["docs/automations/todoist.md", 1500], ["docs/automations/google-tasks.md", 1500], ["docs/automations/microsoft-todo.md", 1500],
     ["docs/automations/hubspot-feed.md", 1800], ["docs/automations/stripe-feed.md", 1800], ["docs/automations/google-sheets-feed.md", 1800],
     ["docs/automations/excel-feed.md", 1800], ["docs/automations/bigquery-feed.md", 1800], ["docs/automations/snowflake-feed.md", 1800],
+    ["docs/automations/servicenow-feed.md", 1800], ["docs/automations/zendesk-feed.md", 1800], ["docs/automations/netsuite-feed.md", 1800],
+    ["docs/automations/zuora-feed.md", 1800],
     ["docs/automations/crm-forecast-feeds.md", 3000]] },
   { title: "Security, privacy and how numbers are kept", lead: "Who sees what, and how data is kept.", files: [
     ["docs/user-guide/31-how-your-numbers-are-kept.md", 7500], ["docs/user-guide/25-workspace-settings.md", 6000], ["docs/user-guide/26-members-and-access.md", 3000], ["docs/user-guide/28-your-settings.md", 4000]] },

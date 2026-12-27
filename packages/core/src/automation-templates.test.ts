@@ -832,6 +832,16 @@ describe("every Feed template meets the same contract", () => {
       },
       past: "2025-10-01",
     },
+    // The Zendesk template: two month Metrics and the counts of its two questions (zendesk-feed-template.test.ts has the rest).
+    "zendesk": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
+        Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "tickets-solved", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "tickets-open", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
+        "Read totals": [{ json: { count: 7 } }, { json: { count: 9 } }],
+      },
+      past: "2025-10-01",
+    },
     // The Zuora template: two month Metrics and the one answer file of its query job (zuora-feed-template.test.ts has the rest).
     "zuora": {
       nodes: {

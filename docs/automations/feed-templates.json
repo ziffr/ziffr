@@ -190,6 +190,18 @@
       "tried": null
     },
     {
+      "id": "zendesk",
+      "label": "Zendesk",
+      "group": "Service desk",
+      "file": "zendesk-feed.json",
+      "guide": "zendesk-feed.md",
+      "reads": "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, and tickets rated good and bad, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
+      "needs": "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
+      "usesFeedSchedule": true,
+      "hash": "61bf7bf6f8e3",
+      "tried": null
+    },
+    {
       "id": "netsuite",
       "label": "NetSuite",
       "group": "Accounting and ERP",

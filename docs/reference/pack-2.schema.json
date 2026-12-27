@@ -257,6 +257,7 @@
               "attio-forecast",
               "zoho-forecast",
               "servicenow",
+              "zendesk",
               "netsuite",
               "zuora",
               "google-forms",
