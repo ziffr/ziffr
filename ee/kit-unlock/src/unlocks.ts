@@ -1,5 +1,6 @@
 // The Unlock Number of an installed partner solution and the Unlock Code entered for it (GLOSSARY: Unlock Number, Unlock
 // Code). Actor first; only the Owner or an Admin of the Workspace, never an Access Key, and only for a kit installed there.
+// The Workspaces of one installed Kit Solution share one number, so a code entered in one unlocks all of them.
 // The answer holds the number, whether a code holds and its last day: never the code itself.
 import { randomInt } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";

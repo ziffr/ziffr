@@ -3,7 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { proposedSolutionShares } from "./solution-shares";
-import { installSolution, listSolutions, previewSolution, removeSolution } from "./solutions";
+import { healStaleSolutions, installSolution, listSolutions, previewSolution, removeSolution } from "./solutions";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -83,6 +83,21 @@ describe("a Starter Kit that sets up several Workspaces", () => {
     expect((await db().from("workspaces").select("id", { count: "exact", head: true }).in("name", ["Leads", "Broken"])).count).toBe(before);
     expect(await listSolutions(w.actor(owner))).toEqual([]);
     expect((await db().from("solution_installs").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+  });
+
+  it("removes a half-install that stopped, but not one that is still running", async () => {
+    const { w, owner } = await setUp();
+    const made = await installSolution(w.actor(owner), kit(), yes);
+    const ids = made.workspaces.map((x) => x.id);
+    // As if the server had stopped before the last step.
+    await db().from("solution_installs").update({ state: "installing" }).eq("id", made.solutionId).throwOnError();
+    const here = { workspaceId: w.id, packId: "acme/revenue" };
+    expect(await healStaleSolutions(here)).toBe(0);
+    await expect(installSolution(w.actor(owner), kit(), yes)).rejects.toThrow(/being installed/);
+    await db().from("solution_installs").update({ installed_at: new Date(Date.now() - 3_600_000).toISOString() }).eq("id", made.solutionId).throwOnError();
+    const again = await installSolution(w.actor(owner), kit(), yes);
+    expect((await db().from("workspaces").select("id").in("id", ids)).data).toEqual([]);
+    expect((await listSolutions(w.actor(owner))).map((s) => s.id)).toEqual([again.solutionId]);
   });
 
   it("shares nothing that was not ticked, and only what was proposed", async () => {

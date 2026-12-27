@@ -42,6 +42,18 @@ describe("Unlock Number and Unlock Code", () => {
     expect((await kitUnlock(b.owner, KIT)).unlocked).toBe(false);
   });
 
+  it("gives the Workspaces of one installed Kit Solution one number, and a code entered in one unlocks all", async () => {
+    const a = await withKit();
+    const b = await withKit();
+    const solution = (await db().from("solution_installs").insert({ workspace_id: a.w.id, pack_id: KIT, version: "1.0.0", name: "Kit", state: "installed" }).select("id").single().throwOnError()).data!;
+    cleanups.unshift(async () => { await db().from("solution_installs").delete().eq("id", solution.id); });
+    await db().from("solution_workspaces").insert([a, b].map((x, i) => ({ solution_id: solution.id, workspace_id: x.w.id, kit_key: `k${i}` }))).throwOnError();
+    const { number } = await kitUnlock(a.owner, KIT);
+    expect((await kitUnlock(b.owner, KIT)).number).toBe(number);
+    await enterUnlockCode(b.owner, KIT, code(number));
+    expect((await kitUnlock(a.owner, KIT)).unlocked).toBe(true);
+  });
+
   it("is only for the Owner or an Admin, without an Access Key, and only for an installed kit", async () => {
     const a = await withKit();
     await expect(kitUnlock({ ...a.owner, role: "member" }, KIT)).rejects.toThrow("Only Owners and Admins");
