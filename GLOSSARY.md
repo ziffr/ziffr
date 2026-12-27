@@ -1169,6 +1169,10 @@ _Avoid_: My webhook, user webhook, private webhook
 What a Starter Kit says of each of its numbers (a person is asked for it, another system sends it, or it is a target someone sets), with what Ziffr works out from the Starter Kit: that it calculates a number, by which ways a number it says nothing of can arrive, which Automation Templates are delivered and what the installer still needs. Shown as "Where the numbers come from". Not a Source (the way a value arrives) and not a thing's origin.
 _Avoid_: Provenance, data source, lineage
 
+**Automation**:
+The optional automation tool of the Docker self-install, switched on beside Ziffr for the operator's own organisation. It runs on n8n, under n8n's own licence, on an address of its own. A flow in it is an automation, never a Workflow; Ziffr never runs those flows or holds their credentials. The Automation Templates and Fill from n8n work with any n8n, this one included.
+_Avoid_: Workflow engine, n8n (as the name of the Ziffr service)
+
 **Automation Template**:
 An importable file for an automation tool such as n8n or Make that joins Ziffr to another system, in one direction or the other: out, from a Webhook to Microsoft To Do, Google Tasks, Slack, Asana or Todoist; or in, from a system such as Google Sheets, Stripe or HubSpot through a Feed, to fill Metrics. It lives in the repository; Ziffr never runs it or holds the other system's credentials. A person may download one from Ziffr with their Ziffr's address and their Metrics already in it.
 _Avoid_: Recipe (that is an Analysis Recipe), plugin, integration, flow

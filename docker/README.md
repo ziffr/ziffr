@@ -160,6 +160,61 @@ To switch it on, add `COMPOSE_PROFILES=pdf` to your settings file and run `docke
 
 To switch it off, remove the line, run `docker compose up -d --remove-orphans` and, if you like, delete the `pdf` volume.
 
+## Automation (optional)
+
+Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io), under n8n's own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/): you run it for your own organisation, not as a service for others. Ziffr's license does not cover it. It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
+
+To switch it on, add to your settings file and run `docker compose up -d`:
+
+```sh
+COMPOSE_PROFILES=automation          # with the PDF service too: pdf,automation
+```
+
+The [installer](#start) asks for it and does all of this.
+
+**Without a domain** it is at http://localhost:5678 on this machine only (from elsewhere: an SSH tunnel). Open it and create the owner account.
+
+**With a domain** it has a host name of its own, `automation.<your domain>`: point that name at this machine too (an A or AAAA record). Any other name works, such as `automation.example.com` beside `app.example.com`: set `ZIFFR_AUTOMATION_DOMAIN`. Caddy gets its certificate. Whoever opens a new n8n first can claim its owner account, so Ziffr publishes it only once the owner account is set in the settings file. The installer writes both lines for you; by hand, make the hash of the password (it is asked for, not shown):
+
+```sh
+read -rs PW; printf %s "$PW" | docker compose run --rm -T --no-deps --entrypoint node automation -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>console.log(b.hashSync(s,10)))"
+```
+
+```sh
+ZIFFR_AUTOMATION_OWNER_EMAIL='you@example.com'
+ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='$2b$10$...'     # in single quotes
+```
+
+These two lines are applied at every start: change the password by changing the hash, not in n8n. The password itself never goes in the settings: Ziffr does not start with `ZIFFR_AUTOMATION_OWNER_PASSWORD` there. Without them (and without `ZIFFR_AUTOMATION_OWNER=exists`) the editor stays at http://localhost:5678 on the server (an SSH tunnel), and its webhooks reach only the containers of this stack.
+
+**When the owner account already exists** (made on the server, or by whoever handed the server to you), and the settings do not hold its password, say so with `ZIFFR_AUTOMATION_OWNER=exists`. Ziffr looks into Automation's database first: without an owner account there, or with a database it cannot read, it does not start, and Automation does not either, so a new one is never open to whoever comes first. To recover, remove the line, run `docker compose up -d`, make the account on the server, then add the line again. Remove it also before you delete the Automation volume.
+
+The owner account is never made through the public address: it answers 404 to n8n's set-up of the first account, with either way of saying who the owner is. After `n8n user-management:reset`, restart Automation and make the owner again on the server: with the two owner lines the start does it; otherwise remove `ZIFFR_AUTOMATION_OWNER=exists`, run `docker compose up -d`, open http://localhost:5678 (from elsewhere: an SSH tunnel), create the account, then add the line again.
+
+**Another way to the editor** (a private network, a proxy of your own): set `ZIFFR_AUTOMATION_EDITOR_URL` to the address people open it at, such as `https://box.internal.example:8443`. Ziffr links there and n8n builds its own links from it; with `https` the sign-in cookie is secure. It opens nothing by itself: the way there is yours to set up, to port 5678 (`ZIFFR_AUTOMATION_PORT`), which listens on 127.0.0.1 only.
+
+| Setting | What it does |
+|---|---|
+| `ZIFFR_AUTOMATION_DOMAIN` | The host name. Default `automation.<ZIFFR_DOMAIN>`. |
+| `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. |
+| `ZIFFR_AUTOMATION_PORT` | The port on 127.0.0.1. Default `5678`. |
+| `ZIFFR_AUTOMATION_OWNER_EMAIL`, `ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH` | The owner account, both or neither. |
+| `ZIFFR_AUTOMATION_OWNER` | `exists`: the owner account is already in Automation (checked at every start). Unset by default. |
+| `ZIFFR_AUTOMATION_EDITOR_URL` | Where people open the editor, if that is another way: an `http` or `https` address without user name, password or path. |
+
+What is set up for you:
+
+- **From Ziffr to Automation.** A Webhook in Ziffr may point at `https://<the Automation name>/webhook/...`; the name is added to `ZIFFR_WEBHOOK_PRIVATE_HOSTS`, beside your own entries, and the call stays inside the stack. That way takes only the production addresses of webhooks and forms (`/webhook/`, `/webhook-waiting/`, `/form/`, `/form-waiting/`), not the editor's test addresses (`/webhook-test/`): use the Production URL.
+- **From Automation to Ziffr.** Automation Templates downloaded from this Ziffr carry an address n8n can reach: your domain (with `ZIFFR_HTTPS_PORT` when it is not 443), or, without a domain, `https://ziffr.internal:8443`, a name that exists only inside the stack. Use it too in a flow you build yourself. `http://localhost` does not work from inside n8n. The certificate of these internal names comes from Caddy's own authority, which only Ziffr and Automation trust.
+- **Separation.** It runs as its own user on a network of its own with the proxy. It reaches neither the database, Auth, PostgREST nor the PDF service, and gets none of Ziffr's secrets. It does reach the internet, as flows need to.
+- Usage data, version checks and templates fetched from n8n's servers are off.
+
+Its data (flows, logins to other systems, accounts) is in the volume `ziffr_automation-data`. The key that encrypts the logins is in `ziffr_keys`, with Ziffr's keys. See [Backups](#backups).
+
+Upgrade it with Ziffr: each release of `compose.yml` names the n8n version it was tried with. n8n changes its database on a newer version and cannot go back, so back up first.
+
+To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker compose --profile automation rm -sf automation automation-gate automation-ca` and `docker compose up -d`. The volume is kept; if you want it gone, run `docker compose rm -f init` (the first step holds it too) and then `docker volume rm ziffr_automation-data`.
+
 ## Upgrading
 
 1. Find the newest release: [docs.ziffr.net](https://docs.ziffr.net), [version.json](https://docs.ziffr.net/version.json), or the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
@@ -187,6 +242,16 @@ docker run --rm -v ziffr_keys:/keys -v "$PWD":/out alpine tar czf /out/ziffr-key
 ### Restoring a backup
 
 Restore into a new install or onto the one you have, from the folder of `compose.yml`.
+
+With [Automation](#automation-optional) switched on, back up its volume too, with it stopped for the moment:
+
+```sh
+docker compose stop automation
+docker run --rm -v ziffr_automation-data:/data -v "$PWD":/out alpine tar czf /out/ziffr-automation-$(date +%F).tgz -C /data .
+docker compose start automation
+```
+
+It opens only with the keys of the same Installation (`ziffr_keys`). To put it back on a new machine, before the first start of `automation`: `docker volume create ziffr_automation-data`, then unpack the archive into it as for the keys below.
 
 1. On a new machine, put the keys back and start only the database, with your file names:
 

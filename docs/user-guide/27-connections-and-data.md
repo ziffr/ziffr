@@ -379,7 +379,7 @@ You can also choose a Feed as a Submitter on a Metric's **Settings** tab.
 
 Each key shows its name, start, end date or "revoked", **Recent calls** and **Revoke**. To add one, under **New Feed Key** set a **Key name** (empty means the Feed's name) and **Until** (at most a year ahead) and press **Create Feed Key**. It is shown once. Only Owners and Admins see Feed Keys. Keep them secret, and revoke if in doubt.
 
-To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** after [Choose parts yourself](23-starter-kits.md#set-up-with-positions): it makes the Feed and key and downloads the n8n workflow, with Ziffr's address, an empty credential **Ziffr Feed Key:** (and the Feed's name) and a **Start here** note. Paste the key into the credential, connect the other system and press **Execute workflow**. The file never holds the key or a list of Metrics.
+To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** after [Choose parts yourself](23-starter-kits.md#set-up-with-positions): it makes the Feed and key and downloads the n8n workflow, with Ziffr's address, an empty credential **Ziffr Feed Key:** (and the Feed's name) and a **Start here** note. Paste the key into the credential, connect the other system and press **Execute workflow**. The file never holds the key or a list of Metrics. On a self-installed Ziffr with its own [Automation](../../docker/README.md#automation-optional) switched on, the page also links to it, and the downloaded file carries the address Automation reaches Ziffr at.
 
 ## Webhooks
 

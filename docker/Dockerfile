@@ -69,7 +69,7 @@ COPY --chown=node:node GLOSSARY.md ./GLOSSARY.md
 # `supabase db push` works in /app; it writes its own notes under supabase/.temp, so the folder belongs to node.
 COPY --chown=node:node supabase/config.toml ./supabase/config.toml
 COPY --chown=node:node supabase/migrations ./supabase/migrations
-COPY --chown=node:node docker/entrypoint.sh docker/init.mjs docker/migrate.mjs docker/demo-seed.mjs docker/clock.mjs docker/clock-schedule.mjs docker/showcase-admin.mjs docker/auth-allow-list.mjs docker/organisation-name.mjs docker/showcase-only.mjs docker/pdf-render.mjs ./docker/
+COPY --chown=node:node docker/entrypoint.sh docker/init.mjs docker/migrate.mjs docker/demo-seed.mjs docker/clock.mjs docker/clock-schedule.mjs docker/showcase-admin.mjs docker/auth-allow-list.mjs docker/organisation-name.mjs docker/showcase-only.mjs docker/pdf-render.mjs docker/automation-gate.mjs ./docker/
 COPY --from=build --chown=node:node /repo/packages/feed-usage/dist/usage-feed.mjs ./docker/usage-feed.mjs
 COPY --from=build --chown=node:node /repo/dist/automation-setup.mjs ./docker/automation-setup.mjs
 COPY --from=build --chown=node:node /repo/dist/usage-setup.mjs ./docker/usage-setup.mjs

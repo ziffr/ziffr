@@ -16,7 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { CopyButton } from "@/components/copy-button";
 import { TemplateNextSteps } from "@/components/template-next-steps";
 import { FillFromZapier } from "@/components/fill-from-zapier";
-import { save, type Made } from "@/components/fill-from-n8n";
+import { AutomationHere, save, type Made } from "@/components/fill-from-n8n";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 /** What the list of templates shows of one (from the core's `feedTemplates`). */
@@ -110,6 +110,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             {done && (
               <div ref={stepsRef} className="scroll-mt-2 space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
                 <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
+                <AutomationHere url={done.automationUrl} />
                 <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id }} />
                 {tool !== "make" && done.credential && (
                   <ol className="list-decimal space-y-1 pl-5" aria-label="What is left to do">
