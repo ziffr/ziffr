@@ -39,6 +39,7 @@ trap cleanup EXIT
 # The release's own migrations and seed, with this branch's config (ports, services) under the chosen prefix.
 mkdir -p "$work/supabase"
 git archive "$tag" supabase/migrations supabase/seed.sql | tar -x -C "$work"
+cp -R supabase/templates "$work/supabase/templates"  # the config names them
 write_config() {
   project="ziffr-upgrade-$prefix"
   sed -e "s/554/$prefix/g" -e "s/^project_id = \"[^\"]*\"/project_id = \"$project\"/" supabase/config.toml > "$work/supabase/config.toml"

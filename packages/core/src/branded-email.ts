@@ -21,6 +21,10 @@ export const WORDMARK_CID = { light: "ziffr-wordmark", dark: "ziffr-wordmark-dar
 /** The size an email shows either wordmark picture at, its clear space included (scripts/app-icons.mjs). */
 export const WORDMARK_SIZE = { width: 90, height: 48 } as const;
 
+/** The mark every page of this layout carries. An HTML part without it is not Ziffr's layout, and no mail leaves with
+ * one (mail.ts). Words people wrote cannot make it: they are escaped. */
+export const LAYOUT_MARK = "<!--ziffr-layout-->";
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 // The colours the layout draws with.
@@ -197,6 +201,7 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
     .flatMap(([url, label]) => url ? [`<a href="${esc(safeUrl(url))}" class="muted" style="color:${base.muted};text-decoration:underline;">${label}</a>`] : []);
   const preferences = own.length ? `<p style="margin:0 0 8px;font-size:13px;">${own.join(" &nbsp;&middot;&nbsp; ")}</p>` : "";
   return `<!doctype html>
+${LAYOUT_MARK}
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(name)}</title><style>${css}</style></head>
 <body class="bg" style="margin:0;padding:0;background-color:${base.canvas};">
 ${content.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(content.preheader)}</div>` : ""}

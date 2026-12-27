@@ -1,8 +1,8 @@
-// Renders each owner mail with sample data into a folder as .html files, to look at in a browser. The logo (cid in the real mail) becomes a data URI here only.
+// Renders each owner mail with sample data into a folder as .html files, to look at in a browser. The wordmark (cid in the real mail) becomes a data URI here only.
 // Usage: node --experimental-strip-types scripts/preview-owner-mails.ts <folder>
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { logoAttachment } from "../src/booking-mail.ts";
+import { wordmarkAttachments } from "../src/mail-layout.ts";
 import { renderDigest } from "../src/lead-digest.ts";
 import { renderInstant } from "../src/lead-notify.ts";
 import { loadSpendSettings, renderBurnAlert, type CostFigures } from "../src/spend.ts";
@@ -10,8 +10,7 @@ import { loadSpendSettings, renderBurnAlert, type CostFigures } from "../src/spe
 const dir = process.argv[2];
 if (!dir) { console.error("Usage: preview-owner-mails.ts <folder>"); process.exit(1); }
 mkdirSync(dir, { recursive: true });
-const logo = `data:image/png;base64,${logoAttachment().content.toString("base64")}`;
-const save = (name: string, html: string): void => { writeFileSync(join(dir, name), html.replace("cid:ziffr-logo", logo)); console.log(join(dir, name)); };
+const save = (name: string, html: string): void => { writeFileSync(join(dir, name), wordmarkAttachments().reduce((page, a) => page.replace(`cid:${a.cid}"`, `data:image/png;base64,${a.content.toString("base64")}"`), html)); console.log(join(dir, name)); };
 
 const T = Date.UTC(2026, 11, 9, 8, 30);
 const rows = [
