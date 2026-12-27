@@ -152,6 +152,16 @@ describe("a priced Starter Kit", () => {
     expect(Object.fromEntries(states.map((s) => [s.metric_id, s.state]))).toEqual({ [kit]: "submitted", [own]: "published" });
   });
 
+  it("keeps the trial when a code ends before it", async () => {
+    const { w } = await installed();
+    const terms = async () => (await db().from("kit_terms").select("pack_id, trial_last_day, open_until, unlocked").eq("workspace_id", w.id).single().throwOnError()).data!;
+    const before = await terms();
+    await openKit([w.id], before.pack_id as string, "2000-01-01");
+    expect(await terms()).toMatchObject({ open_until: before.trial_last_day, unlocked: true });
+    await openKit([w.id], before.pack_id as string, "2999-12-31");
+    expect((await terms()).open_until).toBe("2999-12-31");
+  });
+
   it("lets a locked Deck be deleted from Content", async () => {
     const { w, actor } = await installed();
     const deck = await createDeck(actor, "Kit deck");

@@ -11,7 +11,7 @@ import type { Pack, PackPartnerLink } from "@ziffr/pack";
 import { Refused } from "./actor";
 import { db } from "./db";
 import { workspaceToday } from "./workspace-clock";
-import { memoised } from "./workspace-row";
+import { memoised, settingsChanged } from "./workspace-row";
 
 /** The things a kit makes that the lock holds. */
 export type KitThing = "metric" | "dashboard" | "deck" | "workflow";
@@ -38,6 +38,7 @@ export async function startKitTrial(workspaceIds: string[], pack: Pack): Promise
     p_description: t.price_description, p_links: t.links, p_days: t.days,
   });
   if (error) throw new Error("The trial could not be started.");
+  settingsChanged();
 }
 
 /** The terms a priced Starter Kit is installed under, or null for a free one. Kept in the install's manifest, where the database takes them up in the same transaction. */
@@ -61,8 +62,11 @@ const readTerms = memoised("kit-terms", terms);
 
 const isLocked = (r: TermsRow, today: string) => r.open_until !== "infinity" && r.open_until < today;
 
-/** The ids a locked kit holds in this Workspace, by kind; all empty without a locked kit (one query then). */
-export async function lockedKitThings(workspaceId: string): Promise<Record<KitThing, Set<number>>> {
+/** The ids a locked kit holds in this Workspace, by kind; all empty without a locked kit (one query then). Read once
+ * per request; a job that loops reads it once and passes it on. The sets are shared: callers do not change them. */
+export const lockedKitThings = memoised("kit-locked", readLockedKitThings);
+
+async function readLockedKitThings(workspaceId: string): Promise<Record<KitThing, Set<number>>> {
   const out: Record<KitThing, Set<number>> = { metric: new Set(), dashboard: new Set(), deck: new Set(), workflow: new Set() };
   const { rows, today } = await readTerms(workspaceId);
   const locked = rows.filter((r) => isLocked(r, today)).map((r) => r.pack_id);
@@ -117,11 +121,18 @@ export async function kitStandings(actor: { workspaceId: string }): Promise<KitS
   });
 }
 
-/** Keeps the Workspaces of a kit open to the day a verified Unlock Code holds to ("infinity" without an end). Called
- * only by ee/kit-unlock after it checked the code. */
+/** Keeps the Workspaces of a kit open to the day a verified Unlock Code holds to ("infinity" without an end), never
+ * shorter than their trial. Called only by ee/kit-unlock after it checked the code. */
 export async function openKit(workspaceIds: string[], packId: string, until: string): Promise<void> {
-  const { error } = await db().from("kit_terms").update({ open_until: until, unlocked: true }).in("workspace_id", workspaceIds).eq("pack_id", packId);
-  if (error) throw new Error("The Starter Kit could not be unlocked.");
+  const failed = "The Starter Kit could not be unlocked.";
+  const { data, error } = await db().from("kit_terms").select("workspace_id, trial_last_day").in("workspace_id", workspaceIds).eq("pack_id", packId);
+  if (error) throw new Error(failed);
+  for (const r of data ?? []) {
+    const last = until === "infinity" || until > r.trial_last_day ? until : (r.trial_last_day as string);
+    const write = await db().from("kit_terms").update({ open_until: last, unlocked: true }).eq("workspace_id", r.workspace_id).eq("pack_id", packId);
+    if (write.error) throw new Error(failed);
+  }
+  settingsChanged();
 }
 
 /** A copy of a kit's Metric or Workflow counts as the kit's: it locks with it. Checks nobody: the caller has. */

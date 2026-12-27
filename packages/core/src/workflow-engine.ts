@@ -1156,7 +1156,7 @@ async function waitingApproval(ws: string, actionId: number) {
 }
 
 /** A Locked Kit's Approval waits where it is: nobody may be offered it or take it until the kit is unlocked. */
-const kitHolds = async (ws: string, metricId: number) => (await lockedKitThings(ws)).metric.has(metricId);
+const kitHolds = async (ws: string, metricId: number, lockedMetrics?: ReadonlySet<number>) => (lockedMetrics ?? (await lockedKitThings(ws)).metric).has(metricId);
 
 /** Who a waiting Approval is with and who owns its Workflow, or null. For callers that then check the acting person.
  * `holdersOwn` is false for someone it was moved to who is not the step's own Approver: they decide it, and cannot hand
@@ -1174,9 +1174,9 @@ export async function approvalHolder(ws: string, actionId: number): Promise<{ ap
 }
 
 /** Which of these people may take a waiting Approval (spec 0094), in the order given. */
-export async function approvalTakersAmong(ws: string, actionId: number, personIds: string[]): Promise<string[]> {
+export async function approvalTakersAmong(ws: string, actionId: number, personIds: string[], lockedMetrics?: ReadonlySet<number>): Promise<string[]> {
   const w = await waitingApproval(ws, actionId);
-  if (!w || await kitHolds(ws, w.ctx.m.id)) return [];
+  if (!w || await kitHolds(ws, w.ctx.m.id, lockedMetrics)) return [];
   const { round } = await roundOf(w.ctx, w.state, w.a);
   const may: string[] = [];
   for (const p of personIds) if (p !== w.a.assignee_id && !(await takerRefusal(round, p))) may.push(p);
@@ -1186,7 +1186,7 @@ export async function approvalTakersAmong(ws: string, actionId: number, personId
 /** For a waiting Approval whose Approver is Away on `day` (spec 0094): who takes it, the first of their Stand-in, the
  * Metric's owner and the Workflow's owner who may and is not Away, or nobody. Null when no Approval waits there or its
  * Approver is not Away. Stand-ins never chain: only a task that is the holder's own has one, never a task Ziffr moved. */
-export async function awayApproval(ws: string, actionId: number, day: string): Promise<{ approverId: string; to: string | null } | null> {
+export async function awayApproval(ws: string, actionId: number, day: string, lockedMetrics?: ReadonlySet<number>): Promise<{ approverId: string; to: string | null } | null> {
   const w = await waitingApproval(ws, actionId);
   if (!w) return null;
   const approverId = w.a.assignee_id as string;
@@ -1196,16 +1196,16 @@ export async function awayApproval(ws: string, actionId: number, day: string): P
   // `moved_by`) gets no Stand-in even when it reached the step's own Approver, or one move would lead to the next.
   const own = !w.a.moved_from || (Boolean(w.a.moved_by) && round.named[round.index] === approverId);
   const order = [own ? round.step?.standIns?.[approverId] : undefined, w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
-  const may = await approvalTakersAmong(ws, actionId, [...new Set(order)]);
+  const may = await approvalTakersAmong(ws, actionId, [...new Set(order)], lockedMetrics);
   const away = may.length ? await awayAmong(ws, may, day) : new Map<string, string>();
   return { approverId, to: may.find((p) => !away.has(p)) ?? null };
 }
 
 /** Moves a waiting Approval on from an Away Approver, if somebody may take it. Returns who has it then, else null. It never
  * fails its caller: what did not move stays with the Approver, and the next run tries again. */
-async function moveIfAway(ws: string, actionId: number, day: string): Promise<string | null> {
+async function moveIfAway(ws: string, actionId: number, day: string, lockedMetrics?: ReadonlySet<number>): Promise<string | null> {
   try {
-    const found = await awayApproval(ws, actionId, day);
+    const found = await awayApproval(ws, actionId, day, lockedMetrics);
     if (!found?.to) return null;
     await moveApproval(ws, actionId, found.to, { kind: "away" });
     return found.to;
@@ -1242,8 +1242,9 @@ async function moveAwayApprovals(ws: string, day: string, metrics: Metric[], yea
   if (unread) throw new Error("The waiting Approvals could not be read.", { cause: unread });
   const away = await awayAmong(ws, [...new Set((tasks ?? []).map((t) => t.assignee_id as string))], day);
   const log: string[] = [];
+  const locked = (await lockedKitThings(ws)).metric;
   for (const task of tasks ?? []) {
-    if (!away.has(task.assignee_id as string) || !(await moveIfAway(ws, task.id as number, day))) continue;
+    if (!away.has(task.assignee_id as string) || !(await moveIfAway(ws, task.id as number, day, locked))) continue;
     const state = states.find((s) => s.approval_action_id === task.id)!;
     const m = metrics.find((x) => x.id === state.metric_id)!;
     log.push(`${m.name}, ${periodLabel(state.period_start as string, m.period, yearStart)}: approval moved, its Approver is Away`);
