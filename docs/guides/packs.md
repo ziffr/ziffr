@@ -678,6 +678,8 @@ These are likenesses, not proof: read the files before you hand a kit on.
 
 A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and web hosts before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
 
+![Picture of the Developer page where a waiting offer lists its flow with node types, web hosts and warnings.](images/partner-developer.webp)
+
 In the n8n that runs other people's flows, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, so that no expression or code node can read the server's environment variables (its encryption key among them). Newer n8n versions do this unless you switch it off; older ones allow the access.
 
 The release job of the kit's repository then installs what was accepted:

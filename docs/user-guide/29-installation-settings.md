@@ -577,6 +577,8 @@ On a managed server, an Owner or Admin of a Workspace has a **Server** item in t
 
 The console keeps a sign-in of its own, for when Ziffr is down. Other Installations have no Server item.
 
+![Picture of the Server section on the Status view: the tabs, the running services, disk space, last backup and Ziffr version.](../guides/images/server-section.webp)
+
 ## Changes
 
 The **Audit** page filters by **Person (id)**, **About (id)**, **Action**, **From day** and **To day**: fill in any of them and choose **Filter**; **Show all** clears them. It shows 50 lines a page. Lines show ids, action, time and, where recorded, the network address, never a name, email or content.
