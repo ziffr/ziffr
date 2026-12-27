@@ -11,7 +11,7 @@ Make an [Access Key](27-connections-and-data.md) with only **Offer Starter Kits 
 
 ## Accept or decline an offer
 
-When an offer arrives, the Owners and Admins (not the person who sent it) get a short notice the way they chose to hear from Ziffr. It names the Starter Kit, its version and your Access Key's name. A newer version that replaces a waiting one sends no second notice, and a person who stopped requests by email gets none.
+When an offer arrives, the Owners and Admins (but not the person whose Access Key sent it) get a short notice the way they chose to hear from Ziffr. It names the Starter Kit, its version and your Access Key's name. A newer version that replaces a waiting one sends no second notice, and a person who stopped requests by email gets none.
 
 Waiting offers are listed under **Offered to you**, as **From your Access Key** with the key's name. Nothing is added by itself.
 

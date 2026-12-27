@@ -441,7 +441,7 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state"].map(cell).join(sep)];
   const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), UNREAD);
   for (const m of metrics) {
-    const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
+    const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).eq("made_up", false).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.
     const states = await allRows<{ period_start: string; state: string; so_far: boolean; rejected: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far, rejected").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
     const stateOf = new Map(states.map((s) => [s.period_start, s.state]));
@@ -452,7 +452,9 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
     for (const f of await currentForecasts(workspaceId, [m.id as number])) if (typeof f.value === "number") lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(f.period), number(f.value), cell(m.unit), cell(f.source), cell(f.createdAt), cell(""), cell(""), cell("Forecast")].join(sep));
     // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
     for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
-    for (const c of condensed[m.id as number] ?? []) {
+    // A Condensed Value of a Metric with made-up values may be made of them, so none of its is written.
+    const { data: invented } = await mustRead(db().from("observations").select("id").eq("workspace_id", workspaceId).eq("metric_id", m.id).eq("made_up", true).limit(1), UNREAD);
+    for (const c of invented?.length ? [] : (condensed[m.id as number] ?? [])) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
       // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.
       if (value !== undefined) lines.push([cell(m.slug), cell(m.name), cell(c.into), cell(c.period), number(value), cell(m.unit), cell("condensed"), cell(c.condensedOn), cell(c.periodEnd), cell(c.held), cell(valueStateWords(null))].join(sep));

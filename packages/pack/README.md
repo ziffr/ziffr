@@ -36,7 +36,7 @@ saas.pack.json:64: contents.dashboards[0].template.slots[1].suggests names “cu
 
 ## Check a Kit Folder
 
-A Starter Kit is a folder: `pack.json`, and beside it, if wanted, `demo.json`, `guide.md`, `README.md` and `flows/*.json` (n8n workflows). `check-kit` runs the Starter Kit's checks, holds `demo.json` to its schema, and refuses in every file secrets, real email addresses, phone numbers, bank accounts, IP and street addresses and web addresses; in flows also credentials, pinned data and remembered state. What it takes and refuses: [Starter Kits](../../docs/guides/packs.md#partner-kits).
+A Starter Kit is a folder: `pack.json`, and beside it, if wanted, `demo.json`, `guide.md`, `README.md` and `flows/*.json` (n8n workflows). `check-kit` runs the Starter Kit's checks, holds `demo.json` to its schema, and refuses in every file secrets, real email addresses, phone numbers, bank accounts, IP and street addresses and web addresses; in flows also credentials, pinned data and remembered state. What it takes and refuses: [Starter Kits](../../docs/guides/packs.md#kit-folders).
 
 ```sh skip="needs a copy of Ziffr's code and a kit folder of your own"
 node packages/pack/dist/cli.js check-kit kits/agency-kpis --ziffr 0.52.0

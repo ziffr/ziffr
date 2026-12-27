@@ -48,8 +48,5 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
   return stored;
 }
 
-/** The texts by file name, to send a kept version's flows on. */
-export const flowTexts = (flows: StoredFlow[] | null) => (flows ? Object.fromEntries(flows.map((f) => [f.file, f.text])) : undefined);
-
 /** What a person is shown of kept flows. */
 export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => ({ file: f.file, ...flowSummary(JSON.parse(f.text), f.file) }));

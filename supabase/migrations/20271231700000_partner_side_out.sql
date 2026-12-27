@@ -89,7 +89,12 @@ drop function series_values_made_up_follows_value();
 -- A filled Workspace was held by its mark alone. It gets the ordinary hold, with no testers, before the mark goes, so
 -- nothing about made-up numbers is sent; its made-up targets and comments are removed, as they could no longer be told apart.
 -- Made-up values keep their own mark, and what a person changed or replied to had already lost it.
-update workspaces set hold_sending = true, hold_testers = '{}' where kit_demo_data_at is not null;
+-- A Practice or Showcase Workspace sends nothing anyway and cannot turn a hold off, so it gets none.
+update workspaces set hold_sending = true, hold_testers = '{}' where kit_demo_data_at is not null and practice_for is null and showcase_id is null;
+-- Frozen copies of made-up numbers said so by a mark that goes now: their links are revoked and the Snapshots removed, with
+-- the links to those (on delete cascade).
+update view_links set revoked_at = coalesce(revoked_at, now()) where frozen->>'demoData' = 'true';
+delete from dashboard_snapshots where frozen->>'demoData' = 'true';
 delete from actions where made_up;
 delete from series_values where made_up;
 alter table actions drop column made_up;

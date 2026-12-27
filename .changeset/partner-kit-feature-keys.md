@@ -2,4 +2,4 @@
 "@ziffr/web": patch
 ---
 
-The Feature access page of the Installation Admin lists two new keys for Partner Kits, `kit_tools` and `partner_edition`. No features use them yet.
+The Feature access page of the Installation Admin lists a new key, `kit_tools`: installing a Starter Kit's flows into n8n from its repository.
