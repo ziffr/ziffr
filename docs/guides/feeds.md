@@ -65,9 +65,9 @@ curl -s -X POST https://app.ziffr.net/api/v1/feed/observations \
 
 Leave out `period` for the current period, or give a period's first day (`2026-10-01`). The key goes in the header, never in the address.
 
-An item may carry a `note` (a Value Note, at most 1,000 characters). The result says whether it was saved. A Feed that updates as State saves no notes.
+An item may carry a `note` (a Value Note, at most 1,000 characters). The result says whether it was saved. A Feed that updates as State keeps the note too: it goes on the period's one value, the notes of a set's items are joined with `; `, and a set that is the same as the one before, or is refused or locked, writes nothing, so its note is not saved.
 
-A `figure` says which part of the other system a Metric takes, such as `closed` or `stage=closed-won` (1 to 80 small letters, digits and `: = . _ -`). The Metric's owner or an Editor sets a plain one; a `key=value` figure that narrows the data needs an Owner or Admin. Treat it as data: never put it unchecked into a query.
+A `figure` says which part of the other system a Metric takes, such as `closed` or `stage=closed-won` (1 to 80 letters, digits and `: = . _ -`). The Metric's owner or an Editor sets a plain one; a `key=value` figure that narrows the data needs an Owner or Admin. Treat it as data: never put it unchecked into a query.
 
 ## From n8n, Zapier or any HTTP client
 

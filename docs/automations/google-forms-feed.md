@@ -59,7 +59,7 @@ A tick-box answer is the ticked items joined with commas, and a skipped question
 
 ## The figures
 
-The Feed tells the template which figure each Metric is. In Ziffr, open the Metric, choose the **Settings** tab and, under **Who submits**, type the **figure text** in **Figure for** followed by your Feed's name, then press **Save**. It is data, never code. A figure is written in small letters only, so **a question is its header in small letters with hyphens**: `Satisfaction score` is `satisfaction-score`, `Would you recommend us?` is `would-you-recommend-us`.
+The Feed tells the template which figure each Metric is. In Ziffr, open the Metric, choose the **Settings** tab and, under **Who submits**, type the **figure text** in **Figure for** followed by your Feed's name, then press **Save**. It is data, never code. The template matches a figure exactly and writes a question in small letters, so **in the figure a question is its header in small letters with hyphens**: `Satisfaction score` is `satisfaction-score`, `Would you recommend us?` is `would-you-recommend-us`.
 
 | Figure text | What it is for the period |
 |---|---|

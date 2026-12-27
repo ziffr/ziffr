@@ -34,12 +34,6 @@ export function figuresOf(templateId: string, settings: readonly string[]): Temp
   });
 }
 
-/** The Feed mode a new Feed gets when it is made with this template (#3572): a period's set is replaced in State, and a
- * set takes no notes, so only the template that needs State gets it. */
-export function templateFeedMode(templateId: string): "events" | "state" {
-  return templateId === "attio-forecast" ? "state" : "events";
-}
-
 /** Which Settings fields hold a template's sheet, or null when it reads none. */
 export function sheetFieldsOf(templateId: string): { id: string; tab: string } | null {
   if (templateId === "google-sheets" || templateId === "google-forms") return { id: "spreadsheetId", tab: "sheetName" };

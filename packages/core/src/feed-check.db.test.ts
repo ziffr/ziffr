@@ -31,11 +31,9 @@ describe("the figure against the template", () => {
     const names = templateFigureNames("hubspot-forecast");
     expect(names.length).toBeGreaterThan(0);
     expect(names).toEqual(expect.arrayContaining(["closed", "pipeline"]));
-    expect(names.every((n) => n === n.toLowerCase())).toBe(true);
     // Attio (State mode) lists its figures too, so a Metric with a figure it does not read is flagged.
     const attio = templateFigureNames("attio-forecast");
-    expect(attio).toEqual(expect.arrayContaining(["pipeline", "closedwon", "nextbest", "yearlostcyclemedian"]));
-    expect(attio.every((n) => n === n.toLowerCase())).toBe(true);
+    expect(attio).toEqual(expect.arrayContaining(["pipeline", "closedWon", "nextBest", "yearLostCycleMedian"]));
     expect(templateFigureNames("google-sheets")).toEqual([]);
     expect(templateFigureNames("nope")).toEqual([]);
   });

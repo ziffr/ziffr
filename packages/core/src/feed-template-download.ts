@@ -37,7 +37,7 @@ import { editableMetric } from "./metrics";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
 import { feedCheckLink } from "./template-steps";
 import type { TemplateSteps } from "./template-steps";
-import { figuresOf, sheetFieldsOf, sheetId, tabName, templateFeedMode, templatePeriod, type TemplateFigure } from "./feed-template-slots";
+import { figuresOf, sheetFieldsOf, sheetId, tabName, templatePeriod, type TemplateFigure } from "./feed-template-slots";
 import type { Period } from "./types";
 import { db } from "./db";
 import { feedScheduleOf } from "./feed-schedule";
@@ -263,7 +263,7 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
     feed = { id: f.person_id, name: f.name };
   } else {
     const name = String(feedInput.name).trim().slice(0, 120);
-    const made = await createFeed(actor, name || label, templateFeedMode(templateId ?? ""));
+    const made = await createFeed(actor, name || label, "state");
     feed = { id: made.id, name: (await liveFeed(actor.workspaceId, made.id)).name };
   }
   for (const m of metrics) await addFeedToMetric(actor, m.id, feed.id);
@@ -286,7 +286,7 @@ async function rememberExpectedMetrics(actor: Actor, feedId: string, metricIds: 
   await db().from("feed_expected_metrics").insert(metricIds.map((metric_id) => ({ workspace_id: actor.workspaceId, feed_id: feedId, metric_id, template_id: templateId }))).throwOnError();
 }
 
-/** The names of the figures a shipped n8n template reads, in small letters (a figure is written in small letters only): the table
+/** The names of the figures a shipped n8n template reads, as written (a figure is matched exactly, capitals too): the table
  * `const FIGURES = ...` in its Code node, the one place they are written (an object of figures, or a list of names); empty for a
  * template that reads none, or for an id that is not one. Used by "Check my setup". */
 export function templateFigureNames(templateId: string): string[] {
@@ -299,9 +299,9 @@ export function templateFigureNames(templateId: string): string[] {
     const code = n.parameters.jsCode;
     if (typeof code !== "string") continue;
     const obj = /\nconst FIGURES = (\{[\s\S]*?\});\n/.exec(code);
-    if (obj) { try { return Object.keys(JSON.parse(obj[1]) as Record<string, unknown>).map((k) => k.toLowerCase()); } catch { return []; } }
+    if (obj) { try { return Object.keys(JSON.parse(obj[1]) as Record<string, unknown>); } catch { return []; } }
     const list = /\nconst FIGURES = \[([\s\S]*?)\];\n/.exec(code);
-    if (list) for (const x of list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)) names.add(x[1].toLowerCase());
+    if (list) for (const x of list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)) names.add(x[1]);
   }
   return [...names];
 }
