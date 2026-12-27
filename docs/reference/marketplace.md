@@ -97,7 +97,7 @@ A listing may also carry `price` (as in `ziffr.pack/8`), `priceDescription` and 
 
 ## The partner lead
 
-A version answer for a partner's Starter Kit names the `partner`. If the person agrees while adding it, Ziffr sends `POST v1/leads` with `{ "id", "name", "email", "consent": true, "trialEndsOn"? }` (at most 2 KB), the name and address read from that person's own profile. Any 2xx answer is taken; a failure changes nothing about the installation and is not retried.
+A version answer for a partner's Starter Kit names the `partner`. Ziffr names the partner to the person only when the signed statement about the file names the same one, and sends that name back in the lead; a Marketplace refuses a lead for another partner. `trialEndsOn` is the last trial day the installing Workspace was given. A Practice Workspace and a Showcase send no lead. If the person agrees while adding it, Ziffr sends `POST v1/leads` with `{ "id", "name", "email", "consent": true, "partner", "trialEndsOn"? }` (at most 2 KB), the name and address read from that person's own profile. Any 2xx answer is taken; a failure changes nothing about the installation and is not retried.
 
 ## A version, and the signed statement
 
@@ -119,7 +119,7 @@ A version answer for a partner's Starter Kit names the `partner`. If the person 
 | `signed` | The moment of signing, in UTC |
 | `reviewed` | `true` only when a moderator looked at this version |
 
-The statement holds no other field. A signature says where a file came from. The checks Ziffr runs on every Starter Kit are the protection.
+The statement of a Starter Kit a partner published with a price or links also has `partner`, the name of who published it. The statement holds no other field. A signature says where a file came from. The checks Ziffr runs on every Starter Kit are the protection.
 
 Ziffr takes a file when, in this order:
 
