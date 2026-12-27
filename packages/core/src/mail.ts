@@ -24,7 +24,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { signDigestToken } from "./usage-digest-token";
 import { emailHtml, emailLogo, LOGO_CID, WORDMARK_CID, ziffrEmailHtml, LAYOUT_MARK, type EmailContent } from "./branded-email";
 import { EMAIL_WORDMARK_PNG } from "./email-wordmark.generated";
-import { appendedLink, buttonTo, plainWords, unlinked, type MailAction } from "./mail-links";
+import { appendedLink, buttonTo, plainWords, mailName, unlinked, type MailAction } from "./mail-links";
 import { workspaceLook } from "./workspace-look";
 import { claimTrialSend, keepInOutbox } from "./trials";
 import { sendingHeldBack } from "./user-block";
@@ -74,7 +74,7 @@ export type OutgoingMail = { to: string; subject: string; text: string; html?: s
 export type SentBy = { name: string; email?: string | null; did: string };
 
 /** The line that says so, in Ziffr's own words (also added to the plain text): the Workspace's brand never replaces it. */
-export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for ${unlinked(headerSafe(by.name))}${by.email ? ` (${unlinked(headerSafe(by.email))})` : ""}, who ${by.did} ${unlinked(headerSafe(workspace))}.`;
+export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for ${mailName(by.name)}${by.email ? ` (${unlinked(headerSafe(by.email))})` : ""}, who ${by.did} ${mailName(workspace)}.`;
 
 /** The HTML part, logo and sender name of an email in a Workspace's Theme (GLOSSARY: Theme), for the words in `text`. The
  * From name is always "<Workspace> via <Installation's sender name>", so the brand never passes for Ziffr itself. */
@@ -83,7 +83,7 @@ export async function brandedParts(workspaceId: string, content: Pick<EmailConte
   try {
     const look = await workspaceLook(workspaceId);
     const logo = emailLogo(look) ?? undefined;
-    return { html: emailHtml(look, { ...content, ...(by ? { sentBy: sentByLine(by, look.name) } : {}) }, { logo: Boolean(logo) }), ...(logo ? { logo } : {}), fromName: look.name };
+    return { html: emailHtml(look, { ...content, ...(by ? { sentBy: sentByLine(by, look.name) } : {}) }, { logo: Boolean(logo) }), ...(logo ? { logo } : {}), fromName: mailName(look.name) };
   } catch {
     return { html: inZiffrsLook(content) };
   }

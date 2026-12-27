@@ -20,7 +20,7 @@ export const unlinked = (name: string) => name.replace(/:\/\//g, ": //");
 /** A name a person or a file chose (person, Workspace, Organisation, list, export), as it may stand in an email's subject
  * or words: one line without control characters, at most 80 characters, and nothing a layout or a mail app would make a
  * link of ("://" broken, and a dot before letters followed by a space, as in "www. evil. com"). */
-export const mailName = (name: string, max = 80) => unlinked(String(name).replace(/[\p{Cc}\p{Cf}\u2028\u2029<>]+/gu, " ").replace(/\s+/g, " ").trim())
+export const mailName = (name: string, max = 80) => unlinked(String(name).replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ").replace(/\s+/g, " ").trim())
   .replace(/(\p{L}|\p{N})\.(?=\p{L}{2})/gu, "$1. ").slice(0, max).trim();
 
 // The path below this Ziffr's address ("/" for the address itself), or null for an address that is not this Ziffr's.

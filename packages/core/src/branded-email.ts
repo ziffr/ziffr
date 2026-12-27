@@ -8,7 +8,7 @@
 // action the caller names is a button, and every address in the words shows where it leads, cut short (mail-links.ts).
 // The plain-text part is the caller's own text and is always sent too. Pure.
 import { EMAIL_COLOURS, EMAIL_FONT_STACK, EMAIL_RADIUS } from "@ziffr/design-tokens/email";
-import { aroundAction, shownTarget, unlinked, type MailAction } from "./mail-links";
+import { aroundAction, mailName, shownTarget, type MailAction } from "./mail-links";
 import { contrastRatio, onFill, readableOn, type ThemeLook } from "./theme-look";
 import { fontOf } from "./themes";
 
@@ -105,7 +105,7 @@ export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?:
   const width = Math.min(look.logoWidth, 200);
   const height = Math.max(16, Math.min(56, Math.round(width / look.logoRatio)));
   // A name people chose is never a link in the header or the footer, also not one a mail app would make by itself.
-  const name = unlinked(look.name);
+  const name = mailName(look.name);
   return layout({
     name,
     light: { canvas: look.canvas, surface: look.surface, ink: look.ink, muted: look.muted, rule: look.rule, accent: look.accent },
@@ -116,7 +116,7 @@ export function emailHtml(look: ThemeLook, content: EmailContent, opts: { logo?:
       : `<span class="ink" style="font:600 20px/1.2 ${heading};color:${base.ink};">${esc(name)}</span>`,
     headerPadding: "24px 28px 8px",
     // Ziffr's own identity stays in every email: whatever the Theme's footer says, this line says who sent it and through what.
-    footer: [unlinked(look.footer), content.sentBy ?? `Sent by Ziffr for ${name}`],
+    footer: [mailName(look.footer, 500), content.sentBy ?? `Sent by Ziffr for ${name}`],
   }, content, opts.scheme);
 }
 
