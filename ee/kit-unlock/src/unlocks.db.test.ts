@@ -4,7 +4,7 @@ import { sign } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@ziffr/core/db";
 import { workspace } from "@ziffr/core/test/db-fixtures";
-import { enterUnlockCode, kitUnlock, reopenKits } from "./unlocks";
+import { enterUnlockCode, kitUnlock, takeCarriedUnlock } from "./unlocks";
 
 const test = await vi.hoisted(async () => (await import("node:crypto")).generateKeyPairSync("ed25519"));
 vi.mock("./unlock-keys", () => ({ UNLOCK_KEYS: [{ kid: "t1", publicKey: test.publicKey.export({ format: "jwk" }).x }] }));
@@ -57,18 +57,49 @@ describe("Unlock Number and Unlock Code", () => {
     expect((await kitUnlock(a.owner, KIT)).unlocked).toBe(true);
   });
 
-  it("unlocks a moved Workspace only when the code it carries verifies", async () => {
+  it("takes a number from a file only with a code that verifies, and never for a stranger", async () => {
     const a = await withKit();
-    const ws = a.owner.workspaceId;
+    const b = await withKit();
+    const moved = async (x: typeof a) => {
+      await db().from("kit_terms").upsert({ workspace_id: x.owner.workspaceId, pack_id: KIT, name: "CRM", trial_last_day: "2000-01-01", open_until: "2000-01-01", unlocked: false }).throwOnError();
+      return { ws: x.owner.workspaceId, person: x.owner.personId };
+    };
+    const held = async (ws: string) => (await db().from("kit_terms").select("unlocked").eq("workspace_id", ws).single().throwOnError()).data!.unlocked;
+    const rows = async (n: string) => (await db().from("kit_unlocks").select("code, kit_unlock_workspaces(workspace_id)").eq("number", n).throwOnError()).data!;
+    const number = "ZF-2222-3333-4444-5555";
+    const first = await moved(a);
+    await takeCarriedUnlock(first.ws, first.person, { kit: KIT, number, code: `${code(number).slice(0, -4)}AAAA` });
+    expect(await rows(number)).toEqual([]);
+    expect(await held(first.ws)).toBe(false);
+    await takeCarriedUnlock(first.ws, first.person, { kit: KIT, number, code: code(number) });
+    expect(await held(first.ws)).toBe(true);
+    // A stranger with the same genuine pair gets nothing of the number.
+    const other = await moved(b);
+    await takeCarriedUnlock(other.ws, other.person, { kit: KIT, number, code: code(number) });
+    expect(await held(other.ws)).toBe(false);
+    expect((await rows(number))[0]!.kit_unlock_workspaces).toEqual([{ workspace_id: first.ws }]);
+    // Who manages a Workspace on the number, in the same Organisation, shares it.
+    await db().from("memberships").insert({ workspace_id: first.ws, user_id: other.person, role: "admin" }).throwOnError();
+    await takeCarriedUnlock(other.ws, other.person, { kit: KIT, number, code: code(number) });
+    expect(await held(other.ws)).toBe(true);
+  });
+
+  it("gives a number held without a genuine code to the genuine pair", async () => {
+    const a = await withKit();
+    const b = await withKit();
     const { number } = await kitUnlock(a.owner, KIT);
-    await db().from("kit_terms").insert({ workspace_id: ws, pack_id: KIT, name: "CRM", trial_last_day: "2000-01-01", open_until: "2000-01-01" }).throwOnError();
-    const held = async () => (await db().from("kit_terms").select("unlocked").eq("workspace_id", ws).single().throwOnError()).data!.unlocked;
-    await db().from("kit_unlocks").update({ code: `${code(number).slice(0, -4)}AAAA` }).eq("number", number).throwOnError();
-    await reopenKits(ws);
-    expect(await held()).toBe(false);
-    await db().from("kit_unlocks").update({ code: code(number) }).eq("number", number).throwOnError();
-    await reopenKits(ws);
-    expect(await held()).toBe(true);
+    await takeCarriedUnlock(b.owner.workspaceId, b.owner.personId, { kit: KIT, number, code: code(number) });
+    expect((await kitUnlock(b.owner, KIT)).number).toBe(number);
+    expect((await kitUnlock(a.owner, KIT)).number).not.toBe(number);
+  });
+
+  it("keeps the code that holds longer", async () => {
+    const a = await withKit();
+    const { number } = await kitUnlock(a.owner, KIT);
+    await enterUnlockCode(a.owner, KIT, code(number, "2999-12-31"));
+    await expect(enterUnlockCode(a.owner, KIT, code(number, "2998-12-31"))).rejects.toThrow("holds longer");
+    expect((await enterUnlockCode(a.owner, KIT, code(number))).endsOn).toBeNull();
+    await expect(enterUnlockCode(a.owner, KIT, code(number, "2999-12-31"))).rejects.toThrow("holds longer");
   });
 
   it("is only for the Owner or an Admin, without an Access Key, and only for an installed kit", async () => {

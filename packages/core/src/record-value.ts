@@ -5,7 +5,7 @@
 // which writes only if the rows are still as the core read them (a compare-and-swap under the same lock as before) and
 // raises ZF409 otherwise. The core then reads again, a few times. Security: a value is opened and sealed here and
 // nowhere else in this path; the database sees ciphertext (or, where the Workspace seals nothing, the plain number).
-import { kitLockRefusal } from "./kit-lock.js";
+import { kitLockRefusal } from "./kit-lock";
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
 import { db } from "./db";
 import { addUp } from "./adding-up";

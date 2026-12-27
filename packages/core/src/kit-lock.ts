@@ -8,10 +8,10 @@
  * sent to a browser unless it is open in the kit's present state.
  */
 import type { Pack, PackPartnerLink } from "@ziffr/pack";
-import { Refused } from "./actor.js";
-import { db } from "./db.js";
-import { workspaceToday } from "./workspace-clock.js";
-import { memoised } from "./workspace-row.js";
+import { Refused } from "./actor";
+import { db } from "./db";
+import { workspaceToday } from "./workspace-clock";
+import { memoised } from "./workspace-row";
 
 /** The things a kit makes that the lock holds. */
 export type KitThing = "metric" | "dashboard" | "deck" | "workflow";

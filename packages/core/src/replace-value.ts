@@ -4,7 +4,7 @@
 // confirms that it wrote exactly one value, and only while that value is still as it was read, so a change made in
 // between is never overwritten; otherwise it throws Ziffr's words and the database's stay in the server log.
 // Security: callers decide who may do this; the Workspace, Metric and period they pass bound every read and write.
-import { kitLockRefusal } from "./kit-lock.js";
+import { kitLockRefusal } from "./kit-lock";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
 import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { CONDENSED_CODE, condensedWords } from "./condensed-values";

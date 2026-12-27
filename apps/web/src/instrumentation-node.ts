@@ -29,6 +29,12 @@ export async function registerHierarchyLeadAtStart(): Promise<void> {
   registerStarterKitHierarchies();
 }
 
+/** Gives the import the check of the Unlock Code a moved Workspace carries (spec 0006); without `ee/kit-unlock` it arrives locked. */
+export async function registerKitUnlockAtStart(): Promise<void> {
+  const { registerKitUnlockImport } = await import("@ziffr/ee-kit-unlock");
+  registerKitUnlockImport();
+}
+
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. Not in a
  * process that only draws pages (docker/compose.yml, `pages`): its code would replace the one in the log people are sent to. */
 export async function announceSetupCode(): Promise<void> {

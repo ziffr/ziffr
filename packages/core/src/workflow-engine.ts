@@ -3,7 +3,7 @@
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
 import { mailName } from "./mail-links";
-import { assertKitOpen, lockedKitThings } from "./kit-lock.js";
+import { assertKitOpen, lockedKitThings } from "./kit-lock";
 import { rollUpAtLock } from "./raw-roll-up";
 import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";

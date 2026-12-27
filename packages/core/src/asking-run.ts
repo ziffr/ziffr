@@ -2,7 +2,7 @@
 // Workspace, Run workflows by hand, Ask for missing values or one Set up from a Pack. It collects what it would ask, and
 // at its end sends one message per person and way; a reminder lists everything still missing. With the switch off
 // (combined-switch.ts) there is no run, and every figure is sent at once in a message of its own.
-import { lockedKitThings } from "./kit-lock.js";
+import { lockedKitThings } from "./kit-lock";
 import { db } from "./db";
 import { periodStillAsked } from "./period-still-asked";
 import { combinedPromptsOn } from "./combined-switch";

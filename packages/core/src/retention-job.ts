@@ -11,7 +11,7 @@
 //  - touch a period open work holds back, the demo, a Metric without a cap, or run twice for a day: the day is claimed in
 //    retention_runs before work starts, and a run that stopped is taken over once its lease has run out.
 // It acts for no person (the route is the job secret's); everything it reads is of the Workspace the Metric belongs to.
-import { lockedKitThings } from "./kit-lock.js";
+import { lockedKitThings } from "./kit-lock";
 import { deleteEndedForecasts } from "./forecast-values";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";

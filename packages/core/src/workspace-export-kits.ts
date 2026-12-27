@@ -2,7 +2,7 @@
 // Workspace that moves keeps its trial and its lock. Security: the export lists only records already in the file (so ones
 // the Owner sees) and is the Owner's alone, which is why it may carry the Unlock Code. The import reads an untrusted
 // file: it takes no word of it that a kit is unlocked (the signed code is checked again, by the paid code that knows the
-// keys) and no trial longer than it could be. A file whose kit records were removed imports without a lock, as its
+// keys and registers itself here: without it no number is taken from a file) and no trial longer than it could be. A file whose kit records were removed imports without a lock, as its
 // numbers are its own.
 import type { KitRecord } from "@ziffr/pack/workspace-export";
 import { db } from "./db";
@@ -12,6 +12,18 @@ import { workspaceToday } from "./workspace-clock";
 const MOST_DAYS = 30;
 const later = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
 const earlier = (a: string, b: string) => (a < b ? a : b);
+
+/** An Unlock Number and Code an imported file carries for a kit: untrusted until the paid code has checked them. */
+export type CarriedUnlock = { kit: string; number: string; code: string };
+type TakeCarried = (workspaceId: string, personId: string, carried: CarriedUnlock) => Promise<void>;
+// Kept on globalThis, like the other hooks: the start hook and the route handlers can be separate bundles.
+const HOOK = Symbol.for("ziffr.carried-unlock");
+const carried = () => (globalThis as Record<symbol, unknown>)[HOOK] as TakeCarried | undefined;
+
+/** Gives the import the code that checks and takes a carried Unlock Code (`ee/kit-unlock`). */
+export function registerCarriedUnlock(take: TakeCarried): void {
+  (globalThis as Record<symbol, unknown>)[HOOK] = take;
+}
 
 const PARTS = [["metric", "metrics"], ["dashboard", "dashboards"], ["deck", "decks"], ["workflow", "workflows"]] as const;
 type Labels = Record<(typeof PARTS)[number][1], unknown>;
@@ -45,7 +57,7 @@ export async function kitRecords(workspaceId: string, labels: { metrics: Map<num
 /** Puts the file's kit terms onto the Workspace an import made, over what it made. Run after everything is written.
  * Safe to run again, as a resumed import does. Every kit comes out on its trial: nothing here lifts a lock. An
  * Organisation that had a kit's trial before keeps its earlier last day. */
-export async function restoreKits(workspaceId: string, kits: KitRecord[], ids: Labels): Promise<void> {
+export async function restoreKits(workspaceId: string, kits: KitRecord[], ids: Labels, personId: string): Promise<void> {
   if (!kits.length) return;
   const { data: place } = await db().from("workspaces").select("organisation_id").eq("id", workspaceId).single().throwOnError();
   const org = place?.organisation_id as string | null;
@@ -58,7 +70,7 @@ export async function restoreKits(workspaceId: string, kits: KitRecord[], ids: L
       trialLast = earlier(trialLast, data!.trial_last_day as string);
     }
     await db().from("kit_terms").upsert({ workspace_id: workspaceId, pack_id: k.pack, name: k.name, price_text: k.price, price_description: k.priceDescription ?? "", links: k.links ?? [], trial_last_day: trialLast, open_until: trialLast, unlocked: false }, { onConflict: "workspace_id,pack_id" }).throwOnError();
-    await keepNumber(workspaceId, k);
+    if (k.unlockNumber && k.unlockCode) await carried()?.(workspaceId, personId, { kit: k.pack, number: k.unlockNumber, code: k.unlockCode });
     for (const [kind, field] of PARTS) {
       const map = ids[field] as Map<string, number>;
       // What a narrowed import left out is skipped.
@@ -69,18 +81,4 @@ export async function restoreKits(workspaceId: string, kits: KitRecord[], ids: L
       if (rows.length) await db().from("kit_objects").upsert(rows, { onConflict: "kind,object_id", ignoreDuplicates: true }).throwOnError();
     }
   }
-}
-
-/** Keeps the file's Unlock Number and Code for the Workspace, so the code can be checked again. A number this Ziffr
- * already holds is shared only by a file that has the very code stored with it: a number alone buys nothing. */
-async function keepNumber(workspaceId: string, k: KitRecord): Promise<void> {
-  if (!k.unlockNumber) return;
-  const { data: held } = await db().from("kit_unlocks").select("id, kit_id, code").eq("number", k.unlockNumber).maybeSingle().throwOnError();
-  if (held) {
-    if (held.kit_id !== k.pack || !held.code || held.code !== k.unlockCode) return;
-    await db().from("kit_unlock_workspaces").upsert({ workspace_id: workspaceId, kit_id: k.pack, unlock_id: held.id }, { onConflict: "workspace_id,kit_id", ignoreDuplicates: true }).throwOnError();
-    return;
-  }
-  const id = (await db().rpc("kit_unlock_for", { p_workspace: workspaceId, p_kit: k.pack, p_number: k.unlockNumber }).throwOnError()).data as string;
-  if (k.unlockCode) await db().from("kit_unlocks").update({ code: k.unlockCode }).eq("id", id).is("code", null).throwOnError();
 }

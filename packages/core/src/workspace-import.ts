@@ -1195,7 +1195,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
-  await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() });
+  await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() }, actor.personId);
   for (const [k, n] of Object.entries(tally)) if (n) counts[k as keyof ImportCounts] = n;
   return { figures, counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };
 }

@@ -6,7 +6,7 @@
 // Organisation gets anything. A person put into a role becomes a Member of that one Workspace and of no other. Partner Links'
 // addresses never go to the browser before installing, only their titles and host names. If any step fails, every Workspace
 // made so far is deleted again; if the server stops in the middle, healStaleSolutions removes the half-install later.
-import { priceText, startKitTrial } from "./kit-lock.js";
+import { priceText, startKitTrial } from "./kit-lock";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";

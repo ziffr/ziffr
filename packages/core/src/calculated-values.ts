@@ -6,7 +6,7 @@
 // one (the database refuses every other write, trigger observations_not_calculated). What is stored stays when the Offer ends: history is
 // kept, nothing new is written. It acts for no person (the route is the job secret's); the owner of the Metric is only the one whose view of
 // the offered numbers is read, and when they are no longer a member the job writes nothing.
-import { lockedKitThings } from "./kit-lock.js";
+import { lockedKitThings } from "./kit-lock";
 import { type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { markCalculationStopped, targetServesOffers, tellStoppedCalculations } from "./calculated-stop";

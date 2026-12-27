@@ -1,6 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
-import { assertKitOpen, markKitCopy } from "./kit-lock.js";
+import { assertKitOpen, markKitCopy } from "./kit-lock";
 import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
 import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
 import { deleteForecasts } from "./forecast-values";

@@ -9,16 +9,10 @@
 import { createWriteStream } from "node:fs";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { beginImport, claimUpload, dropUpload, importedWorkspaceId, importLimits, importOffered, previewWorkspaceImport, sweepUploads, touchUpload, uploadPathFor } from "@ziffr/core/workspace-import";
-import { reopenKits } from "@ziffr/ee-kit-unlock";
+import { beginImport, claimUpload, dropUpload, importLimits, importOffered, previewWorkspaceImport, sweepUploads, touchUpload, uploadPathFor } from "@ziffr/core/workspace-import";
 import { ImportSelectionProblem, parseImportSelectionHeader } from "@ziffr/core/workspace-import-selection";
 import { forPeople } from "@/lib/action-result";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
-
-async function reopenImportedKits(job: string) {
-  const workspaceId = await importedWorkspaceId(job);
-  if (workspaceId) await reopenKits(workspaceId);
-}
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -93,9 +87,7 @@ export async function POST(req: Request) {
   // The confirmation is the digest of the report the person saw; the core compares it with the file's own report, and a file of version 4 without it starts nothing.
   const confirmation = req.headers.get("x-ziffr-import-confirm")?.slice(0, 64) || undefined;
   try {
-    const { id, done } = await beginImport(person, job, path, { confirmation, selection });
-    // The import leaves every priced kit locked; a genuine Unlock Code in the file is checked once it is there.
-    void done.then(() => reopenImportedKits(id)).catch((e) => console.error("A moved kit could not be unlocked:", e instanceof Error ? e.message : e));
+    const { id } = await beginImport(person, job, path, { confirmation, selection });
     return Response.json({ id }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return say(forPeople(e) ?? "The import could not be started.", 400);

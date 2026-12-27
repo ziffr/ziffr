@@ -3,7 +3,7 @@
 // Feed's set and every person's value stay. The set is kept as one summary of eight live Raw Records marked with the Feed, and a
 // keyed fingerprint of its sorted values, so an identical set is told from a changed one without keeping or comparing the values
 // themselves (they are sealed, and a fingerprint of them is a keyed one: no plain hash of values is ever stored).
-import { kitLockRefusal } from "./kit-lock.js";
+import { kitLockRefusal } from "./kit-lock";
 import { createHmac } from "node:crypto";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
