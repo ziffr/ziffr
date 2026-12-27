@@ -24,12 +24,16 @@ export type Made = { fileName: string; workflow: string; startSheet: string | nu
 export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: number; name: string }[]; feeds: { id: string; name: string }[]; templates: Template[] }) {
   const [open, setOpen] = useState(false);
   const [template, setTemplate] = useState(templates[0]?.id ?? "");
-  const [feed, setFeed] = useState(feeds[0]?.id ?? "");
+  // Never an existing Feed unasked: a key made for it would work for all its Metrics.
+  const [feed, setFeed] = useState("");
+  // The Feed the last download used, kept in the list until the page brings it.
+  const [madeFeed, setMadeFeed] = useState<{ id: string; name: string } | null>(null);
   const [newName, setNewName] = useState("");
   const [makeKey, setMakeKey] = useState(true);
   const [made, setMade] = useState<Made | null>(null);
   const [pending, start] = useTransition();
   if (!templates.length || !metrics.length) return null;
+  const choices = madeFeed && !feeds.some((f) => f.id === madeFeed.id) ? [...feeds, madeFeed] : feeds;
   const chosen = templates.find((t) => t.id === template) ?? templates[0];
   if (!open) return <Button variant="outline" size="sm" className="mt-3" onClick={() => setOpen(true)}><Workflow aria-hidden /> Fill from n8n</Button>;
 
@@ -37,6 +41,10 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
     try {
       const r = unwrap(await downloadFeedTemplate({ template, metrics: metrics.map((m) => m.id), feedId: feed || null, newFeedName: newName, makeKey })) as Made;
       setMade(r);
+      // A repeat download uses the same Feed and leaves no second live key, unless the person ticks the box again.
+      setMadeFeed(r.feed);
+      setFeed(r.feed.id);
+      setMakeKey(false);
       save(r.fileName, r.workflow, "application/json");
     } catch (e) {
       toast.error("Nothing was made", { description: shown(e) });
@@ -84,12 +92,14 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
       <label className="flex flex-wrap items-center gap-2">
         <span className="w-24 text-xs font-medium">Sent by</span>
         <NativeSelect size="sm" value={feed} onChange={(e) => setFeed(e.target.value)} aria-label="Feed">
-          {feeds.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}
+          {choices.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}
           <NativeSelectOption value="">A new Feed…</NativeSelectOption>
         </NativeSelect>
         {!feed && <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder={chosen.label} aria-label="Name of the new Feed" className="h-8 w-56 max-w-full" />}
       </label>
       <label className="flex items-start gap-2 max-md:min-h-11 pointer-coarse:min-h-11"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} className="mt-0.5" /> Make a new Feed Key and write it into the file (also shown once; it ends within a year)</label>
+      {makeKey && feed ? <p className="text-xs font-medium" role="status">The key works for all Metrics of this Feed, not only these. Choose A new Feed… to keep it to these.</p>
+        : !makeKey && <p className="text-xs text-muted-foreground">An existing key cannot be read back, so the file has none: you paste yours in yourself.</p>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
         <Button disabled={pending} onClick={make}>Download the workflow</Button>
