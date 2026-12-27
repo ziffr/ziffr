@@ -128,4 +128,4 @@ None.
 
 ## Later change: one list on each tab
 
-The separate "Colours, only for you" cards are gone. Each look appears once in the list, with each person's own pick ("Mine") beside it. The screens say "team default" where this spec says "applied look". "Reset to Ziffr's" in the editor only fills the draft; going back for everyone is "Make team default" on Ziffr's row. A new or loaded look is saved at once.
+The separate "Colours, only for you" cards are gone. Each look appears once in the list, with each person's own pick (a radio in front of it) beside it. The list is a side panel that the button "All looks" in the editor's top bar opens; the editor comes first on both tabs, and a row's actions are in its menu. The screens say "team default" where this spec says "applied look". "Reset to Ziffr's" in the editor only fills the draft; going back for everyone is "Make team default" on Ziffr's row. A new or loaded look is saved at once.

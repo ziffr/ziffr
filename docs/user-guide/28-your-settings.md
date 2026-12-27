@@ -202,7 +202,7 @@ A held Alert says why: "you cannot see this Metric now", "the Metric is archived
 **Your own colours:**
 
 1. Open [Appearance](app:/settings/appearance), tab **App**.
-2. In **App Looks**, choose the circle under **Mine** (on a phone **For me**) beside the look you want: the team default, **Ziffr's look** or one of the Workspace's saved looks.
+2. Choose **All looks** above the editor, then the dot in front of the look you want: the team default, **Ziffr's look** or one of the Workspace's saved looks.
 
 Your pick is saved for each Workspace on its own. Picking the team default follows it when it changes. If a saved look you chose is deleted, you see the team default again. Guests have no tabs: their Appearance page has the four light and dark choices. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The rest of the **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
 

@@ -40,13 +40,13 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
         initial={asked}
         panels={{
           app: offers ? {
-            changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}. “Mine” changes your own only.${offers.mayEditWorkspace ? "" : " Owners and Admins change the looks."}`,
+            changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}.${offers.mayEditWorkspace ? "" : " Owners and Admins change the looks."}`,
             body: <AppEditor looks={offers.looks} choice={offers.choice} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
           } : undefined,
           content: {
             changes: "dashboards, decks, Snapshots, mails and View Links, for everyone who sees them.",
             body: shown
-              ? <div id="app-content"><ThemesScreen key={std?.key ?? shown.id} data={data} current={shown} standardKey={std?.key ?? null} workspaceName={name} /></div>
+              ? <div id="app-content"><ThemesScreen data={data} current={shown} standardKey={std?.key ?? null} workspaceName={name} /></div>
               : <p className="text-sm text-muted-foreground">No App Content yet.</p>,
           },
         }}

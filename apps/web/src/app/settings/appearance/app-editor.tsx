@@ -1,5 +1,5 @@
 "use client";
-// The App tab of Appearance (GLOSSARY: App Look; spec 0121): the list of looks with each person's own pick, and the
+// The App tab of Appearance (GLOSSARY: App Look; spec 0121): the panel of all looks with each person's own pick, and the
 // Workspace's colours, menu, fonts, corners and logo of Ziffr's own screens, edited in the page beside a live picture. SECURITY: the draft reaches only the preview, as the custom
 // properties `appLookVars` writes out for a look that passed `validateAppLook` (hex colours, known fonts, px lengths,
 // canonical shadows); a draft that fails keeps the last good one and its reasons are shown as text. The core checks who may
@@ -23,7 +23,8 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { ColourRow, ControlGroup, EditorFrame, FontChooser, PreviewSwitch, SectionRail, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
 import { AppScreenPreview } from "./app-preview";
 import { LoadLookDialog } from "@/components/load-look-dialog";
-import { SavedLooks, ZIFFR, downloadLook } from "./saved-looks";
+import { ShownLook } from "@/components/look-list";
+import { SavedLooks, ZIFFR, downloadLook, swatchesOf } from "./saved-looks";
 
 const MAX_FILE = 24000;
 const MAX_LOOKS = 20;
@@ -55,7 +56,7 @@ function readLook(text: string) {
 }
 const checkLookFile = (text: string, file: string | null) => { const r = readLook(text); return { name: nameOfFile(file), problems: r.problems }; };
 
-/** The editor for Ziffr's own screens, under the list of looks. `mayEdit` is Owners and Admins; others see it read-only and
+/** The editor for Ziffr's own screens, with the panel of all looks. `mayEdit` is Owners and Admins; others see it read-only and
  * pick their own (`choice`). `theme` is the team default App Content, which holds the logo (null: the Workspace has none). */
 export function AppEditor({ looks, choice, mayEdit, demo, theme, mayEditTheme, workspaceName }: { looks: SavedAppLook[]; choice: AppLookChoice; mayEdit: boolean; demo: boolean; theme: Theme | null; mayEditTheme: boolean; workspaceName: string }) {
   const router = useRouter();
@@ -71,6 +72,7 @@ export function AppEditor({ looks, choice, mayEdit, demo, theme, mayEditTheme, w
   const [givenChoice, setGivenChoice] = useState(choice);
   if (givenChoice !== choice) { setGivenChoice(choice); setMine(choice); }
   const [loading, setLoading] = useState(false);
+  const [allLooks, setAllLooks] = useState(false);
   const [f, setF] = useState<Fields>(() => fieldsOf(stored));
   const [logo, setLogo] = useState({ url: theme?.slides.logo ?? null, ratio: theme?.slides.logo_ratio ?? null });
   const [mode, setMode] = useState<"light" | "dark">("light");
@@ -252,30 +254,31 @@ export function AppEditor({ looks, choice, mayEdit, demo, theme, mayEditTheme, w
 
   return (
     <>
-      {dialog}
-      <SavedLooks looks={looks} selected={selected} choice={mine} mayEdit={mayEdit} can={can} busy={pending} max={MAX_LOOKS}
+      <SavedLooks looks={looks} selected={selected} choice={mine} mayEdit={mayEdit} can={can} busy={pending} max={MAX_LOOKS} open={allLooks} onOpenChange={setAllLooks}
         onSelect={(key) => void select(key)} onPick={pickMine} onNew={() => void add("New look", DEFAULT_APP_LOOK, "New look saved")}
         onLoad={() => void leave().then((ok) => { if (ok) { discard(); setLoading(true); } })}
-        onDefault={(l) => void makeDefault(l)} onRename={rename} onDuplicate={(l) => void duplicate(l)} onDelete={(l) => void remove(l)} />
-      {loading && (
-        <LoadLookDialog
-          hint="Paste the file or upload it. It holds colours, fonts and corners only, never a logo." placeholder='{ "light": { … }, "dark": { … } }' maxBytes={MAX_FILE}
-          check={checkLookFile}
-          onSave={async (text, file) => {
-            const { look } = readLook(text);
-            if (!look) return [];
-            const ok = await change(async () => { setSelected(unwrap(await addWorkspaceAppLook(nameOfFile(file), look)).id); }, "Added to this Workspace");
-            if (ok) setLoading(false);
-            return [];
-          }}
-          onClose={() => setLoading(false)}
-        />
-      )}
+        onDefault={(l) => void makeDefault(l)} onRename={rename} onDuplicate={(l) => void duplicate(l)} onDelete={(l) => void remove(l)}>
+        {dialog}
+        {loading && (
+          <LoadLookDialog
+            hint="Paste the file or upload it. It holds colours, fonts and corners only, never a logo." placeholder='{ "light": { … }, "dark": { … } }' maxBytes={MAX_FILE}
+            check={checkLookFile}
+            onSave={async (text, file) => {
+              const { look } = readLook(text);
+              if (!look) return [];
+              const ok = await change(async () => { setSelected(unwrap(await addWorkspaceAppLook(nameOfFile(file), look)).id); }, "Added to this Workspace");
+              if (ok) setLoading(false);
+              return [];
+            }}
+            onClose={() => setLoading(false)}
+          />
+        )}
+      </SavedLooks>
       <EditorFrame
         controlsRef={controls}
         nav={<SectionRail box={controls} items={SECTIONS} onJump={jumpTo} />}
         toolbar={<>
-          <p className="min-w-0 flex-1 break-words text-sm font-medium max-sm:basis-full">{shownName}</p>
+          <ShownLook name={shownName} swatches={swatchesOf(stored)} teamDefault={current ? current.applied : !applied} onAll={() => setAllLooks(true)} />
           <PreviewSwitch label="Show in" value={mode} onChange={setMode} options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} />
           {can && <Button type="button" variant="outline" size="sm" disabled={pending || looks.length >= MAX_LOOKS || (current !== null && !current.look)} onClick={() => void duplicate(current)} className="max-lg:min-h-11"><Copy aria-hidden />Duplicate</Button>}
           <Button type="button" variant="outline" size="sm" disabled={current !== null && !checked.ok} onClick={download} className="max-lg:min-h-11"><FileDown aria-hidden />Download the look</Button>

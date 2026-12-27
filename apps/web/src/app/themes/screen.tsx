@@ -1,11 +1,11 @@
 "use client";
-// App Content (GLOSSARY: Theme, App Content; spec 0121): the Content tab of Appearance. Pick one in the list, change it
+// App Content (GLOSSARY: Theme, App Content; spec 0121): the Content tab of Appearance. Pick one in the panel of all looks, change it
 // in the controls and see a slide, real widgets and a mail wear it. The same editor frame as the App tab.
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { ChartColumn, CircleCheck, Copy, Image as ImageIcon, Layers, Moon, Pencil, Presentation, SquareRoundCorner, Type, FileDown, GitBranch, Plus, Sparkles, Trash2, Undo2, Upload } from "lucide-react";
+import { ChartColumn, CircleCheck, Copy, Image as ImageIcon, Layers, Moon, Presentation, SquareRoundCorner, Type, FileDown, GitBranch, Plus, Sparkles, Trash2, Undo2, Upload, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -28,7 +28,7 @@ import { darkOf, tokensForViewer } from "@ziffr/core/theme-dark";
 import { SlidesEditor } from "./slides-editor";
 import { EmailPreview } from "./email-preview";
 import type { CanvasData, FontId, Theme, ThemeSlides, ThemeTokens } from "@ziffr/core/types";
-import { LookList } from "@/components/look-list";
+import { LookList, ShownLook } from "@/components/look-list";
 import { contentCauses, contentLabel, contentNotes, fixContent, keepContentInStep, withColour } from "@/lib/app-content-draft";
 import { useConfirm } from "@/components/confirm-dialog";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -72,6 +72,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   // The colours as they were before the last change by hand, for "Undo this change".
   const [before, setBefore] = useState<ThemeTokens | null>(null);
   const [importing, setImporting] = useState(false);
+  const [allLooks, setAllLooks] = useState(false);
   // The preview as designed, or in the dark variant (#583): what a viewer in a dark Appearance sees.
   const [previewDark, setPreviewDark] = useState<"designed" | "dark">("designed");
   // The last thing changed: the parts of the preview that are drawn with it are outlined.
@@ -112,9 +113,11 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
     if (!(await confirm({ title: "Reset to Ziffr's?", description: "The colours, fonts and corners become Ziffr's. Logo and slide settings stay. Save to keep it.", confirmLabel: "Reset" }))) return;
     resetMarks(); setBefore(t); setT(STANDARD_THEMES[0].tokens);
   };
-  // A save or a restored Version brings a newer Theme: the draft starts again from it.
-  const [seen, setSeen] = useState(current.updated_at);
-  if (seen !== current.updated_at) { setSeen(current.updated_at); setVersions(false); discard(); }
+  // Another look, a save or a restored Version: the draft starts again from it. The screen itself stays, so the panel of
+  // all looks stays open.
+  const stamp = JSON.stringify([current.id, standardKey, current.updated_at]);
+  const [seen, setSeen] = useState(stamp);
+  if (seen !== stamp) { setSeen(stamp); setVersions(false); setPreviewDark("designed"); setSync(true); discard(); }
 
   // The widgets and the slide are drawn on Sample Data: every Workspace sees the same full preview, and none of its numbers.
   const sample = useMemo(() => sampleCanvasData(data.viewer, data.numberStyle), [data.viewer]);
@@ -174,7 +177,7 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
 
   const list = (
     <LookList
-      label="App Content" count={`${data.themes.length} of ${MAX_THEMES}`} selected={selected} busy={pending}
+      label="App Content" count={`${data.themes.length} of ${MAX_THEMES}`} selected={selected} busy={pending} open={allLooks} onOpenChange={setAllLooks}
       onSelect={(key) => { if (key !== selected) void show(key.replace(":", "=")); }}
       actions={manages && <>
         <Button type="button" variant="outline" size="sm" disabled={pending || data.themes.length >= MAX_THEMES} onClick={() => void create()} className="max-lg:min-h-11"><Plus aria-hidden />New look</Button>
@@ -183,27 +186,42 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
       groups={[
         { heading: "This Workspace", empty: "None yet. Add a standard one.", rows: data.themes.map((x) => ({
           key: `id:${x.id}`, name: x.name, swatches: swatches(x.tokens), teamDefault: x.is_default,
-          actions: [
-            ...(manages && !x.is_default ? [{ label: "Make team default", disabled: pending, onClick: () => makeDefault(x) }] : []),
-            { label: "Download", icon: FileDown, onClick: () => download(x) },
-          ],
-          onRename: manages ? (to: string) => rename(x, to) : undefined,
+          onRename: manages ? (to: string) => rename(x, to) : undefined, renameBefore: "Duplicate",
           menu: [
-            { label: manages ? "Edit" : "Show", icon: Pencil, onClick: () => void show(`id=${x.id}`) },
-            ...(manages ? [{ label: "Duplicate", icon: Copy, disabled: pending, onClick: () => void duplicate(x) }] : []),
-            ...(manages ? [{ label: x.is_default ? "Delete (team default)" : "Delete", icon: Trash2, disabled: x.is_default || pending, onClick: () => void remove(x) }] : []),
+            ...(manages && !x.is_default ? [{ label: "Make team default", icon: Check, disabled: pending, onClick: () => makeDefault(x) }] : []),
+            { label: "Download", icon: FileDown, onClick: () => download(x) },
+            ...(manages ? [
+              { label: "Duplicate", icon: Copy, disabled: pending, onClick: () => void duplicate(x) },
+              { label: x.is_default ? "Delete (team default)" : "Delete", icon: Trash2, disabled: x.is_default || pending, onClick: () => void remove(x) },
+            ] : []),
           ],
         })) },
         { heading: "Standard", rows: STANDARD_THEMES.map((x) => ({
           key: `standard:${x.key}`, name: x.name, swatches: swatches(x.tokens),
-          actions: [
-            ...(manages ? [{ label: "Add", icon: Plus, disabled: pending, onClick: () => void add(x.key) }] : []),
+          menu: [
+            ...(manages ? [{ label: "Add to Workspace", icon: Plus, disabled: pending, onClick: () => void add(x.key) }] : []),
             { label: "Download", icon: FileDown, onClick: () => downloadTheme(x.name, x.tokens, x.slides) },
           ],
-          menu: [],
         })) },
       ]}
-    />
+    >
+      {dialog}
+      {importing && (
+        <LoadLookDialog
+          hint="Paste the file or upload it. It holds colours, fonts and slide settings only, never a logo or an image; set those afterwards."
+          placeholder='{ "format": "ziffr.theme/1", … }' maxBytes={THEME_FILE_LIMITS.bytes}
+          check={(text) => { const c = checkThemeFile(text); return c.ok ? { name: c.value.name, problems: [] } : { problems: c.problems }; }}
+          onSave={async (text) => {
+            const res = await importTheme(text);
+            if (isActionError(res)) { toast.error("Not done", { description: res.error }); return []; }
+            if (!res.ok) return res.problems;
+            setImporting(false); toast.success("Added to this Workspace"); open(`id=${res.id}`); router.refresh();
+            return [];
+          }}
+          onClose={() => setImporting(false)}
+        />
+      )}
+    </LookList>
   );
 
   const body = (
@@ -295,13 +313,12 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
 
   return (
     <div className="min-w-0">
-      {dialog}
       {list}
       <EditorFrame
         controlsRef={controls}
         nav={can ? <SectionRail box={controls} items={SECTIONS} onJump={(id) => revealIn(controls.current, `[data-group="${id}"]`)} /> : undefined}
         toolbar={<>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium max-sm:basis-full">{current.name}</p>
+          <ShownLook name={current.name} swatches={swatches(current.tokens)} teamDefault={current.is_default} onAll={() => setAllLooks(true)} />
           {darkVariant && <PreviewSwitch label="Preview as" value={previewDark} onChange={setPreviewDark} options={[{ id: "designed", label: "As designed" }, { id: "dark", label: "In dark" }]} />}
           {can && <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void duplicate(current)} className="max-lg:min-h-11"><Copy aria-hidden />Duplicate</Button>}
           <Button type="button" variant="outline" size="sm" onClick={() => download(current)} className="max-lg:min-h-11"><FileDown aria-hidden />Download the look</Button>
@@ -326,21 +343,6 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
         </> : undefined}
       />
 
-      {importing && (
-        <LoadLookDialog
-          hint="Paste the file or upload it. It holds colours, fonts and slide settings only, never a logo or an image; set those afterwards."
-          placeholder='{ "format": "ziffr.theme/1", … }' maxBytes={THEME_FILE_LIMITS.bytes}
-          check={(text) => { const c = checkThemeFile(text); return c.ok ? { name: c.value.name, problems: [] } : { problems: c.problems }; }}
-          onSave={async (text) => {
-            const res = await importTheme(text);
-            if (isActionError(res)) { toast.error("Not done", { description: res.error }); return []; }
-            if (!res.ok) return res.problems;
-            setImporting(false); toast.success("Added to this Workspace"); open(`id=${res.id}`); router.refresh();
-            return [];
-          }}
-          onClose={() => setImporting(false)}
-        />
-      )}
       {versions && (
         <Dialog open onOpenChange={(o) => { if (!o) setVersions(false); }}>
           <DialogContent size="lg">
