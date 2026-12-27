@@ -35,9 +35,9 @@ export function figuresOf(templateId: string, settings: readonly string[]): Temp
 }
 
 /** Which Settings fields hold a template's sheet, or null when it reads none. */
-export function sheetFieldsOf(templateId: string): { id: string; tab: string } | null {
+export function sheetFieldsOf(templateId: string): { id: string; tab: string; table?: string } | null {
   if (templateId === "google-sheets" || templateId === "google-forms") return { id: "spreadsheetId", tab: "sheetName" };
-  return templateId === "excel" ? { id: "workbookId", tab: "sheetName" } : null;
+  return templateId === "excel" ? { id: "workbookId", tab: "sheetName", table: "tableName" } : null;
 }
 
 /** A sheet's id from what was typed (an id, or for Google the whole link), checked; "" for nothing typed. */
@@ -61,4 +61,37 @@ export function tabName(typed: unknown): string {
     throw new Error("A tab name has at most 100 characters and none of [ ] * ? : / \\, and does not start with =.");
   }
   return text;
+}
+
+/** An Excel table's name, checked; "" for nothing typed. Excel's own rule: starts with a letter or _, no spaces. */
+export function tableName(typed: unknown): string {
+  const text = typeof typed === "string" ? typed.trim() : "";
+  if (!text) return "";
+  if (/^[A-Za-z_][A-Za-z0-9_.]{0,254}$/.test(text)) return text;
+  throw new Error("A table name starts with a letter or _, and has only letters, digits, _ and . (no spaces).");
+}
+
+/** Where a template reads from, as typed: the sheet (link or id), the tab, and for Excel the table. */
+export type TemplateSheet = { id?: string; tab?: string; table?: string };
+
+/** The same, checked: every field is a string, "" for nothing given, and only the fields this template has. */
+export function checkedSheet(templateId: string, typed: unknown): Required<TemplateSheet> {
+  const fields = sheetFieldsOf(templateId);
+  const t = (typed && typeof typed === "object" ? typed : {}) as Record<string, unknown>;
+  return {
+    id: fields ? sheetId(templateId, t.id) : "",
+    tab: fields ? tabName(t.tab) : "",
+    table: fields?.table ? tableName(t.table) : "",
+  };
+}
+
+/** The names, in plain words, of what is still not given for a template that reads a sheet. */
+export function missingSheet(templateId: string, given: TemplateSheet): string[] {
+  const fields = sheetFieldsOf(templateId);
+  if (!fields) return [];
+  return [
+    ...(given.id ? [] : [templateId === "excel" ? "Workbook id" : "Sheet link or id"]),
+    ...(given.tab ? [] : ["Tab name"]),
+    ...(!fields.table || given.table ? [] : ["Table name"]),
+  ];
 }

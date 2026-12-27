@@ -14,11 +14,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { TemplateNextSteps } from "@/components/template-next-steps";
+import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
-type Template = { id: string; label: string; reads: string; needs: string; rows: boolean };
-export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps; scheduleNote: string | null; credential?: string | null; automationUrl?: string | null };
+type Template = { id: string; label: string; reads: string; needs: string; rows: boolean; sheet?: boolean };
+export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps; scheduleNote: string | null; whereMissing?: string[]; credential?: string | null; automationUrl?: string | null };
 
 /** Where this Ziffr's own Automation is, after an n8n download; nothing when the self-install has none. */
 export function AutomationHere({ url }: { url?: string | null }) {
@@ -39,6 +40,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
   // The Feed the last download used, kept in the list until the page brings it.
   const [madeFeed, setMadeFeed] = useState<{ id: string; name: string } | null>(null);
   const [newName, setNewName] = useState("");
+  const [sheet, setSheet] = useState(NO_SHEET);
   const [makeKey, setMakeKey] = useState(true);
   const [made, setMade] = useState<Made | null>(null);
   const [pending, start] = useTransition();
@@ -49,7 +51,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
 
   const make = () => start(async () => {
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, metrics: metrics.map((m) => m.id), feedId: feed || null, newFeedName: newName, makeKey })) as Made;
+      const r = unwrap(await downloadFeedTemplate({ template, metrics: metrics.map((m) => m.id), feedId: feed || null, newFeedName: newName, makeKey, ...(chosen.sheet ? { sheet } : {}) })) as Made;
       setMade(r);
       // A repeat download uses the same Feed and leaves no second live key, unless the person ticks the box again.
       setMadeFeed(r.feed);
@@ -67,6 +69,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
         <p className="font-medium">The n8n workflow for {chosen.label} is downloaded</p>
         <p className="text-xs text-muted-foreground">It is the Feed “{made.feed.name}” that sends the values, and it now takes values for {made.metrics.map((m) => m.name).join(", ")}.</p>
         <p className="text-xs text-muted-foreground">{made.scheduleNote ? `It runs: ${made.scheduleNote}. Change that on the Feed’s page, then download the file again.` : "This template runs on its own timing. The Feed’s schedule applies only to templates marked as using it."}</p>
+        <SheetStillOpen missing={made.whereMissing} />
         {chosen.rows && made.startSheet && <StarterSheetLinks startSheet={made.startSheet} slugs={made.metrics.map((m) => m.slug)} />}
         <AutomationHere url={made.automationUrl} />
         <TemplateNextSteps next={made.next} mail={{ tool: "n8n", template, metrics: metrics.map((m) => m.id), feedId: made.feed.id, keyInFile: !!made.key }} />
@@ -95,11 +98,12 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
       </div>
       <label className="flex flex-wrap items-center gap-2">
         <span className="w-24 text-xs font-medium">Read from</span>
-        <NativeSelect size="sm" value={template} onChange={(e) => setTemplate(e.target.value)} aria-label="Template">
+        <NativeSelect size="sm" value={template} onChange={(e) => { setTemplate(e.target.value); setSheet(NO_SHEET); }} aria-label="Template">
           {templates.map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.label}</NativeSelectOption>)}
         </NativeSelect>
         <span className="text-xs text-muted-foreground">{chosen.reads}</span>
       </label>
+      {chosen.sheet && <TemplateSheetFields templateId={chosen.id} value={sheet} onChange={setSheet} />}
       <label className="flex flex-wrap items-center gap-2">
         <span className="w-24 text-xs font-medium">Sent by</span>
         <NativeSelect size="sm" value={feed} onChange={(e) => setFeed(e.target.value)} aria-label="Feed">

@@ -12,7 +12,7 @@ An earlier version was tried on 2026-12-11 against a real Airtable base through 
 
 | File | Direction | What it does |
 |---|---|---|
-| [`airtable-feed.json`](airtable-feed.json) | Airtable to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the table, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
+| [`airtable-feed.json`](airtable-feed.json) | Airtable to Ziffr | Every day at 9 (UTC) as shipped (the file Ziffr makes for a Feed runs at the Feed's own time): asks Ziffr which periods are filled, reads the table, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
 
 ## The table
 
@@ -73,7 +73,7 @@ On the first run, watch for:
 
 | Choice | Switch on | Switch off |
 |---|---|---|
-| On a schedule (as shipped) | `Every day at 9` | `Airtable pings`, `Keep the webhook alive` |
+| On a schedule (as shipped) | `Every day at 9` (in the file Ziffr makes for a Feed, this node is named for the Feed's time) | `Airtable pings`, `Keep the webhook alive` |
 | When something changes | `Airtable pings`, `Keep the webhook alive` | `Every day at 9` |
 | Both | all three | nothing. The daily read catches anything a ping missed. |
 
