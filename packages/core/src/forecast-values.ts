@@ -370,7 +370,7 @@ export async function deleteForecasts(ws: string, metricId: number): Promise<voi
   const { data, error: unread } = await db().from("forecasts").select("approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).not("approval_action_id", "is", null);
   if (unread) throw new Error("The forecasts could not be deleted. Try again in a moment.");
   for (const r of data ?? []) await closeTask(ws, Number(r.approval_action_id));
-  const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId);
+  const { error } = await db().rpc("kit_delete_rows", { p_workspace: ws, p_metric: metricId, p_table: "forecasts" });
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
 }
 

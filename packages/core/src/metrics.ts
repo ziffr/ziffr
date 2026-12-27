@@ -1,6 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
-import { assertKitOpen, markKitRemoval } from "./kit-lock.js";
+import { assertKitOpen, markKitCopy } from "./kit-lock.js";
 import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
 import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
 import { deleteForecasts } from "./forecast-values";
@@ -201,6 +201,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   }
   const workflowId = numOrNull(input.workflowId);
   if (workflowId !== null && !(await db().from("workflows").select("id").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data) throw new Forbidden();
+  if (workflowId !== null) await assertKitOpen(actor.workspaceId, "workflow", workflowId);
   // A duplicate names its original in the first Version, so only someone who sees the original may claim it.
   const duplicateOf = numOrNull(input.duplicateOf);
   const original = duplicateOf === null ? null : await duplicable(actor, duplicateOf);
@@ -272,6 +273,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
   if (error || !metric) throw new Error("The Metric could not be created.");
+  if (original) await markKitCopy("metric", original.id, metric.id);
   if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
   await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, ...(isRating ? { kind: "rating" } : {}), from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
@@ -311,6 +313,7 @@ async function duplicable(actor: Actor, metricId: number) {
   if (!m) throw new Forbidden();
   await assertSeesMetrics(actor, [m.id]);
   if (m.formula) throw new Forbidden("A Derived Metric cannot be duplicated.");
+  await assertKitOpen(actor.workspaceId, "metric", m.id);
   return m;
 }
 
@@ -410,7 +413,6 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
  * that history under the default workspace (the demo). Here every row is removed explicitly, in its own workspace.
  * Checks nobody: for the deletion and the operations figures (operations-figures.ts), which have. */
 export async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
-  await markKitRemoval(ws, "metric", metricId);
   await deleteForecasts(ws, metricId);
   const live = await allRows<{ id: number }>((from, to) => db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).order("id").range(from, to));
   const replaced = await allRows<{ observation_id: number }>((from, to) => db().from("observation_history").select("observation_id").eq("workspace_id", ws).eq("metric_id", metricId).order("observation_id").range(from, to));
@@ -422,7 +424,7 @@ export async function removeValuesAndHistory(ws: string, metricId: number): Prom
     must(await db().from("breakdown_rows").delete().eq("workspace_id", ws).in("observation_id", chunk));
     must(await db().from("breakdown_history").delete().eq("workspace_id", ws).in("observation_id", chunk));
   }
-  must(await db().from("observations").delete().eq("workspace_id", ws).eq("metric_id", metricId));
+  must(await db().rpc("kit_delete_rows", { p_workspace: ws, p_metric: metricId, p_table: "observations" }));
   must(await db().from("observation_history").delete().eq("workspace_id", ws).eq("metric_id", metricId));
 }
 

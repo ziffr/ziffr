@@ -112,8 +112,8 @@ export async function openKit(workspaceIds: string[], packId: string, until: str
   if (error) throw new Error("The Starter Kit could not be unlocked.");
 }
 
-/** Says that something is being removed from a kit's Metric, Dashboard or Deck, so that this passes although the kit is locked: a lock never blocks a removal. Checks nobody: the caller has. */
-export async function markKitRemoval(workspaceId: string, kind: "metric" | "dashboard" | "deck", id: number): Promise<void> {
-  const { error } = await db().from("kit_objects").update({ removing_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("kind", kind).eq("object_id", id);
-  if (error) throw new Error("The removal did not work.");
+/** A copy of a kit's Metric or Workflow counts as the kit's: it locks with it. Checks nobody: the caller has. */
+export async function markKitCopy(kind: "metric" | "workflow", fromId: number, toId: number): Promise<void> {
+  const { error } = await db().rpc("kit_object_copy", { p_kind: kind, p_from: fromId, p_to: toId });
+  if (error) throw new Error("The copy could not be made.");
 }

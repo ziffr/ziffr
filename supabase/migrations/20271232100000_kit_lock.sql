@@ -28,8 +28,6 @@ create table kit_terms (
 
 -- What a priced kit made. No foreign key to the thing: one deleted stays named and is never reused (serial ids).
 create table kit_objects (
-  -- Set while something is removed from the thing (a Metric's values, a member's Metrics off a Dashboard or Deck).
-  removing_at timestamptz,
   kind text not null check (kind in ('metric', 'dashboard', 'deck', 'workflow')),
   object_id bigint not null,
   workspace_id uuid not null,
@@ -169,9 +167,9 @@ create trigger kit_setup_item_made after insert on pack_setup_items for each row
 
 -- Rows that hang on a Metric (values, held values, Raw Records, targets and projections, forecasts, Tasks): none is
 -- added, changed or removed while it is locked. A removal that comes with the Metric or the Workspace going is allowed.
--- The core has just said that it is removing something here (markKitRemoval).
-create function kit_releasing(p_kind text, p_id bigint) returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from kit_objects where kind = p_kind and object_id = p_id and removing_at > now() - interval '10 minutes')
+-- On only inside the two removal functions below, and only until their transaction ends.
+create function kit_releasing() returns boolean language sql stable set search_path = public as $$
+  select coalesce(current_setting('ziffr.kit_removing', true), '') = 'on'
 $$;
 
 create function kit_guard_metric_rows() returns trigger language plpgsql security definer set search_path = public as $$
@@ -182,7 +180,7 @@ begin
     return case when tg_op = 'DELETE' then old else new end;
   end if;
   -- Removing the kit's Metric stays possible: the core marks it just before it takes the values out.
-  if tg_op = 'DELETE' and kit_releasing('metric', old.metric_id) then
+  if tg_op = 'DELETE' and kit_releasing() then
     return old;
   end if;
   if tg_op = 'DELETE' and (not exists (select 1 from metrics where id = old.metric_id)
@@ -206,10 +204,12 @@ create trigger kit_guard before insert or delete or update of value, value_seale
 -- The definition of a kit Metric. Hiding (archive), handing over and housekeeping columns are not the definition.
 create function kit_guard_self() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if not kit_locked(tg_argv[0], new.id) or kit_releasing(tg_argv[0], new.id) then return new; end if;
-  -- A lock never blocks a removal: what only empties the reference to a deleted Workflow or Theme passes.
-  if exists (select 1 from jsonb_each(to_jsonb(new)) e where e.value is distinct from to_jsonb(old) -> e.key
-      and e.key <> 'updated_at' and not (e.key in ('workflow_id', 'theme_id') and e.value = 'null'::jsonb)) then
+  if not kit_locked(tg_argv[0], new.id) or kit_releasing() then return new; end if;
+  -- A lock never blocks a removal: an emptied reference passes when the Workflow or Theme it named is really gone.
+  if exists (select 1 from jsonb_each(to_jsonb(new)) e where e.value is distinct from to_jsonb(old) -> e.key and e.key <> 'updated_at'
+      and not (e.value = 'null'::jsonb and (
+        (e.key = 'workflow_id' and not exists (select 1 from workflows where id = (to_jsonb(old) ->> 'workflow_id')::bigint))
+        or (e.key = 'theme_id' and not exists (select 1 from themes where id = (to_jsonb(old) ->> 'theme_id')::bigint))))) then
     perform kit_refuse();
   end if;
   return new;
@@ -250,7 +250,7 @@ begin
      and new.dashboard_id = old.dashboard_id then
     return new;
   end if;
-  if board is not null and kit_locked('dashboard', board) and not kit_releasing('dashboard', board)
+  if board is not null and kit_locked('dashboard', board) and not (tg_op <> 'INSERT' and kit_releasing())
      and not (tg_op = 'DELETE' and not exists (select 1 from dashboards where id = board)) then
     perform kit_refuse();
   end if;
@@ -275,4 +275,45 @@ begin
 end $$;
 create constraint trigger kit_terms_from_install after insert or update of manifest on pack_installs
   deferrable initially deferred for each row execute function kit_terms_from_install();
-revoke all on function kit_terms_from_install(), kit_releasing(text, bigint), kit_workflow_content(jsonb), kit_guard_workflow() from public, anon, authenticated;
+revoke all on function kit_terms_from_install(), kit_releasing(), kit_workflow_content(jsonb), kit_guard_workflow() from public, anon, authenticated;
+
+-- The only two ways past the lock, both removals and neither able to add a row.
+create function kit_delete_rows(p_workspace uuid, p_metric bigint, p_table text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_table not in ('forecasts', 'observations') then raise exception 'unknown table'; end if;
+  perform set_config('ziffr.kit_removing', 'on', true);
+  execute format('delete from %I where workspace_id = $1 and metric_id = $2', p_table) using p_workspace, p_metric;
+  perform set_config('ziffr.kit_removing', '', true);
+end $$;
+
+-- Takes Metrics off one Dashboard or Deck: p_widgets is [{id, metric_ids}], null metric_ids removing the Widget.
+create function kit_trim(p_workspace uuid, p_widgets jsonb, p_deck bigint, p_document jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare item jsonb;
+begin
+  perform set_config('ziffr.kit_removing', 'on', true);
+  for item in select * from jsonb_array_elements(coalesce(p_widgets, '[]'::jsonb)) loop
+    if jsonb_typeof(item -> 'metric_ids') = 'array' then
+      update widgets set metric_ids = array(select jsonb_array_elements_text(item -> 'metric_ids')::int)
+        where id = (item ->> 'id')::bigint and workspace_id = p_workspace;
+    else
+      delete from widgets where id = (item ->> 'id')::bigint and workspace_id = p_workspace;
+    end if;
+  end loop;
+  if p_deck is not null then
+    update decks set document = p_document where id = p_deck and workspace_id = p_workspace;
+  end if;
+  perform set_config('ziffr.kit_removing', '', true);
+end $$;
+
+-- A copy of a kit thing is a kit thing, under the same terms, though its lineage is its own.
+create function kit_object_copy(p_kind text, p_from bigint, p_to bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare o kit_objects;
+begin
+  select * into o from kit_objects where kind = p_kind and object_id = p_from;
+  if found then perform kit_object_add(p_kind, p_to, o.workspace_id, o.pack_id); end if;
+end $$;
+revoke all on function kit_delete_rows(uuid, bigint, text), kit_trim(uuid, jsonb, bigint, jsonb), kit_object_copy(text, bigint, bigint) from public, anon, authenticated;
+grant execute on function kit_delete_rows(uuid, bigint, text), kit_trim(uuid, jsonb, bigint, jsonb), kit_object_copy(text, bigint, bigint) to service_role;

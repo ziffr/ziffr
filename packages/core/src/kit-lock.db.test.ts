@@ -6,6 +6,8 @@ import { db } from "./db";
 import { kitStandings, KIT_LOCKED, openKit } from "./kit-lock";
 import { removeMember } from "./handover";
 import { updatePackFile } from "./pack-updates";
+import { duplicateWorkflow, setMetricWorkflow } from "./workflows";
+import { metricDraftFrom } from "./metrics";
 import { trimObject } from "./take-off";
 import { updateMetricDetails, createMetric, deleteMetric } from "./metrics";
 import { installPackFile } from "./packs";
@@ -102,5 +104,27 @@ describe("a priced Starter Kit", () => {
     expect(await kitStandings(actor)).toEqual([]);
     await updatePackFile(actor, install, priced({ version: "9.0.0" }), { unsigned: true, assistantTexts: true });
     expect((await kitStandings(actor))[0]).toMatchObject({ state: "trial", daysLeft: 30 });
+  });
+
+  it("counts copies made in the trial as the kit's, refuses copies after it, and leaves no way past after a removal", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const actor = w.actor(await w.person("owner"));
+    const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+    const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [actor.personId] });
+    const flow = (await db().from("workflows").select("id").eq("workspace_id", w.id).single().throwOnError()).data!.id as number;
+    const metric = made.metrics[0]!.id;
+    await setMetricWorkflow(actor, metric, flow);
+    const copy = await duplicateWorkflow(actor, flow);
+    await lock(w.id);
+    await expect(duplicateWorkflow(actor, flow)).rejects.toThrow(KIT_LOCKED);
+    await expect(metricDraftFrom(actor, metric)).rejects.toThrow(KIT_LOCKED);
+    expect((await db().from("workflows").update({ name: "Mine" }).eq("id", copy)).error?.code).toBe("ZF423");
+    // An emptied reference passes only when what it named is gone.
+    expect((await db().from("metrics").update({ workflow_id: null }).eq("id", metric)).error?.code).toBe("ZF423");
+    await expect(setMetricWorkflow(actor, metric, null)).rejects.toThrow(KIT_LOCKED);
+    const board = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("name", "Our week").single().throwOnError()).data!.id as number;
+    await trimObject(w.id, { type: "dashboard", id: board }, new Set([metric]), actor.personId, () => new Error("The trim failed."));
+    expect((await db().from("widgets").update({ title: "Mine" }).eq("dashboard_id", board).select("id")).error?.code).toBe("ZF423");
+    expect((await db().from("observations").insert({ workspace_id: w.id, metric_id: metric, period_start: "2026-01-05", value: 1 })).error?.code).toBe("ZF423");
   });
 });
