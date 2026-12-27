@@ -46,6 +46,8 @@ import { n8nScheduleRule, scheduleSentence, type FeedScheduleSetting } from "./f
 /** What the picker shows of a template. */
 export type FeedTemplateInfo = {
   id: string; label: string; reads: string; needs: string; rows: boolean;
+  /** The group the picker lists it under. */
+  group: string;
   /** The one period it can fill, or null for any. */
   period: Period | null;
   /** The figures it asks to be matched with Metrics; empty when the rows or the Feed say which. */
@@ -56,7 +58,7 @@ export type FeedTemplateInfo = {
   login: string | null;
 };
 
-type IndexEntry = { id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean; usesFeedSchedule?: boolean };
+type IndexEntry = { group: string; id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean; usesFeedSchedule?: boolean };
 // usesFeedSchedule: the template was built to run on whatever schedule its Feed has (spec 0130); false or absent means it runs on its own timing and its Schedule node is never touched.
 type Node = {
   name: string; type?: string; typeVersion?: number; position?: [number, number];
@@ -126,7 +128,7 @@ export function feedTemplates(): FeedTemplateInfo[] {
     const nodes = WORKFLOWS[t.file]?.nodes ?? [];
     const settings = nodes.find((n) => n.name === "Settings")?.parameters.assignments?.assignments.map((a) => a.name) ?? [];
     const logins = new Set(nodes.flatMap((n) => Object.values(n.credentials ?? {}).map((c) => c.name)).filter((name) => name !== SHIPPED_CREDENTIAL));
-    return { id: t.id, label: t.label, reads: t.reads, needs: t.needs, rows: t.rows === true, period: templatePeriod(t.id), figures: figuresOf(t.id, settings), sheet: sheetFieldsOf(t.id) !== null, login: [...logins].join(", ") || null };
+    return { id: t.id, label: t.label, group: t.group, reads: t.reads, needs: t.needs, rows: t.rows === true, period: templatePeriod(t.id), figures: figuresOf(t.id, settings), sheet: sheetFieldsOf(t.id) !== null, login: [...logins].join(", ") || null };
   });
 }
 

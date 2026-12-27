@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { Actor } from "@ziffr/core/actor";
 import { SOURCE_LABEL } from "@ziffr/core/format";
 import { submitterChoices } from "@ziffr/core/who-submits";
-import { feedFiguresOfMetric } from "@ziffr/core/feeds";
+import { feedFiguresOfMetric, listFeeds } from "@ziffr/core/feeds";
 import { feedTemplates, makeTemplates } from "@ziffr/core/feed-template-download";
 import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
@@ -74,9 +74,12 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   const makeFeed = closed ? "closed" : actor.role === "owner" || actor.role === "admin" ? "may" : "ask";
   // Templates are for Owners and Admins only; what the address names is opened only if it is one of each.
   const templates = makeFeed === "may" && canEdit ? feedTemplates() : [];
+  const named = templates.some((t) => t.id === asked?.template) && feeds.some((f) => f.id === asked?.feed) ? { template: asked!.template!, feedId: asked!.feed! } : undefined;
+  // The address can be typed by hand, so whether the named Feed sends only this Metric is read, not assumed.
+  const onlyThisMetric = named ? (await listFeeds(actor).catch(() => [])).find((f) => f.id === named.feedId)?.metrics.every((m) => m.id === metric.id) : false;
   const offer = templates.length ? {
     templates, makeTemplates: makeTemplates(),
-    initial: templates.some((t) => t.id === asked?.template) && feeds.some((f) => f.id === asked?.feed) ? { template: asked!.template!, feedId: asked!.feed! } : undefined,
+    initial: named && { ...named, onlyThisMetric },
   } : undefined;
   const webForm = metric.sources.includes("web_form");
   return (

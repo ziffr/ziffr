@@ -16,14 +16,14 @@ import type { StartKind } from "./submitter-controls";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { Workflow } from "lucide-react";
-import { TemplateSelect } from "@/components/template-select";
+import { periodReason, TemplatePicker } from "@/components/template-picker";
 import { TemplatesPanel, type TemplateInfo } from "@/app/connectors/send/templates-panel";
 
 /** The templates an Owner or Admin is offered here, and what the address asked to open (after a Metric was made with one). */
-export type TemplateOffer = { templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; initial?: { template: string; feedId: string } };
+export type TemplateOffer = { templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; initial?: { template: string; feedId: string; onlyThisMetric?: boolean } };
 
 /** "Create a Feed…": names a new Feed here, adds it as a Submitter of this Metric, and points to where its key is made. */
-function CreateFeed({ metricId, primary, templates, onTemplate }: { metricId: number; primary: boolean; templates: TemplateInfo[]; onTemplate: (template: string, feedId: string) => void }) {
+function CreateFeed({ metricId, period, primary, templates, onTemplate }: { metricId: number; period?: string; primary: boolean; templates: TemplateInfo[]; onTemplate: (template: string, feedId: string) => void }) {
   const [template, setTemplate] = useState("");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -52,14 +52,11 @@ function CreateFeed({ metricId, primary, templates, onTemplate }: { metricId: nu
         <DialogContent showCloseButton={false}>
           <DialogTitle>Create a Feed</DialogTitle>
           <form className="space-y-3 text-sm" onSubmit={(e) => { e.preventDefault(); if (name.trim()) make(); }}>
-            <p>A Feed sends values from another system, without anyone typing. It is added to this Metric at once. Its key comes next, under <Link href="/connectors/coming-in/feeds" className="underline">Connections, Coming in, Feeds</Link>.</p>
+            <p>A Feed sends values from another system, without anyone typing. It is added to this Metric at once. {template ? "Its template comes next, and makes its key." : <>Its key comes next, under <Link href="/connectors/coming-in/feeds" className="underline">Connections, Coming in, Feeds</Link>.</>}</p>
             <label className="block font-medium" htmlFor={`new-feed-${metricId}`}>Name</label>
             <Input id={`new-feed-${metricId}`} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. HubSpot" maxLength={80} className="text-base" />
             {templates.length > 0 && (
-              <>
-                <label className="block font-medium" htmlFor={`new-feed-template-${metricId}`}>Ready-made template (optional)</label>
-                <TemplateSelect id={`new-feed-template-${metricId}`} value={template} onChange={setTemplate} templates={templates} />
-              </>
+              <TemplatePicker id={`new-feed-template-${metricId}`} value={template} onChange={setTemplate} templates={templates} why={(t) => periodReason(t, period)} />
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
@@ -73,7 +70,7 @@ function CreateFeed({ metricId, primary, templates, onTemplate }: { metricId: nu
 }
 
 /** A select of the workspace's Feeds not yet submitting to this Metric, with an Add button, and a way to make a new one. */
-function FeedPicker({ metricId, choices, make, templates, onTemplate }: { metricId: number; choices: { id: string; name: string }[]; make: StartKind; templates: TemplateInfo[]; onTemplate: (template: string, feedId: string) => void }) {
+function FeedPicker({ metricId, period, choices, make, templates, onTemplate }: { metricId: number; period?: string; choices: { id: string; name: string }[]; make: StartKind; templates: TemplateInfo[]; onTemplate: (template: string, feedId: string) => void }) {
   const [feed, setFeed] = useState(choices[0]?.id ?? "");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -101,7 +98,7 @@ function FeedPicker({ metricId, choices, make, templates, onTemplate }: { metric
           {words && <p className="basis-full text-xs text-muted-foreground">{words}</p>}
         </>
       )}
-      {make === "may" && <CreateFeed metricId={metricId} primary={none} templates={templates} onTemplate={onTemplate} />}
+      {make === "may" && <CreateFeed metricId={metricId} period={period} primary={none} templates={templates} onTemplate={onTemplate} />}
     </div>
   );
 }
@@ -110,14 +107,15 @@ function FeedPicker({ metricId, choices, make, templates, onTemplate }: { metric
 export function FeedControls({ metric, choices, taken, make = "ask", offer }: { metric: { id: number; name: string; period?: string }; choices: { id: string; name: string }[]; taken: string[]; make?: StartKind; offer?: TemplateOffer }) {
   const may = make === "may" && offer ? offer : undefined;
   // What the panel opens with; null while it is shut.
-  const [panel, setPanel] = useState<{ template?: string; feedId: string | null } | null>(may?.initial ?? null);
+  // `fresh`: the Feed it opens with has no other Metric than this one.
+  const [panel, setPanel] = useState<{ template?: string; feedId: string | null; fresh?: boolean } | null>(may?.initial ? { ...may.initial, fresh: may.initial.onlyThisMetric } : null);
   return (
     <>
-      <FeedPicker metricId={metric.id} choices={choices.filter((c) => !taken.includes(c.id))} make={make} templates={may?.templates ?? []} onTemplate={(template, feedId) => setPanel({ template, feedId })} />
+      <FeedPicker metricId={metric.id} period={metric.period} choices={choices.filter((c) => !taken.includes(c.id))} make={make} templates={may?.templates ?? []} onTemplate={(template, feedId) => setPanel({ template, feedId, fresh: true })} />
       {may && (
         <>
           <Button size="sm" variant="outline" className={`mt-2 ${PHONE_BUTTON_SM}`} onClick={() => setPanel({ feedId: choices.find((c) => taken.includes(c.id))?.id ?? null })}><Workflow aria-hidden /> Templates</Button>
-          {panel && <TemplatesPanel open onOpenChange={(o) => { if (!o) setPanel(null); }} metrics={[{ id: metric.id, name: metric.name, period: metric.period ?? "" }]} feeds={choices} templates={may.templates} makeTemplates={may.makeTemplates} currentMetricId={metric.id} defaultFeedId={panel.feedId} initialTemplate={panel.template} />}
+          {panel && <TemplatesPanel open onOpenChange={(o) => { if (!o) setPanel(null); }} metrics={[{ id: metric.id, name: metric.name, period: metric.period ?? "" }]} feeds={choices} templates={may.templates} makeTemplates={may.makeTemplates} currentMetricId={metric.id} defaultFeedId={panel.feedId} initialTemplate={panel.template} knownFeed={panel.fresh && panel.feedId ? { id: panel.feedId, metricIds: [metric.id] } : undefined} />}
         </>
       )}
     </>

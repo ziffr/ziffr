@@ -1,6 +1,6 @@
 "use client";
 // Automation Templates beside the send screen (spec 0043, GLOSSARY: Automation Template, Feed, Feed Key): a right-hand slide-in
-// listing the ready n8n workflows and the Make blueprint, each with a Download button, plus the Zapier copy blocks (a switch picks the tool). The person picks the Metrics
+// where the person chooses one n8n workflow (TemplatePicker) or takes the Make blueprint, answers its questions and downloads it, plus the Zapier copy blocks (a switch picks the tool). The person picks the Metrics
 // and the Feed by name here; the download itself is the existing server action (the core checks who may and that the
 // Metrics are theirs to change). A new Feed Key made on the way is
 // written into the file (and shown once), so the screen says to keep the file private. Owners and Admins only.
@@ -20,6 +20,7 @@ import { FillFromZapier } from "@/components/fill-from-zapier";
 import type { Made } from "@/components/fill-from-n8n";
 import { StarterSheetLinks } from "@/components/starter-sheet-links";
 import { save } from "@/lib/save-file";
+import { TemplatePicker } from "@/components/template-picker";
 import type { FeedTemplateInfo } from "@ziffr/core/feed-template-download";
 import type { MakeTemplateInfo } from "@ziffr/core/make-blueprint";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
@@ -62,8 +63,9 @@ function suggestedFeedName(metric: string | undefined, taken: string[]): string 
 const FIELD = "h-11 text-base md:h-9 md:text-sm";
 
 /** The slide-in. `currentMetricId` is the Metric picked on the page: it is ticked until the person ticks others.
- * `initialTemplate` opens that template's questions, as after a Metric was made with one. */
-export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string }) {
+ * `initialTemplate` is chosen from the start, as after a Metric was made with one. `knownFeed` is a Feed just created,
+ * with all the Metrics it has: with only ticked ones there, a new key reaches nothing more. */
+export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate, knownFeed }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string; knownFeed?: { id: string; metricIds: number[] } }) {
   const [ticked, setTicked] = useState<number[] | null>(null);
   // Never an existing Feed unasked: a key made for it would work for all its Metrics.
   const [feed, setFeed] = useState(defaultFeedId ?? "");
@@ -75,6 +77,8 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const [pending, start] = useTransition();
   const [tool, setTool] = useState<Tool>("n8n");
   const [asking, setAsking] = useState(initialTemplate ?? "");
+  // A Feed with all the Metrics it has: the one handed in, or one a download here made.
+  const [known, setKnown] = useState(knownFeed);
   const [figures, setFigures] = useState<Record<number, string>>({});
   const [sheet, setSheet] = useState({ id: "", tab: "" });
   // The Next steps sit under the Download buttons, and are brought into view when a download is done (they were off screen above the list).
@@ -87,8 +91,9 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const newName = typedName ?? suggestedFeedName(metrics.find((m) => ids.includes(m.id))?.name, choices.map((f) => f.name));
   const blocker = downloadBlocker({ ticked: ids.length, feed, newName });
   const count = choices.find((f) => f.id === feed)?.metricCount;
+  const nothingMore = count === 0 || (known?.id === feed && known.metricIds.every((i) => ids.includes(i)));
   // A Make template reads no system, so it has no figure, period, sheet or login of its own.
-  const list: TemplateInfo[] = tool === "make" ? makeTemplates.map((t) => ({ ...t, period: null, figures: [], sheet: false, login: null })) : templates;
+  const list: TemplateInfo[] = tool === "make" ? makeTemplates.map((t) => ({ ...t, group: "", period: null, figures: [], sheet: false, login: null })) : templates;
   const chosen = metrics.filter((m) => ids.includes(m.id));
   const toggle = (id: number, on: boolean) => setTicked(on ? [...ids, id] : ids.filter((i) => i !== id));
   const fitting = (t: TemplateInfo, m: PanelMetric) => t.figures.filter((f) => !f.period || f.period === m.period);
@@ -107,6 +112,8 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
       })) as Made;
       save(r.fileName, r.workflow, "application/json");
       setDone({ ...r, template: t.id, tool: made, metricIds: ids, login: t.login, rows: t.rows });
+      if (!feed) setKnown({ id: r.feed.id, metricIds: ids });
+      else if (known?.id === feed) setKnown({ id: feed, metricIds: [...new Set([...known.metricIds, ...ids])] });
       // A repeat download uses the same Feed and leaves no second live key, unless the person ticks the box again.
       setMadeFeed(r.feed);
       setFeed(r.feed.id);
@@ -149,22 +156,23 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             <div className="text-sm">
               <label className="flex min-h-11 items-center gap-2"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} /> Make a new Feed Key</label>
               <p className="text-xs text-muted-foreground">{makeKey ? "The key is written into the file. Whoever has the file can send values for this Feed\u2019s Metrics until you revoke the key." : "An existing key cannot be read back, so the file has none: you paste yours in yourself."}</p>
-              {makeKey && feed && <p className="text-xs font-medium" role="status">The key works for all Metrics of this Feed{count === undefined ? "" : ` (${count} now)`}, not only those ticked here. Choose A new Feed… to keep it to these.</p>}
+              {makeKey && feed && !nothingMore && <p className="text-xs font-medium" role="status">The key works for all Metrics of this Feed{count === undefined ? "" : ` (${count} now)`}, not only those ticked here. Choose A new Feed… to keep it to these.</p>}
             </div>
+            {tool === "n8n" && <TemplatePicker required id="panel-template" value={asking} onChange={(id) => { setAsking(id); setDone(null); }} templates={templates} why={(t) => periodBlocker(t as TemplateInfo, chosen)} />}
             <ul className="divide-y divide-border">
-              {list.map((t) => {
+              {(tool === "n8n" ? list.filter((t) => t.id === asking) : list).map((t) => {
                 const not = periodBlocker(t, chosen);
                 const asks = t.figures.length > 0 || t.sheet;
-                const expanded = asks && asking === t.id;
+                const expanded = tool === "n8n" || (asks && asking === t.id);
                 const unchosen = chosen.some((m) => t.figures.length > 0 && !figureOf(t, m));
                 return (
                   <li key={t.id} className="py-2 text-sm">
                     <div className="flex items-center gap-3">
-                      <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{not ?? t.reads}</span></span>
+                      <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{expanded ? t.reads : not ?? t.reads}</span></span>
                       {!expanded && <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || blocker !== null || not !== null} onClick={() => (asks ? setAsking(t.id) : download(t))} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>}
                     </div>
                     {expanded && (
-                      <div className="mt-2 space-y-2" ref={(el) => { if (t.id === initialTemplate && !done) el?.scrollIntoView?.({ block: "nearest" }); }}>
+                      <div className="mt-2 space-y-2">
                         {t.figures.length > 0 && chosen.map((m) => (
                           <label key={m.id} className="grid gap-1"><span className="text-xs font-medium break-words">What fills {m.name}?</span>
                             <NativeSelect value={figureOf(t, m)} onChange={(e) => setFigures({ ...figures, [m.id]: e.target.value })} aria-label={`Figure for ${m.name}`} className="w-full">

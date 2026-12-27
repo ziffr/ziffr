@@ -12,19 +12,25 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { TemplateSelect, type TemplateChoice } from "@/components/template-select";
+import { periodReason, TemplatePicker, templatePeriods, type PickerTemplate } from "@/components/template-picker";
+import { PERIOD_LABEL } from "@ziffr/core/periods";
+import type { Period } from "@ziffr/core/types";
+import { useFormPeriod } from "./period";
 
 /** A person who may be a Submitter: name, role and colour only. */
 export type Sender = { id: string; name: string; role: string; color: string };
 type Mode = "people" | "feed";
 
 /** The "Who sends it" card: People or A Feed, chips and a picker, hidden fields for the form. `children` are extra rows (a copied Workflow). */
-export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, templates = [], children }: { people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: TemplateChoice[]; children?: React.ReactNode }) {
+export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, templates = [], children }: { people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: PickerTemplate[]; children?: React.ReactNode }) {
   const [mode, setMode] = useState<Mode>("people");
   const [chosen, setChosen] = useState<string[]>(initial);
   const [feed, setFeed] = useState("");
   const [newName, setNewName] = useState("");
   const [template, setTemplate] = useState("");
+  // The period the last chosen template set, to say so.
+  const [set, setSet] = useState<Period | null>(null);
+  const { period, chosen: periodChosen, suggest } = useFormPeriod();
   const [open, setOpen] = useState(false);
   const byId = new Map(people.map((p) => [p.id, p]));
   const label = (p: Sender) => (p.id === viewer ? "You" : p.name);
@@ -35,6 +41,16 @@ export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, tem
     feedName ? `Feed: ${feedName}` : "",
   ].filter(Boolean);
   const left = people.filter((p) => !chosen.includes(p.id));
+  const picked = templates.find((t) => t.id === template);
+  const misfit = picked ? periodReason(picked, period) : null;
+  const pick = (id: string) => {
+    setTemplate(id);
+    const next = templates.find((t) => t.id === id);
+    // A period the person chose stays; otherwise it is set to the shortest one the template needs.
+    const needed = next && !periodChosen && periodReason(next, period) ? templatePeriods(next)[0] : null;
+    if (needed) suggest(needed);
+    setSet(needed);
+  };
 
   return (
     <FoldGroup title="Who sends it" summary={parts.length ? parts.join(", ") : "Nobody yet"}>
@@ -42,7 +58,7 @@ export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, tem
         {chosen.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
         {feed && !isNew && <input type="hidden" name="feeds" value={feed} />}
         {isNew && newName.trim() && <input type="hidden" name="new_feed" value={newName.trim()} />}
-        {template && feedName && <input type="hidden" name="template" value={template} />}
+        {template && !misfit && feedName && <input type="hidden" name="template" value={template} />}
         <ToggleGroup aria-label="Who sends the values" value={[mode]} onValueChange={(v) => { if (v[0]) setMode(v[0] as Mode); }} variant="outline" spacing={0}>
           <ToggleGroupItem value="people" className="max-sm:min-h-11">People</ToggleGroupItem>
           <ToggleGroupItem value="feed" className="max-sm:min-h-11">A Feed</ToggleGroupItem>
@@ -95,9 +111,10 @@ export function WhoSendsIt({ people, initial, viewer, feeds, mayCreateFeeds, tem
               )}
               {mayCreateFeeds && feedName && templates.length > 0 && (
                 <>
-                  <Label htmlFor="new-feed-template">Ready-made template (optional)</Label>
-                  <TemplateSelect id="new-feed-template" value={template} onChange={setTemplate} templates={templates} />
-                  {template && <p className="text-xs text-muted-foreground">Once the Metric is created, its download is offered at once.</p>}
+                  <TemplatePicker id="new-feed-template" value={template} onChange={pick} templates={templates} why={(t) => periodReason(t, periodChosen ? period : null)} />
+                  {picked && set === period && !misfit && <p className="text-xs font-medium" role="status">Set to {PERIOD_LABEL[set].toLowerCase()} for {picked.label}.</p>}
+                  {misfit && <p className="text-xs text-destructive" role="status">{picked!.label}: {misfit.charAt(0).toLowerCase() + misfit.slice(1)} It is not used.</p>}
+                  {picked && !misfit && <p className="text-xs text-muted-foreground">Once the Metric is created, its download is offered at once.</p>}
                 </>
               )}
               <p className="text-xs text-muted-foreground">A Feed is a program that sends values in, such as n8n or a data warehouse. It sends through the API, which this turns on, and is never asked for a value.{chosen.length ? ` The ${chosen.length === 1 ? "person" : "people"} chosen under People send too.` : ""}</p>

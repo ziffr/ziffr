@@ -254,7 +254,7 @@ describe("a Starter Kit without Positions", () => {
   });
 
   it("without a dashboard draws the deck's slides, preselects the system and offers its template at the end", async () => {
-    const actions = server(board, [{ done: true, result: result({ dashboards: [], source: "system", templates: [{ id: "google-sheets", label: "Google Sheets", reads: "", needs: "", rows: true, period: null, figures: [], sheet: true, login: null }] }) }]);
+    const actions = server(board, [{ done: true, result: result({ dashboards: [], source: "system", templates: [{ id: "google-sheets", label: "Google Sheets", group: "CRM", reads: "", needs: "", rows: true, period: null, figures: [], sheet: true, login: null }] }) }]);
     await show(data(board), actions);
     expect(host.querySelector('[data-testid="slides-drawing"]')).not.toBeNull();
     await press("Use this Starter Kit");

@@ -39,6 +39,17 @@ describe("values from a Feed", () => {
     expect(actions.addFeedToMetric).toHaveBeenCalledWith(7, "feed-1");
   });
 
+  it("with a template chosen, does not say the key comes next under Connections", async () => {
+    const template = { id: "google-sheets", label: "Google Sheets", group: "Spreadsheets and tables", reads: "Rows", needs: "A login", period: null, figures: [], rows: true, sheet: true, login: null };
+    await mount(<FeedControls metric={metric} choices={[]} taken={[]} make="may" offer={{ templates: [template], makeTemplates: [] }} />);
+    await act(async () => { button("Create a Feed…").click(); });
+    expect(document.body.textContent).toContain("Its key comes next");
+    await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="Choose a template"]')!.click(); });
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-template="google-sheets"]')!.click(); });
+    expect(document.body.textContent).not.toContain("Its key comes next");
+    expect(document.body.textContent).toContain("Its template comes next, and makes its key.");
+  });
+
   it("with no Feed left, tells who may not whom to ask, with no control", async () => {
     await mount(<FeedControls metric={metric} choices={[]} taken={[]} make="ask" />);
     expect(host.textContent).toContain("Ask an Owner or Admin to make a Feed.");

@@ -26,7 +26,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const t = { id: "send-values", label: "Send values to a Feed", reads: "Nothing", needs: "Make", rows: false };
 const plain = { period: null, figures: [], sheet: false, login: null };
-const props = { open: true, onOpenChange: () => {}, feeds: [], templates: [{ ...t, ...plain, id: "x", label: "Google Sheets" }], makeTemplates: [t], currentMetricId: null, defaultFeedId: null };
+const props = { open: true, onOpenChange: () => {}, feeds: [], templates: [{ ...t, ...plain, id: "x", label: "Google Sheets", group: "Spreadsheets and tables" }], makeTemplates: [t], currentMetricId: null, defaultFeedId: null, initialTemplate: "x" };
 const draw = (metrics: { id: number; name: string; period: string }[]) => act(() => root.render(<TemplatesPanel {...props} metrics={metrics} />));
 /** The panel is drawn in a portal, so look in the whole page. */
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name);
@@ -55,6 +55,29 @@ describe("TemplatesPanel", () => {
     expect(document.body.textContent).toContain("that second file has no key");
     await act(async () => { button("Download Google Sheets")!.click(); });
     expect(downloadFeedTemplate).toHaveBeenLastCalledWith(expect.objectContaining({ feedId: "f2", makeKey: false }));
+  });
+
+  it("shows only the chosen template, picked in the side panel", () => {
+    const two = [...props.templates, { ...props.templates[0]!, id: "y", label: "Excel" }];
+    act(() => root.render(<TemplatesPanel {...props} templates={two} initialTemplate={undefined} metrics={[{ id: 1, name: "Headcount", period: "month" }]} />));
+    expect(button("Download Google Sheets")).toBeFalsy();
+    expect(button("Download Excel")).toBeFalsy();
+    act(() => button("Choose a template")!.click());
+    act(() => (document.body.querySelector('[data-template="y"]') as HTMLButtonElement).click());
+    expect(button("Download Excel")).toBeTruthy();
+    expect(button("Download Google Sheets")).toBeFalsy();
+    act(() => button("Remove the template")!.click());
+    expect(button("Download Excel")).toBeFalsy();
+  });
+
+  it("does not warn about a Feed that has only the ticked Metrics", () => {
+    const draw = (knownFeed?: { id: string; metricIds: number[] }) => act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "HR" }]} defaultFeedId="f1" knownFeed={knownFeed} metrics={[{ id: 1, name: "Headcount", period: "month" }]} />));
+    draw({ id: "f1", metricIds: [1] });
+    expect(document.body.textContent).not.toContain("all Metrics of this Feed");
+    act(() => root.unmount());
+    root = createRoot(host);
+    draw({ id: "f1", metricIds: [1, 2] });
+    expect(document.body.textContent).toContain("all Metrics of this Feed");
   });
 
   it("offers Make as a second tool with its own file", () => {
@@ -95,16 +118,16 @@ describe("TemplatesPanel", () => {
 });
 
 describe("TemplatesPanel and a template's own period and figures", () => {
-  const forecast = { ...t, ...plain, id: "forecast", label: "CRM forecast", period: "month" as const };
+  const forecast = { ...t, ...plain, id: "forecast", label: "CRM forecast", group: "CRM", period: "month" as const };
 
   it("shows a template that needs another period as not offered, with the reason", () => {
-    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "CRM" }]} defaultFeedId="f1" templates={[forecast]} metrics={[{ id: 1, name: "Pipeline", period: "week" }]} />));
+    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "CRM" }]} defaultFeedId="f1" templates={[forecast]} initialTemplate="forecast" metrics={[{ id: 1, name: "Pipeline", period: "week" }]} />));
     expect((button("Download CRM forecast") as HTMLButtonElement).disabled).toBe(true);
     expect(document.body.textContent).toContain(periodBlocker(forecast as never, [{ id: 1, name: "Pipeline", period: "week" }])!);
   });
 
   it("offers it for a Metric of its period, with a new Feed Key ticked", () => {
-    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "CRM" }]} defaultFeedId="f1" templates={[forecast]} metrics={[{ id: 1, name: "Pipeline", period: "month" }]} />));
+    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "CRM" }]} defaultFeedId="f1" templates={[forecast]} initialTemplate="forecast" metrics={[{ id: 1, name: "Pipeline", period: "month" }]} />));
     expect((button("Download CRM forecast") as HTMLButtonElement).disabled).toBe(false);
     expect(document.body.textContent).toContain("can send values");
   });
