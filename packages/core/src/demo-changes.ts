@@ -175,7 +175,6 @@ const OUTSIDE: readonly string[] = [
   "server/actions:askExport",
   "server/actions:saveWindow",
   "server/actions:askCall",
-  "server/actions:markSystem",
   "installation-actions:signOutUser",
   "installation-actions:signOutEverywhere",
   "installation-actions:unblockUser",

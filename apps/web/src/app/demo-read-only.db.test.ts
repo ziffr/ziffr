@@ -353,7 +353,6 @@ const CASES: Record<string, Case> = {
   "server/actions:askExport": { outside: "the server the Installation runs on, not the demo Workspace" },
   "server/actions:saveWindow": { outside: "the server the Installation runs on, not the demo Workspace" },
   "server/actions:askCall": { outside: "the server the Installation runs on, not the demo Workspace" },
-  "server/actions:markSystem": { outside: "the server the Installation runs on, not the demo Workspace" },
   "installation-license-actions:uploadLicense": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:claimInstallation": { outside: "the Installation, not the demo Workspace" },
   "second-factor-actions:startSecondFactor": { outside: "the Installation, not the demo Workspace" },
