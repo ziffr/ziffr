@@ -11,9 +11,9 @@ import { currentActor } from "@/lib/viewer";
 /** What accepting an offer would do; nothing is written. */
 export async function previewOffer(id: string) { return attempt(async () => previewKitOffer(await currentActor(), id)); }
 /** Installs or updates what an offer brings, after its confirmations. */
-export async function acceptOffer(id: string, confirmed: { unsigned: boolean; assistantTexts: boolean; flows?: boolean } & Pick<SolutionChoices, "people" | "lines" | "shares" | "templates">) {
+export async function acceptOffer(id: string, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string; flows?: boolean } & Pick<SolutionChoices, "people" | "lines" | "shares" | "templates">) {
   return attempt(async () => {
-    const done = await acceptKitOffer(await currentActor(), id, { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true, flows: confirmed?.flows === true, people: confirmed?.people, lines: confirmed?.lines, shares: confirmed?.shares, templates: confirmed?.templates });
+    const done = await acceptKitOffer(await currentActor(), id, { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true, flows: confirmed?.flows === true, terms: confirmed?.terms, people: confirmed?.people, lines: confirmed?.lines, shares: confirmed?.shares, templates: confirmed?.templates });
     revalidatePath("/", "layout");
     return done;
   });

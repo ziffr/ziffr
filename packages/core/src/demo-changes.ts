@@ -314,6 +314,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:takeOffer",
     "pack-actions:uninstall",
     "pack-actions:updateFromTheMarketplace",
+    "pack-actions:installSolutionFromTheMarketplace",
     "pack-actions:updateIncludedPackFile",
     "pack-actions:updatePack",
     "pack-draft-actions:addPickToDraft",

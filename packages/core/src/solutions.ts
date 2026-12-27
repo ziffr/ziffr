@@ -362,7 +362,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
         if (joined.error) throw new Error("The people could not be added.");
       }
       for (const id of joiners) await audit(there, { kind: "member.added_by_solution", object: { type: "person", id, name: allowed.get(id)! }, details: { pack: pack.id, version: pack.version } });
-      const installed = await installPackReport(there, file, UPLOAD, choices);
+      const installed = await installPackReport(there, file, UPLOAD, from?.signed ? { ...choices, unsigned: true } : choices);
       const ticked = new Set(Array.isArray(choices.shares?.[w.key]) ? choices.shares![w.key]!.map(String) : []);
       const notProposed = "A Share you ticked is not part of what would be set up. Look at the list again.";
       if (input.metrics.length || input.dashboard || input.workflow || input.lineDashboards?.length || input.lineWorkflows?.length) {

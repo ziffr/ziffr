@@ -2,6 +2,7 @@
 // Taking a newer version of an installed Pack on the Packs page (specs 0030 and 0072, GLOSSARY: Marketplace, Pack): the
 // plan is shown before anything changes. Every request goes from Ziffr's server; the browser only names an install and a
 // version, and the core checks the file and its signature. Finding a Pack on the Marketplace is find.tsx.
+import { PartnerPrice } from "./partner-offer";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
@@ -23,7 +24,7 @@ export function MarketplaceUpdate({ installId, name, version }: { installId: num
  * calls of where the version comes from (the Marketplace, or the Packs that come with Ziffr). */
 export function PackUpdate({ name, version, button, from, read: readPlan, apply }: {
   name: string; version: string; button: string; from: string;
-  read: () => ReturnType<typeof readMarketplaceUpdatePlan>; apply: (c: { assistantTexts: boolean }) => ReturnType<typeof updateFromTheMarketplace>;
+  read: () => ReturnType<typeof readMarketplaceUpdatePlan>; apply: (c: { assistantTexts: boolean; terms?: string }) => ReturnType<typeof updateFromTheMarketplace>;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<UpdatePlan | null>(null);
@@ -38,7 +39,7 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
     <>
       <Button size="sm" disabled={pending} onClick={read}><RefreshCw aria-hidden /> {button}</Button>
       {plan && <UpdateDialog plan={plan} name={name} from={from} pending={pending} onClose={() => setPlan(null)}
-        onUpdate={(c) => run(async () => { unwrap(await apply({ assistantTexts: c.assistantTexts })); toast.success(`${name} updated to ${version}`); setPlan(null); router.refresh(); })} />}
+        onUpdate={(c) => run(async () => { unwrap(await apply({ assistantTexts: c.assistantTexts, terms: c.terms })); toast.success(`${name} updated to ${version}`); setPlan(null); router.refresh(); })} />}
     </>
   );
 }
@@ -46,11 +47,12 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
 /** What updating would change, with what to confirm first. `unsigned` asks about a file the Marketplace did not check. */
 export function UpdateDialog({ plan, name, from, unsigned = false, above, pending, onUpdate, onClose }: {
   plan: UpdatePlan; name: string; from: string; unsigned?: boolean; /** What else is accepted with it, shown above the button. */ above?: React.ReactNode; pending: boolean;
-  onUpdate: (c: { unsigned: boolean; assistantTexts: boolean }) => void; onClose: () => void;
+  onUpdate: (c: { unsigned: boolean; assistantTexts: boolean; terms?: string }) => void; onClose: () => void;
 }) {
   const [okAssistant, setOkAssistant] = useState(false);
   const [okUnsigned, setOkUnsigned] = useState(false);
-  const ready = !plan.blocked && (okAssistant || !plan.assistantTexts.length) && (okUnsigned || !unsigned);
+  const [okTerms, setOkTerms] = useState(false);
+  const ready = !plan.blocked && (okAssistant || !plan.assistantTexts.length) && (okUnsigned || !unsigned) && (okTerms || !plan.terms);
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent size="lg">
@@ -64,11 +66,12 @@ export function UpdateDialog({ plan, name, from, unsigned = false, above, pendin
         {plan.assistantTexts.length > 0 && (
           <label className="flex items-start gap-2 text-sm max-sm:min-h-11"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants: {plan.assistantTexts.map((t) => `“${t.text}”`).join(", ")}</label>
         )}
+        {plan.terms && <PartnerPrice terms={plan.terms} checked={okTerms} onChange={setOkTerms} />}
         {above}
         {plan.blocked && <p role="alert" className="text-sm font-medium">{plan.blocked}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" className="max-sm:h-11" onClick={onClose}>Cancel</Button>
-          <Button className="max-sm:h-11" disabled={!ready || pending} onClick={() => onUpdate({ unsigned: okUnsigned, assistantTexts: okAssistant })}>Update to {plan.to}</Button>
+          <Button className="max-sm:h-11" disabled={!ready || pending} onClick={() => onUpdate({ unsigned: okUnsigned, assistantTexts: okAssistant, terms: plan.terms?.mark })}>Update to {plan.to}</Button>
         </div>
       </DialogContent>
     </Dialog>

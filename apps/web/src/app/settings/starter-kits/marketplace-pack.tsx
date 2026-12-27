@@ -25,6 +25,7 @@ import { shown } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
 import { Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
+import type { ShownTerms } from "@ziffr/core/kit-lock";
 import { PartnerContact, PartnerPrice } from "./partner-offer";
 import { ListingLink, PackItems, ReportLink } from "./preview-view";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
@@ -42,7 +43,9 @@ type ViewProps = {
   preview: PackPreview; listing: MarketplaceListing; installed: boolean; viewer: string; numberStyle: NumberStyle;
   /** The button: installs the Pack and says so, or goes on to the guided set-up, which installs it. Throws when that
    * fails, and the page then stays open. */
-  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact: boolean }) => Promise<void>;
+  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact: boolean; terms?: string }) => Promise<void>;
+  /** The price and trial of the signed file. */
+  terms?: ShownTerms;
   /** The partner who published it, when the person may send them their name and address. */
   partner?: string;
   /** Shows the Packs with a tag; without it the tags are only named. */
@@ -59,12 +62,13 @@ export function useOpenMarketplacePack(): (view: ViewProps) => void {
 }
 
 /** A Marketplace Pack before it is added, as the side panel shows it. */
-export function MarketplacePackView({ preview, listing, installed, viewer, numberStyle, install, partner, onTag }: ViewProps) {
+export function MarketplacePackView({ preview, listing, installed, viewer, numberStyle, install, partner, terms, onTag }: ViewProps) {
   const panel = useSlideOver();
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
   const [whole, setWhole] = useState(false);
   const [share, setShare] = useState(false);
+  const [okTerms, setOkTerms] = useState(false);
   const [pending, start] = useTransition();
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   const own = useMemo(() => packSample(preview.sample.pack, preview.sample.metrics), [preview.sample]);
@@ -83,7 +87,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
   const press = () => start(async () => {
     const view = box.current;
     try {
-      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share });
+      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share, terms: terms && okTerms ? terms.mark : undefined });
       // Only this page goes back: one the person has left meanwhile must not close what they opened since.
       if (view?.isConnected) panel.back();
     } catch (e) {
@@ -116,7 +120,8 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             {preview.assistantTexts.length > 0 && <label className="flex min-h-11 items-center gap-2"><NativeCheckbox checked={okAssistant} onChange={(e) => setOkAssistant(e.target.checked)} /> I read the words aimed at assistants.</label>}
           </div>
         )}
-        <PartnerPrice price={listing.priceText} description={listing.priceDescription} trialDays={listing.trialDays} />
+        {/* The guided set-up asks at "Set it up", where the Pack is installed. */}
+        {terms && !guided && !preview.blocked && <PartnerPrice terms={terms} checked={okTerms} onChange={setOkTerms} />}
         {/* The guided set-up asks its own at "Set it up", where the Pack is installed. */}
         {partner && !guided && !preview.blocked && <PartnerContact partner={partner} checked={share} onChange={setShare} />}
         <div className="flex flex-col gap-2 sm:flex-row">

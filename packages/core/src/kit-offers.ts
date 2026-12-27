@@ -84,7 +84,7 @@ export async function previewKitOffer(actor: Actor, offerId: unknown): Promise<K
 }
 
 /** The Workspace accepts: the kit is installed, or the installed one updated, keeping what was changed here. Confirmations as for any uploaded file. */
-export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean; flows?: boolean } & Pick<SolutionChoices, "people" | "lines" | "shares" | "templates">): Promise<{ installId: number | null }> {
+export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string; flows?: boolean } & Pick<SolutionChoices, "people" | "lines" | "shares" | "templates">): Promise<{ installId: number | null }> {
   const { offer, installId, elsewhere } = await waiting(actor, offerId);
   assertSameOrigin(elsewhere);
   // Flows are accepted with the kit, so whoever accepts says they saw them (waitingOfferFlows).

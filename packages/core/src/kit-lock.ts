@@ -7,6 +7,7 @@
  * Security: price words and Partner Links are a publisher's input, shown as plain text; a link's address is never
  * sent to a browser unless it is open in the kit's present state.
  */
+import { createHash } from "node:crypto";
 import type { Pack, PackPartnerLink } from "@ziffr/pack";
 import { Refused } from "./actor";
 import { db } from "./db";
@@ -48,6 +49,21 @@ export function kitTermsOf(pack: Pack) {
   const links = (pack.partner_links ?? []).map((l) => ({ title: l.title, description: l.description ?? "", url: l.url, opens: l.opens === "trial" ? "trial" : "unlock" }));
   return { name: pack.name, price_text: price, price_description: pack.price_description ?? "", links, days: pack.trial_days ?? 30 };
 }
+
+/** The terms of a priced kit as a person is shown them, read from the file itself. `mark` is what they confirm: the
+ * server installs or updates a priced kit only against the mark of the very terms in the file it then has. */
+export type ShownTerms = { price: string; priceDescription: string; trialDays: number; mark: string };
+
+/** The terms to show and confirm for a file, or undefined for a free one. */
+export function shownTermsOf(pack: Pack): ShownTerms | undefined {
+  const t = kitTermsOf(pack);
+  if (!t) return undefined;
+  const mark = createHash("sha256").update(JSON.stringify([t.price_text, t.price_description, t.days])).digest("hex");
+  return { price: t.price_text, priceDescription: t.price_description, trialDays: t.days, mark };
+}
+
+/** Said when a priced kit is installed or updated without its terms confirmed. */
+export const CONFIRM_TERMS = "This Starter Kit has a price. Confirm its price and free trial first.";
 
 type TermsRow = { pack_id: string; name: string; price_text: string; price_description: string; links: PackPartnerLink[]; trial_last_day: string; open_until: string; unlocked: boolean };
 

@@ -4,9 +4,10 @@
 // version waiting beside it until someone takes it. Uninstalling removes what nobody changed and nothing uses, and
 // keeps the rest without its mark. What was made from a Pack (Metrics, dashboards, decks, Workflows) is never touched.
 // Security: a new version is checked in full like any Pack file, and each step is one database step.
+import { CONFIRM_TERMS, shownTermsOf, type ShownTerms } from "./kit-lock";
 import { MAX_APP_LOOKS } from "./app-look-choice";
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, type Actor, Refused } from "./actor";
 import { audit } from "./audit-log";
 import { assertNotMadeUp } from "./made-up-person";
 import { checkPack, versionBelow, type Pack } from "./pack";
@@ -126,6 +127,9 @@ export type UpdateItem = {
 
 /** What updating to a file would do, before anything is written. */
 export type UpdatePlan = {
+  /** The price and trial this version adds or changes, to be confirmed. */
+  terms?: ShownTerms;
+ 
   from: string; to: string; name: string;
   /** A new major version "may change how things look or work". */
   major: boolean;
@@ -264,7 +268,11 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const now = safeLogo(pack);
   const logo = { before: packLogoAddress(actor.workspaceId, installId, install.manifest.logo), after: now, changed: was !== now };
   const looksLeftOut = await looksNotTaken(actor, pack, ops, items);
-  const plan: UpdatePlan = { ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
+  // A version that adds or changes a price is confirmed first: applying it can lock what is free today.
+  const terms = shownTermsOf(pack);
+  const held = (install.manifest as { kit_terms?: { price_text?: string; price_description?: string; days?: number } }).kit_terms;
+  const changed = terms && (held?.price_text !== terms.price || held?.price_description !== terms.priceDescription || held?.days !== terms.trialDays);
+  const plan: UpdatePlan = { ...(changed ? { terms } : {}), ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
   const holdsLooks = Boolean(pack.contents.looks?.length) || copies.some((c) => c.table === "looks");
   return { ok: true as const, plan, ops, pack, holdsLooks, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
     keptKeys: [...leftOutKeys, ...failing].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
@@ -278,14 +286,14 @@ export async function readPackUpdate(actor: Actor, installId: number, text: stri
 
 /** Updates an installed Pack from a newer file, after the person confirmed the file did not come from the Marketplace
  * and, when it has any, that they read its texts aimed at assistants. One database step; audited. */
-export async function updatePackFile(actor: Actor, installId: number, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }): Promise<UpdatePlan> {
+export async function updatePackFile(actor: Actor, installId: number, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }): Promise<UpdatePlan> {
   return updatePack(actor, installId, text, { source: "upload", signed: false }, confirmed);
 }
 
 /** Updates an installed Pack from a newer file from `origin`: an unsigned one only after the person confirmed it. For a Kit
  * Offer, `kit` says the file comes from the Workspace's own repository, and then only an install that came from a file is
  * changed, checked in the same database step. */
-export async function updatePack(actor: Actor, installId: number, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean }, kit?: { ownRepository: true }): Promise<UpdatePlan> {
+export async function updatePack(actor: Actor, installId: number, text: string, origin: PackOrigin, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }, kit?: { ownRepository: true }): Promise<UpdatePlan> {
   const res = await planUpdate(actor, Number(installId), text);
   if (!res.ok) throw new Error(`The Starter Kit cannot be updated: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   if (res.plan.blocked) throw new Forbidden(res.plan.blocked);
@@ -293,6 +301,7 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   if (res.holdsLooks) await assertNotMadeUp(actor, "change the Workspace's App Looks");
   if (!origin.signed && !confirmed?.unsigned) throw new Error("Confirm that you install a file the Marketplace did not check.");
   if (res.plan.assistantTexts.length && !confirmed.assistantTexts) throw new Error("Confirm that you read the texts aimed at assistants first.");
+  if (res.plan.terms && confirmed?.terms !== res.plan.terms.mark) throw new Refused(CONFIRM_TERMS);
   // The Audit Log notes that the logo was added, changed or removed, never its bytes.
   const before = await db().from("pack_installs").select("manifest").eq("id", Number(installId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   const was = cleanLogo((before.data?.manifest as { logo?: unknown } | null)?.logo, PACK_LOGO_MAX_BYTES);

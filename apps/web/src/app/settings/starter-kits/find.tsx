@@ -28,7 +28,8 @@ import { useAfterInstall } from "./after-install";
 import { byFit, isPlain, namedFor, NO_CHOICE, type Choice, type Filter } from "./find-filter";
 import { cardTiles, drawingName, MarketplacePackCard, MarketplacePackRow, useCardDrawings } from "./marketplace-card";
 import { useOpenMarketplacePack } from "./marketplace-pack";
-import { PartnerContact } from "./partner-offer";
+import { PartnerContact, PartnerPrice } from "./partner-offer";
+import type { ShownTerms } from "@ziffr/core/kit-lock";
 import { SolutionDialog } from "./solution-dialog";
 import type { SolutionPreview } from "@ziffr/core/solutions";
 
@@ -83,8 +84,9 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
   const panel = useSlideOver();
   const openPack = useOpenMarketplacePack();
   // A Starter Kit of several Workspaces is chosen for in its own dialog.
-  const [solution, setSolution] = useState<{ listing: MarketplaceListing; preview: SolutionPreview; partner?: string } | null>(null);
+  const [solution, setSolution] = useState<{ listing: MarketplaceListing; preview: SolutionPreview; partner?: string; terms?: ShownTerms } | null>(null);
   const [share, setShare] = useState(false);
+  const [okTerms, setOkTerms] = useState(false);
   const [opening, startOpening] = useTransition();
   const [checking, startChecking] = useTransition();
   const [choice, setChoice] = useState<Choice>(NO_CHOICE);
@@ -146,18 +148,18 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
     try {
       const res = unwrap(await readFromMarketplace(l.id, l.version));
       if (!res.ok) throw new Refused(`The Marketplace's file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
-      if (res.solution) { setShare(false); setSolution({ listing: l, preview: res.solution, partner: res.partner }); return; }
+      if (res.solution) { setShare(false); setOkTerms(false); setSolution({ listing: l, preview: res.solution, partner: res.partner, terms: res.terms }); return; }
       const { preview } = res;
       openPack({
-        partner: res.partner, preview, listing: l, installed: installed.includes(l.id), viewer, numberStyle,
+        partner: res.partner, terms: res.terms, preview, listing: l, installed: installed.includes(l.id), viewer, numberStyle,
         // One tag at a time, and nothing else with it, so that every Pack with the tag shows.
         onTag: (tag) => { panel.close(); ask({ ...NO_CHOICE, tag }); },
-        install: async ({ assistantTexts, shareContact }) => {
+        install: async ({ assistantTexts, shareContact, terms }) => {
           // A Pack that sets something up is installed by the guided set-up, at "Set it up", which is where the person
           // confirms what it asks. The whole page is loaded, with nothing of this one left open. The preview has been
           // seen here, so the flow opens at its first question and "Use this pack" is pressed only once.
           if (setsUp(preview.items.map((i) => i.kind))) return window.location.assign(fromPath(marketplaceSetUpPath(l.id, l.version), "preview"));
-          added(unwrap(await installFromTheMarketplace(l.id, l.version, { assistantTexts, shareContact })), preview);
+          added(unwrap(await installFromTheMarketplace(l.id, l.version, { assistantTexts, shareContact, terms })), preview);
         },
       });
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
@@ -290,9 +292,12 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
       )}
       {solution && (
         <SolutionDialog preview={solution.preview} onClose={() => setSolution(null)}
-          above={solution.partner ? <PartnerContact partner={solution.partner} checked={share} onChange={setShare} /> : undefined}
+          above={<>
+            {solution.terms && <PartnerPrice terms={solution.terms} checked={okTerms} onChange={setOkTerms} />}
+            {solution.partner && <PartnerContact partner={solution.partner} checked={share} onChange={setShare} />}
+          </>}
           onInstall={async (choices) => {
-            const made = unwrap(await installSolutionFromTheMarketplace(solution.listing.id, solution.listing.version, { ...choices, shareContact: share }));
+            const made = unwrap(await installSolutionFromTheMarketplace(solution.listing.id, solution.listing.version, { ...choices, shareContact: share, terms: okTerms ? solution.terms?.mark : undefined }));
             toast.success(`${made.workspaces.length} Workspaces created`, { description: made.workspaces.map((w) => w.name).join(", ") });
             setSolution(null);
             router.refresh();

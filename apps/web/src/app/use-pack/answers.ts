@@ -32,6 +32,8 @@ export type Answers = {
   confirmed: boolean;
   /** Send my name and address to the partner who published it. */
   shareContact?: boolean;
+  /** The mark of the price and trial the person confirmed. */
+  terms?: string;
   /** The next id of a line or a provider. */
   next: number;
 };
@@ -127,7 +129,7 @@ export function toChoices(answers: Answers, steps: StartStep[], style: NumberSty
     }
     if (s.step === "source") choices.source = answers.source;
   }
-  if (answers.confirmed || answers.shareContact) choices.confirmed = { assistantTexts: answers.confirmed, ...(answers.shareContact ? { shareContact: true } : {}) };
+  if (answers.confirmed || answers.shareContact || answers.terms) choices.confirmed = { assistantTexts: answers.confirmed, ...(answers.shareContact ? { shareContact: true } : {}), ...(answers.terms ? { terms: answers.terms } : {}) };
   return choices;
 }
 

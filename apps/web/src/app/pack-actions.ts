@@ -74,7 +74,7 @@ export async function readPack(text: string) {
 }
 
 /** Installs an uploaded Pack file after its warnings were confirmed; returns the install's id. */
-export async function installPack(text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }) {
+export async function installPack(text: string, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
     const id = await installPackFile(await currentActor(), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
@@ -108,9 +108,9 @@ export async function readUpdate(installId: number, text: string) {
 }
 
 /** Updates an installed Pack from a newer file after its warnings were confirmed. */
-export async function updatePack(installId: number, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean }) {
+export async function updatePack(installId: number, text: string, confirmed: { unsigned: boolean; assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
-    const plan = await updatePackFile(await currentActor(), Number(installId), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true });
+    const plan = await updatePackFile(await currentActor(), Number(installId), String(text ?? ""), { unsigned: confirmed?.unsigned === true, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
     revalidatePath("/", "layout");
     return plan;
   });
@@ -161,17 +161,17 @@ export async function readFromMarketplace(packId: string, version: string) {
 }
 
 /** Installs a Pack from the Marketplace, its signature checked. */
-export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean }) {
+export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean; terms?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: confirmed?.shareContact === true }, (l) => { looksLeftOut = l; });
+    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: confirmed?.shareContact === true, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });
 }
 
 /** Installs a Starter Kit of several Workspaces from the Marketplace, its signature checked. */
-export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean }) {
+export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean; terms?: string }) {
   return attempt(async () => {
     const done = await installMarketplaceSolution(await currentActor(), String(packId ?? ""), String(version ?? ""), choices);
     revalidatePath("/", "layout");
@@ -185,9 +185,9 @@ export async function readMarketplaceUpdatePlan(installId: number, version: stri
 }
 
 /** Updates an installed Pack to a Marketplace version, its signature checked. */
-export async function updateFromTheMarketplace(installId: number, version: string, confirmed: { assistantTexts: boolean }) {
+export async function updateFromTheMarketplace(installId: number, version: string, confirmed: { assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
-    const plan = await updateFromMarketplace(await currentActor(), Number(installId), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true });
+    const plan = await updateFromMarketplace(await currentActor(), Number(installId), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
     revalidatePath("/", "layout");
     return plan;
   });
@@ -199,7 +199,7 @@ export async function readIncludedPackFile(packId: string) {
 }
 
 /** Installs one of Ziffr's own Packs, named by its id, by a person's click. */
-export async function installIncludedPackFile(packId: string, confirmed: { assistantTexts: boolean }) {
+export async function installIncludedPackFile(packId: string, confirmed: { assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
     const id = await installIncludedPack(await currentActor(), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true }, (l) => { looksLeftOut = l; });
@@ -214,9 +214,9 @@ export async function readIncludedUpdatePlan(installId: number) {
 }
 
 /** Updates an installed one of Ziffr's own Packs to the version that comes with this Ziffr. */
-export async function updateIncludedPackFile(installId: number, confirmed: { assistantTexts: boolean }) {
+export async function updateIncludedPackFile(installId: number, confirmed: { assistantTexts: boolean; terms?: string }) {
   return attempt(async () => {
-    const plan = await updateIncludedPack(await currentActor(), Number(installId), { assistantTexts: confirmed?.assistantTexts === true });
+    const plan = await updateIncludedPack(await currentActor(), Number(installId), { assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
     revalidatePath("/", "layout");
     return plan;
   });

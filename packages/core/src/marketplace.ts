@@ -23,12 +23,12 @@ import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { settingsInEffect } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
-import { checkPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
+import { checkPack, checkSolutionOrPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
 import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead, type LooksReport } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 import { PACK_ZIFFR_VERSION } from "./ziffr-version";
 import { DEFAULT_TRIAL_DAYS } from "@ziffr/pack/pack-solutions";
-import { priceText } from "./kit-lock";
+import { CONFIRM_TERMS, priceText , shownTermsOf, type ShownTerms } from "./kit-lock";
 import { sendPartnerLead } from "./partner-lead";
 import { installSolution, isSolutionFile, previewSolution, type SolutionChoices, type SolutionPreview } from "./solutions";
 import { privateMailHost } from "./mail-hosts";
@@ -359,7 +359,7 @@ export async function signedFile(packId: string, version: string): Promise<{ fil
   if (!held.ok) throw new MarketplaceUnavailable(REFUSED[held.refusal]);
   // A file that fails the checks is returned as it is: preview and install check it again and refuse it with its
   // problems, which is where a person reads them. Never skip that second check.
-  const res = checkPack(file);
+  const res = checkSolutionOrPack(file);
   if (res.ok && (res.pack.id !== packId || res.pack.version !== version)) throw new MarketplaceUnavailable(ANOTHER);
   if (res.ok && res.pack.license === "Ziffr-Pack-1.0" && !res.pack.price) throw new MarketplaceUnavailable("Paid Starter Kits cannot be installed yet.");
   const partner = typeof answer!.partner === "string" ? answer!.partner.replace(/\p{C}+/gu, " ").trim().slice(0, PACK_LIMITS.author) : "";
@@ -372,7 +372,7 @@ export type MarketplaceRead = (
   | { ok: true; preview: PackPreview; solution?: undefined }
   | { ok: true; solution: SolutionPreview; preview?: undefined }
   | Extract<PackRead, { ok: false }>
-) & { partner?: string };
+) & { partner?: string; terms?: ShownTerms };
 
 /** A Marketplace Pack's Preview, as for a file, shown as from the Marketplace (Owners and Admins), with the address of
  * its report form. Nothing is written. */
@@ -380,17 +380,27 @@ export async function readMarketplacePack(actor: Actor, packId: string, version:
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, origin, partner } = await signedFile(packId, version);
-  const from = partner ? { partner } : {};
+  // What is shown of price and trial is the signed file's own, never the listing's.
+  const checked = checkSolutionOrPack(file);
+  const terms = checked.ok ? shownTermsOf(checked.pack) : undefined;
+  const from = { ...(partner ? { partner } : {}), ...(terms ? { terms } : {}) };
   if (isSolutionFile(file)) return { ok: true, solution: await previewSolution(actor, file, { signed: true }), ...from };
   const read = await previewPack(actor, file, origin);
   const { url } = await connection();
   return read.ok ? { ok: true, preview: { ...read.preview, report: reportAddress(url, packId, version) }, ...from } : read;
 }
 
+/** Refuses a priced file whose terms were not confirmed as they stand in it. */
+function assertTermsConfirmed(file: string, confirmed: unknown): void {
+  const res = checkSolutionOrPack(file);
+  const terms = res.ok ? shownTermsOf(res.pack) : undefined;
+  if (terms && confirmed !== terms.mark) throw new Refused(CONFIRM_TERMS);
+}
+
 /** Sends the installing person's Partner Lead after an install, when they agreed and the kit is a partner's. */
 async function shareContact(actor: Actor, file: string, partner: string | undefined, agreed: unknown): Promise<void> {
   if (agreed !== true || !partner) return;
-  const res = checkPack(file);
+  const res = checkSolutionOrPack(file);
   if (!res.ok) return;
   await sendPartnerLead(actor, res.pack, async (path, body, maxBytes) => {
     const { url, env } = await connection();
@@ -400,10 +410,11 @@ async function shareContact(actor: Actor, file: string, partner: string | undefi
 
 /** Installs a Starter Kit of several Workspaces from the Marketplace, its signature checked: as from a file, without the
  * words about a file nobody checked. */
-export async function installMarketplaceSolution(actor: Actor, packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean }) {
+export async function installMarketplaceSolution(actor: Actor, packId: string, version: string, choices: SolutionChoices & { shareContact?: boolean; terms?: string }) {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, partner } = await signedFile(packId, version);
+  assertTermsConfirmed(file, choices?.terms);
   const done = await installSolution(actor, file, choices, { signed: true });
   await shareContact(actor, file, partner, choices?.shareContact);
   return done;
@@ -431,10 +442,11 @@ export async function marketplaceReportLinks(actor: Actor): Promise<{ installId:
 
 /** Installs a Pack from the Marketplace (Owners and Admins; Owners for one with Themes): its signature checked, then
  * every check of an upload; texts aimed at assistants only after they were read. Audited as from the Marketplace. */
-export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean }, report?: LooksReport): Promise<number> {
+export async function installFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: boolean; terms?: string }, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
   const { file, origin, partner } = await signedFile(packId, version);
+  assertTermsConfirmed(file, confirmed?.terms);
   const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
   await shareContact(actor, file, partner, confirmed?.shareContact);
   return id;
@@ -446,10 +458,12 @@ export type MarketplacePackToStart = {
   preview: PackPreview;
   /** Who the person may agree to send their name and address to. */
   partner?: string;
+  /** The price and trial in that file, to be confirmed. */
+  terms?: ShownTerms;
   /** The SHA-256 of the file all of this was read from. */
   mark: string;
   /** Installs that very file, as `installFromMarketplace` does. */
-  install: (confirmed?: { assistantTexts?: boolean; shareContact?: boolean }, report?: LooksReport) => Promise<number>;
+  install: (confirmed?: { assistantTexts?: boolean; shareContact?: boolean; terms?: string }, report?: LooksReport) => Promise<number>;
 };
 
 /** A Marketplace version's file, fetched now with its signature and every check, for the guided set-up (Owners and
@@ -468,7 +482,9 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
     preview: { ...preview, report: reportAddress(url, packId, version) },
     mark: createHash("sha256").update(file).digest("hex"),
     ...(partner ? { partner } : {}),
+    ...(shownTermsOf(res.pack) ? { terms: shownTermsOf(res.pack) } : {}),
     install: async (confirmed, report) => {
+      assertTermsConfirmed(file, confirmed?.terms);
       const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true }, report);
       await shareContact(actor, file, partner, confirmed?.shareContact);
       return id;
@@ -499,10 +515,10 @@ export async function readMarketplaceUpdate(actor: Actor, installId: number, ver
 }
 
 /** Updates an installed Pack to a Marketplace version, its signature checked (Owners and Admins). */
-export async function updateFromMarketplace(actor: Actor, installId: number, version: string, confirmed: { assistantTexts: boolean }): Promise<UpdatePlan> {
+export async function updateFromMarketplace(actor: Actor, installId: number, version: string, confirmed: { assistantTexts: boolean; terms?: string }): Promise<UpdatePlan> {
   assertManages(actor);
   const { file, origin } = await signedFile(await installedId(actor, installId), version);
-  return updatePack(actor, Number(installId), file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+  return updatePack(actor, Number(installId), file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
 }
 
 /** Asks the Marketplace which installed Packs have newer versions, for the whole Installation at once, at most once a

@@ -143,9 +143,9 @@ export async function readIncludedUpdate(actor: Actor, installId: number) {
 
 /** Updates an installed one of Ziffr's own Packs to the bundled version after the person saw what changes (Owners and
  * Admins). What the Workspace changed stays; the new version is offered beside it, as for any Pack. */
-export async function updateIncludedPack(actor: Actor, installId: number, confirmed: { assistantTexts?: boolean } = {}): Promise<UpdatePlan> {
+export async function updateIncludedPack(actor: Actor, installId: number, confirmed: { assistantTexts?: boolean; terms?: string } = {}): Promise<UpdatePlan> {
   assertManages(actor);
-  return updatePack(actor, Number(installId), (await includedInstall(actor, Number(installId))).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true });
+  return updatePack(actor, Number(installId), (await includedInstall(actor, Number(installId))).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms });
 }
 
 /** One of Ziffr's own Packs as First Steps suggests it: what the Pack file says of itself and why it fits, nothing more. */
