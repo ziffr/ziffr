@@ -14,7 +14,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exportWorkspace } from "./workspace-export";
-import { claimUpload, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
+import { claimUpload, importedWorkspaceId, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { kitStandings, KIT_LOCKED, openKit } from "./kit-lock";
@@ -73,6 +73,9 @@ async function installed() {
   const w = await workspace(); cleanups.push(w.cleanup);
   const sara = await w.person("owner");
   const actor = w.actor(sara);
+  // Trials are kept per Organisation, which test Workspaces share: none may carry over from one test to the next.
+  const forget = async () => { await db().from("kit_trials").delete().eq("pack_id", JSON.parse(priced()).id).throwOnError(); };
+  await forget(); cleanups.push(forget);
   const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
   const made = await setUpFromPack(actor, install, { metrics: ["orders"], dashboard: undefined, submitters: [sara] });
   const own = await createMetric(actor, { name: "Our own number", period: "month", submitters: [sara] });
@@ -268,6 +271,44 @@ describe("a Locked Kit's values", () => {
 });
 
 describe("a Workspace Export of a priced Starter Kit", () => {
+  it("takes no word of a file that a kit is unlocked, and no trial longer than it could be", async () => {
+    const { w, actor, sara, kit } = await installed();
+    await obs(w.id, kit, sara, "2025-12-29").throwOnError();
+    await lock(w.id);
+    await signIn(sara);
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of (await exportWorkspace(actor, { gzip: false })).stream) chunks.push(chunk);
+    const forge = async (change: Record<string, unknown>) => {
+      const file = Buffer.concat(chunks).toString("utf8").split("\n").map((line) => line.includes('"kind":"kit"') ? JSON.stringify({ ...JSON.parse(line), ...change }) : line).join("\n").replace(/,"digest":"sha256:[0-9a-f]{64}"/, "");
+      const path = join(mkdtempSync(join(tmpdir(), "kit-")), "w.jsonl");
+      writeFileSync(path, file);
+      return { file, path };
+    };
+    const run = async (change: Record<string, unknown>) => {
+      const { file, path } = await forge(change);
+      const report = await previewWorkspaceImport(sara, await claimUpload(sara), path);
+      writeFileSync(path, file);
+      const { id, done } = await startWorkspaceImport(sara, path, { confirmation: report.confirmation });
+      await done;
+      const ws = (await importedWorkspaceId(id))!;
+      cleanups.unshift(async () => { await db().from("workspaces").delete().eq("id", ws); });
+      return (await db().from("kit_terms").select("trial_last_day, open_until, unlocked").eq("workspace_id", ws).single().throwOnError()).data!;
+    };
+    // The old fields are not part of the format: a file that claims them is refused.
+    await expect(run({ unlocked: true, openUntil: "infinity" })).rejects.toThrow();
+    const forged = { unlockNumber: "ZF-2222-3333-4444-5555", unlockCode: "ZU1.t1.e30.forged", trialLastDay: "2999-01-01" };
+    // With no earlier trial the file gives at most the default days.
+    const pack = (await db().from("kit_terms").select("pack_id").eq("workspace_id", actor.workspaceId).single().throwOnError()).data!.pack_id as string;
+    await db().from("kit_trials").delete().eq("pack_id", pack).throwOnError();
+    const fresh = await run(forged);
+    expect(fresh.unlocked).toBe(false);
+    expect(fresh.open_until).toBe(fresh.trial_last_day);
+    expect(Date.parse(fresh.trial_last_day as string)).toBeLessThanOrEqual(Date.now() + 31 * 86_400_000);
+    // With one, the Organisation's own earlier day holds.
+    await db().from("kit_trials").update({ trial_last_day: "2000-01-01" }).eq("pack_id", pack).throwOnError();
+    expect(await run(forged)).toEqual({ trial_last_day: "2000-01-01", open_until: "2000-01-01", unlocked: false });
+  });
+
   it("carries its terms and lock, and the import is locked too, with every value kept", async () => {
     const { w, actor, sara, kit, own } = await installed();
     await obs(w.id, kit, sara, "2025-12-29").throwOnError(); // A Monday: the kit's Metric is weekly.

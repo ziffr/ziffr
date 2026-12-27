@@ -147,9 +147,9 @@ export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FO
 export type GroupRecord = { kind: "group"; id: string; name: string };
 /** A Theme of the Workspace, as the Theme file format. */
 export type ThemeRecord = { kind: "theme"; id: string; theme: ThemeFile; lineage?: string };
+/** A priced Starter Kit (GLOSSARY: Locked Kit): its words, the last day of its trial, its Unlock Number and Unlock Code (checked again by an import) and which records of this file it made. */
+export type KitRecord = { kind: "kit"; pack: string; name: string; price: string; priceDescription?: string; links?: { title: string; description?: string; url: string; opens: "trial" | "unlock" }[]; trialLastDay: string; unlockNumber?: string; unlockCode?: string; metrics?: string[]; dashboards?: string[]; decks?: string[]; workflows?: string[] };
 /** A saved App Look (GLOSSARY: App Look); `applied` marks the one the Workspace wears, at most one. An import validates `look` again. Version 7. */
-/** A priced Starter Kit (GLOSSARY: Locked Kit): its words, the last day it is open and which records of this file it made. */
-export type KitRecord = { kind: "kit"; pack: string; name: string; price: string; priceDescription?: string; links?: { title: string; description?: string; url: string; opens: "trial" | "unlock" }[]; trialLastDay: string; openUntil: string; unlocked?: boolean; metrics?: string[]; dashboards?: string[]; decks?: string[]; workflows?: string[] };
 export type AppLookRecord = { kind: "app_look"; id: string; name: string; look: Record<string, unknown>; applied?: boolean };
 /** A person, as an invitation: name, address, Workspace Role and Groups. Never an id, key or sign-in of the old Workspace. */
 export type PersonRecord = { kind: "person"; id: string; name: string; email: string; role: "admin" | "member" | "guest"; groups?: string[] };
@@ -333,17 +333,17 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("group", "A Group of people.", { id: id("this Group"), name: { ...appText(80), minLength: 1 } }, ["id", "name"]),
     record("theme", "A Theme of the Workspace, as a Theme file (ziffr.theme/1 to /3).", { id: id("this Theme"), lineage: LINEAGE, theme: { type: "object", description: "A ziffr.theme/1, /2 or /3 document, checked by its own schema." } }, ["id", "theme"]),
     record("app_look", "A saved App Look of the Workspace: the colours, fonts and corners of Ziffr's own screens.", { id: id("this App Look"), name: { ...appText(60), minLength: 1 }, look: { type: "object", description: "An App Look document, checked again by the importing Ziffr." }, applied: { type: "boolean", description: "The Workspace wears this look. At most one of a file does." } }, ["id", "name", "look"]),
-    record("kit", "A priced Starter Kit: what it made of this file, and the last day that is open. An import locks it again after that day.", {
+    record("kit", "A priced Starter Kit: what it made of this file, and the last day of its trial. An import locks it after that day unless the Unlock Code in it verifies again.", {
       pack: { type: "string", minLength: 3, maxLength: 100 },
       name: { type: "string", minLength: 1, maxLength: 200 },
       price: { type: "string", maxLength: 200 },
       priceDescription: { type: "string", maxLength: 1000 },
       links: { type: "array", maxItems: 20, items: obj({ title: { type: "string", maxLength: 200 }, description: { type: "string", maxLength: 1000 }, url: { type: "string", maxLength: 2000, pattern: "^https?://" }, opens: { enum: ["trial", "unlock"] } }, ["title", "url", "opens"]) },
       trialLastDay: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
-      openUntil: { type: "string", pattern: "^(\\d{4}-\\d{2}-\\d{2}|infinity)$" },
-      unlocked: { type: "boolean" },
+      unlockNumber: { type: "string", pattern: "^ZF(-[2-9A-HJKMNP-TV-Z]{4}){4}$" },
+      unlockCode: { type: "string", maxLength: 600 },
       ...Object.fromEntries(["metrics", "dashboards", "decks", "workflows"].map((k) => [k, { type: "array", maxItems: 10_000, items: id(`one of the file's ${k}`) } satisfies Schema])),
-    }, ["pack", "name", "price", "trialLastDay", "openUntil"]),
+    }, ["pack", "name", "price", "trialLastDay"]),
     record("person", "A person, as an invitation the new Owner chooses to send. Nothing of their account travels.", {
       id: id("this person"),
       name: { ...appText(L.name), minLength: 1 },
@@ -646,6 +646,11 @@ export class WorkspaceExportChecker {
     if (r.workspace.timeZone !== undefined && !zoneOk(r.workspace.timeZone)) at("workspace.timeZone", `“${r.workspace.timeZone}” is not a time zone this Ziffr knows.`);
   }
 
+  private kit(r: KitRecord, at: (path: string, message: string) => void) {
+    if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_KITS_FORMAT)) at("kind", `A file with a “kit” record is ${WORKSPACE_EXPORT_KITS_FORMAT}, and its header says so.`);
+    if (Number.isNaN(Date.parse(r.trialLastDay)) || new Date(r.trialLastDay).toISOString().slice(0, 10) !== r.trialLastDay) at("trialLastDay", "is no day of the calendar.");
+  }
+
   /** A saved App Look: its format, its size, and that only one is worn. */
   private appLook(r: AppLookRecord, at: (path: string, message: string) => void) {
     if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_LOOKS_FORMAT)) at("kind", `A file with an “app_look” record is ${WORKSPACE_EXPORT_LOOKS_FORMAT}, and its header says so.`);
@@ -688,9 +693,7 @@ export class WorkspaceExportChecker {
         return;
       }
       case "kit":
-        if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_KITS_FORMAT)) at("kind", `A file with a “kit” record is ${WORKSPACE_EXPORT_KITS_FORMAT}, and its header says so.`);
-        for (const [path, day] of [["trialLastDay", r.trialLastDay], ["openUntil", r.openUntil]] as const) if (day !== "infinity" && (Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) at(path, "is no day of the calendar.");
-        return;
+        return this.kit(r, at);
       case "app_look":
         fresh("app_look", r.id);
         return this.appLook(r, at);

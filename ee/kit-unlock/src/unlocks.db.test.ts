@@ -4,7 +4,7 @@ import { sign } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@ziffr/core/db";
 import { workspace } from "@ziffr/core/test/db-fixtures";
-import { enterUnlockCode, kitUnlock } from "./unlocks";
+import { enterUnlockCode, kitUnlock, reopenKits } from "./unlocks";
 
 const test = await vi.hoisted(async () => (await import("node:crypto")).generateKeyPairSync("ed25519"));
 vi.mock("./unlock-keys", () => ({ UNLOCK_KEYS: [{ kid: "t1", publicKey: test.publicKey.export({ format: "jwk" }).x }] }));
@@ -55,6 +55,20 @@ describe("Unlock Number and Unlock Code", () => {
     expect((await kitUnlock(b.owner, KIT)).number).toBe(number);
     await enterUnlockCode(b.owner, KIT, code(number));
     expect((await kitUnlock(a.owner, KIT)).unlocked).toBe(true);
+  });
+
+  it("unlocks a moved Workspace only when the code it carries verifies", async () => {
+    const a = await withKit();
+    const ws = a.owner.workspaceId;
+    const { number } = await kitUnlock(a.owner, KIT);
+    await db().from("kit_terms").insert({ workspace_id: ws, pack_id: KIT, name: "CRM", trial_last_day: "2000-01-01", open_until: "2000-01-01" }).throwOnError();
+    const held = async () => (await db().from("kit_terms").select("unlocked").eq("workspace_id", ws).single().throwOnError()).data!.unlocked;
+    await db().from("kit_unlocks").update({ code: `${code(number).slice(0, -4)}AAAA` }).eq("number", number).throwOnError();
+    await reopenKits(ws);
+    expect(await held()).toBe(false);
+    await db().from("kit_unlocks").update({ code: code(number) }).eq("number", number).throwOnError();
+    await reopenKits(ws);
+    expect(await held()).toBe(true);
   });
 
   it("is only for the Owner or an Admin, without an Access Key, and only for an installed kit", async () => {

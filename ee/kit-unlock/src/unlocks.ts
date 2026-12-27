@@ -27,11 +27,13 @@ const WHY: Record<Exclude<CodeCheck, { ok: true }>["reason"], string> = {
   other_kit: "That unlock code is for a different kit.",
 };
 
-/** The kit's row for the Actor's Workspace, its number made the first time. Refused unless the kit is installed there. */
+/** The kit's row for the Actor's Workspace, its number made the first time. Refused unless the kit is installed there,
+ * or its terms came with an import. */
 async function installed(actor: Actor, kitId: unknown) {
   assertManages(actor);
   const found = typeof kitId === "string" && kitId.length <= 100
     ? (await db().from("pack_installs").select("pack_id").eq("workspace_id", actor.workspaceId).eq("pack_id", kitId).limit(1).throwOnError()).data?.[0]
+      ?? (await db().from("kit_terms").select("pack_id").eq("workspace_id", actor.workspaceId).eq("pack_id", kitId).limit(1).throwOnError()).data?.[0]
     : undefined;
   if (!found) throw new Refused("That kit is not installed in this Workspace.");
   const kit = found.pack_id as string;
@@ -49,10 +51,25 @@ function state(number: string, kit: string, code: string | null, today: string):
   return { number, unlocked: checked.endsOn === null || today <= checked.endsOn, endsOn: checked.endsOn };
 }
 
+/** Lifts the lock of each kit of a Workspace whose stored Unlock Code verifies today, as after an import, which carries
+ * the code and never the unlocked state. Takes no code from the caller, so it asks for no Actor. */
+export async function reopenKits(workspaceId: string): Promise<void> {
+  const rows = (await db().from("kit_unlock_workspaces").select("kit_id, kit_unlocks(number, code)").eq("workspace_id", workspaceId).throwOnError()).data ?? [];
+  const today = await workspaceToday(workspaceId);
+  for (const r of rows) {
+    const { number, code } = r.kit_unlocks as unknown as { number: string; code: string | null };
+    const now = state(number, r.kit_id as string, code, today);
+    if (now.unlocked) await openKit([workspaceId], r.kit_id as string, now.endsOn ?? "infinity");
+  }
+}
+
 /** The Unlock Number of an installed kit, and whether it is unlocked. */
 export async function kitUnlock(actor: Actor, kitId: unknown): Promise<UnlockState> {
   const { number, kit, code } = await installed(actor, kitId);
-  return state(number, kit, code, await workspaceToday(actor.workspaceId));
+  const now = state(number, kit, code, await workspaceToday(actor.workspaceId));
+  // A Workspace that moved here holds the code and still the lock: the check that passes lifts it.
+  if (now.unlocked) await openKit([actor.workspaceId], kit, now.endsOn ?? "infinity");
+  return now;
 }
 
 /** Enters an Unlock Code, checked with no connection anywhere. A refused code changes nothing; a good one replaces the last. */

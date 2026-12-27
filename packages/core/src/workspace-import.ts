@@ -293,6 +293,12 @@ export async function beginImport(personId: string, job: string, path: string, o
   return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, lineageSalt: options.lineageSalt, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit, selection: options.selection }) };
 }
 
+/** The Workspace a finished import made, or null. */
+export async function importedWorkspaceId(job: string): Promise<string | null> {
+  const { data } = await db().from("workspace_imports").select("workspace_id").eq("id", job).eq("status", "done").maybeSingle().throwOnError();
+  return (data?.workspace_id as string | undefined) ?? null;
+}
+
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
 export async function startWorkspaceImport(personId: string, path: string, options: ImportOptions = {}): Promise<{ id: string; done: Promise<void> }> {
   await assertNotMadeUp({ personId }, "do that in a Showcase");
