@@ -25,7 +25,7 @@ import { db } from "./db";
 import { kitStandings, KIT_LOCKED, openKit } from "./kit-lock";
 import { removeMember } from "./handover";
 import { updatePackFile } from "./pack-updates";
-import { duplicateWorkflow, setMetricWorkflow } from "./workflows";
+import { deleteWorkflow, duplicateWorkflow, setMetricWorkflow } from "./workflows";
 import { metricDraftFrom } from "./metrics";
 import { trimObject } from "./take-off";
 import { updateMetricDetails, createMetric, deleteMetric } from "./metrics";
@@ -136,6 +136,20 @@ describe("a priced Starter Kit", () => {
     // The Dashboard itself goes too, as the closed page offers it to its owner.
     await deleteDashboard(actor, board, "Our week");
     expect((await db().from("dashboards").select("id").eq("id", board).throwOnError()).data).toEqual([]);
+  });
+
+  it("deletes a Workflow a locked Metric follows, releasing the other Metrics' running totals only", async () => {
+    const { w, actor, sara, kit, own } = await installed();
+    const flow = await saveWorkflow(actor, null, "Check", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [await w.person("member")], values: "every" }, { type: "publish", lock: false }] });
+    for (const m of [kit, own]) {
+      await db().from("metrics").update({ workflow_id: flow }).eq("id", m).throwOnError();
+      await db().from("period_states").insert({ workspace_id: w.id, metric_id: m, period_start: "2025-12-29", state: "submitted", so_far: true }).throwOnError();
+    }
+    await obs(w.id, kit, sara, "2025-12-29").throwOnError();
+    await lock(w.id);
+    await deleteWorkflow(actor, flow);
+    const states = (await db().from("period_states").select("metric_id, state").in("metric_id", [kit, own]).throwOnError()).data!;
+    expect(Object.fromEntries(states.map((s) => [s.metric_id, s.state]))).toEqual({ [kit]: "submitted", [own]: "published" });
   });
 
   it("lets a locked Deck be deleted from Content", async () => {
