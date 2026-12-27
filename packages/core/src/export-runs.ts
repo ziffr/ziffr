@@ -161,8 +161,7 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
       out.push({ ...row, value: p.value, breakdown: "" });
       for (const b of lines(breakdowns[m.id]?.[p.period] ?? [])) out.push({ ...row, value: b.value, breakdown: b.label });
     }
-    // A Condensed Value of a Metric with made-up values may be made of them.
-    for (const c of madeUpUsed ? [] : spans) {
+    for (const c of spans) {
       const value = valueOfParts(m.aggregation, [partOfCondensed(c)], c.of);
       if (value !== undefined) out.push({ ...base, period_start: c.period, period_end: periodEnd(c.period, c.into), value, breakdown: "", changed_at: "" });
     }
