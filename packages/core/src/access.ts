@@ -204,9 +204,9 @@ export async function visibleDashboards(ws: string, viewer: string, shares?: Exp
     shares ?? getBoardShares(ws, strict),
     lockedKitThings(ws),
   ]);
-  const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
+  const allDashboardRoles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // A locked Starter Kit's Dashboards are closed to everyone (kit-lock.ts).
-  for (const id of locked.dashboard) roles.delete(id);
+  const roles = new Map([...allDashboardRoles].filter(([id]) => !locked.dashboard.has(id)));
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
   return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...withoutLineage(d), role: roles.get(d.id)! }));
 }
@@ -227,9 +227,9 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
     shares ?? getBoardShares(ws, strict),
     lockedKitThings(ws),
   ]);
-  const roles = objectRoles(ws, viewer, "deck", decks, all);
+  const allDeckRoles = objectRoles(ws, viewer, "deck", decks, all);
   // A locked Starter Kit's Decks are closed to everyone (kit-lock.ts).
-  for (const id of locked.deck) roles.delete(id);
+  const roles = new Map([...allDeckRoles].filter(([id]) => !locked.deck.has(id)));
   // Newest first; the id breaks a tie so the order is the same on every read.
   return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
 }
