@@ -31,6 +31,7 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import type { KeyActor } from "./actor";
 import { submitValueTable } from "./api-value-table";
 import { listContent } from "./content-list";
+import { visibleDashboards, visibleDecks } from "./access";
 import { exportMetricValues } from "./metric-values-export";
 import { createViewLink, openViewLink } from "./view-links";
 import { getLatestObservations, getObservations, getSeriesValues } from "./workspace-data";
@@ -218,6 +219,12 @@ describe("a Locked Kit's values", () => {
     expect(await openViewLink(token)).toBeNull();
     const rows = (await listContent(actor, {} as never)).items;
     expect(rows.find((r) => r.kind === "dashboard" && r.id === dashboard)).toMatchObject({ locked: true });
+    // A Deck of the kit is named, marked and opened by nobody.
+    const deck = (await db().from("decks").insert({ workspace_id: w.id, name: "Kit deck", owner_id: actor.personId }).select("id").single().throwOnError()).data!.id as number;
+    await db().from("kit_objects").insert({ kind: "deck", object_id: deck, workspace_id: w.id, pack_id: (await db().from("kit_terms").select("pack_id").eq("workspace_id", w.id).single().throwOnError()).data!.pack_id as string, lineage_id: randomUUID() }).throwOnError();
+    expect((await listContent(actor, {} as never)).items.find((r) => r.kind === "deck" && r.id === deck)).toMatchObject({ locked: true });
+    expect((await visibleDecks(w.id, actor.personId)).map((d) => d.id)).not.toContain(deck);
+    expect((await visibleDashboards(w.id, actor.personId)).map((d) => d.id)).not.toContain(dashboard);
   });
 
   it("are in no Metric history, spreadsheet file, condensed values or kept Snapshot, while the export still reads them", async () => {

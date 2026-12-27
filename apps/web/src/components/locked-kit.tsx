@@ -1,5 +1,5 @@
-// A Metric a Locked Kit holds (GLOSSARY: Starter Kit, Kit Trial): no value, chart or setting, only the download of its
-// values and the way to the kit, where it is removed or an Unlock Code is entered.
+// What a Locked Kit holds (GLOSSARY: Starter Kit, Kit Trial). A Metric: no value, chart or setting, only the download of its
+// values and the way to the kit, where it is removed or an Unlock Code is entered. A Dashboard or Deck: closed.
 import Link from "next/link";
 import { KIT_LOCKED, lockedKitThings } from "@ziffr/core/kit-lock";
 import { DetailPage, PageCard } from "@/components/page-templates";
@@ -24,4 +24,20 @@ function LockedMetric({ name, slug, mayExport }: { name: string; slug: string; m
 export async function lockedMetricPage(actor: { workspaceId: string; role: string } | null, metric: { id: number; name: string }, slug: string, demo = false) {
   if (!actor || !(await lockedKitThings(actor.workspaceId)).metric.has(metric.id)) return null;
   return <LockedMetric name={metric.name} slug={slug} mayExport={actor.role !== "guest" && !demo} />;
+}
+
+/**
+ * The closed page in place of every page of a Dashboard or Deck a Locked Kit holds, else null. It names nothing: the
+ * person may not have been able to see it.
+ */
+export async function lockedBoardPage(actor: { workspaceId: string }, kind: "dashboard" | "deck", id: number) {
+  if (!(await lockedKitThings(actor.workspaceId))[kind].has(id)) return null;
+  return (
+    <DetailPage title={kind === "deck" ? "Deck" : "Dashboard"}>
+      <PageCard title="Locked">
+        <p className="mb-3 text-sm">{KIT_LOCKED}</p>
+        <Link className={buttonVariants({ variant: "outline", className: "min-h-11" })} href="/settings/starter-kits">Starter Kits</Link>
+      </PageCard>
+    </DetailPage>
+  );
 }
