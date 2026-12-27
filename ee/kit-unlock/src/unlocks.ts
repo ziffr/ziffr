@@ -65,9 +65,9 @@ async function manages(personId: string, workspaceIds: string[], organisation: s
 
 /** Takes the Unlock Number and Code an imported file carries for a Workspace the import made, and lifts the lock while the
  * code holds. Security: the file is untrusted. A number is taken only with a code that verifies for it and the kit. A
- * number that already has a genuine code is shared only with an Owner or Admin of a Workspace on it, within one
- * Organisation; otherwise the Workspace gets a number of its own later and stays locked. A number held without a genuine
- * code goes to the genuine pair. */
+ * number already held is shared only with an Owner or Admin of a Workspace on it, within one Organisation, with or without
+ * a genuine code on it: no file takes a number from anyone. Otherwise the Workspace gets a number of its own later and
+ * stays locked. */
 export async function takeCarriedUnlock(workspaceId: string, personId: string, carried: CarriedUnlock): Promise<void> {
   const { kit, number } = carried;
   const checked = checkUnlockCode(carried.code, { number, kitId: kit }, UNLOCK_KEYS);
@@ -80,13 +80,9 @@ export async function takeCarriedUnlock(workspaceId: string, personId: string, c
     if (!on.includes(workspaceId)) {
       const genuine = held.code !== null && checkUnlockCode(held.code, { number, kitId: kit }, UNLOCK_KEYS).ok;
       const organisation = (await organisationOf([workspaceId]))[0]?.organisation_id as string;
-      if (genuine && !(await manages(personId, on, organisation))) return;
+      if (!(await manages(personId, on, organisation))) return;
       await db().from("kit_unlock_workspaces").upsert({ workspace_id: workspaceId, kit_id: kit, unlock_id: held.id }, { onConflict: "workspace_id,kit_id" }).throwOnError();
-      // Attached first: a number whose last Workspace goes is removed with it.
-      if (!genuine) {
-        await db().from("kit_unlocks").update({ code: checked.code }).eq("id", held.id).throwOnError();
-        if (on.length) await db().from("kit_unlock_workspaces").delete().eq("unlock_id", held.id).in("workspace_id", on).throwOnError();
-      }
+      if (!genuine) await db().from("kit_unlocks").update({ code: checked.code }).eq("id", held.id).throwOnError();
     }
   } else {
     id = (await db().rpc("kit_unlock_for", { p_workspace: workspaceId, p_kit: kit, p_number: number }).throwOnError()).data as string;

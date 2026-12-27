@@ -84,13 +84,13 @@ describe("Unlock Number and Unlock Code", () => {
     expect(await held(other.ws)).toBe(true);
   });
 
-  it("gives a number held without a genuine code to the genuine pair", async () => {
+  it("leaves a number held without a genuine code with its holder", async () => {
     const a = await withKit();
     const b = await withKit();
     const { number } = await kitUnlock(a.owner, KIT);
     await takeCarriedUnlock(b.owner.workspaceId, b.owner.personId, { kit: KIT, number, code: code(number) });
-    expect((await kitUnlock(b.owner, KIT)).number).toBe(number);
-    expect((await kitUnlock(a.owner, KIT)).number).not.toBe(number);
+    expect((await kitUnlock(b.owner, KIT)).number).not.toBe(number);
+    expect(await kitUnlock(a.owner, KIT)).toMatchObject({ number, unlocked: false });
   });
 
   it("keeps the code that holds longer", async () => {
