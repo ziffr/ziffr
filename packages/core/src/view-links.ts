@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { lockedKitThings } from "./kit-lock.js";
 import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
@@ -421,6 +422,8 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
   if (await trialEnded(String(link.workspace_id))) return null;
   // A Workspace that holds what goes out serves no View Link, whenever it was made (spec 0136).
   if (await holdsBack(String(link.workspace_id), "view_link")) return null;
+  // A locked Starter Kit's Dashboards and Decks are closed to View Links too.
+  if ((link.object_type === "dashboard" || link.object_type === "deck") && (await lockedKitThings(String(link.workspace_id)))[link.object_type as "dashboard" | "deck"].has(Number(link.object_id))) return null;
   // A Snapshot's link counts for its dashboard (object_id); recordView ignores an id that is gone.
   if (opts.count && (link.object_type === "dashboard" || link.object_type === "deck")) {
     void recordView({ workspaceId: String(link.workspace_id) }, { kind: link.object_type, id: Number(link.object_id) }, "link");

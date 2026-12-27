@@ -5,6 +5,7 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
+import { startKitTrial } from "./kit-lock.js";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
 import { createHash } from "node:crypto";
@@ -406,6 +407,7 @@ export async function installPackReport(actor: Actor, text: string, origin: Pack
   }
   const made = data as { id: number; full: string[] };
   const id = Number(made.id);
+  await startKitTrial([actor.workspaceId], pack);
   const lost = looksLeftOut(pack, made.full);
   await audit(actor, { kind: "pack.installed", object: { type: "pack", id, name: pack.name }, details: { pack: pack.id, version: pack.version, source: origin.source, signed: origin.signed, ...(leftOut.length ? { recipes_left_out: leftOut } : {}), ...(lost.length ? { looks_left_out: lost.map((l) => l.name) } : {}), ...(pack.logo === undefined ? {} : { logo: true, themes_with_logo: stored.themes.filter((t) => t.slides.logo).length }) } });
   return { id, leftOut, looksLeftOut: lost };

@@ -1,0 +1,112 @@
+/**
+ * The trial and lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit, Unlock Code; spec 0006). A priced kit
+ * has a trial; after its last open day, without a code that holds, nothing the kit made can be changed and its
+ * Dashboards, Decks and Workflows are closed. Reading its numbers, exporting them, removing the kit and entering a
+ * code stay open. What a customer made outside the kit is not touched; a free kit never locks.
+ * The database refuses every write (triggers, error ZF423); this module says it in words and closes the reading.
+ * Security: price words and Partner Links are a publisher's input, shown as plain text; a link's address is never
+ * sent to a browser unless it is open in the kit's present state.
+ */
+import type { Pack, PackPartnerLink } from "@ziffr/pack";
+import { Refused } from "./actor.js";
+import { db } from "./db.js";
+import { workspaceToday } from "./workspace-clock.js";
+
+/** The things a kit makes that the lock holds. */
+export type KitThing = "metric" | "dashboard" | "deck" | "workflow";
+
+/** What is said wherever a locked kit refuses something. */
+export const KIT_LOCKED = "This belongs to a Starter Kit that is locked: its trial or unlock code has ended. Your numbers are kept and can be exported. An Owner or Admin can enter an unlock code under Starter Kits.";
+
+/** A Kit Price in words, or null for a free kit. */
+export function priceText(price: Pack["price"]): string | null {
+  if (!price) return null;
+  if (price === "on_request") return "Price on request";
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: price.currency });
+  const amount = money.format(price.amount / 10 ** money.resolvedOptions().maximumFractionDigits!);
+  return price.per === "once" ? `${amount} once` : `${amount} per ${price.per}`;
+}
+
+/** Starts the Kit Trial of a priced kit in the Workspaces it was installed into; does nothing for a free kit. An
+ * Organisation that had the trial of this kit before gets no new one. */
+export async function startKitTrial(workspaceIds: string[], pack: Pack): Promise<void> {
+  const price = priceText(pack.price);
+  if (!price) return;
+  const links = (pack.partner_links ?? []).map((l) => ({ title: l.title, description: l.description ?? "", url: l.url, opens: l.opens === "trial" ? "trial" : "unlock" }));
+  const { error } = await db().rpc("kit_terms_start", {
+    p_workspaces: workspaceIds, p_pack: pack.id, p_name: pack.name, p_price: price,
+    p_description: pack.price_description ?? "", p_links: links, p_days: pack.trial_days ?? 30,
+  });
+  if (error) throw new Error("The trial could not be started.");
+}
+
+type TermsRow = { pack_id: string; name: string; price_text: string; price_description: string; links: PackPartnerLink[]; trial_last_day: string; open_until: string; unlocked: boolean };
+
+async function terms(workspaceId: string): Promise<{ today: string; rows: TermsRow[] }> {
+  const { data, error } = await db().from("kit_terms").select("pack_id, name, price_text, price_description, links, trial_last_day, open_until, unlocked").eq("workspace_id", workspaceId).order("pack_id");
+  if (error) throw new Error("The Starter Kits' terms could not be read.");
+  return { rows: (data ?? []) as TermsRow[], today: data?.length ? await workspaceToday(workspaceId) : "" };
+}
+
+const isLocked = (r: TermsRow, today: string) => r.open_until !== "infinity" && r.open_until < today;
+
+/** The ids a locked kit holds in this Workspace, by kind; all empty without a locked kit (one query then). */
+export async function lockedKitThings(workspaceId: string): Promise<Record<KitThing, Set<number>>> {
+  const out: Record<KitThing, Set<number>> = { metric: new Set(), dashboard: new Set(), deck: new Set(), workflow: new Set() };
+  const { rows, today } = await terms(workspaceId);
+  const locked = rows.filter((r) => isLocked(r, today)).map((r) => r.pack_id);
+  if (!locked.length) return out;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().from("kit_objects").select("kind, object_id").eq("workspace_id", workspaceId).in("pack_id", locked).order("kind").order("object_id").range(from, from + 999);
+    if (error) throw new Error("The Starter Kits' terms could not be read.");
+    for (const o of data ?? []) out[o.kind as KitThing].add(Number(o.object_id));
+    if ((data?.length ?? 0) < 1000) return out;
+  }
+}
+
+/** Refuses in words when a locked kit holds this thing. */
+export async function assertKitOpen(workspaceId: string, kind: KitThing, id: number): Promise<void> {
+  if ((await lockedKitThings(workspaceId))[kind].has(Number(id))) throw new Refused(KIT_LOCKED);
+}
+
+/** The words for a write the database refused because of the lock, or null for any other error. */
+export function kitLockRefusal(error: { code?: string } | null | undefined): Refused | null {
+  return error?.code === "ZF423" ? new Refused(KIT_LOCKED) : null;
+}
+
+/** A Starter Kit with a price, as this Workspace stands with it. */
+export type KitStanding = {
+  packId: string; name: string; price: string; priceDescription: string;
+  state: "trial" | "unlocked" | "locked";
+  /** The days it stays open, today included; null when locked or unlocked without an end date. */
+  daysLeft: number | null;
+  /** Partner Links that are open now; a locked kit has none. */
+  links: { title: string; description: string; url: string }[];
+};
+
+/** The priced Starter Kits of a Workspace with their trial or lock, for every Member: words and open links only. */
+export async function kitStandings(actor: { workspaceId: string }): Promise<KitStanding[]> {
+  const { rows, today } = await terms(actor.workspaceId);
+  return rows.map((r) => {
+    const locked = isLocked(r, today);
+    const state = locked ? "locked" : r.unlocked ? "unlocked" : "trial";
+    return {
+      packId: r.pack_id, name: r.name, price: r.price_text, priceDescription: r.price_description, state,
+      daysLeft: locked || r.open_until === "infinity" ? null : Math.round((Date.parse(r.open_until) - Date.parse(today)) / 86_400_000) + 1,
+      links: locked ? [] : r.links.filter((l) => state === "unlocked" || l.opens === "trial").map((l) => ({ title: l.title, description: l.description, url: l.url })),
+    };
+  });
+}
+
+/** Keeps the Workspaces of a kit open to the day a verified Unlock Code holds to ("infinity" without an end). Called
+ * only by ee/kit-unlock after it checked the code. */
+export async function openKit(workspaceIds: string[], packId: string, until: string): Promise<void> {
+  const { error } = await db().from("kit_terms").update({ open_until: until, unlocked: true }).in("workspace_id", workspaceIds).eq("pack_id", packId);
+  if (error) throw new Error("The Starter Kit could not be unlocked.");
+}
+
+/** Says that a kit's Metric is being removed, so its values may be deleted although the kit is locked: removing is always open. Checks nobody: the caller has. */
+export async function markKitRemoval(workspaceId: string, metricId: number): Promise<void> {
+  const { error } = await db().from("kit_objects").update({ removing_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("kind", "metric").eq("object_id", metricId);
+  if (error) throw new Error("The Metric could not be deleted.");
+}

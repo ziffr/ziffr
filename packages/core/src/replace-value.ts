@@ -4,6 +4,7 @@
 // confirms that it wrote exactly one value, and only while that value is still as it was read, so a change made in
 // between is never overwritten; otherwise it throws Ziffr's words and the database's stay in the server log.
 // Security: callers decide who may do this; the Workspace, Metric and period they pass bound every read and write.
+import { kitLockRefusal } from "./kit-lock.js";
 import { ARCHIVED_CODE, ARCHIVED_REFUSAL } from "./archived-metrics";
 import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { CONDENSED_CODE, condensedWords } from "./condensed-values";
@@ -57,6 +58,8 @@ export async function readForReplacing({ workspaceId, metricId, period }: ValueP
 
 /** The database's refusal to write a value, in Ziffr's words, as the error to throw. */
 export async function writeRefusal({ workspaceId, metricId, period }: ValuePlace, error: { code?: string; message?: string }): Promise<Error> {
+  const kit = kitLockRefusal(error);
+  if (kit) return kit;
   if (error.code === ARCHIVED_CODE) return new Error(ARCHIVED_REFUSAL);
   if (error.code === CALCULATED_CODE) return new Error(CALCULATED_REFUSAL);
   if (error.code === CONDENSED_CODE) return new Error(await condensedWords(workspaceId, metricId, period));

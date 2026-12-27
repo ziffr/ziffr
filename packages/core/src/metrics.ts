@@ -1,5 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { assertKitOpen, markKitRemoval } from "./kit-lock.js";
 import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "./number-style";
 import { applyNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
 import { deleteForecasts } from "./forecast-values";
@@ -409,6 +410,7 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
  * that history under the default workspace (the demo). Here every row is removed explicitly, in its own workspace.
  * Checks nobody: for the deletion and the operations figures (operations-figures.ts), which have. */
 export async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
+  await markKitRemoval(ws, metricId);
   await deleteForecasts(ws, metricId);
   const live = await allRows<{ id: number }>((from, to) => db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).order("id").range(from, to));
   const replaced = await allRows<{ observation_id: number }>((from, to) => db().from("observation_history").select("observation_id").eq("workspace_id", ws).eq("metric_id", metricId).order("observation_id").range(from, to));
@@ -785,6 +787,7 @@ async function stillHolds(ws: string, metricId: number, from: MetricDetails): Pr
 export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails, opts: { dryRun?: boolean; from?: MetricDetails } = {}): Promise<void> {
   const ws = actor.workspaceId;
   const m = await editableMetric(actor, metricId, "its description");
+  await assertKitOpen(ws, "metric", m.id);
   const expected = opts.from ? await stillHolds(ws, metricId, opts.from) : [];
   const p = (patch && typeof patch === "object" ? patch : {}) as MetricDetails;
   const update: Record<string, unknown> = {};

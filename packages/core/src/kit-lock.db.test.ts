@@ -1,0 +1,74 @@
+// The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
+// kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { kitStandings, KIT_LOCKED, openKit } from "./kit-lock";
+import { updateMetricDetails, createMetric, deleteMetric } from "./metrics";
+import { installPackFile } from "./packs";
+import { setUpFromPack } from "./pack-setup";
+import { recordOwnValue } from "./record-own-value";
+import { repoFile } from "./test/repo-file";
+import { workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+
+const priced = (more: Record<string, unknown> = {}) => JSON.stringify({
+  ...JSON.parse(readFileSync(repoFile("packs/online-shop.pack.json"), "utf8")),
+  format: "ziffr.pack/8", ziffr: ">=0.53", price: { amount: 4900, currency: "EUR", per: "month" }, price_description: "Per team.",
+  partner_links: [{ title: "Course", description: "First steps.", url: "https://learn.acme.io/trial", opens: "trial" }, { title: "Community", description: "Members.", url: "https://acme.io/members" }],
+  ...more,
+});
+
+async function installed() {
+  const w = await workspace(); cleanups.push(w.cleanup);
+  const sara = await w.person("owner");
+  const actor = w.actor(sara);
+  const install = await installPackFile(actor, priced(), { unsigned: true, assistantTexts: true });
+  const made = await setUpFromPack(actor, install, { metrics: ["orders"], dashboard: undefined, submitters: [sara] });
+  const own = await createMetric(actor, { name: "Our own number", period: "month", submitters: [sara] });
+  return { w, actor, sara, kit: made.metrics[0]!.id, own: own.id };
+}
+const lock = (ws: string) => db().from("kit_terms").update({ trial_last_day: "2000-01-01", open_until: "2000-01-01" }).eq("workspace_id", ws).throwOnError();
+const obs = (ws: string, metric: number, person: string, period: string) => db().from("observations").insert({ workspace_id: ws, metric_id: metric, period_start: period, value: 1, submitter_id: person, source: "api" });
+
+describe("a priced Starter Kit", () => {
+  it("has a trial: its links of the trial only, and values are recorded", async () => {
+    const { w, actor, kit } = await installed();
+    const [k] = await kitStandings(actor);
+    expect(k).toMatchObject({ state: "trial", daysLeft: 30, price: "€49.00 per month" });
+    expect(k!.links.map((l) => l.title)).toEqual(["Course"]);
+    expect(JSON.stringify(k)).not.toContain("acme.io/members");
+    expect((await obs(w.id, kit, actor.personId, "2026-01-01")).error).toBeNull();
+  });
+
+  it("locks what it made after the trial, on every write, and leaves the rest", async () => {
+    const { w, actor, sara, kit, own } = await installed();
+    await obs(w.id, kit, sara, "2026-01-01").throwOnError();
+    await lock(w.id);
+    expect((await kitStandings(actor))[0]).toMatchObject({ state: "locked", daysLeft: null, links: [] });
+    for (const r of [
+      await obs(w.id, kit, sara, "2026-02-01"),
+      await db().from("observations").update({ value: 2 }).eq("metric_id", kit),
+      await db().from("observations").delete().eq("metric_id", kit),
+      await db().from("metrics").update({ unit: "x" }).eq("id", kit),
+      await db().from("series_values").insert({ workspace_id: w.id, metric_id: kit, kind: "target", period_start: "2026-01-01", value: 1 }),
+    ]) expect(r.error?.code).toBe("ZF423");
+    await expect(recordOwnValue(actor, kit, { value: "5" } as never)).rejects.toThrow(KIT_LOCKED);
+    await expect(updateMetricDetails(actor, kit, { name: "Renamed" })).rejects.toThrow(KIT_LOCKED);
+    expect((await db().from("observations").select("id").eq("metric_id", kit)).data).toHaveLength(1);
+    expect((await obs(w.id, own, sara, "2026-02-01")).error).toBeNull();
+    // Removal stays possible.
+    await deleteMetric(actor, kit, "Orders");
+  });
+
+  it("opens again with a code's day, and shows the links after unlock", async () => {
+    const { w, actor, kit } = await installed();
+    await lock(w.id);
+    await openKit([w.id], (await db().from("kit_terms").select("pack_id").eq("workspace_id", w.id).single()).data!.pack_id as string, "infinity");
+    expect((await kitStandings(actor))[0]).toMatchObject({ state: "unlocked", daysLeft: null });
+    expect((await kitStandings(actor))[0]!.links).toHaveLength(2);
+    expect((await obs(w.id, kit, actor.personId, "2026-03-01")).error).toBeNull();
+  });
+});

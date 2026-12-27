@@ -3,6 +3,7 @@
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
 import { mailName } from "./mail-links";
+import { lockedKitThings } from "./kit-lock.js";
 import { rollUpAtLock } from "./raw-roll-up";
 import { assertStepFor } from "./rating-values";
 import { awayAmong } from "./away-counts";
@@ -224,7 +225,9 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     // The workspace's Workflows once, not again for each Metric.
     db().from("workflows").select("*").eq("workspace_id", workspaceId),
   ]);
-  const rows = await openRows("metrics", workspaceId, sealedRows);
+  // A locked Starter Kit's Metrics are not asked for or run (kit-lock.ts).
+  const locked = (await lockedKitThings(workspaceId)).metric;
+  const rows = (await openRows("metrics", workspaceId, sealedRows)).filter((r) => !locked.has(Number(r.id)));
   const flows = await openWorkflowRows(workspaceId, sealedFlows);
   const workflows = new Map((flows ?? []).map((w) => [w.id as number, w as Workflow]));
   const [yearStart, numberStyle, timeZone] = await Promise.all([yearStartOf(workspaceId), numberStyleOf(workspaceId), timeZoneOf(workspaceId)]);
