@@ -1,4 +1,8 @@
 {
+  "ZIFFR_AUTOMATION_DIR": "Tests only: where docker/init.mjs writes the bundled Automation's settings.",
+  "ZIFFR_AUTOMATION_URL": "Set by docker/init.mjs for the app when the self-install's Automation is on; not set by an operator.",
+  "ZIFFR_AUTOMATION_ZIFFR_URL": "Set by docker/init.mjs for the app: the address the bundled Automation reaches Ziffr at; not set by an operator.",
+  "ZIFFR_PROXY_SITES_DIR": "Tests only: where docker/init.mjs writes the proxy's extra sites.",
   "ZIFFR_BIG_IMPORT_VALUES": "Dev only: how many values the hand-run big Workspace import database test writes; unset, the test is skipped.",
   "ZIFFR_CLOUD": "Not a variable: only named in a test's pattern that checks the self-hosted guide never mentions hosted Ziffr.",
   "ZIFFR_COVERAGE_SHARD": "CI only: set on the core's test shards so the 100 percent coverage thresholds are checked on the merged run.",
