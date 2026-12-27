@@ -111,7 +111,8 @@ export async function kitStandings(actor: { workspaceId: string }): Promise<KitS
     return {
       packId: r.pack_id, name: r.name, price: r.price_text, priceDescription: r.price_description, state,
       daysLeft: locked || r.open_until === "infinity" ? null : Math.round((Date.parse(r.open_until) - Date.parse(today)) / 86_400_000) + 1,
-      links: locked ? [] : r.links.filter((l) => state === "unlocked" || l.opens === "trial").map((l) => ({ title: l.title, description: l.description, url: l.url })),
+      // Only web addresses: a publisher could otherwise put a script behind a link.
+      links: locked ? [] : r.links.filter((l) => /^https?:\/\//i.test(l.url) && (state === "unlocked" || l.opens === "trial")).map((l) => ({ title: l.title, description: l.description, url: l.url })),
     };
   });
 }

@@ -1033,6 +1033,14 @@ _Avoid_: Bundle, package, suite, instance
 What a Starter Kit's publisher says it costs: an amount with a currency, once or per month or year, or on request, with a few words explaining it and the days of trial (30 unless stated). A Starter Kit without one is free. Shown to people; Ziffr never charges it.
 _Avoid_: Fee, license fee, subscription (for the price)
 
+**Kit Trial**:
+The free days a Starter Kit with a Kit Price has from its install: as many as its file says, else 30. An Organisation gets the trial of one kit once.
+_Avoid_: Demo period, grace period
+
+**Locked Kit**:
+A Starter Kit with a Kit Price whose Kit Trial, or whose Unlock Code's last day, is over and that has no code that holds. Nothing it made can be changed, its Metrics show no value, and its Dashboards, Decks and Workflows are closed; exporting its numbers, removing the kit and entering an Unlock Code stay open. What a customer made outside the kit is not touched.
+_Avoid_: Expired kit, blocked kit, suspended
+
 **Partner Link**:
 A link a Starter Kit carries to something of its publisher's own, such as a course: a title, one line, an https address and whether it opens in the trial or only after unlock. Ziffr never fetches it.
 _Avoid_: Upsell, ad
