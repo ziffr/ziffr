@@ -2,10 +2,11 @@
 // Before a Starter Kit that sets up several Workspaces is installed (GLOSSARY: Kit Solution, Kit Workspace): how many
 // Workspaces will be made, what each one is for, who fills each role, the price words and the titles of its Partner Links.
 // The core checks every choice again; this sends only ids of Members it was given.
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { UNSIGNED_WARNING } from "@ziffr/core/pack";
-import { proposedSolutionShares } from "@ziffr/core/solution-shares";
+import { PLACE_WORDS } from "@ziffr/core/pack-setup-who";
+import { pickedSolutionTemplates, proposedSolutionShares } from "@ziffr/core/solution-shares";
 import type { SolutionChoices, SolutionPreview, SolutionWorkspacePlan } from "@ziffr/core/solutions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,24 +23,35 @@ type Line = { repeat: string; name: string; people: Record<string, string[]> };
 type Picked = Record<string, string[]>;
 
 /** The dialog that says what installing a Kit Solution makes and asks who fills each role. */
-export function SolutionDialog({ preview, from, onClose, onInstall }: { preview: SolutionPreview; /** Who offered it, for a Kit Offer. */ from?: string; onClose: () => void; onInstall: (choices: SolutionChoices) => Promise<void> }) {
+export function SolutionDialog({ preview, from, above, onClose, onInstall }: { preview: SolutionPreview; /** Who offered it, for a Kit Offer. */ from?: string; /** What accepting also accepts, shown above the buttons. */ above?: ReactNode; onClose: () => void; onInstall: (choices: SolutionChoices) => Promise<void> }) {
   const [picked, setPicked] = useState<Picked>({});
   const [lines, setLines] = useState<Record<string, Line[]>>({});
   // Only what the person changed; everything else is as suggested.
   const [shared, setShared] = useState<Record<string, boolean>>({});
+  // The template chosen, per "workspace kind scope"; none until chosen.
+  const [chosen, setChosen] = useState<Record<string, string>>({});
   const [unsigned, setUnsigned] = useState(false);
   const [assistant, setAssistant] = useState(false);
   const [pending, start] = useTransition();
   const n = preview.workspaces.length;
   const ready = !preview.blocked && (unsigned || !preview.unsigned) && (assistant || !preview.assistantTexts.length);
-  const nameOf = (key: string) => preview.workspaces.find((w) => w.key === key)?.name ?? key;
-
+  const chosenIn = (w: SolutionWorkspacePlan) => Object.entries(chosen).filter(([k, v]) => v && k.startsWith(`${w.key} `)).map(([, v]) => v);
+  const picks = (w: SolutionWorkspacePlan) => pickedSolutionTemplates(w.templates, new Set(chosenIn(w)));
+  const placesOf = (w: SolutionWorkspacePlan, p: Position) => [...new Set([...p.places, ...picks(w).flatMap((t) => t.places[p.key] ?? [])])];
+  // The scopes, of the whole set or of one Repeat, that have several templates of a kind.
+  const choicesIn = (w: SolutionWorkspacePlan) => (["dashboard", "workflow"] as const).flatMap((kind) => [null, ...w.repeats].flatMap((r) => {
+    const of = w.templates.filter((t) => t.kind === kind && t.repeat === (r?.key ?? null));
+    return of.length > 1 ? [{ id: `${w.key} ${kind} ${r?.key ?? ""}`, label: `${kind === "dashboard" ? "Dashboard" : "Workflow"}${r ? ` for each ${r.name}` : ""}`, of }] : [];
+  }));
   const filled = (w: SolutionWorkspacePlan, repeat: string | null, at: (p: Position) => string[]) =>
     w.positions.filter((p) => p.repeat === repeat && at(p).length).map((p) => ({ position: p.key, people: at(p) }));
   const peopleOf = (w: SolutionWorkspacePlan) => filled(w, null, (p) => picked[`${w.key} ${p.key}`] ?? []);
   const linesOf = (w: SolutionWorkspacePlan) => (lines[w.key] ?? []).filter((l) => l.name.trim())
     .map((l) => ({ repeat: l.repeat, name: l.name.trim(), people: filled(w, l.repeat, (p) => l.people[p.key] ?? []) }));
-  const sharesOf = (w: SolutionWorkspacePlan) => proposedSolutionShares(w, peopleOf(w), linesOf(w), preview.installer);
+  const sharesOf = (w: SolutionWorkspacePlan) => {
+    const boards = new Set(picks(w).filter((t) => t.kind === "dashboard").map((t) => t.key));
+    return proposedSolutionShares({ positions: w.positions, grants: w.grants.filter((g) => g.object === "metric" || boards.has(g.key)) }, peopleOf(w), linesOf(w), preview.installer);
+  };
   const isTicked = (w: SolutionWorkspacePlan, s: { id: string; suggested: boolean }) => shared[`${w.key} ${s.id}`] ?? s.suggested;
   const personName = (id: string) => preview.people.find((p) => p.id === id)?.name ?? "Someone";
 
@@ -50,18 +62,24 @@ export function SolutionDialog({ preview, from, onClose, onInstall }: { preview:
         people: Object.fromEntries(preview.workspaces.map((w) => [w.key, peopleOf(w)])),
         lines: Object.fromEntries(preview.workspaces.map((w) => [w.key, linesOf(w)])),
         shares: Object.fromEntries(preview.workspaces.map((w) => [w.key, sharesOf(w).filter((s) => isTicked(w, s)).map((s) => s.id)])),
+        templates: Object.fromEntries(preview.workspaces.map((w) => [w.key, chosenIn(w)])),
       });
     } catch (e) {
       toast.error("Nothing was added", { description: shown(e) });
     }
   });
 
-  const role = (p: Position, value: string[], set: (next: string[]) => void, id: string) => (
+  const does = (w: SolutionWorkspacePlan, p: Position) => {
+    const places = placesOf(w, p);
+    return places.length ? `Whoever holds it ${new Intl.ListFormat("en").format(places)}.${places.includes(PLACE_WORDS.approve) ? " Approvers read the values they approve." : ""}` : "";
+  };
+  const role = (w: SolutionWorkspacePlan, p: Position, value: string[], set: (next: string[]) => void, id: string) => (
     <div key={p.key} className="space-y-1">
       {p.people === "one" ? (
         <label htmlFor={id} className="block text-sm font-medium">{p.name}</label>
       ) : <p id={id} className="text-sm font-medium">{p.name}</p>}
       {p.hint && <p className="text-xs text-muted-foreground">{p.hint}</p>}
+      {does(w, p) && <p className="text-xs text-muted-foreground">{does(w, p)}</p>}
       {p.people === "one" ? (
         <NativeSelect id={id} className="w-full max-sm:[&_select]:h-11 max-sm:[&_select]:text-base" value={value[0] ?? ""} onChange={(e) => set(e.target.value ? [e.target.value] : [])}>
           <NativeSelectOption value="">You (decide later)</NativeSelectOption>
@@ -113,7 +131,7 @@ export function SolutionDialog({ preview, from, onClose, onInstall }: { preview:
               {w.summary && <p className="text-sm">{w.summary}</p>}
               <p className="text-xs text-muted-foreground">{[count(w.metrics, "Metric"), count(w.dashboards, "Dashboard Template"), count(w.workflows, "Workflow Template")].filter(Boolean).join(", ")}</p>
             </div>
-            {w.positions.filter((p) => p.repeat === null).map((p) => role(p, picked[`${w.key} ${p.key}`] ?? [], (next) => setPicked((now) => ({ ...now, [`${w.key} ${p.key}`]: next })), `role-${w.key}-${p.key}`))}
+            {w.positions.filter((p) => p.repeat === null).map((p) => role(w, p, picked[`${w.key} ${p.key}`] ?? [], (next) => setPicked((now) => ({ ...now, [`${w.key} ${p.key}`]: next })), `role-${w.key}-${p.key}`))}
             {w.repeats.map((r) => {
               const mine = lines[w.key] ?? [];
               const change = (at: number, next: Partial<Line> | null) => setLines((now) => ({ ...now, [w.key]: (now[w.key] ?? []).flatMap((l, i) => (i !== at ? [l] : next ? [{ ...l, ...next }] : [])) }));
@@ -126,13 +144,22 @@ export function SolutionDialog({ preview, from, onClose, onInstall }: { preview:
                         <Input aria-label={`Name of this ${r.name}`} placeholder="Name" maxLength={60} className="max-sm:h-11 max-sm:text-base" value={l.name} onChange={(e) => change(i, { name: e.target.value })} />
                         <Button type="button" variant="ghost" className="max-sm:h-11" onClick={() => change(i, null)}>Remove</Button>
                       </div>
-                      {w.positions.filter((p) => p.repeat === r.key).map((p) => role(p, l.people[p.key] ?? [], (next) => change(i, { people: { ...l.people, [p.key]: next } }), `role-${w.key}-${i}-${p.key}`))}
+                      {w.positions.filter((p) => p.repeat === r.key).map((p) => role(w, p, l.people[p.key] ?? [], (next) => change(i, { people: { ...l.people, [p.key]: next } }), `role-${w.key}-${i}-${p.key}`))}
                     </div>
                   ))}
                   <Button type="button" variant="outline" className="max-sm:h-11" onClick={() => setLines((now) => ({ ...now, [w.key]: [...(now[w.key] ?? []), { repeat: r.key, name: "", people: {} }] }))}>Add {r.name}</Button>
                 </div>
               );
             })}
+            {choicesIn(w).map((c) => (
+              <div key={c.id} className="space-y-1">
+                <label htmlFor={c.id} className="block text-sm font-medium">{c.label}</label>
+                <NativeSelect id={c.id} className="w-full max-sm:[&_select]:h-11 max-sm:[&_select]:text-base" value={chosen[c.id] ?? ""} onChange={(e) => setChosen((now) => ({ ...now, [c.id]: e.target.value }))}>
+                  <NativeSelectOption value="">None</NativeSelectOption>
+                  {c.of.map((t) => <NativeSelectOption key={t.key} value={`${t.kind}:${t.key}`}>{t.name}</NativeSelectOption>)}
+                </NativeSelect>
+              </div>
+            ))}
             {sharesOf(w).length > 0 && (
               <fieldset className="space-y-0.5">
                 <legend className="text-sm font-medium">Share with them</legend>
@@ -150,7 +177,7 @@ export function SolutionDialog({ preview, from, onClose, onInstall }: { preview:
         {preview.offers.length > 0 && (
           <section className="text-sm">
             <h3 className="font-medium">Numbers shared between them</h3>
-            <ul className="mt-1 space-y-0.5">{preview.offers.map((o, i) => <li key={i}>{o.metric}: from {nameOf(o.from)} to {nameOf(o.to)}</li>)}</ul>
+            <ul className="mt-1 space-y-0.5">{preview.offers.map((o, i) => <li key={i}>{o.metric}: from {o.from} to {o.to}</li>)}</ul>
           </section>
         )}
         <p className="text-sm text-muted-foreground">A person you pick joins only the Workspace of their role. You are the Owner of every one.{preview.room !== null ? ` Your Organisation has room for ${preview.room} more.` : ""}</p>
@@ -161,6 +188,7 @@ export function SolutionDialog({ preview, from, onClose, onInstall }: { preview:
             <label className="flex min-h-11 items-start gap-2 sm:min-h-0"><NativeCheckbox checked={assistant} onChange={(e) => setAssistant(e.target.checked)} className="mt-0.5" /> I read the words aimed at assistants.</label>
           </div>
         )}
+        {above}
         {preview.blocked && <p role="alert" className="text-sm text-destructive">{preview.blocked}</p>}
         <DialogFooter>
           <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={onClose}>Cancel</Button>

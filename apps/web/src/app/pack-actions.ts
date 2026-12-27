@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
-import { installSolution, isSolutionFile, previewSolution, removeSolution, type SolutionChoices } from "@ziffr/core/solutions";
+import { installSolution, previewSolutionFile, removeSolution, type SolutionChoices } from "@ziffr/core/solutions";
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
@@ -215,7 +215,7 @@ export async function updateIncludedPackFile(installId: number, confirmed: { ass
 
 /** What installing a file that sets up several Workspaces would do, or null for any other file; writes nothing. */
 export async function readSolutionFile(text: string) {
-  return attempt(async () => (isSolutionFile(text) ? previewSolution(await currentActor(), text) : null));
+  return attempt(async () => previewSolutionFile(await currentActor(), text));
 }
 
 /** Installs a Kit Solution from a file, all or nothing; the core checks who asks and every choice. */

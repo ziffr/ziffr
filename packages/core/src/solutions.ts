@@ -15,12 +15,17 @@ import { createWorkspace } from "./page-data";
 import { checkChosenOrganisation } from "./new-workspace-placement";
 import { installationIsHosted, organisationOfWorkspaceId } from "./organisations";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
-import { proposedSolutionShares, type SolutionGrant } from "./solution-shares";
+import { pickedSolutionTemplates, proposedSolutionShares, type SolutionGrant, type SolutionTemplate } from "./solution-shares";
+import { keptOverview } from "@ziffr/pack/comes-from";
+import { formulaInputs } from "./formula";
+import { packPlaces, type PackPlaces } from "./pack-places";
+import { entryInputs } from "./pack-setup-totals";
+import { PLACE_WORDS } from "./pack-setup-who";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { makeOffer } from "./offers";
 import { setUpFromPack } from "./pack-setup";
 import { planPackSetup } from "./pack-setup-plan";
-import { setupPeople, type PackSetupInput } from "./pack-setup-build";
+import { placesNamed, setupPeople, type PackSetupInput } from "./pack-setup-build";
 import { deleteWorkspaceWith } from "./unused-workspaces";
 import { deleteWorkspaceNow, whyWorkspaceStays } from "./workspace-deletion-request";
 import type { MailTransport } from "./mail";
@@ -35,9 +40,12 @@ type Part = NonNullable<Pack["workspaces"]>[number];
 export type SolutionWorkspacePlan = {
   key: string; name: string; summary: string;
   metrics: number; dashboards: number; workflows: number;
-  /** Its roles: the Positions people are picked for; `repeat` names the Repeat whose lines each have their own. */
-  positions: { key: string; name: string; people: "one" | "several"; repeat: string | null; hint: string }[];
+  /** Its roles: the Positions people are picked for; `repeat` names the Repeat whose lines each have their own;
+   * `places` says in words what its Metrics give the role to do (templates add theirs). */
+  positions: { key: string; name: string; people: "one" | "several"; repeat: string | null; hint: string; places: string[] }[];
   repeats: { key: string; name: string }[];
+  /** Its Dashboard and Workflow Templates; where one scope has several, the installer chooses one or none. */
+  templates: SolutionTemplate[];
   /** What its set-up would share with whom, by role; see solution-shares.ts. */
   grants: SolutionGrant[];
 };
@@ -71,6 +79,8 @@ export type SolutionChoices = {
   lines?: Record<string, { repeat: string; name: string; people?: { position: string; people: string[] }[] }[]>;
   /** Per Kit Workspace key, the ids of the proposed Shares that were ticked; anything not ticked is not shared. */
   shares?: Record<string, string[]>;
+  /** Per Kit Workspace key, the "kind:key" of each template chosen where a scope has several. */
+  templates?: Record<string, string[]>;
 };
 
 /** Where a file is from if it is a Kit Solution: the parsed Pack, or an error naming what is wrong. */
@@ -121,8 +131,56 @@ async function members(actor: Actor) {
   return [...(await setupPeople(actor)).values()].filter((p) => p.kind === "member");
 }
 
-const priceText = (price: Pack["price"]): string | null =>
-  !price ? null : price === "on_request" ? "Price on request" : `${price.amount} ${price.currency} per ${price.per}`;
+/** The price as words; the file's amount counts the currency's smallest unit. */
+function priceText(price: Pack["price"]): string | null {
+  if (!price) return null;
+  if (price === "on_request") return "Price on request";
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: price.currency });
+  const amount = money.format(price.amount / 10 ** money.resolvedOptions().maximumFractionDigits!);
+  return price.per === "once" ? `${amount} once` : `${amount} per ${price.per}`;
+}
+
+const words = (places: ReadonlySet<keyof typeof PLACE_WORDS> | undefined) => [...(places ?? [])].map((p) => PLACE_WORDS[p]);
+
+/** The places a part's Positions name, read off its file. */
+const placesOfPart = (w: Part): PackPlaces | null => packPlaces(w as unknown as Parameters<typeof packPlaces>[0], () => "");
+
+/** Its Dashboard and Workflow Templates, each with what every Position gets to do when it is made. */
+function templatesOf(w: Part): SolutionTemplate[] {
+  const placed = placesOfPart(w);
+  const list = (kind: SolutionTemplate["kind"], items: { key: string; per?: string; template: { name?: unknown; steps?: { type: string }[] } }[]) => items.map((x): SolutionTemplate => {
+    const uses = kind === "dashboard"
+      ? placesNamed([], placed?.dashboards.filter((d) => d.key === x.key) ?? [], [])
+      : placesNamed([], [], [{ placed: placed?.workflows.find((f) => f.key === x.key), steps: (x.template.steps ?? []).filter((s) => s.type !== "tell") }]);
+    return { kind, key: x.key, name: String(x.template.name ?? x.key), repeat: x.per ?? null, places: Object.fromEntries([...uses].map(([k, p]) => [k, words(p)])) };
+  });
+  return [...list("dashboard", (w.contents.dashboards ?? []) as never), ...list("workflow", (w.contents.workflows ?? []) as never)];
+}
+
+/** Per entry key, the Repeats that need a line for the entry to be made: its own, and those of what it is computed from. */
+function needsOf(w: Part): Map<string, string[]> {
+  const entries = new Map((w.contents.metrics ?? []).map((m) => [m.key, m]));
+  const needs = new Map<string, string[]>();
+  const of = (key: string, seen: ReadonlySet<string>): string[] => {
+    const m = entries.get(key);
+    if (!m || seen.has(key)) return [];
+    if (!needs.has(key)) {
+      const formula = typeof m.metric.formula === "string" ? m.metric.formula : null;
+      const inputs = entryInputs({ formula, total: m.total }, formulaInputs);
+      needs.set(key, [...new Set([...(m.per === undefined ? [] : [m.per]), ...inputs.flatMap((i) => of(i, new Set([...seen, key])))])]);
+    }
+    return needs.get(key)!;
+  };
+  for (const key of entries.keys()) of(key, new Set());
+  return needs;
+}
+
+/** What installing an uploaded file would do, or null for one that sets up no Workspaces of its own. Who asks is checked
+ * before the file is read at all. */
+export async function previewSolutionFile(actor: Actor, text: unknown): Promise<SolutionPreview | null> {
+  assertManages(actor);
+  return isSolutionFile(text) ? previewSolution(actor, text) : null;
+}
 
 /** What installing the file would do; nothing is written. */
 export async function previewSolution(actor: Actor, text: unknown): Promise<SolutionPreview> {
@@ -136,13 +194,14 @@ export async function previewSolution(actor: Actor, text: unknown): Promise<Solu
     name: pack.name, version: pack.version, author: pack.author.name, description: pack.summary ?? "",
     price: priceText(pack.price), priceDescription: pack.price_description ?? "", trialDays: pack.trial_days ?? null,
     links: (pack.partner_links ?? []).map((l) => ({ title: l.title, description: l.description ?? "", host: new URL(l.url).host, after: l.opens ?? null })),
-    workspaces: pack.workspaces.map((w) => ({
+    workspaces: pack.workspaces.map((w) => { const places = placesOfPart(w); const uses = placesNamed(places?.metrics ?? [], [], []); return {
       key: w.key, name: w.name, summary: w.summary ?? "",
       metrics: w.contents.metrics?.length ?? 0, dashboards: w.contents.dashboards?.length ?? 0, workflows: w.contents.workflows?.length ?? 0,
-      positions: (w.positions ?? []).map((p) => ({ key: p.key, name: p.name, people: p.people, repeat: p.per ?? null, hint: p.hint ?? "" })),
+      positions: (w.positions ?? []).map((p) => ({ key: p.key, name: p.name, people: p.people, repeat: p.per ?? null, hint: p.hint ?? "", places: words(uses.get(p.key)) })),
       repeats: (w.repeats ?? []).map((r) => ({ key: r.key, name: r.name })),
+      templates: templatesOf(w),
       grants: grantsOf(w),
-    })),
+    }; }),
     installer: actor.personId,
     offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
     people: people.map((p) => ({ id: p.id, name: p.name })),
@@ -161,7 +220,7 @@ function partFile(raw: Record<string, unknown>, key: string): string {
 }
 
 /** The people of each Position of no Repeat: those picked, else the person installing. */
-function filled(w: Part, repeat: string | null, chosen: { position: string; people: string[] }[] | undefined, actor: Actor, allowed: ReadonlySet<string>) {
+function filled(w: Part, repeat: string | null, chosen: { position: string; people: string[] }[] | undefined, actor: Actor, allowed: { has(id: string): boolean }) {
   return (w.positions ?? []).filter((p) => (p.per ?? null) === repeat).map((p) => {
     const given = Array.isArray(chosen) ? chosen.find((c) => c?.position === p.key)?.people : undefined;
     const ids = [...new Set((Array.isArray(given) ? given.slice(0, 21) : []).map(String).filter(Boolean))];
@@ -170,27 +229,37 @@ function filled(w: Part, repeat: string | null, chosen: { position: string; peop
   });
 }
 
-/** What Set up is given for one Kit Workspace. */
-function setUpInput(w: Part, choices: SolutionChoices, actor: Actor, allowed: ReadonlySet<string>): PackSetupInput {
+/** What Set up is given for one Kit Workspace. A Repeat without lines leaves out what is made once for each line and
+ * what is computed from it. */
+function setUpInput(w: Part, choices: SolutionChoices, actor: Actor, allowed: { has(id: string): boolean }): PackSetupInput {
   const given = Array.isArray(choices.lines?.[w.key]) ? choices.lines![w.key].slice(0, LINES_MAX * 5 + 1) : [];
   if (given.length > LINES_MAX * 5) throw new Error("List fewer lines.");
   const lines = given.map((l) => ({ repeat: String(l?.repeat), name: String(l?.name ?? ""), people: filled(w, String(l?.repeat), l?.people, actor, allowed) }));
   const repeated = new Set(lines.map((l) => l.repeat));
-  const only = <T extends { key: string; repeat?: string }>(list: T[] | undefined, repeat: string | undefined) => {
-    const of = (list ?? []).filter((x) => x.repeat === repeat);
-    return of.length === 1 ? of[0]!.key : undefined;
+  const needs = needsOf(w);
+  const made = (key: string) => (needs.get(key) ?? []).every((r) => repeated.has(r));
+
+  const templates = templatesOf(w);
+  const ticked = Array.isArray(choices.templates?.[w.key]) ? choices.templates![w.key]!.slice(0, 101).map(String) : [];
+  const chosen = new Set(ticked);
+  const picked = pickedSolutionTemplates(templates, chosen);
+  if (ticked.some((id) => !templates.some((t) => `${t.kind}:${t.key}` === id)) || picked.some((t) => picked.some((x) => x !== t && x.kind === t.kind && x.repeat === t.repeat))) throw new Error("Pick at most one of this Starter Kit's templates for each.");
+  // A Slot that suggests an entry left out could not be filled.
+  const empty = new Set((w.contents.dashboards ?? []).filter((d) => ((d.template as { slots?: { suggests?: string }[] }).slots ?? []).some((s) => s.suggests && !made(s.suggests))).map((d) => d.key));
+  const keys = (kind: SolutionTemplate["kind"], inRepeat: boolean) => picked.filter((t) => t.kind === kind && (t.repeat !== null) === inRepeat && (!inRepeat || repeated.has(t.repeat!)) && !(kind === "dashboard" && empty.has(t.key))).map((t) => t.key);
+  // Where no Position names the Approvers, the one Approver asked for is the person installing: nobody else is there yet.
+  const flow = (key: string) => {
+    const steps = ((w.contents.workflows ?? []).find((x) => x.key === key)!.template as { steps: { type: string; approvers?: number; by?: string[] }[] }).steps.filter((s) => s.type === "approve");
+    return { key, ...(steps.every((s) => !s.by) && steps.reduce((n, s) => n + (s.approvers ?? 0), 0) === 1 ? { approvers: [actor.personId] } : {}) };
   };
-  const boards = w.contents.dashboards as { key: string; repeat?: string }[] | undefined;
-  const flows = w.contents.workflows as { key: string; repeat?: string }[] | undefined;
-  const dashboard = only(boards, undefined);
-  const workflow = only(flows, undefined);
-  const perLine = (list: typeof boards) => [...repeated].flatMap((r) => { const key = only(list, r); return key ? [{ key }] : []; });
+  const [dashboard] = keys("dashboard", false);
+  const [workflow] = keys("workflow", false);
   return {
-    metrics: (w.contents.metrics ?? []).map((m) => m.key),
+    metrics: (w.contents.metrics ?? []).map((m) => m.key).filter(made),
     ...(dashboard ? { dashboard: { key: dashboard } } : {}),
-    ...(workflow ? { workflow: { key: workflow } } : {}),
-    lineDashboards: perLine(boards),
-    lineWorkflows: perLine(flows),
+    ...(workflow ? { workflow: flow(workflow) } : {}),
+    lineDashboards: keys("dashboard", true).map((key) => ({ key })),
+    lineWorkflows: keys("workflow", true).map(flow),
     people: filled(w, null, choices.people?.[w.key], actor, allowed),
     lines,
   };
@@ -245,19 +314,17 @@ async function stillInstalling(solutionId: number): Promise<void> {
   if (error || !data.length) throw new Error("The Starter Kit could not be installed.");
 }
 
-/** The viewers and editors a part names, by Position: of its entries, and of the Dashboard Templates its set-up makes. */
+/** The viewers and editors a part names, by Position: of its entries and of its Dashboard Templates. */
 function grantsOf(w: Part): SolutionGrant[] {
-  type Item = { key: string; repeat?: string; per?: string; viewers?: string[]; editors?: string[]; submitters?: string[]; metric?: { name?: unknown }; template?: { name?: unknown } };
-  const numbers = (w as { overview?: { numbers?: { key: string; by?: string }[] } }).overview?.numbers ?? [];
-  const elsewhere = new Set(numbers.filter((n) => n.by === "system" || n.by === "target").map((n) => n.key));
-  const boards = (w.contents.dashboards ?? []) as Item[];
-  // As the set-up picks them: the only one of no Repeat, and the only one of each Repeat.
-  const picked = boards.filter((d) => boards.filter((x) => x.per === d.per).length === 1);
+  type Item = { key: string; per?: string; viewers?: string[]; editors?: string[]; submitters?: string[]; metric?: { name?: unknown }; template?: { name?: unknown; slots?: { suggests?: string }[] } };
+  const elsewhere = new Set(keptOverview(w as unknown as Parameters<typeof keptOverview>[0]).numbers.filter((n) => n.by === "system" || n.by === "target").map((n) => n.key));
+  const needs = needsOf(w);
   const grant = (object: SolutionGrant["object"]) => (x: Item): SolutionGrant => ({
     object, key: x.key, name: String(x.metric?.name ?? x.template?.name ?? x.key), repeat: x.per ?? null,
     editors: x.editors ?? [], viewers: x.viewers ?? [], submitters: x.submitters ?? [], typed: !elsewhere.has(x.key),
+    needs: [...new Set(object === "metric" ? needs.get(x.key) ?? [] : [...(x.per === undefined ? [] : [x.per]), ...(x.template?.slots ?? []).flatMap((s) => (s.suggests ? needs.get(s.suggests) ?? [] : []))])],
   });
-  return [...((w.contents.metrics ?? []) as Item[]).map(grant("metric")), ...picked.map(grant("dashboard"))];
+  return [...((w.contents.metrics ?? []) as Item[]).map(grant("metric")), ...((w.contents.dashboards ?? []) as Item[]).map(grant("dashboard"))];
 }
 
 /** Installs a Kit Solution: its Workspaces in the same Organisation, each part installed and set up, the people put into
@@ -270,7 +337,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
   await healStaleSolutions({ workspaceId: actor.workspaceId, packId: pack.id });
   const blocked = await blockedFor(actor, pack, await roomIn(org.id));
   if (blocked) throw new Refused(blocked);
-  const allowed = new Set((await members(actor)).map((p) => p.id));
+  const allowed = new Map((await members(actor)).map((p) => [p.id, p.name]));
   // Everything chosen is checked before anything is made.
   const parts = pack.workspaces.map((w) => ({ w, file: partFile(raw, w.key), input: setUpInput(w, choices, actor, allowed) }));
 
@@ -297,16 +364,21 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
         const joined = await db().from("memberships").insert(joiners.map((user_id) => ({ workspace_id: id, user_id, role: "member" })));
         if (joined.error) throw new Error("The people could not be added.");
       }
+      for (const id of joiners) await audit(there, { kind: "member.added_by_solution", object: { type: "person", id, name: allowed.get(id)! }, details: { pack: pack.id, version: pack.version } });
       const installed = await installPackReport(there, file, UPLOAD, choices);
-      if (input.metrics.length) {
+      const ticked = new Set(Array.isArray(choices.shares?.[w.key]) ? choices.shares![w.key]!.map(String) : []);
+      const notProposed = "A Share you ticked is not part of what would be set up. Look at the list again.";
+      if (input.metrics.length || input.dashboard || input.workflow || input.lineDashboards?.length || input.lineWorkflows?.length) {
         const plan = await planPackSetup(there, installed.id, input);
         // Only what the screen showed and the person ticked: a Share that shows more than the screen said is left out.
-        const ticked = new Set(Array.isArray(choices.shares?.[w.key]) ? choices.shares![w.key]!.map(String) : []);
-        const shown = new Map(proposedSolutionShares({ positions: (w.positions ?? []).map((p) => ({ key: p.key, repeat: p.per ?? null })), grants: grantsOf(w) }, input.people ?? [], input.lines ?? [], actor.personId).map((s) => [s.id, s]));
+        const boards = new Set([input.dashboard, ...(input.lineDashboards ?? [])].map((d) => d?.key));
+        const grants = grantsOf(w).filter((g) => g.object === "metric" || boards.has(g.key));
+        const shown = new Map(proposedSolutionShares({ positions: (w.positions ?? []).map((p) => ({ key: p.key, repeat: p.per ?? null })), grants }, input.people ?? [], input.lines ?? [], actor.personId).map((s) => [s.id, s]));
         const shares = plan.shares.filter((s) => ticked.has(s.id) && shown.has(s.id) && (!s.showsMore || shown.get(s.id)!.showsMore)).map((s) => s.id);
+        if (shares.length !== ticked.size) throw new Error(notProposed);
         const result = await setUpFromPack(there, installed.id, { ...input, shares });
         entry.metrics = result.metrics.map((m) => ({ key: m.key, id: m.id }));
-      }
+      } else if (ticked.size) throw new Error(notProposed);
     }
     for (const to of new Set((pack.offers ?? []).map((o) => o.to))) await setAcceptsOffers({ personId: actor.personId, workspaceId: made.get(to)!.id, role: "owner" }, true);
     for (const offer of pack.offers ?? []) {
@@ -325,7 +397,7 @@ export async function installSolution(actor: Actor, text: unknown, choices: Solu
     if (all) await db().from("solution_installs").delete().eq("id", solutionId);
     throw new Refused(`Nothing was added. ${(e as Error).message}`);
   }
-  await audit(actor, { kind: "solution.installed", object: { type: "pack", id: String(solutionId), name: pack.name }, details: { pack: pack.id, version: pack.version, workspaces: made.size } });
+  await audit(actor, { kind: "pack.solution_installed", object: { type: "pack", id: String(solutionId), name: pack.name }, details: { pack: pack.id, version: pack.version, workspaces: made.size } });
   return { solutionId, workspaces: [...made.values()].map(({ id, name }) => ({ id, name })) };
 }
 
@@ -384,5 +456,5 @@ export async function removeSolution(actor: Actor, solutionId: number, typed: Re
   for (const w of row.solution_workspaces) await deleteWorkspaceNow({ personId: actor.personId, workspaceId: w.workspace_id, role: "owner" }, typed[w.workspace_id], transport);
   const gone = await db().from("solution_installs").delete().eq("id", Number(row.id));
   if (gone.error) throw new Error("The record of the Starter Kit could not be removed.");
-  await audit(actor, { kind: "solution.removed", object: { type: "pack", id: String(row.id), name: row.name }, details: { pack: row.pack_id, version: row.version, workspaces: ids.length } });
+  await audit(actor, { kind: "pack.solution_removed", object: { type: "pack", id: String(row.id), name: row.name }, details: { pack: row.pack_id, version: row.version, workspaces: ids.length } });
 }

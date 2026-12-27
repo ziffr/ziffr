@@ -227,23 +227,32 @@ function pickedTemplates<T extends { key: string }>(picks: T[], rows: ReadonlyMa
   return out;
 }
 
-/** Which Positions what is picked names, and for what, in the Pack's order. */
-function positionUses(places: Places, entries: EntryRow[], boards: Picked<PackDashboardPick>[], flows: Picked<PackWorkflowPick>[]): PositionUse[] {
+/** What each Position named by these items gets to do, by Position key. `steps` are a Workflow Template's stored steps,
+ * those the places count in. */
+export function placesNamed(metrics: readonly PlacedMetric[], boards: readonly PlacedDashboard[], flows: readonly { placed: PlacedWorkflow | undefined; steps: readonly { type: string }[] }[]): Map<string, Set<Place>> {
   const uses = new Map<string, Set<Place>>();
   const use = (keys: string | string[] | undefined, place: Place) => {
     for (const key of keys === undefined ? [] : [keys].flat()) uses.set(key, (uses.get(key) ?? new Set()).add(place));
   };
-  for (const m of entries.flatMap((e) => places.metrics.get(e.pack_key) ?? [])) { use(m.submitters, "submit"); use(m.standIn, "standIn"); use(m.viewers, "share"); use(m.editors, "share"); }
-  for (const d of boards.flatMap((b) => places.dashboards.get(b.row.pack_key) ?? [])) { use(d.viewers, "share"); use(d.editors, "share"); }
-  for (const f of flows) {
-    const w = places.workflows.get(f.row.pack_key);
-    const steps = (f.row.body as WorkflowTemplateBody).steps;
-    for (const s of w?.steps ?? []) {
+  for (const m of metrics) { use(m.submitters, "submit"); use(m.standIn, "standIn"); use(m.viewers, "share"); use(m.editors, "share"); }
+  for (const d of boards) { use(d.viewers, "share"); use(d.editors, "share"); }
+  for (const { placed, steps } of flows) {
+    for (const s of placed?.steps ?? []) {
       use(s.by, "approve"); use(s.assignee, "tick"); use(s.standIn, "tickStandIn");
       use(s.to, steps[s.at]?.type === "send_snapshot" ? "snapshot" : "told");
     }
-    for (const t of w?.tells ?? []) use(t.to, "told");
+    for (const t of placed?.tells ?? []) use(t.to, "told");
   }
+  return uses;
+}
+
+/** Which Positions what is picked names, and for what, in the Pack's order. */
+function positionUses(places: Places, entries: EntryRow[], boards: Picked<PackDashboardPick>[], flows: Picked<PackWorkflowPick>[]): PositionUse[] {
+  const uses = placesNamed(
+    entries.flatMap((e) => places.metrics.get(e.pack_key) ?? []),
+    boards.flatMap((b) => places.dashboards.get(b.row.pack_key) ?? []),
+    flows.map((f) => ({ placed: places.workflows.get(f.row.pack_key), steps: (f.row.body as WorkflowTemplateBody).steps })),
+  );
   return [...places.positions.values()].flatMap((p) => {
     const used = uses.get(p.key);
     return used ? [{ key: p.key, name: p.name, repeat: p.per ?? null, several: p.people === "several", places: used }] : [];

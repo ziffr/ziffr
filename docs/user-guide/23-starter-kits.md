@@ -539,11 +539,15 @@ Some Starter Kits create several new Workspaces in your Organisation. Owners and
 
 - how many Workspaces it creates and what each is for;
 - who fills each role. A role you leave empty is yours. A person you pick joins only the Workspace of that role;
+- what each role gets to do there, such as submit values, approve, stand in or tick off Tasks. Approvers read the values they approve;
+- where a Workspace has several Dashboard or Workflow Templates for the same thing, which one to make, or none;
 - what would be shared with whom. Only what you tick is shared;
 - the price words and the titles of the links that come with it;
 - which numbers the new Workspaces pass to each other.
 
 If the kit has things that are made once for each name you list, such as regions, list at least one.
+
+What is made once for each line of a list, and what is computed from it, is left out when you list no line. The Audit Log of each new Workspace names every person added.
 
 You are the Owner of every new Workspace. If one step fails, nothing is added. A Starter Kit of this kind can be installed once. If Ziffr stops in the middle of installing one, it removes what was made after half an hour; then you can try again. If the kit is unlocked with a code, its Workspaces share one Unlock Number, so a code typed in one unlocks all of them.
 

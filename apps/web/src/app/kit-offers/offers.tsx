@@ -60,8 +60,8 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
         ))}
       </ul>
       {solution && (
-        <SolutionDialog preview={solution.preview} from={solution.offer.from} onClose={() => setSolution(null)} onInstall={async (choices) => {
-          unwrap(await acceptOffer(solution.offer.id, choices));
+        <SolutionDialog preview={solution.preview} from={solution.offer.from} above={<OfferFlows flows={solution.offer.flows} />} onClose={() => setSolution(null)} onInstall={async (choices) => {
+          unwrap(await acceptOffer(solution.offer.id, { ...choices, flows: solution.offer.flows.length > 0 }));
           toast.success(`${solution.preview.workspaces.length} Workspaces created`);
           setSolution(null);
           router.refresh();

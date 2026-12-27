@@ -227,6 +227,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `uninstallPack` (pack-updates.ts): Packs
 - `takeNewVersion` (pack-updates.ts): Packs
 - `previewSolution` (solutions.ts): Kit offers and Packs; only the person installing in the app reads it
+- `previewSolutionFile` (solutions.ts): Kit offers and Packs; only the person installing in the app reads it
 - `installSolution` (solutions.ts): Packs; a person installs in the app, no program creates Workspaces from a file
 - `removeSolution` (solutions.ts): Packs; a person confirms each Workspace by name in the app
 - `previewKitOffer` (kit-offers.ts): Kit offers; only a person looking at the offer in the app reads it

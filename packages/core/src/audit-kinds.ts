@@ -3,6 +3,7 @@
 
 /** Every kind of event the Audit Log records, with the words the page and the export use for it. */
 export const AUDIT_KINDS = {
+  "member.added_by_solution": "added someone who fills a role of a Starter Kit:",
   "member.role_changed": "changed the Workspace Role of",
   "member.removed": "removed and handed over the things of",
   "metric.taken_off_hidden": "took their Metric off dashboards and decks they cannot see:",
@@ -101,8 +102,8 @@ export const AUDIT_KINDS = {
   "kit_offer.sent_by_key": "offered with an Access Key the Starter Kit",
   "kit_offer.accepted": "accepted the offered Starter Kit",
   "kit_offer.unlocked": "entered an unlock code for the kit",
-  "solution.installed": "installed a Starter Kit that made Workspaces",
-  "solution.removed": "removed a Starter Kit and the Workspaces it made",
+  "pack.solution_installed": "installed a Starter Kit that made Workspaces",
+  "pack.solution_removed": "removed a Starter Kit and the Workspaces it made",
   "kit_offer.declined": "declined the offered Starter Kit",
   "kit_offer.flows_reported": "installed by release job the flows of the Starter Kit",
   "pack.installed": "installed the Starter Kit",

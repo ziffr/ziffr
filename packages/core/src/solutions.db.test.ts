@@ -2,9 +2,11 @@
 // all or nothing, only for Owners and Admins, a person in a role joins that one Workspace, and removal takes it all.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
+import { Forbidden } from "./actor";
 import { proposedSolutionShares } from "./solution-shares";
-import { healStaleSolutions, installSolution, listSolutions, previewSolution, removeSolution } from "./solutions";
+import { healStaleSolutions, installSolution, listSolutions, previewSolution, previewSolutionFile, removeSolution } from "./solutions";
 import { workspace } from "./test/db-fixtures";
+import { SALES_TEAM } from "./test/sales-team-pack";
 
 // Lets a test do something between two steps of a running install.
 const hook = vi.hoisted(() => ({ afterWorkspace: undefined as (() => Promise<void>) | undefined }));
@@ -146,5 +148,62 @@ describe("a Starter Kit that sets up several Workspaces", () => {
     const made = await installSolution(w.actor(owner), text, { ...yes, people: { leads: people }, shares: { leads: [proposed.find((s) => s.item === "Deals")!.id] } });
     const shares = await db().from("shares").select("user_id, role").eq("workspace_id", made.workspaces[0]!.id);
     expect(shares.data).toEqual([{ user_id: cmo, role: "viewer" }]);
+  });
+});
+
+const { metrics, dashboards, workflows } = SALES_TEAM.contents as Required<typeof SALES_TEAM.contents>;
+/** The sales team's forecast as a Kit Workspace, with a second Dashboard Template for the whole set. */
+const forecast = () => kit({ offers: undefined, price: { amount: 9900, currency: "EUR", per: "month" }, workspaces: [
+  { key: "team", name: "Team", positions: SALES_TEAM.positions, repeats: SALES_TEAM.repeats, contents: { metrics, workflows, dashboards: [...dashboards!, { ...dashboards![0]!, key: "plain", viewers: ["lead"], template: { ...dashboards![0]!.template, name: "Plain forecast" } }] } },
+  { key: "sales", name: "Sales", contents: { metrics: [entry("calls", "Calls")] } },
+] });
+const namesIn = async (table: "dashboards" | "metrics", ws: string) => ((await db().from(table).select("id").eq("workspace_id", ws)).data ?? []).length;
+
+describe("the roles and templates of a Kit Workspace", () => {
+  it("says what each role gets to do, per template, and the price in the currency's own units", async () => {
+    const { w, owner } = await setUp();
+    const p = await previewSolution(w.actor(owner), forecast());
+    const team = p.workspaces[0]!;
+    expect(p.price).toBe("€99.00 per month");
+    expect(team.positions.find((x) => x.key === "lead")!.places).toEqual(expect.arrayContaining(["submits values", "stands in for Submitters", "is shared with"]));
+    expect(team.templates.find((t) => t.kind === "workflow")!.places.lead).toEqual(expect.arrayContaining(["approves", "ticks off Tasks"]));
+    expect(team.templates.find((t) => t.kind === "workflow")!.places.observers).toEqual(["gets Snapshots"]);
+    expect(team.templates.filter((t) => t.kind === "dashboard" && t.repeat === null)).toHaveLength(2);
+  });
+
+  it("makes the template chosen where there are several, and refuses two or an unknown one", async () => {
+    const { w, owner } = await setUp();
+    const lines = { team: [{ repeat: "rep", name: "Anna" }] };
+    const base = { ...yes, lines, people: { team: [{ position: "lead", people: [owner] }] } };
+    await expect(installSolution(w.actor(owner), forecast(), { ...base, templates: { team: ["dashboard:team", "dashboard:plain"] } })).rejects.toThrow(/at most one/);
+    await expect(installSolution(w.actor(owner), forecast(), { ...base, templates: { team: ["dashboard:nope"] } })).rejects.toThrow(/at most one/);
+    const made = await installSolution(w.actor(owner), forecast(), { ...base, templates: { team: ["dashboard:plain"] } });
+    const boards = (await db().from("dashboards").select("name").eq("workspace_id", made.workspaces[0]!.id)).data!;
+    expect(boards).toHaveLength(2);
+  });
+
+  it("leaves out what is made once for each line when no line is listed", async () => {
+    const { w, owner } = await setUp();
+    const made = await installSolution(w.actor(owner), forecast(), { ...yes, people: { team: [{ position: "lead", people: [owner] }] } });
+    expect(await namesIn("metrics", made.workspaces[0]!.id)).toBe(1);
+  });
+
+  it("refuses a ticked Share that is not part of what would be set up", async () => {
+    const { w, owner } = await setUp();
+    await expect(installSolution(w.actor(owner), forecast(), { ...yes, shares: { team: ["made-up"] } })).rejects.toThrow(/not part of what would be set up/);
+    expect(await listSolutions(w.actor(owner))).toEqual([]);
+  });
+
+  it("writes an audit entry in the new Workspace for each person added", async () => {
+    const { w, owner, cmo } = await setUp();
+    const made = await installSolution(w.actor(owner), kit(), { ...yes, people: { leads: [{ position: "cmo", people: [cmo] }] } });
+    const { data } = await db().from("audit_events").select("object_id").eq("workspace_id", made.workspaces[0]!.id).eq("kind", "member.added_by_solution");
+    expect(data).toEqual([{ object_id: cmo }]);
+  });
+
+  it("looks at who asks before it reads an uploaded file", async () => {
+    const { w, owner, cmo } = await setUp();
+    await expect(previewSolutionFile(w.actor(cmo, "member"), "not a file at all")).rejects.toThrow(Forbidden);
+    expect(await previewSolutionFile(w.actor(owner), "not a file at all")).toBeNull();
   });
 });

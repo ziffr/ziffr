@@ -11,7 +11,22 @@ export type SolutionGrant = {
   editors: string[]; viewers: string[];
   /** The Positions that submit it; `typed` false when the Pack says the number comes from elsewhere. */
   submitters: string[]; typed: boolean;
+  /** The Repeats that need at least one line for it to be made at all. */
+  needs: string[];
 };
+
+/** One Dashboard or Workflow Template of a Kit Workspace, with what each Position gets to do when it is made. */
+export type SolutionTemplate = {
+  kind: "dashboard" | "workflow"; key: string; name: string; repeat: string | null;
+  /** Per Position key, its places in words. */
+  places: Record<string, string[]>;
+};
+
+/** The templates made: the only one of its scope (the whole set, or one Repeat), else the one chosen, if any. `chosen`
+ * holds "kind:key". */
+export function pickedSolutionTemplates<T extends { kind: string; key: string; repeat: string | null }>(templates: readonly T[], chosen: ReadonlySet<string>): T[] {
+  return templates.filter((t) => chosen.has(`${t.kind}:${t.key}`) || templates.filter((x) => x.kind === t.kind && x.repeat === t.repeat).length === 1);
+}
 
 /** One Share a person installing may tick. `id` matches the one the set-up itself proposes. */
 export type SolutionShare = {
@@ -21,6 +36,9 @@ export type SolutionShare = {
   /** Whether the box starts ticked: only a Viewer who sees no more, or who keeps sight of a number not asked of them. */
   suggested: boolean;
 };
+
+/** A line's name as the set-up keeps it. */
+const spaced = (name: string) => name.trim().replace(/\s+/g, " ");
 
 type Fills = { position: string; people: string[] }[];
 
@@ -40,15 +58,15 @@ export function proposedSolutionShares(
   }))];
   const shares = new Map<string, SolutionShare>();
   for (const object of ["metric", "dashboard"] as const) {
-    for (const g of workspace.grants.filter((x) => x.object === object)) {
+    for (const g of workspace.grants.filter((x) => x.object === object && x.needs.every((r) => lines.some((l) => l.repeat === r)))) {
       for (const line of g.repeat === null ? [null] : lines.filter((l) => l.repeat === g.repeat)) {
-        const item = line ? `${g.name}, ${line.name.trim()}` : g.name;
+        const item = line ? `${g.name}, ${spaced(line.name)}` : g.name;
         const submits = new Set(holders(g.submitters, line));
         const propose = (role: SolutionShare["role"], person: string, keeps: boolean) => {
-          const one = `${object} ${g.key} ${line?.name.trim() ?? ""} ${person}`;
+          const one = `${object} ${g.key} ${line ? spaced(line.name) : ""} ${person}`;
           if (person === installer || shares.has(one)) return;
           const showsMore = keeps || !(object === "metric" && g.typed && submits.has(person));
-          shares.set(one, { id: JSON.stringify([object, g.key, line?.name.trim() ?? "", person, role]), object, item, person, role, showsMore, suggested: role === "viewer" && (keeps || !showsMore) });
+          shares.set(one, { id: JSON.stringify([object, g.key, line ? spaced(line.name) : "", person, role]), object, item, person, role, showsMore, suggested: role === "viewer" && (keeps || !showsMore) });
         };
         for (const person of holders(g.editors, line)) propose("editor", person, false);
         for (const person of holders(g.viewers, line)) propose("viewer", person, false);

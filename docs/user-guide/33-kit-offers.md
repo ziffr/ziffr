@@ -30,4 +30,4 @@ Flows run in your own n8n, never in Ziffr, and they hold no sign-ins. The reposi
 
 ## A kit with its own Workspaces
 
-An offered Starter Kit can create several new Workspaces. Before you accept it, Ziffr shows the Workspaces, who fills each role and what would be shared. See [Starter Kits](23-starter-kits.md).
+An offered Starter Kit can create several new Workspaces. Before you accept it, Ziffr shows the Workspaces, who fills each role and what would be shared. Where the kit carries flows, you also confirm them there. See [Starter Kits](23-starter-kits.md).
