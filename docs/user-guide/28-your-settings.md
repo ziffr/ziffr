@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/components/person-move.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/emails/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
+<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/components/person-move.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/emails/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx, apps/web/src/app/developer-tools/** -->
 <!-- covers: packages/core/src/appearance.ts, packages/core/src/profile.ts, packages/core/src/deliveries.ts, packages/core/src/schedule.ts; terms: Delivery, Prompt -->
 
 # Signing in and your own settings
@@ -499,3 +499,7 @@ Where it is turned on, a card may ask whether you like Ziffr. **Yes** offers a l
 - [Actions and the Schedule](14-actions.md)
 - [Workspace settings](25-workspace-settings.md)
 - [Connections and data](27-connections-and-data.md)
+
+## Developer tools
+
+In your [profile](app:/settings/profile), tick **Developer tools** to add **Developer** to your menu, above your name (on a phone, under **More**). It holds the Playground, your Starter Kit drafts, a safe test install in your Nordwind Workspace and how to connect Claude. It is off unless you tick it, only you see the change, and it changes nobody's rights. Guests do not have it. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).

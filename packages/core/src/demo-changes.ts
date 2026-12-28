@@ -301,6 +301,10 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:installSolutionFile",
     "pack-actions:removeSolutionAction",
     "pack-actions:readPack",
+    // Developer tools: a setting on a profile, and a test install in one's own Practice Workspace.
+    "settings-actions:setDeveloperTools",
+    "developer-actions:testStarterKit",
+    "developer-actions:removeStarterKitTestCopy",
     "pack-actions:readUninstallPlan",
     "pack-actions:readUpdate",
     "pack-actions:comparePackDraftFile",

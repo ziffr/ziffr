@@ -503,3 +503,5 @@ The demo's menu has **My schedule**, **Profile**, **Your channels**, **Emails** 
 - [Members, groups and access](26-members-and-access.md)
 - [Signing in and your own settings](28-your-settings.md)
 - [Connections and data flow](27-connections-and-data.md)
+
+**Developer** appears above your name in the menu only when you have switched on [Developer tools](28-your-settings.md#developer-tools). It is not a Workspace setting and changes no rights.

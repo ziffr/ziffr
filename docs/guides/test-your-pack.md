@@ -9,7 +9,7 @@ Open your personal settings, **Profile**, and tick **Developer tools**. **Develo
 | Tab | What it is for |
 | --- | --- |
 | **Design** | The [Playground](view-designs.md): write a View Design and try it. It needs a larger screen. |
-| **Packs** | Your own Starter Kit drafts: new, upload a file, edit, download. |
+| **Starter Kits** | Your own Starter Kit drafts: new, upload a file, edit, download. |
 | **Test** | Install a kit into your Nordwind Workspace and check it. |
 | **Connect** | Connect Claude to this Ziffr, and download the skills. |
 

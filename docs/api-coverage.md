@@ -935,6 +935,10 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)
 - `lockedAnalyses` (analyses-locked.ts): which picker questions the Workspace plan leaves out, shown greyed on the Analyze page; programs get the plain refusal from the run itself (#3123)
 - `runAnalysisSteps` (analyses-save.ts): the building block that stops a Workflow or Recipe run at the first paid question the plan does not include (spec 0116); no step of a Workflow or a Key's call runs an Analysis yet, so no route reaches it
+- `listPackTestCopies` (pack-test.ts): Developer, Test; the test copies in one's own Practice Workspace, shown on that page
+- `testPack` (pack-test.ts): Developer, Test; trying a Starter Kit is a person looking at the result, so no key does it
+- `removePackTestCopy` (pack-test.ts): Developer, Test; removing a test copy deletes Metrics and dashboards, a person's decision
+- `setMyDeveloperTools` (profile.ts): one's own menu switch
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused

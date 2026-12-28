@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 
-export const DEVELOPER_GUIDE = "https://docs.ziffr.net/packs-and-themes/test-your-pack/";
+const DEVELOPER_GUIDE = "https://docs.ziffr.net/packs-and-themes/test-your-pack/";
 
-const TABS = [["design", "Design", "/developer-tools"], ["packs", "Packs", "/developer-tools/packs"], ["test", "Test", "/developer-tools/test"], ["connect", "Connect", "/developer-tools/connect"]] as const;
+const TABS = [["design", "Design", "/developer-tools"], ["packs", "Starter Kits", "/developer-tools/packs"], ["test", "Test", "/developer-tools/test"], ["connect", "Connect", "/developer-tools/connect"]] as const;
 
 /** Title, sub line, guide link and tabs; `at` is the tab shown. */
 export function DeveloperHeader({ at, children }: { at: (typeof TABS)[number][0]; children?: React.ReactNode }) {
