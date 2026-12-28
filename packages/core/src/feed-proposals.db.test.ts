@@ -152,7 +152,7 @@ describe("Feed Proposals", () => {
     try {
       const ben = await s.w.person("admin", { email: `ben-${randomBytes(4).toString("hex")}@example.org` });
       const p = await propose("Template row");
-      const { id: _id, ...row } = (await rowsOf("feed_proposals", { id: p.id }))[0];
+      const row = { ...(await rowsOf("feed_proposals", { id: p.id }))[0], id: undefined };
       const made = (await db().from("feed_proposals").insert({ ...row, workspace_id: s.w.id, proposer_id: ben, access_key_id: null, feed_id: null, status: "confirmed", code_hash: "0".repeat(64) }).select("id").single().throwOnError()).data;
       await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
       expect(await confirmedRow(made.id)).toEqual({ status: "declined", code_hash: null });

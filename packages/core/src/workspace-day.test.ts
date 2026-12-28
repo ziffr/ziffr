@@ -57,6 +57,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/demo-snapshots.ts": [1, "The demo's own days."],
   "packages/core/src/display-periods.ts": [1, "Marks a running Period on a canvas when no day comes with its data; frozen data carries its own."],
   "packages/core/src/email-opt-out.ts": [1, "Whether a Stand-in's Token has expired."],
+  "packages/core/src/feed-proposals.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/feed-setup.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/feed-check.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/feed-template-download.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
