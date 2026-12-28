@@ -438,7 +438,7 @@ by_hand() { lines "  You can make one in n8n, under Settings, n8n API:" "  $n8n_
 make_key() {
   if [ -z "$password" ]; then
     if interactive; then
-      lines "  Your n8n password, to make the key. Nothing shows while you" "  type."
+      lines "" "  Your n8n password, to make the key. Nothing shows while you" "  type."
       printf '  Password, or cancel: '
       read_hidden
       password=$REPLY
