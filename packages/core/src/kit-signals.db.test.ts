@@ -12,6 +12,13 @@ import { forgetListed } from "./marketplace-listed";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { workspace } from "./test/db-fixtures";
 
+// Lets one test make the stored settings unreadable.
+const unreadable = vi.hoisted(() => ({ on: false }));
+vi.mock("./settings-in-effect", async (original) => {
+  const real = await original<typeof import("./settings-in-effect")>();
+  return { ...real, settingsInEffectStrict: () => (unreadable.on ? Promise.reject(new Error("unreadable")) : real.settingsInEffectStrict()) };
+});
+
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws(options?: { practice?: boolean }) { const w = await workspace("Signals", options); cleanups.push(w.cleanup); return w; }
@@ -62,6 +69,13 @@ describe("Signals", () => {
     process.env.ZIFFR_MARKETPLACE = "on"; forgetStoredSettings();
     const practice = await ws({ practice: true });
     expect(await signalKit(practice.actor(ann), "someone/kit", "installed")).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it("sends none while the stored settings cannot be read", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    unreadable.on = true;
+    try { expect(await signalKit(w.actor(ann), "someone/kit", "installed")).toBe(false); } finally { unreadable.on = false; }
     expect(sent).toEqual([]);
   });
 
