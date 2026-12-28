@@ -701,6 +701,16 @@ kits/agency-kpis/
 
 These are likenesses, not proof: read the files before you hand a kit on.
 
+### From your developer stack to a Starter Kit
+
+You built a Workspace and its automations on your own [developer stack](../../packages/stack-helper/README.md) and the work is signed off. This takes it into a Kit Folder without your keys or settings. Nothing here publishes.
+
+1. In the Workspace, [export as a Starter Kit](#export-as-starter-kit). Save the file as `pack.json` in the Kit Folder, for example `kits/monthly/pack.json` in the stack helper's work folder.
+2. Export each automation, then write it into the folder: `ziffr-stack-helper export dev "Monthly figures"`, then `ziffr-stack-helper kit automations/monthly-figures.json kits/monthly`. An assistant can do this with the helper's tool `add_to_starter_kit`.
+3. Read each file in `flows/`. Credentials, Settings texts and picked sheets or channels are replaced by `<fill in ...>`. Names, notes and what you typed into other nodes stay.
+4. Check the folder: `ziffr-pack check-kit kits/monthly`. Fix what it names and check again.
+5. Publish it yourself, on screen. A registered partner uploads the folder to the partner portal as a draft and presses **Publish** there. The Marketplace lists the Starter Kit file; the automations are not part of the listing.
+
 ### Flows
 
 A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and web hosts before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
@@ -738,7 +748,7 @@ A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a 
 
 ## Publishing
 
-Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet. To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
+Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, apart from registered partners ([From your developer stack to a Starter Kit](#from-your-developer-stack-to-a-starter-kit)). To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
 
 ## Related
 

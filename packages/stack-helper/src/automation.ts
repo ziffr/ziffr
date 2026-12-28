@@ -71,6 +71,63 @@ export function exportAutomation(live: Workflow, key: string): ExportFile {
   return { [EXPORT_MARK]: 1, key, name: live.name, nodes, connections: live.connections, settings, developmentSettings, removedSecrets };
 }
 
+/** What stands in a kit's flow where the customer puts their own; the kit check takes it for an empty value. */
+const fillIn = (what: string) => `<fill in ${what.replace(/[^A-Za-z]+/g, " ").trim().slice(0, 40) || "this"}>`;
+
+/** Takes out of one parameter value what belongs to the stack it was built on; records each place to fill in. */
+function forOthers(value: unknown, field: string, path: string, toFill: string[]): unknown {
+  if (value === REMOVED) {
+    toFill.push(path);
+    return fillIn(field);
+  }
+  if (Array.isArray(value)) return value.map((v, i) => forOthers(v, field, `${path}[${i}]`, toFill));
+  if (value === null || typeof value !== "object") return value;
+  const o = value as Record<string, unknown>;
+  // A picked resource (a sheet, a channel, a list) names a thing in the builder's own accounts, with its title and address.
+  if (o.__rl === true) {
+    if (typeof o.value === "string" && o.value.startsWith("=")) return { __rl: true, mode: o.mode, value: o.value };
+    toFill.push(path);
+    return { __rl: true, mode: o.mode, value: fillIn(field) };
+  }
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, forOthers(v, k, path ? `${path}.${k}` : k, toFill)]));
+}
+
+/** The Settings node with no value of the builder's: a text is filled in by whoever installs, a number or a switch stays. */
+function emptySettings(node: Node, toFill: string[]): Record<string, unknown> {
+  const p = node.parameters ?? {};
+  if (p.mode === "raw") {
+    toFill.push("jsonOutput");
+    return { ...p, jsonOutput: "{}" };
+  }
+  const empty = (a: Assignment) => {
+    if (typeof a.value === "number" || typeof a.value === "boolean" || (typeof a.value === "string" && a.value.startsWith("="))) return a;
+    toFill.push(a.name);
+    return { ...a, value: fillIn(a.name) };
+  };
+  // An older Set node keeps its values by kind: { values: { string: [...] } }.
+  if (p.values) return { ...p, values: Object.fromEntries(Object.entries(p.values as Record<string, Assignment[]>).map(([kind, list]) => [kind, list.map(empty)])) };
+  return { ...p, assignments: { ...(p.assignments as object | undefined), assignments: assignments(node).map(empty) } };
+}
+
+/** An exported automation as a flow of a Starter Kit, for other people's stacks: no credential, not even its name, no
+ * Settings text, no picked resource. It does not replace the kit check, which also refuses what this cannot recognise. */
+export function kitFlow(exported: Workflow): { flow: Workflow; toFill: { node: string; field: string }[]; logins: { node: string; type: string }[] } {
+  const toFill: { node: string; field: string }[] = [];
+  const logins: { node: string; type: string }[] = [];
+  const nodes = exported.nodes.map((original) => {
+    for (const type of neededCredentials(original)) logins.push({ node: original.name, type });
+    const node = pick(original, NODE_KEYS) as Node;
+    delete node.credentials;
+    const places: string[] = [];
+    const parameters = isSettings(node) ? emptySettings(node, places) : (node.parameters ?? {});
+    node.parameters = forOthers(parameters, "", "", places) as Record<string, unknown>;
+    for (const field of places) toFill.push({ node: node.name, field });
+    return node;
+  });
+  const settings = omit(pick(exported.settings ?? {}, SETTINGS_KEYS), STACK_SETTINGS);
+  return { flow: { name: exported.name, nodes, connections: exported.connections, settings }, toFill, logins };
+}
+
 /** Which live node a node of the file is: the same id and type, else the same name and type. Each live node once. */
 function matchNodes(incoming: Node[], live: Node[]): Map<Node, Node> {
   const matched = new Map<Node, Node>();

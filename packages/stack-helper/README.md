@@ -48,6 +48,15 @@ or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_
 
 Any assistant that runs a local MCP server over stdio can use it. The command is `ziffr-stack-helper mcp`. Put the keys in the settings file rather than in the assistant's set-up, and never paste them into a chat.
 
+## Put an automation into a Starter Kit
+
+```sh skip="needs an export of a real automation; src/kit.test.ts runs these actions"
+ziffr-stack-helper export dev "Monthly figures"
+ziffr-stack-helper kit automations/monthly-figures.json kits/monthly
+```
+
+`kit` writes `kits/monthly/flows/monthly-figures.json` in the work folder, a copy for other people: no credential and no credential name, no text in the Settings node (numbers, switches and formulas stay), and no sheet, channel or list you picked. Each emptied place reads `<fill in ...>`, and the answer names them and the logins the nodes need. It does not publish anything. Read the file: names, notes and what you typed into other nodes stay. Then see [From your developer stack to a Starter Kit](../../docs/guides/packs.md#from-your-developer-stack-to-a-starter-kit).
+
 ## Move an automation
 
 ```sh skip="needs two running n8n stacks; test/n8n.test.ts runs these actions against one"

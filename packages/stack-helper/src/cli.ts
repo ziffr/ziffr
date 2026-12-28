@@ -17,6 +17,7 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   targets                                              the stacks in the settings
   list <target>                                        its automations
   export <target> <automation> [--file f.json]         write one to a file, without secrets
+  kit <file.json> <kit-folder>                         write an export as a Starter Kit's flow
   apply <target> <file.json>                           create it there, or overwrite the one made before
   import <target> <template.json>                      the same for an n8n template file
   versions <target> <automation>                       the saved versions
@@ -65,6 +66,7 @@ const COMMANDS: Record<string, Command> = {
   targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl })),
   list: (ctx, arg) => automations.listAutomations(ctx, arg(0)),
   export: (ctx, arg, flags) => automations.exportToFile(ctx, arg(0), arg(1), flags.file),
+  kit: (ctx, arg) => automations.exportToKit(ctx, arg(0), arg(1)),
   apply: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),
   import: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),
   versions: (ctx, arg) => automations.listSaved(ctx, arg(0), arg(1)),
