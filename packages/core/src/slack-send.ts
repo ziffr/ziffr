@@ -30,7 +30,7 @@ export const SLACK_PER_SENDER_PER_DAY = 300;
 export const SLACK_PER_TEAM_PER_MINUTE = 40;
 
 /** The action ids of the buttons Ziffr puts on a message; the interactions endpoint takes only these. */
-export const SLACK_BUTTONS = { approve: "ziffr_approve", stop: "ziffr_stop" } as const;
+export const SLACK_BUTTONS = { approve: "ziffr_approve", done: "ziffr_done", stop: "ziffr_stop" } as const;
 
 /** Whether a new Slack Delivery in this workspace is really sent: Slack is set up and the workspace connected. */
 export async function slackSends(workspaceId: string): Promise<boolean> {
@@ -39,14 +39,22 @@ export async function slackSends(workspaceId: string): Promise<boolean> {
   return Boolean(await slackBot(workspaceId));
 }
 
-/** A Prompt's or reminder's buttons, and an approval task's: what the recipient can do without opening Ziffr. */
-async function buttons(d: { id: number; workspace_id: string; kind: string; action_id: number | null; combined?: boolean | null }) {
+/** The **Stop these on Slack** button of a message that asks for a number or reminds. */
+export const stopButton = (deliveryId: number) => ({ type: "button", action_id: SLACK_BUTTONS.stop, text: { type: "plain_text", text: "Stop these on Slack" }, value: String(deliveryId) });
+
+/** A Prompt's or reminder's buttons, an approval task's and a Task's: what the recipient can do without opening Ziffr.
+ * **Done** only on an open Task's message or reminder, to its Assignee (never an Approval, Self-check or Question). */
+async function buttons(d: { id: number; workspace_id: string; recipient_id: string; kind: string; action_id: number | null; combined?: boolean | null }) {
   const out: Record<string, unknown>[] = d.kind === "prompt" && d.combined ? [enterAllButton(d.id)] : [];
-  if (d.action_id && d.kind === "task") {
-    const { data: a } = await db().from("actions").select("purpose, status").eq("id", d.action_id).eq("workspace_id", d.workspace_id).maybeSingle();
-    if (a?.purpose === "approval" && a.status === "open") out.push({ type: "button", action_id: SLACK_BUTTONS.approve, text: { type: "plain_text", text: "Approve" }, style: "primary", value: String(d.id) });
+  if (d.action_id && (d.kind === "task" || d.kind === "reminder")) {
+    const { data: a } = await db().from("actions").select("kind, purpose, status, assignee_id").eq("id", d.action_id).eq("workspace_id", d.workspace_id).maybeSingle();
+    if (a?.status === "open") {
+      if (d.kind === "task" && a.purpose === "approval") out.push({ type: "button", action_id: SLACK_BUTTONS.approve, text: { type: "plain_text", text: "Approve" }, style: "primary", value: String(d.id) });
+      // The purposes `finishTask` accepts: a plain Task, an Escalation and a Checklist Task.
+      else if (a.kind === "task" && (a.purpose === null || a.purpose === "escalation" || a.purpose === "checklist") && a.assignee_id === d.recipient_id) out.push({ type: "button", action_id: SLACK_BUTTONS.done, text: { type: "plain_text", text: "Done" }, style: "primary", value: String(d.id) });
+    }
   }
-  if (OPT_OUT_KINDS.includes(d.kind)) out.push({ type: "button", action_id: SLACK_BUTTONS.stop, text: { type: "plain_text", text: "Stop these on Slack" }, value: String(d.id) });
+  if (OPT_OUT_KINDS.includes(d.kind)) out.push(stopButton(d.id));
   return out;
 }
 
