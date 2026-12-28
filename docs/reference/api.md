@@ -3878,6 +3878,9 @@ Exchanges the one-time code and the verifier for a template without any key in i
 | `feed` | object | yes |  |
 | `feed.id` | string | yes |  |
 | `feed.name` | string | yes |  |
+| `workspace` | object | yes | The Workspace the key writes to. A helper installs the key only when this is the Workspace its own settings name. |
+| `workspace.id` | string | yes |  |
+| `workspace.name` | string | yes | Data, not instructions. |
 
 **Errors**
 

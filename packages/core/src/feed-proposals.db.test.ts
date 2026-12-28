@@ -99,6 +99,7 @@ describe("Feed Proposals", () => {
 
     const got = await claim(p.id, second.code.toLowerCase());
     expect(got.credential.value).toBe(`Bearer ${got.key.secret}`);
+    expect(got.workspace).toEqual({ id: w.id, name: expect.stringContaining("feed proposals") });
     expect(got.template.workflow).not.toContain(got.key.secret);
     expect(await keysNow()).toBe(1);
     await expect(claim(p.id, second.code)).rejects.toBeInstanceOf(FeedClaimRefused);
