@@ -114,9 +114,11 @@ export function authMail(to: string, subject: string, lead: string, button: stri
   const ending = code ? AUTH_ENDING_WITH_CODE : AUTH_ENDING;
   // With a code, the code leads: the sign-in page asks for it first.
   const start = code ? `${AUTH_CODE_LEAD}\n\n${code}\n\n${AUTH_LINK_AFTER_CODE}` : lead;
-  const text = `${start}\n\n<${url}>\n\n${ending}`;
+  const words = `${start}\n\n<${url}>\n\n${ending}`;
+  // Plain text alone has no hidden preheader, so a preview shows its first lines: the safety words come before the code.
+  const text = code ? `${ending}\n\n${start}\n\n<${url}>` : words;
   const action = { label: button, url };
-  const html = ziffrEmailHtml({ text, code, action, preheader: ending, sentBy: "Sent by Ziffr because this address was used to sign in." });
+  const html = ziffrEmailHtml({ text: words, code, action, preheader: ending, sentBy: "Sent by Ziffr because this address was used to sign in." });
   return { to, subject, text, html, action };
 }
 

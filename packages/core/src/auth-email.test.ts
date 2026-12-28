@@ -88,6 +88,9 @@ describe("the Sign-in Code in the email", () => {
       const text = await send(kind);
       expect(text).toContain("/auth/v1/verify?token=");
       expect(text).toMatch(/^482913$/m);
+      // A preview or lock screen shows the first lines: safety words, never the code.
+      expect(text.startsWith("The link and the code work once")).toBe(true);
+      expect(text.slice(0, 200)).not.toContain("482913");
       // The code comes first, then the link.
       expect(text.indexOf("482913")).toBeLessThan(text.indexOf("Or open this link:"));
       expect(text.indexOf("Or open this link:")).toBeLessThan(text.indexOf("/auth/v1/verify?token="));
