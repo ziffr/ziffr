@@ -30,6 +30,8 @@ jobs:
           # The repository is the one this job runs in (GITHUB_REPOSITORY, set by GitHub).
           # Only lifts GitHub's rate limit for the runner; the job's token has read access to this repository.
           GITHUB_TOKEN: ${{ github.token }}
+          # Optional: a read-only token of the owner's, for views and clones only (docs/guides/github-feed.md).
+          ZIFFR_GITHUB_TRAFFIC_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN }}
         run: |
           if [ -z "$ZIFFR_GITHUB_FEED_KEY" ]; then
             echo "The secret ZIFFR_DOGFOOD_FEED_KEY is not set, so nothing is sent. See docs/guides/github-feed.md."

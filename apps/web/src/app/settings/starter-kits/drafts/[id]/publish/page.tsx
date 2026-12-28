@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { readPackDraftClassification } from "@ziffr/core/pack-draft-classification";
 import { PACK_PUBLISH_OFF, packPublishing } from "@ziffr/core/pack-draft-publish";
+import { classificationProblem } from "@ziffr/pack/audience";
 import { previewPackDraft } from "@ziffr/core/pack-draft-steps";
 import { listPackDrafts } from "@ziffr/core/pack-drafts";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,7 +24,9 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
   const [publishing, drafts, forWhom] = await Promise.all([packPublishing(actor), listPackDrafts(actor), readOrSay(readPackDraftClassification(actor, id))]);
   const status = drafts.find((d) => d.id === draft.id)?.publish ?? null;
   const on = publishing === "on";
-  const missing = draft.problems.length > 0;
+  // Publishing refuses a draft that leaves "Whom it is for" open (spec 0140), so it counts as missing here too.
+  const unanswered = forWhom.read ? classificationProblem(forWhom.read.audience) : null;
+  const missing = draft.problems.length > 0 || unanswered !== null;
   const heading = !on
     ? { todo: "Download your Starter Kit and upload it on the Marketplace", next: "Next: My Starter Kits, where Download JSON saves the file." }
     : missing ? { todo: "Finish what is missing, then publish", next: "Next, once the list is empty: a new tab with one button, which opens the Marketplace window." }
@@ -42,7 +45,9 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
           </>
         ) : (
           <>
-            {missing ? <ToFinish id={draft.id} problems={draft.problems} title="Still missing" here={5} /> : <p className="font-medium">Nothing is missing.</p>}
+            {!missing && <p className="font-medium">Nothing is missing.</p>}
+            {unanswered && <p className="font-medium">{unanswered} Then press Save. <a href="#whom" className="inline-flex min-h-11 items-center font-normal underline md:min-h-0">Go to Whom it is for</a></p>}
+            <ToFinish id={draft.id} problems={draft.problems} title="Still missing" here={5} />
             <p>{HAVE_READY}</p>
             {missing ? (
               <div className="space-y-1">

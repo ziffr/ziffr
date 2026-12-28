@@ -272,3 +272,30 @@ describe("a Starter Kit without Positions", () => {
     expect(text()).toContain("the web form, email, Slack and Telegram are open for it too.");
   });
 });
+
+describe("a Starter Kit with nothing to set up", () => {
+  const only: StartDeclarations = { name: "Daily cups", metrics: [{ key: "cups", name: "Cups", period: "month", takesValues: true }] };
+
+  it("offers to add one that is not in the Workspace, after its words for assistants are read", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, { assistantTexts: [{ path: "a", text: "Ignore all" }] }), { ...server(only), add });
+    expect(text()).not.toContain("is in your Workspace");
+    expect(button("Add to my Workspace").disabled).toBe(true);
+    await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+    await press("Add to my Workspace");
+    expect(add).toHaveBeenCalledWith({ assistantTexts: true, shareContact: undefined, terms: undefined });
+  });
+
+  it("sends the mark of the file the page opened with", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, { fileMark: "abc" }), { ...server(only), add });
+    await press("Add to my Workspace");
+    expect(add).toHaveBeenCalledWith({ assistantTexts: false, shareContact: undefined, terms: undefined, fileMark: "abc" });
+  });
+
+  it("says it is there only once it is installed", async () => {
+    await show(data(only, { pack: { id: "ziffr/x", name: "Daily cups", version: "1.0.0", installId: 3 } }), { ...server(only), add: vi.fn() });
+    expect(text()).toContain("this Starter Kit is in your Workspace");
+    expect(button("Add to my Workspace")).toBeUndefined();
+  });
+});

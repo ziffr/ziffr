@@ -370,11 +370,9 @@
             "enum": [
               "ziffr-light",
               "ziffr-dark",
-              "tokyo",
-              "paris",
+              "quiet",
               "oslo",
-              "print",
-              "survey"
+              "print"
             ]
           },
           "colors": {

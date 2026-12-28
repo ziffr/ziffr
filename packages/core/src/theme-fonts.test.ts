@@ -11,8 +11,8 @@ import { FONTS, fontHrefs, themeVars } from "./themes";
 
 const NEWER = ["geologica", "geologica-sharp", "bricolage-grotesque", "bricolage-condensed", "newsreader"] as const;
 const base = STANDARD_THEMES[0];
-// Every Standard Theme but Survey, which names newer fonts.
-const older = STANDARD_THEMES.filter((t) => t.key !== "survey");
+// Every Standard Theme names fonts that Theme files of format /1 and /2 know.
+const older = STANDARD_THEMES;
 const SLOTS = ["fontHeading", "fontBody", "fontFigures"] as const;
 
 describe("the five newer fonts", () => {
@@ -26,7 +26,7 @@ describe("the five newer fonts", () => {
 
   it("load only for a Theme that names them", () => {
     for (const t of older) expect(fontHrefs(t.tokens).filter((h) => h.startsWith("/fonts/")), t.key).toEqual([]);
-    expect(fontHrefs(STANDARD_THEMES.find((t) => t.key === "survey")!.tokens)).toEqual(["/fonts/geologica-sharp/font.css", "/fonts/geologica/font.css"]);
+    expect(fontHrefs({ ...base.tokens, fontHeading: "geologica-sharp", fontBody: "geologica", fontFigures: "geologica-sharp" })).toEqual(["/fonts/geologica-sharp/font.css", "/fonts/geologica/font.css"]);
     const one = { ...base.tokens, fontHeading: "arial", fontBody: "newsreader", fontFigures: "arial" } as const;
     expect(fontHrefs(one)).toEqual(["/fonts/newsreader/font.css"]);
   });

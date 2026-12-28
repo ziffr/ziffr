@@ -13,12 +13,16 @@ export default async function DeveloperPacksPage() {
   if (actor.role === "guest") redirect("/metrics");
   if ((await isDemo()) || !mayHavePackDrafts(actor)) redirect("/developer-tools");
   const drafts = await listPackDrafts(actor);
-  const publishing = !!drafts.length && (await packPublishing(actor)) === "on";
+  const publishing = (await packPublishing(actor)) === "on";
   return (
     <>
       <DeveloperHeader at="packs" />
       <MyPacks drafts={drafts} publishing={publishing} />
-      <p className="mt-4 text-sm text-muted-foreground">Your Starter Kits stay in your Ziffr. To sell one, download the file and publish it where you publish.</p>
+      <p className="mt-4 text-sm text-muted-foreground">
+        {publishing
+          ? "Your Starter Kits stay in your Ziffr until you publish one. Publish to the Marketplace at the last step of a draft, or download the file."
+          : "Your Starter Kits stay in your Ziffr. To share one, download the file and upload it on the Marketplace."}
+      </p>
     </>
   );
 }

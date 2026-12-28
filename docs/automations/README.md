@@ -45,7 +45,7 @@ If you change the schedule later, download the file again and import it: the sch
 
 ## Templates that work with tasks and messages
 
-[Microsoft To Do](microsoft-todo.md), [Google Tasks](google-tasks.md), [Planner](planner.md), [Asana](asana.md), [Todoist](todoist.md), [Slack](slack.md). The messages they use are described in the [Webhooks guide](../guides/webhooks.md).
+[Microsoft To Do](microsoft-todo.md), [Google Tasks](google-tasks.md), [Planner](planner.md), [Asana](asana.md), [Todoist](todoist.md). Slack needs no template: Ziffr's own Slack app sends Tasks with a Done button (see [Slack in detail](../user-guide/06-connecting.md#slack-in-detail)). The messages they use are described in the [Webhooks guide](../guides/webhooks.md).
 
 To fetch a Scheduled Export as soon as it is ready, see [Scheduled Exports](exports.md).
 

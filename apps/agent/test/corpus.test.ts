@@ -13,7 +13,7 @@ const read = (p: string): string => readFileSync(resolve(root, p), "utf8");
 
 describe("corpus allow-list", () => {
   it("accepts published docs", () => {
-    for (const p of ["docs/user-guide/10-metrics.md", "docs/guides/packs.md", "docs/reference/api.md", "docs/automations/slack.md", "GLOSSARY.md", "packages/sdk/README.md"]) expect(isAllowed(p), p).toBe(true);
+    for (const p of ["docs/user-guide/10-metrics.md", "docs/guides/packs.md", "docs/reference/api.md", "docs/automations/asana.md", "GLOSSARY.md", "packages/sdk/README.md"]) expect(isAllowed(p), p).toBe(true);
   });
   it("refuses everything else", () => {
     for (const p of ["docs/specs/0099-sales-agent.md", "docs/adr/0001.md", "docs/security/threat-model.md", "docs/reviews/x.md", "docs/brand/x.md", "CHANGELOG.md", "docs/guides/examples/a.md", "docs/automations/x/y.md",

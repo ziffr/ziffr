@@ -4,7 +4,7 @@
   {"id": 3, "q": "What is a Workspace and who is in it?", "sources": ["docs/user-guide/04-concepts.md", "docs/user-guide/01-what-ziffr-is.md"], "terms": ["workspace"]},
   {"id": 4, "q": "How do numbers get into Ziffr?", "sources": ["docs/user-guide/06-connecting.md", "docs/user-guide/05-how-ziffr-works.md", "docs/user-guide/11-adding-values.md"], "terms": []},
   {"id": 5, "q": "Can people send values by replying to an email?", "sources": ["docs/guides/email.md", "docs/user-guide/06-connecting.md", "docs/user-guide/14-actions.md", "docs/user-guide/11-adding-values.md"], "terms": ["email"]},
-  {"id": 6, "q": "Does Ziffr work with Slack?", "sources": ["docs/guides/slack.md", "docs/automations/slack.md", "docs/user-guide/06-connecting.md"], "terms": ["slack"]},
+  {"id": 6, "q": "Does Ziffr work with Slack?", "sources": ["docs/guides/slack.md", "docs/user-guide/06-connecting.md"], "terms": ["slack"]},
   {"id": 7, "q": "Can my team use Microsoft Teams with Ziffr?", "sources": ["docs/guides/teams.md", "docs/user-guide/06-connecting.md"], "terms": ["teams"]},
   {"id": 8, "q": "Is there a Telegram or WhatsApp connection?", "sources": ["docs/guides/telegram.md", "docs/guides/whatsapp.md"], "terms": []},
   {"id": 9, "q": "How do I pull numbers from HubSpot?", "sources": ["docs/automations/hubspot-feed.md", "docs/automations/crm-forecast-feeds.md"], "terms": ["hubspot"]},

@@ -4,7 +4,7 @@
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { checkMarketplaceVersions, findPacks, installFromMarketplace, installLookedAtFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
 import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { installPackFile, listInstalledPacks, readPackFile } from "./packs";
@@ -110,6 +110,15 @@ describe("the Marketplace connection", () => {
   const PACK_ID = "ziffr/saas-metrics";
   /** One daily question, answered with this. */
   const ask = async (answer: object) => { answers["POST /v1/updates"] = () => ({ status: 200, body: JSON.stringify({ updates: [], ...answer }) }); await checkMarketplaceVersions(true); };
+
+  it("installs from a set-up page only the file the page showed", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const { mark } = await marketplacePackToStart(w.actor(ann), PACK_ID, "1.2.0");
+    const add = (fileMark?: string) => installLookedAtFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true, fileMark });
+    await expect(add()).rejects.toThrow("not the one you looked at");
+    await expect(add("0".repeat(64))).rejects.toThrow("not the one you looked at");
+    expect(await add(mark)).toBeGreaterThan(0);
+  });
 
   it("keeps what a signed statement says was withdrawn, tells the Workspaces that installed it, and removes nothing", async () => {
     const w = await ws(); const ann = await w.person("owner"); const mia = await w.person("member"); const gus = await w.person("guest");

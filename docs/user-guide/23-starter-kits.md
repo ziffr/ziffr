@@ -420,7 +420,7 @@ Both choices are needed to publish. Changing the size, contents, guide, question
 
 Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Nordwind Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
 
-**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; people [filter](#browse-starter-kits) by them.
+**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; people [filter](#browse-starter-kits) by them. Until then the step says so and the publish button stays off.
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
@@ -488,7 +488,7 @@ A Slot suggests the entry of the Metric the template was made with, if that Metr
 
 - **Tags**: up to five words to find the Starter Kit by, comma separated, 2 to 24 letters, digits, spaces or hyphens. Needs Ziffr 0.22.
 - **Author** starts as your name; it is the publisher shown.
-- **Logo (optional)**: a Theme's logo or an upload (PNG, JPEG or plain SVG, at most 128 KB and 512 pixels a side). Use only a logo you may share: the license does not cover it.
+- **Logo (optional)**: a Theme's logo or an upload (PNG, JPEG or plain SVG, at most 128 KB and 512 pixels a side). Use only a logo you may share: the license does not cover it. The square **Icon** of a Marketplace listing is a separate picture, added on the Marketplace after publishing.
 
 See [Writing a Starter Kit](../guides/packs.md), [For creators](../guides/pack-creators.md) and, since an export writes no roles or lists, [Add a role to a Starter Kit file](../guides/add-a-role.md).
 
