@@ -94,8 +94,8 @@ export async function saveDraftMadeFor(id: string, input: { seen: string; sizes:
 }
 
 /** Prepares one Hand-over of the viewer's own draft: the file, a nonce and the Marketplace's address for the form. */
-export async function prepareDraftHandOver(id: string) {
-  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? "")));
+export async function prepareDraftHandOver(id: string, whatsNew?: string) {
+  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? ""), whatsNew === undefined ? undefined : String(whatsNew)));
 }
 
 /** Keeps the Status Key the Marketplace's window answered with. It goes to the server and never comes back. */

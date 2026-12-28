@@ -2,17 +2,46 @@
 // Auth made its schema and before the app starts. Migrations are applied by the Supabase CLI (`supabase db push`),
 // the same command and the same history table as with a Supabase project of one's own, so an Installation can move
 // between the two. Migrations only add (AGENTS.md), so the app of the version before keeps working meanwhile.
+// A release started on a database a newer one has migrated (after a failed update) leaves it alone and starts when the
+// database's Minimum Version allows it (docker/schema-gate.mjs); otherwise the push refuses it.
 // The first time, and after an upgrade that changes the demo's seed, it also fills in the demo's made-up company,
 // also with ZIFFR_DEMO=0 (closed to visitors, it is what Practice Workspaces are copied from), except where only
 // Showcases live.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { currentSeed, demoNeedsFilling, markerText } from "./demo-seed.mjs";
 import { INITIAL_NAME, organisationAction } from "./organisation-name.mjs";
+import { mayUseNewerDatabase, migrationVersions } from "./schema-gate.mjs";
 import { showcaseOnlyOn } from "./showcase-only.mjs";
 
 const env = process.env;
 const DIR = env.ZIFFR_KEYS_DIR || "/keys";
+
+// The database's migrations and Minimum Version, through PostgREST with the service role; null when it cannot be read
+// (a first start, where the function does not exist yet). A few tries, as PostgREST may still be starting.
+async function schemaState() {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/schema_state`, {
+        method: "POST",
+        headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "content-type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) return await res.json();
+      if (res.status < 500) return null;
+    } catch {
+      // Not there yet.
+    }
+    await new Promise((done) => setTimeout(done, 2000));
+  }
+  return null;
+}
+
+if (mayUseNewerDatabase({ state: await schemaState(), local: migrationVersions(readdirSync("/app/supabase/migrations")), version: env.ZIFFR_VERSION })) {
+  console.log("Ziffr: a newer release has migrated this database, and it still fits this one. Nothing is changed.");
+  process.exit(0);
+}
 
 // The CLI writes notes beside the migrations; this service's user owns nothing in /app, so it works on a copy.
 const work = "/tmp/ziffr-migrate";

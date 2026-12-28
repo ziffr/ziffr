@@ -864,6 +864,10 @@ _Avoid_: Demo metric, sample metric
 One running Ziffr: its app, its database and its keys, reached at one address. It can hold many workspaces, and whoever runs it decides its settings, such as whether it offers the demo. Only hosted Ziffr offers Trial Workspaces.
 _Avoid_: Instance, deployment, server, tenant
 
+**Minimum Version**:
+The oldest Ziffr release whose app still works with an **Installation**'s database, recorded in the database. A release that removes something raises it before the removal. An older release started on a newer database changes nothing and runs when the Minimum Version allows it; otherwise it refuses.
+_Avoid_: Compatibility floor, schema version
+
 **Installation Admin**:
 A person who runs an Installation as a whole: they open its Installation Settings and add or remove other Installation Admins, never the last one. It is not a Workspace Role: an Owner of every Workspace is not one, and being one shows nothing a Workspace holds (no Metric name, value, note, comment, dashboard or Contact) and gives no way to sign in as someone else. They do see its Users and, of each Workspace, its name, Owners, kind, limit and counts. The first one claims the Installation with a one-time setup code that Ziffr writes to its server log while it has none; the server's settings can also name them by address.
 _Avoid_: Superadmin, root, system administrator
@@ -1192,6 +1196,10 @@ _Avoid_: Readme, manual, documentation, tutorial
 **Starter Kit Tag**:
 One of up to five words a publisher gives a Starter Kit so people can find it, in the Starter Kit's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
 _Avoid_: Category, label, keyword, hashtag
+
+**Version Note**:
+Shown as **What's new in this version**: the publisher's short plain-text note on what changed in one version of a Starter Kit (the manifest's `whatsNew`, at most 500 characters, no markup or web address; needs Ziffr 0.56). Typed at publishing an update, never for a first version and never carried over to the next; shown before an update is accepted and in the Marketplace's version history. Not a release note of Ziffr itself.
+_Avoid_: changelog, release notes
 
 **Made For**:
 The sizes of screen a Starter Kit was made for, desktop, phone or both, as its publisher says in the Starter Kit's manifest after looking at them. Always the publisher's statement, never Ziffr's: nothing tests it. Shown before installing as "Checked by the publisher on desktop and phone". Not a Route Tier, which says how one of Ziffr's own screens works on a phone.

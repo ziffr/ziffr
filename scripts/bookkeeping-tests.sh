@@ -17,3 +17,5 @@ node scripts/check-env-docs.mjs
 # The user guide: every chapter says what it covers, every label it names is in the app (ticket #1744).
 node --test scripts/guide-screens.test.mjs
 node scripts/guide-labels.mjs
+# A migration that drops a table or column raises the Minimum Version (docker/README.md, "Upgrading").
+node --test scripts/minimum-version.test.mjs

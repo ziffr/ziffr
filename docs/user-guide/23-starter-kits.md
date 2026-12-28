@@ -345,7 +345,7 @@ Owners and Admins (an Owner, if it holds Themes) update from a newer file:
 
 1. On **Installed**, open **More** and choose **Update from a file…**.
 2. Pick the file. Its version must be higher than the installed one. For a file, tick **I install a file the Marketplace did not check.**
-3. Read what happens to every item (added, changed, removed or the same), confirm the same warnings as when installing, and choose **Update to …**.
+3. Read **What’s new in this version**, if the publisher wrote it, and what happens to every item (added, changed, removed or the same), confirm the same warnings as when installing, and choose **Update to …**.
 
 | Item | What happens |
 | --- | --- |
@@ -432,6 +432,8 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 4. In the window, enter your email address and then the code mailed to you (skipped if signed in).
 5. The first time, choose your publisher name, set up your authenticator app and keep the backup codes.
 6. Tick that you may publish it, enter the code from your app and press **Publish**.
+
+When you publish an update, the new tab has **What’s new in this version**. It is optional, but a short note helps people decide to update: they read it before they accept, and in the Starter Kit’s version history on the Marketplace. It is plain text of up to 500 characters, with no web addresses. A version with a note needs Ziffr 0.56 or later. The field starts empty each time, and a first version has none.
 
 Keep both windows open until the Ziffr tab says **Published**, **Held for a person: not listed yet** (with reasons), **Refused: nothing was published** (with what was found), confirmed and waiting, or that a window closed early. If the file was not taken, close the window, fix what it names and open it again. Nothing is published until you confirm, and a file nobody confirms is dropped after an hour. A window closed early leaves the button to open it again. Your Marketplace sign-in never passes through Ziffr, and Ziffr stores no Marketplace password.
 

@@ -361,37 +361,59 @@ To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker 
 
 ## Upgrading
 
-1. Find the newest release: [docs.ziffr.net](https://docs.ziffr.net), [version.json](https://docs.ziffr.net/version.json), or the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
-2. Read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". The Installation settings page says which release runs.
-3. [Back up](#backups).
-4. Download the new version's `compose.yml`, with your version for `X.Y.Z`, and start again:
+**`docker compose pull` alone does not update Ziffr.** `compose.yml` names the version it starts, and it changes between releases. Use `update.sh`, in the folder of `compose.yml`:
 
 ```sh
-curl -fsSL https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml -o compose.yml
-docker compose pull
-docker compose up -d
+sh update.sh --check   # the running and the newest version
+sh update.sh           # update to the newest release
+sh update.sh X.Y.Z     # or to a release you name
 ```
 
-`migrate` applies the new migrations before the new app starts. Migrations only add, so nothing is taken away from the version before.
+The installer puts `update.sh` next to `compose.yml`. An Installation that does not have it gets it with:
+
+```sh
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/update.sh
+```
+
+Before you update, read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". Ziffr never calls home to tell you about a new one: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
+
+What `update.sh` does:
+
+1. Takes the new release's own `update.sh`, when it differs, and continues with it.
+2. Names any service that is not healthy already, then [backs up](#backups) the database, the keys and, with Automation on, its data into `backups/<date and time>/`, readable by you alone. It first checks that there is as much free space as the database takes, reads the whole dump back, and gives the folder its final name only when every check has passed. If a backup fails, it stops and changes nothing. Automation stops for a moment.
+3. Downloads the release's `compose.yml`, checks that Docker Compose accepts it with your `compose.override.yml`, and downloads the images.
+4. Keeps the old file as `compose.yml.previous`, starts the new version and waits until it is healthy.
+
+An update is kept when the database was migrated and the app runs the new version and is healthy: a sick optional service, such as the tunnel, is named and does not undo it. A long migration is waited for. If Ziffr itself does not start, the old `compose.yml` is put back and the old version started (`compose.yml.previous` is only gone back to when it is from this update: the file `.update-in-progress` marks one that was cut off). The database is not rolled back: migrations only add, so the version before works with it. Each database records its Minimum Version, the oldest release that still works with it, and an older release's `migrate` step leaves a newer database alone when that allows it. A release from before this rule refuses a newer database; `update.sh` then leaves its `migrate` step out of the restored `compose.yml` and says so, and the next successful update brings it back. It does this only when the database's Minimum Version allows the older release; if it does not, or cannot be read, the older release is not started and the message says so. By hand it is the same: set `command: ["true"]` on the `migrate` service before you start such a release again. Never run `supabase migration repair --status reverted` to make an old release accept the database: the next update would run those migrations again and fail.
+
+If you stop it half way (Ctrl-C, a lost SSH connection), `compose.yml` is whole and checked, and it says whether `docker compose up -d --wait` or running `sh update.sh` again finishes the job. Automation is different: n8n changes its own data and cannot go back, so if a release brought a newer n8n and the update failed, restore its data from the backup.
+
+It never changes your settings file or `compose.override.yml`, and never goes to an older version. `ZIFFR_UPDATE_WAIT` is how many seconds it waits for the new version (900). Old backups stay until you delete them.
+
+By hand it is the same steps: back up, download the release's `compose.yml` (`https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml`) over yours, then `docker compose pull` and `docker compose up -d`. `migrate` applies the new migrations before the new app starts.
 
 ## Backups
 
-Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:
+`sh update.sh` takes these backups before every update. Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:
 
 ```sh
 docker compose exec -T db pg_dump -U postgres -d postgres --format custom > ziffr-$(date +%F).dump
-docker run --rm -v ziffr_keys:/keys -v "$PWD":/out alpine tar czf /out/ziffr-keys-$(date +%F).tgz -C /keys .
+docker compose exec -T db tar czf - -C /keys . > ziffr-keys-$(date +%F).tgz
 ```
 
 With [Automation](#automation-optional) switched on, back up its volume too, with it stopped for the moment:
 
 ```sh
 docker compose stop automation
-docker run --rm -v ziffr_automation-data:/data -v "$PWD":/out alpine tar czf /out/ziffr-automation-$(date +%F).tgz -C /data .
+docker compose cp automation:/home/node/.n8n/. - | gzip > ziffr-automation-$(date +%F).tgz
 docker compose start automation
 ```
 
-It opens only with the keys of the same Installation (`ziffr_keys`). To put it back on a new machine, before the first start of `automation`: `docker volume create ziffr_automation-data`, then unpack the archive into it as for the keys below.
+It opens only with the keys of the same Installation (`ziffr_keys`). To put it back on a new machine, before the first start of `automation`: `docker volume create ziffr_automation-data`, then unpack the archive into it:
+
+```sh
+docker run --rm -i --network none -v ziffr_automation-data:/data alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f tar xzf - -C /data < ziffr-automation-2026-12-01.tgz
+```
 
 ### Restoring a backup
 
@@ -401,7 +423,7 @@ Restore into a new install or onto the one you have, from the folder of `compose
 
 ```sh
 docker volume create ziffr_keys
-docker run --rm -v ziffr_keys:/keys -v "$PWD":/in:ro alpine tar xzf /in/ziffr-keys-2026-12-01.tgz -C /keys
+docker run --rm -i --network none -v ziffr_keys:/keys alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f tar xzf - -C /keys < ziffr-keys-2026-12-01.tgz
 docker compose up -d --wait db
 ```
 
@@ -412,10 +434,10 @@ curl -fsSLO https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/restore.sh
 sh restore.sh ziffr-2026-12-01.dump
 ```
 
-3. It stops the app, restores the dump, checks that the sign-in data and the Metrics are back, starts the app again and ends with a plain sentence that says it worked, or what is missing.
+3. A database Ziffr has used is first saved to `ziffr-before-restore-<date and time>.dump` and then emptied (its volume is made anew), so that nothing a newer release added stays behind to stop the next update. The script restores the dump into the empty database, checks that `pg_restore` reported no error, that row level security and its policies are back and that there are as many people and Metrics as the backup holds, and only then starts the app again. It ends with a plain sentence that says it worked, or what is wrong; in that case Ziffr stays stopped and the sentence names the dump of the database as it was.
 4. Sign in and open a Metric you know. Or count: `docker compose exec -T db psql -U postgres -d postgres -Atc "select count(*) from public.metrics"`.
 
-If the database already holds Metrics, the script stops and changes nothing, because a restore replaces them. Run it again with `--yes` if that is what you want. It also refuses a missing file, a file that is not a dump, and a database that is not running.
+If the database already holds Metrics or people, the script stops and changes nothing, because a restore replaces them. Run it again with `--yes` if that is what you want. It also refuses a missing file, and a file that is not a dump or holds no sign-in data or Metrics. It starts the database itself if it is not running. A backup from before anyone signed in restores as well.
 
 **Do not restore as `postgres`.** The script restores as `supabase_admin`, the database's own superuser. As `postgres` it looks as if it worked but silently loses the sign-in data and most tables.
 

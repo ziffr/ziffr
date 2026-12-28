@@ -7,6 +7,32 @@ There are two ways. Both end with the same [checklist](#before-you-invite-anyone
 - **[With Docker](#with-docker)** (start here): one file, two commands, everything inside. Settings, upgrades and backups are in [docker/README.md](../../docker/README.md).
 - **[With your own Supabase project](#with-your-own-supabase-project)**: if you already run Supabase or want a hosted one, with the app on a Node server of your choice.
 
+## Developer stack or compose install?
+
+It is the same Ziffr from the same containers. The developer stack is the compose install, already set up for building things. To use Ziffr, take the compose install; to build flows, Starter Kits or assistant setups, take the developer stack. The compose install also has a [guided installer](../../docker/README.md#start), `install.sh`, that asks for its settings.
+
+To only look, install nothing: use [the demo](https://demo.ziffr.net) or the trial on [app.ziffr.net](https://app.ziffr.net). To build something that works with Ziffr, the developer stack is one command and needs Docker with Compose 2.24 or newer, `curl` and about 2 GB of free memory:
+
+```sh skip="sets up a developer stack with Docker"
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh
+```
+
+To keep your organisation's numbers, use the compose install, [below](#with-docker). What differs ([A developer stack](../../docker/README.md#a-developer-stack) has the details):
+
+| | Developer stack | Compose install |
+| --- | --- | --- |
+| For | Building flows, Starter Kits or assistant setups | Using Ziffr |
+| Ziffr and its database | The same | The same |
+| Demo | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` |
+| Built-in test inbox (Mailpit) | Yes | Yes |
+| Automation (runs on n8n) | Always on | Optional |
+| Ready-made flows | Loaded for you, switched off | You import them |
+| AI assistant | The script sets it up after your yes | You [set it up](../../docker/README.md#let-your-assistant-build-automations) |
+| ngrok tunnel | Not offered by the script | [Optional](../../docker/README.md#a-tunnel-with-ngrok), without a domain |
+| Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
+
+Neither needs a clone of the repository. To change Ziffr's own code you do: see [CONTRIBUTING.md](../../CONTRIBUTING.md#running-it).
+
 ## The license
 
 Ziffr is under the [Business Source License 1.1](../../LICENSE), which makes the code source-available, not open source. In short:
@@ -864,6 +890,9 @@ These variables are read by the Docker files, the installer and the scheduler ra
 | `ZIFFR_DIR` | the installer | The folder the installer puts Ziffr in when it has no terminal to ask in | `./ziffr` |
 | `ZIFFR_COMPOSE_URL` | the installer | Where the installer downloads `compose.yml` from. Use it to test an installer against a compose file of your own | The compose file of the same release on GitHub |
 | `ZIFFR_NONINTERACTIVE` | the installer | Any value: the installer asks nothing, even on a terminal, and takes `ZIFFR_DIR`, `ZIFFR_DOMAIN`, `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` and `ZIFFR_ORGANISATION_NAME` from the environment | Unset: asks on a terminal |
+| `ZIFFR_UPDATE_URL` | the installer | Where the installer downloads `update.sh` from, to test an installer against a script of your own | The `update.sh` of the same release on GitHub |
+| `ZIFFR_RELEASE_URL` | `update.sh` | Where `update.sh` looks for releases, laid out as GitHub's (`latest/download/`, `download/vX.Y.Z/`), for a mirror or a test | `https://github.com/ziffr/ziffr/releases` |
+| `ZIFFR_UPDATE_WAIT` | `update.sh` | How many seconds `update.sh` waits for the new version to be healthy before it goes back | `900` |
 | `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
 
 **A server with little memory.** If you limit the app's container to about 640 MiB, also set `NODE_OPTIONS=--max-old-space-size=448` for it, so it does not run out of memory when several pages are opened at once.
@@ -874,12 +903,12 @@ These variables are read by the Docker files, the installer and the scheduler ra
 
 **Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
 
-**Upgrade with Docker:** follow [docker/README.md](../../docker/README.md#upgrading).
+**Upgrade with Docker:** run `sh update.sh` in the folder of `compose.yml`; it backs up first. `docker compose pull` alone does not update Ziffr, because `compose.yml` names the version and changes between releases. How to get the script and what it does: [docker/README.md](../../docker/README.md#upgrading).
 
 **Upgrade with your own Supabase project.** Releases are tagged `vX.Y.Z`, with notes on the [Releases page](https://github.com/ziffr/ziffr/releases) ([ADR 0014](../adr/0014-a-release-is-a-tag-on-main.md); versions up to 0.11.0 are in `CHANGELOG.md`). Notes for you are under "For self-hosters" and come first.
 
 1. Read the notes of every release between your version and the new one.
-2. Apply the new migrations: `supabase db push`. They only add, so the old app keeps working until it is replaced.
+2. Apply the new migrations: `supabase db push`. They only add, so the old app keeps working until it is replaced. If `db push` later says the database has migrations your checkout does not, move to the newer release. Never run `supabase migration repair --status reverted`: the next upgrade would run those migrations again and fail.
 3. Set any new settings the notes name, then build and start the new version.
 
 **Text boxes with typed numbers.** Text boxes on slides can show live values (**Insert value**). Words that were typed, or filled in when a slide was made from a template before that, stay as they are. To find the decks, Deck Templates and slide layouts whose text boxes hold numbers, so their owners can replace them, run [`scripts/find-typed-figures.sql`](../../scripts/find-typed-figures.sql) against the database. It only reads, and prints names of Workspaces, decks, templates and owners with counts, never the words:

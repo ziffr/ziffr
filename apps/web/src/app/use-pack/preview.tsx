@@ -117,6 +117,8 @@ type Props = Look & {
   hierarchies?: PackStartOptions["hierarchies"];
   /** Makes them for a Pack that is in the Workspace already. */
   setUp?: () => Promise<void>;
+  /** Where Ziffr does it all with one button, without a program: that button's words. */
+  button?: string;
   /** The way back out: the address of a page, or, where the screens stand over one, what closes them. */
   exit: string | (() => void);
 };
@@ -124,7 +126,7 @@ type Props = Look & {
 const EXIT = "inline-flex min-h-11 items-center justify-center text-sm underline underline-offset-4 sm:min-h-9";
 
 /** The Preview, with "Use this Starter Kit". */
-export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle, blocked, limitHelp, unfinished, onUse, hierarchies, setUp, add, exit }: Props) {
+export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle, blocked, limitHelp, unfinished, onUse, hierarchies, setUp, add, exit, button }: Props) {
   const drawingNode = drawing && <PackDrawing drawing={drawing} viewer={viewer} numberStyle={numberStyle} />;
   const makes = Boolean(hierarchies?.missing && !hierarchies.refusal);
   const named = hierarchies && `the ${hierarchies.names.length === 1 ? "Hierarchy" : "Hierarchies"} ${hierarchies.names.map((n) => `“${n}”`).join(", ")}`;
@@ -133,6 +135,7 @@ export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle,
     : add ? "This Starter Kit has nothing to set up. Add it to your Workspace to use what it brings." : "There is nothing to set up: this Starter Kit is in your Workspace.";
   const actions = (
     <div className="space-y-5">
+      {button && <p className={NOTE}>No program and no key needed: <a href="/settings/usage" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{button}</a> on the Usage page does all of this in one step.</p>}
       {unfinished && !blocked && <p className={NOTE}>You started this before. Made so far: {namesWords(unfinished)}. To finish it, name the same people as before; only what is missing is made.</p>}
       {blocked && <p role="alert" className={NOTE}>{blocked}</p>}
       {blocked && limitHelp && <LimitWay help={limitHelp} />}
