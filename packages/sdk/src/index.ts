@@ -212,8 +212,18 @@ export type NewMetric = {
 export type Total = { metric: string; targets: "own" | "parts"; open: boolean; parts: { metric: string; name: string; from: string | null; until: string | null }[] };
 /** A new Total: `parts` are slugs of Metrics you own or edit, with the same period, unit and Aggregation. */
 export type TotalInput = {
-  name: string; parts: string[]; from?: string; targets?: "own" | "parts"; description?: string; calculation_note?: string;
-  other_names?: string[]; decimals?: number; polarity?: "higher" | "lower" | "target"; target_min?: number | null; target_max?: number | null;
+  name: string;
+  /** Slugs of the Metrics to add up, and the day (YYYY-MM-DD) from which they count. */
+  parts: string[];
+  from?: string;
+  targets?: "own" | "parts";
+  decimals?: number;
+  polarity?: "higher" | "lower" | "target";
+  target_min?: number | null;
+  target_max?: number | null;
+  description?: string;
+  calculation_note?: string;
+  other_names?: string[];
 };
 /** Additions to a Total; a Metric already listed is left as it is. */
 export type TotalChange = { add?: { metric: string; from?: string }[]; targets?: "own" | "parts" };
