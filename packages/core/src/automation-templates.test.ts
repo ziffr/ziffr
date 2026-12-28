@@ -1812,6 +1812,12 @@ describe("the sheet templates read single cells and ranges", () => {
     expect(out.skipped.map((s) => s.row)).toEqual(["Summary!F17", "Summary!F18", "Summary!F19"]);
   });
 
+  it("names an error cell by its code alone, also when Google words it out", async () => {
+    const { out } = await read("google-sheets-feed.json", { "cell:a": "Summary!B6", "cell:b": "Summary!B7" },
+      [ok([["#DIV/0! (Function DIVIDE parameter 2 cannot be zero.)"]]), ok([[1]])], [metric("a"), metric("b")]);
+    expect(out.skipped.map((s) => s.why)).toEqual(["the cell holds an error (#DIV/0!)"]);
+  });
+
   it("reads a history by its dates, adds nothing up, and sends no future or filled period", async () => {
     const { asked, out } = await read("excel-feed.json", { "dates:a": "Plan!B3:G3", "values:a": "Actuals!B7:G7" },
       [ok([[46266, "2026-08-15", "Aug 2026", "Jul 2026", "Dec 2026", 46174]]), ok([[5, 6, 7, 8, 9, 10]], [["Double", "Double", "Double", "Double", "Double", "Double"]])],

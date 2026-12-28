@@ -87,7 +87,7 @@ if (Object.keys(settings).some((k) => ['cell', 'dates', 'values'].includes(k.spl
         period = startOf(date, metric.period, metric.current);
         if (period > metric.current) { skip('the period ' + period + ' is in the future', where); continue; }
       }
-      if (isError) { skip('the cell holds an error (' + String(value).slice(0, 12) + ')', where); continue; }
+      if (isError) { skip('the cell holds an error (' + String(value).split(' ')[0].slice(0, 12) + ')', where); continue; }
       if (empty) { skip('the cell is empty', where); continue; }
       if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) >= 1e21) { skip('the cell holds text, not a number', where); continue; }
       // A very small number is written out digit for digit (1e-7 as 0.0000001): the value stays exactly the cell's.
