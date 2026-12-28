@@ -1,11 +1,12 @@
 "use client";
-// A Marketplace Starter Kit as a card (specs 0072 and 0140; GLOSSARY: Marketplace, Starter Kit, New creator, Sample
-// Data): name, one sentence, author, price, whether the Workspace has it, what it contains and works with, and one
-// Metric's tile drawn with Sample Data, which follows when the Installation has fetched and checked the file (a kit
-// without one has a plain card). The listing is not signed: all of it is shown as text. The browser only names kits and
-// versions.
+// A Marketplace Starter Kit as a card (specs 0072, 0140 and 0143; GLOSSARY: Marketplace, Starter Kit, New creator,
+// Sample Data), looking as on the Marketplace: screenshot, logo, name, publisher with its mark, three lines, rating and
+// price, and whether the Workspace has it. A kit without pictures shows one Metric's tile drawn with Sample Data, else
+// its logo. The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
+// come from this server, never from the Marketplace's address.
 import { Component, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import Link from "next/link";
+import { Check, Star } from "lucide-react";
 import type { KitAbout } from "@ziffr/core/kit-browse";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
@@ -15,9 +16,41 @@ import { drawMarketplacePacks } from "@/app/pack-actions";
 import { DashboardTemplatePreview } from "@/components/preview";
 import { unwrap } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { KitCounts, KitFacts } from "./browse";
+
+/** Where this server serves a picture a listing names. */
+export const pictureUrl = (path: string) => `/api/marketplace/picture?path=${encodeURIComponent(path)}`;
+
+/** The screenshot a card shows: the first that is not of a phone, else the first. */
+export const cardShot = (l: Pick<MarketplaceListing, "screenshots">) => l.screenshots?.find((s) => !s.phone) ?? l.screenshots?.[0];
+
+/** Where a kit's own page is; its name goes with it, so that the page finds it beyond the newest list. */
+export const kitPagePath = (l: Pick<MarketplaceListing, "id" | "name">) => `/settings/starter-kits/kit/${l.id}?q=${encodeURIComponent(l.name)}`;
+
+/** A picture that leaves its room to `fallback` when it cannot be shown. */
+export function ListedPicture({ path, alt, className, fallback = null }: { path?: string; alt: string; className?: string; fallback?: React.ReactNode }) {
+  const [broken, setBroken] = useState<string>();
+  if (!path || broken === path) return fallback;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={pictureUrl(path)} alt={alt} loading="lazy" className={className} onError={() => setBroken(path)} />;
+}
+
+/** Who made a kit, as the Marketplace says it: a check mark for Ziffr and partners, the word for anyone else. */
+export function PublisherName({ listing: l, kit }: { listing: Pick<MarketplaceListing, "author">; kit: Pick<KitAbout, "author"> }) {
+  const vouched = kit.author !== "community";
+  return (
+    <span className={cn("inline-flex items-center gap-1 [overflow-wrap:anywhere]", vouched && "font-medium text-foreground")}>
+      {kit.author === "ziffr" ? "Ziffr" : l.author}
+      {vouched ? <span className="inline-grid size-[15px] shrink-0 place-items-center rounded-full bg-[var(--good,#327652)] text-white" title={kit.author === "ziffr" ? "From Ziffr" : "Partner"}><Check aria-hidden className="size-2.5" strokeWidth={3.5} /><span className="sr-only">{kit.author === "ziffr" ? "from Ziffr" : "Partner"}</span></span> : " · Community"}
+    </span>
+  );
+}
+
+/** The rating in words and a star; nothing without a rating. */
+export function RatingWords({ listing: l }: { listing: Pick<MarketplaceListing, "ratingCount" | "ratingAverage"> }) {
+  if (!l.ratingCount || !l.ratingAverage) return null;
+  return <span className="inline-flex items-center gap-1"><Star aria-hidden className="size-3.5 fill-primary text-primary" /><span className="sr-only">Rated </span><span className="fig">{l.ratingAverage.toFixed(1)}</span><span className="sr-only"> of 5</span> <span>({l.ratingCount} {l.ratingCount === 1 ? "rating" : "ratings"})</span></span>;
+}
 
 /** How many Packs one question names. Server actions run one at a time, so a press waits for at most one question. */
 const BATCH = 4;
@@ -131,34 +164,14 @@ export const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,ou
   + "hover:outline-primary/60 hover:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]! "
   + "has-focus-visible:outline-primary/60 has-focus-visible:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]!";
 
-// The one button of a card or row, stretched over all of it. aria-haspopup also keeps Button's press-down shift off it:
-// while shifted, the stretched area would shrink to the name, and a press beside the name would never click.
-function OpenButton({ name, pending, onOpen, className }: { name: string; pending: boolean; onOpen: () => void; className?: string }) {
-  return <Button type="button" aria-haspopup="dialog" variant="ghost" size="text" className={cn("font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress", className)} aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{name}</Button>;
-}
-
 /** The mark on a card of a Pack the Workspace has. */
 export const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
 
-/** Who made it: "From Ziffr", or the author by name, a partner said to be one, and whether the creator is new. */
-function Creator({ listing: l, kit }: { listing: MarketplaceListing; kit: KitAbout }) {
-  return (
-    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-      <span>{kit.author === "ziffr" ? "From Ziffr" : `By ${l.author}`}</span>
-      {kit.author === "partner" && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">Partner</span>}
-      {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">New creator</span>}
-    </p>
-  );
-}
-
-type ShownListing = {
+/** One Marketplace Pack as a card; the whole card leads to its page. */
+export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, tile = 0, installed, update, viewer, numberStyle }: {
   listing: MarketplaceListing; installed: boolean;
-  /** A Pack is being opened: no second one is asked for. */
-  pending: boolean; onOpen: () => void;
-};
-
-/** One of the few Marketplace Packs shown as a card; the whole card opens it. */
-export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, tile = 0, installed, pending, onOpen, viewer, numberStyle }: ShownListing & {
+  /** The Marketplace has a newer version of the installed kit. */
+  update?: boolean;
   /** What the kit is filtered and labelled by. */
   kit: KitAbout;
   /** The short sentence this Ziffr ships for one of its own kits; a moderator's description comes first. */
@@ -172,31 +185,38 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
   because?: string;
   viewer: string; numberStyle: NumberStyle;
 }) {
+  const shot = cardShot(l);
+  const drawn = <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} />;
+  const logo = l.icon && <div className="grid h-[140px] place-items-center border-b border-border bg-muted"><ListedPicture path={l.icon} alt="" className="size-20 rounded-lg border border-border bg-white object-contain p-2" /></div>;
+  // A drawing that is on its way, or there, goes first; a kit that has neither shows its logo.
+  const without = drawing !== undefined && !drawing?.picture ? logo || null : drawn;
   return (
     <li data-kit={drawingName(l)} className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
-      <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} />
-      <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <h3 className="min-w-0 flex-1 text-base leading-snug font-medium [overflow-wrap:anywhere]"><OpenButton name={l.name} pending={pending} onOpen={onOpen} /></h3>
-          <span className="ml-auto flex shrink-0 items-center gap-2 leading-snug">
-            {installed && <InstalledMark />}
-            {/* Says that there is more to see. Only a cue: the card's one button lies over it. */}
-            <span aria-hidden className="flex items-center gap-0.5 text-xs leading-5.5 text-muted-foreground group-hover/card:text-foreground group-has-focus-visible/card:text-foreground">
-              <span>Details</span> <ArrowRight className="size-3" />
-            </span>
-            {heart}
-          </span>
+      <ListedPicture path={shot?.path} alt="" className="h-[140px] w-full border-b border-border bg-muted object-cover object-left-top" fallback={without} />
+      <div className="flex items-start gap-2.5 px-4 pt-3.5 pb-0.5">
+        {l.icon && shot && <ListedPicture path={l.icon} alt="" className="size-10 shrink-0 rounded-lg border border-border bg-white object-contain p-1" />}
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
+            {/* The card's one link, stretched over all of it. */}
+            <Link href={kitPagePath(l)} className="after:absolute after:inset-0 after:z-10">{l.name}</Link>
+          </h3>
+          <p className="text-[0.8125rem] text-muted-foreground"><PublisherName listing={l} kit={kit} /></p>
         </div>
-        <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
-        {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
-        <KitCounts kit={kit} />
-        <KitFacts kit={kit} />
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 pt-1">
-          <Creator listing={l} kit={kit} />
-          <p className="ml-auto text-xs font-medium [overflow-wrap:anywhere]">{l.priceText ?? (kit.priced ? "Paid" : "Free")}</p>
+        {heart && <span className="-mt-2 -mr-3">{heart}</span>}
+      </div>
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pt-2 pb-3.5">
+        <p className="line-clamp-3 text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
+        {because && <p className="text-xs text-muted-foreground">Suggested: matches {because}</p>}
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
+          <p className="font-[550] [overflow-wrap:anywhere]">{l.priceText ?? (kit.priced ? "Paid" : "Free")}</p>
+          <p className="text-xs text-muted-foreground"><RatingWords listing={l} /></p>
+          {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-xs">New creator</span>}
+          <span className="ml-auto flex items-center gap-1">
+            {installed && <InstalledMark />}
+            {update && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Update</span>}
+          </span>
         </div>
       </div>
     </li>
   );
 }
-

@@ -6,17 +6,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
 
-const spies = vi.hoisted(() => ({ searchPacks: vi.fn(), readFromMarketplace: vi.fn(), refresh: vi.fn(), openPack: vi.fn(), close: vi.fn(), drawn: vi.fn() }));
+const spies = vi.hoisted(() => ({ searchPacks: vi.fn(), refresh: vi.fn(), drawn: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: spies.refresh, push: vi.fn() }) }));
-vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ open: vi.fn(), close: spies.close }) }));
-vi.mock("@/app/pack-actions", () => ({ searchPacks: spies.searchPacks, readFromMarketplace: spies.readFromMarketplace, installFromTheMarketplace: vi.fn() }));
-vi.mock("./marketplace-pack", () => ({ useOpenMarketplacePack: () => spies.openPack }));
-vi.mock("./after-install", () => ({ useAfterInstall: () => vi.fn() }));
+vi.mock("@/app/pack-actions", () => ({ searchPacks: spies.searchPacks }));
 vi.mock("./marketplace-card", () => ({
   cardTiles: () => [],
+  cardShot: () => undefined,
   drawingName: (l: { id: string; version: string }) => `${l.id}@${l.version}`,
   useCardDrawings: (packs: { id: string }[]) => { spies.drawn(packs.map((p) => p.id)); return {}; },
-  MarketplacePackCard: ({ listing, line, because, heart, onOpen }: { listing: MarketplaceListing; line?: string; because?: string; heart?: React.ReactNode; onOpen: () => void }) => <li data-card data-kit={`${listing.id}@${listing.version}`}><button onClick={onOpen}>{listing.name}</button><p>{line ?? listing.summary}</p>{because && <p>Matches {because}</p>}{heart}</li>,
+  MarketplacePackCard: ({ listing, line, because, heart }: { listing: MarketplaceListing; line?: string; because?: string; heart?: React.ReactNode }) => <li data-card data-kit={`${listing.id}@${listing.version}`}><button>{listing.name}</button><p>{line ?? listing.summary}</p>{because && <p>Matches {because}</p>}{heart}</li>,
 }));
 import { FindPacks, TYPING_PAUSE_MS } from "./find";
 import type { Browsing } from "./browse";
@@ -39,6 +37,11 @@ function Held(props: { first: FoundPacks; installed: string[]; tab: "all" | "fav
   const [sort, setSort] = useState<KitSort>("suggested");
   const browsing: Browsing = { filter, setFilter, sort, setSort };
   return <FindPacks {...props} favourites={new Set(props.favourites)} onFavourite={flip} browsing={browsing} viewer="me" numberStyle="1,234.5" />;
+}
+function Tagged() {
+  const [filter, setFilter] = useState<KitFilter>({});
+  const [sort, setSort] = useState<KitSort>("suggested");
+  return <FindPacks first={first} installed={[]} tab="all" favourites={new Set<string>()} onFavourite={flip} browsing={{ filter, setFilter, sort, setSort }} viewer="me" numberStyle="1,234.5" initialTag="crm" />;
 }
 const show = (list: FoundPacks = first, installed: string[] = [], tab: "all" | "favourites" = "all", favourites: string[] = []) => act(async () => root.render(<Held first={list} installed={installed} tab={tab} favourites={favourites} />));
 const tickBox = async (label: string) => {
@@ -184,31 +187,11 @@ describe("search, filters and tags", () => {
     expect(spies.searchPacks).toHaveBeenCalledTimes(2);
   });
 
-  it("opens the set-up at its first question: the preview was seen here", async () => {
-    spies.readFromMarketplace.mockResolvedValue({ ok: true, preview: { items: [{ kind: "dashboard" }] } });
-    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
-    await show();
-    await act(async () => [...host.querySelectorAll<HTMLButtonElement>("li button")].find((b) => b.textContent === "Sales")!.click());
-    await wait(0);
-    await act(async () => spies.openPack.mock.calls[0]![0].install({ assistantTexts: false }));
-    expect(assign).toHaveBeenCalledWith("/use-pack/ziffr~sales~1.0.0?from=preview");
-    assign.mockRestore();
-  });
-
-  it("shows the Packs with a tag pressed on a Pack's page, and takes the tag away again", async () => {
-    spies.readFromMarketplace.mockResolvedValue({ ok: true, preview: { items: [] } });
-    await show();
-    await type("sales");
+  it("starts with the tag a kit's page led here with, and takes it away again", async () => {
+    await act(async () => root.render(<Tagged />));
     await wait();
-    await act(async () => [...host.querySelectorAll<HTMLButtonElement>("li button")].find((b) => b.textContent === "Sales")!.click());
-    await wait(0);
-    await act(async () => spies.openPack.mock.calls[0]![0].onTag("crm"));
-    await wait(0);
-    expect(spies.close).toHaveBeenCalled();
-    // The tag alone: the words and filters before it are gone.
     expect(spies.searchPacks).toHaveBeenLastCalledWith("", { tag: "crm" });
     await press("crm");
     expect(rows()[0]).toBe("Finance");
   });
 });
-

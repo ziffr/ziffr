@@ -36,6 +36,7 @@ export type PacksView = "find" | "favourites" | "installed" | "made";
 const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
 
 type Props = {
+  /** The Pack Tag a kit's page led here with. */ tag?: string;
   /** Kit Solutions installed from or into this Workspace, for Owners and Admins. */ solutions?: InstalledSolution[];
   installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null;
   /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null;
@@ -50,7 +51,7 @@ type Props = {
 };
 
 /** The Starter Kits page's views, with what the page found the viewer may see. */
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [], favourites = null }: Props) {
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [], favourites = null, tag }: Props) {
   const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["made" as const] : [])];
   // Owners and Admins start at All; everyone else at what is installed.
   const firstView: PacksView = manages ? "find" : "installed";
@@ -123,7 +124,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
     );
   };
   const listing = (tab: "all" | "favourites") => marketplace && (
-    <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} viewer={viewer} numberStyle={numberStyle} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
+    <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} updatable={installed.filter((p) => offered(p).length).map((p) => p.packId)} initialTag={tag} viewer={viewer} numberStyle={numberStyle} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
       unlisted={tab === "favourites" ? (listed) => rows(sortKits(filterKits(inTab(installedKits, tab, hearts).filter((k) => !listed.has(k.id)), filter), sort), "Installed Favourites") : undefined} />
   );
   // A Member has Favourites of what is installed only: they find no kits.

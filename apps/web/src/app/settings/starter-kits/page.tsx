@@ -22,9 +22,10 @@ import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 import { listKitFavourites } from "@ziffr/core/kit-favourites";
 
-export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> }) {
+export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[]; tag?: string | string[] }> }) {
   // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
-  const view = (await searchParams)?.view;
+  // A kit's page leads here with a Pack Tag (?tag=); it only narrows the Marketplace's own search.
+  const { view, tag } = (await searchParams) ?? {};
   const actor = await currentActor();
   // "My Starter Kits" is under Developer now; the old address of the view leads there, where there are drafts to show.
   if (view === "mine" && mayHavePackDrafts(actor) && !(await isDemo())) redirect("/developer-tools/packs");
@@ -87,6 +88,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         favourites={favourites}
         after={after}
         view={typeof view === "string" ? view : undefined}
+        tag={typeof tag === "string" ? tag.slice(0, 40) : undefined}
       />
     </ListPage>
   );

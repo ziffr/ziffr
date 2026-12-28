@@ -92,11 +92,11 @@ export const marketplaceTls = outboundTls;
 export const marketplaceTransport = {
   /** Sends one request to an https address the core checked, and reads at most `maxBytes` of the answer. No redirect is
    * followed and the whole request ends within MARKETPLACE_TIMEOUT_MS (the shared rules: outbound-request.ts). */
-  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean }): Promise<Answer> =>
+  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean; binary?: boolean }): Promise<Answer> =>
     outboundRequest(url, {
       method: init.method, body: init.body, maxBytes: init.maxBytes, deadlineMs: Math.min(init.deadlineMs ?? MARKETPLACE_TIMEOUT_MS, MARKETPLACE_TIMEOUT_MS),
       // A Signal (`bare`) says nothing but its two fields: no version and no header of its own beyond the body's type.
-      bare: init.bare, headers: { ...(init.bare ? {} : { accept: "application/json" }), ...(init.body ? { "content-type": "application/json" } : {}) },
+      bare: init.bare, binary: init.binary, headers: { ...(init.bare ? {} : { accept: "application/json" }), ...(init.body ? { "content-type": "application/json" } : {}) },
       allowPrivate: init.env.ZIFFR_ALLOW_PRIVATE_MARKETPLACE === "1",
     }),
 };

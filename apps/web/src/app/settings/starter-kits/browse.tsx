@@ -3,7 +3,7 @@
 // the filter column with its counts, the result count and sort, and what every card says about its kit. The rules are
 // the pure ones of the core (kit-browse.ts); nothing here decides who may see a kit, only which of the listed ones show.
 import { useId, useState } from "react";
-import { Heart, SlidersHorizontal, Star } from "lucide-react";
+import { Heart, SlidersHorizontal, Star, X } from "lucide-react";
 import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
 import { CONTAINS_LABELS } from "@ziffr/pack/classify";
 import { CLASSIFYING_LABELS } from "@ziffr/pack/audience";
@@ -18,6 +18,8 @@ const TITLES: Record<KitGroup, string> = {
   createdBy: "Created by", functions: CLASSIFYING_LABELS.functions, contains: "Contains", worksWith: "Works with", price: "Price",
   industries: CLASSIFYING_LABELS.industries, employeeBands: CLASSIFYING_LABELS.employeeBands, segments: CLASSIFYING_LABELS.segments,
 };
+// The order of the Marketplace's filter column.
+const ORDERED: KitGroup[] = ["functions", "worksWith", "createdBy", "price", "contains", "industries", "employeeBands", "segments"];
 const AUTHORS: Record<string, string> = { ziffr: "From Ziffr", partner: "Partner", community: "Community" };
 
 /** What a filter value is called on screen. */
@@ -47,11 +49,11 @@ function Column({ kits, filter, setFilter }: { kits: readonly BrowseKit[]; filte
   };
   return (
     <>
-      {kitGroups(kits, filter).filter((g) => g.options.length).map(({ group, options, more }) => {
+      {kitGroups(kits, filter).filter((g) => g.options.length).sort((a, b) => ORDERED.indexOf(a.group) - ORDERED.indexOf(b.group)).map(({ group, options, more }) => {
         const all = open.includes(group);
         return (
           <fieldset key={group} className="min-w-0">
-            <legend className="mb-1 text-sm font-medium">{TITLES[group]}</legend>
+            <legend className="mb-1 text-sm font-semibold">{TITLES[group]}</legend>
             {options.filter((o) => all || !o.more).map((o) => (
               <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm lg:min-h-8 pointer-coarse:min-h-11">
                 <Checkbox checked={filter[group]?.includes(o.value) ?? false} onCheckedChange={() => toggle(group, o.value)} />
@@ -90,7 +92,7 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
         <Button type="button" variant="outline" className="h-11 lg:hidden" aria-expanded={open} aria-controls={open ? column : undefined} onClick={() => setOpen((v) => !v)}>
           <SlidersHorizontal aria-hidden /> Filter{n ? ` (${n})` : ""}
         </Button>
-        <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground">{count} {count === 1 ? "Starter Kit" : "Starter Kits"}</p>
+        <p role="status" className="min-w-0 flex-1 text-base font-semibold">{count} {count === 1 ? "Starter Kit" : "Starter Kits"}</p>
         {n > 0 && <Button type="button" variant="ghost" className="h-11 lg:h-9 pointer-coarse:h-11" onClick={() => setFilter({})}>Clear filters</Button>}
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground max-[420px]:sr-only">Sort</span>
@@ -99,8 +101,19 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
           </NativeSelect>
         </label>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
-        <div id={column} aria-label="Filter" role="group" className={cn("space-y-4 max-lg:rounded-[var(--radius-card)] max-lg:border max-lg:border-border max-lg:p-3", !open && "max-lg:hidden")}>
+      {n > 0 && (
+        <ul aria-label="Chosen filters" className="flex flex-wrap gap-2">
+          {ORDERED.flatMap((group) => (filter[group] ?? []).map((value) => (
+            <li key={`${group}:${value}`} className="min-w-0">
+              <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full rounded-full whitespace-normal [overflow-wrap:anywhere] lg:min-h-9 pointer-coarse:min-h-11" onClick={() => setFilter({ ...filter, [group]: filter[group]!.filter((v) => v !== value) })}>
+                {valueLabel(group, value)} <X aria-hidden /><span className="sr-only">: remove this filter</span>
+              </Button>
+            </li>
+          )))}
+        </ul>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[13.75rem_minmax(0,1fr)] lg:gap-x-8">
+        <div id={column} aria-label="Filter" role="group" className={cn("stock space-y-4 rounded-[var(--radius-card)] p-4", !open && "max-lg:hidden")}>
           <Column kits={kits} filter={filter} setFilter={setFilter} />
         </div>
         <div className="min-w-0 space-y-4">{children}</div>

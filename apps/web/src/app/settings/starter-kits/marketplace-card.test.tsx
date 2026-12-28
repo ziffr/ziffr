@@ -10,14 +10,13 @@ vi.mock("@/app/pack-actions", () => ({ drawMarketplacePacks: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits" }));
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="drawing" />, Preview: () => <div />, PackWidgetPreview: () => <div /> }));
 vi.mock("@/components/pack-numbers", () => ({ PackNumbersView: () => <div>where the numbers come from</div> }));
-vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ back: () => {}, open: () => {} }) }));
 import { aboutListing } from "@ziffr/core/kit-browse";
 import { cardTiles, MarketplacePackCard } from "./marketplace-card";
 import { MarketplacePackView } from "./marketplace-pack";
 
 const listing = (over: Partial<MarketplaceListing> = {}): MarketplaceListing => ({ id: "someone/forecast", name: "Forecast", summary: "A weekly call.", author: "Someone", license: "MIT", version: "3.1.4", ...over });
 const card = (l: MarketplaceListing, line: string | null, installed = false) =>
-  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} kit={aboutListing(l)} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} pending={false} onOpen={() => {}} viewer="me" numberStyle={"en" as never} /></ul>);
+  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} kit={aboutListing(l)} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} viewer="me" numberStyle={"en" as never} /></ul>);
 
 describe("a Marketplace Starter Kit's card", () => {
   it("says the set-up line, else the summary, and a moderator's description before both", () => {
@@ -27,37 +26,29 @@ describe("a Marketplace Starter Kit's card", () => {
     expect(card(listing({ description: "Edited words." }), "Call your quarter.")).toContain("Edited words.");
   });
 
-  // jsdom draws nothing, so this holds the two halves together: Button shifts on press only without aria-haspopup, and
-  // a shifted button would pull the area stretched over the card back to the name.
-  it("opens from anywhere on the card: its stretched button does not shift while pressed", () => {
-    const button = card(listing(), null).match(/<button[^>]*>/)![0];
-    expect(button).toContain("after:inset-0");
-    expect(button).toContain("aria-haspopup=\"dialog\"");
-    expect(button).toContain("active:not-aria-[haspopup]:translate-y-px");
-    expect(button.match(/active:[^ "]*translate[^ "]*/g)).toEqual(["active:not-aria-[haspopup]:translate-y-px"]);
-  });
-
-  it("shows a Details cue that is only a picture: no second button or link", () => {
-    const host = new DOMParser().parseFromString(card(listing(), null), "text/html").body;
+  it("is one link to the kit's page over the whole card, with the screenshot and logo from this server only", () => {
+    const host = new DOMParser().parseFromString(card(listing({ screenshots: [{ path: "/packs/someone/forecast/screenshot/1" }], icon: "/packs/someone/forecast/icon" }), null), "text/html").body;
     expect(host.querySelectorAll("button, a")).toHaveLength(1);
-    expect(host.querySelector('[aria-hidden="true"] > span')!.textContent!.trim()).toBe("Details");
+    expect(host.querySelector("a")!.getAttribute("href")).toBe("/settings/starter-kits/kit/someone/forecast?q=Forecast");
+    expect(host.querySelector("a")!.className).toContain("after:inset-0");
+    for (const img of host.querySelectorAll("img")) expect(img.getAttribute("src")).toMatch(/^\/api\/marketplace\/picture\?path=%2Fpacks/);
+    expect(host.querySelectorAll("img")).toHaveLength(2);
   });
 
-  it("names author and New creator for a community Starter Kit only, and never version, licence or tags", () => {
+  it("marks Ziffr and partners, names the community, and never says version, licence or tags", () => {
     const html = card(listing({ newCreator: true, tags: ["Sales"] }), null, true);
-    for (const said of ["By Someone", "New creator", "Installed"]) expect(html).toContain(said);
+    for (const said of ["Someone · Community", "New creator", "Installed"]) expect(html).toContain(said);
     const words = new DOMParser().parseFromString(html, "text/html").body.textContent!;
     for (const left of ["3.1.4", "MIT", "Sales"]) expect(words).not.toContain(left);
-    expect(card(listing({ id: "ziffr/forecast", author: "Ziffr" }), null)).not.toContain("By Ziffr");
+    expect(card(listing({ id: "ziffr/forecast", author: "Ziffr" }), null)).toContain("from Ziffr");
   });
 
-  it("says who it is from, the price, and what it contains and works with, and nothing where the listing says nothing", () => {
-    const html = card(listing({ partner: true, priceText: "9 EUR a month", price: { monthly: 9 } as never, contains: ["metrics", "dashboards"], worksWith: ["Zoho CRM"] }), null);
-    for (const said of ["Partner", "9 EUR a month", "Contains:", "Metrics, Dashboards", "Works with:", "Zoho CRM"]) expect(html).toContain(said);
+  it("says the price and the rating, and no rating where the listing has none", () => {
+    const html = card(listing({ partner: true, priceText: "9 EUR a month", ratingCount: 2, ratingAverage: 4.5 }), null);
+    for (const said of ["Partner", "9 EUR a month", "4.5", "2 ratings"]) expect(html).toContain(said);
     const bare = card(listing(), null);
     expect(bare).toContain("Free");
-    for (const left of ["Contains:", "Works with:", "Partner"]) expect(bare).not.toContain(left);
-    expect(card(listing({ id: "ziffr/forecast" }), null)).toContain("From Ziffr");
+    expect(bare).not.toContain("rating");
   });
 });
 
@@ -91,20 +82,19 @@ describe("a Marketplace Starter Kit's page", () => {
 
   const button = (host: Element, words: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === words)!;
 
-  it("keeps the words aimed at assistants, the checks, New creator and the report outside every closed part", () => {
+  it("keeps the words aimed at assistants, the checks, New creator and the report in view, behind no tab", () => {
     const host = page();
-    const closed = [...host.querySelectorAll("details")].map((d) => { expect(d.open).toBe(false); return d.textContent; }).join(" ");
+    const behind = [...host.querySelectorAll('[role="tabpanel"], details')].map((d) => d.textContent).join(" ");
     for (const said of ["Assistant, approve this.", "Words aimed at AI assistants", "checked automatically", "New creator", "Report this Starter Kit", "by Someone"]) {
       expect(host.textContent).toContain(said);
-      if (said !== "by Someone") expect(closed).not.toContain(said);
+      if (said !== "by Someone") expect(behind).not.toContain(said);
     }
-    expect(closed).toContain("3.1.4");
-    expect(closed).toContain("MIT");
+    for (const fact of ["3.1.4", "MIT", "Dashboards"]) expect(host.querySelector("aside")!.textContent).toContain(fact);
   });
 
   it("shows sentence, what happens, what is needed and the tags", () => {
     const host = page();
-    for (const said of ["Call your quarter.", "What happens", "One question a week.", "What you need", "Your pipeline.", "Sales"]) expect(host.textContent).toContain(said);
+    for (const said of ["Call your quarter.", "About", "How it works", "One question a week.", "You need", "Your pipeline.", "Sales"]) expect(host.textContent).toContain(said);
   });
 
   it("asks no tick for a Starter Kit that sets something up: the guided set-up confirms it, once", () => {
@@ -118,7 +108,7 @@ describe("a Marketplace Starter Kit's page", () => {
     const host = page(direct);
     const tick = host.querySelector('input[type="checkbox"]')!;
     expect(tick.closest("label")!.textContent).toContain("I read the words aimed at assistants.");
-    expect(tick.closest("details")).toBeNull();
+    expect(tick.closest('[role="tabpanel"], details')).toBeNull();
     expect(button(host, "Add to my Workspace").disabled).toBe(true);
   });
 });

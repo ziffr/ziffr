@@ -8,25 +8,17 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { toast } from "sonner";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { becauseText } from "@ziffr/core/pack-ranking";
 import { aboutListing, filterKits, inTab, sortKits, withOfferedSystems, type BrowseKit, type KitFilter } from "@ziffr/core/kit-browse";
-import { installFromTheMarketplace, installSolutionFromTheMarketplace, readFromMarketplace, searchPacks } from "@/app/pack-actions";
+import { searchPacks } from "@/app/pack-actions";
 import { PHONE_TEXT_LINK } from "@/app/setup/phone";
-import { fromPath, marketplaceSetUpPath, setsUp } from "@/app/use-pack/paths";
-import { useSlideOver } from "@/components/slide-over-host";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Refused, shown, unwrap } from "@/lib/action-error";
-import { useAfterInstall } from "./after-install";
+import { shown, unwrap } from "@/lib/action-error";
 import { FavouriteHeart, KitLayout, type Browsing } from "./browse";
-import { cardTiles, drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
-import { useOpenMarketplacePack } from "./marketplace-pack";
-import { PartnerContact } from "./partner-offer";
-import { SolutionDialog } from "./solution-dialog";
-import type { SolutionPreview } from "@ziffr/core/solutions";
+import { cardShot, cardTiles, drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
 import { useSeen } from "./use-seen";
 
 /** The pause after the last letter typed before the Marketplace is asked. */
@@ -60,6 +52,10 @@ type Props = {
   first: FoundPacks;
   /** The pack ids of the Workspace's Starter Kits. */
   installed: string[];
+  /** Those of them with a newer version. */
+  updatable?: string[];
+  /** The Pack Tag a kit's page led here with. */
+  initialTag?: string;
   viewer: string; numberStyle: NumberStyle;
   tab: "all" | "favourites";
   favourites: ReadonlySet<string>;
@@ -71,17 +67,10 @@ type Props = {
 };
 
 /** The cards of the Marketplace's Starter Kits, for one tab. */
-export function FindPacks({ first, installed, viewer, numberStyle, tab, favourites, onFavourite, browsing, unlisted }: Props) {
+export function FindPacks({ first, installed, updatable = [], viewer, numberStyle, tab, favourites, onFavourite, browsing, unlisted, initialTag = "" }: Props) {
   const router = useRouter();
-  const added = useAfterInstall();
-  const panel = useSlideOver();
-  const openPack = useOpenMarketplacePack();
-  // A Starter Kit of several Workspaces is chosen for in its own dialog.
-  const [solution, setSolution] = useState<{ listing: MarketplaceListing; preview: SolutionPreview; partner?: string } | null>(null);
-  const [share, setShare] = useState(false);
-  const [opening, startOpening] = useTransition();
   const [checking, startChecking] = useTransition();
-  const [choice, setChoice] = useState<Choice>({ q: "", tag: "" });
+  const [choice, setChoice] = useState<Choice>({ q: "", tag: initialTag });
   const [answer, setAnswer] = useState<Answer | null>(null);
   // The number of the last question: an answer to an earlier one is dropped.
   const last = useRef(0);
@@ -138,7 +127,7 @@ export function FindPacks({ first, installed, viewer, numberStyle, tab, favourit
   const visible = sortKits(filterKits(tabbed, browsing.filter), browsing.sort);
   // Only the cards that have been in view have a picture, so only their files are asked for.
   const { seen, watch } = useSeen();
-  const drawings = useCardDrawings(visible.filter((k) => seen.has(drawingName(k.listing))).map((k) => k.listing));
+  const drawings = useCardDrawings(visible.filter((k) => seen.has(drawingName(k.listing)) && !cardShot(k.listing)).map((k) => k.listing));
   const tiles = cardTiles(visible.map((k) => drawings[drawingName(k.listing)]));
 
   if (!first.reachable) return <><NotReachable pending={checking} onCheck={() => startChecking(() => router.refresh())} />{unlisted?.(new Set())}</>;
@@ -146,26 +135,6 @@ export function FindPacks({ first, installed, viewer, numberStyle, tab, favourit
   // From the server, for Ziffr's own Packs only; a search brings those of what it found.
   const lines: Record<string, string> = { ...first.lines, ...found?.lines };
 
-  const open = (l: MarketplaceListing) => startOpening(async () => {
-    try {
-      const res = unwrap(await readFromMarketplace(l.id, l.version));
-      if (!res.ok) throw new Refused(`The Marketplace's file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
-      if (res.solution) { setShare(false); setSolution({ listing: l, preview: res.solution, partner: res.partner }); return; }
-      const { preview } = res;
-      openPack({
-        partner: res.partner, terms: res.terms, preview, listing: l, installed: installed.includes(l.id), viewer, numberStyle,
-        // One tag at a time, and nothing else with it, so that every Pack with the tag shows.
-        onTag: (tag) => { panel.close(); browsing.setFilter({}); typed.current = ""; setChoice({ q: "", tag }); },
-        install: async ({ assistantTexts, shareContact, terms }) => {
-          // A Pack that sets something up is installed by the guided set-up, at "Set it up", which is where the person
-          // confirms what it asks. The whole page is loaded, with nothing of this one left open. The preview has been
-          // seen here, so the flow opens at its first question and "Use this pack" is pressed only once.
-          if (setsUp(preview.items.map((i) => i.kind))) return window.location.assign(fromPath(marketplaceSetUpPath(l.id, l.version), "preview"));
-          added(unwrap(await installFromTheMarketplace(l.id, l.version, { assistantTexts, shareContact, terms })), preview);
-        },
-      });
-    } catch (e) { toast.error("Not done", { description: shown(e) }); }
-  });
   const clear = () => { typed.current = ""; setChoice({ q: "", tag: "" }); browsing.setFilter({}); };
   const profile = <Link href="/settings/workspace" className={PHONE_TEXT_LINK}>Workspace Profile</Link>;
 
@@ -202,10 +171,10 @@ export function FindPacks({ first, installed, viewer, numberStyle, tab, favourit
         )}
         {visible.length > 0 && !(failed && "found" in failed) && (
           <div className="@container" ref={watch}>
-            <ul aria-label="Starter Kits" className="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-3">
+            <ul aria-label="Starter Kits" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
               {visible.map((k, i) => (
                 <MarketplacePackCard key={k.id} listing={k.listing} kit={k} line={lines[k.id]} because={tab === "all" && !searching ? because.get(k.id) : undefined}
-                  drawing={drawings[drawingName(k.listing)]} tile={tiles[i]} installed={k.installed} pending={opening} onOpen={() => open(k.listing)} viewer={viewer} numberStyle={numberStyle}
+                  drawing={drawings[drawingName(k.listing)]} tile={tiles[i]} installed={k.installed} update={updatable.includes(k.id)} viewer={viewer} numberStyle={numberStyle}
                   heart={onFavourite && <FavouriteHeart name={k.name} on={favourites.has(k.id)} onToggle={() => onFavourite(k.id)} />} />
               ))}
             </ul>
@@ -214,17 +183,6 @@ export function FindPacks({ first, installed, viewer, numberStyle, tab, favourit
         {(found?.full ?? full) && !waiting && <p className="text-sm text-muted-foreground">Showing the first 50 Starter Kits the Marketplace found. Narrow the search or choose a filter to see others.</p>}
         {unlisted?.(new Set(listed.map((l) => l.id)))}
       </KitLayout>
-      {solution && (
-        <SolutionDialog preview={solution.preview} onClose={() => setSolution(null)}
-          waiting={Boolean(solution.partner && solution.preview.terms) && !share}
-          above={solution.partner ? <PartnerContact partner={solution.partner} required={Boolean(solution.preview.terms)} checked={share} onChange={setShare} /> : undefined}
-          onInstall={async (choices) => {
-            const made = unwrap(await installSolutionFromTheMarketplace(solution.listing.id, solution.listing.version, { ...choices, shareContact: share ? solution.partner : undefined }));
-            toast.success(`${made.workspaces.length} Workspaces created`, { description: made.workspaces.map((w) => w.name).join(", ") });
-            setSolution(null);
-            router.refresh();
-          }} />
-      )}
     </div>
   );
 }
