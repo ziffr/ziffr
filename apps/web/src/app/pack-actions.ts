@@ -8,15 +8,24 @@ import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
 import { installSolution, previewSolutionFile, removeSolution, type SolutionChoices } from "@ziffr/core/solutions";
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
+import { setKitFavourite } from "@ziffr/core/kit-favourites";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
-import { findPacks, installFromMarketplace, installMarketplaceSolution, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
+import { findPacks, installFromMarketplace, installMarketplaceSolution, kitComments, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
 import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
 import { dashboardPackOffer } from "@ziffr/core/dashboard-pack-offer";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
 import { readPackUpdate, readUninstall, takeNewVersion, uninstallPack, updatePackFile } from "@ziffr/core/pack-updates";
+
+/** Marks or unmarks one Starter Kit as the viewer's own Favourite (spec 0140); the core checks the id and who asks. */
+export async function favouriteStarterKit(id: string, favourite: boolean) {
+  return attempt(async () => {
+    await setKitFavourite(await currentActor(), String(id ?? ""), favourite === true);
+    revalidatePath("/settings/starter-kits");
+  });
+}
 
 /** Deletes one of the viewer's own Pack Drafts (spec 0073); the core refuses anyone else's. */
 export async function removePackDraft(id: string) {
@@ -158,6 +167,12 @@ export async function drawMarketplacePacks(packs: { packId: string; version: str
 /** A Marketplace Pack's Preview, its signature checked; nothing is written. */
 export async function readFromMarketplace(packId: string, version: string) {
   return attempt(async () => readMarketplacePack(await currentActor(), String(packId ?? ""), String(version ?? "")));
+}
+
+/** A page of the Comments on a listed Starter Kit (spec 0141); the core checks the id, the page and who asks, and
+ * checks what the Marketplace answers. */
+export async function readKitComments(packId: string, page: number) {
+  return attempt(async () => kitComments(await currentActor(), String(packId ?? ""), Number(page)));
 }
 
 /** Installs a Pack from the Marketplace, its signature checked. */

@@ -198,7 +198,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
         {done && (
           <div ref={stepsRef} className="scroll-mt-2 space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
             <p className="font-medium">Downloaded <code className="break-all">{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
-            <AutomationHere url={done.automationUrl} />
+            <AutomationHere url={done.automationUrl} change={done.changeAddress} />
             {done.login && <p>Still to add in n8n: the other system&rsquo;s own login ({done.login}). Ziffr never sees it.</p>}
             <SheetStillOpen missing={done.whereMissing} />
             {done.rows && done.startSheet && <StarterSheetLinks startSheet={done.startSheet} slugs={done.metrics.map((m) => m.slug)} />}

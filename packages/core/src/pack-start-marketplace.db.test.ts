@@ -41,6 +41,8 @@ beforeEach(async () => {
   sent = [];
   serve(FILE);
   marketplaceTransport.request = async (url, init) => {
+    // Signals (kit-signals.db.test.ts) go out on their own after an install; they are not what these tests count.
+    if (url.pathname === "/v1/signals") return { status: 204, body: "", tooBig: false };
     sent.push({ method: init.method, url: url.href, body: init.body });
     return `${init.method} ${url.pathname}` === PATH ? { tooBig: false, ...answer() } : { status: 404, body: "", tooBig: false };
   };

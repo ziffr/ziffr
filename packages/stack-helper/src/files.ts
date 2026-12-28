@@ -1,21 +1,22 @@
 // The files the stack helper reads and writes (spec 0142, ticket #3812). A tool names a file only inside the work folder;
 // backups and secrets live in the helper's home folder, outside any repository.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-/** The full path of a JSON file inside `folder`; refuses anything outside it, hidden names and links that lead out. */
+/** The full path of a JSON file inside `folder`; refuses anything outside it, hidden names and links. */
 export function inFolder(folder: string, file: string): string {
   const full = resolve(folder, file);
   const rel = relative(folder, full);
   const parts = rel.split(sep);
   if (!rel || isAbsolute(rel) || parts[0] === ".." || parts.some((p) => p.startsWith("."))) throw new Error("Name a file inside the helper's work folder, with no hidden folder or file.");
   if (extname(full) !== ".json") throw new Error("The helper reads and writes .json files only.");
-  if (existsSync(folder)) {
-    // The nearest part that exists must still be inside, whatever links it goes through.
-    let there = full;
-    while (!existsSync(there) && dirname(there) !== there) there = dirname(there);
-    const real = relative(realpathSync(folder), realpathSync(there));
-    if (isAbsolute(real) || real.split(sep)[0] === "..") throw new Error("That path leads out of the helper's work folder.");
+  // No link below the work folder, also not one that leads nowhere yet: a write would follow it out.
+  let there = folder;
+  for (const part of parts) {
+    there = join(there, part);
+    const stat = lstatSync(there, { throwIfNoEntry: false });
+    if (!stat) break;
+    if (stat.isSymbolicLink()) throw new Error("That path goes through a link. Name a file that is really in the helper's work folder.");
   }
   return full;
 }

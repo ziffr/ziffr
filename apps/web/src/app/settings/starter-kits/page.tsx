@@ -18,9 +18,9 @@ import { listIncludedPackCards } from "@ziffr/core/included-pack-cards";
 import { PacksScreen } from "./screen";
 import { KitTerms } from "./kit-terms";
 import { ImportFromFile } from "./import-file";
-import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
+import { listKitFavourites } from "@ziffr/core/kit-favourites";
 
 export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> }) {
   // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
@@ -55,10 +55,11 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const after = manages ? await packCards(actor) : [];
   // The viewer's own Pack Drafts (spec 0073), while the Installation has them switched on; never in the demo.
   const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
+  // The viewer's own Favourites, pack ids only; the demo, shared by everyone looking, has none.
+  const favourites = demo ? null : await listKitFavourites(actor);
   return (
-    <ListPage title="Starter Kits" sub="Ready-made for your kind of work."
+    <ListPage wide title="Starter Kits" sub="Ready-made for your kind of work."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
-      <DesktopOnly path="/settings/starter-kits" />
       {!demo && <KitTerms actor={actor} manages={manages} />}
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.
@@ -83,6 +84,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         numberStyle={numberStyle}
         practice={practice}
         solutions={solutions}
+        favourites={favourites}
         after={after}
         view={typeof view === "string" ? view : undefined}
       />

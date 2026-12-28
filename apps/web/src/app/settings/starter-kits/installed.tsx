@@ -21,6 +21,7 @@ import { SetUpNotes, waysOf } from "./after-set-up";
 import { FillMadeUp } from "./fill-made-up";
 import { KIND_LABEL, ListingLink, ORDER, ReportLink } from "./preview-view";
 import { MENU_PANEL, useRowMenu } from "./row-menu";
+import { KitFacts } from "./browse";
 
 /** An installed Pack as it reaches the browser: of the installer, only the name. */
 export type ShownPack = Omit<InstalledPack, "installedBy"> & { installedBy: string | null };
@@ -51,10 +52,12 @@ type Props = {
   report: string | null;
   viewer: string;
   practice: boolean;
+  /** The Favourite button. */
+  heart?: React.ReactNode;
 };
 
 /** One row of the installed Packs. */
-export function InstalledRow({ pack: p, manages, card, includedUpdate, marketplaceUpdates, withdrawn, report, viewer, practice }: Props) {
+export function InstalledRow({ pack: p, manages, card, includedUpdate, marketplaceUpdates, withdrawn, report, viewer, practice, heart }: Props) {
   const menu = useRowMenu(p.name);
   const [shows, setShows] = useState({ added: false, people: false });
   const ids = { added: useId(), people: useId() };
@@ -71,13 +74,17 @@ export function InstalledRow({ pack: p, manages, card, includedUpdate, marketpla
   );
   const reportLink = report && <span className="inline-flex min-h-11 items-center px-2.5"><ReportLink href={report} name={p.name} /></span>;
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 text-sm sm:px-5">
+    <li className="stock flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[var(--radius-card)] p-4 text-sm sm:px-5">
       <div className="min-w-0 flex-1 basis-60 space-y-1 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h2 className="min-w-0 text-base font-medium">{p.name}</h2>
           <span className="fig text-muted-foreground">version {p.version}</span>
+          {heart}
         </div>
         <Publisher author={p.author} logo={p.logo} id={p.packId} signed={p.signed} fromMarketplace={p.source === "marketplace"} included={p.source === "included"} reviewed={p.reviewed} />
+        {p.summary && <p className="line-clamp-2">{p.summary}</p>}
+        <KitFacts kit={p.about} />
+        <p className="text-xs text-muted-foreground">{p.about.priced ? "Paid" : "Free"}</p>
         <p className="text-xs text-muted-foreground">{counts || "Nothing it added is left as it was installed."}</p>
         {p.source === "upload" && !p.signed && <p className="text-xs text-muted-foreground">{UNSIGNED_WARNING}</p>}
         {withdrawn !== null && (

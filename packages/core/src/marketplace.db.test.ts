@@ -47,6 +47,8 @@ beforeEach(async () => {
     "POST /v1/updates": () => ({ status: 200, body: JSON.stringify({ updates: [{ id: "ziffr/saas-metrics", version: "1.3.0" }, { id: "someone/not-installed", version: "9.0.0" }] }) }),
   };
   marketplaceTransport.request = async (url, init) => {
+    // Signals (kit-signals.db.test.ts) go out on their own after an install; they are not what these tests count.
+    if (url.pathname === "/v1/signals") return { status: 204, body: "", tooBig: false };
     sent.push({ method: init.method, url: url.href, body: init.body });
     const a = answers[`${init.method} ${url.pathname}`];
     return a ? { tooBig: false, ...a() } : { status: 404, body: "", tooBig: false };

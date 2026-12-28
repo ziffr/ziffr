@@ -81,6 +81,21 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(JSON.stringify(events)).not.toContain("ziffrUrl");
   });
 
+  it("keeps the change webhook's address on the Feed: shown when the public base is known, kept by the next file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const input = { template: sheets(), metrics: [a.id], makeKey: false };
+    const first = await automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { name: "HR sheet" } }, SITE, "https://hooks.example.org/");
+    expect(first.changeAddress).toMatch(/^https:\/\/hooks\.example\.org\/webhook\/google-sheets-[0-9a-f]{36}$/);
+    expect(first.workflow).toContain(first.changeAddress!);
+    const again = await automationTemplateFor(w.actor(sara), SITE, { ...input, feed: { id: first.feed.id } }, SITE, "https://hooks.example.org");
+    expect(again.changeAddress).toBe(first.changeAddress);
+    const [feed] = await listFeeds(w.actor(sara), "https://hooks.example.org");
+    expect(feed.change_address).toBe(first.changeAddress);
+    // Without a public base there is no address to show.
+    expect((await listFeeds(w.actor(sara)))[0].change_address).toBeNull();
+  });
+
   it("writes the address the bundled Automation reaches into the file only; the steps keep the site address", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });

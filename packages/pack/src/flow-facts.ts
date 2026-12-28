@@ -11,7 +11,7 @@ const SETTINGS = ["executionOrder", "timezone", "executionTimeout", "saveExecuti
 const NOT_COMPARED = new Set(["id", "webhookId", "position"]);
 /** Node types of n8n's own that are known not to run code written into them. Every other type, a community node among them,
  * is taken to run code: what is not listed is warned about. */
-const NO_CODE = new Set([
+export const NO_CODE = new Set([
   "aggregate", "airtable", "asana", "compareDatasets", "convertToFile", "cron", "crypto", "dateTime", "emailReadImap", "emailSend",
   "errorTrigger", "extractFromFile", "filter", "formTrigger", "github", "gmail", "gmailTrigger", "googleAnalytics", "googleBigQuery",
   "googleCalendar", "googleDrive", "googleSheets", "googleSheetsTrigger", "httpRequest", "hubspot", "if", "jira", "limit",
@@ -45,8 +45,8 @@ export type FlowSummary = { name: string; nodeTypes: string[]; hosts: string[]; 
 
 const object = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const pick = (from: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
-// Control and direction characters would let a name read as something it is not.
-const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "").trim().slice(0, max) : "");
+/** Control and direction characters would let a name read as something it is not. */
+export const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "").trim().slice(0, max) : "");
 
 /** The part of a flow that is installed; `file` (such as "weekly.json") names it when it has no name of its own. */
 export function flowPayload(flow: unknown, file: string): FlowPayload {
@@ -80,7 +80,7 @@ export function installedHash(workflow: unknown): Promise<string> {
 }
 
 /** The host of one address, as a browser would read it; never nothing. */
-function hostOf(address: string): string {
+export function hostOf(address: string): string {
   try {
     const written = address.replaceAll("\\", "/");
     const url = new URL(/^(?:(?:https?|wss?|ftp):|[a-z][a-z0-9+.-]*:\/\/)/i.test(written) ? written : /^[/?#]/.test(written) ? "" : `http://${written}`);
@@ -119,12 +119,12 @@ export function nodeHosts(node: unknown): { hosts: string[]; dynamic: boolean } 
 
 const hasCodeField = (value: unknown): boolean => !!value && typeof value === "object" && Object.entries(value).some(([k, v]) => CODE_FIELDS.has(k) || hasCodeField(v));
 
-// Code cannot be judged by reading it, so any code setting or command counts. Elsewhere only what n8n evaluates counts: an
-// expression (a text starting with "=").
-const reachesEnvironment = (value: unknown): boolean =>
+/** Code cannot be judged by reading it, so any code setting or command counts. Elsewhere only what n8n evaluates counts: an expression (a text starting with "="). */
+export const reachesEnvironment = (value: unknown): boolean =>
   typeof value === "string" ? value.startsWith("=") && (ENVIRONMENT.test(value) || ESCAPED.test(value))
   : !!value && typeof value === "object" && Object.values(value).some(reachesEnvironment);
-const holdsCode = (node: Record<string, unknown>) => node.type === "n8n-nodes-base.executeCommand" || hasCodeField(node.parameters);
+/** Whether a node holds code or runs a command. */
+export const holdsCode = (node: Record<string, unknown>) => node.type === "n8n-nodes-base.executeCommand" || hasCodeField(node.parameters);
 /** Holds code, or is of a kind that is not known not to run any: a community node or one that is not listed. */
 const mayRunCode = (node: Record<string, unknown>) => !NO_CODE.has(String(node.type)) || holdsCode(node);
 
@@ -135,7 +135,7 @@ const MCP_AUTH = ["bearerAuth", "headerAuth"];
 
 /** How a node is reached from the web: whether it is open there, or null when it is not reached from there. A type that is
  * not known to have no web address (a trigger of a service, a community node) counts as reached and open. */
-function webEntry(node: Record<string, unknown>): { open: boolean } | null {
+export function webEntry(node: Record<string, unknown>): { open: boolean } | null {
   const p = object(node.parameters);
   const type = String(node.type);
   const asks = (allowed: string[], value: unknown) => ({ open: !allowed.includes(value as string) });

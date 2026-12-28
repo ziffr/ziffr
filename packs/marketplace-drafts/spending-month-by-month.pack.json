@@ -2,13 +2,14 @@
   "format": "ziffr.pack/5",
   "id": "unpublished/spending-month-by-month",
   "name": "Spending, month by month",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "What you spend each month in five categories, with a total, and what your subscriptions cost, asked once a month. Private to you.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.34",
+  "ziffr": ">=0.54",
+  "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "setUp": {
     "line": "Your spending in one place: send each cost, and see the month's total and what your subscriptions cost. Only you see it.",
     "happens": [

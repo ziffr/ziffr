@@ -45,6 +45,15 @@ export const AUDIENCE_PARTS = ["industries", "functions", "segments", "employeeB
 /** One part of an audience. */
 export type AudiencePart = (typeof AUDIENCE_PARTS)[number];
 
+/** The parts a publisher answers before publishing (spec 0140): each names values, or says it fits any. */
+export const CLASSIFYING_PARTS = ["functions", "industries", "employeeBands", "segments"] as const;
+/** One part of CLASSIFYING_PARTS. */
+export type ClassifyingPart = (typeof CLASSIFYING_PARTS)[number];
+/** The words for each, as a refusal names them. */
+export const CLASSIFYING_LABELS: Record<ClassifyingPart, string> = { functions: "Business Function", industries: "Industry", employeeBands: "Company size", segments: "Kind of customer" };
+/** The oldest Ziffr that reads `any` in an audience. */
+export const ANY_SINCE = "0.54";
+
 /** A Pack Audience as the manifest holds it: each part optional, each a list of distinct keys from its fixed list. */
 export type PackAudience = {
   industries?: Industry[];
@@ -54,6 +63,8 @@ export type PackAudience = {
   revenueBands?: RevenueBand[];
   /** ISO 3166-1 alpha-2, such as "DE". */
   countries?: string[];
+  /** The parts the publisher says fit any: said on purpose, unlike a part left out. */
+  any?: ClassifyingPart[];
 };
 
 /** The most keys a part may name: the list's own length for the short ones, 50 countries. */
@@ -80,6 +91,7 @@ export const AUDIENCE_SCHEMA: Schema = {
     functions: { type: "array", minItems: 1, maxItems: AUDIENCE_LIMITS.functions, uniqueItems: true, items: { enum: [...BUSINESS_FUNCTIONS] }, description: "the Business Functions it is for" },
     employeeBands: { type: "array", minItems: 1, maxItems: AUDIENCE_LIMITS.employeeBands, uniqueItems: true, items: { enum: [...EMPLOYEE_BANDS] }, description: "how many people work there" },
     revenueBands: { type: "array", minItems: 1, maxItems: AUDIENCE_LIMITS.revenueBands, uniqueItems: true, items: { enum: [...REVENUE_BANDS] }, description: "a year's revenue" },
+    any: { type: "array", minItems: 1, maxItems: CLASSIFYING_PARTS.length, uniqueItems: true, items: { enum: [...CLASSIFYING_PARTS] }, description: `the parts it fits any of, each then not listed itself; needs a \`ziffr\` minimum of at least ">=${ANY_SINCE}"` },
     countries: { type: "array", minItems: 1, maxItems: AUDIENCE_LIMITS.countries, uniqueItems: true, items: { type: "string", minLength: 2, maxLength: 2 }, description: "ISO 3166-1 alpha-2 country codes, such as “DE”" },
   },
   additionalProperties: false,
@@ -89,7 +101,11 @@ export const AUDIENCE_SCHEMA: Schema = {
  * each problem at its path through `at`. Runs after the schema walk, which has refused wrong types and unknown parts. */
 export function checkAudience(audience: PackAudience, ziffr: string | undefined, at: (path: string, message: string) => void): void {
   const parts = AUDIENCE_PARTS.filter((p) => Object.prototype.hasOwnProperty.call(audience, p));
-  if (parts.length === 0) at("audience", "is empty: name at least one part, or leave the field out.");
+  const any = Array.isArray(audience.any) ? audience.any : [];
+  if (parts.length === 0 && !any.length) at("audience", "is empty: name at least one part, or leave the field out.");
+  any.forEach((part, i) => { if (parts.includes(part)) at(`audience.any[${i}]`, `“${part}” is listed with values too: name them or say any, not both.`); });
+  const [major = 0, minor = 0] = (ziffr ?? "").replace(">=", "").split(".").map(Number);
+  if (any.length && ziffr !== undefined && major === 0 && minor < Number(ANY_SINCE.split(".")[1])) at("ziffr", `“audience.any” needs at least “>=${ANY_SINCE}”: an older Ziffr refuses it.`);
   for (const p of parts) {
     const list = audience[p] as unknown;
     if (Array.isArray(list)) list.forEach((k, i) => { if (typeof k === "string" && !SETS[p].has(k)) at(`audience.${p}[${i}]`, `“${k.slice(0, 40)}” is not ${WHAT[p]}.`); });
@@ -107,5 +123,19 @@ export function knownAudience(value: unknown): PackAudience | undefined {
     const known = Array.isArray(named) ? [...new Set(named.slice(0, 1_000).filter((k): k is string => typeof k === "string" && SETS[part].has(k)))].slice(0, AUDIENCE_LIMITS[part]) : [];
     return known.length ? [[part, known] as const] : [];
   });
-  return kept.length ? (Object.fromEntries(kept) as PackAudience) : undefined;
+  const given = (value as { any?: unknown }).any;
+  const any = Array.isArray(given) ? CLASSIFYING_PARTS.filter((p) => given.includes(p) && !kept.some(([part]) => part === p)) : [];
+  return kept.length || any.length ? ({ ...Object.fromEntries(kept), ...(any.length ? { any } : {}) } as PackAudience) : undefined;
+}
+
+/** The classifying parts an audience does not answer. Publishing is refused while there is one; installing never is. */
+export function unclassifiedParts(audience: PackAudience | undefined): ClassifyingPart[] {
+  return CLASSIFYING_PARTS.filter((p) => !audience?.[p]?.length && !audience?.any?.includes(p));
+}
+
+/** Why a file may not be published, or null. The one rule for Ziffr, the Marketplace's upload check and a creator's own
+ * tools. */
+export function classificationProblem(audience: PackAudience | undefined): string | null {
+  const missing = unclassifiedParts(audience);
+  return missing.length ? `Say who this Starter Kit is for before publishing: choose values or “Any” for ${missing.map((p) => CLASSIFYING_LABELS[p]).join(", ")}.` : null;
 }

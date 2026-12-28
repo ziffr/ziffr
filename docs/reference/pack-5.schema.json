@@ -168,6 +168,21 @@
           },
           "description": "a year's revenue"
         },
+        "any": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "functions",
+              "industries",
+              "employeeBands",
+              "segments"
+            ]
+          },
+          "description": "the parts it fits any of, each then not listed itself; needs a `ziffr` minimum of at least \">=0.54\""
+        },
         "countries": {
           "type": "array",
           "minItems": 1,

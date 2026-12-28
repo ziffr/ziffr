@@ -218,14 +218,14 @@ node packages/pack/dist/cli.js check my.pack.json
 
 ## Upload it
 
-**With My Starter Kits switched on:** open **Starter Kits → My Starter Kits**. On the draft, choose **More**, then **Upload changed JSON**, and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
+**With My Starter Kits switched on:** open **Developer → Starter Kits**. On the draft, choose **More**, then **Upload changed JSON**, and pick your file. Ziffr checks it and lists what it removes, changes and adds. Nothing happens until you choose **Replace my draft**. For the examples:
 
 | Upload | Adds | Changes |
 | --- | --- | --- |
 | Step 1 | The Position Area lead | The Workflow Template Weekly takings, and the Starter Kit's version |
 | Step 2 | The Position Shop manager and the Repeat Shop | The Metric Takings, the Position Area lead, and what the Starter Kit says about itself: file format, version, summary and the Ziffr version it needs |
 
-No draft yet? On **My Starter Kits**, choose **Import**, then **From a JSON file**. Keep the Starter Kit's `id`: a file with another id does not replace the draft.
+No draft yet? Under **Developer → Starter Kits**, choose **Import**, then **From a JSON file**. Keep the Starter Kit's `id`: a file with another id does not replace the draft.
 
 **Without My Starter Kits:** an Owner or Admin can, on the Starter Kits page, [choose the file to install it](../user-guide/23-starter-kits.md#installing-from-a-file), or **Update from a file…** on the installed Starter Kit, which takes only a higher `version`. The Preview shows who does what.
 

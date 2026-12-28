@@ -13,10 +13,10 @@ The package is not on npm yet. Until it is, build it from a checkout of Ziffr:
 ```sh skip="needs a checkout and builds the package; CI builds and runs it"
 pnpm install
 pnpm --filter @ziffr/stack-helper build
-node packages/stack-helper/dist/cli.js --help
+node packages/stack-helper/dist/stack-helper/src/cli.js --help
 ```
 
-Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/cli.js`.
+Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/stack-helper/src/cli.js`.
 
 ## An n8n API key is full control
 
@@ -42,7 +42,7 @@ Either a file `settings.json` in `~/.ziffr-stack-helper/`, readable by you alone
 }
 ```
 
-or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY`, `ZIFFR_STACK_<NAME>_ZIFFR_URL` and `ZIFFR_STACK_<NAME>_WORKSPACE_ID`. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
+or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` `ZIFFR_STACK_<NAME>_ZIFFR_URL` and `ZIFFR_STACK_<NAME>_WORKSPACE_ID`. A target whose webhooks are reached at another address than n8n itself (a tunnel or your own proxy) also takes `webhookUrl` (`ZIFFR_STACK_<NAME>_WEBHOOK_URL`); `webhooks <target> <automation>` (MCP: `webhook_addresses`) then shows the full address to enter in the source system. An overwrite keeps the target's webhook address, switch and secrets. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
 
 ## Connect your assistant
 
@@ -77,6 +77,15 @@ It prints the two values to propose the Feed with, asks for the proposal's numbe
 The helper names the Workspace the key belongs to. If it is not the one in `workspaceId`, or Ziffr names another host than your `ziffrUrl`, nothing is made in n8n and you are told to revoke the key. Otherwise the helper stores the key in an n8n credential that n8n sends only to the host of your `ziffrUrl`, imports the automation template switched off, and lists what is left: other sign-ins, values to fill in, and switching it on. An automation that is already there for this Feed is not changed; you are told which nodes need the new credential.
 
 The code comes back to `http://127.0.0.1:<port>/ziffr-feed` on the machine the helper runs on. If your browser is on another machine, type the code instead (ask your assistant to claim with `typeCode`, or use the command). The helper keeps its side of the exchange in memory only, for 30 minutes: after a restart, prepare and propose again. If something fails after the key was made, the helper says so: revoke the key in Ziffr (Connections, Coming in, Feeds), then choose **New code** on the proposal's page.
+
+## Put an automation into a Starter Kit
+
+```sh skip="needs an export of a real automation; src/kit.test.ts runs these actions"
+ziffr-stack-helper export dev "Monthly figures"
+ziffr-stack-helper kit automations/monthly-figures.json kits/monthly
+```
+
+`kit` writes `kits/monthly/flows/monthly-figures.json` in the work folder, a copy for other people: no credential and no credential name, no webhook id, no text in the Settings node (numbers, switches and references to other values stay), no id, sheet, channel or list you picked, no cached column names, and no web path of your own. Each place to fill in reads `<fill in ...>`, and the answer names them, the logins the nodes need, and the [flow report](../../docs/guides/packs.md#the-flow-report): where the flow reads from and sends to, and what a person has to look at. A Settings node in a shape the helper does not know is refused. It does not publish anything. Read the file: names, notes, other expressions and other text you typed into nodes stay. Then see [From your developer stack to a Starter Kit](../../docs/guides/packs.md#from-your-developer-stack-to-a-starter-kit).
 
 ## Move an automation
 

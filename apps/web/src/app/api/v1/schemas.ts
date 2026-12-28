@@ -64,7 +64,7 @@ export const MetricDetail = MetricDescription.extend({
     targets: z.enum(["own", "parts"]).describe("Its own target, or its Metrics' targets added up."),
     open: z.boolean().describe("Whether its owner shows it to people who do not see every Metric it adds up."),
     periods_withheld: z.boolean().describe("Whether its values leave out periods for you, because you do not see every Metric counted in them."),
-  }).optional().describe("Only for a Total, a Metric that adds up a list of others (its formula is null). Programs read it; only a person makes, changes or opens one, in the app."),
+  }).optional().describe("Only for a Total, a Metric that adds up a list of others (its formula is null). GET /metrics/{slug}/total lists what it adds up."),
   defaults: z.array(z.string()).optional().describe("Only in the answer to creating a Derived Metric: what was chosen where you left a field out, in plain words."),
   tags_left_out: z.array(z.string()).optional().describe("Only in the answer to creating a Metric with `tags` that the Workspace's limit of 200 Tags refused: the words left out. The Metric was made without them."),
   first_messages: z.array(z.object({
@@ -166,6 +166,38 @@ const TAGS_TEXT = "Its Tags, the whole set (at most 10 words of at most 32 chara
 const submitterIds = z.array(z.string().min(1).max(64)).max(20);
 
 const ASK_FOR_NOTE_TEXT = "Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value.";
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const Total = z.object({
+  metric: z.string().describe("The Total's slug."),
+  targets: z.enum(["own", "parts"]).describe("Its own target, or its Metrics' targets added up."),
+  open: z.boolean().describe("Whether its owner shows it to people who do not see every Metric it adds up."),
+  parts: z.array(z.object({
+    metric: z.string(), name: z.string(),
+    from: z.string().nullable().describe("The first period counted; null: from its first value."),
+    until: z.string().nullable().describe("The last period counted; null: still counted."),
+  })).describe("The Metrics it adds up that you see."),
+});
+export const CreateTotal = z.object({
+  name: z.string().trim().min(1).max(120).describe("What the Total is called; its slug is made from it."),
+  parts: z.array(z.string().max(200)).min(1).max(200).describe("The slugs of the Metrics it adds up: ones you own or edit, with the same period, unit and Aggregation."),
+  from: day.optional().describe("Count from the period of this day; left out: from their first values."),
+  targets: z.enum(["own", "parts"]).optional().describe("Default own."),
+  description: z.string().max(2000).optional(),
+  calculation_note: z.string().max(2000).optional(),
+  other_names: z.array(z.string().max(200)).max(10).optional(),
+  decimals: z.number().int().min(0).max(6).optional(),
+  polarity: z.enum(["higher", "lower", "target"]).optional(),
+  target_min: z.number().nullable().optional(),
+  target_max: z.number().nullable().optional(),
+});
+export const ChangeTotal = z.object({
+  add: z.array(z.object({
+    metric: z.string().max(200),
+    from: z.union([day, z.literal("first_value")]).optional().describe("A day: count from its period. Left out: from the current period. first_value: from its first value, which changes past sums."),
+  })).max(200).optional().describe("Metrics to add, by slug; one already listed is left as it is."),
+  targets: z.enum(["own", "parts"]).optional(),
+});
 
 /** POST /api/v1/metrics takes this (spec 0003): a Metric's description, as GET /api/v1/metrics/{slug} shows one. */
 export const CreateMetric = z.object({

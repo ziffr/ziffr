@@ -13,7 +13,12 @@ import { STANDARD_THEMES } from "./standard-themes";
 import { repoFile } from "./test/repo-file";
 import { themeToFile } from "./theme-file";
 
-const doc = (name: string) => JSON.parse(readFileSync(repoFile(`packs/${name}.pack.json`), "utf8")) as Doc;
+// Without whom it is for: Ziffr's own kits say “Any”, which alone raises the minimum these cases are about.
+const doc = (name: string) => {
+  const d = JSON.parse(readFileSync(repoFile(`packs/${name}.pack.json`), "utf8")) as Doc;
+  delete d.audience;
+  return d;
+};
 
 describe("the next version", () => {
   const published = { id: "someone/pack", version: "2.3.4", parts: ["metrics:a", "positions:boss"] };

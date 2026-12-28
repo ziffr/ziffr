@@ -18,6 +18,7 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   targets                                              the stacks in the settings
   list <target>                                        its automations
   export <target> <automation> [--file f.json]         write one to a file, without secrets
+  kit <file.json> <kit-folder>                         write an export as a Starter Kit's flow
   apply <target> <file.json>                           create it there, or overwrite the one made before
   import <target> <template.json>                      the same for an n8n template file
   versions <target> <automation>                       the saved versions
@@ -26,6 +27,7 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   links <target>                                       the link file
   link-metric <target> <from-slug> <to-slug>           record which Metric is which
   feed connect <target>                                set up a Feed you confirm in Ziffr (at a terminal)
+  webhooks <target> <automation>                       the addresses that start it
   credential list <target>
   credential fields <target> <type>
   credential create <target> <name> [--secrets-file f]
@@ -90,6 +92,7 @@ const COMMANDS: Record<string, Command> = {
   targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl, workspaceId: t.workspaceId })),
   list: (ctx, arg) => automations.listAutomations(ctx, arg(0)),
   export: (ctx, arg, flags) => automations.exportToFile(ctx, arg(0), arg(1), flags.file),
+  kit: (ctx, arg) => automations.exportToKit(ctx, arg(0), arg(1)),
   apply: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),
   import: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),
   versions: (ctx, arg) => automations.listSaved(ctx, arg(0), arg(1)),
@@ -98,6 +101,7 @@ const COMMANDS: Record<string, Command> = {
   links: (ctx, arg) => automations.getLinks(ctx, arg(0)),
   "link-metric": (ctx, arg) => automations.setLinks(ctx, arg(0), { metrics: [{ from: arg(1), to: arg(2) }] }),
   "feed connect": (ctx, arg) => connectFeed(ctx, arg(0)),
+  webhooks: (ctx, arg) => automations.webhookAddresses(ctx, arg(0), arg(1)),
   "credential list": (ctx, arg) => credentials.listCredentials(ctx, arg(0)),
   "credential fields": (ctx, arg) => credentials.credentialFields(ctx, arg(0), arg(1)),
   "credential create": async (ctx, arg, flags) => {

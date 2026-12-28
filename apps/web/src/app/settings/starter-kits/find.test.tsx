@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Find a Pack on the Marketplace (spec 0072, #1448 and #1449; GLOSSARY: Marketplace, Pack, Pack Audience, Pack Tag): the
 // list that comes with the page, search while typing, filters, tags, and what is sent to Ziffr's server for them.
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
@@ -16,11 +16,11 @@ vi.mock("./marketplace-card", () => ({
   cardTiles: () => [],
   drawingName: (l: { id: string; version: string }) => `${l.id}@${l.version}`,
   useCardDrawings: (packs: { id: string }[]) => { spies.drawn(packs.map((p) => p.id)); return {}; },
-  MarketplacePackCard: ({ listing, because, onOpen }: { listing: MarketplaceListing; because?: string; onOpen: () => void }) => <li data-card><button onClick={onOpen}>{listing.name}</button>{because && <p>Matches {because}</p>}</li>,
-  MarketplacePackRow: ({ listing, line, onOpen }: { listing: MarketplaceListing; line?: string; onOpen: () => void }) => <li><button onClick={onOpen}>{listing.name}</button><p>{line ?? listing.summary}</p></li>,
+  MarketplacePackCard: ({ listing, line, because, heart, onOpen }: { listing: MarketplaceListing; line?: string; because?: string; heart?: React.ReactNode; onOpen: () => void }) => <li data-card data-kit={`${listing.id}@${listing.version}`}><button onClick={onOpen}>{listing.name}</button><p>{line ?? listing.summary}</p>{because && <p>Matches {because}</p>}{heart}</li>,
 }));
 import { FindPacks, TYPING_PAUSE_MS } from "./find";
-import { byFit, NO_CHOICE } from "./find-filter";
+import type { Browsing } from "./browse";
+import type { KitFilter, KitSort } from "@ziffr/core/kit-browse";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,7 +33,19 @@ const first = found([sales, finance, club], { suggested: [{ id: "ziffr/finance",
 
 let host: HTMLElement; let root: Root;
 const wait = (ms = TYPING_PAUSE_MS + 50) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const show = (list: FoundPacks = first, installed: string[] = []) => act(async () => root.render(<FindPacks first={list} installed={installed} viewer="me" numberStyle="1,234.5" />));
+const flip = vi.fn();
+function Held(props: { first: FoundPacks; installed: string[]; tab: "all" | "favourites"; favourites: string[] }) {
+  const [filter, setFilter] = useState<KitFilter>({});
+  const [sort, setSort] = useState<KitSort>("suggested");
+  const browsing: Browsing = { filter, setFilter, sort, setSort };
+  return <FindPacks {...props} favourites={new Set(props.favourites)} onFavourite={flip} browsing={browsing} viewer="me" numberStyle="1,234.5" />;
+}
+const show = (list: FoundPacks = first, installed: string[] = [], tab: "all" | "favourites" = "all", favourites: string[] = []) => act(async () => root.render(<Held first={list} installed={installed} tab={tab} favourites={favourites} />));
+const tickBox = async (label: string) => {
+  const found = [...host.querySelectorAll("fieldset label")].find((l) => l.textContent!.startsWith(label))!;
+  await act(async () => found.querySelector<HTMLElement>("span.min-w-0")!.click());
+  await wait(0);
+};
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent!.trim().startsWith(name))!;
 const press = async (name: string) => { await act(async () => button(name).click()); await wait(0); };
 const type = async (words: string) => {
@@ -43,9 +55,19 @@ const type = async (words: string) => {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
-const rows = () => [...host.querySelectorAll("section")].map((s) => [s.querySelector("h2")!.textContent, ...[...s.querySelectorAll("li button")].map((b) => b.textContent)]);
+const rows = () => [...host.querySelectorAll("li[data-card] button:first-child")].map((b) => b.textContent);
+const count = () => host.querySelector('p[role="status"]')!.textContent;
+
+// Every card counts as in view.
+class Seen {
+  constructor(private tell: (entries: { isIntersecting: boolean; target: Element }[]) => void) {}
+  observe(target: Element) { this.tell([{ isIntersecting: true, target }]); }
+  unobserve() {}
+  disconnect() {}
+}
 
 beforeEach(() => {
+  vi.stubGlobal("IntersectionObserver", Seen);
   vi.useFakeTimers();
   vi.clearAllMocks();
   spies.searchPacks.mockResolvedValue(found([sales, finance, club]));
@@ -55,28 +77,28 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; vi.useRealTimers(); });
 
 describe("the list that comes with the page", () => {
-  it("shows Suggested for you and then More Packs, From Ziffr and Community, no Pack twice, asking nothing", async () => {
+  it("shows every Starter Kit as a card, the suggested one first, counted, asking nothing", async () => {
     await show();
     await wait();
-    expect(rows()).toEqual([["Suggested for you", "Finance"], ["More Starter Kits", "Sales", "Club"]]);
-    expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["From Ziffr 1", "Community 1"]);
+    expect(rows()).toEqual(["Finance", "Sales", "Club"]);
+    expect(count()).toBe("3 Starter Kits");
     expect(spies.searchPacks).not.toHaveBeenCalled();
   });
 
-  it("offers a few good first ones where nothing is suggested, not installed ones, and ends the list with Ziffr's own figures", async () => {
+  it("starts with good first ones where nothing is suggested, and ends with Ziffr's own figures", async () => {
     const usage = listing("ziffr/workspace-usage", "Workspace usage");
     const forecast = listing("ziffr/sales-forecast", "Sales forecast");
     await show(found([usage, finance, sales, forecast]), ["ziffr/finance"]);
-    expect(rows()).toEqual([["Good to start with", "Sales forecast"], ["More Starter Kits", "Finance", "Sales", "Workspace usage"]]);
-    expect(host.querySelectorAll("li[data-card]")).toHaveLength(1);
-    expect(spies.drawn).toHaveBeenLastCalledWith(["ziffr/sales-forecast"]);
+    expect(rows()).toEqual(["Sales forecast", "Finance", "Sales", "Workspace usage"]);
+    expect(spies.drawn).toHaveBeenLastCalledWith(rows().map((name) => ({ "Sales forecast": "ziffr/sales-forecast", Finance: "ziffr/finance", Sales: "ziffr/sales", "Workspace usage": "ziffr/workspace-usage" })[name!]));
   });
 
-  it("shows rows only, and asks for no picture, while something is searched or filtered", async () => {
-    await show();
-    await press("Sales");
-    expect(host.querySelector("li[data-card]")).toBeNull();
-    expect(spies.drawn).toHaveBeenLastCalledWith([]);
+  it("lists the viewer's Favourites under that tab, and the heart names the kit", async () => {
+    await show(first, [], "favourites", ["northwind/club"]);
+    expect(rows()).toEqual(["Club"]);
+    await press("Club");
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Favourite: Club"]')!.click());
+    expect(flip).toHaveBeenCalledWith("northwind/club");
   });
 
   it("says the Marketplace is not reachable, with Check again", async () => {
@@ -87,40 +109,32 @@ describe("the list that comes with the page", () => {
     expect(spies.refresh).toHaveBeenCalled();
   });
 
-  it("says when the Marketplace lists only the first 50, and then claims no count", async () => {
+  it("says when the Marketplace lists only the first 50", async () => {
     await show(found([sales], { full: true }));
     expect(host.textContent).toContain("Showing the first 50 Starter Kits");
-    // Every Business Function stays offered: another Pack may name it.
-    expect(button("Marketing").textContent).toBe("Marketing");
-  });
-
-  it("counts on the Business Function buttons and offers only what a Pack names", async () => {
-    await show();
-    expect(button("Sales").textContent).toBe("Sales 1");
-    expect(button("Marketing")).toBeUndefined();
   });
 });
 
 describe("search, filters and tags", () => {
-  it("asks once, after a pause, with only what was typed and chosen", async () => {
+  it("asks once, after a pause, with only what was typed", async () => {
     await show();
     await type("cl");
     await type("clu");
     await wait(TYPING_PAUSE_MS - 50);
     expect(spies.searchPacks).not.toHaveBeenCalled();
     await wait();
-    expect(spies.searchPacks.mock.calls).toEqual([["clu", { tag: "", function: "", industry: "", size: "", customer: "" }]]);
-    await press("Sales");
-    expect(spies.searchPacks).toHaveBeenLastCalledWith("clu", { tag: "", function: "sales", industry: "", size: "", customer: "" });
+    expect(spies.searchPacks.mock.calls).toEqual([["clu", {}]]);
+    await tickBox("Sales");
+    expect(spies.searchPacks).toHaveBeenLastCalledWith("clu", { function: "sales" });
   });
 
-  it("shows what names the choice first, then what names no limit, and leaves out the rest", async () => {
+  it("is strict: only what names the ticked value, counted, and Clear filters brings the rest back", async () => {
     await show();
-    await press("Sales");
-    expect(rows()).toEqual([["1 Starter Kit", "Sales"], ["Not limited to your choice", "Club"]]);
-    expect(button("Sales").getAttribute("aria-pressed")).toBe("true");
-    await press("Clear");
-    expect(rows()[0]).toEqual(["Suggested for you", "Finance"]);
+    await tickBox("Sales");
+    expect(rows()).toEqual(["Sales"]);
+    expect(count()).toBe("1 Starter Kit");
+    await press("Clear filters");
+    expect(rows()).toHaveLength(3);
   });
 
   it("gives a row the sentence Ziffr ships instead of the listing's words, in the list and in a search", async () => {
@@ -145,7 +159,7 @@ describe("search, filters and tags", () => {
     await type("club");
     await wait();
     await act(async () => late(found([sales])));
-    expect(rows()).toEqual([["1 Starter Kit", "Club"]]);
+    expect(rows()).toEqual(["Club"]);
   });
 
   it("says that nothing matches, and Clear brings the list back", async () => {
@@ -186,32 +200,15 @@ describe("search, filters and tags", () => {
     await show();
     await type("sales");
     await wait();
-    await press("Sales");
     await act(async () => [...host.querySelectorAll<HTMLButtonElement>("li button")].find((b) => b.textContent === "Sales")!.click());
     await wait(0);
     await act(async () => spies.openPack.mock.calls[0]![0].onTag("crm"));
     await wait(0);
     expect(spies.close).toHaveBeenCalled();
     // The tag alone: the words and filters before it are gone.
-    expect(spies.searchPacks).toHaveBeenLastCalledWith("", { tag: "crm", function: "", industry: "", size: "", customer: "" });
-    expect(rows()).toEqual([["1 Starter Kit", "Sales"]]);
+    expect(spies.searchPacks).toHaveBeenLastCalledWith("", { tag: "crm" });
     await press("crm");
-    expect(rows()[0]![0]).toBe("Suggested for you");
+    expect(rows()[0]).toBe("Finance");
   });
 });
 
-describe("how Packs fit a choice", () => {
-  const both = { id: "both", audience: { functions: ["sales" as const], industries: ["saas" as const] } };
-  const one = { id: "one", audience: { functions: ["sales" as const] } };
-  const none = { id: "none", tags: [] };
-  const other = { id: "other", audience: { functions: ["finance" as const] } };
-  it("needs every chosen filter to fit, those naming more of them first", () => {
-    const { matches, open } = byFit([none, one, both, other], { ...NO_CHOICE, function: "sales", industry: "saas" });
-    expect(matches).toEqual([both]);
-    expect(open).toEqual([one, none]);
-  });
-  it("compares a tag without regard to capitals", () => {
-    const tagged = { id: "t", tags: ["CRM"] };
-    expect(byFit([tagged, none], { ...NO_CHOICE, tag: "crm" })).toEqual({ matches: [tagged], open: [] });
-  });
-});

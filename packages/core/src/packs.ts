@@ -5,6 +5,11 @@
 // into the table it lives in today, in one database step, and creates no Metric, Workflow, dashboard or deck, sends
 // nothing and changes nothing already in the Workspace. Items are matched by key through Maps, never as fields of a
 // plain object, so a key such as "constructor" is only a key.
+import { INCLUDED_KIT_ADDED } from "./included-pack-order";
+import type { KitAbout } from "./kit-browse";
+import { knownAudience } from "@ziffr/pack/audience";
+import { readOverview } from "@ziffr/pack/comes-from";
+import { CONTAINS, knownContains, packContains, packWorksWith } from "@ziffr/pack/classify";
 import { kitTermsOf, CONFIRM_TERMS, shownTerms, type ShownTerms } from "./kit-lock";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { isDescribedDeckTemplate } from "@ziffr/pack/described-deck-template";
@@ -295,7 +300,7 @@ export type PackOrigin = { source: "upload" | "marketplace" | "included"; signed
  * field of that name is refused by the checks). */
 export const keptManifest = (p: Pack, origin: PackOrigin, stored?: ReturnType<typeof storedItems>) => {
   const terms = kitTermsOf(p);
-  return { ...installManifest(p, stored), ...(origin.reviewed === true ? { reviewed: true } : {}), ...(terms ? { kit_terms: terms } : {}) };
+  return { ...installManifest(p, stored), contains: packContains(p), ...(origin.reviewed === true ? { reviewed: true } : {}), ...(terms ? { kit_terms: terms } : {}) };
 };
 
 const UPLOAD: PackOrigin = { source: "upload", signed: false };
@@ -435,14 +440,38 @@ export type InstalledPack = {
   people: PackPeople | null;
   /** The Repeats a line can be added to, as something of them was set up here: for Owners and Admins only. */
   addable: { repeat: string; name: string }[];
+  /** What the Starter Kits page filters and sorts it by (spec 0140). */
+  about: KitAbout;
 };
+
+const CONTAINS_OF_ADDED = { metric: "metrics", dashboard: "dashboards", widget: "widgets", deck: "decks", workflow: "workflows", view: "views", theme: "themes", look: "looks" } as const;
+
+// An install keeps the manifest without its contents, so what it holds is what was noted at install, or for an older
+// install what it added. Who it is from comes from where Ziffr got the file, never from the file's own words: an
+// uploaded file that calls itself ziffr/… is not Ziffr's.
+function installedAbout(r: { pack_id: unknown; source: unknown; signed: unknown; manifest: unknown; from_partner: unknown }, added: InstalledPack["added"]): KitAbout {
+  const m = r.manifest as { audience?: unknown; price?: unknown; feeds?: Pack["feeds"]; hierarchies?: unknown[]; contains?: unknown; overview?: unknown };
+  const author = r.from_partner ? "partner" : r.source === "included" || (r.signed && String(r.pack_id).startsWith("ziffr/")) ? "ziffr" : "community";
+  const noted = knownContains(m.contains);
+  const seen = new Set<string>(added.map((a) => CONTAINS_OF_ADDED[a.kind]));
+  if (m.feeds?.length) seen.add("feeds");
+  if (m.hierarchies?.length) seen.add("hierarchies");
+  const metrics = (readOverview(m.overview)?.numbers ?? []).map((n) => ({ key: n.key, comesFrom: { system: n.system } }));
+  const audience = knownAudience(m.audience);
+  return {
+    author, priced: !!m.price, ...(audience ? { audience } : {}),
+    worksWith: packWorksWith({ contents: { metrics } as Pack["contents"], feeds: m.feeds }),
+    contains: noted.length ? noted : CONTAINS.filter((k) => seen.has(k)),
+    ...(author === "ziffr" && INCLUDED_KIT_ADDED[String(r.pack_id)] ? { published: INCLUDED_KIT_ADDED[String(r.pack_id)] } : {}),
+  };
+}
 
 /** The Workspace's installed Packs and what each added, for everyone in it but Guests (spec 0030: Members see them).
  * Only names and kinds of what was added: the items themselves are in the Workspace's own lists. */
 export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]> {
   if ((actor as { key?: unknown }).key || actor.role === "guest") return [];
   const ws = actor.workspaceId;
-  const { data } = await db().from("pack_installs").select("id, pack_id, version, license, source, signed, manifest, installed_by, installed_at").eq("workspace_id", ws).order("installed_at");
+  const { data } = await db().from("pack_installs").select("id, pack_id, version, license, source, signed, manifest, from_partner, installed_by, installed_at").eq("workspace_id", ws).order("installed_at");
   if (!data?.length) return [];
   const ids = data.map((r) => r.id as number);
   // Only an install with Positions needs the steps of its Workflow Templates; other templates' bodies can be large.
@@ -494,6 +523,7 @@ export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]>
       source: r.source as PackOrigin["source"], signed: Boolean(r.signed), reviewed: r.source === "marketplace" && m.reviewed === true, installedAt: String(r.installed_at), installedBy: (r.installed_by as string | null) ?? null,
       listing: m.listing ?? {}, logo: packLogoAddress(ws, Number(r.id), (r.manifest as { logo?: unknown } | null)?.logo), help: helpOf(r.manifest), added: added.get(Number(r.id)) ?? [],
       people: peopleOfInstall(Number(r.id), m.places),
+      about: installedAbout(r, added.get(Number(r.id)) ?? []),
       addable: (readPlaces(m.places)?.repeats ?? []).filter((x) => listedRepeats.has(`${Number(r.id)} ${x.key}`)).map((x) => ({ repeat: x.key, name: x.name })),
     };
   });

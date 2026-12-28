@@ -696,16 +696,40 @@ kits/agency-kpis/
 - `pack.json` passes the Starter Kit checks above.
 - No file holds a secret (a key, a token, a private key, a password written out), a real email address, phone number, bank account, IP address or street address. For examples use addresses at `example.com`.
 - `pack.json`, `demo.json` and the text files hold no real web address, except `listing`, a set-up step's `link` and a partner link's `url` in `pack.json`.
-- A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`.
+- A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`. Every node has a name of its own and a type.
 - At most 30 flows of 512 KiB and 200 nodes each. Another file in the folder is refused without being read.
 
 These are likenesses, not proof: read the files before you hand a kit on.
 
+### From your developer stack to a Starter Kit
+
+You built a Workspace and its automations on your own [developer stack](../../packages/stack-helper/README.md) and the work is signed off. This takes it into a Kit Folder without your keys or settings. Nothing here publishes.
+
+1. In the Workspace, [export as a Starter Kit](#export-as-starter-kit). Save the file as `pack.json` in the Kit Folder, for example `kits/monthly/pack.json` in the stack helper's work folder.
+2. Export each automation, then write it into the folder: `ziffr-stack-helper export dev "Monthly figures"`, then `ziffr-stack-helper kit automations/monthly-figures.json kits/monthly`. An assistant can do this with the helper's tool `add_to_starter_kit`.
+3. Read each file in `flows/`. Credentials and webhook ids are gone. Settings texts, ids, picked sheets or channels, mapped values, web paths of your own and expressions with written text in them are replaced by `<fill in ...>` or emptied. Names, notes, other expressions and other text you typed into nodes stay.
+4. Check the folder: `ziffr-pack check-kit kits/monthly`. Fix what it names and check again. It also prints the [flow report](#the-flow-report) of each flow.
+5. Publish it yourself, on screen. A registered partner uploads the folder to the partner portal as a draft and presses **Publish** there. The Marketplace lists the Starter Kit file; the automations are not part of the listing.
+
 ### Flows
 
-A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and web hosts before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
+A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and [flow report](#the-flow-report) before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
 
-![Picture of the Kit offers page where a waiting offer lists its flow with node types, web hosts and warnings.](images/kit-offer-accept.webp)
+![Picture of the Kit offers page where a waiting offer lists its flow with node types, addresses and warnings.](images/kit-offer-accept.webp)
+
+#### The flow report
+
+For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads from and where it sends to, by host or service, and what a person has to look at:
+
+- every send to anywhere but Ziffr, the flow's own source included. Only a plain `GET` or `HEAD` with nothing calculated, no sign-in and no body counts as reading
+- a service's sign-in used with an address that is not seen to be that service's, and an address named in a node that the lines do not cover
+- data that can be copied out by mail, chat message or file
+- code, a database query written in the flow, or access to environment variables or stored secrets
+- an answer to whoever calls the flow's web address
+- **cannot tell**: an address or an action that is calculated or built while the flow runs
+- a node of a kind it does not know, such as a community node
+
+It returns `needsPerson`, true as soon as anything is flagged. It never calls a flow safe: fixed rules cannot show what a service does with what it gets. `check-kit`, the stack helper's `kit` command and the Kit offers screen show it.
 
 In the n8n that runs other people's flows, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, so that no expression or code node can read the server's environment variables (its encryption key among them). Newer n8n versions do this unless you switch it off; older ones allow the access.
 
@@ -738,7 +762,7 @@ A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a 
 
 ## Publishing
 
-Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet. To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
+Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, apart from registered partners ([From your developer stack to a Starter Kit](#from-your-developer-stack-to-a-starter-kit)). To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
 
 ## Related
 

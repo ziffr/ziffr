@@ -58,6 +58,7 @@ export function PersonMove({ signedInRecently }: { signedInRecently: boolean }) 
             <form action={importAction} className="space-y-2">
               <p className="font-medium">This is what would be read. Nothing has been changed yet.</p>
               <ul className="list-disc space-y-1 pl-5">{shown.report.workspaces.map((w) => <Line key={w.name} w={w} />)}</ul>
+              {shown.report.favouritesToMark > 0 && <p>Favourite Starter Kits to mark: {shown.report.favouritesToMark}</p>}
               <p className="text-muted-foreground">Alerts arrive paused and nothing is sent. Connect Slack, Telegram, Teams or WhatsApp here first, then choose them again.</p>
               <input type="hidden" name="confirm" value={shown.report.digest} />
               <input type="hidden" name="text" value={text} />
