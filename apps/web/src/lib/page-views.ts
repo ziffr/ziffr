@@ -54,7 +54,7 @@ export const FIXED_PAGES = new Set([
   "/organisation/log", "/organisation/people", "/organisation/plan", "/organisation/plan/activating",
   "/organisation/requests", "/paste-values", "/paused", "/phone-notice", "/schedule", "/server", "/settings", "/settings/alerts",
   "/settings/appearance", "/settings/assistants", "/settings/deliveries", "/settings/emails", "/settings/export",
-  "/settings/keys", "/settings/library", "/settings/library/playground", "/settings/organisation-requests",
+  "/settings/keys", "/settings/library", "/developer-tools", "/settings/organisation-requests",
   "/settings/plan", "/settings/profile", "/settings/promotions", "/settings/schedule", "/settings/size/make-room",
   "/settings/starter-kits", "/settings/starter-kits/new", "/settings/tags", "/settings/usage", "/settings/workspace",
   "/settings/your-webhooks", "/setup", "/sources", "/stories", "/team", "/themes", "/try", "/try/n8n", "/try/start",

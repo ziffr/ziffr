@@ -40,7 +40,7 @@ const guides = {
   "scheduled-exports": ["ways", "scheduled-exports"],
   webhooks: ["webhooks", "webhooks"], packs: ["packs-and-themes", "packs"], "powerpoint-to-pack": ["packs-and-themes", "powerpoint-to-pack"], "add-a-role": ["packs-and-themes", "add-a-role"], themes: ["packs-and-themes", "themes"],
   showcases: ["packs-and-themes", "showcases"], "view-designs": ["packs-and-themes", "view-designs"], "analysis-recipes": ["packs-and-themes", "analysis-recipes"],
-  "answer-languages": ["packs-and-themes", "answer-languages"], "calculation-tests": ["contributing", "calculation-tests"], "how-we-know-the-numbers-are-right": ["contributing", "how-we-know-the-numbers-are-right"],
+  "answer-languages": ["packs-and-themes", "answer-languages"], "calculation-tests": ["contributing", "calculation-tests"], "test-your-pack": ["packs-and-themes", "test-your-pack"], "how-we-know-the-numbers-are-right": ["contributing", "how-we-know-the-numbers-are-right"],
   documentation: ["contributing", "documentation"], "phone-screens": ["contributing", "phone-screens"], components: ["contributing", "components"],
   "ways-in-and-out": ["ways", "ways-in-and-out"], "form-links": ["ways", "form-links"], "quick-add": ["ways", "quick-add"], "view-links": ["ways", "view-links"], "access-keys": ["ways", "access-keys"],
   "chat-apps": ["connect", "overview"], slack: ["connect", "slack"], teams: ["connect", "teams"], telegram: ["connect", "telegram"], whatsapp: ["connect", "whatsapp"],
@@ -86,10 +86,11 @@ const sets = [
     { label: "Webhooks and templates", items: [...guide("webhooks"), "docs/automations/README.md", ...list("docs/automations").filter((f) => f !== "README.md").map((f) => `docs/automations/${f}`)] },
   ] },
   { label: "Admin guide", items: guide("admin-guide") },
-  { label: "Marketplace guide", items: [
-    ...guide("marketplace-guide", "packs", "pack-creators", "powerpoint-to-pack", "add-a-role", "themes", "view-designs", "analysis-recipes", "answer-languages", "showcases", "showcase-service", "showcase-self-hosted"),
+  { label: "Developer guide", items: [
+    ...guide("test-your-pack", "packs", "pack-creators", "powerpoint-to-pack", "add-a-role", "themes", "view-designs", "analysis-recipes", "answer-languages", "showcases"),
     ...readme("pack"),
   ] },
+  { label: "Marketplace guide", items: guide("marketplace-guide", "showcase-service", "showcase-self-hosted") },
   { label: "Self-hosting", items: guide("self-hosting", "email", "jobs", "usage") },
   { label: "Reference", items: [
     ...readme("sdk", "mcp"), ...guide("methods", "how-we-know-the-numbers-are-right"),

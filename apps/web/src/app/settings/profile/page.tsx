@@ -20,6 +20,8 @@ import { mySpreadsheetLinks, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-
 import { MySpreadsheetLinks } from "./spreadsheet-links";
 import { practiceWorkspaceState } from "@ziffr/core/practice-workspace";
 import { PracticeWorkspaceSection } from "@/app/installation/practice-workspace";
+import { myDeveloperTools } from "@ziffr/core/profile";
+import { DeveloperToolsSwitch } from "./developer-tools-switch";
 
 export default async function ProfilePage() {
   const actor = await currentActor();
@@ -37,10 +39,13 @@ export default async function ProfilePage() {
   const spreadsheets = !demo && (await spreadsheetLinksOn(actor)) ? await mySpreadsheetLinks(actor) : null;
   // Your own Practice Workspace (spec 0063): every real person has the section; a Guest only, or the demo, none.
   const practice = demo || actor.role === "guest" ? null : await practiceWorkspaceState({ personId: actor.personId }).catch(() => null);
+  // Your own "Developer tools" switch: not for a Guest, not in the demo.
+  const developer = demo || actor.role === "guest" ? null : await myDeveloperTools(actor);
   const email = demo ? me.email : ((await signedIn())?.verifiedEmail ?? null);
   return (
     <FormPage title="Your profile" sub="How others see you in every workspace you belong to.">
       <ProfileForm name={me.name} color={me.color} colors={[...PERSON_COLORS]} email={email} demo={demo} />
+      {developer !== null && <DeveloperToolsSwitch on={developer} />}
       {fn !== undefined && <BusinessFunctionForm value={fn} />}
       {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
       {spreadsheets && <MySpreadsheetLinks links={spreadsheets} />}

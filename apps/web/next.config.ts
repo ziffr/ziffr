@@ -35,7 +35,8 @@ const nextConfig: NextConfig = {
       { source: "/metrics/new/from-pack", destination: "/metrics/new/from-starter-kit", permanent: true },
       // View Designs and the Playground moved from Analyze into the Library in Workspace settings (#1030).
       { source: "/analyze/designs", destination: "/settings/library", permanent: true },
-      { source: "/analyze/playground", destination: "/settings/library/playground", permanent: true },
+      { source: "/analyze/playground", destination: "/developer-tools", permanent: true },
+      { source: "/settings/library/playground", destination: "/developer-tools", permanent: true },
       // The Developer area is the screen Kit offers now; the offer mails sent before still link to it.
       { source: "/developer", destination: "/kit-offers", permanent: true },
     ];

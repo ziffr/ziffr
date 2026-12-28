@@ -9,7 +9,6 @@ import { listSolutions } from "@ziffr/core/solutions";
 import { findPacks, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { exportOptions } from "@ziffr/core/pack-export";
 import { listPackDrafts, mayHavePackDrafts } from "@ziffr/core/pack-drafts";
-import { packPublishing } from "@ziffr/core/pack-draft-publish";
 import { can } from "@ziffr/core/actor";
 import { offeredItems } from "@ziffr/core/pack-updates";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
@@ -26,6 +25,8 @@ import { packCards } from "@ziffr/core/pack-after-card";
 export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> }) {
   // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
   const view = (await searchParams)?.view;
+  // "My Starter Kits" is under Developer now; the old address of the view leads there.
+  if (view === "mine") redirect("/developer-tools/packs");
   const actor = await currentActor();
   // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
   if (actor.role === "guest") redirect("/metrics");
@@ -54,7 +55,6 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const after = manages ? await packCards(actor) : [];
   // The viewer's own Pack Drafts (spec 0073), while the Installation has them switched on; never in the demo.
   const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
-  const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
     <ListPage title="Starter Kits" sub="Ready-made for your kind of work."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
@@ -68,7 +68,6 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         exportable={drafts === null ? options : null}
         // Ids, names and versions of the viewer's own drafts, no document.
         drafts={drafts}
-        publishing={publishing}
         // The exporter's own name, as the editable Author of the Pack they export.
         authorName={people[actor.personId]?.name ?? ""}
         offers={offers}

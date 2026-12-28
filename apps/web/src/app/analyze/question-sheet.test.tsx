@@ -52,7 +52,7 @@ describe("the question sheet", () => {
 
   it("ends with the way to write one's own method for Owners and Admins only", async () => {
     await mount(true);
-    expect(document.body.querySelector('a[href="/settings/library/playground"]')?.textContent).toBe("Write your own method");
+    expect(document.body.querySelector('a[href="/developer-tools"]')?.textContent).toBe("Write your own method");
     act(() => root.unmount()); host.remove();
     await mount(false);
     expect(document.body.textContent).not.toContain("Write your own method");

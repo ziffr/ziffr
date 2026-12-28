@@ -22,7 +22,7 @@ The files carry the widget's settings (how many periods, target band, forecast) 
 
 ## Try it in the Playground
 
-1. Open **Workspace → Library** and click **Open the Playground**.
+1. Open **Workspace → Library** and click **Open the Playground**, or open **Developer → Design** ([Developer tools](test-your-pack.md)).
 2. Under **Start from**, load a built-in View, or an Analysis Recipe inside a design that draws it.
 3. Change the file and watch the drawing beside it. Choose a Metric for every Slot, or keep the Sample Data.
 
