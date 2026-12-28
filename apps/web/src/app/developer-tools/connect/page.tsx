@@ -12,7 +12,7 @@ import { DeveloperHeader } from "../header";
 const SKILLS = [
   ["ziffr-build-a-pack", "Build a Starter Kit", "Write the file with Metrics and dashboards."],
   ["ziffr-design-a-widget", "Design a widget", "Write a View Design and try it under Design."],
-  ["ziffr-test-a-pack", "Test a Starter Kit safely", "Try it in your Nordwind Workspace first."],
+  ["ziffr-test-a-pack", "Test a Starter Kit safely", "Check the file, then try it in a new Workspace."],
 ] as const;
 
 export default async function DeveloperConnectPage() {

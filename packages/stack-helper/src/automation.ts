@@ -102,6 +102,11 @@ export function neededCredentials(node: Node): string[] {
 
 /** Puts the live value back where the file says a secret was taken out; records what was kept and what stays empty. */
 function restoreRemoved(value: unknown, live: unknown, path: string, kept: string[], missing: string[]): unknown {
+  // A placeholder of the file never replaces what the target has filled in (a signing secret, a sheet id).
+  if (typeof value === "string" && value.startsWith("REPLACE-WITH-") && typeof live === "string" && live !== REMOVED && !live.startsWith("REPLACE-WITH-")) {
+    kept.push(path);
+    return live;
+  }
   if (value === REMOVED) {
     if (typeof live === "string" && live !== REMOVED) {
       kept.push(path);

@@ -37,7 +37,7 @@ import index from "../../../docs/automations/feed-templates.json";
 import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
 import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
-import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
+import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed, webhookAddress } from "./feeds";
 import { editableMetric } from "./metrics";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
 import { feedCheckLink } from "./template-steps";
@@ -452,7 +452,9 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     if (key) putKey(n, key.secret);
     else n.credentials.httpHeaderAuth = { id: null, name: credential };
   }
-  const changeAddress = ownAddresses(file, webhookBase);
+  const changeAddress = webhookAddress(webhookBase, await ownAddresses(actor, feed.id, file));
+  const note = file.nodes.find((n) => n.name === "Note How it updates")?.parameters as { content?: string } | undefined;
+  if (changeAddress && note?.content) note.content += `\n\nThe address the source calls: ${changeAddress}`;
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
   file.nodes.push({
     name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
@@ -471,20 +473,28 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
 }
 
 /**
- * Gives each webhook of the file a random path of this download, so nobody can guess where a source calls, and writes the
- * full address of the change trigger into its note when n8n's public address is known. The secret stays in n8n.
+ * Gives each webhook of the file a random path, so nobody can guess where a source calls. The change trigger's path is
+ * kept on the Feed and used again by its next file of the same template, so the address a source was given stays. The
+ * secret stays in n8n. Returns that path, or null when the file has no change trigger. The caller manages the Feed.
  */
-function ownAddresses(file: Workflow, webhookBase: string): string | null {
-  let address: string | null = null;
+async function ownAddresses(actor: Actor, feedId: string, file: Workflow): Promise<string | null> {
+  let changePath: string | null = null;
   for (const n of file.nodes) {
     const params = n.parameters as { path?: unknown };
     if (n.type !== "n8n-nodes-base.webhook" || typeof params.path !== "string") continue;
-    params.path = params.path.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", randomBytes(18).toString("hex"));
-    if (webhookBase && n.name === "Something changed") address = `${webhookBase.replace(/\/+$/, "")}/webhook/${params.path}`;
+    const shipped = params.path;
+    params.path = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", randomBytes(18).toString("hex"));
+    if (n.name !== "Something changed") continue;
+    const prefix = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", "");
+    const { data, error } = await db().from("feeds").select("change_path").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).single();
+    if (error) throw new Error("The Feed could not be read.");
+    const kept = data.change_path as string | null;
+    if (kept?.startsWith(prefix) && /^[0-9a-f]{36}$/.test(kept.slice(prefix.length))) params.path = kept;
+    changePath = params.path as string;
+    const saved = await db().from("feeds").update({ change_path: changePath }).eq("workspace_id", actor.workspaceId).eq("person_id", feedId);
+    if (saved.error) throw new Error("The webhook address could not be saved.");
   }
-  const note = file.nodes.find((n) => n.name === "Note How it updates")?.parameters as { content?: string } | undefined;
-  if (address && note?.content) note.content += `\n\nThe address the source calls: ${address}`;
-  return address;
+  return changePath;
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */

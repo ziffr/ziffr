@@ -64,6 +64,9 @@ test("without a domain Automation is inside the stack and on this machine, with 
     const own = read("automation.env");
     assert.equal(value(own, "WEBHOOK_URL"), "https://automation.internal/");
     assert.equal(value(own, "N8N_SECURE_COOKIE"), "false");
+    // The MCP server for the owner's assistant is off unless asked for (spec 0142).
+    assert.equal(value(own, "N8N_MCP_MANAGED_BY_ENV"), "true");
+    assert.equal(value(own, "N8N_MCP_ACCESS_ENABLED"), "false");
     assert.match(value(own, "N8N_ENCRYPTION_KEY"), /^[0-9a-f]{64}$/);
     // None of Ziffr's secrets.
     assert.doesNotMatch(own, /SUPABASE|ZIFFR_|JWT|PGPASSWORD/);
@@ -76,6 +79,20 @@ test("without a domain Automation is inside the stack and on this machine, with 
     assert.match(sites, /https:\/\/automation\.internal:8443 \{\n\t@hooks path \/webhook\/\* \/webhook-waiting\/\* \/form\/\* \/form-waiting\/\*\n\thandle @hooks \{\n\t\treverse_proxy automation:5678\n\t\}\n\thandle \{\n\t\trespond 404/);
     assert.doesNotMatch(sites, /webhook-test/);
     assert.equal(read("ca-needed"), "");
+  });
+});
+
+test("Automation's MCP server is on only when the setting says so", () => {
+  for (const [given, enabled] of [["on", "true"], [" ON ", "true"], ["off", "false"], ["", "false"]]) {
+    withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_MCP: given }, ({ result, read }) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(value(read("automation.env"), "N8N_MCP_ACCESS_ENABLED"), enabled, given);
+      assert.doesNotMatch(read("app.env"), /AUTOMATION_MCP/);
+    });
+  }
+  withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_MCP: "true" }, ({ result }) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ZIFFR_AUTOMATION_MCP must be/);
   });
 });
 
@@ -183,7 +200,7 @@ test("wrong Automation settings stop the start", () => {
     { ZIFFR_AUTOMATION_DOMAIN: "automation.example.com" },
     { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "ziffr.example.com" },
     { ZIFFR_DOMAIN: "ziffr.example.com", ZIFFR_AUTOMATION_DOMAIN: "a b {" },
-    { ZIFFR_AUTOMATION_PUBLIC: "none" },
+    { ZIFFR_AUTOMATION_PUBLIC: "off" },
     { ZIFFR_SHOWCASE_ONLY: "1" },
     { ZIFFR_AUTOMATION_OWNER: "yes" },
     ...["ftp://a.example", "a.example", "https://user:pw@a.example", "https://a.example/editor", "https://a.example?x=1", "https://a.example#x", "https://"].map((u) => ({ ZIFFR_AUTOMATION_EDITOR_URL: u })),
@@ -225,4 +242,16 @@ test("the hooks-only port and the public webhook address: what a tunnel or own p
   for (const bad of ["http://hooks.example.org", "https://user:pw@hooks.example.org", "https://hooks.example.org/path"]) {
     withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_WEBHOOK_URL: bad }, ({ result }) => assert.notEqual(result.status, 0, bad));
   }
+});
+
+test("public none: no public site at all, and the start says what is open otherwise", () => {
+  const base = { COMPOSE_PROFILES: "automation", ZIFFR_DOMAIN: "ziffr.example.com" };
+  withInit({ ...base, ZIFFR_AUTOMATION_OWNER_EMAIL: "o@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: `$2b$10$${"a".repeat(53)}`, ZIFFR_AUTOMATION_PUBLIC: "none" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(read("automation.caddy"), /\nhttps:\/\/automation\.ziffr\.example\.com(:443)? \{/);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "");
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_URL"), "http://localhost:5678");
+    assert.doesNotMatch(result.stderr, /PUBLIC at/);
+  });
+  withInit(base, ({ result }) => assert.match(result.stderr, /form is PUBLIC at https:\/\/automation\.ziffr\.example\.com.*ZIFFR_AUTOMATION_PUBLIC=none/));
 });

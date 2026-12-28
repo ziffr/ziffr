@@ -111,6 +111,14 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
         )}
       </Part>}
 
+      {f.change_address && <Part title="When something changes" open>
+        <p className="text-muted-foreground">The source system calls this address to run the Feed’s automation at once. It does so only when Something changed is switched on in n8n. If you changed its path there, use the Production URL n8n shows.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input readOnly value={f.change_address} onFocus={(e) => e.target.select()} aria-label="Webhook address" className="min-w-0 flex-1 font-mono max-md:h-11" />
+          <CopyButton text={f.change_address} what="the webhook address" className="max-md:h-11" />
+        </div>
+      </Part>}
+
       {!f.keyless && <Part title="Schedule and file">
         <FeedScheduleField feedId={f.id} setting={f.schedule} />
       </Part>}

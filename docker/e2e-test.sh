@@ -238,6 +238,46 @@ ok "Health records a run of the Workflows, sending and Workspace Key jobs"
 state=$(compose_in ps clock --format '{{.Health}}' 2> /dev/null || true)
 [ "$state" = "healthy" ] && ok "the clock container reports healthy" || echo "note: the clock container reports '$state' (its own first calls come at the next five-minute or hour mark; this run does not wait for it)"
 
+# --- Step 5b: memory budget, and Automation's MCP server and API -------------------------------------------------------------
+# The figures in docker/README.md, "How much memory and disk it needs", with headroom. A change that goes over either is
+# too big: cut it, or change the figures and the limits together.
+step "Step 5b: the stack stays within its memory budget, without and with Automation"
+memory_budget() { # total limit in MiB
+  # shellcheck disable=SC2046
+  (cd "$DIR" && docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker compose ps -q)) | awk -v total_limit="$1" '
+    BEGIN { max["app"] = 600; max["db"] = 600; max["auth"] = 100; max["rest"] = 90; max["clock"] = 90; max["mail"] = 100
+            max["proxy"] = 100; max["automation"] = 700; max["automation-gate"] = 50 }
+    {
+      name = $1; sub(/-[0-9]+$/, "", name); sub(/^.*ziffr-e2e-/, "", name)
+      if (!(name in max)) next # the test mail servers are not part of Ziffr
+      mib = $2 + 0; if ($2 ~ /GiB/) mib *= 1024; else if ($2 ~ /KiB/) mib /= 1024
+      total += mib; seen++
+      printf "     %-16s %6.0f MiB (limit %d)\n", name, mib, max[name]
+      if (mib > max[name]) { bad = 1; printf "     over budget: %s\n", name }
+    }
+    END { printf "     total            %6.0f MiB (limit %d)\n", total, total_limit; exit (bad || total > total_limit || seen < 7) }'
+}
+memory_budget 1000 || { echo "the stack uses more memory than its budget" >&2; exit 1; }
+ok "memory without optional parts is within budget"
+export ZIFFR_AUTOMATION_PORT="${ZIFFR_E2E_AUTOMATION_PORT:-15678}"
+COMPOSE_PROFILES=automation compose_in up -d --wait --wait-timeout 600 > /dev/null
+sleep 30 # n8n goes on loading after it reports healthy
+memory_budget 1700 || { echo "the stack with Automation uses more memory than its budget" >&2; exit 1; }
+ok "memory with Automation is within budget"
+answers() { # path code
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$ZIFFR_AUTOMATION_PORT/$1" || true)
+  [ "$code" = "$2" ] || { echo "Automation's /$1 answered $code instead of $2" >&2; exit 1; }
+}
+# 401: on, and wants a signed-in caller. The MCP server is off (404) until ZIFFR_AUTOMATION_MCP=on.
+answers api/v1/workflows 401
+answers mcp-server/http 404
+ok "Automation's API wants a sign-in, and its MCP server is off without the setting"
+COMPOSE_PROFILES=automation ZIFFR_AUTOMATION_MCP=on compose_in up -d --wait --wait-timeout 600 > /dev/null
+answers mcp-server/http 401
+ok "with ZIFFR_AUTOMATION_MCP=on the MCP server answers and wants a sign-in"
+compose_in --profile automation rm -sfv automation automation-gate automation-ca > /dev/null
+compose_in up -d --wait --wait-timeout 300 > /dev/null
+
 # --- Step 6: backup, wipe, restore -----------------------------------------------------------------------------------------
 step "Step 6: backup, wipe and restore"
 compose_in exec -T db pg_dump -U postgres -d postgres --format custom > "$WORK/ziffr.dump"

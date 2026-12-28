@@ -173,7 +173,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
 const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
 // Of Automation the app gets only what is worked out for it above, never its owner's password hash.
-for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_WEBHOOK_URL", "_HOOKS_PORT", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_MCP", "_WEBHOOK_URL", "_HOOKS_PORT", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -327,10 +327,12 @@ function envFile(values) {
  * What the optional Automation needs: its own settings, the app's settings about it, and the proxy's sites for it.
  * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account: one
  * set here, or one that already exists (ZIFFR_AUTOMATION_OWNER=exists, checked in Automation's database).
- * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public.
+ * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public. =none opens nothing to the
+ * outside: no public site for Automation at all (the editor, webhooks and forms stay on this machine and in the stack).
  * With a domain, webhooks and forms are public in every case (a source system has to reach them); only the editor waits
  * for the owner account. A tunnel or an own reverse proxy goes to the hooks-only port, and ZIFFR_AUTOMATION_WEBHOOK_URL
  * names the address it is reached at.
+ * ZIFFR_AUTOMATION_MCP=on switches n8n's MCP server on; unset means off, so an upgrade never switches it on.
  */
 function automationSettings() {
   // Automation may call any address and send anything: the opposite of an Installation that must send nothing.
@@ -342,7 +344,7 @@ function automationSettings() {
   }
   if (!domain && given) fail("ZIFFR_AUTOMATION_DOMAIN needs ZIFFR_DOMAIN: without a domain Automation is reached on this machine only.");
   const exposed = (env.ZIFFR_AUTOMATION_PUBLIC ?? "").trim().toLowerCase() || "all";
-  if (exposed !== "all" && exposed !== "hooks") fail('ZIFFR_AUTOMATION_PUBLIC must be "all" (the default) or "hooks" (only webhooks and forms).');
+  if (!["all", "hooks", "none"].includes(exposed)) fail('ZIFFR_AUTOMATION_PUBLIC must be "all" (the default), "hooks" (only webhooks and forms) or "none" (nothing).');
   const port = env.ZIFFR_AUTOMATION_PORT || "5678";
   if (!/^\d{1,5}$/.test(port)) fail("ZIFFR_AUTOMATION_PORT must be a port number.");
   const email = (env.ZIFFR_AUTOMATION_OWNER_EMAIL ?? "").trim();
@@ -353,6 +355,8 @@ function automationSettings() {
   }
   const owner = (env.ZIFFR_AUTOMATION_OWNER ?? "").trim().toLowerCase();
   if (owner && owner !== "exists") fail('ZIFFR_AUTOMATION_OWNER can only be "exists" (Automation already has its owner account), or be left out.');
+  const mcp = (env.ZIFFR_AUTOMATION_MCP ?? "").trim().toLowerCase() || "off";
+  if (mcp !== "on" && mcp !== "off") fail('ZIFFR_AUTOMATION_MCP must be "on" or "off" (the default).');
   const editorUrl = originOf("ZIFFR_AUTOMATION_EDITOR_URL");
   const editorOpen = Boolean(domain && (hash || owner) && exposed === "all");
   // Refusing here also keeps n8n from starting (compose.yml: it waits for init), so a site the proxy still serves from
@@ -365,8 +369,8 @@ function automationSettings() {
     );
   }
   // Whatever is not the editor stays closed until there is an owner account, but the webhooks do not wait for it.
-  const hooksOnly = Boolean(domain && !editorOpen);
-  if (hooksOnly && exposed !== "hooks") {
+  const hooksOnly = Boolean(domain && !editorOpen && exposed !== "none");
+  if (hooksOnly && exposed === "all") {
     console.warn(
       `Ziffr: NOTE: only Automation's webhooks and forms are opened at https://${host}: the editor is not, because the first visitor of a ` +
         "fresh one can claim it. Set ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH, or ZIFFR_AUTOMATION_OWNER=exists " +
@@ -381,12 +385,19 @@ function automationSettings() {
   const hooksPort = env.ZIFFR_AUTOMATION_HOOKS_PORT || "5680";
   if (!/^\d{1,5}$/.test(hooksPort)) fail("ZIFFR_AUTOMATION_HOOKS_PORT must be a port number.");
   // Where a source system calls from outside, when such an address exists; "" without a domain or a tunnel.
-  const publicHooks = given_hooks || (domain ? hooks : "");
+  const publicHooks = given_hooks || (domain && exposed !== "none" ? hooks : "");
   console.log(
     publicHooks
       ? `Ziffr: Automation's webhooks are reached at ${publicHooks}/webhook/<path> (paste that into the source system).`
       : `Ziffr: Automation's webhooks have no public address. A tunnel or proxy of your own goes to http://127.0.0.1:${hooksPort} (webhooks and forms only); set ZIFFR_AUTOMATION_WEBHOOK_URL to its https address.`,
   );
+  // An upgrade opens these too, so it is said at every start.
+  if (domain && exposed !== "none") {
+    console.warn(
+      `Ziffr: NOTE: every Automation webhook and form is PUBLIC at https://${host}, also ones you made earlier that ask for no login: ` +
+        "anyone who knows the address can run them. To switch this off set ZIFFR_AUTOMATION_PUBLIC=none and run `docker compose up -d`.",
+    );
+  }
   const url = editorUrl || (editorOpen ? `https://${host}${withPort}` : `http://localhost:${port}`);
   const own = /(^|\.)(localhost|local|internal|home\.arpa)$/;
   const ownAuthority = own.test(host) || own.test(domain);
@@ -432,6 +443,11 @@ function automationSettings() {
       N8N_PROXY_HOPS: "1",
       // The Feed templates check a signature (Stripe, Shopify, Airtable, Attio) with this one built-in module.
       NODE_FUNCTION_ALLOW_BUILTIN: "crypto",
+      // The MCP server at /mcp-server/http, for the owner's assistant (spec 0142): switched here (ZIFFR_AUTOMATION_MCP),
+      // not in the editor. Its token can build, publish and run workflows with the stored credentials, so it is off unless
+      // asked for. Where the editor is not published, the proxy keeps it closed like the editor.
+      N8N_MCP_MANAGED_BY_ENV: "true",
+      N8N_MCP_ACCESS_ENABLED: mcp === "on" ? "true" : "false",
       N8N_SECURE_COOKIE: editorOpen || url.startsWith("https:") ? "true" : "false",
       // Nothing is reported to n8n or fetched from it on its own.
       N8N_DIAGNOSTICS_ENABLED: "false",

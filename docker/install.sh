@@ -136,6 +136,8 @@ else
     [ -z "$orgname" ] || say "ZIFFR_ORGANISATION_NAME='${orgname}'"
     [ -z "$demo" ] || say "ZIFFR_DEMO=1"
     [ -z "$automation" ] || say "COMPOSE_PROFILES=automation"
+    # Only in a settings file the installer makes: an upgrade never switches n8n's MCP server on by itself.
+    [ -z "$automation" ] || say "ZIFFR_AUTOMATION_MCP=on"
     [ -z "$automation_domain" ] || say "ZIFFR_AUTOMATION_DOMAIN=${automation_domain}"
     if [ -n "$smtp" ]; then
       say "ZIFFR_SMTP_URL='${smtp}'"
@@ -193,5 +195,13 @@ if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   else
     say "First step: open it on this machine (from elsewhere over an SSH tunnel) and create the owner account."
   fi
+  say ""
+  say "To let your assistant build automations (optional), after that first step:"
+  say "  1. In Automation, open Settings, then n8n API, and create a key with an end date (for example 30 days)."
+  say "  2. Put the key only into your assistant's settings on your own computer: never into a chat, a repository or Ziffr."
+  say "  3. Know what you give away: the key is full control of this n8n, its stored sign-ins included in what it can run."
+  say "     Delete it on the same page to take it back."
+  grep -q '^ZIFFR_AUTOMATION_MCP=on' .env || say "  n8n's MCP server is off: add ZIFFR_AUTOMATION_MCP=on to .env and run docker compose up -d."
+  say "  How to connect it, and what it can then do: docker/README.md, \"Let your assistant build automations\"."
 fi
 say "Settings: $(pwd)/.env. Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"

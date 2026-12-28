@@ -23,11 +23,13 @@ export type Made = { fileName: string; workflow: string; startSheet: string | nu
 
 /** Where this Ziffr's own Automation is, after an n8n download; nothing when the self-install has none. */
 export function AutomationHere({ url, change }: { url?: string | null; change?: string | null }) {
-  return url ? (
+  return url || change ? (
     <div className="text-xs">
       {change && <p className="mb-1 break-all">To run it when something changes, the source system calls {change}. How: the note “How it updates” in the file.</p>}
+      {url && <>
       <p>This Ziffr has its own Automation (it runs on n8n). Import the file there.</p>
       <a href={url} target="_blank" rel="noreferrer" className="inline-block font-medium break-all underline max-md:inline-flex max-md:min-h-11 max-md:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{url}</a>
+      </>}
     </div>
   ) : null;
 }
