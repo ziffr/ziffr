@@ -42,6 +42,8 @@ const IN_CORE = core([
   "assistant-workspace",
   // A Kit Solution install acts as the person in each Workspace it has just made: asked first, and the install is undone for a paused one.
   "solutions",
+  // A Feed Proposal is confirmed and claimed as its proposer: a person blocked here is refused before a key is made.
+  "feed-proposals",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */

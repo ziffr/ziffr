@@ -12,7 +12,7 @@ export type ConsentWorkspace = { id: string; name: string; canCreate: boolean; c
 export type Choice = { workspaces: string[]; scopes: Scope[]; only: Partial<Record<Scope, string[]>> };
 
 /** Whether this Workspace offers this permission to the person. */
-export const offers = (w: ConsentWorkspace, s: Scope) => ASSISTANT_SCOPES.includes(s) && (w.canCreate || !CREATING_SCOPES.includes(s)) && ((s !== "people:invite" && s !== "workspace:write") || w.canInvite === true);
+export const offers = (w: ConsentWorkspace, s: Scope) => ASSISTANT_SCOPES.includes(s) && (w.canCreate || !CREATING_SCOPES.includes(s)) && ((s !== "people:invite" && s !== "workspace:write" && s !== "feeds:propose") || w.canInvite === true);
 
 /** The held permissions that are still offered here. A box that is not shown cannot be unticked, so saving drops it. */
 export const stillOffered = (w: ConsentWorkspace, held: Scope[]) => held.filter((s) => offers(w, s));
