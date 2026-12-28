@@ -13,10 +13,10 @@ The package is not on npm yet. Until it is, build it from a checkout of Ziffr:
 ```sh skip="needs a checkout and builds the package; CI builds and runs it"
 pnpm install
 pnpm --filter @ziffr/stack-helper build
-node packages/stack-helper/dist/cli.js --help
+node packages/stack-helper/dist/stack-helper/src/cli.js --help
 ```
 
-Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/cli.js`.
+Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/stack-helper/src/cli.js`.
 
 ## An n8n API key is full control
 
@@ -55,7 +55,7 @@ ziffr-stack-helper export dev "Monthly figures"
 ziffr-stack-helper kit automations/monthly-figures.json kits/monthly
 ```
 
-`kit` writes `kits/monthly/flows/monthly-figures.json` in the work folder, a copy for other people: no credential and no credential name, no text in the Settings node (numbers, switches and formulas stay), and no sheet, channel or list you picked. Each emptied place reads `<fill in ...>`, and the answer names them and the logins the nodes need. It does not publish anything. Read the file: names, notes and what you typed into other nodes stay. Then see [From your developer stack to a Starter Kit](../../docs/guides/packs.md#from-your-developer-stack-to-a-starter-kit).
+`kit` writes `kits/monthly/flows/monthly-figures.json` in the work folder, a copy for other people: no credential and no credential name, no webhook id, no text in the Settings node (numbers, switches and references to other values stay), no id, sheet, channel or list you picked, no cached column names, and no web path of your own. Each place to fill in reads `<fill in ...>`, and the answer names them, the logins the nodes need, and the [flow report](../../docs/guides/packs.md#the-flow-report): where the flow reads from and sends to, and what a person has to look at. A Settings node in a shape the helper does not know is refused. It does not publish anything. Read the file: names, notes, other expressions and other text you typed into nodes stay. Then see [From your developer stack to a Starter Kit](../../docs/guides/packs.md#from-your-developer-stack-to-a-starter-kit).
 
 ## Move an automation
 

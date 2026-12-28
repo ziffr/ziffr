@@ -2,6 +2,8 @@
 // put back, link. What overwrites something of the person's asks first and is saved first.
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+// Read by path, not as a dependency: the build compiles these two pure files of the pack package into this one's.
+import { flowReport, flowReportLines } from "../../pack/src/flow-report.js";
 import { z } from "zod";
 import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, kitFlow, plan, putBackChanges, type ExportFile, type Plan, type Workflow } from "./automation.js";
 import { find, question, stack, unanswered, type Answer, type Context, type Question } from "./context.js";
@@ -40,7 +42,7 @@ export function exportToKit(ctx: Context, file: string, kitFolder: string): Answ
   const there = existsSync(path) ? (readJson(path) as Record<string, unknown> | null) : null;
   if (path === source || (there && (there[EXPORT_MARK] !== undefined || !Array.isArray(there.nodes)))) throw new Error(`${path} exists and is not a kit's flow. Name another folder.`);
   writeJson(path, flow);
-  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.`, file: path, toFill, logins };
+  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.`, file: path, toFill, logins, report: flowReportLines(flowReport(flow, basename(source))) };
 }
 
 const node = z.object({ name: z.string().min(1).max(200), type: z.string().min(1).max(200), parameters: z.record(z.string(), z.unknown()).optional(), credentials: z.record(z.string(), z.object({ id: z.string().nullish(), name: z.string() })).optional() }).loose();

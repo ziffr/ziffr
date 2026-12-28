@@ -10,7 +10,7 @@
   },
   "type": "module",
   "bin": {
-    "ziffr-stack-helper": "./dist/cli.js"
+    "ziffr-stack-helper": "./dist/stack-helper/src/cli.js"
   },
   "exports": {
     ".": "./src/server.ts"
@@ -19,8 +19,8 @@
     "access": "public",
     "exports": {
       ".": {
-        "types": "./dist/server.d.ts",
-        "default": "./dist/server.js"
+        "types": "./dist/stack-helper/src/server.d.ts",
+        "default": "./dist/stack-helper/src/server.js"
       }
     }
   },

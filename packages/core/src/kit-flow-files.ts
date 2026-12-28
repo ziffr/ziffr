@@ -1,7 +1,7 @@
 // The flows sent beside a Starter Kit (spec 0005; GLOSSARY: Starter Kit, Kit Offer): checked and bounded before they are kept
 // with an offer. Security: untrusted input. The names are held to the kit check's pattern, the sizes to
 // its limits, and every flow passes the same check as in the kit's folder: no credential, secret or private address.
-import { checkKit, flowHash, flowPayload, flowSummary, KIT_LIMITS, type FlowSummary } from "@ziffr/pack";
+import { checkKit, flowHash, flowPayload, flowReport, flowSummary, KIT_LIMITS, type FlowReport, type FlowSummary } from "@ziffr/pack";
 
 /** The most bytes all flows of one kit may have together. */
 const MAX_FLOW_BYTES = 2 * 1024 * 1024;
@@ -9,7 +9,7 @@ const MAX_FLOW_BYTES = 2 * 1024 * 1024;
 /** One flow as kept: its file name under flows/, the text of exactly what is shown, hashed, installed and downloaded, and its hash. */
 export type StoredFlow = { file: string; text: string; hash: string };
 /** One flow as shown: what it is and does, never its text. */
-export type ShownFlow = FlowSummary & { file: string };
+export type ShownFlow = FlowSummary & { file: string; report: FlowReport };
 
 /** The flows `{"name.json": object or text}` of a kit, checked with its pack.json; null when there are none. */
 export async function checkedFlows(pack: string, input: unknown): Promise<StoredFlow[] | null> {
@@ -49,4 +49,7 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
 }
 
 /** What a person is shown of kept flows. */
-export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => ({ file: f.file, ...flowSummary(JSON.parse(f.text), f.file) }));
+export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => {
+  const flow: unknown = JSON.parse(f.text);
+  return { file: f.file, ...flowSummary(flow, f.file), report: flowReport(flow, f.file) };
+});

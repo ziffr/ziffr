@@ -83,9 +83,10 @@ describe("a kit's flow", () => {
     const ctx = { settings: { folder } } as Context;
     writeFileSync(join(folder, "figures.json"), JSON.stringify(exportAutomation(built, "w1")));
     writeFileSync(join(folder, "plain.json"), JSON.stringify(built));
-    exportToKit(ctx, "figures.json", "kits/figures");
+    const answer = exportToKit(ctx, "figures.json", "kits/figures");
     const written = join(folder, "kits/figures/flows/figures.json");
     expect(existsSync(written)).toBe(true);
+    expect(answer).toMatchObject({ report: expect.arrayContaining(["Reads from: googleSheets (your sign-in)"]) });
     expect(readFileSync(written, "utf8")).not.toContain("Contoso");
     expect(() => exportToKit(ctx, "plain.json", "kits/figures")).toThrow(/not an export/);
     expect(() => exportToKit(ctx, "figures.json", "../out")).toThrow(/inside/);
