@@ -14,6 +14,10 @@ const here = (file) => fileURLToPath(new URL(`./${file}`, import.meta.url));
 const DOCKER = `#!/bin/sh
 case "$*" in
   info) ;;
+  "volume "*) [ -n "\${VOLUMES:-}" ] ;;
+  *"exec -T app tar "*) ;;
+  *"exec -T automation sh -c rm "*) cat > /dev/null ;;
+  *"exec -T automation sh -c . "*) while [ "$1" != flows ]; do shift; done; echo "flows $3" >> "$LOG" ;;
   "run "*) cat > /dev/null; printf 'hash' ;;
   *"cat /app/docker/dev-stack.mjs") cat "$JOBS" ;;
   *"exec -T app node -e "*) shift 6; job=$1; shift; exec "$NODE" -e "$job" "$@" ;;
@@ -23,6 +27,7 @@ esac
 const CURL = `#!/bin/sh
 url=""; out=""
 while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; http*) url=$1 ;; esac; shift; done
+case "$url" in http://127.0.0.1:*) case " \${BUSY:-} " in *" \${url##*:} "*) exit 0 ;; *) exit 7 ;; esac ;; esac
 echo "curl $url" >> "$LOG"
 case "$url" in */compose.yml) echo "    image: docker.n8n.io/n8nio/n8n:3.7.6" > "$out" ;; *) echo 'echo downloaded >> "$LOG"' > "$out" ;; esac
 `;
@@ -37,7 +42,7 @@ function stack({ version = "0.0.0-dev" } = {}) {
   // The neighbours: a compose file and an installer of their own.
   copyFileSync(here("compose.yml"), join(src, "compose.yml"));
   writeFileSync(join(src, "install.sh"), 'echo neighbour >> "$LOG"\n');
-  const run = (env = {}) => spawnSync("sh", [join(src, "dev-stack.sh")], {
+  const run = (env = {}, args = []) => spawnSync("sh", [join(src, "dev-stack.sh"), ...args], {
     encoding: "utf8",
     env: {
       PATH: `${bin}:/usr/bin:/bin`, HOME: root, NODE: process.execPath, LOG: log, JOBS: here("dev-stack.mjs"),
@@ -110,6 +115,58 @@ test("a key that was made but not written is named, with where to delete it", ()
     assert.match(s.logged(), /^key$/m);
     assert.match(r.stdout, /delete it at http:\/\/localhost:5778, Settings, n8n API/);
     assert.doesNotMatch(r.stdout + r.stderr, /kkkkkkkk/);
+  } finally {
+    s.done();
+  }
+});
+
+test("on a server both names go into the settings, the ports stay public, and another name is refused later", () => {
+  const s = stack();
+  try {
+    const names = ["ziffr.example.com", "n8n.example.com"];
+    const r = s.run({ ZIFFR_SMTP_URL: "smtps://u:p@mail.example.com:465" }, names);
+    assert.equal(r.status, 0, r.stderr);
+    const settings = readFileSync(join(s.dir, ".env"), "utf8");
+    assert.match(settings, /^ZIFFR_DOMAIN=ziffr\.example\.com$/m);
+    assert.match(settings, /^ZIFFR_AUTOMATION_DOMAIN=n8n\.example\.com$/m);
+    assert.match(settings, /^ZIFFR_SMTP_URL='smtps:\/\/u:p@mail\.example\.com:465'$/m);
+    assert.match(settings, /^ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='hash'$/m);
+    assert.equal(existsSync(join(s.dir, "compose.override.yml")), false);
+    assert.match(r.stdout, /https:\/\/n8n\.example\.com\/mcp-server\/http/);
+    assert.equal(s.run({}, names).status, 0);
+    assert.match(s.run({}, ["other.example.com", "n8n.example.com"]).stderr, /another place/);
+    assert.match(s.run({}, ["ziffr.example.com"]).stderr, /two host names/);
+    assert.match(s.run({}, ["a.example.com", "a.example.com"]).stderr, /two host names/);
+  } finally {
+    s.done();
+  }
+});
+
+test("a taken port is passed over, and data without settings is refused", () => {
+  const s = stack();
+  const left = stack();
+  try {
+    assert.equal(s.run({ BUSY: "8180 5778" }).status, 0);
+    const settings = readFileSync(join(s.dir, ".env"), "utf8");
+    assert.match(settings, /^ZIFFR_HTTP_PORT=8181$/m);
+    assert.match(settings, /^ZIFFR_AUTOMATION_PORT=5779$/m);
+    assert.match(settings, /^ZIFFR_AUTOMATION_HOOKS_PORT=5781$/m);
+    assert.match(left.run({ VOLUMES: "1" }).stderr, /earlier 'ziffr-dev'/);
+    assert.equal(existsSync(join(left.dir, ".env")), false);
+  } finally {
+    s.done();
+    left.done();
+  }
+});
+
+test("Ziffr's automations load on every start, and a folder of your own on request", () => {
+  const s = stack();
+  try {
+    assert.equal(s.run().status, 0);
+    assert.match(s.logged(), /^flows ziffr$/m);
+    assert.equal(s.run({}, ["flows", s.dir]).status, 0);
+    assert.match(s.logged(), /^flows local$/m);
+    assert.match(s.run({}, ["flows", join(s.dir, "none")]).stderr, /is not a folder/);
   } finally {
     s.done();
   }

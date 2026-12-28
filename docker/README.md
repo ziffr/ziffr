@@ -49,9 +49,13 @@ It asks for your email address and a password for Automation's owner. The passwo
 { "targets": { "dev": { "n8nUrl": "http://localhost:5778", "n8nApiKey": "...", "ziffrUrl": "http://localhost:8180", "workspaceId": "..." } } }
 ```
 
+Ziffr's ready-made automations (the templates of this release) are loaded into Automation on every start: switched off, without any sign-in, and open to your assistant through MCP. One that is there already is never overwritten, so your changes stay; one you deleted comes back on the next start. Flows of your own lie in folders as `*.json` files and load the same way with `sh dev-stack.sh flows FOLDER...`.
+
+On a server of your own, give two host names that point at it, with ports 80 and 443 open: `sh dev-stack.sh ziffr.example.com n8n.example.com`. It asks for your mail server as well (without one, sign-in links only reach the server's own inbox), and Automation's owner account is made before its address opens. The addresses are then public; you point the assistant on your own computer at `https://ziffr.example.com/mcp` and `https://n8n.example.com/mcp-server/http`.
+
 The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing is installed from npm. If Claude Code is there, the script offers to add both MCP servers and the helper to it; otherwise it prints what to configure. Allowing your assistant in (the consent screens), signing in to your source systems and a tunnel stay yours.
 
-It waits for your sign-in link and your first Workspace. If you stopped it before, run `sh dev-stack.sh finish`. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); other ports with `ZIFFR_HTTP_PORT` and the like on the first run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
+It waits for your sign-in link and your first Workspace. If you stopped it before, run `sh dev-stack.sh finish`. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
 
 ## What runs
 

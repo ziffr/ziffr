@@ -1,15 +1,19 @@
 #!/bin/sh
 # One command for a developer's own stack (ticket #3821, docker/README.md "A developer stack"): Ziffr, Automation (it runs
 # on n8n) with its MCP server, and a mail inbox, on this machine only. It asks for an email address and an Automation
-# password, installs with install.sh, and, only after a yes, creates an n8n API key for the stack helper.
+# password, installs with install.sh, and, only after a yes, creates an n8n API key for the stack helper. Ziffr's
+# ready-made automations are loaded into Automation on every start, switched off; one that is there already is left alone.
 #
-#   sh dev-stack.sh           install, or start again
-#   sh dev-stack.sh finish    after you have signed in: the Workspace id for the stack helper
+#   sh dev-stack.sh                                    install, or start again, on this machine only
+#   sh dev-stack.sh ziffr.example.com n8n.example.com  the same on a server of your own, with https
+#   sh dev-stack.sh finish                             after you have signed in: the Workspace id for the stack helper
+#   sh dev-stack.sh flows FOLDER...                    load the flows (*.json) of folders of your own, the same way
 #
 # The password is never stored: only its bcrypt hash goes into the settings file (ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH).
 # The key goes into the stack helper's own settings file (mode 600, outside any repository) and nowhere else.
 # Without a terminal: ZIFFR_AUTOMATION_OWNER_EMAIL, ZIFFR_AUTOMATION_OWNER_PASSWORD, ZIFFR_DEV_API_KEY=yes,
-# ZIFFR_DEV_ASSISTANT=yes, ZIFFR_DIR, ZIFFR_IMAGE, ZIFFR_HTTP_PORT and the other ports of docker/README.md.
+# ZIFFR_DEV_ASSISTANT=yes, ZIFFR_DIR, ZIFFR_IMAGE, ZIFFR_HTTP_PORT and the other ports of docker/README.md; on a server
+# also ZIFFR_SMTP_URL and ZIFFR_MAIL_FROM.
 set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
@@ -47,8 +51,34 @@ ask_secret() { # question default -> answer, not shown while typed
 dc() { (cd "$dir" && docker compose "$@"); }
 setting() { sed -n "s/^$1='\{0,1\}\([^']*\)'\{0,1\}\$/\1/p" "$dir/.env" | head -n 1; }
 
-command=${1:-start}
-case "$command" in start | finish) ;; *) fail "Use: sh dev-stack.sh [start|finish]" ;; esac
+usage="Use: sh dev-stack.sh [start|finish|flows FOLDER...|ziffr.example.com n8n.example.com]"
+host_name() {
+  case "$1" in
+    *[!a-z0-9.-]* | .* | *. | -* | *- | *..*) return 1 ;;
+    *.*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+command=start
+domain=""
+automation_domain=""
+case "${1:-start}" in
+  start) ;;
+  finish) command=finish ;;
+  flows)
+    command=flows
+    shift
+    [ $# -gt 0 ] || fail "$usage"
+    for folder in "$@"; do [ -d "$folder" ] || fail "$folder is not a folder."; done
+    ;;
+  *.*)
+    domain=$1
+    automation_domain=${2:-}
+    [ $# -eq 2 ] && host_name "$domain" && host_name "$automation_domain" && [ "$domain" != "$automation_domain" ] \
+      || fail "Give two host names, without https://, such as: sh dev-stack.sh ziffr.example.com n8n.example.com"
+    ;;
+  *) fail "$usage" ;;
+esac
 command -v docker > /dev/null 2>&1 || fail "Docker is needed: https://docs.docker.com/get-docker/"
 docker info > /dev/null 2>&1 || fail "Docker does not answer. Start it first."
 command -v curl > /dev/null 2>&1 || fail "curl is needed."
@@ -65,6 +95,25 @@ given_password=${ZIFFR_AUTOMATION_OWNER_PASSWORD:-}
 # A password in this shell's environment must not reach the installer or any container.
 unset ZIFFR_AUTOMATION_OWNER_PASSWORD
 password=""
+
+# The first port from $1 upwards that nothing listens on (curl ends with 7 when a connection is refused).
+free_port() {
+  port=$1
+  while [ "$port" -lt $(($1 + 50)) ]; do
+    status=0
+    curl -s -m 1 -o /dev/null "http://127.0.0.1:$port" || status=$?
+    [ "$status" != 7 ] || { printf '%s' "$port"; return; }
+    port=$((port + 1))
+  done
+  printf '%s' "$1"
+}
+# Loads the flows of folder $2 on this machine (empty: Ziffr's own, out of the app image) into Automation; $1 starts the
+# id of a flow that brings none. Flows already there are left alone (the "flows" job of dev-stack.mjs).
+load_flows() {
+  { if [ -n "$2" ]; then COPYFILE_DISABLE=1 tar -C "$2" -cf - .; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
+    | dc exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' || return 1
+  dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" < /dev/null
+}
 
 has_key() { [ -f "$settings" ] && grep -q "\"n8nUrl\": \"http://localhost:$(setting ZIFFR_AUTOMATION_PORT)\"" "$settings"; }
 
@@ -87,7 +136,17 @@ ask_password() {
 
 make_key=""
 asked=""
+if [ -n "$domain" ] && [ -f "$dir/.env" ]; then
+  [ "$(setting ZIFFR_DOMAIN)" = "$domain" ] && [ "$(setting ZIFFR_AUTOMATION_DOMAIN)" = "$automation_domain" ] \
+    || fail "$dir is already set up for another place. Choose another folder with ZIFFR_DIR, or change its settings file by hand."
+fi
 if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
+  project=${COMPOSE_PROJECT_NAME:-ziffr-dev}
+  if docker volume inspect "${project}_db" > /dev/null 2>&1 || docker volume inspect "${project}_automation-data" > /dev/null 2>&1; then
+    fail "Docker already holds data of an earlier '$project' whose settings are not in $dir. Run this with that folder (ZIFFR_DIR), or name this one otherwise with COMPOSE_PROJECT_NAME."
+  fi
+  organisation=${ZIFFR_ORGANISATION_NAME:-Developer stack}
+  case "$organisation" in *\'*) fail "The organisation's name cannot contain a single quote." ;; esac
   email=$(ask "Your email address (for Ziffr and Automation): " "$email")
   case "$email" in
     *\'* | *\"* | *\\* | *[[:space:]]*) fail "That is not an email address." ;;
@@ -98,6 +157,21 @@ if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
   asked=1
   if consent; then make_key=1; fi
 
+  smtp=""
+  from=""
+  if [ -n "$domain" ]; then
+    say "A server needs a mail server, or nobody but you (on this machine) can receive a sign-in link."
+    smtp=$(ask_secret "Mail server, as smtps://user:password@host:465 (empty to add later)" "${ZIFFR_SMTP_URL:-}")
+    [ -z "$smtp" ] || from=$(ask "Sender, as Ziffr <ziffr@example.com>: " "${ZIFFR_MAIL_FROM:-Ziffr <ziffr@$domain>}")
+    case "$smtp$from" in *\'*) fail "The mail settings cannot contain a single quote." ;; esac
+  else
+    http_port=${ZIFFR_HTTP_PORT:-$(free_port 8180)}
+    https_port=${ZIFFR_HTTPS_PORT:-$(free_port 8543)}
+    mail_port=${ZIFFR_MAIL_PORT:-$(free_port 8125)}
+    automation_port=${ZIFFR_AUTOMATION_PORT:-$(free_port 5778)}
+    hooks_port=${ZIFFR_AUTOMATION_HOOKS_PORT:-$(free_port $((automation_port + 2)))}
+  fi
+
   if [ -n "$source_checkout" ] && [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
   else curl -fsSL "${ZIFFR_COMPOSE_URL:-$RELEASE_URL/compose.yml}" -o "$dir/compose.yml" || fail "Could not download compose.yml."; fi
   image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
@@ -107,15 +181,27 @@ if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
   (
     umask 077
     {
-    say "# A developer stack on this machine only (docker/README.md, \"A developer stack\")."
-    say "COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-ziffr-dev}"
-    say "ZIFFR_HTTP_PORT=${ZIFFR_HTTP_PORT:-8180}"
-    say "ZIFFR_HTTPS_PORT=${ZIFFR_HTTPS_PORT:-8543}"
-    say "ZIFFR_MAIL_PORT=${ZIFFR_MAIL_PORT:-8125}"
-    say "ZIFFR_AUTOMATION_PORT=${ZIFFR_AUTOMATION_PORT:-5778}"
-    say "ZIFFR_AUTOMATION_HOOKS_PORT=${ZIFFR_AUTOMATION_HOOKS_PORT:-5780}"
+    say "# A developer stack (docker/README.md, \"A developer stack\")."
+    say "COMPOSE_PROJECT_NAME=$project"
+    if [ -n "$domain" ]; then
+      say "ZIFFR_DOMAIN=$domain"
+      say "ZIFFR_AUTOMATION_DOMAIN=$automation_domain"
+      [ -z "${ZIFFR_HTTP_PORT:-}" ] || say "ZIFFR_HTTP_PORT=$ZIFFR_HTTP_PORT"
+      [ -z "${ZIFFR_HTTPS_PORT:-}" ] || say "ZIFFR_HTTPS_PORT=$ZIFFR_HTTPS_PORT"
+      [ -z "${ZIFFR_MAIL_PORT:-}" ] || say "ZIFFR_MAIL_PORT=$ZIFFR_MAIL_PORT"
+      say "ZIFFR_AUTOMATION_PORT=${ZIFFR_AUTOMATION_PORT:-5678}"
+      [ -z "${ZIFFR_AUTOMATION_HOOKS_PORT:-}" ] || say "ZIFFR_AUTOMATION_HOOKS_PORT=$ZIFFR_AUTOMATION_HOOKS_PORT"
+      [ -z "$smtp" ] || say "ZIFFR_SMTP_URL='$smtp'"
+      [ -z "$from" ] || say "ZIFFR_MAIL_FROM='$from'"
+    else
+      say "ZIFFR_HTTP_PORT=$http_port"
+      say "ZIFFR_HTTPS_PORT=$https_port"
+      say "ZIFFR_MAIL_PORT=$mail_port"
+      say "ZIFFR_AUTOMATION_PORT=$automation_port"
+      say "ZIFFR_AUTOMATION_HOOKS_PORT=$hooks_port"
+    fi
     [ -z "${ZIFFR_IMAGE:-}" ] || say "ZIFFR_IMAGE=${ZIFFR_IMAGE}"
-    say "ZIFFR_ORGANISATION_NAME='Developer stack'"
+    say "ZIFFR_ORGANISATION_NAME='$organisation'"
     say "COMPOSE_PROFILES=automation"
     say "ZIFFR_AUTOMATION_MCP=on"
     say "ZIFFR_REMOTE_MCP=1"
@@ -123,8 +209,8 @@ if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
     say "ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='${hash}'"
     } > "$dir/.env"
   )
-  # This machine only, not the whole network.
-  cat > "$dir/compose.override.yml" << 'YAML'
+  # Without a domain: this machine only, not the whole network.
+  [ -n "$domain" ] || cat > "$dir/compose.override.yml" << 'YAML'
 services:
   proxy:
     ports: !override
@@ -139,9 +225,20 @@ email=$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)
 chmod 700 "$dir"
 chmod 600 "$dir/.env"
 # The settings file decides, not what this shell happens to have.
-unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT COMPOSE_PROJECT_NAME COMPOSE_PROFILES ZIFFR_DOMAIN ZIFFR_SMTP_URL ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
-url="http://localhost:$(setting ZIFFR_HTTP_PORT)"
+unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT COMPOSE_PROJECT_NAME COMPOSE_PROFILES ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
+# n8n is this machine's way to Automation (the stack helper's); n8n_public is the one people and assistants use.
 n8n="http://localhost:$(setting ZIFFR_AUTOMATION_PORT)"
+domain=$(setting ZIFFR_DOMAIN)
+if [ -n "$domain" ]; then
+  port=$(setting ZIFFR_HTTPS_PORT)
+  suffix=""
+  [ -z "$port" ] || [ "$port" = 443 ] || suffix=":$port"
+  url="https://$domain$suffix"
+  n8n_public="https://$(setting ZIFFR_AUTOMATION_DOMAIN)$suffix"
+else
+  url="http://localhost:$(setting ZIFFR_HTTP_PORT)"
+  n8n_public=$n8n
+fi
 
 if [ "$command" = start ]; then
   installer="$here/install.sh"
@@ -156,6 +253,14 @@ fi
 
 # The jobs of dev-stack.mjs, read once: `docker compose exec` would otherwise swallow the input meant for the job.
 jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null) || fail "The stack does not run, or its image is too old for this script."
+
+if [ "$command" = flows ]; then
+  for folder in "$@"; do load_flows local "$folder" || fail "The flows of $folder could not be loaded."; done
+  exit 0
+fi
+if [ "$command" = start ]; then
+  load_flows ziffr "" || say "Ziffr's ready-made automations could not be loaded (see above); running this again tries once more."
+fi
 
 # The stack helper's settings with $1 (a new key or empty) and $2 (the Workspace id or empty), on standard output.
 merged() {
@@ -175,7 +280,7 @@ write_settings() {
 }
 
 by_hand() {
-  say "Make the key yourself: $n8n, Settings, n8n API, Create API key (with an end date; it is full control)."
+  say "Make the key yourself: $n8n_public, Settings, n8n API, Create API key (with an end date; it is full control)."
   say "Put it into $settings, as docker/README.md, \"A developer stack\", shows."
 }
 if ! has_key; then
@@ -189,7 +294,7 @@ if ! has_key; then
       say "Wrote the n8n API key and the stack helper's settings to $settings."
     else
       say "The key was made, but $settings could not be written. The key still exists in Automation and nothing here holds it:"
-      say "delete it at $n8n, Settings, n8n API (its name starts with \"Ziffr stack helper\")."
+      say "delete it at $n8n_public, Settings, n8n API (its name starts with \"Ziffr stack helper\")."
     fi
     key=""
   else
@@ -221,16 +326,16 @@ if [ "$command" = start ]; then
   say ""
   if command -v claude > /dev/null 2>&1 && [ "$(ask "Add Ziffr, Automation and the stack helper to Claude Code (user scope)? Type yes: " "${ZIFFR_DEV_ASSISTANT:-no}")" = yes ]; then
     claude mcp add --scope user --transport http ziffr-dev "$url/mcp" || say "ziffr-dev was not added (there may be one already)."
-    claude mcp add --scope user --transport http n8n-dev "$n8n/mcp-server/http" || say "n8n-dev was not added."
+    claude mcp add --scope user --transport http n8n-dev "$n8n_public/mcp-server/http" || say "n8n-dev was not added."
     claude mcp add --scope user ziffr-stack -- "$dir/stack-helper" mcp || say "ziffr-stack was not added."
     say "In Claude Code type /mcp and authenticate ziffr-dev and n8n-dev: that consent is yours."
   else
     say "For your assistant: two remote (HTTP) MCP servers and one local (stdio) server."
-    say "{\"mcpServers\":{\"ziffr-dev\":{\"type\":\"http\",\"url\":\"$url/mcp\"},\"n8n-dev\":{\"type\":\"http\",\"url\":\"$n8n/mcp-server/http\"},\"ziffr-stack\":{\"command\":\"$dir/stack-helper\",\"args\":[\"mcp\"]}}}"
+    say "{\"mcpServers\":{\"ziffr-dev\":{\"type\":\"http\",\"url\":\"$url/mcp\"},\"n8n-dev\":{\"type\":\"http\",\"url\":\"$n8n_public/mcp-server/http\"},\"ziffr-stack\":{\"command\":\"$dir/stack-helper\",\"args\":[\"mcp\"]}}}"
     say "Ziffr and n8n-dev each ask you to authenticate the first time."
   fi
-  # The link is in the local mail inbox only on a machine of your own: no domain, no mail provider.
-  if [ -z "$(setting ZIFFR_SMTP_URL)" ] && [ -z "$(setting ZIFFR_DOMAIN)" ] && interactive; then
+  # Without a mail server the link lands in this machine's own inbox, which only whoever runs this can read.
+  if [ -z "$(setting ZIFFR_SMTP_URL)" ] && interactive; then
     say ""
     say "Open $url, enter $email, and wait here for the sign-in link (Ctrl-C to skip)."
     if link=$(dc exec -T app node -e "$jobs" link http://mail:8025 "$email" < /dev/null); then
@@ -258,8 +363,9 @@ fi
 
 say ""
 say "Ziffr           $url"
-say "Mail inbox      http://localhost:$(setting ZIFFR_MAIL_PORT)"
-say "Automation      $n8n"
+mail_port=$(setting ZIFFR_MAIL_PORT)
+say "Mail inbox      http://localhost:${mail_port:-8025}"
+say "Automation      $n8n_public"
 say "Stack helper    $dir/stack-helper"
 say "Installation    $url/installation  (claim it first; the setup code: cd $dir && docker compose logs app | grep 'setup code')"
 say "What is left    $url/installation/start"

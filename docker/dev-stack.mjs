@@ -7,6 +7,8 @@
 //                                            standard input: a line with the key (may be empty), then the helper's
 //                                            settings file (may be empty). Prints the new settings file.
 //   link <mailpit address> <email>           waits for the sign-in email and prints its link.
+//   flows <folder> <id start>                in the Automation container: imports the folder's flows, switched off and
+//                                            open to MCP. A flow whose id is there already is left as it is.
 (async () => {
   // Creating a key is n8n's own editor API, not its public one, so it holds for one version only. Moving compose.yml to
   // another n8n must try this against it first; docker/dev-stack.test.mjs keeps the two numbers the same.
@@ -55,6 +57,34 @@
     if (!next.n8nApiKey) fail("There is no n8n API key for this target yet.");
     process.stdout.write(JSON.stringify({ folder, ...settings, targets: { ...settings.targets, [name]: next } }, null, 2) + "\n");
     return;
+  }
+
+  if (job === "flows") {
+    const [folder, start] = args;
+    const fs = require("node:fs");
+    const file = require("node:path").join;
+    const n8n = (...a) => require("node:child_process").execFileSync("n8n", a, { encoding: "utf8", maxBuffer: 1 << 26 });
+    const there = new Set(n8n("list:workflow").split("\n").map((line) => line.split("|")[0]));
+    const add = [];
+    let kept = 0;
+    for (const name of fs.readdirSync(folder).sort()) {
+      if (name.startsWith(".") || !name.endsWith(".json")) continue;
+      let flow;
+      try { flow = JSON.parse(fs.readFileSync(file(folder, name), "utf8")); } catch { fail(`${name} is not JSON.`); }
+      // Other JSON lies beside the templates (the list of Feed templates): a flow has nodes and their connections.
+      if (!Array.isArray(flow?.nodes) || !flow.connections) continue;
+      const id = typeof flow.id === "string" && flow.id ? flow.id : `${start}-${name.slice(0, -5)}`.slice(0, 36);
+      // Never a second time: what the person changed in Automation stays theirs.
+      if (there.has(id)) { kept++; continue; }
+      there.add(id);
+      add.push({ ...flow, id, name: flow.name || name.slice(0, -5), active: false, settings: { ...flow.settings, availableInMCP: true } });
+    }
+    if (add.length) {
+      const bundle = file(folder, ".import");
+      fs.writeFileSync(bundle, JSON.stringify(add));
+      n8n("import:workflow", `--input=${bundle}`);
+    }
+    return void process.stdout.write(`Automations: ${add.length} added, switched off; ${kept} already there, left as they are.\n`);
   }
 
   if (job === "link") {
