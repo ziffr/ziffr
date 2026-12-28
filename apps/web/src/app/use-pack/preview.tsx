@@ -47,9 +47,9 @@ function PackDrawing({ drawing, viewer, numberStyle }: Look & { drawing: PackSta
 }
 
 /** What has to be confirmed before a Pack not installed yet is added. */
-export type AddConfirms = Pick<PackStartOptions, "assistantTexts" | "partner" | "terms">;
+type AddConfirms = Pick<PackStartOptions, "assistantTexts" | "partner" | "terms">;
 /** What was ticked, sent with the install; the server checks every one again. */
-export type AddConfirmed = { assistantTexts: boolean; shareContact?: string; terms?: string };
+export type AddConfirmed = { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string };
 
 /** The button that adds a Pack with nothing to set up, with the confirmations the set-up would ask at "Set it up". */
 function AddToWorkspace({ confirms, blocked, onAdd }: { confirms: AddConfirms; blocked: boolean; onAdd: (confirmed: AddConfirmed) => Promise<void> }) {

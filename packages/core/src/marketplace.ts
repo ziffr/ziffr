@@ -556,6 +556,17 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
   };
 }
 
+/** Refused when the file fetched for an install is not the one the person was shown. */
+export const FILE_CHANGED = "The Marketplace's file for this Starter Kit is not the one you looked at. Reload this page and look at it again. Nothing was installed.";
+
+/** Installs the file a set-up page showed, and only that one: `fileMark` is its SHA-256 as `marketplacePackToStart`
+ * gave it. The file is fetched once and the very bytes compared are installed. A missing mark is refused. */
+export async function installLookedAtFromMarketplace(actor: Actor, packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string }, report?: LooksReport): Promise<number> {
+  const read = await marketplacePackToStart(actor, packId, version);
+  if (confirmed?.fileMark !== read.mark) throw new Refused(FILE_CHANGED);
+  return read.install(confirmed, report);
+}
+
 /** The installs the Installation asks the Marketplace about: those installed from it, and those of a Pack that came
  * with Ziffr (`included`), which take their updates from the Marketplace while the connection is on (spec 0072). An
  * uploaded file under the same id is not the Marketplace's Pack. */

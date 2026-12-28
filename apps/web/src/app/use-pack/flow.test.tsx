@@ -286,6 +286,13 @@ describe("a Starter Kit with nothing to set up", () => {
     expect(add).toHaveBeenCalledWith({ assistantTexts: true, shareContact: undefined, terms: undefined });
   });
 
+  it("sends the mark of the file the page opened with", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, { fileMark: "abc" }), { ...server(only), add });
+    await press("Add to my Workspace");
+    expect(add).toHaveBeenCalledWith({ assistantTexts: false, shareContact: undefined, terms: undefined, fileMark: "abc" });
+  });
+
   it("says it is there only once it is installed", async () => {
     await show(data(only, { pack: { id: "ziffr/x", name: "Daily cups", version: "1.0.0", installId: 3 } }), { ...server(only), add: vi.fn() });
     expect(text()).toContain("this Starter Kit is in your Workspace");

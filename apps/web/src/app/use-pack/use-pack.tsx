@@ -3,7 +3,7 @@
 // the actions that check the answers and set them up.
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { installFromTheMarketplace, installIncludedPackFile } from "@/app/pack-actions";
+import { addLookedAtFromTheMarketplace, installIncludedPackFile } from "@/app/pack-actions";
 import { noticeLooks } from "@/components/looks-notice";
 import { unwrap } from "@/lib/action-error";
 import { askPeopleNow, checkPackStart, leaveFirstSteps, takePackStartStep } from "./actions";
@@ -19,7 +19,7 @@ export function UsePack({ segment, data, keep }: { segment: string; data: PackFl
     const ref = packRefOf(segment)!;
     // Read anew, the page finds the install and says the Pack is in the Workspace.
     const add: PackFlowActions["add"] = "install" in ref ? undefined : async (confirmed) => {
-      const done = unwrap("included" in ref ? await installIncludedPackFile(ref.included, confirmed) : await installFromTheMarketplace(ref.marketplace, ref.version, confirmed));
+      const done = unwrap("included" in ref ? await installIncludedPackFile(ref.included, confirmed) : await addLookedAtFromTheMarketplace(ref.marketplace, ref.version, confirmed));
       noticeLooks(done.looksLeftOut);
       router.refresh();
     };
