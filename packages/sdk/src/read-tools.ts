@@ -174,6 +174,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   preview_metric_changes: "Not in chat yet: it goes with change_metrics, which the chat does not have (spec 0138).",
   get_dashboard: "not in chat yet",
   get_deck: "not in chat yet",
+  get_total: "not in chat yet",
   get_deck_file: "MCP only: gives a file (an export), which a chat answer cannot carry.",
   get_snapshot: "not in chat yet",
   get_starter: "MCP only: set-up steps for an assistant that changes things; the chat is read only.",

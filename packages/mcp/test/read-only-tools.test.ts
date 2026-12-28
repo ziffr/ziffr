@@ -18,6 +18,7 @@ const PINNED: string[] = [
   "get_deck_file",
   "get_metric",
   "get_snapshot",
+  "get_total",
   "get_starter",
   "get_thread",
   "get_unusual_value_check",

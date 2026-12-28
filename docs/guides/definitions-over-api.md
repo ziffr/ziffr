@@ -4,10 +4,10 @@ What an assistant can read and write of the definitions that move in a Promotion
 
 | Definition | Read | Write | Still missing |
 | --- | --- | --- | --- |
-| Metric Descriptions, Tags | `get_metric`, `GET /metrics/{slug}`, `GET /tags` | `create_metric`, `update_metric` (name, description, unit and its side, decimals, aggregation, Target Range, Allowed range, Hide from lists and the other settings it lists), `change_metrics` | Retention stays in the app: it condenses stored values |
+| Metric Descriptions, Tags | `get_metric`, `GET /metrics/{slug}`, `GET /tags` | `create_metric`, `update_metric` (name, description, unit and its side, decimals, aggregation, Target Range, Allowed range and the other settings it lists), `change_metrics` | Retention stays in the app (it condenses stored values), and so does **Hide from lists** (spec 0119: programs read it, never set it) |
 | Rating Scales | With the Metric | When the Metric is created; fixed afterwards, as on screen | Nothing |
 | Formulas | With the Metric | `create_metric`, `update_metric` | Nothing |
-| Totals | Partly, with the Metric | No | Reading the parts and writing them |
+| Totals | `get_total`, `GET /metrics/{slug}/total` | `create_total`, `add_to_total`; `POST /totals`, `PATCH /metrics/{slug}/total` (add only, and where the target comes from) | Taking a part out, ending a part and opening a Total stay in the app |
 | Hierarchies | `list_hierarchies`, `get_hierarchy_item` | No | Writing |
 | Workflows: steps, days, reminders, Checklist Items, Asking Schedule | `get_workflow` | `create_workflow`, `update_workflow`; who is named in a step stays in the app | Nothing that moves: every step's definition is covered. Stand-ins and Webhooks name people and addresses and stay; **Send a Snapshot** is left out (spec 0045) |
 | Dashboards | `get_dashboard`, with Theme, Font Set and automatic Snapshots | `create_dashboard`, `update_dashboard` (name, introduction, Theme, Font Set, automatic Snapshots) | Nothing for these fields |

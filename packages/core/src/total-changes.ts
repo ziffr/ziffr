@@ -85,7 +85,7 @@ async function pickable(actor: Actor, all: Metric[], ids: number[]): Promise<Met
 
 /** Makes a Total owned by the actor from Metrics they own or edit. Refused with a reason they can be told (`Refused`),
  * and nothing stays behind then. Not open: nobody learns a number they could not add up themselves. */
-export async function createTotal(actor: Actor, input: TotalInput, effects: MetricEffects = metricEffects): Promise<{ id: number; slug: string; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
+export async function createTotal(actor: Actor, input: TotalInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number } = {}): Promise<{ id: number; slug: string; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
   assertCan(actor, "create");
   if (actor.key) throw new Forbidden();
   refuseInDemo(actor);
@@ -108,7 +108,7 @@ export async function createTotal(actor: Actor, input: TotalInput, effects: Metr
     name, description: input.description, calculationNote: input.calculationNote, otherNames: input.otherNames, unit: first.unit, unitPosition: first.unit_position, format: first.format, decimals: input.decimals ?? Math.max(...parts.map((p) => p.decimals)), fromCatalogId: input.fromCatalogId,
     period: first.period, polarity: (input.polarity ?? first.polarity) as Polarity, aggregation: "none", attainmentMethod: first.attainment_method, sources: [],
     ...(targets === "own" ? { targetMin: input.targetMin, targetMax: input.targetMax } : {}),
-  }, effects);
+  }, effects, origin);
   const turned = await db().from("metrics").update({ formula: "{-}", total_targets: targets, aggregation: first.aggregation, sources: [], inputs_checked: true }).eq("id", made.id).eq("workspace_id", ws);
   const listed = turned.error ? turned : await db().from("total_parts").insert(ids.map((part) => ({ total_id: made.id, part_id: part, workspace_id: ws, first_period: from })));
   if (listed.error) {

@@ -6,7 +6,6 @@
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
-import { HideRefused, setMetricHidden } from "./hidden-metrics";
 import { AGGREGATIONS } from "./metric-choices";
 import { UNIT_POSITIONS } from "./units";
 import { PERIOD_CHOICES } from "./metric-choices";
@@ -383,8 +382,6 @@ export type ApiMetricPatch = {
   formula?: string;
   /** All its Tags (GLOSSARY: Tag), at most 10: the Metric carries exactly these afterwards; [] takes them all off. */
   tags?: string[];
-  /** **Hide from lists** (GLOSSARY: Hidden Metric): a display setting, never a permission. Its owner and the Workspace Owners. */
-  hidden?: boolean;
 };
 
 const FORMAT_WORDS = ["number", "currency", "percent"];
@@ -484,10 +481,6 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   const workflow = p.workflow === undefined ? undefined : await checkWorkflowChoice(actor, creator, metric, p.workflow);
   // Tag words are untrusted: checked before the first change.
   const tags = p.tags === undefined ? undefined : tagsChecked(p.tags);
-  // Whether it may be hidden is asked first, so a refusal (shared, drawn, on a deck, offered) comes before any change.
-  const hide = p.hidden === undefined ? undefined : p.hidden === true;
-  const origin = { accessKeyId: actor.key ? Number(actor.key.id) : undefined };
-  if (hide !== undefined) await setMetricHidden(creator, metric.id as number, hide, { ...origin, dryRun: true }).catch(hideRefused);
   const keyName = actor.key ? await nameOf(actor) : null;
   let kept: string[] | undefined;
   await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
@@ -500,7 +493,6 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     if (actor.key) await auditDetailsChanged(creator, metric, fields);
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });
-    if (hide !== undefined) await setMetricHidden(creator, metric.id as number, hide, origin).catch(hideRefused);
     // Last, so that every other refusal (422 "nothing was changed") comes before the Tags are touched. Only a Tag limit can refuse here,
     // and the answer then says that the rest was changed.
     if (tags !== undefined) {
@@ -517,11 +509,6 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   return kept ? { ...described, tags: kept } : described;
 }
 
-
-function hideRefused(e: unknown): never {
-  if (e instanceof HideRefused) throw new MetricChangeRefused(e.message);
-  throw e;
-}
 
 /** The editor's plain refusals become MetricChangeRefused (422); a fault, a Forbidden or any other error stays itself.
  * Only sentences of Ziffr's own (they end in a full stop): a library's plain Error, such as a failed decryption, never

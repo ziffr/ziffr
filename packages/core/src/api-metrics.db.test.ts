@@ -346,17 +346,3 @@ describe("Sources and Submitters with a key", () => {
   });
 });
 
-
-describe("Hide from lists through the API", () => {
-  it("hides and shows a Metric its creator owns, and refuses while it is shared, changing nothing else", async () => {
-    const w = await ws(); const ben = await w.person("member"); const lena = await w.person("member");
-    const { key } = await keyFor(w, ben, "member", ["metrics:read", "metrics:edit"]);
-    const m = await w.metric(ben, { name: "Spare" });
-    expect((await updateMetricWithKey(key, m.slug, { hidden: true })).hidden).toBe(true);
-    expect((await updateMetricWithKey(key, m.slug, { hidden: false })).hidden).toBe(false);
-    await share(w.actor(ben, "member"), "metric", m.id, lena, "viewer");
-    await expect(updateMetricWithKey(key, m.slug, { hidden: true, description: "Changed" })).rejects.toBeInstanceOf(MetricChangeRefused);
-    const { data } = await db().from("metrics").select("hidden_from_lists").eq("id", m.id).eq("workspace_id", w.id).single();
-    expect(data!.hidden_from_lists).toBe(false);
-  });
-});

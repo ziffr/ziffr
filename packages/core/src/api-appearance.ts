@@ -19,7 +19,7 @@ export type AppearanceCall = { assistant?: boolean };
 
 /** Whether the call is an assistant's: said to be one, or a key that is not a program's. The kind is read from the key's
  * own row, and a missing or unreadable row counts as an assistant's. */
-async function isAssistants(actor: KeyActor, call: AppearanceCall): Promise<boolean> {
+export async function isAssistants(actor: KeyActor, call: AppearanceCall): Promise<boolean> {
   const { data } = await db().from("access_keys").select("kind").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
   return Boolean(call.assistant) || data?.kind !== "program";
 }
