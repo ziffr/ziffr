@@ -1,0 +1,77 @@
+// The developer stack's small jobs (ticket #3821; GLOSSARY: Automation), run by docker/dev-stack.sh inside the stack's own
+// containers with `node -e "$(this file)" <job> …`, so it imports nothing and exports nothing. Nothing is logged: secrets
+// come in on standard input and go out on standard output only to the script that asked.
+//
+//   key <n8n address> <owner email>          standard input: the owner's password. Prints a new n8n API key.
+//   merge <name> <n8n url> <ziffr url> <workspace id> <folder>
+//                                            standard input: a line with the key (may be empty), then the helper's
+//                                            settings file (may be empty). Prints the new settings file.
+//   link <mailpit address> <email>           waits for the sign-in email and prints its link.
+(async () => {
+  // Creating a key is n8n's own editor API, not its public one, so it holds for one version only. Moving compose.yml to
+  // another n8n must try this against it first; docker/dev-stack.test.mjs keeps the two numbers the same.
+  const N8N_VERSION = "3.7.6";
+  const DAYS = 30;
+  const [job, ...args] = process.argv.slice(1);
+  const input = () => new Promise((done) => { let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => done(text)); });
+  const fail = (words) => { process.stderr.write(words + "\n"); process.exit(1); };
+
+  if (job === "key") {
+    const [base, email] = args;
+    const password = (await input()).replace(/\r?\n$/, "");
+    const version = process.env.ZIFFR_N8N_VERSION || require("/usr/local/lib/node_modules/n8n/package.json").version;
+    if (version !== N8N_VERSION) fail(`This installer creates keys for n8n ${N8N_VERSION} only; this is ${version}.`);
+    const call = async (path, cookie, body) => {
+      const res = await fetch(`${base}/rest${path}`, { method: body ? "POST" : "GET", redirect: "error", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      // n8n's answer may quote what was sent: only the status is told.
+      if (!res.ok) fail(`n8n refused ${path} (${res.status}).`);
+      return { res, data: (await res.json()).data };
+    };
+    const login = await call("/login", "", { emailOrLdapLoginId: email, password });
+    const cookie = login.res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    // Workflows and credentials are all the stack helper touches. They are still full control of this n8n.
+    const scopes = (await call("/api-keys/scopes", cookie)).data.filter((s) => /^(workflow|credential):/.test(s));
+    const now = Math.floor(Date.now() / 1000);
+    const made = await call("/api-keys", cookie, { label: `Ziffr stack helper ${new Date().toISOString().slice(0, 19)}`, expiresAt: now + DAYS * 86400, scopes });
+    if (!/^[A-Za-z0-9._-]{20,}$/.test(made.data?.rawApiKey ?? "")) fail("n8n answered without a key.");
+    process.stdout.write(made.data.rawApiKey);
+    return;
+  }
+
+  if (job === "merge") {
+    const [name, n8nUrl, ziffrUrl, workspaceId, folder] = args;
+    const text = await input();
+    const cut = text.indexOf("\n");
+    const key = text.slice(0, cut).trim();
+    let settings = {};
+    const old = text.slice(cut + 1).trim();
+    if (old) {
+      try { settings = JSON.parse(old); } catch { fail("The stack helper's settings file is not JSON."); }
+    }
+    const before = settings.targets?.[name];
+    // A target of this name for another n8n is somebody's own: it is never overwritten.
+    if (before && before.n8nUrl !== n8nUrl) fail(`The settings already have a target "${name}" for ${before.n8nUrl}.`);
+    const next = { ...before, n8nUrl, ziffrUrl, ...(key ? { n8nApiKey: key } : {}), ...(workspaceId ? { workspaceId } : {}) };
+    if (!next.n8nApiKey) fail("There is no n8n API key for this target yet.");
+    process.stdout.write(JSON.stringify({ folder, ...settings, targets: { ...settings.targets, [name]: next } }, null, 2) + "\n");
+    return;
+  }
+
+  if (job === "link") {
+    const [mail, email] = args;
+    const wanted = email.toLowerCase();
+    const end = Date.now() + 10 * 60_000;
+    while (Date.now() < end) {
+      const list = await (await fetch(`${mail}/api/v1/messages?limit=20`)).json();
+      for (const m of list.messages ?? []) {
+        if (!(m.To ?? []).some((to) => to.Address.toLowerCase() === wanted)) continue;
+        const full = await (await fetch(`${mail}/api/v1/message/${encodeURIComponent(m.ID)}`)).json();
+        const link = /https?:\/\/[^\s<>"')\]]*(?:token|verify|confirm)[^\s<>"')\]]*/.exec(full.Text ?? "");
+        if (link) return void process.stdout.write(link[0]);
+      }
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    fail("No sign-in email arrived.");
+  }
+  fail("Unknown job.");
+})().catch((e) => { process.stderr.write(`${e.message}\n`); process.exit(1); });

@@ -11,14 +11,14 @@ import { safeBaseUrl } from "./net.js";
 const TARGET_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** One stack: its n8n, the key to it, and its Ziffr (used when Feeds are claimed, a later ticket). */
-export type Target = { name: string; n8nUrl: string; n8nApiKey: string; ziffrUrl?: string; webhookUrl?: string };
+export type Target = { name: string; n8nUrl: string; n8nApiKey: string; ziffrUrl?: string; webhookUrl?: string; workspaceId?: string };
 
 /** Everything the helper was told: its two folders and its targets. */
 export type Settings = { home: string; folder: string; targets: Map<string, Target> };
 
 const fileShape = z.object({
   folder: z.string().optional(),
-  targets: z.record(z.string().regex(TARGET_NAME), z.object({ n8nUrl: z.string(), n8nApiKey: z.string(), ziffrUrl: z.string().optional(), webhookUrl: z.string().optional() }).strict()).optional(),
+  targets: z.record(z.string().regex(TARGET_NAME), z.object({ n8nUrl: z.string(), n8nApiKey: z.string(), ziffrUrl: z.string().optional(), webhookUrl: z.string().optional(), workspaceId: z.string().max(80).optional() }).strict()).optional(),
 }).strict();
 
 /** Refuses a file that holds secrets and that other users of this machine may read (not checked on Windows). */
@@ -47,10 +47,10 @@ function readSettingsFile(path: string): z.infer<typeof fileShape> {
 export function readSettings(env: Record<string, string | undefined> = process.env): Settings {
   const home = resolve(env.ZIFFR_STACK_HELPER_HOME || join(homedir(), ".ziffr-stack-helper"));
   const file = readSettingsFile(join(home, "settings.json"));
-  const raw = new Map<string, { n8nUrl?: string; n8nApiKey?: string; ziffrUrl?: string; webhookUrl?: string }>(Object.entries(file.targets ?? {}));
-  const fields = { N8N_URL: "n8nUrl", N8N_API_KEY: "n8nApiKey", ZIFFR_URL: "ziffrUrl", WEBHOOK_URL: "webhookUrl" } as const;
+  const raw = new Map<string, { n8nUrl?: string; n8nApiKey?: string; ziffrUrl?: string; webhookUrl?: string; workspaceId?: string }>(Object.entries(file.targets ?? {}));
+  const fields = { N8N_URL: "n8nUrl", N8N_API_KEY: "n8nApiKey", ZIFFR_URL: "ziffrUrl", WEBHOOK_URL: "webhookUrl", WORKSPACE_ID: "workspaceId" } as const;
   for (const [key, value] of Object.entries(env)) {
-    const match = /^ZIFFR_STACK_(?!HELPER_)([A-Z0-9_]+?)_(N8N_URL|N8N_API_KEY|ZIFFR_URL|WEBHOOK_URL)$/.exec(key);
+    const match = /^ZIFFR_STACK_(?!HELPER_)([A-Z0-9_]+?)_(N8N_URL|N8N_API_KEY|ZIFFR_URL|WEBHOOK_URL|WORKSPACE_ID)$/.exec(key);
     if (!match || !value) continue;
     const name = match[1]!.toLowerCase().replaceAll("_", "-");
     raw.set(name, { ...raw.get(name), [fields[match[2] as keyof typeof fields]]: value });
@@ -58,7 +58,7 @@ export function readSettings(env: Record<string, string | undefined> = process.e
   const targets = new Map<string, Target>();
   for (const [name, t] of raw) {
     if (!TARGET_NAME.test(name) || !t.n8nUrl || !t.n8nApiKey) throw new Error(`The target "${name}" needs both the n8n address and the n8n API key.`);
-    targets.set(name, { name, n8nUrl: safeBaseUrl(t.n8nUrl), n8nApiKey: t.n8nApiKey, ...(t.ziffrUrl ? { ziffrUrl: safeBaseUrl(t.ziffrUrl) } : {}), ...(t.webhookUrl ? { webhookUrl: safeBaseUrl(t.webhookUrl) } : {}) });
+    targets.set(name, { name, n8nUrl: safeBaseUrl(t.n8nUrl), n8nApiKey: t.n8nApiKey, ...(t.ziffrUrl ? { ziffrUrl: safeBaseUrl(t.ziffrUrl) } : {}), ...(t.webhookUrl ? { webhookUrl: safeBaseUrl(t.webhookUrl) } : {}), ...(t.workspaceId ? { workspaceId: t.workspaceId } : {}) });
   }
   return { home, folder: resolve(env.ZIFFR_STACK_HELPER_FOLDER || file.folder || process.cwd()), targets };
 }

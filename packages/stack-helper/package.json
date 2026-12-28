@@ -34,6 +34,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --target=node20 --format=esm \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=../../dist/stack-helper.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run"
@@ -44,6 +45,7 @@
   },
   "devDependencies": {
     "@types/node": "^20",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-jsdoc": "^65.4.5",
     "typescript": "^5",
