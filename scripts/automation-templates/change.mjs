@@ -9,12 +9,12 @@
 /** The credential a source proves itself with. Made by the person in n8n, never in the file. */
 export const CHANGE_CREDENTIAL = "Ziffr change call";
 
-const HEADER = `Make the credential "${CHANGE_CREDENTIAL}" (Header Auth): Name Authorization, Value Bearer and a long random word of yours. Send that same header from the source.`;
+const HEADER = `Make the credential "${CHANGE_CREDENTIAL}" (Header Auth): Name Authorization, Value: Bearer, a space and a long random word of yours. Send that same header from the source.`;
 
 // Per template: how the source calls, in plain words.
 const SOURCES = {
-  "google-sheets": { setup: "In the spreadsheet: Extensions > Apps Script. Paste a function that calls UrlFetchApp.fetch(address, { method: 'post', headers: { Authorization: 'Bearer your word' } }), then add an installable trigger for it: Triggers > Add > From spreadsheet > On change." },
-  "google-forms": { setup: "In the form's Apps Script, paste a function that calls UrlFetchApp.fetch(address, { method: 'post', headers: { Authorization: 'Bearer your word' } }), then add an installable trigger for it: From form > On form submit." },
+  "google-sheets": { setup: "In the spreadsheet: Extensions > Apps Script. Paste a function that calls UrlFetchApp.fetch(address, { method: 'post', headers: { Authorization: 'Bearer <your word>' } }), then add an installable trigger for it: Triggers > Add > From spreadsheet > On change." },
+  "google-forms": { setup: "In the form's Apps Script, paste a function that calls UrlFetchApp.fetch(address, { method: 'post', headers: { Authorization: 'Bearer <your word>' } }), then add an installable trigger for it: From form > On form submit." },
   excel: { setup: "In Power Automate: a flow that starts on a change of the workbook (OneDrive or SharePoint, When a file is modified) with an HTTP action (a premium action): POST to the address, header Authorization. Excel itself cannot call an address." },
   notion: { setup: "In the Notion database: Automations > a trigger such as Property edited or Page added > Send webhook. Add a custom header Authorization. Needs a paid Notion plan." },
   stripe: { signature: "stripe", setup: "In Stripe: Developers > Webhooks > add an endpoint with this address and the events that change your numbers (such as customer.subscription.updated and invoice.paid). Copy its signing secret (whsec_...) into Webhook settings: signingSecret." },
