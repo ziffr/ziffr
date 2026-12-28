@@ -39,6 +39,9 @@ import * as snapshot from "@/app/api/v1/snapshots/[id]/route";
 import * as widgets from "@/app/api/v1/dashboards/[id]/widgets/route";
 import * as widget from "@/app/api/v1/dashboards/[id]/widgets/[widgetId]/route";
 import * as fromTemplate from "@/app/api/v1/dashboards/from-template/route";
+import * as feedProposals from "@/app/api/v1/feed-proposals/route";
+import * as feedProposal from "@/app/api/v1/feed-proposals/[id]/route";
+import * as feedProposalTemplates from "@/app/api/v1/feed-proposals/templates/route";
 import * as feeds from "@/app/api/v1/feeds/route";
 import * as feed1 from "@/app/api/v1/feeds/[id]/route";
 import * as groups from "@/app/api/v1/groups/route";
@@ -72,6 +75,8 @@ import * as people from "@/app/api/v1/people/route";
 import * as awayRoute from "@/app/api/v1/away/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
 import * as templates from "@/app/api/v1/templates/route";
+import * as themes from "@/app/api/v1/themes/route";
+import * as viewDesigns from "@/app/api/v1/view-designs/route";
 import * as workflows from "@/app/api/v1/workflows/route";
 import * as workflowFromTemplate from "@/app/api/v1/workflows/from-template/route";
 import * as workflowTemplates from "@/app/api/v1/workflow-templates/route";
@@ -122,6 +127,9 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["decks/[id]/file", deckFile],
   ["deck-mails", deckMails],
   ["deck-mails/[id]/send", deckMailSend],
+  ["feed-proposals", feedProposals],
+  ["feed-proposals/templates", feedProposalTemplates],
+  ["feed-proposals/[id]", feedProposal],
   ["feeds", feeds],
   ["feeds/[id]", feed1],
   ["groups", groups],
@@ -157,6 +165,9 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["schedule", scheduleRoute],
   ["away", awayRoute],
   ["templates", templates],
+  // Spec 0142: called through runFromMcp like all of these, so the routes keep an assistant from a Theme's footer and from changing a View Design.
+  ["themes", themes],
+  ["view-designs", viewDesigns],
   ["workflows", workflows],
   ["workflows/from-template", workflowFromTemplate],
   ["workflow-templates", workflowTemplates],
@@ -169,7 +180,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
 
 /** Route folders under /api/v1 that are deliberately not reachable from inside: Approvals (a person's check, never an
  * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), what a program's own Idempotency-Key recorded (ticket #2370: for the key that sent it), a Feed's own endpoints, fetching a Scheduled Export's runs (ticket #3517: a program's key only, never an assistant's), creating a Workspace without a spoken yes (spec 0134: a program's key only), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. Sending a Kit Offer to a client is a program's key only. A test fails when a new route is in neither list. */
-export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "exports/[id]/runs", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]", "kit-offers", "kit-offers/flows",
+export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "exports/[id]/runs", "feed-proposals/claim", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]", "kit-offers", "kit-offers/flows",
   "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]", "workspaces"];
 
 /** The handler and path parameters for a path under /api/v1, or null. Segments are matched as given, never decoded

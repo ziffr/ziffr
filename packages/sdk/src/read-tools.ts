@@ -195,6 +195,8 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   list_submitters: "MCP only: who sends what, names of people, which the chat never passes to a model (spec 0119).",
   list_tags: "not in chat yet",
   list_target_series: "not in chat yet",
+  list_themes: "MCP only: Theme files for carrying a look to another Workspace; the chat is read only and speaks for one.",
+  list_view_designs: "MCP only: design files for carrying a look to another Workspace; the chat is read only and speaks for one.",
   list_templates: "MCP only: set-up templates for an assistant that creates things; the chat is read only.",
   list_view_links: "MCP only: View Links are secrets of the Workspace, which the chat never shows (spec 0119).",
   list_workflow_templates: "MCP only: set-up templates for an assistant that creates things; the chat is read only.",

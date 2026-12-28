@@ -56,13 +56,16 @@ services:
       ZIFFR_AUTOMATION_PUBLIC: ${ZIFFR_AUTOMATION_PUBLIC:-}
       ZIFFR_AUTOMATION_OWNER: ${ZIFFR_AUTOMATION_OWNER:-}
       ZIFFR_AUTOMATION_EDITOR_URL: ${ZIFFR_AUTOMATION_EDITOR_URL:-}
+      ZIFFR_AUTOMATION_MCP: ${ZIFFR_AUTOMATION_MCP:-}
     restart: "no"
 
   db:
     image: public.ecr.aws/supabase/postgres:17.6.1.165
     depends_on: { init: { condition: service_completed_successfully, restart: true } }
-    # The image's entrypoint starts as root, reads the password, and runs Postgres as its own user.
-    entrypoint: [/bin/sh, -c, ". /keys/db.env && exec docker-entrypoint.sh postgres -D /etc/postgresql"]
+    # The image's entrypoint starts as root, reads the password, and runs Postgres as its own user. jit off: PostgreSQL's
+    # compiler costs memory in every connection, and Ziffr's queries are too short to gain from it (docker/README.md,
+    # "How much memory and disk it needs"; the same holds for the settings marked "keeps Ziffr small" below).
+    entrypoint: [/bin/sh, -c, ". /keys/db.env && exec docker-entrypoint.sh postgres -D /etc/postgresql -c jit=off"]
     configs: [{ source: roles, target: /etc/postgresql.schema.sql }]
     volumes: ["db:/var/lib/postgresql/data", "keys:/keys:ro"]
     healthcheck: { test: [CMD, pg_isready, -U, postgres, -h, localhost], interval: 5s, timeout: 5s, retries: 20 }
@@ -122,6 +125,11 @@ services:
     # PostgREST's image has no shell: it reads the file docker/init.mjs wrote for it.
     command: [/bin/postgrest, /keys/postgrest.conf]
     volumes: ["keys:/keys:ro"]
+    # Keeps Ziffr small. The runtime starts one worker and its memory for every CPU of the host: two are plenty here. Fewer
+    # connections to the database, each of which costs PostgreSQL memory too (PostgREST's own default is 10).
+    environment:
+      GHCRTS: -maxN2
+      PGRST_DB_POOL: "6"
     restart: unless-stopped
 
   # Applies new migrations and, the first time, fills in the demo (docker/migrate.mjs); the app waits for it. The
@@ -145,6 +153,9 @@ services:
     # Its settings from .env reach it through its file too, chosen by init: not Auth's secrets or the stack's.
     environment:
       ZIFFR_SETTINGS_FILE: /keys/app.env
+      # Keeps Ziffr small: on a big host Node's heap limit is several GB and it frees memory late.
+      NODE_OPTIONS: --max-old-space-size=768
+      MALLOC_ARENA_MAX: "2"
     # Auth calls Ziffr's Send Email Hook as http://host.docker.internal:3000 (Auth takes plain http only for that name
     # and localhost); this network, shared with Auth alone and with no way out, gives the app that name.
     networks:
@@ -230,6 +241,15 @@ services:
     user: "1000:1000"
     entrypoint: [/bin/sh, -c, ". /ziffr/automation.env && exec /docker-entrypoint.sh"]
     volumes: ["automation-data:/home/node/.n8n", "automation-conf:/ziffr:ro", "ca:/ca:ro"]
+    # Keeps Ziffr small. The record of past runs is kept 7 days and 2,000 runs at most (n8n's own default is 14 days and
+    # 10,000); the file is compacted at each start. n8n's own AI assistant and agents screens are not loaded: you build with
+    # your assistant through MCP. The nodes that call AI services stay. Change any of these in compose.override.yml.
+    environment:
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "2000"
+      DB_SQLITE_VACUUM_ON_STARTUP: "true"
+      N8N_DISABLED_MODULES: agents,agent-evals,instance-ai,chat-hub,knowledge,apps
     networks: [automation]
     # This machine only. People reach it through the proxy, at its own host name, when there is a domain.
     ports: ["127.0.0.1:${ZIFFR_AUTOMATION_PORT:-5678}:5678"]
@@ -337,7 +357,7 @@ services:
     # Compose does not start a service again when the text of its config changes, but it does when a label does: so `up -d`
     # brings in an edited Caddyfile and page processes switched on or off. docker/proxy-config.test.mjs keeps the hash true.
     labels:
-      net.ziffr.caddyfile: "356c87e34ba4-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}-${ZIFFR_HTTPS_PORT:-443}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}-${ZIFFR_AUTOMATION_OWNER:-}-${ZIFFR_AUTOMATION_EDITOR_URL:-}-518047749193"
+      net.ziffr.caddyfile: "356c87e34ba4-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}-${ZIFFR_HTTPS_PORT:-443}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}-${ZIFFR_AUTOMATION_OWNER:-}-${ZIFFR_AUTOMATION_EDITOR_URL:-}-6a568e870f8d"
     volumes: ["caddy-data:/data", "caddy-config:/config", "proxy-sites:/ziffr-proxy:ro"]
     restart: unless-stopped
 

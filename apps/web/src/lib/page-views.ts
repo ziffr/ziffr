@@ -64,7 +64,7 @@ export const FIXED_PAGES = new Set([
 /** Every counted page with a changing part, as it is reported: `:word` stands for the name or id that stays in the browser.
  * The first that fits wins, so a pattern with a fixed word comes before one with a placeholder there. */
 export const MASKED_PAGES = [
-  "/actions/:action", "/actions/deck/:deck", "/actions/share/:share", "/connectors/apps/:app",
+  "/actions/:action", "/actions/deck/:deck", "/actions/feed/:proposal", "/actions/share/:share", "/connectors/apps/:app",
   "/connectors/going-out/exports/:export", "/dashboards/:dashboard", "/dashboards/:dashboard/present",
   "/dashboards/:dashboard/snapshots/:snapshot",
   "/dashboards/:dashboard/snapshots/:snapshot/present", "/decks/:deck", "/decks/:deck/present", "/decks/:deck/print",

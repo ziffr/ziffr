@@ -45,6 +45,8 @@ const PINNED: string[] = [
   "list_takeaways",
   "list_target_series",
   "list_templates",
+  "list_themes",
+  "list_view_designs",
   "list_view_links",
   "list_workflow_templates",
   "list_workflows",

@@ -48,6 +48,8 @@ The answer is the Workspace as `GET` gives it. All or nothing: an unknown field,
 
 An assistant's own sign-in (a connected assistant, not a key you made) changes only `name`, `time_zone`, `run_hour`, `week_start`, `year_start_month`, `number_style`, `attainment_method`, `profile`, `app_look`, `font_set` and `default_theme`; any other field is refused (403). The same applies to every call through the remote MCP Server, whatever key it holds. A local MCP server with a program's Access Key cannot be told apart from a program, so it can change what that key can.
 
+Themes and View Designs have the same line: such a call may add a Theme or change its colours, fonts and slide sizes, but the footer stays as stored and a new or different one is refused (422), because it goes into mail, public forms and decks. It may add a View Design, and a name that exists is refused (422): a View Design has no Versions.
+
 Ending the hold on what goes out takes two calls. The first, `{"holds_what_goes_out": false}`, changes nothing and answers 422 with `error.would_be_sent` and `error.confirm_token`. Send the same change again with `confirm_token` within 10 minutes. The token fits only that change, and only until the hold is next switched.
 
 Only in the app: letting assistants act after a yes, anything about Ask Ziffr (on or off, its key, its limits), deleting the Workspace, renaming the Organisation, and applying a Retention to Metrics that exist.

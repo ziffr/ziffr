@@ -799,6 +799,26 @@ const ENDPOINTS: Endpoint[] = [
     description: "One dashboard with its introduction and its widgets (Findings with their words, note widgets with their text) in reading order. Metrics are named by slug; values are read per Metric.",
   },
   {
+    method: "get", path: "/themes", scope: "dashboards:read", ok: { status: 200, name: "ThemeList", schema: S.ApiThemeList },
+    summary: "List the Themes", description: "The Workspace's Themes with their files. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "post", path: "/themes", scope: "workspace:write", body: S.PutTheme, ok: { status: 200, name: "ThemeWritten", schema: S.Written },
+    summary: "Change or add a Theme", description: "Changes the Theme with the file's name in place, or adds it. Owners and Admins only. The file is checked as one uploaded in Ziffr.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 422, description: "The file is refused, or several have that name." }],
+  },
+  {
+    method: "get", path: "/view-designs", scope: "dashboards:read", ok: { status: 200, name: "ViewDesignList", schema: S.ApiViewDesignList },
+    summary: "List the View Designs", description: "The Workspace's View Designs with their files. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "post", path: "/view-designs", scope: "workspace:write", body: S.PutViewDesign, ok: { status: 200, name: "ViewDesignWritten", schema: S.Written },
+    summary: "Change or add a View Design", description: "Changes the View Design with the file's name in place, or adds it. Owners and Admins only. The file is checked as one uploaded in Ziffr.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 422, description: "The file is refused, or several have that name." }],
+  },
+  {
     method: "get", path: "/decks", scope: "decks:read", query: S.pageQuery, ok: { status: 200, name: "DeckList", schema: S.DeckList },
     summary: "List the decks", description: "The decks Ziffr made that the key's creator may open. Read only: no deck is made or changed through the API.",
   },
@@ -833,7 +853,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "patch", path: "/dashboards/{id}", scope: "dashboards:write", body: S.UpdateDashboard, ok: { status: 200, name: "Dashboard", schema: S.ApiDashboard },
-    summary: "Change a dashboard's name or introduction", description: "Changes the words above a dashboard: its name, and the introduction shown above it and first in its Read view.",
+    summary: "Change a dashboard's name, introduction or look", description: "Changes its name, the introduction shown above it and first in its Read view, its Theme, Font Set and automatic Snapshots (those only its owner).",
   },
   {
     method: "post", path: "/dashboards/{id}/widgets", scope: "dashboards:write", body: S.AddWidget, ok: { status: 201, name: "Widget", schema: S.ApiWidget },
@@ -844,7 +864,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "patch", path: "/dashboards/{id}/widgets/{widgetId}", scope: "dashboards:write", body: S.UpdateWidget, ok: { status: 200, name: "Widget", schema: S.ApiWidget },
     summary: "Change a widget",
-    description: "Changes a widget's view, Metrics, title or settings. A Free Layout is changed only in Ziffr.",
+    description: "Changes a widget's view, Metrics, title or settings, and where it sits (x, y, w, h, for any widget). A Free Layout's drawing is changed only in Ziffr.",
     errors: [{ status: 422, description: "A view a key may not use, a widget only Ziffr changes, or a Metric the key's creator does not see." }],
   },
   {

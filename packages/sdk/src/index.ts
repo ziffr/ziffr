@@ -26,6 +26,7 @@ export type Metric = {
   unit: string;
   /** Which side of the value the unit stands on: before ($1,200) or after (1,200 €). */
   unit_position: "before" | "after";
+  submission_rule: "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
   decimals: number;
   polarity: "higher" | "lower" | "target";
   aggregation: "sum" | "average" | "last" | "none";
@@ -210,6 +211,9 @@ export type NewMetric = {
 /** What `metrics.update` may change of a Metric (scope metrics:edit): its description, Sources, Target Range and
  * Workflow. Each part left out stays; null clears an end of the Target Range, the Metric's own Attainment method or its Workflow. */
 export type MetricPatch = {
+  unit_position?: Metric["unit_position"];
+  decimals?: number;
+  aggregation?: "sum" | "average" | "last" | "none";
   name?: string;
   description?: string;
   /** How it is calculated (a Calculation Note), at most 2000 characters; "" takes it away. */
@@ -753,7 +757,13 @@ export type SectionSettings = { line?: SectionLine; words?: string; metrics?: st
 export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod; numberLook?: "calm" };
 
 /** A dashboard with its introduction and its widgets in reading order. */
-export type Dashboard = DashboardSummary & { intro: string; widgets: Widget[] };
+export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[] };
+/** A dashboard's Theme (by name) and Font Set, null for the team default, and how often a Snapshot is taken by itself. */
+export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: "week" | "month" | "quarter" | "half" | "year" | null; snapshot_wait_days: number };
+/** A Theme with its Theme file. */
+export type Theme = { id: number; name: string; default: boolean; file: Record<string, unknown> };
+/** A View Design with its file. */
+export type ViewDesign = { id: number; name: string; file: Record<string, unknown> };
 
 /** The periods a Snapshot can be of. */
 export type SnapshotKind = "week" | "month" | "quarter" | "half" | "year";
@@ -1098,6 +1108,20 @@ export class Ziffr {
   updateWorkspace = async (change: WorkspaceChange, options: { idempotencyKey?: string } = {}): Promise<Workspace> =>
     (await this.request<Workspace>("PATCH", "/workspace", undefined, change, options.idempotencyKey ?? newIdempotencyKey())).body;
 
+  /** The Workspace's Themes: read with dashboards:read, written with workspace:write (an Owner's or Admin's key). */
+  themes = {
+    all: async (): Promise<Theme[]> => (await this.request<{ themes: Theme[] }>("GET", "/themes")).body.themes,
+    /** Changes the Theme with the file's name, or adds it. */
+    save: async (file: Record<string, unknown>): Promise<{ id: number; created: boolean }> => (await this.request<{ id: number; created: boolean }>("POST", "/themes", undefined, { file })).body,
+  };
+
+  /** The Workspace's View Designs, with the same scopes as Themes. */
+  viewDesigns = {
+    all: async (): Promise<ViewDesign[]> => (await this.request<{ view_designs: ViewDesign[] }>("GET", "/view-designs")).body.view_designs,
+    /** Changes the View Design with the file's name, or adds it. */
+    save: async (file: Record<string, unknown>): Promise<{ id: number; created: boolean }> => (await this.request<{ id: number; created: boolean }>("POST", "/view-designs", undefined, { file })).body,
+  };
+
   /** The key's creator's own Away dates: the days they are not available and their Stand-in is asked. Nobody else's. */
   away = {
     /** The dates, or null, and today in the workspace (scope actions:read). */
@@ -1416,12 +1440,12 @@ export class Ziffr {
     /** Adds a widget in the first free place. */
     addWidget: async (dashboardId: number, widget: NewWidget): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/widgets`, undefined, widget)).body,
     /** Changes a widget's view, Metrics, title or settings. */
-    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; section?: SectionSettings; confirmReveal?: boolean }): Promise<Widget> =>
+    updateWidget: async (dashboardId: number, widgetId: number, patch: { view?: View; metrics?: string[]; title?: string | null; settings?: WidgetSettings; section?: SectionSettings; x?: number; y?: number; w?: number; h?: number; confirmReveal?: boolean }): Promise<Widget> =>
       (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/widgets/${widgetId}`, undefined, patch)).body,
     /** Removes a widget or a Finding. */
     removeWidget: async (dashboardId: number, widgetId: number): Promise<{ removed: number }> => (await this.request<{ removed: number }>("DELETE", `/dashboards/${dashboardId}/widgets/${widgetId}`)).body,
     /** Changes a dashboard's name or introduction. */
-    update: async (dashboardId: number, patch: { name?: string; intro?: string }): Promise<Dashboard> => (await this.request<Dashboard>("PATCH", `/dashboards/${dashboardId}`, undefined, patch)).body,
+    update: async (dashboardId: number, patch: { name?: string; intro?: string } & Partial<DashboardLook>): Promise<Dashboard> => (await this.request<Dashboard>("PATCH", `/dashboards/${dashboardId}`, undefined, patch)).body,
     /** Adds a Finding about one Metric below everything on the dashboard, full width. */
     addFinding: async (dashboardId: number, finding: FindingWords & { metric: string }): Promise<Widget> => (await this.request<Widget>("POST", `/dashboards/${dashboardId}/findings`, undefined, finding)).body,
     /** Changes a Finding's words. */
