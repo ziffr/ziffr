@@ -222,6 +222,21 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "get", path: "/metrics/{slug}/total", scope: "metrics:read", ok: { status: 200, name: "Total", schema: S.Total },
+    summary: "Read what a Total adds up", description: "The Metrics a Total adds up that you see, with the periods each counts in, and where its target comes from. Nothing says how many others there are.",
+    errors: [{ status: 422, description: "The Metric is not a Total." }],
+  },
+  {
+    method: "patch", path: "/metrics/{slug}/total", scope: "metrics:edit", body: S.ChangeTotal, ok: { status: 200, name: "Total", schema: S.Total },
+    summary: "Add to a Total", description: "Needs metrics:read as well. Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. A change that names neither is refused. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. A Metric added without `from` counts from the current period; `first_value` counts it from its first value and changes past sums. An assistant may not switch to the parts' targets while the Total has a target of its own (a range or a Target Series).",
+    errors: [{ status: 422, description: "Refused, with the reason." }],
+  },
+  {
+    method: "post", path: "/totals", scope: "metrics:write", body: S.CreateTotal, ok: { status: 201, name: "MetricDetail", schema: S.MetricDetail },
+    summary: "Make a Total", description: "Makes a Total, not open, owned by the key's creator, from Metrics they own or edit. Needs metrics:read as well and counts towards the daily limit of new Metrics.",
+    errors: [{ status: 422, description: "Refused, with the reason; nothing was made." }],
+  },
+  {
     method: "get", path: "/metrics/{slug}/submitters", scope: "metrics:read", ok: { status: 200, name: "SubmitterList", schema: S.SubmitterList },
     summary: "List a Metric's Submitters", description: "Who sends in the Metric's values: people, Contacts and Feeds, by id, name and kind. Never contact details, and not their Stand-ins.",
   },

@@ -208,6 +208,27 @@ export type NewMetric = {
   formula?: string;
 };
 
+/** A Total's definition: the Metrics it adds up that you see, and where its target comes from. */
+export type Total = { metric: string; targets: "own" | "parts"; open: boolean; parts: { metric: string; name: string; from: string | null; until: string | null }[] };
+/** A new Total: `parts` are slugs of Metrics you own or edit, with the same period, unit and Aggregation. */
+export type TotalInput = {
+  name: string;
+  /** Slugs of the Metrics to add up, and the day (YYYY-MM-DD) from which they count. */
+  parts: string[];
+  from?: string;
+  targets?: "own" | "parts";
+  decimals?: number;
+  polarity?: "higher" | "lower" | "target";
+  target_min?: number | null;
+  target_max?: number | null;
+  description?: string;
+  calculation_note?: string;
+  other_names?: string[];
+};
+/** Additions to a Total; a Metric already listed is left as it is. `from` is a day (YYYY-MM-DD), left out the current
+ * period, or "first_value", which counts its whole history and so changes past sums. */
+export type TotalChange = { add?: { metric: string; from?: string }[]; targets?: "own" | "parts" };
+
 /** What `metrics.update` may change of a Metric (scope metrics:edit): its description, Sources, Target Range and
  * Workflow. Each part left out stays; null clears an end of the Target Range, the Metric's own Attainment method or its Workflow. */
 export type MetricPatch = {
@@ -1038,6 +1059,9 @@ export class Ziffr {
     restore: async (slug: string): Promise<Metric> => (await this.request<Metric>("POST", `/metrics/${encodeURIComponent(slug)}/restore`)).body,
     /** Changes a Metric's description, Sources, Target Range or Workflow (scope metrics:edit), when the key's creator
      * owns it or is its Editor (its Workflow: its owner). Answers the Metric as it is now. */
+    total: async (slug: string): Promise<Total> => (await this.request<Total>("GET", `/metrics/${encodeURIComponent(slug)}/total`)).body,
+    createTotal: async (input: TotalInput): Promise<MetricDetail> => (await this.request<MetricDetail>("POST", "/totals", undefined, input)).body,
+    changeTotal: async (slug: string, change: TotalChange): Promise<Total> => (await this.request<Total>("PATCH", `/metrics/${encodeURIComponent(slug)}/total`, undefined, change)).body,
     update: async (slug: string, patch: MetricPatch): Promise<MetricDetail> => (await this.request<MetricDetail>("PATCH", `/metrics/${encodeURIComponent(slug)}`, undefined, patch)).body,
     /** Who submits to a Metric (scope metrics:read). */
     submitters: async (slug: string): Promise<Submitter[]> => (await this.get<{ items: Submitter[] }>(`/metrics/${encodeURIComponent(slug)}/submitters`)).items,

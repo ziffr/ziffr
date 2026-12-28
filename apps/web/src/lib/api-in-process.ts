@@ -77,6 +77,8 @@ import * as awayRoute from "@/app/api/v1/away/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
 import * as templates from "@/app/api/v1/templates/route";
 import * as themes from "@/app/api/v1/themes/route";
+import * as metricTotal from "@/app/api/v1/metrics/[slug]/total/route";
+import * as totals from "@/app/api/v1/totals/route";
 import * as viewDesigns from "@/app/api/v1/view-designs/route";
 import * as templateFiles from "@/app/api/v1/templates/files/route";
 import * as templateFile from "@/app/api/v1/templates/files/[id]/route";
@@ -160,6 +162,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["metrics/[slug]/setup", metricSetup],
   ["metrics/[slug]/restore", restore],
   ["metrics/[slug]/submitters", submitters],
+  ["metrics/[slug]/total", metricTotal],
+  ["totals", totals],
   ["metrics/[slug]/target-series", targetSeries],
   ["metrics/[slug]/thread", thread],
   ["metrics/[slug]/unusual-value-check", unusualValueCheck],
