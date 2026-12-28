@@ -36,8 +36,9 @@ import { listed } from "./pack-places";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { setUpFromPack, setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
+import { limitHelp } from "./limit-help";
 import type { LimitHelp } from "./limit-words";
-import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
+import { assertSetsUp, installedForSetup, poolShort, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
 import { claimGuidedRecord, dropIdleGuided, heldKey, setupStates, stillMade, type GuidedRecord, type MadeThing, type SetupState } from "./pack-setup-record";
 import { entryTotal, isComputed } from "./pack-setup-totals";
 import type { PackSampleEntry } from "./pack-sample";
@@ -332,6 +333,10 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
   const earlier = hierarchies && preview.step === "preview" && !preview.setsUp && stands.blocked === SET_UP ? null : stands.blocked;
   const me = people.get(actor.personId);
   if (!me) throw new Forbidden();
+  // Whoever may not count the Metric Pool has none of it in `room`, so the core says here whether the kit fits.
+  const unmade = source.declarations.metrics.length - made.filter((m) => m.kind === "metric").length;
+  const short = !source.blocked && !earlier && !over && preview.step === "preview" && !preview.blocked && preview.setsUp && unmade > 0 ? await poolShort(actor, unmade) : null;
+  const tooSmall = preview.step === "preview" && preview.blocked && room.limit ? room.limit.help : short ? await limitHelp(actor) : null;
   return {
     pack: { ...source.pack, installId: source.installId },
     declarations: source.declarations, room,
@@ -344,8 +349,8 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     ...(source.terms ? { terms: source.terms } : {}),
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
-    blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked : null),
-    ...(!source.blocked && !earlier && !over && preview.step === "preview" && preview.blocked && room.limit ? { limitHelp: room.limit.help } : {}),
+    blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked ?? short : null),
+    ...(!source.blocked && !earlier && !over && tooSmall ? { limitHelp: tooSmall } : {}),
     asksAtOnce: await askingOpen(actor),
   };
 }

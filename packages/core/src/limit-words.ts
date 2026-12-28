@@ -25,3 +25,9 @@ export function tooSmallWords({ planName, workspace, pool }: LimitFacts, needs: 
   const need = `This Starter Kit needs ${needs.toLocaleString("en-US")}.`;
   return holds ? `${holds} ${need}` : need;
 }
+
+/** The Metric Pool words for someone who may not know how much of it is used: its size and that the kit does not fit,
+ * nothing what other Workspaces hold could be worked out from (as `poolRefusal`). */
+export function poolFullWords(size: number, needs: number): string {
+  return `Your Organisation holds ${metrics(size)} in all its Workspaces and has no room for this Starter Kit. It needs ${needs.toLocaleString("en-US")}.`;
+}

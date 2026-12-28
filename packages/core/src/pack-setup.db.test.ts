@@ -2,6 +2,8 @@
 // Workflow Template, Workspace Limit): Metrics through createMetric within the Workspace Limit, Derived Metrics after
 // their inputs, a dashboard with its Slots filled, a Workflow with its people picked; only Owners and Admins, only
 // with an install of their own Workspace, and nothing made when anything asked for is refused.
+import { startOptions } from "./pack-start";
+import { setCloudOrganisationPool } from "./organisation-pool";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -9,7 +11,7 @@ import { createFeed, deleteFeed } from "./feeds";
 import { installPackFile } from "./packs";
 import { packSetupOptions, setUpFromPack } from "./pack-setup";
 import { repoFile } from "./test/repo-file";
-import { opened, workspace } from "./test/db-fixtures";
+import { opened, workspace, hostedInstallation, organisationIdOf } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -263,5 +265,36 @@ describe("a Feed as the Submitter", () => {
     await expect(setUpFromPack(w.actor(ben, "member"), install, { metrics: ["signups"], feed })).rejects.toThrow();
     await expect(packSetupOptions(w.actor(ben, "member"), install)).rejects.toThrow();
     expect(await count("metrics", w.id)).toBe(0);
+  });
+});
+
+describe("the Organisation's Metric Pool in the set-up", () => {
+  it("shows its usage to an Organisation Admin, and to any other Owner or Admin only its size and that the kit does not fit", async () => {
+    const unhost = await hostedInstallation();
+    const { w, sara, install } = await withPack("online-shop");
+    cleanups.push(unhost); // after the Workspace's own cleanup: the setting stays while its Organisation exists
+    const org = await organisationIdOf(w.id);
+    const ada = await w.person("admin");
+    await w.metric(sara, { name: "Already here" });
+    await w.metric(sara, { name: "Another" });
+    await setCloudOrganisationPool({ keyId: "test" } as never, org, 3);
+
+    // An ordinary Admin of the Workspace: nothing of the Pool's usage is in what goes to the browser.
+    const theirs = await packSetupOptions(w.actor(ada, "admin"), install);
+    expect(theirs.room).toBeNull();
+    expect(theirs.refusal).toBeNull();
+    const refused = await setUpFromPack(w.actor(ada, "admin"), install, { metrics: ["orders", "revenue"] }).then(() => "", (e: Error) => e.message);
+    expect(refused).toBe("Your Organisation holds 3 Metrics in all its Workspaces and has no room for this Starter Kit. It needs 2.");
+
+    // The preview says it before any question, in the same words.
+    const preview = await startOptions(w.actor(ada, "admin"), { included: "ziffr/sales-forecast" });
+    expect(preview.blocked).toMatch(/^Your Organisation holds 3 Metrics in all its Workspaces and has no room for this Starter Kit\. It needs \d+\.$/);
+    expect(preview.limitHelp).toBeDefined();
+    expect(preview.room.metrics).toBeNull();
+    // An Organisation Admin counts.
+    await db().from("organisation_admins").upsert({ organisation_id: org, person_id: sara }, { onConflict: "organisation_id,person_id" });
+    const mine = await packSetupOptions(w.actor(sara), install);
+    expect(mine.room!.facts.pool).toEqual({ max: 3, left: 1 });
+    expect(mine.room!.allowed).toBe(1);
   });
 });

@@ -8,7 +8,11 @@ import { assertCan, Forbidden, type Actor } from "./actor";
 import { readPlaces, type PackPlaces } from "./pack-places";
 import { cloudEnabled } from "./cloud-api";
 import { limitHelp } from "./limit-help";
-import { tooSmallWords, type LimitFacts, type LimitHelp } from "./limit-words";
+import { billingOwnerOf } from "./billing-owner";
+import { isAdminHoldingRole } from "./cloud-handover";
+import { effectiveBillingOwnerOf } from "./organisation-billing";
+import { workspacePlanAtOrganisation } from "./organisation-plan";
+import { poolFullWords, tooSmallWords, type LimitFacts, type LimitHelp } from "./limit-words";
 import { graceNow, limitOf, limitRefusal, limitRule, metricCount, metricsAllowed, nextGraceOn } from "./workspace-limits";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import type { Slot } from "./types";
@@ -43,14 +47,34 @@ export type InstalledForSetup = {
  * limit with no plan name. The core checks again when a set-up is asked for: these numbers are only for reading. */
 export type PackSetupRoom = { count: number; limit: number; label: string | null; left: number; allowed: number; graceDays: number; facts: LimitFacts; help: LimitHelp };
 
-/** The Organisation's Metric Pool this Workspace counts towards, as numbers only, or null. */
-async function poolRoom(ws: string): Promise<LimitFacts["pool"]> {
+type Pool = { organisationId: string; max: number; left: number };
+
+/** The Organisation's Metric Pool this Workspace counts towards, or null. Internal: its usage is other Workspaces'
+ * numbers too, so only `maySeePool` lets it out. */
+async function poolOf(ws: string): Promise<Pool | null> {
   const org = await db().rpc("metric_pool_org", { p_workspace: ws });
   if (org.error) throw new Error("The pool could not be read.");
   if (!org.data) return null;
-  const { data, error } = await db().from("organisation_pools").select("metrics, used").eq("organisation_id", org.data as string).maybeSingle();
+  const organisationId = org.data as string;
+  const { data, error } = await db().from("organisation_pools").select("metrics, used").eq("organisation_id", organisationId).maybeSingle();
   if (error) throw new Error("The pool could not be read.");
-  return data ? { max: data.metrics as number, left: Math.max(0, (data.metrics as number) - (data.used as number)) } : null;
+  return data ? { organisationId, max: data.metrics as number, left: Math.max(0, (data.metrics as number) - (data.used as number)) } : null;
+}
+
+/** Whether this person may know how much of the Pool is used: its Billing Owner or an Organisation Admin, the rule of
+ * the Plan pages (`boughtPlanOf`'s `mayCount`). Nobody else, and no program. */
+async function maySeePool(actor: Actor, organisationId: string): Promise<boolean> {
+  if (actor.key) return false;
+  if (await isAdminHoldingRole(actor.personId, organisationId)) return true;
+  const payer = (await workspacePlanAtOrganisation(actor)) ? await effectiveBillingOwnerOf(organisationId) : await billingOwnerOf(actor.workspaceId);
+  return payer === actor.personId;
+}
+
+/** Why the Pool has no room for `n` more Metrics, in the words this person may read, or null where it has room. */
+export async function poolShort(actor: Actor, n: number): Promise<string | null> {
+  const pool = await poolOf(actor.workspaceId);
+  if (!pool || n <= pool.left) return null;
+  return (await maySeePool(actor, pool.organisationId)) ? tooSmallWords({ planName: null, workspace: null, pool }, n) : poolFullWords(pool.max, n);
 }
 
 /** A hosted Workspace with no plan of its own, held to the default limit, is called Free on screens (GLOSSARY: Plan). */
@@ -133,8 +157,8 @@ export async function roomFor(actor: Actor, n: number): Promise<string | null> {
     const cap = (await trialLimitsInEffect()).metrics;
     return (all ?? 0) + n > cap ? `A trial holds at most ${cap} Metrics; it has ${all ?? 0}, and this makes ${n}. Pick fewer.` : null;
   }
-  const pool = await poolRoom(ws);
-  if (pool && n > pool.left) return tooSmallWords({ planName: null, workspace: null, pool }, n);
+  const short = await poolShort(actor, n);
+  if (short) return short;
   if (!limit) return null;
   let since = space?.over_limit_since ? new Date(space.over_limit_since as string) : null;
   const last = space?.last_grace_started_at ? new Date(space.last_grace_started_at as string) : null;
@@ -153,9 +177,9 @@ export async function roomFor(actor: Actor, n: number): Promise<string | null> {
  * counted to: the most one set-up makes. */
 export async function roomNow(actor: Actor, atMost: number): Promise<PackSetupRoom | null> {
   const ws = actor.workspaceId;
-  const [{ data: space }, limit, count, grace, help, pool] = await Promise.all([
+  const [{ data: space }, limit, count, grace, help, found] = await Promise.all([
     db().from("workspaces").select("trial_ends_at, over_limit_since, last_grace_started_at").eq("id", ws).maybeSingle(),
-    limitOf(ws), metricCount(ws), graceNow(), limitHelp(actor), poolRoom(ws),
+    limitOf(ws), metricCount(ws), graceNow(), limitHelp(actor), poolOf(ws),
   ]);
   if (space?.trial_ends_at) {
     const { count: all } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
@@ -164,6 +188,8 @@ export async function roomNow(actor: Actor, atMost: number): Promise<PackSetupRo
     const facts = { planName: null, workspace: { max: cap, count: all ?? 0 }, pool: null };
     return { count: all ?? 0, limit: cap, label: null, left, allowed: left, graceDays: 0, facts, help };
   }
+  // Without the right to count, nothing of the Pool is in what goes to the browser, not through `allowed` either.
+  const pool = found && (await maySeePool(actor, found.organisationId)) ? { max: found.max, left: found.left } : null;
   if (!limit) {
     if (!pool) return null;
     return { count: pool.max - pool.left, limit: pool.max, label: null, left: pool.left, allowed: Math.min(pool.left, atMost), graceDays: 0, facts: { planName: null, workspace: null, pool }, help };
