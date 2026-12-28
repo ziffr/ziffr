@@ -1,4 +1,4 @@
-// Sign-in emails sent by Ziffr (ADR 0003, spec 0025, #198; GLOSSARY: Installation Settings): Supabase Auth hands each
+// Sign-in emails sent by Ziffr (ADR 0003, spec 0025, #198; GLOSSARY: Installation Settings, Sign-in Code): Supabase Auth hands each
 // email it would send to Ziffr through its Send Email Hook, and Ziffr sends it through the mail server in effect, so a
 // server saved on the Installation settings page carries sign-in links too. The hook's signature (Standard Webhooks,
 // with ZIFFR_AUTH_HOOK_SECRET) is the whole defence: a forged call would make Ziffr send sign-in emails to anyone. The
@@ -8,6 +8,7 @@ import { isAddress, mailEnabled, sendMail, type MailTransport } from "./mail";
 import { ziffrEmailHtml } from "./branded-email";
 import { settingsInEffect } from "./settings-in-effect";
 import { adminAddress } from "./admin-address";
+import { issueSignInCode, type CodeKind } from "./sign-in-codes";
 
 /** How far a hook call's timestamp may be from now, in seconds, either way. */
 export const AUTH_HOOK_TOLERANCE_SECONDS = 300;
@@ -81,8 +82,8 @@ function authAddress(): string {
 
 const TOKEN_HASH = /^[A-Za-z0-9_-]{8,200}$/;
 
-/** Ziffr's words for each kind; the link is the only thing taken from the call. Auth's own templates carry the same
- * words (supabase/templates), for a setup where the hook is off. */
+/** Ziffr's words for each kind; the link's token is all that is taken from the call. Auth's own templates carry the same
+ * words (supabase/templates), without a code, for a setup where the hook is off. */
 export const AUTH_WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subject: string; lead: string; button: string }> = {
   magiclink: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr:", button: "Sign in to Ziffr" },
   signup: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr for the first time:", button: "Sign in to Ziffr" },
@@ -93,13 +94,24 @@ export const AUTH_WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subjec
 /** The closing line of a sign-in email. */
 export const AUTH_ENDING = "The link works once, for an hour. If you did not ask for it, ignore this email: nobody signs in without the link.";
 
+/** The closing lines of a sign-in email that also carries the Sign-in Code. */
+export const AUTH_ENDING_WITH_CODE = "The link and the code work once, for an hour: using one ends both. Type the code only on the page where you asked for it. If you did not ask, ignore this email: nobody signs in without the link or the code.";
+
+/** What a sign-in email says above its code. */
+export const AUTH_CODE_LEAD = "Or type this code on the page where you asked to sign in:";
+
+/** The kinds whose email also carries the Sign-in Code: those our own sign-in screen asks for. */
+const WITH_CODE: readonly AuthEmailKind[] = ["magiclink", "signup", "recovery"];
+
 /** One email: the plain text (always sent, the whole link on a line of its own) and the same words as HTML in Ziffr's
  * own look. A sign-in email goes out before the person has a Workspace, so it carries Ziffr's look with the wordmark
  * and never anything of a Workspace. In the HTML the link is a button. */
-export function authMail(to: string, subject: string, lead: string, button: string, url: string) {
-  const text = `${lead}\n\n<${url}>\n\n${AUTH_ENDING}`;
+export function authMail(to: string, subject: string, lead: string, button: string, url: string, code?: string) {
+  // The code is in the body alone: never in the subject or the preview line, which a locked screen shows.
+  const ending = code ? AUTH_ENDING_WITH_CODE : AUTH_ENDING;
+  const text = `${lead}\n\n<${url}>\n\n${code ? `${AUTH_CODE_LEAD}\n\n${code}\n\n` : ""}${ending}`;
   const action = { label: button, url };
-  const html = ziffrEmailHtml({ text, action, preheader: AUTH_ENDING, sentBy: "Sent by Ziffr because this address was used to sign in." });
+  const html = ziffrEmailHtml({ text, action, preheader: ending, sentBy: "Sent by Ziffr because this address was used to sign in." });
   return { to, subject, text, html, action };
 }
 
@@ -131,7 +143,17 @@ export async function sendAuthEmail(payload: unknown, transport?: MailTransport)
     if (data.token_hash_new) mails.push(authMail(email, "Confirm the change of your Ziffr address", `Open this link to confirm that ${fresh} replaces this address for Ziffr:`, "Confirm the change", link(data.token_hash_new, "email_change")));
   } else {
     const w = AUTH_WORDS[kind as Exclude<AuthEmailKind, "email_change">];
-    mails.push(authMail(email, w.subject, w.lead, w.button, link(data.token_hash, kind as string)));
+    const url = link(data.token_hash, kind as string);
+    // Ziffr's own code, not the one in the call: it stands for the same token as the link (sign-in-codes.ts).
+    let code: string | undefined;
+    if (WITH_CODE.includes(kind as AuthEmailKind)) {
+      try {
+        code = await issueSignInCode(email, data.token_hash as string, kind as CodeKind);
+      } catch {
+        throw new AuthEmailRefused("send_failed");
+      }
+    }
+    mails.push(authMail(email, w.subject, w.lead, w.button, url, code));
   }
   for (const m of mails) {
     try {

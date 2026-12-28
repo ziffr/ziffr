@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authHookSecrets, authHookSigned, firstHookCall, sendAuthEmail } from "./auth-email";
 
 const sent = vi.hoisted(() => [] as string[]);
+vi.mock("./sign-in-codes", () => ({ issueSignInCode: async () => "482913" }));
 vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({ ZIFFR_SITE_URL: "https://app.example.com" }) }));
 vi.mock("./mail", async (original) => ({ ...(await original<typeof import("./mail")>()), mailEnabled: () => true, sendMail: async (m: { text: string }) => { sent.push(m.text); } }));
 
@@ -71,5 +72,24 @@ describe("where a sign-in link may lead back to", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]).toContain(encodeURIComponent("https://admin.example.com/auth/callback"));
     for (const other of ["https://admin.example.com.evil.test/auth/callback", "https://evil.test/auth/callback"]) await expect(email(other)).rejects.toThrow("redirect_outside");
+  });
+});
+
+describe("the Sign-in Code in the email", () => {
+  afterEach(() => { delete process.env.SUPABASE_PUBLIC_URL; sent.length = 0; });
+  const send = async (kind: string) => {
+    process.env.SUPABASE_PUBLIC_URL = "https://app.example.com";
+    await sendAuthEmail({ user: { email: "ann@example.com" }, email_data: { email_action_type: kind, token: "7305128846", token_hash: "a".repeat(32) } });
+    return sent.at(-1)!;
+  };
+
+  it("is Ziffr's own, next to the link where the sign-in screen asks for one", async () => {
+    for (const kind of ["magiclink", "signup", "recovery"]) {
+      const text = await send(kind);
+      expect(text).toContain("/auth/v1/verify?token=");
+      expect(text).toMatch(/^482913$/m);
+      expect(text).not.toContain("7305128846");
+    }
+    expect(await send("invite")).not.toContain("482913");
   });
 });

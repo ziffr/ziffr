@@ -29,6 +29,9 @@ export function inboxOf(address: string): string {
 /** The key the sign-in links of an address are counted under; erasing a person removes the rows under theirs. */
 export const signInAddressKey = (address: string) => hash("address", inboxOf(address));
 
+/** The key the Sign-in Code tries of an address are counted under; erasing a person removes those rows too. */
+export const codeTryKey = (address: string) => hash("code-address", inboxOf(address));
+
 /** Whether another sign-in link may go to this address from this network address, and counts it if so. The network
  * address may be unknown (see networkAddress); the address's own limits always hold. */
 export async function claimSignInLink(address: string, network: string | null): Promise<boolean> {
@@ -45,6 +48,34 @@ export async function claimSignInLink(address: string, network: string | null): 
     p_per_network: await sendingLimit("signInLinksPerNetwork"),
   });
   // A database that does not answer sends no link either: failing open would turn the limit off when it is needed.
+  if (error) throw new Error("Sign-in is not available right now. Try again in a minute.");
+  return data === true;
+}
+
+/** Sign-in Code tries per address from one network address in an hour. */
+export const CODE_TRIES_PER_PLACE = 10;
+/** Sign-in Code tries per address in an hour, from anywhere: whichever network they come from. */
+export const CODE_TRIES_PER_ADDRESS = 20;
+/** Sign-in Code tries per network address in an hour, at any addresses. */
+export const CODE_TRIES_PER_NETWORK = 40;
+/** Sign-in Code tries per address in a day, from anywhere; the link in the email keeps working. */
+export const CODE_TRIES_PER_DAY = 40;
+
+/** Whether a Sign-in Code may be tried for this address from this network address, and counts the try if so. Asked
+ * before the sign-in service hears the code. Counted apart from links, so wrong codes never stop a link being asked
+ * for; asking for a new email does not start the count again. The rows are hashes and go after a day. */
+export async function claimSignInCodeTry(address: string, network: string | null): Promise<boolean> {
+  const inbox = inboxOf(address);
+  const place = network ? String(network).trim().toLowerCase().slice(0, 64) : "";
+  const { data, error } = await db().rpc("claim_sign_in_code_try", {
+    p_address_key: codeTryKey(address),
+    p_pair_key: place ? hash("code-pair", `${inbox} ${place}`) : null,
+    p_network_key: place ? hash("code-network", place) : null,
+    p_per_pair: CODE_TRIES_PER_PLACE,
+    p_per_address: CODE_TRIES_PER_ADDRESS,
+    p_per_network: CODE_TRIES_PER_NETWORK,
+    p_per_day: CODE_TRIES_PER_DAY,
+  });
   if (error) throw new Error("Sign-in is not available right now. Try again in a minute.");
   return data === true;
 }
