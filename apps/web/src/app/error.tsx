@@ -24,7 +24,7 @@ export default function ScreenError({ error, reset }: { error: Error & { digest?
         Something went wrong on our side while loading it. Try again in a moment. If it keeps happening, tell whoever runs Ziffr for your team and give them the reference below.
       </p>
       {error.digest && <p className="mt-3 text-xs text-muted-foreground">Reference <code className="fig select-all">{error.digest}</code></p>}
-      <Button onClick={reset} className="mt-5">Try again</Button>
+      <Button onClick={reset} className="mt-5 min-h-11 md:min-h-9">Try again</Button>
     </div>
   );
 }
