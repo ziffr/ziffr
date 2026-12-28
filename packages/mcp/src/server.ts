@@ -1342,7 +1342,7 @@ function registerWorkflowTools(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("delete_workflow", {
     title: "Delete a Workflow",
-    description: "Deletes a Workflow the user owns; its Metrics are then asked by none. Only when the user explicitly asks, after you named the Metrics that use it (`used_by` in get_workflow). A Workflow with an Approve or Tell step cannot be deleted by an assistant. Needs a key that may build workflows.",
+    description: "Deletes a Workflow the user owns; its Metrics are then asked by none. Only when the user explicitly asks, after you named the Metrics that use it (`used_by` in get_workflow). A Workflow with an Approve or Tell step, or that locks when publishing, cannot be deleted by an assistant. Needs a key that may build workflows.",
     inputSchema: { id },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, ({ id }) => guarded(async () => answer({ ...(await ziffr.workflows.remove(id)) })));

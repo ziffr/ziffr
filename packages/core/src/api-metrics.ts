@@ -31,7 +31,8 @@ import { addFeedToMetric, removeFeedFromMetric } from "./feeds";
 import { archiveMetric, restoreMetric } from "./archived-metrics";
 import { yearStartFor } from "./fiscal-year";
 import { withVersionNote } from "./versions";
-import { setMetricWorkflow, setWorkflowCheck } from "./workflows";
+import { setMetricWorkflow, setWorkflowCheck, WorkflowRefused } from "./workflows";
+import { mayNamePeople } from "./api-workflows";
 import { audit, auditedAsActor } from "./audit-log";
 import type { WorkflowConfig, WorkflowStep } from "./types";
 import { isPeriodStart, outsideSeriesDays, projectionOver } from "./periods";
@@ -643,8 +644,10 @@ export async function setUnusualValueCheckWithKey(actor: Actor | KeyActor, slug:
   const keyName = actor.key ? await nameOf(actor) : null;
   // Only the check step is written, the rest of the Workflow as stored; the core checks ownership again, and refuses
   // when the Workflow changed since it was read here.
+  const keepPeople = actor.key ? !(await mayNamePeople(actor as KeyActor)) : false;
   const done = await withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API",
-    () => setWorkflowCheck(creator, wf.id, { changePct: pct, outsideTarget: change?.outside_target }, wf.updated_at));
+    () => setWorkflowCheck(creator, wf.id, { changePct: pct, outsideTarget: change?.outside_target }, wf.updated_at, { keepPeople }))
+    .catch((e) => { throw e instanceof WorkflowRefused ? new MetricChangeRefused(e.message) : e; });
   if (!done) throw new MetricChangeRefused(`The Workflow “${wf.name}” changed meanwhile. Read its check again and retry.`);
   return (await checkOf(actor, slug)).answer;
 }

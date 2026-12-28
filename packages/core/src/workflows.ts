@@ -225,6 +225,17 @@ export class WorkflowRefused extends Error {
 /** The steps that name people: who approves, who a Tell step or a Checklist Item tells or gives its Task to, who gets a Snapshot. A key without "workflows:people" cannot change them. */
 const peopleSteps = (c: WorkflowConfig) => JSON.stringify(c.steps.filter((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot"));
 
+/** What a key without "workflows:people" may not loosen, whichever way it writes: the check step behind an Approval
+ * that holds back only Unusual Values (it decides what is held), and the lock when publishing. `next` is null when the
+ * Workflow is deleted. */
+function refuseLoosening(was: WorkflowConfig, next: WorkflowConfig | null): void {
+  const holdsUnusual = was.steps.some((x) => x.type === "approve" && x.values !== "every");
+  const checks = (c: WorkflowConfig) => JSON.stringify(c.steps.filter((x) => x.type === "check"));
+  if (next && holdsUnusual && checks(was) !== checks(next)) throw new WorkflowRefused("This Workflow's Approve step holds back Unusual Values, so its check step stays as it is; change it in Ziffr.");
+  const locks = (c: WorkflowConfig | null) => Boolean(c?.steps.some((x) => x.type === "publish" && x.lock === true));
+  if (locks(was) && !locks(next)) throw new WorkflowRefused("This key cannot turn off the lock when publishing, or delete a Workflow that has it; do that in Ziffr.");
+}
+
 /** A Workflow of the actor's workspace that the actor owns, or Forbidden; returns its stored steps. */
 async function ownWorkflow(actor: Actor, id: number): Promise<WorkflowConfig | null> {
   const { data } = await db().from("workflows").select("id, owner_id, config").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
@@ -249,12 +260,7 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
     const was = stored ? await cleanConfig(actor, stored, stored, true, id) : { dueWorkingDays: 0, steps: [] };
     if (id) seen = ((await db().from("workflows").select("updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single()).data?.updated_at as string | undefined) ?? null;
     if (peopleSteps(row.config) !== peopleSteps(was)) throw new WorkflowRefused("This key cannot choose who approves or who is told: send the Approve and Tell steps exactly as they were read, or none for a new Workflow.");
-    // An Approve step that holds back only Unusual Values holds what the check finds: that check is not such a key's to change.
-    const holdsUnusual = was.steps.some((x) => x.type === "approve" && x.values !== "every");
-    const checks = (c: { steps: WorkflowConfig["steps"] }) => JSON.stringify(c.steps.filter((x) => x.type === "check"));
-    if (holdsUnusual && checks(was) !== checks(row.config)) throw new WorkflowRefused("This Workflow's Approve step holds back Unusual Values, so its check step stays as it is; change it in Ziffr.");
-    const locks = (c: { steps: WorkflowConfig["steps"] }) => c.steps.some((x) => x.type === "publish" && x.lock === true);
-    if (locks(was) && !locks(row.config)) throw new WorkflowRefused("This key cannot turn off the lock when publishing; do that in Ziffr.");
+    refuseLoosening(was, row.config);
   }
   if (id) {
     before = JSON.stringify(stored?.asking);
@@ -356,8 +362,9 @@ async function auditSendSnapshot(actor: Actor, id: number, name: string, before:
 
 /** Changes only the check step of a Workflow the actor owns (GLOSSARY: Unusual Value): when a value is unusual. The
  * rest of the Workflow stays exactly as stored, and the change is refused when the Workflow changed since `seen` (its
- * updated_at as read), so an edit in the Workflow editor meanwhile is never overwritten. Returns false when refused. */
-export async function setWorkflowCheck(actor: Actor, id: number, check: { changePct?: number; outsideTarget?: boolean }, seen: string): Promise<boolean> {
+ * updated_at as read), so an edit in the Workflow editor meanwhile is never overwritten. Returns false when refused.
+ * With `keepPeople` (a key without "workflows:people") a check that an Approval of Unusual Values rests on stays. */
+export async function setWorkflowCheck(actor: Actor, id: number, check: { changePct?: number; outsideTarget?: boolean }, seen: string, opts: { keepPeople?: boolean } = {}): Promise<boolean> {
   await ownWorkflow(actor, id);
   const { data: sealedWf } = await db().from("workflows").select("id, config, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single();
   const wf = await openWorkflowRow(actor.workspaceId, sealedWf);
@@ -365,6 +372,7 @@ export async function setWorkflowCheck(actor: Actor, id: number, check: { change
   const config = wf.config as WorkflowConfig;
   if (!config.steps.some((s) => s.type === "check")) return false;
   const steps = config.steps.map((s) => (s.type === "check" ? { ...s, changePct: check.changePct === undefined ? s.changePct : int(check.changePct, 1, 1000), outsideTarget: check.outsideTarget ?? s.outsideTarget } : s));
+  if (opts.keepPeople) refuseLoosening(config, { ...config, steps });
   await ensureBaseline("workflow", id, actor.personId);
   const { data: done } = await db().from("workflows").update({ config: await sealedWorkflowConfig(actor.workspaceId, id, { ...config, steps }), updated_at: new Date().toISOString() })
     .eq("id", id).eq("workspace_id", actor.workspaceId).eq("updated_at", seen).select("id");
@@ -383,13 +391,15 @@ export async function setSendSnapshot(actor: Actor, id: number, dashboardId: num
 }
 
 /** Deletes a Workflow the actor owns. With `keepPeople` (an Access Key without "workflows:people") a Workflow that has an
- * Approve or Tell step is refused: deleting it would drop its Approvals. */
+ * Approve or Tell step, or locks when publishing, is refused: deleting it would drop its Approvals or the lock. */
 export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeople?: boolean } = {}) {
   await ownWorkflow(actor, id);
   let seen: string | null = null;
   if (opts.keepPeople) {
     const { data } = await db().from("workflows").select("id, config, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single();
-    if ((((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | undefined)?.steps ?? []).some((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot")) throw new WorkflowRefused("This key cannot delete a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who approves and who is told.");
+    const stored = ((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | undefined) ?? { dueWorkingDays: 0, steps: [] };
+    if (stored.steps.some((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot")) throw new WorkflowRefused("This key cannot delete a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who approves and who is told.");
+    refuseLoosening(stored, null);
     seen = data!.updated_at as string;
   }
   // Read first: deleting the Workflow takes it off its Metrics.
