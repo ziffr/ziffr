@@ -164,7 +164,7 @@ describe("a deck's PowerPoint file", () => {
   it.each(["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number", "compact"] as const)("makes a plain file with no colour, font, logo or Theme words of its own (%s)", async (design) => {
     const input = sampleInput(design, "powerpoint");
     // A Theme with colours, fonts, a logo and footer words, drawn the way the download draws it.
-    const theme: Theme = { id: 1, owner_id: "", name: "Paris", ...THEMES.paris!, is_default: true, updated_at: "" };
+    const theme: Theme = { id: 1, owner_id: "", name: "Oslo", ...THEMES.oslo!, is_default: true, updated_at: "" };
     theme.slides = { ...theme.slides, logo: input.theme.slides.logo, footer: "Words of the Theme" };
     const read = (footer: string | null) =>
       ({

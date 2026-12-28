@@ -50,27 +50,27 @@ describe.each(VARIANTS)("%s", (_n, t, k) => {
 });
 
 describe("the list", () => {
-  it("has eight Themes with different keys and names, found by key", () => {
-    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Quiet", "Tokyo", "Paris", "Oslo", "Print", "Survey"]);
-    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(8);
-    expect(standardTheme("tokyo")?.name).toBe("Tokyo");
+  it("has five Themes with different keys and names, found by key", () => {
+    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Quiet", "Oslo", "Print"]);
+    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(5);
+    expect(standardTheme("oslo")?.name).toBe("Oslo");
     expect(standardTheme("nope")).toBeUndefined();
     expect(standardTheme({})).toBeUndefined();
   });
 });
 
 describe("a standard Theme the Workspace has already", () => {
-  const paris = standardTheme("paris")!;
-  const other = standardTheme("oslo")!.tokens;
+  const oslo = standardTheme("oslo")!;
+  const other = standardTheme("print")!.tokens;
   it("is the one with its name, even when it was changed since", () => {
-    expect(addedStandardTheme(paris, [{ name: "Paris", tokens: other }])?.name).toBe("Paris");
+    expect(addedStandardTheme(oslo, [{ name: "Oslo", tokens: other }])?.name).toBe("Oslo");
   });
   it("is a renamed copy with the same tokens, whatever order the keys are kept in", () => {
-    const tokens = Object.fromEntries(Object.entries(paris.tokens).reverse()) as typeof paris.tokens;
-    expect(addedStandardTheme(paris, [{ name: "Board", tokens }])?.name).toBe("Board");
+    const tokens = Object.fromEntries(Object.entries(oslo.tokens).reverse()) as typeof oslo.tokens;
+    expect(addedStandardTheme(oslo, [{ name: "Board", tokens }])?.name).toBe("Board");
   });
   it("is none for any other Theme", () => {
-    expect(addedStandardTheme(paris, [{ name: "Board", tokens: { ...paris.tokens, accent: "#000000" } }])).toBeUndefined();
+    expect(addedStandardTheme(oslo, [{ name: "Board", tokens: { ...oslo.tokens, accent: "#000000" } }])).toBeUndefined();
   });
 });
 

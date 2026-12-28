@@ -67,7 +67,7 @@ export const WIDGET_VIEWS = TEMPLATE_VIEWS.filter((v) => v !== "design" && v !==
  * declared widget here, so they are not named. */
 export const OFFERED_WIDGET_VIEWS = ["number", "line", "bars", "gauge", "table", "progress", "slope", "heatmap", "pareto", "story"] as const;
 /** The Themes Ziffr delivers, which a Showcase's Theme may start from. */
-export const STANDARD_THEMES = ["ziffr-light", "ziffr-dark", "tokyo", "paris", "oslo", "print", "survey"] as const;
+export const STANDARD_THEMES = ["ziffr-light", "ziffr-dark", "quiet", "oslo", "print"] as const;
 /** The Font Sets Ziffr delivers (three fonts at once). */
 export const FONT_SETS = ["plex", "franklin", "inter", "editorial", "office", "classic", "survey", "front-page"] as const;
 /** The five ways a Workspace may be reached or fed, named as intent only. */
