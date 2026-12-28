@@ -578,10 +578,10 @@ function registerMetricEditing(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("add_to_total", {
     title: "Add to a Total",
-    description: "Adds Metrics to a Total, or chooses where its target comes from. A Metric already in it stays as it is. Taking one out, ending it, or opening a Total is done in Ziffr.",
+    description: "Adds Metrics to a Total, or chooses where its target comes from. Act only on what the user asked for, after they confirmed which Metrics, from which period and which target. A Metric counted from an earlier period changes past sums, and people who do not see the new Metric no longer see the Total's numbers for the periods it counts in. targets \"parts\" removes the Total's own target range. A Metric already in it stays as it is. Taking one out, ending it, or opening a Total is done in Ziffr.",
     inputSchema: {
       slug,
-      add: z.array(z.object({ metric: z.string(), from: z.string().optional() })).max(200).optional().describe("Metrics to add, by slug; from (YYYY-MM-DD) left out counts from the first value."),
+      add: z.array(z.object({ metric: z.string(), from: z.string().optional() })).max(200).optional().describe("Metrics to add, by slug. from: a day (YYYY-MM-DD) to count from its period; left out: the current period; \"first_value\": its whole history, only when the user asked for that."),
       targets: z.enum(["own", "parts"]).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

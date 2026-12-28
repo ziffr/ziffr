@@ -711,7 +711,8 @@ export async function listFeedsWithKey(actor: Actor | KeyActor): Promise<{ id: s
   return (data ?? []).map((f) => ({ id: f.person_id as string, name: f.name as string }));
 }
 
-async function nameOf(actor: KeyActor): Promise<string | null> {
+/** The key's name, for the history of what it changed. */
+export async function nameOf(actor: KeyActor): Promise<string | null> {
   const { data } = await db().from("access_keys").select("name").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
   return (data?.name as string | undefined) ?? null;
 }

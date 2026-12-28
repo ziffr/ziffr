@@ -225,7 +225,8 @@ export type TotalInput = {
   calculation_note?: string;
   other_names?: string[];
 };
-/** Additions to a Total; a Metric already listed is left as it is. */
+/** Additions to a Total; a Metric already listed is left as it is. `from` is a day (YYYY-MM-DD), left out the current
+ * period, or "first_value", which counts its whole history and so changes past sums. */
 export type TotalChange = { add?: { metric: string; from?: string }[]; targets?: "own" | "parts" };
 
 /** What `metrics.update` may change of a Metric (scope metrics:edit): its description, Sources, Target Range and

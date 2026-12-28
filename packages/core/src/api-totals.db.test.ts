@@ -2,9 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
-import { MetricChangeRefused } from "./api-metrics";
+import { MetricChangeRefused, setSeriesWithKey } from "./api-metrics";
 import { changeTotalWithKey, createTotalWithKey, getTotalWithKey } from "./api-totals";
 import { db } from "./db";
+import { periodStart } from "./periods";
+import { workspaceToday } from "./workspace-clock";
 import { metricEffects, type MetricEffects } from "./metrics";
 import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
@@ -51,6 +53,41 @@ describe("Totals through the API", () => {
     const key = await keyFor(w, ben);
     await w.metric(ben, { name: "North", slug: "north" });
     const made = await createTotalWithKey(key, { name: "All", parts: ["north"], target_min: 5 }, fx());
+    await expect(changeTotalWithKey(key, made.slug, { targets: "parts" }, { assistant: true })).rejects.toBeInstanceOf(MetricChangeRefused);
+    expect((await getTotalWithKey(key, made.slug)).targets).toBe("own");
+  });
+  it("counts an added Metric from the current period unless the first value is asked for, and names the key", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const key = await keyFor(w, ben);
+    for (const name of ["North", "South", "East"]) await w.metric(ben, { name, slug: name.toLowerCase() });
+    const made = await createTotalWithKey(key, { name: "All", parts: ["north"] }, fx());
+    const { parts } = await changeTotalWithKey(key, made.slug, { add: [{ metric: "south" }, { metric: "east", from: "first_value" }] });
+    const { data: total } = await db().from("metrics").select("id, period").eq("slug", made.slug).eq("workspace_id", w.id).single();
+    const current = periodStart(await workspaceToday(w.id), total!.period, 1);
+    expect(parts.find((p) => p.metric === "south")!.from).toBe(current);
+    expect(parts.find((p) => p.metric === "east")!.from).toBeNull();
+    const { data: versions } = await db().from("versions").select("message").eq("object_type", "metric").eq("object_id", total!.id as number);
+    expect(versions!.some((v) => String(v.message).includes("key “Setup script”"))).toBe(true);
+  });
+  it("checks every Metric before it adds any", async () => {
+    const w = await ws(); const ben = await w.person("member"); const lena = await w.person("member");
+    const key = await keyFor(w, ben);
+    await w.metric(ben, { name: "North", slug: "north" });
+    await w.metric(ben, { name: "South", slug: "south" });
+    const theirs = await w.metric(lena, { name: "Theirs", slug: "theirs" });
+    await share(w.actor(lena), "metric", theirs.id, ben, "viewer");
+    const made = await createTotalWithKey(key, { name: "All", parts: ["north"] }, fx());
+    await expect(changeTotalWithKey(key, made.slug, { add: [{ metric: "south" }, { metric: "theirs" }] })).rejects.toBeInstanceOf(MetricChangeRefused);
+    await expect(changeTotalWithKey(key, made.slug, { add: [{ metric: "south", from: "someday" }] })).rejects.toBeInstanceOf(MetricChangeRefused);
+    expect((await getTotalWithKey(key, made.slug)).parts.map((p) => p.metric)).toEqual(["north"]);
+  });
+  it("keeps an assistant from switching to the parts' targets while the Total has a Target Series", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const key = await keyFor(w, ben);
+    await w.metric(ben, { name: "North", slug: "north" });
+    const made = await createTotalWithKey(key, { name: "All", parts: ["north"] }, fx());
+    const { data: total } = await db().from("metrics").select("period").eq("slug", made.slug).eq("workspace_id", w.id).single();
+    await setSeriesWithKey(key, made.slug, "target", [{ period: periodStart(await workspaceToday(w.id), total!.period, 1), value: 5 }]);
     await expect(changeTotalWithKey(key, made.slug, { targets: "parts" }, { assistant: true })).rejects.toBeInstanceOf(MetricChangeRefused);
     expect((await getTotalWithKey(key, made.slug)).targets).toBe("own");
   });

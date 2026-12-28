@@ -7,16 +7,18 @@ import { visibleToPrograms } from "./access";
 import { auditedAsActor } from "./audit-log";
 import { isAssistants, type AppearanceCall } from "./api-appearance";
 import { describeMetric, type ApiMetricDetail } from "./api";
-import { MetricChangeRefused } from "./api-metrics";
+import { MetricChangeRefused, nameOf } from "./api-metrics";
 import { db } from "./db";
 import { editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { openOne } from "./sealed-columns";
-import { addTotalPart, createTotal, setTotalTargets } from "./total-changes";
+import { addTotalPart, checkTotalAdditions, createTotal, setTotalTargets } from "./total-changes";
 import { readParts } from "./total-parts";
 import { firstValueMark } from "./total-rules";
 import type { Metric, Period, Polarity } from "./types";
 import { normalizeMetric } from "./metric-row";
-import { getMetrics } from "./workspace-data";
+import { withVersionNote } from "./versions";
+import { getMetrics, getSeriesValues } from "./workspace-data";
+import { workspaceToday } from "./workspace-clock";
 import { yearStartFor } from "./fiscal-year";
 
 /** One Metric a Total adds up: `from` is its first period counted (null: from its first value), `until` its last (null: still counted). */
@@ -26,7 +28,8 @@ export type ApiTotalPart = { metric: string; name: string; from: string | null; 
  * many others there are. */
 export type ApiTotal = { metric: string; targets: "own" | "parts"; open: boolean; parts: ApiTotalPart[] };
 
-/** A Metric to add to a Total, by slug, counted from the period of the day `from` (left out: from its first value). */
+/** A Metric to add to a Total, by slug, counted from the period of the day `from` (left out: the current period, as on
+ * the Total's page), or from its first value, which changes past sums and is therefore said with "first_value". */
 export type ApiTotalPartInput = { metric: string; from?: string };
 
 /** What a program may say when it makes a Total. */
@@ -93,9 +96,9 @@ function idOf(bySlug: ReadonlyMap<string, Metric>, slug: string): number {
 
 /** Adds Metrics to a Total and chooses where its target comes from (scopes metrics:edit and metrics:read, since it answers
  * with the Total), for its owner and Editors. A change that names nothing is refused.
- * A Metric already listed is left as it is, so a repeated run changes nothing. An open Total is changed on its page
- * only, where its owner confirms it. An assistant may not switch to the parts' targets while the Total has a target
- * of its own, which that would take away. */
+ * A Metric already listed is left as it is, so a repeated run changes nothing, and every Metric is checked before any
+ * is added. An open Total is changed on its page only, where its owner confirms it. An assistant may not switch to the
+ * parts' targets while the Total has a target range or a Target Series of its own, which that would take away. */
 export async function changeTotalWithKey(actor: KeyActor, slug: string, change: { add?: ApiTotalPartInput[]; targets?: "own" | "parts" }, call: AppearanceCall = {}): Promise<ApiTotal> {
   assertScope(actor, "metrics:edit");
   assertScope(actor, "metrics:read");
@@ -108,17 +111,21 @@ export async function changeTotalWithKey(actor: KeyActor, slug: string, change: 
   if (!total.total) throw new MetricChangeRefused("That Metric is not a Total.");
   if (!change.add?.length && change.targets === undefined) throw new MetricChangeRefused("Say which Metrics to add, or where the target comes from.");
   const adding = (change.add ?? []).map((a) => ({ id: idOf(bySlug, a.metric), from: a.from }));
-  if (change.targets === "parts" && total.total.targets !== "parts" && (total.target_min ?? total.target_max ?? null) !== null && (await isAssistants(actor, call)))
-    throw new MetricChangeRefused("This Total has a target of its own, which the parts' targets would take away. That is chosen on its page.");
+  if (change.targets === "parts" && total.total.targets !== "parts" && (await isAssistants(actor, call))) {
+    const series = (await getSeriesValues(actor.workspaceId, [total.id as number])).targets[total.id as number];
+    if ((total.target_min ?? total.target_max ?? null) !== null || series?.length)
+      throw new MetricChangeRefused("This Total has a target of its own, which the parts' targets would take away. That is chosen on its page.");
+  }
   const have = new Set(((await readParts(actor.workspaceId))[total.id as number] ?? []).map((p) => p.part));
-  await auditedAsActor(actor, async () => {
-    for (const a of adding) {
-      if (have.has(a.id)) continue;
-      // Left out, it counts from its first value, as when the Total is made.
-      const from = a.from ?? firstValueMark(total.period as Period, await yearStartFor(actor.workspaceId, total.period as Period));
-      await addTotalPart(creator, total.id as number, a.id, from);
-    }
+  const [today, yearStart] = await Promise.all([workspaceToday(actor.workspaceId), yearStartFor(actor.workspaceId, total.period as Period)]);
+  // A Metric named twice is added once, with what was said last.
+  const fresh = [...new Map(adding.filter((a) => !have.has(a.id)).map((a) => [a.id, a])).values()]
+    .map((a) => ({ partId: a.id, from: a.from === "first_value" ? firstValueMark(total.period as Period, yearStart) : a.from ?? today }));
+  const keyName = await nameOf(actor);
+  await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
+    await checkTotalAdditions(creator, total.id as number, fresh);
+    for (const a of fresh) await addTotalPart(creator, total.id as number, a.partId, a.from);
     if (change.targets !== undefined) await setTotalTargets(creator, total.id as number, change.targets);
-  }).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
+  })).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   return getTotalWithKey(actor, total.slug);
 }

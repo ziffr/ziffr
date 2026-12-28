@@ -165,6 +165,21 @@ export async function addTotalPart(actor: Actor, totalId: number, partId: number
   await changeList(actor, total, partId, "add", { first: await periodOf(actor.workspaceId, total.period, from), last: null }, confirmOpen);
 }
 
+/** Refuses what addTotalPart would refuse for any of these additions, before a program writes the first one, so that
+ * a refused list leaves nothing behind. None of the Metrics is in the Total yet, and each is given once. */
+export async function checkTotalAdditions(actor: Actor, totalId: number, adds: { partId: number; from: string }[]): Promise<void> {
+  const total = await changeable(actor, totalId);
+  if (!adds.length) return;
+  assertOpenRule(actor, total, false);
+  for (const a of adds) {
+    await assertMayCount(actor, total, a.partId);
+    await periodOf(actor.workspaceId, total.period, a.from);
+  }
+  const { count, error } = await db().from("total_parts").select("part_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("total_id", totalId);
+  if (error) throw new Error("The Total could not be read.");
+  if ((count ?? 0) + adds.length > TOTAL_MAX_PARTS) throw new Refused(REFUSALS.ZF475);
+}
+
 /** The stored periods of a part the actor sees. One they do not see answers as one the Total does not add up. */
 async function seenPart(actor: Actor, totalId: number, partId: number): Promise<{ first_period: string; last_period: string | null }> {
   const all = await getMetrics(actor.workspaceId);

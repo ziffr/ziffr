@@ -192,7 +192,10 @@ export const CreateTotal = z.object({
   target_max: z.number().nullable().optional(),
 });
 export const ChangeTotal = z.object({
-  add: z.array(z.object({ metric: z.string().max(200), from: day.optional() })).max(200).optional().describe("Metrics to add, by slug; one already listed is left as it is."),
+  add: z.array(z.object({
+    metric: z.string().max(200),
+    from: z.union([day, z.literal("first_value")]).optional().describe("A day: count from its period. Left out: from the current period. first_value: from its first value, which changes past sums."),
+  })).max(200).optional().describe("Metrics to add, by slug; one already listed is left as it is."),
   targets: z.enum(["own", "parts"]).optional(),
 });
 
