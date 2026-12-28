@@ -1,6 +1,6 @@
 # 0141: Ratings, comments and counts for Starter Kits
 
-Status: accepted by the owner, 2026-12-28. Builds on [spec 0140](0140-starter-kits-browse.md). The Marketplace service and its site are built; the app screens and the sending of Signals are a later ticket.
+Status: accepted by the owner, 2026-12-28. Builds on [spec 0140](0140-starter-kits-browse.md). The Marketplace service and its site, the app screens and the sending of Signals are built.
 
 ## Decisions
 
@@ -29,7 +29,7 @@ The Ziffr server sends:
 - `favourited` and `unfavourited` when a person sets or removes the heart on a Starter Kit from the Marketplace.
 - Nothing about a person, a Workspace or itself: no header, cookie or parameter of its own beyond the two fields.
 - Fire and forget: a failure is ignored and never retried or queued with identifying data.
-- Nothing at all when an admin has switched Signals off (a setting of the Installation, on by default, to be built with the app screens).
+- Nothing at all when an admin has switched Signals off (the Installation setting **Anonymous counts**, `ZIFFR_MARKETPLACE_SIGNALS`, on by default).
 
 **What the Marketplace stores**: per Starter Kit two running counts (installs; favourites from servers, never below 0). Against trivial inflation it keeps, for the current day only, a salted hash of the network address together with the Starter Kit and the kind of Signal: one `installed` per network address (IPv6 by /48), Starter Kit and day counts, and favourites of one address move a count by at most 3 a day in either direction. Over all addresses, one Starter Kit's installs and favourites each move at most 50 a day (a network that switches back and forth is charged only for how far it ends from where it began); what comes after is answered `204` and not counted. The salt is new each day and the day's hashes are deleted after it. The address itself is never stored with a Signal. Several people behind one server or office therefore count once a day.
 
@@ -69,7 +69,7 @@ Comments are newest first, 20 a page, each with at most 20 Replies, oldest first
 
 The app shows a Comment's text as text, links nothing in it, and links `writeAt` only when it starts with the Marketplace's own address. It offers no writing: a person writes and reports on the site.
 
-## For the app ticket
+## In the app
 
 - Show rating, installs, favourites and the newest Comments; sort and card lines as above.
 - Send Signals from the server through `packages/core`, never from the browser, so that no person's address reaches the Marketplace. Add the admin switch and say in the user guide what is sent.
