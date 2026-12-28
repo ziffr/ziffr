@@ -297,6 +297,14 @@ compose_in up -d --wait db > /dev/null
 wait_healthy || { echo "the restored app does not answer" >&2; exit 1; }
 drive verify || { echo "the restored data does not verify" >&2; exit 1; }
 ok "after the restore the session, the key, the Metric and its value are back"
+# Onto the used database: refused without --yes; with it, saved first, emptied and restored.
+if (cd "$DIR" && sh "$HERE/restore.sh" "$WORK/ziffr.dump" > "$WORK/refused.log" 2>&1); then echo "restore.sh replaced a used database without --yes" >&2; exit 1; fi
+grep -q "run it again with --yes" "$WORK/refused.log" || { cat "$WORK/refused.log" >&2; exit 1; }
+(cd "$DIR" && sh "$HERE/restore.sh" "$WORK/ziffr.dump" --yes) || { echo "docker/restore.sh --yes failed" >&2; exit 1; }
+ls "$DIR"/ziffr-before-restore-*.dump > /dev/null || { echo "no safety dump of the used database" >&2; exit 1; }
+wait_healthy || { echo "the app restored a second time does not answer" >&2; exit 1; }
+drive verify || { echo "the second restore does not verify" >&2; exit 1; }
+ok "a restore onto the used database needs --yes, saves it first and brings the data back"
 compose_in down -v > /dev/null 2>&1
 
 # --- Step 7: upgrade of a running install ---------------------------------------------------------------------------------

@@ -48,7 +48,10 @@ case "$*" in
   inspect*) echo "ghcr.io/ziffr/ziffr:$(cat "$STATE/running")" ;;
   "compose config --images") echo "\${FAKE_IMAGE:-ghcr.io/ziffr/ziffr:$(version)}" ;;
   "compose config --services") printf 'app\\ndb\\n'; [ -z "\${FAKE_AUTOMATION:-}" ] || echo automation ;;
+  "compose pull") [ -z "\${FAKE_PULL_FAILS:-}" ] || exit 1 ;;
   "compose config -q") [ -z "\${FAKE_BAD_CONFIG:-}" ] || exit 1 ;;
+  *to_regclass*schema_floor*) [ -z "\${FAKE_FLOOR_FAILS:-}" ] || exit 1; [ -n "\${FAKE_NO_FLOOR:-}" ] && echo f || echo t ;;
+  *"min_app_version from"*) echo "\${FAKE_FLOOR:-0.0.0}" ;;
   *psql*) echo "\${FAKE_DB_BYTES:-1000}" ;;
   *pg_dump*) interrupt dump; [ -z "\${FAKE_DUMP_FAILS:-}" ] || exit 1; echo dump ;;
   *pg_restore*) cat > /dev/null; [ -z "\${FAKE_DUMP_BROKEN:-}" ] || exit 1 ;;
@@ -217,6 +220,43 @@ test("when the database is ahead, the old release starts without its migrate ste
   assert.equal(s.read("compose.yml"), compose("1.1.0"));
 });
 
+test("database ahead and minimum too high, or unreadable: the old release is not started without its migrate step", () => {
+  for (const [env, said] of [
+    [{ FAKE_FLOOR: "1.0.1" }, /needs Ziffr 1\.0\.1 or newer, so 1\.0\.0 is not started/],
+    [{ FAKE_FLOOR_FAILS: "1" }, /Minimum Version could not be read/],
+    [{ FAKE_FLOOR: "rubbish" }, /Minimum Version could not be read/],
+  ]) {
+    const s = setup();
+    const r = s.run([], { FAKE_UP_FAILS: "1.1.0", FAKE_AHEAD: "1", ...env });
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, said);
+    assert.doesNotMatch(r.out, /runs again/);
+    assert.equal(s.read("compose.yml"), compose("1.1.0"));
+    assert.ok(existsSync(join(s.dir, ".update-in-progress")));
+  }
+  const old = setup();
+  assert.match(old.run([], { FAKE_UP_FAILS: "1.1.0", FAKE_AHEAD: "1", FAKE_NO_FLOOR: "1" }).out, /Ziffr 1\.0\.0 runs again/);
+});
+
+test("a stale compose.yml.previous is never gone back to", () => {
+  const s = setup();
+  writeFileSync(join(s.dir, "compose.yml.previous"), compose("0.8.0"));
+  writeFileSync(join(s.dir, "compose.yml"), compose("1.1.0"));
+  const r = s.run([], { FAKE_UP_FAILS: "1.1.0" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /no earlier version to go back to/);
+  assert.equal(s.read("compose.yml"), compose("1.1.0"));
+  assert.equal(s.read("compose.yml.previous"), compose("1.1.0"));
+});
+
+test("the marker of an update in progress is gone after success, a completed rollback and a failed download", () => {
+  for (const env of [{}, { FAKE_UP_FAILS: "1.1.0" }, { FAKE_PULL_FAILS: "1" }]) {
+    const s = setup();
+    s.run([], env);
+    assert.ok(!existsSync(join(s.dir, ".update-in-progress")), JSON.stringify(env));
+  }
+});
+
 test("a sick optional service is warned about and does not undo a good update", () => {
   const s = setup();
   const r = s.run([], { FAKE_SICK: "tunnel" });
@@ -256,6 +296,7 @@ test("an interruption after the swap leaves the checked new compose.yml and says
   assert.equal(s.read("compose.yml"), compose("1.1.0"));
   assert.equal(s.read("compose.yml.previous"), compose("1.0.0"));
   assert.ok(!existsSync(join(s.dir, ".update.lock")));
+  assert.ok(existsSync(join(s.dir, ".update-in-progress")));
   // Running it again finishes, and the file kept from before stays.
   assert.equal(s.run().status, 0);
   assert.equal(s.read("compose.yml.previous"), compose("1.0.0"));

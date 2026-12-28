@@ -49,6 +49,8 @@ tmp=""
 locked=""
 # Where the update is, for an interruption: trial (compose.yml holds the new file, nothing started), starting, rolling.
 stage=""
+# Set while this run is the one that wrote the marker of an update in progress.
+marked=""
 automation_stopped=""
 partial=""
 backup=""
@@ -62,7 +64,7 @@ finish() {
   trap '' INT TERM HUP PIPE
   set +e
   if [ -n "$automation_stopped" ]; then docker compose start automation > /dev/null 2>&1; fi
-  [ "$stage" != trial ] || put "$tmp/old.yml"
+  [ "$stage" != trial ] || { put "$tmp/old.yml" && [ -z "$marked" ] || rm -f .update-in-progress; }
   [ -z "$partial" ] || rm -rf "$partial"
   [ -z "$tmp" ] || rm -rf "$tmp" compose.yml.update-new
   [ -z "$locked" ] || rm -rf .update.lock
@@ -185,10 +187,34 @@ back_up() {
   say "Backup: $(pwd)/$backup"
 }
 
+# The oldest release that works with the database (public.schema_floor), 0.0.0 for a database from before it. Fails
+# when the database cannot be asked or answers anything unexpected.
+minimum_version() {
+  there=$(floor_sql "select to_regclass('public.schema_floor') is not null") || return 1
+  case "$there" in
+    f) echo 0.0.0 ;;
+    t)
+      floor=$(floor_sql "select min_app_version from public.schema_floor") || return 1
+      printf '%s\n' "$floor" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' && printf '%s\n' "$floor"
+      ;;
+    *) return 1 ;;
+  esac
+}
+floor_sql() { docker compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "$1"; }
+
 # `migrate` of an older release stops on a database that a newer one has migrated, and the app waits for it. Migrations
 # only add, so that release's app runs with the database: it is started with the step left out. True when done.
 skip_migrate() {
   docker compose logs migrate 2> /dev/null | grep -q "Remote migration versions not found" || return 1
+  # The database's Minimum Version decides, as docker/migrate.mjs does; unread is not "none".
+  if ! floor=$(minimum_version); then
+    refused="The database's Minimum Version could not be read, so $from was not started without its migrate step."
+    return 1
+  fi
+  if newer "$floor" "$from"; then
+    refused="The database now needs Ziffr $floor or newer, so $from is not started on it."
+    return 1
+  fi
   sed 's|^\(    command: \)\[node, docker/migrate\.mjs\]$|\1["true"] # update.sh: the database is newer; the next update brings the step back|' \
     compose.yml.previous > "$tmp/rollback.yml"
   ! cmp -s "$tmp/rollback.yml" compose.yml.previous || return 1
@@ -210,11 +236,22 @@ roll_back() {
   [ "$(n8n_version compose.yml.previous)" = "$(n8n_version compose.yml)" ] || moved=1
   stage=rolling
   put compose.yml.previous
+  refused=""
   if start >&2 || settle "$from"; then
+    rm -f .update-in-progress
     say "The update to $to failed. Ziffr $from runs again, with the compose.yml of before." >&2
   elif skip_migrate; then
+    rm -f .update-in-progress
     say "The update to $to failed. Ziffr $from runs again." >&2
     say "$to had already changed the database, so compose.yml of $from now leaves out its migrate step. Keep it that way until an update succeeds." >&2
+  elif [ -n "$refused" ]; then
+    # compose.yml goes back to the new release's, so that a later `up` does not try the old app.
+    put "$tmp/compose.yml"
+    stage=""
+    say "$refused" >&2
+    say "The update to $to failed and Ziffr is not running. compose.yml is that of $to: see docker compose logs, then run sh update.sh again." >&2
+    say "Backup from before the update: $(pwd)/$backup" >&2
+    exit 1
   else
     say "The update to $to failed, and $from did not start again either. See docker compose logs, then run docker compose up -d." >&2
   fi
@@ -272,6 +309,7 @@ main() {
   [ -n "$target" ] || fail "Could not find the newest release. Check your connection, or name a version."
   if newer "$installed" "$target"; then fail "$target is older than $installed. Ziffr is not moved to an older version."; fi
   if [ "$target" = "$in_file" ] && [ "$target" = "$running" ] && app_healthy; then
+    rm -f .update-in-progress
     say "Ziffr $target is running already. Nothing to do."
     exit 0
   fi
@@ -297,13 +335,18 @@ main() {
     say "Warning: not healthy before the update: $unwell. See docker compose logs. The update goes on; it is not undone for an optional service."
 
   back_up
+  # compose.yml.previous is kept from before only while an update is in progress (cut off, or a rollback that failed):
+  # compose.yml is then the new file already. Otherwise it is stale, and the file to go back to is the one there now.
+  if [ ! -f .update-in-progress ] || [ ! -f compose.yml.previous ]; then
+    cp -p "$tmp/old.yml" compose.yml.previous
+    : > .update-in-progress
+    marked=1
+  fi
   say "Downloading Ziffr $target ..."
   stage=trial
   put "$tmp/compose.yml"
   docker compose pull || fail "The download of the images failed. Nothing was changed. Backup: $(pwd)/$backup"
 
-  # After an update that was cut off compose.yml is the new one already: the one kept from before stays.
-  if ! cmp -s "$tmp/old.yml" compose.yml || [ ! -f compose.yml.previous ]; then cp -p "$tmp/old.yml" compose.yml.previous; fi
   from=$(file_version compose.yml.previous)
   to="$target"
 
@@ -312,6 +355,7 @@ main() {
   start || settle "$target" || roll_back
   [ "$(running_version)" = "$target" ] || roll_back
   stage=""
+  rm -f .update-in-progress
 
   say ""
   say "Ziffr $target is running. The compose.yml of before is compose.yml.previous."
