@@ -201,13 +201,27 @@ ZIFFR_AUTOMATION_OWNER_EMAIL='you@example.com'
 ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='$2b$10$...'     # in single quotes
 ```
 
-These two lines are applied at every start: change the password by changing the hash, not in n8n. The password itself never goes in the settings: Ziffr does not start with `ZIFFR_AUTOMATION_OWNER_PASSWORD` there. Without them (and without `ZIFFR_AUTOMATION_OWNER=exists`) the editor stays at http://localhost:5678 on the server (an SSH tunnel), and its webhooks reach only the containers of this stack.
+These two lines are applied at every start: change the password by changing the hash, not in n8n. The password itself never goes in the settings: Ziffr does not start with `ZIFFR_AUTOMATION_OWNER_PASSWORD` there. Without them (and without `ZIFFR_AUTOMATION_OWNER=exists`) the editor stays at http://localhost:5678 on the server (an SSH tunnel). Webhooks and forms are public either way, see below.
 
 **When the owner account already exists** (made on the server, or by whoever handed the server to you), and the settings do not hold its password, say so with `ZIFFR_AUTOMATION_OWNER=exists`. Ziffr looks into Automation's database first: without an owner account there, or with a database it cannot read, it does not start, and Automation does not either, so a new one is never open to whoever comes first. To recover, remove the line, run `docker compose up -d`, make the account on the server, then add the line again. Remove it also before you delete the Automation volume.
 
 The owner account is never made through the public address: it answers 404 to n8n's set-up of the first account, with either way of saying who the owner is. After `n8n user-management:reset`, restart Automation and make the owner again on the server: with the two owner lines the start does it; otherwise remove `ZIFFR_AUTOMATION_OWNER=exists`, run `docker compose up -d`, open http://localhost:5678 (from elsewhere: an SSH tunnel), create the account, then add the line again.
 
-**Another way to the editor** (a private network, a proxy of your own): set `ZIFFR_AUTOMATION_EDITOR_URL` to the address people open it at, such as `https://box.internal.example:8443`. Ziffr links there and n8n builds its own links from it; with `https` the sign-in cookie is secure. It opens nothing by itself: the way there is yours to set up, to port 5678 (`ZIFFR_AUTOMATION_PORT`), which listens on 127.0.0.1 only.
+**Another way to the editor** (a private network, a proxy of your own): set `ZIFFR_AUTOMATION_EDITOR_URL` to the address people open it at, such as `https://box.internal.example:8443`. Ziffr links there and n8n builds its own links from it; with `https` the sign-in cookie is secure. It opens nothing by itself: the way there is yours to set up, to port 5678 (`ZIFFR_AUTOMATION_PORT`), which listens on 127.0.0.1 only. Never give the public a way to port 5678: use it for the editor, over a private network only.
+
+### Reaching the webhooks
+
+A source system (a CRM, a shop) that reports a change calls a webhook of an Automation Template. Only the paths `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` need to be reachable; a template's webhook asks for a password or a signature and does nothing without it. The address to paste into the source system is the Production URL of the node "Something changed" in n8n; Ziffr also shows it when you download a template, and the installer prints its start. Pick one way:
+
+- **A server with a domain.** Point `automation.<your domain>` at this machine (an A or AAAA record) and open ports 443 and 80 in the firewall (80 for the certificate). Caddy does the HTTPS. The webhooks are public as soon as Automation runs, also before the owner account exists; the editor, the API, MCP and the owner set-up stay closed then.
+- **A tunnel**, for a machine without a public address. It goes to the hooks-only port `http://127.0.0.1:5680` (`ZIFFR_AUTOMATION_HOOKS_PORT`), which answers 404 to everything else. Then set `ZIFFR_AUTOMATION_WEBHOOK_URL` to the tunnel's `https` address and run `docker compose up -d`, so that n8n shows the outside address.
+  - [Tailscale Funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel): `tailscale funnel --bg 5680`.
+  - [ngrok](https://ngrok.com/docs/share-localhost/quickstart): `ngrok http 5680`, with your account's own domain so the address does not change.
+  - [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/): a named tunnel whose service is `http://localhost:5680`. A quick tunnel (`cloudflared tunnel --url http://localhost:5680`) gets a new address on every start and is for trying only.
+- **A reverse proxy of your own.** Forward to `127.0.0.1:5680` and set `ZIFFR_AUTOMATION_WEBHOOK_URL`.
+- **No way in.** Leave the templates on their schedule. Nothing else is needed.
+
+Never tunnel to port 5678.
 
 | Setting | What it does |
 |---|---|
@@ -215,6 +229,8 @@ The owner account is never made through the public address: it answers 404 to n8
 | `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. |
 | `ZIFFR_AUTOMATION_PORT` | The port on 127.0.0.1. Default `5678`. |
 | `ZIFFR_AUTOMATION_OWNER_EMAIL`, `ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH` | The owner account, both or neither. |
+| `ZIFFR_AUTOMATION_HOOKS_PORT` | The hooks-only port on 127.0.0.1. Default `5680`. |
+| `ZIFFR_AUTOMATION_WEBHOOK_URL` | The `https` address webhooks are reached at, when a tunnel or proxy of your own is in front. |
 | `ZIFFR_AUTOMATION_OWNER` | `exists`: the owner account is already in Automation (checked at every start). Unset by default. |
 | `ZIFFR_AUTOMATION_EDITOR_URL` | Where people open the editor, if that is another way: an `http` or `https` address without user name, password or path. |
 

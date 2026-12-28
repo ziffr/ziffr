@@ -301,5 +301,17 @@ else
   ok "a new sign-in works on the upgraded install"
 fi
 
+step "a source system reaches the webhooks, and nothing else"
+COMPOSE_PROFILES=automation compose_in up -d --wait > /dev/null || { echo "Automation does not start" >&2; exit 1; }
+hook="http://127.0.0.1:${ZIFFR_AUTOMATION_HOOKS_PORT:-5680}"
+# n8n's own answer for a webhook nobody made: the call arrived there.
+curl -s -X POST "$hook/webhook/e2e-nobody" | grep -q "not registered" || { echo "a POST to /webhook/ does not reach Automation" >&2; exit 1; }
+for path in / /rest/owner/setup /api/v1/workflows /mcp-server/http /webhook-test/x; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$hook$path")
+  [ "$code" = 404 ] || { echo "$path answers $code on the hooks-only port, not 404" >&2; exit 1; }
+done
+ok "webhooks pass on the hooks-only port; editor, API, MCP and owner set-up answer 404"
+COMPOSE_PROFILES=automation compose_in rm -sf automation automation-gate automation-ca > /dev/null 2>&1 || true
+
 step "done"
 echo "All steps passed."
