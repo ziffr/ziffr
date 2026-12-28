@@ -9,7 +9,8 @@
 #
 # Only `proxy` is reachable from outside (ports 80 and 443), and Mailpit's inbox on this machine only (127.0.0.1:8025).
 # COMPOSE_PROFILES=automation adds Automation (it runs on n8n), set up to work with this Ziffr (docker/README.md,
-# "Automation"); `pdf,automation` turns on both.
+# "Automation"); `pdf,automation` turns on both. `automation,tunnel` adds an ngrok tunnel to Automation's webhooks and
+# forms alone, off unless asked for and given NGROK_AUTHTOKEN (docker/README.md, "A tunnel with ngrok").
 # The database, Auth, PostgREST and the app sit on the project's own network. With a domain, the demo is off unless
 # ZIFFR_DEMO=1, and a mail server should be set before anyone else signs in.
 # Tips by email are off (ZIFFR_TIPS) and, once on, wait for a person's yes. ZIFFR_TIPS_DEFAULT_FOR_TRIALS=true switches
@@ -59,6 +60,9 @@ services:
       ZIFFR_AUTOMATION_WEBHOOK_URL: ${ZIFFR_AUTOMATION_WEBHOOK_URL:-}
       ZIFFR_AUTOMATION_HOOKS_PORT: ${ZIFFR_AUTOMATION_HOOKS_PORT:-}
       ZIFFR_AUTOMATION_MCP: ${ZIFFR_AUTOMATION_MCP:-}
+      # The tunnel: init only needs to know that there is a token, and writes it nowhere.
+      NGROK_AUTHTOKEN_SET: ${NGROK_AUTHTOKEN:+1}
+      NGROK_DOMAIN: ${NGROK_DOMAIN:-}
     restart: "no"
 
   db:
@@ -296,6 +300,64 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # The optional tunnel (COMPOSE_PROFILES=automation,tunnel). ngrok shares a network with `tunnel-gate` alone, which
+  # listens on one port and passes it to the proxy's webhooks-and-forms site: no editor, API, MCP or Ziffr is on its
+  # network. That is not full isolation: the network has a way out, as a tunnel must, and on Docker Desktop (also where
+  # ports are published on 127.0.0.1) a container can reach this machine's ports, the editor's among them. So Automation
+  # gets its owner account before the tunnel is opened. Not `automation-gate` itself, which also listens on 443 for the
+  # way from Ziffr.
+  tunnel-gate:
+    <<: *ziffr
+    profiles: [tunnel]
+    user: "1006:1006"
+    command: [node, docker/automation-gate.mjs]
+    volumes: []
+    environment:
+      ZIFFR_GATE_HOOKS_ONLY: "1"
+    healthcheck:
+      disable: false
+      test: [CMD, node, -e, "require('net').connect(8679,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+    networks: [tunnel, automation]
+    depends_on:
+      init: { condition: service_completed_successfully, restart: true }
+      proxy: { condition: service_started }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # The ngrok agent, a third party's program: traffic to the public address passes ngrok, which ends HTTPS there. It is
+  # given its own token and nothing else of the settings. --inspect=false: it keeps no copy of the requests. Its own API
+  # on port 4040 listens inside its container only (the image's configuration file would open it to its network).
+  tunnel:
+    profiles: [tunnel]
+    image: ngrok/ngrok:3.39.17-alpine@sha256:1b0b5f85e2e51e032888706fc1fd414c71366fa8ca238c2c749d1dcd7a10083e
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        printf 'version: 3\nagent:\n  web_addr: 127.0.0.1:4040\n' > /tmp/ngrok.yml &&
+        exec ngrok http --config=/tmp/ngrok.yml --log=stdout --inspect=false $${NGROK_DOMAIN:+--url=https://$$NGROK_DOMAIN} tunnel-gate:8679
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+      NGROK_DOMAIN: ${NGROK_DOMAIN:-}
+    networks: [tunnel]
+    depends_on:
+      tunnel-gate: { condition: service_started }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # The agent's own list of endpoints, inside its container only: no public address, not healthy.
+    healthcheck:
+      test: [CMD-SHELL, "wget -qO- http://127.0.0.1:4040/api/tunnels | grep -q public_url"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+    restart: unless-stopped
+
   # Where the stack's names have no public certificate (no domain, or a .localhost or .internal one), the proxy signs them
   # with an authority of its own. This hands that authority's certificate (never its key) to the app and Automation,
   # which then trust it besides the usual ones. Does nothing otherwise.
@@ -361,7 +423,7 @@ services:
     # Compose does not start a service again when the text of its config changes, but it does when a label does: so `up -d`
     # brings in an edited Caddyfile and page processes switched on or off. docker/proxy-config.test.mjs keeps the hash true.
     labels:
-      net.ziffr.caddyfile: "356c87e34ba4-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}-${ZIFFR_HTTPS_PORT:-443}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}-${ZIFFR_AUTOMATION_OWNER:-}-${ZIFFR_AUTOMATION_EDITOR_URL:-}-${ZIFFR_AUTOMATION_WEBHOOK_URL:-}-f410890da0d6"
+      net.ziffr.caddyfile: "356c87e34ba4-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}-${ZIFFR_HTTPS_PORT:-443}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}-${ZIFFR_AUTOMATION_OWNER:-}-${ZIFFR_AUTOMATION_EDITOR_URL:-}-${ZIFFR_AUTOMATION_WEBHOOK_URL:-}-d7870c66f860"
     volumes: ["caddy-data:/data", "caddy-config:/config", "proxy-sites:/ziffr-proxy:ro"]
     restart: unless-stopped
 
@@ -487,6 +549,8 @@ networks:
   pdf: { internal: true }
   # Automation and the proxy only. Not internal: Automation talks to the services it fetches numbers from.
   automation: {}
+  # ngrok and `tunnel-gate` only.
+  tunnel: {}
 
 volumes:
   db:

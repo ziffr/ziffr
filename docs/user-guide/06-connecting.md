@@ -236,7 +236,7 @@ A **Connection** links Ziffr to an outside service. Through it, Ziffr sends Prom
 
 - Each Workspace switches Slack on: an Owner or Admin taps **Use Slack in this Workspace** under **Connections**. If another Workspace of the Organisation connected the same Slack workspace, "Add to Slack" does the same and says Slack is switched on here.
 - Your channels names the Slack workspace, the Organisation that connected it and how many of its Workspaces use it.
-- Messages have a side bar in the Theme's accent colour. People answer in the message's thread or press a button: approve an Unusual Value, enter all the numbers of one message (**Enter all**), or answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**).
+- Messages have a side bar in the Theme's accent colour. People answer in the message's thread or press a button: approve an Unusual Value, mark a task **Done** (without a note; the person asked only, on the task's message and its reminder), enter all the numbers of one message (**Enter all**), or answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**).
 - The bot's name and icon are set with the Slack app. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
 - One Slack workspace belongs to one Organisation. If "Add to Slack" says it is already connected to another Ziffr organisation, ask an Organisation Admin there, or your Slack admin.
 - Only an Organisation Admin disconnects, which ends Slack in every Workspace of the Organisation.
