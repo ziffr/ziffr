@@ -51,7 +51,7 @@ list("docs/automations").forEach((f, i) => add(`docs/automations/${f}`, "webhook
   .forEach((name, i) => add(`docs/reference/${name}.md`, "reference", name, i));
 [["sdk", "sdk", "index"], ["mcp", "mcp", "package"], ["feed-kit", "feeds", "feed-kit"], ["feed-sql", "feeds", "feed-sql"],
   ["feed-github", "feeds", "feed-github"], ["feed-usage", "feeds", "feed-usage"], ["pack", "packs-and-themes", "pack-package"],
-  ["design-tokens", "packs-and-themes", "design-tokens"]]
+  ["design-tokens", "packs-and-themes", "design-tokens"], ["stack-helper", "api", "stack-helper"]]
   .forEach(([pkg, section, slug], i) => add(`packages/${pkg}/README.md`, section, slug, 20 + i));
 [["CONTRIBUTING.md", "contributing"], ["GLOSSARY.md", "glossary"], ["SECURITY.md", "security"], ["CODE_OF_CONDUCT.md", "code-of-conduct"]]
   .forEach(([f, slug], i) => add(f, "contributing", slug, i));
@@ -88,7 +88,7 @@ const sets = [
   { label: "Admin guide", items: guide("admin-guide") },
   { label: "Developer guide", items: [
     ...guide("test-your-pack", "packs", "pack-creators", "powerpoint-to-pack", "add-a-role", "themes", "view-designs", "analysis-recipes", "answer-languages", "showcases"),
-    ...readme("pack"),
+    ...readme("pack", "stack-helper"),
   ] },
   { label: "Marketplace guide", items: guide("marketplace-guide", "showcase-service", "showcase-self-hosted") },
   { label: "Self-hosting", items: guide("self-hosting", "email", "jobs", "usage") },
