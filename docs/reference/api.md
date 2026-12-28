@@ -1507,7 +1507,7 @@ The Metrics a Total adds up that you see, with the periods each counts in, and w
 
 `PATCH /metrics/{slug}/total` · scope `metrics:edit`
 
-Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. An assistant may not switch to the parts' targets while the Total has a target of its own.
+Needs metrics:read as well. Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. A change that names neither is refused. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. An assistant may not switch to the parts' targets while the Total has a target of its own.
 
 **Parameters**
 

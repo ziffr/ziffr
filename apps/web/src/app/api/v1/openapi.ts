@@ -228,7 +228,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "patch", path: "/metrics/{slug}/total", scope: "metrics:edit", body: S.ChangeTotal, ok: { status: 200, name: "Total", schema: S.Total },
-    summary: "Add to a Total", description: "Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. An assistant may not switch to the parts' targets while the Total has a target of its own.",
+    summary: "Add to a Total", description: "Needs metrics:read as well. Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. A change that names neither is refused. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. An assistant may not switch to the parts' targets while the Total has a target of its own.",
     errors: [{ status: 422, description: "Refused, with the reason." }],
   },
   {

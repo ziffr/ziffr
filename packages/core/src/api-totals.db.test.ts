@@ -6,6 +6,7 @@ import { MetricChangeRefused } from "./api-metrics";
 import { changeTotalWithKey, createTotalWithKey, getTotalWithKey } from "./api-totals";
 import { db } from "./db";
 import { metricEffects, type MetricEffects } from "./metrics";
+import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -32,8 +33,15 @@ describe("Totals through the API", () => {
     await changeTotalWithKey(key, made.slug, change);
     expect((await changeTotalWithKey(key, made.slug, change)).parts.map((p) => p.metric)).toEqual(["north", "south"]);
     await expect(changeTotalWithKey(key, made.slug, { add: [{ metric: "secret" }] })).rejects.toBeInstanceOf(MetricChangeRefused);
+    await expect(changeTotalWithKey(key, made.slug, { add: [] })).rejects.toBeInstanceOf(MetricChangeRefused);
     // Someone who does not see the Total is told nothing of it.
     await expect(getTotalWithKey(await keyFor(w, lena), made.slug)).rejects.toBeInstanceOf(Forbidden);
+    // A key that may only change is told nothing, and a Viewer changes nothing, also with nothing to add.
+    await expect(changeTotalWithKey(await keyFor(w, ben, "member", ["metrics:edit"]), made.slug, change)).rejects.toBeInstanceOf(Forbidden);
+    await share(w.actor(ben), "metric", a.id, lena, "viewer");
+    const { data: row } = await db().from("metrics").select("id").eq("slug", made.slug).eq("workspace_id", w.id).single();
+    await share(w.actor(ben), "metric", row!.id as number, lena, "viewer");
+    await expect(changeTotalWithKey(await keyFor(w, lena), made.slug, change)).rejects.toBeInstanceOf(Forbidden);
     const { data } = await db().from("metrics").select("access_key_id").eq("slug", made.slug).eq("workspace_id", w.id).single();
     expect(data!.access_key_id).not.toBeNull();
     expect(a.slug).toBe("north");

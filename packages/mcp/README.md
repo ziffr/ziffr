@@ -100,7 +100,7 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 | `update_metric` | Change metrics | Changes a Metric's name, description, unit, format, period (only while it has no values), Submission Rule, Target Range, Polarity, Attainment method or Sources ("Values arrive by"), with the Metric page's rules |
 | `get_total` | Read metrics | The Metrics a Total adds up that you see, the periods each counts in, and where its target comes from |
 | `create_total` | Create metrics, Read metrics | Makes a Total, not open, from Metrics you own or edit |
-| `add_to_total` | Change metrics | Adds Metrics to a Total or chooses where its target comes from; taking one out, ending it and opening the Total stay in Ziffr |
+| `add_to_total` | Change metrics, Read metrics | Adds Metrics to a Total or chooses where its target comes from; taking one out, ending it and opening the Total stay in Ziffr |
 | `set_metric_workflow` | Change metrics | Gives a Metric one of your own Workflows by id or name (such as "Ask me each day"), or none; only the Metric's owner, and not a Workflow with an Approve or Tell step |
 | `preview_metric_changes` | As the change needs | Says what `change_metrics` would do, per Metric: would change, already has it, or cannot with the reason. Writes nothing |
 | `change_metrics` | Change metrics; Create metrics to archive or restore | One kind of change to up to 200 Metrics at once (Tags, Submitters, Workflow, period, unit and direction, targets and limits, collecting, archive), after your yes. No undo. Handing a Metric over stays with you in Ziffr, and it never changes who has access |

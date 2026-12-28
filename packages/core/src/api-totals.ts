@@ -9,7 +9,7 @@ import { isAssistants, type AppearanceCall } from "./api-appearance";
 import { describeMetric, type ApiMetricDetail } from "./api";
 import { MetricChangeRefused } from "./api-metrics";
 import { db } from "./db";
-import { metricEffects, type MetricEffects } from "./metrics";
+import { editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { openOne } from "./sealed-columns";
 import { addTotalPart, createTotal, setTotalTargets } from "./total-changes";
 import { readParts } from "./total-parts";
@@ -91,17 +91,22 @@ function idOf(bySlug: ReadonlyMap<string, Metric>, slug: string): number {
   return m.id as number;
 }
 
-/** Adds Metrics to a Total and chooses where its target comes from (scope metrics:edit), for its owner and Editors.
+/** Adds Metrics to a Total and chooses where its target comes from (scopes metrics:edit and metrics:read, since it answers
+ * with the Total), for its owner and Editors. A change that names nothing is refused.
  * A Metric already listed is left as it is, so a repeated run changes nothing. An open Total is changed on its page
  * only, where its owner confirms it. An assistant may not switch to the parts' targets while the Total has a target
  * of its own, which that would take away. */
 export async function changeTotalWithKey(actor: KeyActor, slug: string, change: { add?: ApiTotalPartInput[]; targets?: "own" | "parts" }, call: AppearanceCall = {}): Promise<ApiTotal> {
   assertScope(actor, "metrics:edit");
+  assertScope(actor, "metrics:read");
   const creator = creatorWhoMayCreate(actor);
   const { bySlug } = await seenMetrics(actor);
   const total = bySlug.get(String(slug));
   if (!total) throw new Forbidden();
+  // The edit right is checked before any slug is looked up or anything is told back, also when nothing changes.
+  await editableMetric(creator, total.id as number, "this Total");
   if (!total.total) throw new MetricChangeRefused("That Metric is not a Total.");
+  if (!change.add?.length && change.targets === undefined) throw new MetricChangeRefused("Say which Metrics to add, or where the target comes from.");
   const adding = (change.add ?? []).map((a) => ({ id: idOf(bySlug, a.metric), from: a.from }));
   if (change.targets === "parts" && total.total.targets !== "parts" && (total.target_min ?? total.target_max ?? null) !== null && (await isAssistants(actor, call)))
     throw new MetricChangeRefused("This Total has a target of its own, which the parts' targets would take away. That is chosen on its page.");
@@ -115,13 +120,5 @@ export async function changeTotalWithKey(actor: KeyActor, slug: string, change: 
     }
     if (change.targets !== undefined) await setTotalTargets(creator, total.id as number, change.targets);
   }).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
-  return getTotalAfter(actor, total.slug);
-}
-
-// The key may hold metrics:edit without metrics:read: it is told what it changed, which its creator sees.
-async function getTotalAfter(actor: KeyActor, slug: string): Promise<ApiTotal> {
-  const { all, seen, bySlug } = await seenMetrics(actor);
-  const total = bySlug.get(slug);
-  if (!total) throw new Forbidden();
-  return listed(actor, total, all, seen);
+  return getTotalWithKey(actor, total.slug);
 }
