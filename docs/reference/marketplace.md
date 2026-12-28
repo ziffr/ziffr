@@ -95,6 +95,10 @@ Ziffr drops an audience key or topic it does not know, a malformed `description`
 
 A listing may also carry `price` (as in `ziffr.pack/8`), `priceDescription` and `trialDays`, which only a partner's Starter Kit has. The licenses offered are `CC-BY-4.0` and `MIT`, and `Ziffr-Pack-1.0` only with a `price`. Ziffr drops a listing that does not pass and ignores fields it does not know.
 
+## Ratings, comments and counts
+
+A listing may carry `installs`, `favourites`, `ratingCount`, `ratingAverage` and `commentCount`; an older service sends none of them. `GET v1/packs/{handle}/{slug}/comments?page=N` answers one page of a Starter Kit's Comments, and `POST v1/signals` takes an anonymous Signal. The full contract is [spec 0141](../specs/0141-starter-kit-ratings-and-comments.md).
+
 ## The partner lead
 
 A version answer for a partner's Starter Kit names the `partner`. Ziffr names the partner to the person only when the signed statement about the file names the same one, and sends that name back in the lead; a Marketplace refuses a lead for another partner. `trialEndsOn` is the last trial day the installing Workspace was given. A priced Starter Kit is installed, or a free one updated to a priced version, only when the person agreed, so one whose statement names no `partner` cannot be installed; a free one installs either way. A Practice Workspace and a Showcase send no lead and install without it. If the person agrees while adding it, Ziffr sends `POST v1/leads` with `{ "id", "name", "email", "consent": true, "partner", "trialEndsOn"? }` (at most 2 KB), the name and address read from that person's own profile. Any 2xx answer is taken; a failure changes nothing about the installation and is not retried.

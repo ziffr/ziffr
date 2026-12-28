@@ -2,18 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/customer-support",
   "name": "Customer support",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard, a weekly service review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.35",
-  "audience": {
-    "functions": [
-      "customer_support"
-    ]
-  },
+  "ziffr": ">=0.54",
+  "audience": { "functions": ["customer_support"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },
@@ -627,6 +623,8 @@
         "open-tickets",
         "csat"
       ]
-    }
+    },
+    { "template": "servicenow", "fills": ["tickets-opened", "tickets-closed", "open-tickets", "resolution-time"] },
+    { "template": "zendesk", "fills": ["tickets-opened", "tickets-closed", "open-tickets"] }
   ]
 }

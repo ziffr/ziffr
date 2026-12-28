@@ -19,14 +19,17 @@ import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 type Template = { id: string; label: string; reads: string; needs: string; rows: boolean; sheet?: boolean };
-export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps; scheduleNote: string | null; whereMissing?: string[]; credential?: string | null; automationUrl?: string | null };
+export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps; scheduleNote: string | null; whereMissing?: string[]; credential?: string | null; automationUrl?: string | null; changeAddress?: string | null };
 
 /** Where this Ziffr's own Automation is, after an n8n download; nothing when the self-install has none. */
-export function AutomationHere({ url }: { url?: string | null }) {
-  return url ? (
+export function AutomationHere({ url, change }: { url?: string | null; change?: string | null }) {
+  return url || change ? (
     <div className="text-xs">
+      {change && <p className="mb-1 break-all">To run it when something changes, the source system calls {change}. How: the note “How it updates” in the file.</p>}
+      {url && <>
       <p>This Ziffr has its own Automation (it runs on n8n). Import the file there.</p>
       <a href={url} target="_blank" rel="noreferrer" className="inline-block font-medium break-all underline max-md:inline-flex max-md:min-h-11 max-md:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{url}</a>
+      </>}
     </div>
   ) : null;
 }
@@ -71,7 +74,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
         <p className="text-xs text-muted-foreground">{made.scheduleNote ? `It runs: ${made.scheduleNote}. Change that on the Feed’s page, then download the file again.` : "This template runs on its own timing. The Feed’s schedule applies only to templates marked as using it."}</p>
         <SheetStillOpen missing={made.whereMissing} />
         {chosen.rows && made.startSheet && <StarterSheetLinks startSheet={made.startSheet} slugs={made.metrics.map((m) => m.slug)} />}
-        <AutomationHere url={made.automationUrl} />
+        <AutomationHere url={made.automationUrl} change={made.changeAddress} />
         <TemplateNextSteps next={made.next} mail={{ tool: "n8n", template, metrics: metrics.map((m) => m.id), feedId: made.feed.id, keyInFile: !!made.key }} />
         {made.key && (
           <div className="rounded-[var(--radius-control)] bg-muted p-2 text-xs">

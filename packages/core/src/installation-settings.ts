@@ -169,6 +169,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_DEMO_CHANGES: (v) => (v === "1" || v === "0" ? null : "Pick whether visitors may change the demo."),
   ZIFFR_USAGE_EXCLUDE_WORKSPACE: (v) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? null : "Pick a Workspace by name."),
   ZIFFR_MARKETPLACE: (v) => (/^(on|off)$/i.test(v) ? null : "The connection is on or off."),
+  ZIFFR_MARKETPLACE_SIGNALS: (v) => (/^(on|off)$/i.test(v) ? null : "The anonymous counts are on or off."),
   ZIFFR_MARKETPLACE_URL: (v) => marketplaceUrlProblem(v),
   ZIFFR_DELETE_UNUSED_AFTER_DAYS: (v) => (/^\d{1,4}$/.test(v) && Number(v) >= 30 && Number(v) <= 3650 ? null : "Unused Workspaces are deleted after a whole number of days from 30 to 3650, or never (empty)."),
   ...Object.fromEntries(SENDING_LIMITS.map((l) => [l.name, (v: string) => sendingLimitProblem(l, v)])),

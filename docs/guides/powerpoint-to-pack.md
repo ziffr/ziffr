@@ -166,7 +166,7 @@ A SHORT EXAMPLE OF "positions" AND "contents"
 
 You need to be an Owner, because the file holds a Theme. An Admin can add it after deleting `"themes"` from `contents` and the `"theme"` line of each deck. Members and Guests cannot add Starter Kits, and the demo takes no files.
 
-1. Open **Starter Kits** in the sidebar's **Workspace** group, then **Find a Starter Kit**. A new account may start in a short introduction with no sidebar; choose **Finish later** there.
+1. Open **Starter Kits** in the sidebar's **Workspace** group, then **All**. A new account may start in a short introduction with no sidebar; choose **Finish later** there.
 2. At the top right, choose **Import from file**. The file may be at most 1 MiB.
 3. If Ziffr finds problems, it lists each with its line and installs nothing.
 4. Look at the preview and tick **I add a file the Marketplace did not check.** If Ziffr lists words aimed at assistants, read them and tick that box too.

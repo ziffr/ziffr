@@ -30,7 +30,7 @@ describe("firstStepsSets", () => {
     const { owner, admin } = await fresh();
     await setWorkspaceProfile(owner, { industry: "ecommerce", segment: "b2c" });
     const r = await firstStepsSets(owner);
-    expect(r.sets).toHaveLength(10);
+    expect(r.sets).toHaveLength(11);
     expect(r.sets[0]).toMatchObject({ id: "ziffr/online-shop", match: "Matches your industry and customers" });
     expect(r.sets.map((s) => s.id)).not.toContain("ziffr/board-meeting");
     expect(await firstStepsSets(admin)).toEqual(r);

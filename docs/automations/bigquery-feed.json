@@ -501,6 +501,90 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bigquery-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "a4740589-c513-524a-a121-a17bb710d58c",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "e0c2d58c-c9ff-5811-a28a-ca9e19f93aa7",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr change call"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "e9c80bb4-c44e-5431-9d39-23ad18fcff75",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "bdedcc1f-00bf-5036-aa4c-d0f55699038a",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "a2491779-eeed-52c8-8e0a-1a715764fd11"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "fde93aa9-cc76-5bd0-b26c-1de8e2311571",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only On the 1st at 9 is on.\nWhen something changes: switch on Something changed, switch off On the 1st at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nBigQuery cannot call an address itself. Whatever loads your table (your pipeline, a scheduler, a Cloud Function) calls this address with the header Authorization when it is done.\n\nMake the credential \"Ziffr change call\" (Header Auth): Name Authorization, Value: Bearer, a space and a long random word of yours. Send that same header from the source.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right login does nothing. Many calls within a minute end in one read.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "316d8aae-4e96-55a4-b627-fd6e73e5ce3d",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1300,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "676b24bd-81b0-5478-bb32-1460480216df",
       "name": "When clicking ‘Execute workflow’",
@@ -649,6 +733,50 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

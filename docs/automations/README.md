@@ -58,3 +58,16 @@ Each guide says whether the template ran against a real account. A trial counts 
 - The files `*-from-ziffr.json`, `*-to-ziffr.json` and `*-feed.json` are written by `node scripts/automation-templates/generate.mjs`. Do not edit them by hand: a test fails when a file differs.
 - The **Set up** steps of the Feed guides are written in `template-steps.json`; `node scripts/automation-templates/steps-docs.mjs` puts them between the marker lines of each guide (`--check` reports a difference).
 - Real trials are recorded in `scripts/automation-templates/trials.json`; `pnpm precheck` fails when a guide claims a trial outside the generated lines.
+
+## When something changes
+
+Every Feed template that reads a system runs on a schedule. Each also carries a second way in, switched off: a webhook ("Something changed") the source calls when something changed. The workflow then reads everything again, as on the schedule, so a call never carries a figure. The note "How it updates" in the file says what to set up in the source.
+
+- **On a schedule**: only the schedule node is on. **When something changes**: switch on "Something changed", switch off the schedule node. **Both**: both on.
+- The source proves itself with a password you make (the n8n credential "Ziffr change call") or with its signature (Stripe, Shopify). A call without it does nothing.
+- Many calls within a minute end in one read.
+- On a self-hosted n8n of your own, the signature checks need `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. Ziffr's own Automation has it set.
+- How the address becomes reachable: [docker/README.md](../../docker/README.md#reaching-the-webhooks).
+- Moving a workflow to another n8n: keep that one's path and secret, and change the address in the source.
+
+The change triggers follow each vendor's documentation and are not tried on a real account of any source. Airtable and Attio have change paths of their own, described in their guides.

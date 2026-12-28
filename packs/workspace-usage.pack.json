@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/workspace-usage",
   "name": "Workspace usage",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "summary": "Your own Workspace's usage as Metrics, with a dashboard: views of dashboards, decks and Metrics, values by Source, and what goes unused. Counts only, never who looked. For Owners and Admins.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.54",
+  "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },

@@ -12,6 +12,7 @@
 // whoever holds the file can send values for that Feed's Metrics until the key is revoked. An existing key cannot be
 // read back. The key is never in the audit log, the steps, the email or an address. The audit event names the template
 // and counts, never the file.
+import { randomBytes } from "node:crypto";
 import sheetsFeed from "../../../docs/automations/google-sheets-feed.json";
 import excelFeed from "../../../docs/automations/excel-feed.json";
 import airtableFeed from "../../../docs/automations/airtable-feed.json";
@@ -36,7 +37,7 @@ import index from "../../../docs/automations/feed-templates.json";
 import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
 import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
-import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
+import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed, webhookAddress } from "./feeds";
 import { editableMetric } from "./metrics";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
 import { feedCheckLink } from "./template-steps";
@@ -98,6 +99,8 @@ const TEMPLATES = (index as { templates: IndexEntry[] }).templates;
 
 /** The credential name the shipped templates give the Feed Key; a node holding it talks to Ziffr (the others hold another system's login). */
 const SHIPPED_CREDENTIAL = "Ziffr Feed Key";
+/** The credential a source system proves itself with when it calls a change webhook: made in n8n by the person, never in the file. */
+const CHANGE_CREDENTIAL = "Ziffr change call";
 
 /** The Feed's name for a credential slot: letters, digits, spaces and a few signs only, at most 60 characters. A name made
  * of nothing else leaves the plain "Ziffr Feed Key". Never holds a key: it is made from the Feed's name alone. */
@@ -135,7 +138,7 @@ export function feedTemplates(): FeedTemplateInfo[] {
   return TEMPLATES.map((t) => {
     const nodes = WORKFLOWS[t.file]?.nodes ?? [];
     const settings = nodes.find((n) => n.name === "Settings")?.parameters.assignments?.assignments.map((a) => a.name) ?? [];
-    const logins = new Set(nodes.flatMap((n) => Object.values(n.credentials ?? {}).map((c) => c.name)).filter((name) => name !== SHIPPED_CREDENTIAL));
+    const logins = new Set(nodes.flatMap((n) => Object.values(n.credentials ?? {}).map((c) => c.name)).filter((name) => name !== SHIPPED_CREDENTIAL && name !== CHANGE_CREDENTIAL));
     return { id: t.id, label: t.label, group: t.group, reads: t.reads, needs: t.needs, rows: t.rows === true, period: templatePeriod(t.id), figures: figuresOf(t.id, settings), sheet: sheetFieldsOf(t.id) !== null, login: [...logins].join(", ") || null };
   });
 }
@@ -199,6 +202,8 @@ export type TemplateDownload = {
   credential: string | null;
   /** The Feed's schedule in words and its time zone, for the note beside the file; null for a template that runs on its own timing (only a template marked usesFeedSchedule follows the Feed). */
   scheduleNote: string | null;
+  /** The address a source system calls when something changed, when Ziffr knows n8n's public one and the file has such a trigger; else null. */
+  changeAddress: string | null;
 };
 
 /** The schedule as a sentence a person can read beside a file, with its time zone. */
@@ -393,7 +398,7 @@ export async function checkedFigures(actor: Actor, info: FeedTemplateInfo, asked
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
  * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
-export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl): Promise<TemplateDownload> {
+export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl, webhookBase: string = ""): Promise<TemplateDownload> {
   assertManagesFeeds(actor);
   const tool = input?.tool ?? "n8n";
   if (!(TEMPLATE_TOOLS as readonly string[]).includes(tool)) throw new Error("Pick n8n or Make.");
@@ -405,7 +410,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name, key !== null), key: key?.secret });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
     const fileName = downloadFileName("make", t.id);
-    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: null, credential: null, whereMissing: [] };
+    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: null, credential: null, whereMissing: [], changeAddress: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -447,6 +452,9 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     if (key) putKey(n, key.secret);
     else n.credentials.httpHeaderAuth = { id: null, name: credential };
   }
+  const changeAddress = webhookAddress(webhookBase, await ownAddresses(actor, feed.id, file));
+  const note = file.nodes.find((n) => n.name === "Note How it updates")?.parameters as { content?: string } | undefined;
+  if (changeAddress && note?.content) note.content += `\n\nThe address the source calls: ${changeAddress}`;
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
   file.nodes.push({
     name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
@@ -461,7 +469,32 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
   const fileName = downloadFileName("n8n", template.id);
-  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: missingSheet(template.id, where) };
+  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: missingSheet(template.id, where), changeAddress };
+}
+
+/**
+ * Gives each webhook of the file a random path, so nobody can guess where a source calls. The change trigger's path is
+ * kept on the Feed and used again by its next file of the same template, so the address a source was given stays. The
+ * secret stays in n8n. Returns that path, or null when the file has no change trigger. The caller manages the Feed.
+ */
+async function ownAddresses(actor: Actor, feedId: string, file: Workflow): Promise<string | null> {
+  let changePath: string | null = null;
+  for (const n of file.nodes) {
+    const params = n.parameters as { path?: unknown };
+    if (n.type !== "n8n-nodes-base.webhook" || typeof params.path !== "string") continue;
+    const shipped = params.path;
+    params.path = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", randomBytes(18).toString("hex"));
+    if (n.name !== "Something changed") continue;
+    const prefix = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", "");
+    const { data, error } = await db().from("feeds").select("change_path").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).single();
+    if (error) throw new Error("The Feed could not be read.");
+    const kept = data.change_path as string | null;
+    if (kept?.startsWith(prefix) && /^[0-9a-f]{36}$/.test(kept.slice(prefix.length))) params.path = kept;
+    changePath = params.path as string;
+    const saved = await db().from("feeds").update({ change_path: changePath }).eq("workspace_id", actor.workspaceId).eq("person_id", feedId);
+    if (saved.error) throw new Error("The webhook address could not be saved.");
+  }
+  return changePath;
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */

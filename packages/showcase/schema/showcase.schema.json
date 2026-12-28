@@ -1015,6 +1015,8 @@
                       "enum": [
                         "absence-rate",
                         "active-contributors",
+                        "active-subscriptions",
+                        "amount-invoiced",
                         "aov",
                         "api-calls",
                         "arpa",
@@ -1027,6 +1029,7 @@
                         "billable-hours",
                         "cac",
                         "cac-payback",
+                        "cancelled-subscriptions",
                         "cash",
                         "churned-mrr",
                         "clones",
@@ -1081,6 +1084,7 @@
                         "net-result",
                         "new-leads",
                         "new-mrr",
+                        "new-subscriptions",
                         "nrr",
                         "old-tickets",
                         "on-time",
@@ -1093,6 +1097,7 @@
                         "output",
                         "overdue-invoices",
                         "packs-installed",
+                        "payments-collected",
                         "people",
                         "people-active-7d",
                         "pipeline",
@@ -1104,6 +1109,7 @@
                         "prs-opened",
                         "qualified-leads",
                         "quota",
+                        "receivables-overdue",
                         "releases-published",
                         "reopen-rate",
                         "resolution-time",
@@ -1194,6 +1200,7 @@
                         "ziffr/sales-forecast",
                         "ziffr/sales",
                         "ziffr/sports-club",
+                        "ziffr/subscription-billing",
                         "ziffr/workspace-usage",
                         "ziffr/ziffr-operations"
                       ]
@@ -1558,6 +1565,7 @@
                         "sales-monthly",
                         "season-overview",
                         "shop-weekly",
+                        "subscription-billing-monthly",
                         "support-weekly",
                         "workspace-usage",
                         "ziffr-operations"

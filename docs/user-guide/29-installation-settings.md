@@ -268,7 +268,9 @@ The **Marketplace** lists Starter Kits others made. It is off unless you turn it
 
 "Working" means it is on and the address is accepted. An address starts with `https://`, has no user or `?` part and is never inside the server's network unless `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`. With a licence for paid Starter Kits, the Marketplace page lists them under **Starter Kits** with a count.
 
-Only the server asks the Marketplace: for lists, a Starter Kit's file and, daily, newer versions. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. Every file must carry the Marketplace's signature and passes every check before anyone sees it.
+Only the server asks the Marketplace: for lists, a Starter Kit's file and, daily, newer versions. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
+
+**Anonymous counts** (on unless you set it to off) decides whether the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's publisher and name and which of the three, with no person, Workspace, server identity or Ziffr version. Nothing is sent from the demo or a Practice Workspace, or while the connection is off. See [what the counts are](23-starter-kits.md#anonymous-counts). Every file must carry the Marketplace's signature and passes every check before anyone sees it.
 
 ## My Starter Kits
 

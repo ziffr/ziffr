@@ -2,8 +2,10 @@
 // put back, link. What overwrites something of the person's asks first and is saved first.
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+// Read by path, not as a dependency: the build compiles these two pure files of the pack package into this one's.
+import { flowReport, flowReportLines } from "../../pack/src/flow-report.js";
 import { z } from "zod";
-import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, plan, putBackChanges, type ExportFile, type Plan, type Workflow } from "./automation.js";
+import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, kitFlow, plan, putBackChanges, type ExportFile, type Plan, type Workflow } from "./automation.js";
 import { find, question, stack, unanswered, type Answer, type Context, type Question } from "./context.js";
 import { inFolder, readJson, savedVersions, saveVersion, writeJson } from "./files.js";
 import { AUTOMATION_KEY, readLinks, writeLinks, type Links } from "./links.js";
@@ -13,6 +15,16 @@ import { target } from "./settings.js";
 /** The automations of a target. */
 export async function listAutomations(ctx: Context, name: string) {
   return (await stack(ctx, name).workflows()).filter((w) => !w.isArchived).map((w) => ({ id: w.id, name: w.name, on: w.active }));
+}
+
+/** The addresses other systems call to start an automation of a target: the public webhook base where one is set. */
+export async function webhookAddresses(ctx: Context, name: string, automation: string) {
+  const to = target(ctx.settings, name);
+  const live = await find(stack(ctx, name), automation);
+  const base = (to.webhookUrl ?? to.n8nUrl).replace(/\/+$/, "");
+  return live.nodes
+    .filter((n) => n.type === "n8n-nodes-base.webhook" && typeof n.parameters?.path === "string")
+    .map((n) => ({ node: n.name, on: live.active && n.disabled !== true, address: `${base}/webhook/${String(n.parameters?.path).replace(/^\/+/, "")}` }));
 }
 
 const fileName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "automation";
@@ -28,6 +40,19 @@ export async function exportToFile(ctx: Context, from: string, automation: strin
   if (existsSync(path) && (readJson(path) as Partial<ExportFile>)?.[EXPORT_MARK] !== 1) throw new Error(`${path} exists and is not an export of the helper. Name another file.`);
   writeJson(path, exported);
   return { done: true, message: `Exported to ${path}. It holds no credential ids; typed secrets the helper recognised were taken out.`, file: path, developmentSettings: exported.developmentSettings, removedSecrets: exported.removedSecrets };
+}
+
+/** Writes an export as a flow of a Starter Kit, into `<kitFolder>/flows/` under the same file name. Publishes nothing. */
+export function exportToKit(ctx: Context, file: string, kitFolder: string): Answer {
+  const source = inFolder(ctx.settings.folder, file);
+  if ((readJson(source) as Partial<ExportFile> | null)?.[EXPORT_MARK] !== 1) throw new Error(`${source} is not an export of the helper. Export the automation first.`);
+  const { incoming } = readAutomation(ctx, file);
+  const { flow, toFill, logins } = kitFlow(incoming);
+  const path = inFolder(ctx.settings.folder, join(kitFolder, "flows", basename(source)));
+  const there = existsSync(path) ? (readJson(path) as Record<string, unknown> | null) : null;
+  if (path === source || (there && (there[EXPORT_MARK] !== undefined || !Array.isArray(there.nodes)))) throw new Error(`${path} exists and is not a kit's flow. Name another folder.`);
+  writeJson(path, flow);
+  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.`, file: path, toFill, logins, report: flowReportLines(flowReport(flow, basename(source))) };
 }
 
 const node = z.object({ name: z.string().min(1).max(200), type: z.string().min(1).max(200), parameters: z.record(z.string(), z.unknown()).optional(), credentials: z.record(z.string(), z.object({ id: z.string().nullish(), name: z.string() })).optional() }).loose();

@@ -16,6 +16,7 @@ import { useOpenPackPreview } from "./preview-view";
 import { useAfterInstall } from "./after-install";
 import { CARD_LIT, InstalledMark } from "./marketplace-card";
 import { KitThumbnail } from "./kit-thumb";
+import { KitFacts } from "./browse";
 import { cn } from "@/lib/utils";
 import { packSetUpPath, setsUp } from "@/app/use-pack/paths";
 
@@ -35,7 +36,8 @@ const ICONS: Record<string, LucideIcon> = {
 const SHOWN_ORDER = ["sales-forecast", "board-meeting", "finance", "sales", "saas-metrics", "online-shop", "people",
   "customer-support", "fulfilment", "agency", "sports-club", "github-repository", "workspace-usage", "ziffr-operations"];
 const short = (id: string) => id.slice(id.indexOf("/") + 1);
-const place = (id: string) => { const i = SHOWN_ORDER.indexOf(short(id)); return i < 0 ? SHOWN_ORDER.length : i; };
+/** Where a kit stands in the page's own order, the most common kinds of work first. */
+export const place = (id: string) => { const i = SHOWN_ORDER.indexOf(short(id)); return i < 0 ? SHOWN_ORDER.length : i; };
 
 /** How many Metric names a card shows before "+n". */
 const CHIPS = 3;
@@ -46,7 +48,7 @@ const counted = (b: IncludedPackCard["brings"][number]) => `${b.count} ${KIND[b.
 const USE = "inline-flex h-11 items-center justify-center rounded-[var(--radius-control)] bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 after:absolute after:inset-0 after:z-10 sm:h-8";
 
 /** The cards of Ziffr's own Packs: a picture of what each gives, and the way to use it or add it. */
-export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedPackCard[]; viewer: string; numberStyle: NumberStyle }) {
+export function IncludedPacks({ packs, viewer, numberStyle, heart }: { /** In the order to list them. */ packs: IncludedPackCard[]; viewer: string; numberStyle: NumberStyle; /** The Favourite button of one kit. */ heart?: (id: string, name: string) => React.ReactNode }) {
   const added = useAfterInstall();
   const openPreview = useOpenPackPreview();
   const [pending, start] = useTransition();
@@ -62,15 +64,15 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
       });
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
-  const sorted = [...packs].sort((a, b) => place(a.id) - place(b.id));
   return (
     <section aria-labelledby="included-packs" className="space-y-3">
       <div>
         <h2 id="included-packs" className="text-sm font-medium">Ziffr&rsquo;s own Starter Kits</h2>
         <p className="text-sm text-muted-foreground">Preview with sample data. Nothing is sent until you confirm.</p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {sorted.map((p, i) => {
+      <div className="@container">
+      <ul className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
+        {packs.map((p, i) => {
           const Icon = ICONS[short(p.id)] ?? Package;
           const metrics = p.brings.find((b) => b.kind === "metric");
           const chips = metrics?.names.slice(0, CHIPS) ?? [];
@@ -85,8 +87,11 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
                   <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-muted sm:size-9"><Icon className="size-4.5" /></span>
                   <h3 className="min-w-0 flex-1 text-base leading-snug font-medium [overflow-wrap:anywhere]">{p.name}</h3>
                   {p.installed && <InstalledMark />}
+                  {heart?.(p.id, p.name)}
                 </div>
                 <p className="line-clamp-2 leading-snug text-muted-foreground">{p.line ?? p.summary}</p>
+                <p className="text-xs text-muted-foreground">From Ziffr &middot; Free</p>
+                <KitFacts kit={p.about} />
                 {chips.length > 0 && (
                   <ul aria-label="Some of its Metrics" className="flex flex-wrap gap-1 max-sm:hidden">
                     {chips.map((n) => <li key={n} className="max-w-full truncate rounded-full border border-border px-2 py-0.5 text-xs">{n}</li>)}
@@ -124,6 +129,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
           );
         })}
       </ul>
+      </div>
     </section>
   );
 }

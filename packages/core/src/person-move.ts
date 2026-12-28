@@ -23,6 +23,7 @@ import { ownWays } from "./own-ways";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { listPackDrafts } from "./pack-drafts";
 import { setPreference } from "./questions";
+import { MAX_KIT_FAVOURITES, storedKitFavourites, storeKitFavourite } from "./kit-favourites";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialStatus } from "./trial-end";
 import { getMetrics } from "./workspace-data";
@@ -122,8 +123,9 @@ export async function exportPersonMove(me: Myself, options: { sessionStartedAt: 
       starterKitDrafts: drafts.filter((d) => d.name).map((d) => ({ name: d.name!, ...(d.version ? { version: d.version } : {}) })),
     });
   }
+  const favouriteStarterKits = await storedKitFavourites(personId);
   const body: PersonMoveBody = {
-    kind: "person", workspaces,
+    kind: "person", workspaces, ...(favouriteStarterKits.length ? { favouriteStarterKits } : {}),
     leftOut: [
       { what: "Sign-in methods, passwords, passkeys and second factors", count: 0 },
       { what: "Addresses and secrets of Personal Webhooks, Access Keys, calendar and spreadsheet links", count: 0 },
@@ -160,12 +162,12 @@ export type PersonMoveWorkspaceReport = {
   starterKitDraftsToMakeAgain: string[];
 };
 /** The dry run's answer: one entry per Workspace of the file, and the digest the confirm must send back. */
-export type PersonMoveReport = { digest: string; workspaces: PersonMoveWorkspaceReport[]; leftOut: PersonMoveBody["leftOut"] };
+export type PersonMoveReport = { digest: string; workspaces: PersonMoveWorkspaceReport[]; /** How many Favourite Starter Kits the import marks. */ favouritesToMark: number; leftOut: PersonMoveBody["leftOut"] };
 
 type Step = { actor: Actor; prefs: { kind: "question" | "task" | "reminder" | "update"; ways: ConnectorId[] }[]; alerts: { metricId: number; condition: AlertCondition; delivery: "usual" | "email"; includeUnapproved: boolean }[] };
 
 /** The one reading of the file against this Installation, shared by the dry run and the import so they cannot disagree. */
-async function plan(personId: string, file: Uint8Array | string): Promise<{ report: PersonMoveReport; steps: Step[] }> {
+async function plan(personId: string, file: Uint8Array | string): Promise<{ report: PersonMoveReport; steps: Step[]; favourites: string[] }> {
   const checked = checkPersonMove(file);
   if (!checked.ok) throw new PersonMoveRefused(checked.problems.slice(0, 5).map((p) => `${p.line ? `line ${p.line}: ` : ""}${p.path ? `${p.path} ` : ""}${p.message}`).join("\n"));
   // A name that two of the person's Workspaces share is never applied to either.
@@ -203,7 +205,9 @@ async function plan(personId: string, file: Uint8Array | string): Promise<{ repo
     }
     steps.push(step);
   }
-  return { report: { digest: checked.digest, workspaces: reports, leftOut: checked.body.leftOut }, steps };
+  const mine = new Set(await storedKitFavourites(personId));
+  const favourites = [...new Set(checked.body.favouriteStarterKits ?? [])].filter((id) => !mine.has(id)).slice(0, Math.max(0, MAX_KIT_FAVOURITES - mine.size));
+  return { report: { digest: checked.digest, workspaces: reports, favouritesToMark: favourites.length, leftOut: checked.body.leftOut }, steps, favourites };
 }
 
 /** Who may read a file back: the same person after a recent sign-in, never a key. */
@@ -224,7 +228,7 @@ export async function previewPersonMove(me: Myself, file: Uint8Array | string, o
  */
 export async function importPersonMove(me: Myself, file: Uint8Array | string, options: { confirm: string; sessionStartedAt: Date | null; now?: Date }): Promise<{ report: PersonMoveReport; made: { deliveryPreferences: number; alerts: number; refused: number } }> {
   const personId = await ownImporter(me, options);
-  const { report, steps } = await plan(personId, file);
+  const { report, steps, favourites } = await plan(personId, file);
   if (typeof options.confirm !== "string" || options.confirm !== report.digest) throw new PersonMoveRefused("Check the report first and confirm it: the file changed since.");
   const made = { deliveryPreferences: 0, alerts: 0, refused: 0 };
   for (const s of steps) {
@@ -248,6 +252,7 @@ export async function importPersonMove(me: Myself, file: Uint8Array | string, op
       made.alerts++;
     }
   }
+  for (const id of favourites) await storeKitFavourite(personId, id);
   await recordInstallationEventStrict(personId, IMPORT_AUDIT, personId);
   return { report, made };
 }

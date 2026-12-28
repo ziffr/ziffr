@@ -101,6 +101,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `updateFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplaceUpdates` (marketplace.ts): the Marketplace
 - `marketplaceReportLinks` (marketplace.ts): the Marketplace
+- `kitComments` (marketplace.ts): the Marketplace; the comments are read and written there, a program asks the Marketplace itself
 - `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
 - `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
 - `otherNamesFromEntry` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (spec 0042 ticket #2507); the API reaches it through `createMetric`
@@ -136,6 +137,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `packDraftAbout` (pack-draft-steps.ts): what "Tell people" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
 - `savePackDraftAbout` (pack-draft-steps.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `packDraftSetUp` (pack-draft-steps.ts): what "Set-up questions" starts with is shown to the draft's creator in person (spec 0073), never to an Access Key
+- `setKitFavourite` (kit-favourites.ts): the person's own heart on the Starter Kits page (spec 0140), of no use to a program
+- `readPackDraftClassification` (pack-draft-classification.ts): the creator's publish screen only; no Access Key reaches a draft
+- `savePackDraftClassification` (pack-draft-classification.ts): the creator's own answers, given in person before publishing (spec 0140); no Access Key reaches a draft
 - `savePackDraftMadeFor` (pack-draft-made-for.ts): the creator's own statement and tick, given in person after looking (spec 0073); no Access Key reaches a draft
 - `madeForOf` (pack-draft-made-for.ts): what a draft says it is made for and whether the tick holds, read for its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `readPublishing` (pack-draft-record.ts): the sealed record of a draft's publishing, read by the core for its creator (spec 0073); no Access Key reaches a draft
@@ -832,6 +836,7 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `signalKit` (kit-signals.ts): sent by Ziffr itself after an install or a favourite (spec 0141); no program sends it
 - `afterArchived` (archived-metrics.ts): what follows an archiving written elsewhere (a Promotion); the API archives through `archiveMetric`
 - `afterRestored` (archived-metrics.ts): the same for a Metric brought back; the API uses `restoreMetric`
 - `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
