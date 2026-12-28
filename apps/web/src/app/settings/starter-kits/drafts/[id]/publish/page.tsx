@@ -59,6 +59,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
               <a href={`${stepPath(id, 5)}/send`} target="_blank" rel="noopener" className={cn(buttonVariants(), LONG_BUTTON)}>{publishButton(status?.state)}</a>
             )}
             <PublishSteps />
+            <p>Publishing an update? The new tab has a field for what’s new in this version.</p>
             <p>The Marketplace lists your Starter Kit as by <strong>{draft.preview?.manifest.author.name ?? "the author you name"}</strong>. It gets no value.</p>
             <details>
               <summary className="cursor-pointer py-3 font-medium">What the Marketplace gets, and the version number</summary>

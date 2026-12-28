@@ -100,6 +100,9 @@ describe("updating a Pack", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const by = Object.fromEntries(res.plan.items.map((i) => [i.key, `${i.change}/${i.outcome}`]));
+    expect(res.plan.whatsNew).toBeUndefined();
+    const noted = await readPackUpdate(actor, id, file({ ...NEXT, ziffr: ">=0.56", whatsNew: "Churn is new." } as Pack));
+    expect(noted.ok && noted.plan.whatsNew).toBe("Churn is new.");
     expect(by).toMatchObject({ mrr: "changed/replace", churn: "added/add", customers: "removed/delete", "saas-overview": "changed/replace", board: "changed/replace", trend: "same/none" });
     await updatePackFile(actor, id, file(NEXT), yes);
     expect((await row("catalog_metrics", w.id, "mrr"))!.description).toBe("Recurring revenue per month, net of discounts.");

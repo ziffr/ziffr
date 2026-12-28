@@ -59,13 +59,16 @@ export const TOTAL_LISTS_SINCE = "0.52";
 export const PACK_FORMAT_8 = "ziffr.pack/8";
 /** The first Ziffr that reads ziffr.pack/8. */
 export const SOLUTIONS_SINCE = "0.53";
+/** The oldest Ziffr that reads `whatsNew` (GLOSSARY: Version Note): an older one refuses the field as unknown, so a Pack
+ * that uses it states at least this `ziffr` minimum. */
+export const WHATS_NEW_SINCE = "0.56";
 /** Every Pack format this Ziffr reads. */
 export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8] as const;
 /** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
 export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
  * format's limits. */
-export const PACK_LIMITS = { bytes: 1_048_576, depth: 20, items: 200, perKind: 50, name: 80, summary: 300, author: 80, address: 200, logoBytes: PACK_LOGO_MAX_BYTES, feeds: 10, feedFills: 50, basedOn: 10 } as const;
+export const PACK_LIMITS = { bytes: 1_048_576, depth: 20, items: 200, perKind: 50, name: 80, summary: 300, author: 80, address: 200, logoBytes: PACK_LOGO_MAX_BYTES, whatsNew: 500, feeds: 10, feedFills: 50, basedOn: 10 } as const;
 /** The Automation Templates for Feeds a Pack may name (spec 0043): ids of the list Ziffr ships in docs/automations/feed-templates.json, and only those, so that everything that ends up in someone's n8n was reviewed here. A test holds this list and that file to each other. */
 export const FEED_TEMPLATE_IDS = ["google-sheets", "excel", "notion", "stripe", "shopify", "hubspot", "bigquery", "snowflake", "airtable", "hubspot-forecast", "salesforce-forecast", "pipedrive-forecast", "attio-forecast", "zoho-forecast", "servicenow", "zendesk", "netsuite", "zuora", "google-forms", "any"] as const;
 /** What Ziffr says of a Pack file from outside the Marketplace, in the spec's words. */
@@ -107,6 +110,8 @@ export type Pack = {
   name: string;
   version: string;
   summary: string;
+  /** What is new in this version (GLOSSARY: Version Note), shown before an update is accepted. Needs `ziffr` beside it. */
+  whatsNew?: string;
   author: { name: string };
   license: (typeof PACK_LICENSES)[number];
   ziffr?: string;
@@ -198,6 +203,7 @@ export const PACK_SCHEMA: Schema = {
     name: { ...plainText(PACK_LIMITS.name), minLength: 1 },
     version: { type: "string", maxLength: 20, pattern: "^(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})\\.(?:0|[1-9][0-9]{0,5})$", description: "three numbers, major, minor and patch, such as “1.2.0”" },
     summary: { ...plainText(PACK_LIMITS.summary), minLength: 1 },
+    whatsNew: { ...plainText(PACK_LIMITS.whatsNew, `what is new in this version, shown before an update is accepted: plain text on one line, without markup or web addresses. A Pack that uses it must state a \`ziffr\` minimum of at least ">=${WHATS_NEW_SINCE}", since an older Ziffr refuses the field.`), minLength: 1 },
     author: AUTHOR,
     license: LICENSE,
     ziffr: { type: "string", maxLength: 20, pattern: "^>=(?:0|[1-9][0-9]{0,3})\\.(?:0|[1-9][0-9]{0,3})(?:\\.(?:0|[1-9][0-9]{0,3}))?$", description: "the oldest Ziffr that can install it, such as “>=0.12”" },
@@ -422,7 +428,7 @@ export function checkPackValue(value: unknown, lines: Map<string, number> = new 
     needsOwner: parts.some((part) => (part.contents.themes?.length ?? 0) > 0),
     // Only the texts people and assistants read: names, descriptions and words, the guide's as a person reads them. Keys,
     // formats and enums cannot hold a sentence, and `listing` holds only addresses.
-    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, hierarchies: pack.hierarchies, guide: pack.guide && guideAsRead(pack.guide), price_description: pack.price_description, partner_links: pack.partner_links?.map(({ title, description }) => ({ title, description })), workspaces: pack.workspaces, contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
+    assistantTexts: textsAimedAtAssistants({ name: pack.name, summary: pack.summary, whatsNew: pack.whatsNew, author: pack.author, tags: pack.tags, setUp: pack.setUp, positions: pack.positions, repeats: pack.repeats, basedOn: pack.basedOn, hierarchies: pack.hierarchies, guide: pack.guide && guideAsRead(pack.guide), price_description: pack.price_description, partner_links: pack.partner_links?.map(({ title, description }) => ({ title, description })), workspaces: pack.workspaces, contents: pack.contents }).map((t) => ({ ...t, line: lines.get(t.path) ?? null })),
   };
 }
 
@@ -445,6 +451,7 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
   if (p.format === PACK_FORMAT_5 && (p.ziffr === undefined || versionBelow(p.ziffr, NEXT_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_5} needs the field “ziffr”, at least “>=${NEXT_SINCE}”: an older Ziffr does not read it.`);
   if (p.format === PACK_FORMAT_6 && (p.ziffr === undefined || versionBelow(p.ziffr, LOOKS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_6} needs the field “ziffr”, at least “>=${LOOKS_SINCE}”: an older Ziffr does not read it.`);
   if (p.format === PACK_FORMAT_7 && (p.ziffr === undefined || versionBelow(p.ziffr, TOTAL_LISTS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_7} needs the field “ziffr”, at least “>=${TOTAL_LISTS_SINCE}”: an older Ziffr does not read it.`);
+  if (p.whatsNew !== undefined && (p.ziffr === undefined || versionBelow(p.ziffr, WHATS_NEW_SINCE))) at(p.ziffr === undefined ? "whatsNew" : "ziffr", `“whatsNew” needs the field “ziffr”, at least “>=${WHATS_NEW_SINCE}”: an older Ziffr does not read it.`);
   checkLookNames(p.contents.looks, at);
   if (holdsTheme3(p.contents.themes) && (p.ziffr === undefined || versionBelow(p.ziffr, THEME_3_SINCE))) at(p.ziffr === undefined ? "contents.themes" : "ziffr", `A ${THEME_FILE_FORMAT_3} Theme needs the field “ziffr”, at least “>=${THEME_3_SINCE}”: an older Ziffr does not read it.`);
   // The logo of several Workspaces is the Starter Kit's one, checked once.
