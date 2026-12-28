@@ -70,7 +70,7 @@ async function signIn(personId: string) {
 
 const priced = (more: Record<string, unknown> = {}) => JSON.stringify({
   ...JSON.parse(readFileSync(repoFile("packs/online-shop.pack.json"), "utf8")),
-  format: "ziffr.pack/8", ziffr: ">=0.53", price: { amount: 4900, currency: "EUR", per: "month" }, price_description: "Per team.",
+  format: "ziffr.pack/8", ziffr: ">=0.54", price: { amount: 4900, currency: "EUR", per: "month" }, price_description: "Per team.",
   partner_links: [{ title: "Course", description: "First steps.", url: "https://learn.acme.io/trial", opens: "trial" }, { title: "Community", description: "Members.", url: "https://acme.io/members" }],
   ...more,
 });
