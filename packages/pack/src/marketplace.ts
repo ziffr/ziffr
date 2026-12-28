@@ -9,6 +9,7 @@
 // from nothing else. A listing is not signed: its description, audience, tags, sizes it says it was made for, First Steps mark and featured line say what to show
 // and decide nothing, and what of them a reader does not take is dropped. The status of a Hand-over is not signed, so it only says what to show: nothing is installed,
 // withdrawn or trusted because of it, and its file must be the one that was handed over.
+import { knownContains, knownWorksWith, WORKS_WITH_LIMITS, type PackContains } from "./classify.js";
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 import { AUDIENCE_PARTS, knownAudience, type PackAudience } from "./audience.js";
 import { APP_REFUSED, appText, isWholeText, plainText } from "./file-text.js";
@@ -91,7 +92,7 @@ export const MARKETPLACE_FILTERS = { function: "functions", industry: "industrie
 // Plain texts, not today's fixed lists: a key added later is dropped by an older reader and never hides the Pack.
 const LISTED_KEY: Schema = { type: "string", minLength: 1, maxLength: MARKETPLACE_CONTRACT.key };
 const LISTED_AUDIENCE = object(
-  Object.fromEntries(AUDIENCE_PARTS.map((part) => [part, list(LISTED_KEY, MARKETPLACE_CONTRACT.keys, `As “${part}” of the manifest’s audience.`)])),
+  Object.fromEntries([...AUDIENCE_PARTS, "any"].map((part) => [part, list(LISTED_KEY, MARKETPLACE_CONTRACT.keys, `As “${part}” of the manifest’s audience.`)])),
   [],
   { description: "Whom the Pack is for, the parts as in the manifest. A reader drops the keys and parts it does not know." },
 );
@@ -118,6 +119,10 @@ const LISTING = object(
     newCreator: { type: "boolean", description: "true while the creator is new (spec 0059)." },
     description: { ...plainText(PACK_LIMITS.summary), minLength: 1, description: "Set only when the Marketplace’s moderator replaced the Pack’s description: plain text with no web address." },
     audience: LISTED_AUDIENCE,
+    contains: list({ type: "string", maxLength: MARKETPLACE_CONTRACT.key }, MARKETPLACE_CONTRACT.keys, "What the signed file holds, derived by `packContains`. A reader drops what it does not know."),
+    worksWith: list({ type: "string", maxLength: WORKS_WITH_LIMITS.name }, WORKS_WITH_LIMITS.systems, "The systems its numbers can come from, derived from the signed file by `packWorksWith`."),
+    partner: { type: "boolean", description: "true when a partner published it." },
+    published: { ...MOMENT, description: "When this version was published." },
     tags: PACK_TAGS_SCHEMA,
     madeFor: { ...MADE_FOR_SCHEMA, description: "As the manifest’s “madeFor”: the publisher’s own statement. A reader drops what it does not know." },
     firstSteps: { type: "boolean", description: "true when First Steps offers the Pack as a ready-made set (spec 0070)." },
@@ -247,7 +252,9 @@ export type MarketplaceListing = {
   id: string; name: string; summary: string; author: string; license: string; version: string; newCreator?: boolean;
   /** The moderator's words in the place of the Pack's own description, when they replaced it. */
   description?: string;
-  audience?: PackAudience; tags?: string[]; madeFor?: PackSize[]; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
+  audience?: PackAudience; tags?: string[]; madeFor?: PackSize[];
+  /** What the signed file holds and works with, whether a partner published it, and when (spec 0140). Filter and label only. */
+  contains?: PackContains[]; worksWith?: string[]; partner?: boolean; published?: string; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
   /** What a partner asks for it; absent is free. Shown, never charged. */
   price?: PackPrice; priceDescription?: string; trialDays?: number;
 };
@@ -368,10 +375,12 @@ export function marketplaceSearchPath(search: MarketplaceSearch): string {
 /** What a listing says beyond what it must, as a reader takes it from an answer it does not trust: unknown audience
  * keys, malformed tags, unknown sizes of screen, a malformed description and a malformed featured place are dropped, never the listing. That no more than a few Packs are
  * featured is the reader's to hold over the whole list. */
-export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured"> {
+export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "contains" | "worksWith" | "partner" | "published" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured"> {
   const o = (listing && typeof listing === "object" ? listing : {}) as Record<string, unknown>;
   const audience = knownAudience(o.audience);
   const tags = knownPackTags(o.tags);
+  const contains = knownContains(o.contains);
+  const worksWith = knownWorksWith(o.worksWith);
   const madeFor = knownMadeFor(o.madeFor);
   const topics = Array.isArray(o.topics) ? [...new Set(o.topics.slice(0, MARKETPLACE_CONTRACT.keys).filter((t): t is string => checkSchema(LISTED_KEY, t).length === 0))] : [];
   const featured = checkSchema(FEATURED, o.featured).length ? null : (o.featured as FeaturedPlace);
@@ -379,6 +388,10 @@ export function listedExtras(listing: unknown): Pick<MarketplaceListing, "descri
   return {
     ...(description ? { description } : {}),
     ...(audience ? { audience } : {}),
+    ...(contains.length ? { contains } : {}),
+    ...(worksWith.length ? { worksWith } : {}),
+    ...(o.partner === true ? { partner: true } : {}),
+    ...(o.published !== undefined && checkSchema(MOMENT, o.published).length === 0 ? { published: o.published as string } : {}),
     ...(tags.length ? { tags } : {}),
     ...(madeFor.length ? { madeFor } : {}),
     ...(o.firstSteps === true ? { firstSteps: true } : {}),

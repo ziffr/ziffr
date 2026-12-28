@@ -33,7 +33,7 @@ export type PersonMoveWorkspace = {
 /** The first line of a file: its format, version and who made it, so it can be checked before it is read. */
 export type PersonMoveHeader = { kind: "header"; format: typeof PERSON_MOVE_FORMAT; ziffr: string; exportedAt: string; protection?: string; digest?: string };
 /** The second line of a file: what the person keeps, Workspace by Workspace, and what was left out. */
-export type PersonMoveBody = { kind: "person"; workspaces: PersonMoveWorkspace[]; /** Counts of what the file leaves out and why, for the report. */ leftOut: { what: string; count: number }[] };
+export type PersonMoveBody = { kind: "person"; workspaces: PersonMoveWorkspace[]; /** The ids of the person's Favourite Starter Kits; left out when there are none, so an older Ziffr still reads the file. */ favouriteStarterKits?: string[]; /** Counts of what the file leaves out and why, for the report. */ leftOut: { what: string; count: number }[] };
 
 const name = (max: number): Schema => ({ ...appText(max), minLength: 1 });
 const obj = (properties: Record<string, Schema>, required: string[]): Schema => ({ type: "object", properties, required, additionalProperties: false });
@@ -75,6 +75,7 @@ export const PERSON_MOVE_SCHEMA: Schema = {
           starterKitDrafts: { type: "array", maxItems: PERSON_MOVE_LIMITS.drafts, items: obj({ name: name(120), version: { ...appText(40), minLength: 1 } }, ["name"]) },
         }, ["name", "role", "deliveryPreferences", "alerts", "personalWebhooks", "starterKitDrafts"]),
       },
+      favouriteStarterKits: { type: "array", maxItems: 200, items: { type: "string", maxLength: 100, pattern: "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}$" } },
       leftOut: { type: "array", maxItems: 20, items: obj({ what: name(200), count: { type: "integer", minimum: 0, maximum: 1_000_000 } }, ["what", "count"]) },
     }, ["kind", "workspaces", "leftOut"]),
   ],

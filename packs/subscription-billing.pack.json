@@ -1,0 +1,478 @@
+{
+  "format": "ziffr.pack/3",
+  "id": "ziffr/subscription-billing",
+  "name": "Subscription billing",
+  "version": "1.0.0",
+  "summary": "Recurring revenue after discounts, active, new and cancelled subscriptions, amounts invoiced and collected and overdue receivables, with a monthly dashboard and a month-end Workflow.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.54",
+  "audience": {
+    "functions": [
+      "finance"
+    ],
+    "industries": [
+      "saas"
+    ],
+    "any": [
+      "employeeBands",
+      "segments"
+    ]
+  },
+  "listing": {
+    "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
+  },
+  "setUp": {
+    "line": "Follow your subscriptions and the money they bring in.",
+    "happens": [
+      "The month's billing figures are asked for, or sent by Zuora",
+      "Unusual figures are approved, then the month is locked",
+      "The dashboard fills in, with revenue, subscriptions and what is overdue"
+    ],
+    "needs": [
+      "Monthly recurring revenue and subscription counts",
+      "Amounts invoiced, collected and overdue"
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "For a business that bills subscriptions: recurring revenue after discounts, subscriptions gained and lost, what was invoiced and collected, and what is overdue. The figures are due on the fifth working day. Unusual ones are approved, then the month is locked."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "Your billing figures, or a Zuora account that may run Data Query.",
+          "Who sends the figures, and who approves unusual ones.",
+          "Room for 7 Metrics in your Workspace."
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Is tax included?"
+      },
+      {
+        "type": "text",
+        "text": "Amounts invoiced, collected and overdue include tax. Monthly recurring revenue does not."
+      },
+      {
+        "type": "heading",
+        "text": "Are refunds subtracted?"
+      },
+      {
+        "type": "text",
+        "text": "Not from payments collected. Credit memos are subtracted from the amount invoiced."
+      }
+    ]
+  },
+  "feeds": [
+    {
+      "template": "zuora",
+      "fills": [
+        "mrr",
+        "active-subscriptions",
+        "new-subscriptions",
+        "cancelled-subscriptions",
+        "amount-invoiced",
+        "payments-collected",
+        "receivables-overdue"
+      ]
+    }
+  ],
+  "contents": {
+    "metrics": [
+      {
+        "key": "mrr",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Monthly recurring revenue",
+          "description": "Recurring revenue per month, after discounts, at month end.",
+          "calculationNote": "The monthly amount after discounts of the recurring charges in effect on the month's last day, of subscriptions running that day. One-time and usage charges and tax are left out.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "active-subscriptions",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Active subscriptions",
+          "description": "Subscriptions running at month end.",
+          "calculationNote": "Subscriptions whose term started on or before the month's last day and had not ended then. Suspended subscriptions, drafts and those waiting for activation are left out.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "new-subscriptions",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "New subscriptions",
+          "description": "Subscriptions that started in the month.",
+          "calculationNote": "Counted in the month the original term started. A renewal or change of an existing subscription is not new.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "cancelled-subscriptions",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Cancelled subscriptions",
+          "description": "Subscriptions cancelled in the month.",
+          "calculationNote": "Counted in the month of the cancellation date.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "lower",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "amount-invoiced",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Amount invoiced",
+          "description": "Posted invoices less credit memos, with tax.",
+          "calculationNote": "The total of posted invoices dated in the month, less posted credit memos dated in it. Tax is included. Drafts and cancelled invoices are left out.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "payments-collected",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Payments collected",
+          "description": "Payments received, with tax; refunds are not subtracted.",
+          "calculationNote": "The amount of processed payments dated in the month, tax included. Refunds are not subtracted. Voided payments are left out.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "receivables-overdue",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Overdue receivables",
+          "description": "Invoiced, past due and unpaid at month end, with tax.",
+          "calculationNote": "What is still unpaid on posted invoices that were due before the month's last day, tax included. It is read as the balances stand, so a late reading is approximate.",
+          "category": "Billing",
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "lower",
+          "unit": "€",
+          "unitPosition": "after",
+          "valueFormat": "currency",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing",
+            "Monthly report"
+          ]
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "subscription-billing-monthly",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "Subscription billing monthly",
+          "description": "Recurring revenue, subscriptions gained and lost, what was invoiced and collected, and what is overdue.",
+          "slots": [
+            {
+              "label": "Monthly recurring revenue",
+              "suggests": "mrr"
+            },
+            {
+              "label": "Active subscriptions",
+              "suggests": "active-subscriptions"
+            },
+            {
+              "label": "New subscriptions",
+              "suggests": "new-subscriptions"
+            },
+            {
+              "label": "Cancelled subscriptions",
+              "suggests": "cancelled-subscriptions"
+            },
+            {
+              "label": "Amount invoiced",
+              "suggests": "amount-invoiced"
+            },
+            {
+              "label": "Payments collected",
+              "suggests": "payments-collected"
+            },
+            {
+              "label": "Overdue receivables",
+              "suggests": "receivables-overdue"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "number",
+              "slots": [
+                0
+              ],
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                1
+              ],
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                2
+              ],
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                3
+              ],
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "line",
+              "slots": [
+                0
+              ],
+              "x": 0,
+              "y": 4,
+              "w": 8,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            },
+            {
+              "view": "number",
+              "slots": [
+                6
+              ],
+              "x": 8,
+              "y": 4,
+              "w": 4,
+              "h": 6
+            },
+            {
+              "view": "bars",
+              "slots": [
+                4
+              ],
+              "x": 0,
+              "y": 10,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                5
+              ],
+              "x": 6,
+              "y": 10,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 12
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "monthly-billing-close",
+        "template": {
+          "format": "ziffr.workflow-template/1",
+          "name": "Monthly billing close",
+          "description": "The month's figures are due on the fifth working day, checked, approved by one person, then locked.",
+          "dueWorkingDays": 5,
+          "steps": [
+            {
+              "type": "remind",
+              "daysBefore": 1
+            },
+            {
+              "type": "escalate",
+              "to": "owner",
+              "daysAfter": 1
+            },
+            {
+              "type": "check",
+              "changePct": 30,
+              "outsideTarget": true
+            },
+            {
+              "type": "approve",
+              "approvers": 1,
+              "values": "unusual"
+            },
+            {
+              "type": "publish",
+              "lock": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

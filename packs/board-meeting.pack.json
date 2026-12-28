@@ -2,19 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/board-meeting",
   "name": "Board meeting deck",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "summary": "A Deck Template for a quarterly board meeting, a Theme for it, and the Workflow for the quarter's close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
-  "audience": {
-    "functions": [
-      "management",
-      "finance"
-    ]
-  },
+  "ziffr": ">=0.54",
+  "audience": { "functions": ["management", "finance"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },

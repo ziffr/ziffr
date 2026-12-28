@@ -421,6 +421,7 @@ export async function downloadMyData(me: Myself, options: { sessionStartedAt: Da
       installationAdmin: (await rows(budget, "admin", mine("installation_admins", "person_id"), "person_id")).length > 0,
       awayDates: (await rows(budget, "away dates", mine("away", "user_id"), "starts")).map((a) => ({ from: a.starts, to: a.ends })),
       usageDigestStopped: (await rows(budget, "preferences", mine("usage_digest_opt_outs", "person_id"), "person_id")).map((r) => r.opted_out_at),
+      favouriteStarterKits: (await rows(budget, "preferences", () => db().from("kit_favourites").select("kit_id").eq("person_id", personId), "kit_id")).map((r) => r.kit_id),
       accountDeletionAsked: (await rows(budget, "account deletion", mine("account_deletions", "person_id"), "person_id")).length > 0,
     },
     connectedAssistants: assistants.map((a) => ({ name: clientName.get(a.oauth_client_id as string) ?? "An assistant", connected: a.created_at, expires: a.expires_on, ended: a.revoked_at })),

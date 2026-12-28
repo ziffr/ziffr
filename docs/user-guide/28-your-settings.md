@@ -246,7 +246,7 @@ It holds nothing about others. What you cannot see now appears only as a date an
 
 This carries your own settings to another Ziffr, in a small file.
 
-1. Choose **Download my settings**. It holds delivery choices, Alerts, the names of your Personal Webhooks and Starter Kit Drafts, and your Roles. No sign-in method, secret, address or value.
+1. Choose **Download my settings**. It holds delivery choices, Alerts, the names of your Personal Webhooks and Starter Kit Drafts, your Favourite Starter Kits, and your Roles. No sign-in method, secret, address or value.
 2. On the other Ziffr, under **Read a file back here**, pick the file and choose **Check the file**. It tells you what would change; nothing changes yet.
 3. Choose **Read it into my account**.
 

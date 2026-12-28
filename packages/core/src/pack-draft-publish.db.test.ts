@@ -11,6 +11,7 @@ import { marketplaceTransport } from "./marketplace";
 import { savePackDraftMadeFor } from "./pack-draft-made-for";
 import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
+import { readPackDraftClassification, savePackDraftClassification } from "./pack-draft-classification";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { PracticeRefused } from "./practice";
 import { workspace } from "./test/db-fixtures";
@@ -150,6 +151,14 @@ describe("publishing a Pack Draft", () => {
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("looks like a phone number");
     await replacePackDraft(actor, id, sales);
     await expect(preparePackHandOver(actor, id)).rejects.toThrow("Made for");
+    // Whom it is for is answered before anything leaves (spec 0140); the publish screen saves the answers.
+    await replacePackDraft(actor, id, JSON.stringify({ ...doc, audience: { functions: ["sales"] } }));
+    await look(actor, id);
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow("Say who this Starter Kit is for");
+    const { updatedAt } = await readPackDraftClassification(actor, id);
+    await savePackDraftClassification(actor, id, { seen: updatedAt, functions: ["sales"], any: ["industries", "employeeBands", "segments"] });
+    expect((await readPackDraftClassification(actor, id)).missing).toEqual([]);
+    await expect(savePackDraftClassification(actor, id, { seen: updatedAt, functions: ["nonsense"] })).rejects.toThrow(Refused);
     await look(actor, id);
     process.env.ZIFFR_MARKETPLACE = "off";
     try {

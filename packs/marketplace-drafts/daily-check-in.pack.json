@@ -2,13 +2,14 @@
   "format": "ziffr.pack/5",
   "id": "unpublished/daily-check-in",
   "name": "Daily check-in",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Five numbers about your day (mood, energy, stress, sleep and exercise) and their weekly averages, asked each evening. Private to you.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.34",
+  "ziffr": ">=0.54",
+  "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "setUp": {
     "line": "Five numbers about your day, asked once in the evening, with a weekly average of each. Only you see them.",
     "happens": [

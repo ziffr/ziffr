@@ -2,22 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/online-shop",
   "name": "Online shop",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard, a weekly trading review deck and a Workflow that asks for the week's numbers on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.35",
-  "audience": {
-    "industries": [
-      "ecommerce",
-      "retail"
-    ],
-    "segments": [
-      "b2c"
-    ]
-  },
+  "ziffr": ">=0.54",
+  "audience": { "industries": ["ecommerce", "retail"], "segments": ["b2c"], "any": ["functions", "employeeBands"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },

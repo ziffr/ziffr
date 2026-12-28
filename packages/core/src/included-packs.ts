@@ -1,4 +1,4 @@
-// Ziffr's own Packs in the app (spec 0052, ticket 4; GLOSSARY: Pack, Preview, Sample Data): the thirteen Packs of the
+// Ziffr's own Packs in the app (spec 0052, ticket 4; GLOSSARY: Pack, Preview, Sample Data): the fifteen Packs of the
 // packs folder come with the release (included-packs.generated.ts, written by scripts/generate-included-packs.mjs), so a
 // Workspace installs them from the Packs page on any Installation, with no Marketplace and no download.
 // Security: the browser names a Pack only by its id, which is looked up in the list below and never used as a path or
@@ -19,7 +19,8 @@ import { DEMO_WORKSPACE_ID } from "./team";
 /** Where an install of one of Ziffr's own Packs is recorded: signed, because it is part of Ziffr's code. */
 export const INCLUDED: PackOrigin = { source: "included", signed: true };
 
-import { INCLUDED_PACK_ORDER } from "./included-pack-order";
+import { INCLUDED_KIT_ADDED, INCLUDED_PACK_ORDER } from "./included-pack-order";
+import { aboutPack, type KitAbout } from "./kit-browse";
 export { INCLUDED_PACK_ORDER };
 
 /** One bundled Pack: its id, exact file text and the Pack checked from it. */
@@ -58,6 +59,8 @@ export type IncludedPackListing = {
   /** The Pack's logo as a checked data address, or null; drawn in an `img` only. */
   logo: string | null;
   brings: IncludedBrings[];
+  /** What the Starter Kits page filters and sorts it by (spec 0140). */
+  about: KitAbout;
   /** The install of this Pack in the Workspace, or null. */
   installed: { installId: number; version: string } | null;
   /** The bundled version when it is newer than the installed one (offered, never applied by itself), or null. */
@@ -83,6 +86,9 @@ export function bringsOf(pack: Pack, names = 5): IncludedBrings[] {
   ];
 }
 
+/** How one of Ziffr's own kits is filtered and sorted. */
+export const includedAbout = (id: string, pack: Pack): KitAbout => aboutPack(pack, { author: "ziffr", published: INCLUDED_KIT_ADDED[id] });
+
 /** Ziffr's own Packs with what each brings and whether this Workspace has it (Owners and Admins; nothing for anyone
  * else, since they cannot install). Only manifest words and names from the bundled files, nothing of another Workspace. */
 export async function listIncludedPacks(actor: Actor): Promise<IncludedPackListing[]> {
@@ -96,6 +102,7 @@ export async function listIncludedPacks(actor: Actor): Promise<IncludedPackListi
     const from = row && row.source === "included" ? String(row.version) : null;
     return {
       id, name: pack.name, summary: pack.summary, version: pack.version, logo: safeLogo(pack), brings: bringsOf(pack),
+      about: includedAbout(id, pack),
       installed: row ? { installId: Number(row.id), version: String(row.version) } : null,
       update: from !== null && versionBelow(from, pack.version) ? pack.version : null,
       needsOwner: (pack.contents.themes?.length ?? 0) > 0,

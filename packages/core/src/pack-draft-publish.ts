@@ -13,6 +13,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
 import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
+import { ANY_SINCE, classificationProblem } from "@ziffr/pack/audience";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { holdsTheme3, THEME_3_SINCE } from "@ziffr/pack/theme-file";
 import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, LOOKS_SINCE, SOLUTIONS_SINCE, TOTAL_LISTS_SINCE, versionBelow, WIDGETS_SINCE } from "./pack";
@@ -66,6 +67,7 @@ export function preparedPackFile(doc: Doc, published?: PackPublished): { file: s
   const version = nextPackVersion(published, partsOf(doc));
   for (const [format, since] of FORMATS) {
     let least = format === PACK_FORMAT && (doc.audience !== undefined || doc.logo !== undefined) ? AUDIENCE_AND_LOGO : since;
+    if (doc.audience?.any && versionBelow(least, ANY_SINCE)) least = ANY_SINCE;
     if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
     if (doc.madeFor !== undefined && versionBelow(least, MADE_FOR_SINCE)) least = MADE_FOR_SINCE;
     if (holdsTheme3(doc.contents.themes) && versionBelow(least, THEME_3_SINCE)) least = THEME_3_SINCE;
@@ -115,6 +117,9 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   if ((await readPackDraft(actor, id)).updatedAt !== draft.updatedAt) throw new Refused("This draft was changed just now. Press the button again.");
   const { publishing } = await readPublishing(actor, id);
   const doc = parsed(draft, "it cannot be published");
+  // Whom it is for is answered before anything leaves (spec 0140); installing an older file never asks this.
+  const unanswered = classificationProblem(doc.audience);
+  if (unanswered) throw new Refused(unanswered);
   const { file, id: packId, version } = preparedPackFile(doc, publishing.published);
   const checked = checkPack(file);
   if (!checked.ok) throw new Refused(`This draft cannot be published as it is. ${checked.problems[0].path}: ${checked.problems[0].message}`);

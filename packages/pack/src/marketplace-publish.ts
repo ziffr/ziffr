@@ -5,6 +5,9 @@
 // Security: both directions are untrusted. The form carries no cookie and no Ziffr credential; the message is taken
 // only from the window that was opened, at the Marketplace's origin, for the hand-over that is waiting; each is held to
 // a size and an exact shape before anything is read.
+// What the Marketplace's upload check calls on a handed-over file, after `checkPack` (spec 0140).
+export { classificationProblem } from "./audience.js";
+export { packContains, packWorksWith } from "./classify.js";
 import { isWholeText } from "./file-text.js";
 import { checkSchema, parseJson, type FormatCheck, type Schema } from "./json-check.js";
 import { PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
