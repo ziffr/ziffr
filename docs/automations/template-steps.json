@@ -217,7 +217,7 @@
         "Choose the **OAuth scopes** **Full access (full)** and **Perform requests at any time (refresh_token, offline_access)**. n8n asks for full access; the user's permissions are what keeps it to reading.",
         "Under the flow settings tick **Enable Authorization Code and Credentials Flow**. Keep ticked **Require Secret for Web Server Flow**, **Require Secret for Refresh Token Flow** and **Require PKCE**.",
         "Press **Consumer Key and Secret**. It opens a new tab (allow pop-ups) and Salesforce emails you a verification code. In the n8n credential, the Key is the **Client ID** and the Secret is the **Client Secret**.",
-        "In the credential, **Environment Type** is **Production** (also for a Developer Edition org); take **Sandbox** only for a sandbox of a company org. Press **Connect my account** and sign in as the user of step 1. A new app can take about 10 minutes to work.",
+        "In the credential, **Environment Type** is **Production** (also for a Developer Edition org); take **Sandbox** only for a sandbox of a company org. Press **Connect my account** and sign in as the user of step 1. A new app can take about 10 minutes to work. If pressing Connect only shows \"Credential saved\" and nothing else happens, an earlier sign-in window is probably still open (or pop-ups are blocked): close it, or quit the browser, and press Connect again.",
         "@crmZiffrPart",
         "@feedKey",
         "@import",

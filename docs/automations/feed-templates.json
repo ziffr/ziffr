@@ -132,7 +132,7 @@
       "reads": "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline (without those in the forecast category Omitted), and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Salesforce user that may read all opportunities and change nothing, and an External Client App for n8n.",
       "usesFeedSchedule": true,
-      "hash": "48696e764350",
+      "hash": "4e47af2acd75",
       "tried": null
     },
     {
