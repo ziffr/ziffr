@@ -1,6 +1,6 @@
 # 0142: Develop with an assistant, then move the work
 
-**Status:** draft, 2026-12-28. Nothing is built. Needs a security review before building (keys and what an assistant may do).
+**Status:** in progress. Approved by the owner 2026-12-28. Tracking issue: #3807. Keys and what an assistant may do get a security review.
 
 ## Why
 
