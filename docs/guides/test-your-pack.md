@@ -1,6 +1,6 @@
 # Test your pack safely
 
-Try a Starter Kit (a Pack file) in your own Nordwind Workspace, with made-up numbers, before anyone else sees it.
+Check a Starter Kit (a Pack file) for mistakes, then try it in a new Workspace, before anyone else uses it.
 
 ## Switch on Developer tools
 
@@ -10,25 +10,23 @@ Open your personal settings, **Profile**, and tick **Developer tools**. **Develo
 | --- | --- |
 | **Design** | The [Playground](view-designs.md): write a View Design and try it. It needs a larger screen. |
 | **Starter Kits** | Your own Starter Kit drafts: new, upload a file, edit, download. |
-| **Test** | Install a kit into your Nordwind Workspace and check it. |
+| **Test** | Check a kit file, then try it in a new Workspace. |
 | **Connect** | Connect Claude to this Ziffr, and download the skills. |
 
-## Test it
+## Check the file
 
 1. Open **Developer → Test**.
 2. Pick one of your drafts, or upload a `.json` file.
-3. Choose **Install and check**. You see how many Metrics, Dashboards, Decks and Workflows were installed, and every mistake or thing to look at.
-4. Choose **Open it** to look around in your Nordwind Workspace.
-5. When you are done, choose **Remove the test copy**. Its Metrics, numbers, dashboards, decks and Workflows are deleted from your Nordwind Workspace.
+3. Choose **Check**. You see the mistakes in the file, or what it brings (Metrics, Dashboards, Decks, Workflows and more), where the numbers come from and what is still needed. Texts in the file that are aimed at AI assistants are listed, so you can check them.
 
-Your real Workspace is not changed, and nothing is sent to anyone.
+A check writes nothing and reads nothing of your Workspace.
 
-## What a test does not do
+## Try it
 
-- A test only replaces or removes copies it installed itself. A kit you set up another way under the same id stays as it is: uninstall it there first, or give your file another id.
-- A kit with a price is not tested, because installing it would start a Kit Trial. Test a copy of the file without the price.
-- The Nordwind Workspace holds a limited number of Metrics. A large kit is installed in part, and the result says where it stopped.
-- Texts in the file that are aimed at AI assistants are listed in the result, so you can check them.
+1. Make a **New workspace** (Developer → Test links to it). It is a regular Workspace: it can send real messages to the people you ask, and it counts towards your plan.
+2. With the new Workspace open, go to **Starter Kits** and choose **Import from file**. For one of your drafts, download its file first under **Developer → Starter Kits**.
+3. Set the kit up and look around.
+4. When you are done, delete the Workspace.
 
 ## Claude and the skills
 

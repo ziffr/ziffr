@@ -366,7 +366,7 @@ Unchanged, unused items are removed. Items you changed and Themes in use stay, n
 
 ## My Starter Kits
 
-Your drafts are under **Developer → Starter Kits**; the view **My Starter Kits** on the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, you can also try a draft in your Nordwind Workspace under **Developer → Test**.
+Your drafts are under **Developer → Starter Kits**; the view **My Starter Kits** on the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, **Developer → Test** checks a draft or a file for mistakes and shows what it brings, without changing anything.
 
 **My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then a view of the Starter Kits page for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
 
