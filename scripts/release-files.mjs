@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Docker files a release attaches (spec 0015, ADR 0014): docker/compose.yml, docker/install.sh and docker/restore.sh with the
+// The Docker files a release attaches (spec 0015, ADR 0014): docker/compose.yml, docker/install.sh, docker/dev-stack.sh and docker/restore.sh with the
 // release's version written in, so `releases/latest/download/compose.yml` starts exactly that image. restore.sh names no version and is attached as it is, so an operator restores with
 // the script of the release they run, not whatever main holds now. The copies on
 // main name a placeholder and are never changed by a release. Usage: node scripts/release-files.mjs 0.12.0 <folder>

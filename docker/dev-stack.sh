@@ -94,7 +94,7 @@ if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
   asked=1
   if consent; then make_key=1; fi
 
-  if [ -f "$here/compose.yml" ]; then cp "$here/compose.yml" "$dir/compose.yml"
+  if [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
   else curl -fsSL "${ZIFFR_COMPOSE_URL:-$RELEASE_URL/compose.yml}" -o "$dir/compose.yml" || fail "Could not download compose.yml."; fi
   image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
   [ -n "$image" ] || fail "compose.yml names no n8n image."
@@ -140,7 +140,7 @@ if [ "$command" = start ]; then
     curl -fsSL "$RELEASE_URL/install.sh" -o "$installer" || fail "Could not download install.sh."
   fi
   compose_url=${ZIFFR_COMPOSE_URL:-}
-  [ -n "$compose_url" ] || [ ! -f "$here/compose.yml" ] || compose_url="file://$here/compose.yml"
+  [ -n "$compose_url" ] || [ "$installer" != "$here/install.sh" ] || [ ! -f "$here/compose.yml" ] || compose_url="file://$here/compose.yml"
   ZIFFR_NONINTERACTIVE=1 ZIFFR_DIR="$dir" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer"
 fi
 

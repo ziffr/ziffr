@@ -429,6 +429,9 @@ function automationSettings() {
     sites: sites.join("\n") + "\n",
     app: {
       ZIFFR_AUTOMATION_URL: url,
+      // For the Start-up page (ticket #3821): whether there is an owner account and whether n8n's MCP server is on. No secret.
+      ...(hash || owner === "exists" ? { ZIFFR_STARTUP_N8N_ACCOUNT: "1" } : {}),
+      ...(mcp === "on" ? { ZIFFR_STARTUP_N8N_MCP: "1" } : {}),
       // The base of the webhook addresses a source system can call, written into what is downloaded; "" when there is none.
       ZIFFR_AUTOMATION_WEBHOOK_URL: publicHooks,
       // Where Automation reaches Ziffr: written into what is downloaded for it, nothing else.

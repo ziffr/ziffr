@@ -36,6 +36,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Group | Page | What you do there |
 | --- | --- | --- |
 | | **Overview** | See what needs you, the headline numbers and Health |
+| | [**Start-up**](#start-up) | See what is done and what is left after setting up: Automation, the MCP servers, the webhook address, tunnel or domain |
 | People | [**Users**](#users) | Look after everyone who signed up |
 | People | [**Workspaces**](#workspaces) | See Workspaces, give trial days, close one |
 | People | [**Deletions**](#deletions) | See and cancel what waits to be deleted |
@@ -58,6 +59,10 @@ The [review queue for **Feedback**](#feedback) exists only in the central versio
 **Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health).
 
 Old links such as `/installation#mail` still work. With the phone block on, a phone says "This page needs a larger screen." on these pages.
+
+### Start-up
+
+A checklist for the first days: Automation and its owner account, the two MCP servers, the n8n API key (with a link to where you make it; Ziffr never takes or stores it), connecting your assistant and the stack helper, your Workspace id with a copy button, the webhook address, the tunnel or domain, and a test call. Each step shows whether it is done where Ziffr can know that. No secret is shown. It lists only Workspaces you belong to.
 
 ### Settings set on the server
 
