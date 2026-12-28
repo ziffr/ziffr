@@ -38,6 +38,28 @@ A row Ziffr would refuse (not a slug, not a number, not a day, or the same Metri
 
 In Ziffr, **Fill from n8n** (on a Metric, or after **Set up from a Pack**) offers a starter sheet: a CSV file with the columns `metric`, `value` and `period` and one row for each Metric you picked. In a new Google Sheet choose **File**, **Import**, **Upload** to fill the sheet with it. It is made for you and is not a link to a shared sheet.
 
+## Single cells and history from any sheet
+
+For numbers that stand anywhere in a sheet, in a cell with a formula too, you need no table. Nothing is calculated, by Ziffr or by the workflow: each value is exactly what stands in the cell. If you need a sum, a difference or a percentage, put a formula in your sheet and point at that cell.
+
+When you download the file in Ziffr, open **Read single cells instead of a table** and give each Metric a cell, such as `Summary!F17` or `'P&L 2026'!C4`, or a range of dates and a range of values, such as `Plan!B3:M3` and `Plan!B7:M7`. They are written into the **Settings** node of the file. You can also write or change them there (**Add Field**, type **String**):
+
+| Name | Value | What is sent |
+|---|---|---|
+| `spreadsheetId` | the file's id | |
+| `cell:monthly-revenue` | `Summary!F17` | the number in F17, for the current period |
+| `dates:new-customers` | `Plan!B3:M3` | with the next line: one figure per period |
+| `values:new-customers` | `Plan!B7:M7` | |
+
+The part after the colon is the Metric's slug, the last part of its address in Ziffr.
+
+- **Add a number:** add its line.
+- **A number moved:** change the value of its line.
+- **Add history:** replace the `cell:` line by a `dates:` and a `values:` line. Each is one row or one column, both the same length; they may be on different tabs. A date is a date cell or text such as `Jan 2026` or `2026-01`. Ziffr's part is only to take the Metric's period that holds the date.
+- **Add a Metric later:** create it in Ziffr, add the Feed under **Who submits**, add its line.
+
+The value is read as it is stored: a cell that shows 12 % holds 0.12, and 0.12 is sent. An empty cell, text or an error such as `#REF!` is left out and named in the run (**Check the answers**, `skippedRows`), never sent as 0. If two cells fall in the same period of one Metric, neither is sent. A future period is not sent, and a past period that already holds a value is not sent again. A range holds at most 366 cells, and one file made by Ziffr reads at most 500 history cells. Ziffr writes the cells into the file only and does not keep them: give them again for a new download.
+
 ## Set up
 
 First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
@@ -47,10 +69,11 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In n8n choose **Workflows, Import from file** and pick `google-sheets-feed.json`.
 3. If you gave Ziffr the sheet link and the tab name before downloading, they are already in the **Settings** node; if not, open it and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab (the name on the tab at the bottom of the sheet; a sheet made by File, Import is often called `Untitled`). Check my setup in Ziffr tells you when one of them is still missing. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
-4. Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.
-5. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-6. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
-7. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
+4. Numbers that stand in single cells need no table: give the cells in Ziffr when you download, or add lines in the **Settings** node such as `cell:metric-slug` = `Summary!F17` (history: `dates:metric-slug` and `values:metric-slug`). Nothing is calculated: each value is the cell's own, so put any formula in the sheet.
+5. Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet** and **Read the cells**.
+6. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+7. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+8. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 

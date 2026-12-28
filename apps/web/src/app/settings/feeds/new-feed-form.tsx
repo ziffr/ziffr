@@ -190,7 +190,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                       </div>
                       {asks && asking === t.id && (
                         <div className="mt-2 space-y-2">
-                          <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} />
+                          <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} metrics={metrics.filter((m) => made.metricIds.includes(m.id))} />
                           <Button size="sm" className="w-full max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
                         </div>
                       )}

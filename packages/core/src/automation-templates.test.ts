@@ -93,7 +93,8 @@ const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-no
 /** The "When something changes" nodes of the other templates (spec 0142), shipped switched off. */
 const ON_CHANGE = new Set(["Something changed", "Webhook settings", "Check the signature", "One read a minute", "Wait for the rest", "Forget the call"]);
 /** Reads that run beside another one, so the walk along the first output of each node does not meet them. */
-const SIDE_BY_SIDE: Record<string, string[]> = {};
+const CELL_PATH = ["List the cells", "Read the cells"];
+const SIDE_BY_SIDE: Record<string, string[]> = { "google-sheets-feed.json": CELL_PATH, "excel-feed.json": CELL_PATH };
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
 /** The quarters of a Fiscal Year from January, as the Period node of the Attio template lists them, up to and including the Nth. */
 const attioQuarters = (year: number, upTo: number) =>
@@ -976,7 +977,8 @@ class FakeDate extends Date {
 /** Runs one Code node the way n8n does: as an async function with the helpers n8n gives it. */
 async function runNode(wf: Workflow, name: string, o: { items: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; state?: Param; raw?: string }) {
   const code = (wf.nodes.find((n) => n.name === name)!.parameters.jsCode) as string;
-  const nodes = o.nodes ?? {};
+  // The sheet templates look into the Settings node for cell lines; a test that names none has none.
+  const nodes: Record<string, { json: Param }[]> = { Settings: [{ json: {} }], ...o.nodes };
   const sandbox = {
     $input: { first: () => o.items[0], all: () => o.items },
     $: (n: string) => ({ first: () => nodes[n][0], all: () => nodes[n] }),
@@ -1785,5 +1787,53 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
     // The request filters by the exact title; the emoji travels in JSON.
     const body = String(wf.nodes.find((n) => n.name === "Read won deals")!.parameters.jsonBody ?? wf.nodes.find((n) => n.name === "Read won deals")!.parameters.body);
     expect(body).toMatch(/\$or/);
+  });
+});
+
+describe("the sheet templates read single cells and ranges", () => {
+  const settingsNames = { "google-sheets-feed.json": "spreadsheetId", "excel-feed.json": "workbookId" } as const;
+  const metric = (slug: string, more: Param = {}) => ({ slug, name: slug.toUpperCase(), period: "month", current: "2026-10-01", filled: [], ...more });
+  /** The two Code nodes of the cell path, then "Shape values", on what the file's API answered for each range. */
+  async function read(file: keyof typeof settingsNames, lines: Record<string, string>, answers: Param[], metrics: Param[] = [metric("a")]) {
+    const wf = load(file);
+    const nodes = { Settings: [{ json: { [settingsNames[file]]: "abcdefghij123", ...lines } }], "What is filled": [{ json: overview(metrics) }] };
+    const asked = (await runNode(wf, "List the cells", { items: [], nodes })).map((i) => String(i.json.url));
+    const figures = await runNode(wf, "Figures", { items: answers.map((json) => ({ json })), nodes });
+    const out = (await runNode(wf, "Shape values", { items: figures, nodes }))[0].json as { items: Param[]; skipped: { row: string; why: string }[] };
+    return { asked, out };
+  }
+  const ok = (values: unknown[][], valueTypes?: string[][]) => ({ statusCode: 200, body: { values, valueTypes } });
+
+  it("sends exactly the cell's number, for the current period, and leaves out empty, text and error cells by name", async () => {
+    const { asked, out } = await read("google-sheets-feed.json", { "cell:a": "'P&L 2026'!C4", "cell:b": "Summary!F17", "cell:c": "Summary!F18", "cell:d": "Summary!F19", "cell:e": "Summary!F20" },
+      [ok([[0.12]]), { statusCode: 200, body: {} }, ok([["n/a"]]), ok([["#REF!"]]), ok([[1e-7]])], ["a", "b", "c", "d", "e"].map((s) => metric(s)));
+    expect(asked[0]).toContain("sheets.googleapis.com/v4/spreadsheets/abcdefghij123/values/'P%26L%202026'!C4?valueRenderOption=UNFORMATTED_VALUE");
+    expect(out.items).toEqual([{ metric: "a", period: "2026-10-01", value: 0.12 }, { metric: "e", period: "2026-10-01", value: 1e-7 }]);
+    expect(out.skipped.map((s) => s.row)).toEqual(["Summary!F17", "Summary!F18", "Summary!F19"]);
+  });
+
+  it("reads a history by its dates, adds nothing up, and sends no future or filled period", async () => {
+    const { asked, out } = await read("excel-feed.json", { "dates:a": "Plan!B3:G3", "values:a": "Actuals!B7:G7" },
+      [ok([[46266, "2026-08-15", "Aug 2026", "Jul 2026", "Dec 2026", 46174]]), ok([[5, 6, 7, 8, 9, 10]], [["Double", "Double", "Double", "Double", "Double", "Double"]])],
+      [metric("a", { filled: ["2026-06-01"] })]);
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).toContain("graph.microsoft.com/v1.0/me/drive/items/abcdefghij123/workbook/worksheets('Plan')/range(address='B3:G3')");
+    expect(out.items).toEqual([{ metric: "a", period: "2026-09-01", value: 5 }, { metric: "a", period: "2026-07-01", value: 8 }]);
+    expect(out.skipped.filter((s) => s.why.includes("nothing is added up"))).toHaveLength(2);
+    expect(out.skipped.some((s) => s.why.includes("future"))).toBe(true);
+  });
+
+  it("refuses a line that is no cell, and lists only addresses built from checked parts", async () => {
+    await expect(read("google-sheets-feed.json", { "cell:a": "={{ 1 }}" }, [])).rejects.toThrow("not one cell");
+    await expect(read("google-sheets-feed.json", { "dates:a": "Plan!B3:M3", "values:a": "Plan!B7:C7" }, [])).rejects.toThrow("not the same length");
+  });
+
+  it("reads a cell by the same rules as the core that writes the file", async () => {
+    const { cellRange } = await import("./feed-template-slots");
+    const code = readFileSync(new URL("../../../scripts/automation-templates/helpers/cells.js", import.meta.url), "utf8");
+    const parseRef = vm.runInNewContext(`${code}; parseRef`) as (t: string) => { size: number } | null;
+    for (const t of ["Summary!F17", "'P&L 2026'!C4", "Plan!B3:M3", "Übersicht!$A$1:$A$12", "'It''s'!B2", "F17", "A!B2:C3", "A!C1:B1", "a[1]!A1", "=x!A1", "A!XFE1", "A!A0", "{{x}}!A1", "A!A1:A400"]) {
+      expect(cellRange(t)?.size ?? null, t).toBe(parseRef(t)?.size ?? null);
+    }
   });
 });

@@ -106,7 +106,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
         </NativeSelect>
         <span className="text-xs text-muted-foreground">{chosen.reads}</span>
       </label>
-      {chosen.sheet && <TemplateSheetFields templateId={chosen.id} value={sheet} onChange={setSheet} />}
+      {chosen.sheet && <TemplateSheetFields templateId={chosen.id} value={sheet} onChange={setSheet} metrics={metrics} />}
       <label className="flex flex-wrap items-center gap-2">
         <span className="w-24 text-xs font-medium">Sent by</span>
         <NativeSelect size="sm" value={feed} onChange={(e) => setFeed(e.target.value)} aria-label="Feed">
