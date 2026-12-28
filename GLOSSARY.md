@@ -864,6 +864,10 @@ _Avoid_: Demo metric, sample metric
 One running Ziffr: its app, its database and its keys, reached at one address. It can hold many workspaces, and whoever runs it decides its settings, such as whether it offers the demo. Only hosted Ziffr offers Trial Workspaces.
 _Avoid_: Instance, deployment, server, tenant
 
+**Minimum Version**:
+The oldest Ziffr release whose app still works with an **Installation**'s database, recorded in the database. A release that removes something raises it before the removal. An older release started on a newer database changes nothing and runs when the Minimum Version allows it; otherwise it refuses.
+_Avoid_: Compatibility floor, schema version
+
 **Installation Admin**:
 A person who runs an Installation as a whole: they open its Installation Settings and add or remove other Installation Admins, never the last one. It is not a Workspace Role: an Owner of every Workspace is not one, and being one shows nothing a Workspace holds (no Metric name, value, note, comment, dashboard or Contact) and gives no way to sign in as someone else. They do see its Users and, of each Workspace, its name, Owners, kind, limit and counts. The first one claims the Installation with a one-time setup code that Ziffr writes to its server log while it has none; the server's settings can also name them by address.
 _Avoid_: Superadmin, root, system administrator

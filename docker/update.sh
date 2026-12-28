@@ -8,8 +8,8 @@
 #
 # `docker compose pull` alone does not update Ziffr: compose.yml names the version and changes between releases. This
 # script backs up the database and the keys (and Automation's data while it is on) into backups/, downloads the
-# release's compose.yml, checks it, keeps the old one as compose.yml.previous, and starts the new version. If that does
-# not start, the old compose.yml is put back. The database is not rolled back: migrations only add. It never writes your
+# release's compose.yml, checks it, keeps the old one as compose.yml.previous, and starts the new version. If Ziffr itself
+# does not start, the old compose.yml is put back; a sick optional service alone does not undo an update. The database is not rolled back: migrations only add. It never writes your
 # settings file or compose.override.yml, and never goes to an older version.
 #
 # What it runs from the internet: the release's own update.sh replaces this one first, so that a release can bring a
@@ -35,27 +35,83 @@ running_version() {
   docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null | sed -n 's|^ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)$|\1|p'
 }
 
-fetch() { curl -fsSL "$1" -o "$2" 2> /dev/null; }
+# An https source stays https, redirects included.
+fetch() {
+  case "$1" in
+    https://*) curl --proto '=https' --proto-redir '=https' -fsSL "$1" -o "$2" 2> /dev/null ;;
+    *) curl -fsSL "$1" -o "$2" 2> /dev/null ;;
+  esac
+}
+# Replaces compose.yml in one step, keeping its permissions: it is never half written.
+put() { cp -p compose.yml compose.yml.update-new && cat "$1" > compose.yml.update-new && mv -f compose.yml.update-new compose.yml; }
 
 tmp=""
 locked=""
-swapped=""
+# Where the update is, for an interruption: trial (compose.yml holds the new file, nothing started), starting, rolling.
+stage=""
 automation_stopped=""
+partial=""
 backup=""
+from=""
+to=""
 
 finish() {
   status=$?
   trap - EXIT
+  # A second Ctrl-C or a lost terminal must not cut this short.
+  trap '' INT TERM HUP PIPE
   set +e
   if [ -n "$automation_stopped" ]; then docker compose start automation > /dev/null 2>&1; fi
-  # Only reached with `swapped` set when the script was stopped half way: a failed start rolls back by itself.
-  if [ -n "$swapped" ]; then
-    cp compose.yml.previous compose.yml
-    say "Interrupted. The compose.yml of before is back in place; run sh update.sh again to finish. Backup: $backup" >&2
-  fi
-  [ -z "$tmp" ] || rm -rf "$tmp"
+  [ "$stage" != trial ] || put "$tmp/old.yml"
+  [ -z "$partial" ] || rm -rf "$partial"
+  [ -z "$tmp" ] || rm -rf "$tmp" compose.yml.update-new
   [ -z "$locked" ] || rm -rf .update.lock
+  # Only when stopped half way: a failed start is dealt with below. compose.yml is whole and checked either way, so
+  # nothing has to be undone here; say how to finish.
+  case "$stage" in
+    starting)
+      say "Interrupted while starting $to. compose.yml is that of $to: docker compose up -d --wait finishes the update, or run sh update.sh again." >&2
+      say "To go back instead: cp compose.yml.previous compose.yml && docker compose up -d --wait. Backup: $backup" >&2
+      ;;
+    rolling)
+      say "Interrupted while going back to $from. compose.yml is that of $from: run docker compose up -d --wait." >&2
+      say "If its migrate step refuses the database, run sh update.sh to go to $to again. Backup: $backup" >&2
+      ;;
+  esac
   exit "$status"
+}
+
+# One line for each service's container: service|state|health|exit code.
+services() { docker compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2> /dev/null; }
+# Services that are not well. A step that ran once and ended with 0 is well.
+sick() {
+  services | awk -F'|' '!($2 == "running" && $3 != "unhealthy") && !($2 == "exited" && $4 == 0) { print $1 }' |
+    sort -u | tr '\n' ' ' | sed 's/ $//'
+}
+app_healthy() { services | grep -q '^app|running|healthy|'; }
+# Ziffr itself: the app, what it stands on and the way to it, running the given version. Other services are optional.
+runs_ziffr() { # version
+  app_healthy && [ "$(running_version)" = "$1" ] || return 1
+  services | awk -F'|' '$1 ~ /^(db|auth|rest|proxy)$/ && !($2 == "running" && ($3 == "" || $3 == "healthy")) { bad = 1 } END { exit bad }'
+}
+app_settles() {
+  waited=0
+  while services | grep -q '^app|running|starting|' && [ "$waited" -lt 300 ]; do sleep 5; waited=$((waited + 5)); done
+}
+# After a start that failed: true when Ziffr itself runs the version all the same. A long migration is waited for, however
+# long: going back while it changes the database would be worse than waiting.
+settle() { # version
+  while services | grep -Eq '^migrate\|(running|restarting)\|'; do
+    say "The database is still being migrated; waiting ..."
+    sleep 10
+  done
+  services | grep -Eq '^migrate\|exited\|[^|]*\|0$' || return 1
+  app_settles
+  runs_ziffr "$1" && return 0
+  # The app may not have been started yet when the wait ran out.
+  start >&2 && return 0
+  app_settles
+  runs_ziffr "$1"
 }
 
 # Takes the release's own update.sh over this one and starts again with it, once. An older release has none.
@@ -80,41 +136,52 @@ self_update() { # version
 # The same commands as docker/README.md "Backups", into a folder only you can read. Any failure ends the update.
 back_up() {
   db=$(docker compose ps -q db 2> /dev/null | head -n 1)
-  [ -n "$db" ] || fail "The database is not running, so it cannot be backed up. Start Ziffr first: docker compose up -d --wait"
+  [ -n "$db" ] || fail "The database is not running, so it cannot be backed up. Start it first: docker compose up -d --wait db"
   auto=""
   if docker compose config --services 2> /dev/null | grep -qx automation; then
     auto=$(docker compose ps -a -q automation | head -n 1)
-    [ -n "$auto" ] || fail "Automation is on but has no container, so it cannot be backed up. Start Ziffr first: docker compose up -d --wait"
+    [ -n "$auto" ] || fail "Automation is on but has no container, so it cannot be backed up. Make it first: docker compose up --no-start automation"
   fi
-  stamp=$(date +%F-%H%M%S)
-  backup="backups/$stamp"
   mkdir -p backups
   chmod 700 backups
-  [ ! -e "$backup" ] || backup="$backup-$$"
-  mkdir "$backup"
+  size=$(docker compose exec -T db psql -U postgres -d postgres -Atc "select pg_database_size(current_database())" | tr -d '\r')
+  free=$(df -Pk backups | awk 'NR == 2 { print $4 }')
+  printf '%s %s\n' "$size" "$free" | grep -Eqx '[0-9]+ [0-9]+' || fail "Could not tell how much room the backup needs. Nothing was changed."
+  [ "$free" -gt $((size / 1024)) ] ||
+    fail "Not enough free space for the backup: the database holds $((size / 1048576)) MB and $((free / 1024)) MB are free here. Nothing was changed."
+  stamp=$(date +%F-%H%M%S)
+  [ ! -e "backups/$stamp" ] || stamp="$stamp-$$"
   day=$(date +%F)
+  # Under a name of its own until every check has passed; a failed one is removed.
+  partial="backups/$stamp.partial"
+  mkdir "$partial"
 
   say "Backing up the database ..."
-  docker compose exec -T db pg_dump -U postgres -d postgres --format custom > "$backup/ziffr-$day.dump" ||
+  docker compose exec -T db pg_dump -U postgres -d postgres --format custom > "$partial/ziffr-$day.dump" ||
     fail "The database backup failed. Nothing was changed."
-  [ -s "$backup/ziffr-$day.dump" ] && docker compose exec -T db pg_restore -l < "$backup/ziffr-$day.dump" > /dev/null ||
+  # The whole dump is read back, not only its list of contents.
+  [ -s "$partial/ziffr-$day.dump" ] && docker compose exec -T db pg_restore -f /dev/null < "$partial/ziffr-$day.dump" ||
     fail "The database backup is not readable. Nothing was changed."
 
   say "Backing up the keys ..."
-  # Written by this shell, not by the container, so the file is yours and readable by you alone.
-  docker run --rm --volumes-from "$db:ro" alpine tar czf - -C /keys . > "$backup/ziffr-keys-$day.tgz" &&
-    tar tzf "$backup/ziffr-keys-$day.tgz" > /dev/null || fail "The backup of the keys failed. Nothing was changed."
+  # With the database's own container, so no other program sees the keys. Written by this shell, so the file is yours.
+  docker compose exec -T db tar czf - -C /keys . > "$partial/ziffr-keys-$day.tgz" &&
+    tar tzf "$partial/ziffr-keys-$day.tgz" > /dev/null || fail "The backup of the keys failed. Nothing was changed."
 
   if [ -n "$auto" ]; then
     say "Backing up Automation (it stops for a moment) ..."
     automation_stopped=1
     docker compose stop automation || fail "Automation could not be stopped for its backup. Nothing was changed."
-    docker run --rm --volumes-from "$auto:ro" alpine tar czf - -C /home/node/.n8n . > "$backup/ziffr-automation-$day.tgz" &&
-      tar tzf "$backup/ziffr-automation-$day.tgz" > /dev/null || fail "The backup of Automation failed. Nothing was changed."
+    docker cp "$auto:/home/node/.n8n/." - > "$partial/automation.tar" &&
+      gzip -c "$partial/automation.tar" > "$partial/ziffr-automation-$day.tgz" && rm "$partial/automation.tar" &&
+      tar tzf "$partial/ziffr-automation-$day.tgz" > /dev/null || fail "The backup of Automation failed. Nothing was changed."
     docker compose start automation || fail "Automation did not start again after its backup. Run docker compose up -d."
     automation_stopped=""
   fi
-  cp compose.yml "$backup/compose.yml"
+  cp compose.yml "$partial/compose.yml"
+  mv "$partial" "backups/$stamp"
+  partial=""
+  backup="backups/$stamp"
   say "Backup: $(pwd)/$backup"
 }
 
@@ -125,29 +192,35 @@ skip_migrate() {
   sed 's|^\(    command: \)\[node, docker/migrate\.mjs\]$|\1["true"] # update.sh: the database is newer; the next update brings the step back|' \
     compose.yml.previous > "$tmp/rollback.yml"
   ! cmp -s "$tmp/rollback.yml" compose.yml.previous || return 1
-  cp "$tmp/rollback.yml" compose.yml
-  start >&2
+  put "$tmp/rollback.yml"
+  start >&2 || settle "$from"
 }
 
 start() { docker compose up -d --wait --wait-timeout "${ZIFFR_UPDATE_WAIT:-900}"; }
 
-roll_back() { # from to
+roll_back() {
   docker compose logs --tail 40 init migrate app >&2 || true
   say "" >&2
-  say "Ziffr $2 did not start. Putting $1 back ..." >&2
+  if [ "$from" = "$to" ]; then
+    stage=""
+    fail "Ziffr $to did not start, and there is no earlier version to go back to. See docker compose logs. Backup: $(pwd)/$backup"
+  fi
+  say "Ziffr $to did not start. Putting $from back ..." >&2
   moved=""
   [ "$(n8n_version compose.yml.previous)" = "$(n8n_version compose.yml)" ] || moved=1
-  cp compose.yml.previous compose.yml
-  swapped=""
-  if start >&2; then
-    say "The update to $2 failed. Ziffr $1 runs again, with the compose.yml of before." >&2
+  stage=rolling
+  put compose.yml.previous
+  if start >&2 || settle "$from"; then
+    say "The update to $to failed. Ziffr $from runs again, with the compose.yml of before." >&2
   elif skip_migrate; then
-    say "The update to $2 failed. Ziffr $1 runs again." >&2
-    say "$2 had already changed the database, so compose.yml of $1 now leaves out its migrate step. Keep it that way until an update succeeds." >&2
+    say "The update to $to failed. Ziffr $from runs again." >&2
+    say "$to had already changed the database, so compose.yml of $from now leaves out its migrate step. Keep it that way until an update succeeds." >&2
   else
-    say "The update to $2 failed, and $1 did not start again either. See docker compose logs, then run docker compose up -d." >&2
+    say "The update to $to failed, and $from did not start again either. See docker compose logs, then run docker compose up -d." >&2
   fi
-  say "The database was not rolled back: migrations only add, so $1 works with it." >&2
+  stage=""
+  say "The database was not rolled back: migrations only add, so $from works with it." >&2
+  say "Never run supabase migration repair --status reverted on it: the next update would then run those migrations again and fail." >&2
   if [ -n "$moved" ] && docker compose config --services 2> /dev/null | grep -qx automation; then
     say "Automation was moved to a newer n8n, and n8n cannot go back. If it does not work, restore its data from the backup (docker/README.md, \"Backups\")." >&2
   fi
@@ -198,7 +271,7 @@ main() {
   [ -z "$check" ] || exit 0
   [ -n "$target" ] || fail "Could not find the newest release. Check your connection, or name a version."
   if newer "$installed" "$target"; then fail "$target is older than $installed. Ziffr is not moved to an older version."; fi
-  if [ "$target" = "$in_file" ] && [ "$target" = "$running" ]; then
+  if [ "$target" = "$in_file" ] && [ "$target" = "$running" ] && app_healthy; then
     say "Ziffr $target is running already. Nothing to do."
     exit 0
   fi
@@ -211,29 +284,39 @@ main() {
   fetch "$RELEASES/download/v$target/compose.yml" "$tmp/compose.yml" ||
     fail "Could not download the compose.yml of $target. Is there such a release? Nothing was changed."
   [ "$(file_version "$tmp/compose.yml")" = "$target" ] || fail "The downloaded compose.yml does not start $target. Nothing was changed."
-  # As Compose would read it here, with your override.
-  set -- --project-directory . -f "$tmp/compose.yml"
-  for override in compose.override.yml compose.override.yaml; do
-    [ ! -f "$override" ] || set -- "$@" -f "$override"
-  done
-  docker compose "$@" config -q || fail "Docker Compose does not accept the compose.yml of $target here. Nothing was changed."
+  cp -p compose.yml "$tmp/old.yml"
+  # Checked in place of compose.yml, so that Compose reads it exactly as `up` will: your override and settings included.
+  stage=trial
+  put "$tmp/compose.yml"
+  docker compose config -q || fail "Docker Compose does not accept the compose.yml of $target here. Nothing was changed."
+  put "$tmp/old.yml"
+  stage=""
+
+  unwell=$(sick)
+  [ -z "$unwell" ] ||
+    say "Warning: not healthy before the update: $unwell. See docker compose logs. The update goes on; it is not undone for an optional service."
 
   back_up
   say "Downloading Ziffr $target ..."
-  docker compose "$@" pull || fail "The download of the images failed. Nothing was changed. Backup: $(pwd)/$backup"
+  stage=trial
+  put "$tmp/compose.yml"
+  docker compose pull || fail "The download of the images failed. Nothing was changed. Backup: $(pwd)/$backup"
 
-  cp compose.yml compose.yml.previous
-  swapped=1
-  # The same permissions as the file it replaces.
-  cp "$tmp/compose.yml" compose.yml
+  # After an update that was cut off compose.yml is the new one already: the one kept from before stays.
+  if ! cmp -s "$tmp/old.yml" compose.yml || [ ! -f compose.yml.previous ]; then cp -p "$tmp/old.yml" compose.yml.previous; fi
+  from=$(file_version compose.yml.previous)
+  to="$target"
 
   say "Starting Ziffr $target ..."
-  start || roll_back "$installed" "$target"
-  [ "$(running_version)" = "$target" ] || roll_back "$installed" "$target"
-  swapped=""
+  stage=starting
+  start || settle "$target" || roll_back
+  [ "$(running_version)" = "$target" ] || roll_back
+  stage=""
 
   say ""
   say "Ziffr $target is running. The compose.yml of before is compose.yml.previous."
+  unwell=$(sick)
+  [ -z "$unwell" ] || say "Not healthy: $unwell. Ziffr was updated all the same; see docker compose logs $unwell"
   say "Backup: $(pwd)/$backup. It holds the keys beside the data: keep the two apart, and copy them off this machine."
   say "What changed: https://github.com/ziffr/ziffr/releases"
 }

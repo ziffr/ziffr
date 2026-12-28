@@ -24,27 +24,50 @@ services:
 `;
 
 // The running version is kept in a file; `up` moves it to what compose.yml says, unless the test makes that version fail.
+// The state of each service is what `up` left behind.
 const fakeDocker = `#!/bin/sh
 printf '%s\\n' "$*" >> "$STATE/calls"
 version() { sed -n 's|.*ghcr\\.io/ziffr/ziffr:\\([0-9.]*\\)}.*|\\1|p' compose.yml; }
+interrupt() { [ "$1" != "\${FAKE_INTERRUPT:-none}" ] || { kill -TERM "$PPID"; exit 1; }; }
 case "$*" in
   "compose version") ;;
   "compose ps -a -q app") echo app-id ;;
   "compose ps -q db") echo db-id ;;
   "compose ps -a -q automation") echo auto-id ;;
+  "compose ps -a --format"*)
+    printf 'db|running|healthy|0\\nproxy|running||0\\n'
+    if [ -s "$STATE/migrating" ]; then
+      n=$(cat "$STATE/migrating")
+      echo "migrate|running||0"
+      if [ "$n" -gt 1 ]; then echo $((n - 1)) > "$STATE/migrating"; else rm "$STATE/migrating"; version > "$STATE/running"; fi
+    else
+      echo "migrate|exited||$(cat "$STATE/migrate" 2> /dev/null || echo 0)"
+    fi
+    echo "app|running|$(cat "$STATE/app" 2> /dev/null || echo healthy)|0"
+    [ -z "\${FAKE_SICK:-}" ] || echo "$FAKE_SICK|running|unhealthy|0" ;;
   inspect*) echo "ghcr.io/ziffr/ziffr:$(cat "$STATE/running")" ;;
   "compose config --images") echo "\${FAKE_IMAGE:-ghcr.io/ziffr/ziffr:$(version)}" ;;
   "compose config --services") printf 'app\\ndb\\n'; [ -z "\${FAKE_AUTOMATION:-}" ] || echo automation ;;
-  *" config -q") [ -z "\${FAKE_BAD_CONFIG:-}" ] || exit 1 ;;
-  *pg_dump*) [ -z "\${FAKE_DUMP_FAILS:-}" ] || exit 1; echo dump ;;
-  *pg_restore*) cat > /dev/null ;;
-  run*) tar czf - -C "$STATE" running ;;
+  "compose config -q") [ -z "\${FAKE_BAD_CONFIG:-}" ] || exit 1 ;;
+  *psql*) echo "\${FAKE_DB_BYTES:-1000}" ;;
+  *pg_dump*) interrupt dump; [ -z "\${FAKE_DUMP_FAILS:-}" ] || exit 1; echo dump ;;
+  *pg_restore*) cat > /dev/null; [ -z "\${FAKE_DUMP_BROKEN:-}" ] || exit 1 ;;
+  "compose exec -T db tar"*) tar czf - -C "$STATE" running ;;
+  "cp auto-id:"*) tar cf - -C "$STATE" running ;;
   "compose logs migrate") [ -z "\${FAKE_AHEAD:-}" ] || echo "Remote migration versions not found in local migrations directory." ;;
   "compose up -d --wait"*)
+    interrupt "$(version)"
     # A database that is ahead stops the older release's migrate step for as long as it runs.
-    [ -z "\${FAKE_AHEAD:-}" ] || [ "$(version)" != 1.0.0 ] || ! grep -q 'docker/migrate.mjs]' compose.yml || exit 1
-    [ "$(version)" != "\${FAKE_UP_FAILS:-none}" ] || exit 1
-    version > "$STATE/running" ;;
+    if { [ -n "\${FAKE_AHEAD:-}" ] && [ "$(version)" = 1.0.0 ] && grep -q 'docker/migrate.mjs]' compose.yml; } ||
+      [ "$(version)" = "\${FAKE_UP_FAILS:-none}" ]; then echo 1 > "$STATE/migrate"; exit 1; fi
+    echo 0 > "$STATE/migrate"
+    # A migration that outlasts the wait: still running when up gives up.
+    if [ -n "\${FAKE_SLOW:-}" ] && [ "$(version)" != 1.0.0 ]; then echo 2 > "$STATE/migrating"; exit 1; fi
+    version > "$STATE/running"
+    if [ "$(version)" = "\${FAKE_APP_SICK:-none}" ]; then echo unhealthy > "$STATE/app"; exit 1; fi
+    echo healthy > "$STATE/app"
+    # A sick optional service makes up fail although Ziffr itself started.
+    [ -z "\${FAKE_SICK:-}" ] || exit 1 ;;
 esac
 `;
 
@@ -57,6 +80,8 @@ function setup({ installed = "1.0.0", latest = "1.1.0", releases = {} } = {}) {
   });
   writeFileSync(join(bin, "docker"), fakeDocker);
   chmodSync(join(bin, "docker"), 0o755);
+  writeFileSync(join(bin, "sleep"), "#!/bin/sh\n");
+  chmodSync(join(bin, "sleep"), 0o755);
   writeFileSync(join(dir, "compose.yml"), compose(installed));
   writeFileSync(join(dir, "compose.override.yml"), "# mine\n");
   writeFileSync(join(dir, "update.sh"), script);
@@ -115,7 +140,12 @@ test("an update backs up first, keeps the old compose.yml and leaves the overrid
   const calls = s.calls();
   assert.ok(calls.indexOf("pg_dump") < calls.indexOf(" pull"));
   assert.ok(calls.indexOf(" pull") < calls.indexOf("up -d"));
-  assert.match(calls, /-f \S*compose\.yml -f compose\.override\.yml config -q/);
+  // Checked under its own name, as `up` reads it: override and settings included.
+  assert.match(calls, /^compose config -q$/m);
+  // The keys and their backup never pass through another image.
+  assert.doesNotMatch(calls, /^run |alpine/m);
+  assert.match(calls, /exec -T db tar czf - -C \/keys \./);
+  assert.match(calls, /exec -T db pg_restore -f \/dev\/null/);
   assert.match(s.run().out, /Nothing to do/);
 });
 
@@ -124,8 +154,10 @@ test("with Automation on its data is backed up while it is stopped", () => {
   const r = s.run([], { FAKE_AUTOMATION: "1" });
   assert.equal(r.status, 0, r.out);
   const calls = s.calls();
-  assert.ok(calls.indexOf("compose stop automation") < calls.indexOf("auto-id:ro"));
-  assert.ok(calls.indexOf("auto-id:ro") < calls.indexOf("compose start automation"));
+  assert.ok(calls.indexOf("compose stop automation") < calls.indexOf("cp auto-id:"));
+  assert.ok(calls.indexOf("cp auto-id:") < calls.indexOf("compose start automation"));
+  const [stamp] = readdirSync(join(s.dir, "backups"));
+  assert.equal(readdirSync(join(s.dir, "backups", stamp)).length, 4);
 });
 
 test("it never goes to an older version", () => {
@@ -143,11 +175,21 @@ test("a named version is taken instead of the newest", () => {
 });
 
 test("a failed backup, a compose.yml Compose refuses or another image stop before anything changes", () => {
-  for (const env of [{ FAKE_DUMP_FAILS: "1" }, { FAKE_BAD_CONFIG: "1" }, { FAKE_IMAGE: "ziffr:local" }]) {
+  const cases = [
+    { FAKE_DUMP_FAILS: "1" },
+    { FAKE_DUMP_BROKEN: "1" },
+    { FAKE_DB_BYTES: "999999999999999999" },
+    { FAKE_BAD_CONFIG: "1" },
+    { FAKE_IMAGE: "ziffr:local" },
+    { FAKE_INTERRUPT: "dump" },
+  ];
+  for (const env of cases) {
     const s = setup();
     const r = s.run([], env);
-    assert.equal(r.status, 1, r.out);
+    assert.ok(r.status !== 0, r.out);
     assert.doesNotMatch(s.calls(), /up -d|pull/);
+    // No backup that did not pass is left to be taken for one.
+    assert.deepEqual(existsSync(join(s.dir, "backups")) ? readdirSync(join(s.dir, "backups")) : [], []);
     untouched(s);
   }
 });
@@ -173,6 +215,65 @@ test("when the database is ahead, the old release starts without its migrate ste
   // The next update brings the step back.
   assert.equal(s.run().status, 0);
   assert.equal(s.read("compose.yml"), compose("1.1.0"));
+});
+
+test("a sick optional service is warned about and does not undo a good update", () => {
+  const s = setup();
+  const r = s.run([], { FAKE_SICK: "tunnel" });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /Warning: not healthy before the update: tunnel[\s\S]*Backing up/);
+  assert.match(r.out, /Ziffr 1\.1\.0 is running[\s\S]*Not healthy: tunnel/);
+  assert.equal(s.read("compose.yml"), compose("1.1.0"));
+});
+
+test("an app that is not healthy on the new version is rolled back, and is not 'nothing to do'", () => {
+  const s = setup();
+  const r = s.run([], { FAKE_APP_SICK: "1.1.0" });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /Ziffr 1\.0\.0 runs again/);
+  untouched(s);
+
+  const same = setup({ installed: "1.1.0" });
+  writeFileSync(join(same.state, "app"), "unhealthy\n");
+  const again = same.run();
+  assert.doesNotMatch(again.out, /Nothing to do/);
+  assert.match(same.calls(), /up -d/);
+});
+
+test("a migration that outlasts the wait is waited for, not rolled back", () => {
+  const s = setup();
+  const r = s.run([], { FAKE_SLOW: "1" });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /still being migrated[\s\S]*Ziffr 1\.1\.0 is running/);
+  assert.equal(s.read("compose.yml"), compose("1.1.0"));
+});
+
+test("an interruption after the swap leaves the checked new compose.yml and says how to finish", () => {
+  const s = setup();
+  const r = s.run([], { FAKE_INTERRUPT: "1.1.0" });
+  assert.equal(r.status, 130, r.out);
+  assert.match(r.out, /docker compose up -d --wait finishes the update/);
+  assert.equal(s.read("compose.yml"), compose("1.1.0"));
+  assert.equal(s.read("compose.yml.previous"), compose("1.0.0"));
+  assert.ok(!existsSync(join(s.dir, ".update.lock")));
+  // Running it again finishes, and the file kept from before stays.
+  assert.equal(s.run().status, 0);
+  assert.equal(s.read("compose.yml.previous"), compose("1.0.0"));
+});
+
+test("an interruption while going back leaves the old compose.yml and says how to finish", () => {
+  const s = setup();
+  const r = s.run([], { FAKE_UP_FAILS: "1.1.0", FAKE_INTERRUPT: "1.0.0" });
+  assert.equal(r.status, 130, r.out);
+  assert.match(r.out, /Interrupted while going back to 1\.0\.0/);
+  untouched(s);
+});
+
+test("compose.yml keeps its permissions", () => {
+  const s = setup();
+  chmodSync(join(s.dir, "compose.yml"), 0o640);
+  assert.equal(s.run().status, 0);
+  assert.equal(statSync(join(s.dir, "compose.yml")).mode & 0o777, 0o640);
 });
 
 test("a newer n8n that was started is named as something that cannot go back", () => {

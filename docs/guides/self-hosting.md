@@ -882,7 +882,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 **Upgrade with your own Supabase project.** Releases are tagged `vX.Y.Z`, with notes on the [Releases page](https://github.com/ziffr/ziffr/releases) ([ADR 0014](../adr/0014-a-release-is-a-tag-on-main.md); versions up to 0.11.0 are in `CHANGELOG.md`). Notes for you are under "For self-hosters" and come first.
 
 1. Read the notes of every release between your version and the new one.
-2. Apply the new migrations: `supabase db push`. They only add, so the old app keeps working until it is replaced.
+2. Apply the new migrations: `supabase db push`. They only add, so the old app keeps working until it is replaced. If `db push` later says the database has migrations your checkout does not, move to the newer release. Never run `supabase migration repair --status reverted`: the next upgrade would run those migrations again and fail.
 3. Set any new settings the notes name, then build and start the new version.
 
 **Text boxes with typed numbers.** Text boxes on slides can show live values (**Insert value**). Words that were typed, or filled in when a slide was made from a template before that, stay as they are. To find the decks, Deck Templates and slide layouts whose text boxes hold numbers, so their owners can replace them, run [`scripts/find-typed-figures.sql`](../../scripts/find-typed-figures.sql) against the database. It only reads, and prints names of Workspaces, decks, templates and owners with counts, never the words:
