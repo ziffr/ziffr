@@ -694,7 +694,7 @@ A **Rating** is a Metric whose value is one Step of a **Scale**, such as 1 to 5,
 1. On **New metric**, choose **Rating** in **Format** (choose **Number** to go back).
 2. Type the **Name**. Choose **How often** (**Weekly** to start with) and **Which is better** (**A higher Step** or **A lower Step**).
 3. Under **Steps**, pick a ready Scale or **Your own list of Steps**.
-4. Under **Who submits**, keep yourself ticked or tick others. Only these people get **Check in** and the question.
+4. Under **Who submits**, keep yourself ticked or tick others (or **Select all**). Only these people get **Check in** and the question.
 5. Press **Create rating**.
 
 Example: Northwind asks each week how the release is going. "Release confidence" is a Rating with the Scale "Off track, At risk, On track, Done".

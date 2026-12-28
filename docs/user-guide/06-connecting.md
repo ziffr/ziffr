@@ -56,7 +56,7 @@ A **Feed** reads a number from another system and sends it to Ziffr, for example
 1. Open [Connections → Coming in](app:/connectors/coming-in) and open **Feeds**.
 2. In **New Feed**, type a **Name**, such as "CRM". If you already have a Feed, open **New Feed** first.
 3. Choose **An automation tool (n8n, Make, Zapier)** or **My own program or another Feed kit (SQL, GitHub, usage)**.
-4. Tick the Metrics it may fill, such as **New customers**. For each you may type a figure (see below).
+4. Tick the Metrics it may fill, such as **New customers** (or use **Select all**, up to 50 at once). For each you may type a figure (see below).
 5. For an automation tool, set **How often it runs**, the time and the time zone.
 6. Leave **Create a key now and show it once** ticked. Set **Key name** and **Until**.
 7. Press **Create Feed**. Ziffr checks everything first. If one part is wrong, nothing is saved and it says which.
@@ -88,7 +88,7 @@ The answer says `recorded`. If you send the same set again with a new `Idempoten
 
 ### Templates for n8n, Make and Zapier
 
-On [Send values with a Feed](app:/connectors/coming-in/send), click the **n8n** tab of the call, then **Templates**. It opens a panel with a switch for the tool (**n8n**, **Make**, **Zapier**). Tick the Metrics (the one the call shows is already ticked), pick the Feed or name a new one, and tick **Make a new Feed Key and show it once** if you want a key. A button that cannot be used yet says why.
+On [Send values with a Feed](app:/connectors/coming-in/send), click the **n8n** tab of the call, then **Templates**. It opens a panel with a switch for the tool (**n8n**, **Make**, **Zapier**). Tick the Metrics (the one the call shows is already ticked; **Select all** ticks up to 50), pick the Feed or name a new one, and tick **Make a new Feed Key and show it once** if you want a key. A button that cannot be used yet says why.
 
 **Where the numbers are.** A template that reads a sheet asks for it: **Sheet link or id** (paste the link from your browser) and **Tab name** (the name on the tab at the bottom of the sheet; a sheet made by File, Import is often called Untitled), or for Excel **Workbook id**, **Tab name** and **Table name**. The same fields appear after **Create Feed** and under **Fill from n8n**. Ziffr checks what you type, writes it into the file's **Settings** node and keeps it with the Feed for the next download. A field left empty takes what the Feed holds; where it holds nothing the file says `REPLACE-WITH`, and the download names what is still open.
 

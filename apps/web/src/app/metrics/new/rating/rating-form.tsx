@@ -4,6 +4,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { matching, TickAll } from "@/components/tick-all";
 import { PendingButton } from "@/components/pending-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,8 @@ export function RatingForm({ available, defaultName = "", people = [], viewer = 
   const [error, setError] = useState<string | null>(null);
   const [preset, setPreset] = useState<string>("1-5");
   const [rows, setRows] = useState<StepRow[]>(START);
+  const [submitters, setSubmitters] = useState<string[]>(viewer && people.some((p) => p.id === viewer) ? [viewer] : []);
+  const [find, setFind] = useState("");
   const custom = preset === "custom";
   const shown = custom ? null : SCALE_PRESETS[preset as keyof typeof SCALE_PRESETS].steps;
   const field = "max-sm:min-h-11 max-sm:text-base";
@@ -76,10 +79,12 @@ export function RatingForm({ available, defaultName = "", people = [], viewer = 
           <section className="stock rounded-[var(--radius-card)] p-5">
             <h2 className="mb-1 font-medium">Who submits</h2>
             <p className="mb-3 text-xs text-muted-foreground">Each gets a form link for this metric, and a first request for the value by chat or mail. Without anyone here nobody can check in.</p>
-            <div className="flex flex-wrap gap-4">
+            <TickAll items={people} ticked={submitters} onChange={setSubmitters} find={find} onFind={setFind} findLabel="Find a person" />
+            <div className="mt-2 flex flex-wrap gap-4">
+              {/* A person the filter hides stays in the form, so their tick is still sent. */}
               {people.map((p) => (
-                <label key={p.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
-                  <NativeCheckbox name="submitters" value={p.id} defaultChecked={p.id === viewer} />
+                <label key={p.id} hidden={!matching([p], find).length} className="flex items-center gap-2 text-sm max-sm:min-h-11 [&[hidden]]:hidden">
+                  <NativeCheckbox name="submitters" value={p.id} checked={submitters.includes(p.id)} onChange={(e) => setSubmitters(e.target.checked ? [...submitters, p.id] : submitters.filter((x) => x !== p.id))} />
                   <span className="size-2.5 rounded-full" style={{ background: p.color }} />
                   {p.name.split(" ")[0]} <span className="text-xs text-muted-foreground">{p.role}</span>
                 </label>

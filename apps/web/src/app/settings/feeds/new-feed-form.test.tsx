@@ -8,6 +8,8 @@ vi.mock("@/app/feed-template-actions", () => ({ downloadFeedTemplate: vi.fn() })
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const { NewFeedForm, scheduleOf, zoneGroups } = await import("./new-feed-form");
 
+const { matching, tickShown } = await import("@/components/tick-all");
+
 const props = { metrics: [{ id: 1, name: "Deals won" }, { id: 2, name: "Pipeline" }], workspaceZone: "Europe/Berlin", templates: [], makeTemplates: [], onClose: () => {}, canCancel: true };
 
 describe("NewFeedForm", () => {
@@ -25,6 +27,24 @@ describe("NewFeedForm", () => {
   });
   it("says there is no Metric to add when there is none", () => {
     expect(renderToStaticMarkup(<NewFeedForm {...props} metrics={[]} />)).toContain("You have no Metric to add yet");
+  });
+});
+
+describe("Select all over the Metrics (tick-all)", () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Metric ${i + 1}` }));
+  it("offers both buttons, and a filter only for a long list", () => {
+    const long = renderToStaticMarkup(<NewFeedForm {...props} metrics={many} />);
+    expect(long).toContain("Select all");
+    expect(long).toContain("Select none");
+    expect(long).toContain("Find a Metric");
+    const short = renderToStaticMarkup(<NewFeedForm {...props} />);
+    expect(short).toContain("Select all");
+    expect(short).not.toContain("Find a Metric");
+  });
+  it("ticks what the filter shows, keeps earlier ticks and stops at the most allowed", () => {
+    expect(matching(many, " metric 6 ").map((m) => m.id)).toEqual([6, 60]);
+    expect(tickShown([99], [1, 2, 99])).toEqual([99, 1, 2]);
+    expect(tickShown([99], many.map((m) => m.id), 50)).toHaveLength(50);
   });
 });
 

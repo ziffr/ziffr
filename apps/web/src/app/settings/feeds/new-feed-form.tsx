@@ -23,6 +23,7 @@ import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";
 import type { FeedSetupResult } from "@ziffr/core/feed-setup";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
+import { matching, TickAll } from "@/components/tick-all";
 import { AutomationHere } from "@/components/fill-from-n8n";
 import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 
@@ -115,6 +116,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [name, setName] = useState("");
   const [kind, setKind] = useState<FeedKind>("tool");
   const [ticked, setTicked] = useState<Record<number, string>>({});
+  const [find, setFind] = useState("");
   const [sched, setSched] = useState({ kind: "daily" as FeedSchedule["kind"], time: "06:00", every: 2, days: [1] as number[], zone: workspaceZone });
   const [makeKey, setMakeKey] = useState(true);
   const [keyName, setKeyName] = useState("Main key");
@@ -239,8 +241,12 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
         <fieldset className="min-w-0 space-y-1 text-sm">
           <legend className="mb-1 font-medium">Metrics it may fill (who submits)</legend>
           {metrics.length === 0 ? <p className="text-muted-foreground">You have no Metric to add yet. You can add the Feed to Metrics later under each Metric’s Settings.</p> : (
+            <>
+            {/* The most a Feed takes at once (FEED_SETUP_METRICS_MAX; a template download takes as many). */}
+            <TickAll items={metrics} ticked={ids} find={find} onFind={setFind} findLabel="Find a Metric" max={50} onChange={(next) => setTicked((t) => Object.fromEntries(next.map((id) => [id, t[id] ?? ""])))} />
+            {ids.length >= 50 && metrics.length > 50 && <p className="text-muted-foreground">Add the rest afterwards under each Metric’s Settings.</p>}
             <ul className="space-y-1">
-              {metrics.map((m) => {
+              {matching(metrics, find).map((m) => {
                 const on = m.id in ticked;
                 return (
                   <li key={m.id} className="space-y-1">
@@ -258,6 +264,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                 );
               })}
             </ul>
+            </>
           )}
           <p className="text-muted-foreground">A figure says which number of the other system this Metric takes. Letters, digits and : = . _ - only.</p>
         </fieldset>

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { matching, TickAll } from "@/components/tick-all";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,7 @@ const FIELD = "h-11 text-base md:h-9 md:text-sm";
  * with all the Metrics it has: with only ticked ones there, a new key reaches nothing more. */
 export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate, knownFeed }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string; knownFeed?: { id: string; metricIds: number[] } }) {
   const [ticked, setTicked] = useState<number[] | null>(null);
+  const [find, setFind] = useState("");
   // Never an existing Feed unasked: a key made for it would work for all its Metrics.
   const [feed, setFeed] = useState(defaultFeedId ?? "");
   const [typedName, setNewName] = useState<string | null>(null);
@@ -138,8 +140,10 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
         <fieldset className="space-y-1 text-sm">
           <legend className="mb-1 text-xs font-medium">Metrics</legend>
           {metrics.length === 0 && <p className="text-muted-foreground">You have no Metric yet to send values to. <Link href="/metrics/new" className={buttonVariants({ variant: "link", size: "sm" })}>Create one</Link>, then download.</p>}
+          {/* The most one download takes (DOWNLOAD_METRICS_MAX). */}
+          <TickAll items={metrics} ticked={ids} onChange={setTicked} find={find} onFind={setFind} findLabel="Find a Metric" max={50} />
           <ul className="space-y-1">
-            {metrics.map((m) => (
+            {matching(metrics, find).map((m) => (
               <li key={m.id}><label className="flex min-h-11 items-center gap-2"><Checkbox checked={ids.includes(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} /> <span className="min-w-0 break-words">{m.name}</span></label></li>
             ))}
           </ul>
