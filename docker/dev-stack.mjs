@@ -7,6 +7,10 @@
 //                                            standard input: a line with the key (may be empty), then the helper's
 //                                            settings file (may be empty). Prints the new settings file.
 //   link <mailpit address> <email>           waits for the sign-in email and prints its link.
+//   flows <folder> <id start> <origin>       in the Automation container: imports the folder's flows, switched off and
+//                                            open to MCP unless the file says not. A flow whose id is there already is
+//                                            left as it is. The origin (the folder on this machine, empty for Ziffr's
+//                                            own) keeps the ids made from file names apart.
 (async () => {
   // Creating a key is n8n's own editor API, not its public one, so it holds for one version only. Moving compose.yml to
   // another n8n must try this against it first; docker/dev-stack.test.mjs keeps the two numbers the same.
@@ -55,6 +59,52 @@
     if (!next.n8nApiKey) fail("There is no n8n API key for this target yet.");
     process.stdout.write(JSON.stringify({ folder, ...settings, targets: { ...settings.targets, [name]: next } }, null, 2) + "\n");
     return;
+  }
+
+  if (job === "flows") {
+    const [folder, start, origin = ""] = args;
+    const fs = require("node:fs");
+    const file = require("node:path").join;
+    const n8n = (...a) => require("node:child_process").execFileSync("n8n", a, { encoding: "utf8", maxBuffer: 1 << 26 });
+    const there = new Set(n8n("list:workflow").split("\n").map((line) => line.split("|")[0]));
+    const add = [];
+    let kept = 0;
+    for (const name of fs.readdirSync(folder).sort()) {
+      // Regular files only: a link in a folder must not make this read what lies elsewhere.
+      if (name.startsWith(".") || !name.endsWith(".json") || !fs.lstatSync(file(folder, name)).isFile()) continue;
+      let flow;
+      try { flow = JSON.parse(fs.readFileSync(file(folder, name), "utf8")); } catch { fail(`${name} is not JSON.`); }
+      // Other JSON lies beside the templates (the list of Feed templates): a flow has nodes and their connections.
+      if (!Array.isArray(flow?.nodes) || !flow.connections) continue;
+      const short = name.slice(0, -5);
+      // An id of the file's own only in the shape n8n's column takes. Else one from the file name, with a hash so that
+      // two folders, or two long names, never make the same.
+      const hash = require("node:crypto").createHash("sha256").update(`${origin}/${name}`).digest("hex").slice(0, 8);
+      const made = `${`${start}-${short}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 27)}-${hash}`;
+      const id = typeof flow.id === "string" && /^[A-Za-z0-9_-]{1,36}$/.test(flow.id) ? flow.id : made;
+      // Never a second time: what the person changed in Automation stays theirs.
+      if (there.has(id)) { kept++; continue; }
+      there.add(id);
+      // Only what makes the flow: no owner, project, tags or version of where it came from, and no stored sign-in's id,
+      // which could name one of this n8n's.
+      const nodes = flow.nodes.map((node) => (node?.credentials
+        ? { ...node, credentials: Object.fromEntries(Object.entries(node.credentials).map(([type, c]) => [type, { name: c?.name ?? "" }])) }
+        : node));
+      const settings = { ...flow.settings, availableInMCP: flow.settings?.availableInMCP !== false };
+      add.push({ id, name: flow.name || short, nodes, connections: flow.connections, settings, pinData: flow.pinData ?? {} });
+    }
+    if (add.length) {
+      // A folder of its own, outside the loaded one: nothing that lay there can receive the write.
+      const own = fs.mkdtempSync(file(require("node:os").tmpdir(), "ziffr-import-"));
+      const bundle = file(own, "flows.json");
+      try {
+        fs.writeFileSync(bundle, JSON.stringify(add), { flag: "wx" });
+        n8n("import:workflow", `--input=${bundle}`);
+      } finally {
+        fs.rmSync(own, { recursive: true, force: true });
+      }
+    }
+    return void process.stdout.write(`Automations: ${add.length} added, switched off; ${kept} already there, left as they are.\n`);
   }
 
   if (job === "link") {
