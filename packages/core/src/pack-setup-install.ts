@@ -10,7 +10,6 @@ import { cloudEnabled } from "./cloud-api";
 import { limitHelp } from "./limit-help";
 import { billingOwnerOf } from "./billing-owner";
 import { isAdminHoldingRole } from "./cloud-handover";
-import { effectiveBillingOwnerOf } from "./organisation-billing";
 import { workspacePlanAtOrganisation } from "./organisation-plan";
 import { poolFullWords, tooSmallWords, type LimitFacts, type LimitHelp } from "./limit-words";
 import { graceNow, limitOf, limitRefusal, limitRule, metricCount, metricsAllowed, nextGraceOn } from "./workspace-limits";
