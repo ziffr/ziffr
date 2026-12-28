@@ -109,7 +109,7 @@ type Props = Look & {
   onUse: () => void;
   /** Adds a Pack with nothing to set up; left out once it is in the Workspace. */
   add?: { confirms: AddConfirms; run: (confirmed: AddConfirmed) => Promise<void> };
-  /** The Hierarchies of a Pack that has nothing else to set up. */
+  /** The Hierarchies of a Pack. */
   hierarchies?: PackStartOptions["hierarchies"];
   /** Makes them for a Pack that is in the Workspace already. */
   setUp?: () => Promise<void>;
@@ -132,7 +132,8 @@ export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle,
       {unfinished && !blocked && <p className={NOTE}>You started this before. Made so far: {namesWords(unfinished)}. To finish it, name the same people as before; only what is missing is made.</p>}
       {blocked && <p role="alert" className={NOTE}>{blocked}</p>}
       {!step.setsUp && !blocked && <p className={NOTE}>{nothing}</p>}
-      {!step.setsUp && !blocked && hierarchies?.refusal && <p className={NOTE}>It brings {named}, left out here. {hierarchies.refusal}</p>}
+      {step.setsUp && makes && !blocked && <p className={NOTE}>It brings {named}. Setting it up makes {hierarchies!.names.length === 1 ? "it" : "them"}, and you own every Item.</p>}
+      {!blocked && hierarchies?.refusal && <p className={NOTE}>It brings {named}, left out here. {hierarchies.refusal}</p>}
       {!step.setsUp && add && <AddToWorkspace confirms={add.confirms} blocked={blocked !== null} label={makes ? "Add and set up" : "Add to my Workspace"} onAdd={add.run} />}
       {!step.setsUp && !add && setUp && makes && !blocked && <SetUpHierarchies run={setUp} />}
       <div className={PHONE_ACTIONS}>

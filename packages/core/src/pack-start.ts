@@ -322,7 +322,10 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
   const made = stands.open ? await stillMade(actor, stands.open.id) : [];
   const [room, people, clock, over] = await Promise.all([roomOf(actor, made.filter((m) => m.kind === "metric").length), setupPeople(actor), workflowSchedule(actor), ended(actor)]);
   const [preview] = startSteps(source.declarations, room);
-  const hierarchies = preview.step === "preview" && !preview.setsUp ? await hierarchiesOf(actor, source.declarations.hierarchies ?? []) : null;
+  const hierarchies = preview.step === "preview" ? await hierarchiesOf(actor, source.declarations.hierarchies ?? []) : null;
+  // A kit of only Hierarchies has nothing a second run could double (one of the name stays), so an earlier run, whole or
+  // half, never blocks it: what is still missing can be made, and a success is no warning.
+  const earlier = hierarchies && preview.step === "preview" && !preview.setsUp && stands.blocked === SET_UP ? null : stands.blocked;
   const me = people.get(actor.personId);
   if (!me) throw new Forbidden();
   return {
@@ -337,12 +340,12 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     ...(source.terms ? { terms: source.terms } : {}),
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
-    blocked: source.blocked ?? stands.blocked ?? over ?? (preview.step === "preview" ? preview.blocked : null),
+    blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked : null),
     asksAtOnce: await askingOpen(actor),
   };
 }
 
-// Where the Hierarchies of a Pack that sets up nothing else stand here: how many are still to be made, and why none can be.
+// Where the Hierarchies of a Pack stand here: how many are still to be made, and why none can be.
 async function hierarchiesOf(actor: Actor, names: string[]): Promise<PackStartOptions["hierarchies"] | null> {
   if (!names.length) return null;
   const kit = hierarchyKit();
@@ -356,6 +359,8 @@ async function hierarchiesOf(actor: Actor, names: string[]): Promise<PackStartOp
  * there; what was left out comes back in words. */
 export async function setUpPackHierarchies(actor: Actor, installId: number): Promise<{ made: string[]; byHand: string[] }> {
   assertSetsUp(actor);
+  const over = await ended(actor);
+  if (over) throw new Refused(over);
   const p = await installedForSetup(actor, Number(installId));
   const done = await setUpFromPack(actor, p.install.id, { metrics: [], hierarchies: p.hierarchies.map((h) => h.key) });
   return { made: done.hierarchies, byHand: done.byHand };
@@ -824,7 +829,10 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
       return { done: false, run: { id: kept.id, step: kept.step }, made: step.made, of: step.of, ...looks };
     }
     await noteProvidersAsked(actor);
-    return { done: true, result: await resultOf(actor, source, installId, kept.id, answers), ...looks };
+    const result = await resultOf(actor, source, installId, kept.id, answers);
+    const { hierarchies, byHand } = step.result;
+    const said = hierarchies.length ? [`Made the ${hierarchies.length === 1 ? "Hierarchy" : "Hierarchies"} ${listed(hierarchies.map((n) => `“${n}”`))}.`] : [];
+    return { done: true, result: { ...result, notes: [...result.notes, ...said, ...byHand] }, ...looks };
   } catch (e) {
     await kept.stop().catch((again: unknown) => console.error("A guided set-up's record could not be let go:", again));
     throw stopped(e, added, installedNow);
