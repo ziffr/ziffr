@@ -1,5 +1,5 @@
 // The periods a Snapshot is taken for (spec 0013, ticket #175).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { completePeriods, cutPoints, dataAsOf, dataAsOfEach, firstValueEnd, withoutGoals, withoutNoteId, inSnapshot, isFree, noValuesWords, offeredPeriods, snapshotChoicesFor, MAX_METRIC_PERIODS, metricPeriodsIn, periodContaining, snapshotPeriod, snapshotTitle } from "./snapshot-periods";
 import { JANUARY } from "./periods";
 
@@ -271,5 +271,40 @@ describe("snapshotTitle", () => {
     const day = (d: string) => d.slice(0, 10);
     expect(snapshotTitle({ label: "October 2026", interim: true, takenAt: "2026-11-02T09:00:00Z" }, day)).toMatch(/interim, as of 2026-11-02/i);
     expect(snapshotTitle({ label: "October 2026", interim: false, takenAt: "2026-11-06T09:00:00Z" }, day)).toBe("October 2026, closed 2026-11-06");
+  });
+});
+
+// The kinds and their words are built when the module loads; loading it afresh inside the test is what lets a mutation run see them.
+const fresh = async () => {
+  vi.resetModules();
+  return import("./snapshot-periods");
+};
+
+describe("the Snapshot period lengths", () => {
+  it("are week, month, quarter, half-year and year, each with its own words", async () => {
+    const m = await fresh();
+    expect(m.SNAPSHOT_PERIOD_KINDS).toEqual(["week", "month", "quarter", "half", "year"]);
+    const words = [
+      ["week", "week", "weekly"],
+      ["month", "month", "monthly"],
+      ["quarter", "quarter", "quarterly"],
+      ["half", "half-year", "half-yearly"],
+      ["year", "year", "yearly"],
+    ] as const;
+    for (const [kind, one, every] of words) {
+      const taken = m.snapshotChoicesFor("2000-01-01", "2026-11-15", JANUARY, m.completePeriods(kind, "2026-11-15", 12, JANUARY).map((p, id) => ({ id, kind, start: p.start })));
+      expect(m.noValuesWords(taken, kind, "2026-11-15")).toContain(`Every finished ${one} with values has a Snapshot already.`);
+      const later = m.snapshotChoicesFor("2026-11-10", "2026-11-15", JANUARY);
+      expect(m.noValuesWords(later, kind, "2026-11-15")).toContain(`No finished ${one} has values yet. Your first ${every} Snapshot`);
+    }
+  });
+  it("names the length to choose instead", async () => {
+    const m = await fresh();
+    for (const [kind, choose] of [["week", "Week"], ["month", "Month"], ["quarter", "Quarter"], ["half", "Half-year"], ["year", "Year"]] as const) {
+      const choices = m.snapshotChoicesFor(null, "2026-11-15", JANUARY);
+      choices[kind].periods[0].hasValues = true;
+      const other = kind === "week" ? "month" : "week";
+      expect(m.noValuesWords(choices, other, "2026-11-15")).toContain(`Or choose ${choose} under Period`);
+    }
   });
 });
