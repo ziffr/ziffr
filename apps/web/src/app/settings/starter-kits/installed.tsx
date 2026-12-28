@@ -3,6 +3,7 @@
 // added and what needs attention, one main action, and every other action under the row's menu. Which actions a person
 // has is decided by what the page was given, and each is checked again where it is done. Everything in a Pack is shown
 // as text; its only links are its listing's, shown as plain links that tell the site nothing.
+import { ONE_BUTTON_PACKS } from "@ziffr/pack/comes-from";
 import { useId, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -107,6 +108,7 @@ export function InstalledRow({ pack: p, manages, card, includedUpdate, marketpla
           {main !== "guide" && p.help && <div className={WRAPPED}><PackGuideButton installId={p.id} name={p.name} guide={p.help === "guide"} /></div>}
           {p.people && toggle("people", "Who does what", "ghost")}
           {others.map(([href, words]) => <a key={words} href={href} className={buttonVariants({ variant: "ghost", className: WRAPS })}>{words}<span className="sr-only">: {p.name}</span></a>)}
+          {manages && ONE_BUTTON_PACKS[p.packId] && <a href="/settings/usage" className={buttonVariants({ variant: "ghost", className: WRAPS })}>{ONE_BUTTON_PACKS[p.packId]!.button}<span className="sr-only">: {p.name}</span></a>}
           {manages && (
             <>
               {/* A set-up form opens in its button's place and then takes the whole width. */}
