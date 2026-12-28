@@ -2,6 +2,8 @@
 // What a Marketplace Starter Kit's page does (spec 0143; GLOSSARY: Starter Kit, Favourite Starter Kit): adds it, marks
 // it a Favourite, and shows what the Workspace already has of it with the same actions as under Installed. The browser
 // only names the kit and its version; the core checks who installs and every confirmation again.
+import { cn } from "@/lib/utils";
+import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -70,7 +72,7 @@ export function KitPage({ listing, read, partner, terms, page, installs, viewer,
   // A Starter Kit of several Workspaces is chosen for in its own dialog.
   return (
     <div className="space-y-4 text-sm">
-      <ListedPicture path={listing.icon} alt="" className="size-24 rounded-xl border border-border bg-white object-contain p-2" />
+      <ListedPicture path={listing.icon} alt="" className={cn("size-24 rounded-xl border border-border object-contain p-2", PICTURE_GROUND)} />
       <h1 className="text-2xl font-[650] tracking-tight">{listing.name}</h1>
       <p className="max-w-[62ch] text-base">{listing.description ?? listing.summary}</p>
       <div className="flex flex-wrap items-center gap-2">

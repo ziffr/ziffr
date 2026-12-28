@@ -4,6 +4,7 @@
 // price, and whether the Workspace has it. A kit without pictures shows one Metric's tile drawn with Sample Data, else
 // its logo. The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
 // come from this server, never from the Marketplace's address.
+import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Star } from "lucide-react";
@@ -41,7 +42,7 @@ export function PublisherName({ listing: l, kit }: { listing: Pick<MarketplaceLi
   return (
     <span className={cn("inline-flex items-center gap-1 [overflow-wrap:anywhere]", vouched && "font-medium text-foreground")}>
       {kit.author === "ziffr" ? "Ziffr" : l.author}
-      {vouched ? <span className="inline-grid size-[15px] shrink-0 place-items-center rounded-full bg-[var(--good,#327652)] text-white" title={kit.author === "ziffr" ? "From Ziffr" : "Partner"}><Check aria-hidden className="size-2.5" strokeWidth={3.5} /><span className="sr-only">{kit.author === "ziffr" ? "from Ziffr" : "Partner"}</span></span> : " · Community"}
+      {vouched ? <span className="inline-grid size-[15px] shrink-0 place-items-center rounded-full bg-good text-card" title={kit.author === "ziffr" ? "From Ziffr" : "Partner"}><Check aria-hidden className="size-2.5" strokeWidth={3.5} /><span className="sr-only">{kit.author === "ziffr" ? "from Ziffr" : "Partner"}</span></span> : " · Community"}
     </span>
   );
 }
@@ -187,14 +188,14 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
 }) {
   const shot = cardShot(l);
   const drawn = <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} />;
-  const logo = l.icon && <div className="grid h-[140px] place-items-center border-b border-border bg-muted"><ListedPicture path={l.icon} alt="" className="size-20 rounded-lg border border-border bg-white object-contain p-2" /></div>;
+  const logo = l.icon && <div className="grid h-[140px] place-items-center border-b border-border bg-muted"><ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} /></div>;
   // A drawing that is on its way, or there, goes first; a kit that has neither shows its logo.
   const without = drawing !== undefined && !drawing?.picture ? logo || null : drawn;
   return (
     <li data-kit={drawingName(l)} className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
       <ListedPicture path={shot?.path} alt="" className="h-[140px] w-full border-b border-border bg-muted object-cover object-left-top" fallback={without} />
       <div className="flex items-start gap-2.5 px-4 pt-3.5 pb-0.5">
-        {l.icon && shot && <ListedPicture path={l.icon} alt="" className="size-10 shrink-0 rounded-lg border border-border bg-white object-contain p-1" />}
+        {l.icon && shot && <ListedPicture path={l.icon} alt="" className={cn("size-10 shrink-0 rounded-lg border border-border object-contain p-1", PICTURE_GROUND)} />}
         <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
             {/* The card's one link, stretched over all of it. */}

@@ -8,6 +8,7 @@
 // the tags and "New creator" come from the listing, which is not signed. All of it is shown as text or drawn by Ziffr's
 // own renderer. The button only asks: the core checks the file, who installs and every confirmation again. A kit that
 // sets something up is confirmed once, in the guided set-up that installs it, so this page asks it for no tick.
+import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
@@ -110,7 +111,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         {fn && <><span aria-hidden>&rsaquo;</span><span>{valueLabel("functions", fn)}</span></>}
       </nav>
       <div className="flex items-start gap-4 sm:gap-5">
-        <ListedPicture path={listing.icon} alt="" className="size-16 shrink-0 rounded-xl border border-border bg-white object-contain p-2 sm:size-24" />
+        <ListedPicture path={listing.icon} alt="" className={cn("size-16 shrink-0 rounded-xl border border-border object-contain p-2 sm:size-24", PICTURE_GROUND)} />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-2 text-2xl leading-tight font-[650] tracking-tight [overflow-wrap:anywhere] sm:text-[1.728rem]">
             {manifest.name}
@@ -153,7 +154,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         <ul aria-label="Screenshots" tabIndex={0} className="my-6 flex gap-3 overflow-x-auto pb-2">
           {listing.screenshots!.map((s) => (
             <li key={s.path} className="shrink-0">
-              <ListedPicture path={s.path} alt={s.alt ?? "Screenshot"} className={cn("h-[200px] w-auto rounded-xl border border-border bg-white object-contain sm:h-[300px]", phoneShot(s))} />
+              <ListedPicture path={s.path} alt={s.alt ?? "Screenshot"} className={cn("h-[200px] w-auto rounded-xl border border-border object-contain sm:h-[300px]", PICTURE_GROUND, phoneShot(s))} />
             </li>
           ))}
         </ul>
