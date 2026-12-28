@@ -1052,6 +1052,50 @@ function registerShareTools(server: McpServer, ziffr: Ziffr): void {
   }));
 }
 
+/** Registers the Feed Proposal tools (spec 0142; GLOSSARY: Feed Proposal): read the templates, propose, ask where it
+ * stands. There is no tool to confirm or claim, and confirm_proposal never takes one: the person confirms on screen and
+ * the one-time code goes to the helper on their machine, never through a tool. */
+function registerFeedProposalTools(server: McpServer, ziffr: Ziffr): void {
+  server.registerTool("list_feed_templates", {
+    title: "List Feed templates",
+    description: "The n8n templates propose_feed can name, with the figures each gives. Needs a connection that may propose Feeds.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, () => guarded(async () => {
+    const r = await ziffr.feedProposalTemplates();
+    return { content: [{ type: "text", text: JSON.stringify(r.items) }], structuredContent: r as unknown as Record<string, unknown> };
+  }));
+  server.registerTool("propose_feed", {
+    title: "Propose a Feed",
+    description: "Proposes a Feed for the user to confirm in Ziffr: a new one by name or an existing one by id, up to 50 Metrics (by slug) with the figure each takes, a template and a schedule. It makes nothing and you never see a key or a code. code_challenge comes from the stack helper on the user's machine: never make up a verifier or ask for one. Only when the user asked for it and confirmed what will be sent. Give the user the url; only they can confirm, on screen. Never write a key, code or password anywhere.",
+    inputSchema: {
+      feed_name: z.string().max(100).optional().describe("The new Feed's name. Or feed_id."),
+      feed_id: z.string().max(64).optional().describe("An existing Feed's id, from list_feeds."),
+      metrics: z.array(z.object({ metric: z.string().max(200), figure: z.string().max(100).optional() })).min(1).max(50).describe("Metric slugs, each with the template figure it takes."),
+      template: z.string().max(100).describe("A template id from list_feed_templates."),
+      sheet: z.object({ id: z.string().max(300).optional(), tab: z.string().max(200).optional(), table: z.string().max(200).optional() }).optional(),
+      schedule: z.record(z.string(), z.unknown()).optional().describe("When the Feed is expected to send."),
+      time_zone: z.string().max(100).optional(),
+      code_challenge: z.string().max(64).describe("From the stack helper."),
+      return_port: z.number().int().min(1024).max(65535).optional().describe("From the stack helper."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, (a) => guarded(async () => {
+    if (!a.feed_name === !a.feed_id) throw new Error("Give either feed_name or feed_id.");
+    const p = await ziffr.proposeFeed({ feed: a.feed_id ? { id: a.feed_id } : { name: a.feed_name! }, metrics: a.metrics, template: a.template, sheet: a.sheet, schedule: a.schedule, timeZone: a.time_zone, codeChallenge: a.code_challenge, returnPort: a.return_port });
+    return { content: [{ type: "text", text: `Proposed, nothing made yet. The user confirms on screen: ${p.url}\nIt waits until ${p.expiresAt.slice(0, 10)}.` }], structuredContent: p as unknown as Record<string, unknown> };
+  }));
+  server.registerTool("feed_proposal_status", {
+    title: "Feed Proposal status",
+    description: "Where a Feed Proposal of this connection stands: open, confirmed, claimed, declined or expired. Never a code or a key.",
+    inputSchema: { id: z.number().int().positive() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, ({ id }) => guarded(async () => {
+    const p = await ziffr.feedProposal(id);
+    return { content: [{ type: "text", text: `${p.feed}: ${p.status}.` }], structuredContent: p as unknown as Record<string, unknown> };
+  }));
+}
+
 /** Registers check_setup: checks a Set-up File and changes nothing. */
 function registerSetupTools(server: McpServer, ziffr: Ziffr): void {
   server.registerTool("check_setup", {
@@ -1918,6 +1962,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
   registerValueTableTools(server, ziffr);
   registerSnapshotTools(server, ziffr);
   registerShareTools(server, ziffr);
+  registerFeedProposalTools(server, ziffr);
   registerSetupTools(server, ziffr);
   registerPromotionTools(server, ziffr);
   registerSpokenYesTools(server, ziffr);

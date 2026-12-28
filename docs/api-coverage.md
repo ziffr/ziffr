@@ -477,12 +477,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `declineBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `cancelBillingOffer` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `zapierBlocksFor` (feed-template-download.ts): the Zapier copy blocks are made by an Owner or Admin at the screen, as the n8n workflow below is (it can make a Feed and its key and puts the Feed among Submitters)
-- `automationTemplateFor` (feed-template-download.ts): the n8n workflow or Make blueprint for a Feed is made by an Owner or Admin at the screen (it makes a Feed and its key, set up by a person in Settings, and puts the Feed among Submitters)
-- `checkedMetrics` (feed-template-download.ts): the check both the template download and its email make of the Metrics named; no operation of its own
 - `mailTemplateSteps` (template-steps-mail.ts): the email of a template's steps goes to the person's own address from the screen (an Owner or Admin; it changes nothing and holds no key)
 - `checkFeedSetup` (feed-check.ts): Check my setup is run by an Owner or Admin at the screen, on a Feed; it reads no value and sends nothing, and a pasted Feed Key must never travel through an API call that could be logged
-- `createFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
-- `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)
 - `setFeedWinsOverPeople` (feeds.ts): the switch "Feed wins over other channels" is set up by a person in Settings, like the Feed's update mode
 - `setFeedFigure` (feeds.ts): the Figure field is set by the owner or an Editor of the Metric on its Feed row under Who submits; the Feed itself only reads it (spec 0130)
@@ -718,6 +714,10 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewShareProposal` (share-proposals.ts): the confirm page shows what the recipient would see, to the person only (ticket #538)
 - `confirmShareProposal` (share-proposals.ts): never through a key, by design: only the person confirms a Share Proposal, signed in (ticket #538)
 - `declineShareProposal` (share-proposals.ts): never through a key, by design: only the person decides a Share Proposal, signed in (ticket #538)
+- `viewFeedProposal` (feed-proposals.ts): the confirm page, for the proposer only
+- `confirmFeedProposal` (feed-proposals.ts): never through a key, by design: only the person confirms, signed in (ticket #3810)
+- `newFeedProposalCode` (feed-proposals.ts): never through a key, by design (ticket #3810)
+- `declineFeedProposal` (feed-proposals.ts): never through a key, by design (ticket #3810)
 - `sendDeckMail` (deck-mails.ts): never through a key, by design: the person's own press of Send, signed in (ticket #2934)
 - `declineDeckMail` (deck-mails.ts): never through a key, by design: only the person decides a Deck Mail, signed in (ticket #2934)
 - `removeApprovedAddress` (deck-mails.ts): never through a key, by design: only the person changes their Approved Addresses (ticket #2934)

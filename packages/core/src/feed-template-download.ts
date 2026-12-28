@@ -368,7 +368,7 @@ function putKey(node: Node, secret: string) {
 
 /** Which Metric slug fills which figure, checked against the template's own list and each Metric's period; null when no
  * figures were given. A template for one period also refuses a Metric of another one when it asks no figures. */
-async function matchedFigures(actor: Actor, info: FeedTemplateInfo, asked: unknown, metrics: { id: number; slug: string; name: string }[]): Promise<Map<string, string> | null> {
+export async function checkedFigures(actor: Actor, info: FeedTemplateInfo, asked: unknown, metrics: { id: number; slug: string; name: string }[]): Promise<Map<string, string> | null> {
   const given = asked && typeof asked === "object" ? Object.entries(asked as Record<string, unknown>) : [];
   const fixed = info.figures.length > 0;
   // Nothing chosen (a set-up that offers the file without asking): the figures stay as shipped, but the template's own period still holds.
@@ -414,7 +414,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   // What the browser typed is checked, and the Metrics matched to the template, before anything is made.
   const checked = await checkedMetrics(actor, input.metrics);
   const info = feedTemplates().find((t) => t.id === template.id)!;
-  const slotOf = await matchedFigures(actor, info, input.figures, checked);
+  const slotOf = await checkedFigures(actor, info, input.figures, checked);
   const fields = sheetFieldsOf(template.id);
   const typed = checkedSheet(template.id, input.sheet);
   const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id, checked);

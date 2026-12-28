@@ -13,6 +13,7 @@ import { Plus } from "lucide-react";
 import { quarterOf, scheduleTimeline, type TimelineRow } from "@ziffr/core/schedule-timeline";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
+import { openFeedProposals } from "@ziffr/core/feed-proposals";
 import { listShareProposals } from "@ziffr/core/share-proposals";
 import { listDeckMails } from "@ziffr/core/deck-mails";
 import { codesFor } from "@/app/home-parts/form-codes";
@@ -58,12 +59,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const today = first.today;
   // The look-ahead reaches the end of next month, which may lie in the next quarter: ask for it too.
   const end = lookAheadEnd(today);
-  const [second, people, link, demo, proposals, quickAddOn, deckMails] = await Promise.all([
+  const [second, people, link, demo, proposals, feedProposals, quickAddOn, deckMails] = await Promise.all([
     quarterOf(end) !== first.quarter ? scheduleTimeline(actor, { quarter: quarterOf(end), workflowId, metricId }) : null,
     getProfileMap(),
     myCalendarLink(actor),
     isDemo(),
     listShareProposals(actor),
+    openFeedProposals(actor),
     workspaceQuickAdd(actor),
     listDeckMails(actor),
   ]);
@@ -132,6 +134,20 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                     <Link href={`/actions/share/${p.id}?back=${encodeURIComponent(address)}`} className="text-sm font-medium underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{p.kind === "view_link" ? "See what they will see, and confirm" : "Review and confirm"}</Link>
                     <ShareProposalButtons id={p.id} showConfirm={false} />
                   </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {feedProposals.length > 0 && (
+          <section aria-label="Feed Proposals" className="mt-9">
+            <h2 className="mb-2 text-sm font-semibold">Feeds waiting for your confirmation <span className="font-normal text-muted-foreground">{feedProposals.length}</span></h2>
+            <p className="mb-2 text-xs text-muted-foreground">An assistant proposed these. Nothing is made until you confirm.</p>
+            <ul className="overflow-hidden stock rounded-[var(--radius-card)]">
+              {feedProposals.map((p) => (
+                <li key={p.id} className="border-b border-border px-4 py-1 last:border-0">
+                  <Link href={`/actions/feed/${p.id}`} className="inline-flex min-h-11 items-center break-words text-sm font-medium underline">{p.name} (proposed by {p.proposedBy})</Link>
                 </li>
               ))}
             </ul>

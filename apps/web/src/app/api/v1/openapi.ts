@@ -536,6 +536,29 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "The two Workspaces cannot be compared, a ticked part is gone, or too many asks; the message says which." }],
   },
   {
+    method: "get", path: "/feed-proposals/templates", scope: "feeds:propose", ok: { status: 200, name: "FeedProposalTemplates", schema: S.FeedProposalTemplates },
+    summary: "List the templates a Feed Proposal can name",
+    description: "The n8n templates a proposal can name, with the figures each gives. Owners and Admins only; needs feeds:propose.",
+  },
+  {
+    method: "post", path: "/feed-proposals", scope: "feeds:propose", body: S.CreateFeedProposal, ok: { status: 201, name: "FeedProposal", schema: S.ApiFeedProposal },
+    summary: "Propose a Feed for the person to confirm",
+    description: "For the stack helper or an assistant: proposes a new Feed (or an existing one by id), up to 50 Metrics with the figure each takes, a template and a schedule. It makes nothing and no key. `codeChallenge` is BASE64URL(SHA-256(verifier)) of a secret the caller keeps; `returnPort` is the port on 127.0.0.1 the confirm page returns the one-time code to. The person who proposed it confirms on the page at `url`, signed in; no key and no confirm_proposal can. At most 10 proposals wait at once and 30 a day; a proposal runs out after 7 days. Owners and Admins only; needs feeds:propose.",
+    errors: [{ status: 422, description: "A Metric, figure, template or schedule that cannot be used, the demo, a limit reached; the message says which." }],
+  },
+  {
+    method: "get", path: "/feed-proposals/{id}", scope: "feeds:propose", ok: { status: 200, name: "FeedProposal", schema: S.ApiFeedProposal },
+    summary: "Read where a Feed Proposal stands",
+    description: "The status of a proposal made through this key. It never holds the code or a key. Needs feeds:propose.",
+    errors: [{ status: 404, description: "No proposal of this key has that id." }],
+  },
+  {
+    method: "post", path: "/feed-proposals/claim", scope: "none", body: S.ClaimFeedProposal, ok: { status: 200, name: "FeedClaim", schema: S.FeedClaim },
+    summary: "Claim a confirmed Feed Proposal",
+    description: "Exchanges the one-time code and the verifier for a template without any key in it and, separately, a new Feed Key for one n8n credential. Send no Authorization header: an Access Key or assistant token is refused. The code works once, for 10 minutes; five wrong tries drop it; claims are limited per address. Every failure answers 422 with the same words. If the answer is lost, revoke that Feed Key and confirm again. See the stack helper contract in the developer guide.",
+    errors: [{ status: 422, description: "Any failure; the same words for every one." }],
+  },
+  {
     method: "post", path: "/share-proposals", scope: "shares:propose", body: S.CreateShareProposal, ok: { status: 201, name: "ShareProposal", schema: S.ApiShareProposal },
     summary: "Propose a share for the person to confirm",
     description: "Prepares a View Link (to an email address, ending within 90 days, with an optional message) of one dashboard the key's creator owns (or of one of its shown Snapshots), or a Share (to a Member or a Group, as Viewer or Editor) of a dashboard or of up to 10 Metrics they own. It shares nothing and sends nothing: the proposal waits in the creator's Actions for seven days, and they confirm or decline it in Ziffr with their own sign-in. Only an Assistant Connection they gave the permission to act after a yes also gets `confirm`: the words to read back and an id for POST /assistant/confirm (10 minutes). On confirming, Ziffr makes the View Link or gives the Share through the same operations the app uses, and emails the address its link with the message. Needs shares:propose and dashboards:read, and metrics:read to name Metrics. At most 10 proposals wait at once. Never for people or Approvals.",

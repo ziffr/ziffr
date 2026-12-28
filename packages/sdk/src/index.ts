@@ -1289,6 +1289,16 @@ export class Ziffr {
   previewPromotion = async (target: string, parts?: PromotionPartRef[]): Promise<PromotionPreview> =>
     (await this.request<PromotionPreview>("POST", "/promotions/preview", undefined, { target, parts })).body;
 
+  /** The templates a Feed Proposal can name (scope feeds:propose). */
+  feedProposalTemplates = async (): Promise<{ items: FeedProposalTemplate[] }> => this.get<{ items: FeedProposalTemplate[] }>("/feed-proposals/templates");
+
+  /** Proposes a Feed for the person to confirm (scope feeds:propose). Makes no Feed and no key. */
+  proposeFeed = async (proposal: NewFeedProposal): Promise<FeedProposal> =>
+    (await this.request<FeedProposal>("POST", "/feed-proposals", undefined, proposal)).body;
+
+  /** Where a proposal of this key stands; never a code or a key. */
+  feedProposal = async (id: number): Promise<FeedProposal> => this.get<FeedProposal>(`/feed-proposals/${encodeURIComponent(String(id))}`);
+
   /** The Hierarchies the key's creator may open, each with the items where their view starts (scope metrics:read). */
   hierarchies = async (): Promise<Hierarchy[]> => (await this.get<{ items: Hierarchy[] }>("/hierarchies")).items;
 
@@ -1595,3 +1605,21 @@ export class Ziffr {
 }
 export * from "./read-tools.js";
 export * from "./write-tools.js";
+
+/** A Feed Proposal as asked (spec 0142). `codeChallenge` is BASE64URL(SHA-256(verifier)); the verifier stays with the caller. */
+export type NewFeedProposal = {
+  feed: { name: string } | { id: string };
+  metrics: { metric: string; figure?: string | null }[];
+  template: string;
+  sheet?: { id?: string; tab?: string; table?: string } | null;
+  schedule?: Record<string, unknown> | null;
+  timeZone?: string | null;
+  codeChallenge: string;
+  returnPort?: number | null;
+};
+
+/** Where a Feed Proposal stands. Claiming is not a call of this client: the stack helper does it without a key. */
+export type FeedProposal = { id: number; status: "open" | "confirmed" | "declined" | "claimed" | "expired"; feed: string; url: string; expiresAt: string };
+
+/** A template a Feed Proposal can name. */
+export type FeedProposalTemplate = { id: string; label: string; reads: unknown; needs: unknown; period: unknown; sheet: unknown; figures: { setting: string; label: string; period: unknown }[] };
