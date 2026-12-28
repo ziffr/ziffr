@@ -66,7 +66,7 @@ describe("Starters", () => {
     const guide = readFileSync(new URL("../../../docs/guides/moving-definitions.md", import.meta.url), "utf8");
     const { client } = await connect();
     for (const text of [textOf(await client.getPrompt({ name: "move_definitions" })), guide]) {
-      for (const words of ["keep its Approve steps, Tell steps, Checklist Items, the check step where Approve holds back Unusual Values, the publish lock and the lock summary", "list what you kept as not written", "Never loosen a range"]) expect(text).toContain(words);
+      for (const words of ["keep its Approve steps, Tell steps, Checklist Items, the check step where Approve holds back Unusual Values, the publish lock and the lock summary", "list what you kept as not written", "Never loosen a range", "add a Source, allow future periods, or let a second value in", "without the publish lock, check step or Tell steps"]) expect(text).toContain(words);
     }
   });
 

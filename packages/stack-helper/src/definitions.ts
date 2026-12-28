@@ -178,6 +178,10 @@ export function keepSafeguards(from: Row, to: Row, patch: Row, what: string, not
     delete patch.accepts_future_periods;
     notes.push({ what, why: "The destination takes no values for future periods, and keeps it that way." });
   }
+  if (to.submission_rule === "reject" && patch.submission_rule !== undefined) {
+    delete patch.submission_rule;
+    notes.push({ what, why: "The destination refuses a second value for a period, and keeps it that way." });
+  }
 }
 
 function metricPatch(from: Row, to: Row, slugs: Map<string, string>, notes: NotWritten[] = []): Row {
@@ -282,7 +286,7 @@ function workflowPatch(from: Row, to: Row): { patch: Row; left: string[] } {
 
 /** Why a Metric is not moved from its Workflow on the destination to the one of this name: undefined when it may be. A
  * Workflow that cannot be read counts as one with an Approval. This move never writes an Approve step, so the new
- * Workflow's are the ones it has now. */
+ * Workflow's are the ones it has now. The new one must also lock, check and tell as the current one does. */
 export function weakerApproval(current: Row | null | undefined, name: string, workflows: Row[]): string | undefined {
   if (!current) return undefined;
   const now = workflows.find((w) => w.id === current.id);
@@ -291,6 +295,15 @@ export function weakerApproval(current: Row | null | undefined, name: string, wo
   // An Approve step that names nobody holds nothing back.
   const approve = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).find((x) => x.type === "approve" && Array.isArray(x.approvers) && x.approvers.length > 0);
   const checks = (w: Row | undefined) => stable(((w?.steps ?? []) as Row[]).filter((x) => x.type === "check"));
+  const only = next.length === 1 ? next[0] : undefined;
+  const tells = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).filter((x) => x.type === "tell").map(stable);
+  const locks = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).some((x) => x.type === "publish" && x.lock === true);
+  const lost = [
+    locks(now) && !locks(only) && "the lock when publishing",
+    checks(now) !== "[]" && checks(now) !== checks(only) && "the check step",
+    tells(now).some((t) => !tells(only).includes(t)) && "a Tell step",
+  ].filter(Boolean);
+  if (lost.length) return `Its Workflow there, "${now.name}", has ${lost.join(" and ")} that "${name}" does not give in the same way: not reassigned. Set this in Ziffr.`;
   const had = approve(now);
   if (!had) return undefined;
   const has = next.length === 1 ? approve(next[0]) : undefined;
