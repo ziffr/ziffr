@@ -7,7 +7,7 @@
  */
 
 /** The credential a source proves itself with. Made by the person in n8n, never in the file. */
-export const CHANGE_CREDENTIAL = "Ziffr change call";
+const CHANGE_CREDENTIAL = "Ziffr change call";
 
 const HEADER = `Make the credential "${CHANGE_CREDENTIAL}" (Header Auth): Name Authorization, Value: Bearer, a space and a long random word of yours. Send that same header from the source.`;
 
