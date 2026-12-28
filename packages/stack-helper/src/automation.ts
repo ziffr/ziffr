@@ -1,7 +1,7 @@
 // The pure rules of moving an automation (spec 0142, ticket #3812; GLOSSARY: Automation): what an export holds, what an
 // overwrite keeps of the live one, what counts as changed by hand, what differs, and where a node sends its data.
 import { createHash } from "node:crypto";
-import { redact, REMOVED, shownValue } from "./redact.js";
+import { PAIR_VALUE, redact, REMOVED, shownValue } from "./redact.js";
 
 /** A node's credential: its type maps to a name and, on a live stack, an id. */
 type Credentials = Record<string, { id?: string; name: string }>;
@@ -74,54 +74,135 @@ export function exportAutomation(live: Workflow, key: string): ExportFile {
 /** What stands in a kit's flow where the customer puts their own; the kit check takes it for an empty value. */
 const fillIn = (what: string) => `<fill in ${what.replace(/[^A-Za-z]+/g, " ").trim().slice(0, 40) || "this"}>`;
 
+// An expression that only reads another value: `$json.x`, `$('Node').item.json.y`, `$env.Z`. Field names in brackets are
+// names; a node name must be one of the flow's.
+const SEGMENT = String.raw`(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\])`;
+const HEAD = String.raw`\$(?:json|binary|input|env|vars|now|today|workflow|execution|node|runIndex|itemIndex|\(\s*(?:'[^'{}\\]{1,128}'|"[^"{}\\]{1,128}")\s*\))`;
+const PURE = new RegExp(String.raw`^=(?:\s*\{\{\s*${HEAD}${SEGMENT}*\s*\}\})+\s*$`);
+const NODE_NAMED = /(?:\$\(\s*|\$node\[\s*)(?:'([^']*)'|"([^"]*)")/g;
+
+/** Whether a text is an expression with nothing of its own written in it, apart from node and field names. */
+function pureReference(value: unknown, nodes: Set<string>): boolean {
+  if (typeof value !== "string" || !PURE.test(value)) return false;
+  return [...value.matchAll(NODE_NAMED)].every((m) => nodes.has(m[1] ?? m[2]!));
+}
+
+/** Where a kit's flow is being made: the names of its nodes and the places the installer fills in. */
+type Kit = { nodes: Set<string>; toFill: string[]; web: boolean };
+
+// Keys that hold a thing picked in the builder's accounts, also where the node keeps a plain text.
+const PICKED = /(?:[a-z](?:Id|ID|Ids|IDs)|^(?:channel|calendar|sheetName))$/;
+// The nodes with a web address of their own, and the settings that write it.
+const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/;
+const WEB_PATH = /^(?:path|webhookPath|webhookSuffix)$/;
+
+const join = (path: string, k: string) => (path ? `${path}.${k}` : k);
+
+/** A value that is the builder's unless it only refers to another one: emptied, and named to be filled in. */
+function own(value: unknown, field: string, path: string, kit: Kit): unknown {
+  if (value === "" || value === null || value === undefined || pureReference(value, kit.nodes)) return value;
+  kit.toFill.push(path);
+  return Array.isArray(value) ? [] : fillIn(field);
+}
+
+/** A table mapping: the cached columns and the matched ones go, and so does every value that is not a reference. */
+function mapper(o: Record<string, unknown>, path: string, kit: Kit): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...o };
+  if ("schema" in out) out.schema = [];
+  if ("matchingColumns" in out) out.matchingColumns = [];
+  const value = out.value;
+  if (value && typeof value === "object") out.value = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, own(v, k, join(path, `value.${k}`), kit)]));
+  return out;
+}
+
 /** Takes out of one parameter value what belongs to the stack it was built on; records each place to fill in. */
-function forOthers(value: unknown, field: string, path: string, toFill: string[]): unknown {
+function forOthers(value: unknown, field: string, path: string, kit: Kit): unknown {
   if (value === REMOVED) {
-    toFill.push(path);
+    kit.toFill.push(path);
     return fillIn(field);
   }
-  if (Array.isArray(value)) return value.map((v, i) => forOthers(v, field, `${path}[${i}]`, toFill));
+  if ((PICKED.test(field) && field !== "webhookId") || (kit.web && WEB_PATH.test(field))) {
+    if (Array.isArray(value) || typeof value !== "object") return typeof value === "boolean" ? value : own(value, field, path, kit);
+  }
+  if (Array.isArray(value)) return value.map((v, i) => forOthers(v, field, `${path}[${i}]`, kit));
   if (value === null || typeof value !== "object") return value;
   const o = value as Record<string, unknown>;
   // A picked resource (a sheet, a channel, a list) names a thing in the builder's own accounts, with its title and address.
-  if (o.__rl === true) {
-    if (typeof o.value === "string" && o.value.startsWith("=")) return { __rl: true, mode: o.mode, value: o.value };
-    toFill.push(path);
-    return { __rl: true, mode: o.mode, value: fillIn(field) };
-  }
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, forOthers(v, k, path ? `${path}.${k}` : k, toFill)]));
+  if (o.__rl === true) return { __rl: true, mode: o.mode, value: pureReference(o.value, kit.nodes) ? o.value : own(o.value || fillIn(field), field, path, kit) };
+  if ("mappingMode" in o) return mapper(o, path, kit);
+  return Object.fromEntries(
+    Object.entries(o)
+      // What n8n remembered of a picked thing: its title, address and columns.
+      .filter(([k]) => !k.startsWith("cachedResult"))
+      .map(([k, v]) => [k, k === "schema" && Array.isArray(v) ? [] : forOthers(v, k, join(path, k), kit)]),
+  );
 }
 
+// What a Set node holds, in any of its versions. Anything else is refused rather than passed on unread.
+const SET_PARAMETERS = new Set(["mode", "jsonOutput", "values", "fields", "assignments", "options", "includeOtherFields", "keepOnlySet", "duplicateItem", "duplicateCount", "include", "includeFields", "excludeFields"]);
+const ENTRY_KEYS = new Set(["id", "name", "type"]);
+
 /** The Settings node with no value of the builder's: a text is filled in by whoever installs, a number or a switch stays. */
-function emptySettings(node: Node, toFill: string[]): Record<string, unknown> {
-  const p = node.parameters ?? {};
-  if (p.mode === "raw") {
-    toFill.push("jsonOutput");
-    return { ...p, jsonOutput: "{}" };
-  }
-  const empty = (a: Assignment) => {
-    if (typeof a.value === "number" || typeof a.value === "boolean" || (typeof a.value === "string" && a.value.startsWith("="))) return a;
-    toFill.push(a.name);
-    return { ...a, value: fillIn(a.name) };
+function emptySettings(node: Node, kit: Kit): Record<string, unknown> {
+  const unknown = (what: string): never => {
+    throw new Error(`The node "${node.name}" has settings in a shape the helper does not know (${what}), so it cannot be emptied. Set it up again in a current Set node.`);
   };
-  // An older Set node keeps its values by kind: { values: { string: [...] } }.
-  if (p.values) return { ...p, values: Object.fromEntries(Object.entries(p.values as Record<string, Assignment[]>).map(([kind, list]) => [kind, list.map(empty)])) };
-  return { ...p, assignments: { ...(p.assignments as object | undefined), assignments: assignments(node).map(empty) } };
+  const group = (v: unknown, what: string) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : unknown(what));
+  const entry = (raw: unknown, what: string) => {
+    const e = group(raw, what);
+    if (typeof e.name !== "string") unknown(what);
+    const name = e.name as string;
+    return Object.fromEntries(
+      Object.entries(e).map(([k, v]) => {
+        if (ENTRY_KEYS.has(k)) return [k, v];
+        if (!PAIR_VALUE.test(k)) return unknown(`${what}.${k}`);
+        if (typeof v === "number" || typeof v === "boolean" || v === null || v === "" || pureReference(v, kit.nodes)) return [k, v];
+        kit.toFill.push(name);
+        const list = k === "arrayValue" || Array.isArray(v) || e.type === "array" || e.type === "arrayValue";
+        const object = k === "objectValue" || (typeof v === "object" && !list) || e.type === "object" || e.type === "objectValue";
+        return [k, list ? (typeof v === "string" ? "[]" : []) : object ? (typeof v === "string" ? "{}" : {}) : fillIn(name)];
+      }),
+    );
+  };
+  const list = (v: unknown, what: string) => (Array.isArray(v) ? v.map((e, i) => entry(e, `${what}[${i}]`)) : unknown(what));
+  const p = node.parameters ?? {};
+  for (const k of Object.keys(p)) if (!SET_PARAMETERS.has(k)) unknown(k);
+  if (p.mode !== undefined && p.mode !== "manual" && p.mode !== "raw") unknown("mode");
+  if (p.options !== undefined && Object.values(group(p.options, "options")).some((v) => typeof v !== "boolean")) unknown("options");
+  const out: Record<string, unknown> = { ...p };
+  if (p.jsonOutput !== undefined) {
+    kit.toFill.push("jsonOutput");
+    out.jsonOutput = "{}";
+  }
+  // A Set node up to version 2 keeps its values by kind, 3.0 to 3.2 as `fields.values`, later ones as `assignments`.
+  if (p.values !== undefined) out.values = Object.fromEntries(Object.entries(group(p.values, "values")).map(([kind, v]) => [kind, list(v, `values.${kind}`)]));
+  for (const [key, inner] of [["fields", "values"], ["assignments", "assignments"]] as const) {
+    if (p[key] === undefined) continue;
+    const held = group(p[key], key);
+    if (Object.keys(held).some((k) => k !== inner)) unknown(key);
+    if (held[inner] !== undefined) out[key] = { [inner]: list(held[inner], `${key}.${inner}`) };
+  }
+  return out;
 }
 
 /** An exported automation as a flow of a Starter Kit, for other people's stacks: no credential, not even its name, no
- * Settings text, no picked resource. It does not replace the kit check, which also refuses what this cannot recognise. */
+ * Settings text, nothing picked in the builder's accounts, no web address of its own. It does not replace the kit check,
+ * which also refuses what this cannot recognise, nor reading the file: other written text stays. */
 export function kitFlow(exported: Workflow): { flow: Workflow; toFill: { node: string; field: string }[]; logins: { node: string; type: string }[] } {
   const toFill: { node: string; field: string }[] = [];
   const logins: { node: string; type: string }[] = [];
+  const names = new Set(exported.nodes.map((n) => n.name));
   const nodes = exported.nodes.map((original) => {
     for (const type of neededCredentials(original)) logins.push({ node: original.name, type });
     const node = pick(original, NODE_KEYS) as Node;
     delete node.credentials;
-    const places: string[] = [];
-    const parameters = isSettings(node) ? emptySettings(node, places) : (node.parameters ?? {});
-    node.parameters = forOthers(parameters, "", "", places) as Record<string, unknown>;
-    for (const field of places) toFill.push({ node: node.name, field });
+    // The id in a web address is this stack's: whoever has it can call it.
+    delete node.webhookId;
+    const kit: Kit = { nodes: names, toFill: [], web: WEB_NODE.test(node.type) };
+    node.parameters = isSettings(node)
+      ? emptySettings(node, kit)
+      : (forOthers(node.parameters ?? {}, "", "", kit) as Record<string, unknown>);
+    for (const field of kit.toFill) toFill.push({ node: node.name, field });
     return node;
   });
   const settings = omit(pick(exported.settings ?? {}, SETTINGS_KEYS), STACK_SETTINGS);
@@ -276,7 +357,7 @@ function changes(before: unknown, after: unknown, root: string): string[] {
   // A header or assignment is a pair of `name` and `value`: the name says what the value is.
   const nameOf = (side: unknown, key: string, outer: string) => {
     const pair = (side as { name?: unknown } | undefined)?.name;
-    return Array.isArray(side) ? outer : key === "value" && typeof pair === "string" ? pair : key;
+    return Array.isArray(side) ? outer : PAIR_VALUE.test(key) && typeof pair === "string" ? pair : key;
   };
   const walk = (a: unknown, b: unknown, path: string, nameA: string, nameB: string) => {
     if (a !== undefined && b !== undefined && hash(a) === hash(b)) return;

@@ -35,6 +35,49 @@ describe("a kit's flow", () => {
     expect(checkKit({ "pack.json": pack, "flows/figures.json": text })).toMatchObject({ ok: true });
   });
 
+  it("empties a Settings node of every Set version, and refuses a shape it does not know", () => {
+    const set = (parameters: object): Workflow => ({ name: "F", connections: {}, nodes: [{ name: "Settings", type: "n8n-nodes-base.set", parameters: parameters as Record<string, unknown> }] });
+    const old = set({ fields: { values: [{ name: "apiKey", stringValue: "hunter2hunter2" }, { name: "who", type: "arrayValue", arrayValue: '["ann"]' }, { name: "map", type: "objectValue", objectValue: '{"a":"Contoso"}' }, { name: "n", type: "numberValue", numberValue: 3 }] } });
+    const exported = exportAutomation(old, "w1");
+    expect(JSON.stringify(exported)).not.toContain("hunter2");
+    const { flow, toFill } = kitFlow(exported);
+    for (const gone of ["hunter2", "ann", "Contoso"]) expect(JSON.stringify(flow)).not.toContain(gone);
+    expect(toFill.map((t) => t.field)).toEqual(["apiKey", "who", "map"]);
+    expect(() => kitFlow(set({ somethingNew: [{ v: "Contoso" }] }))).toThrow(/does not know/);
+    expect(() => kitFlow(set({ fields: { values: [{ name: "a", secretValue: "x" }] } }))).toThrow(/does not know/);
+    const byHand = set({ fields: { values: [{ name: "apiKey", stringValue: "hunter2hunter2" }] } });
+    expect(checkKit({ "pack.json": pack, "flows/a.json": JSON.stringify(byHand) }).ok).toBe(false);
+  });
+
+  it("carries no web address, cached columns, picked ids or written text of an expression", () => {
+    const flow: Workflow = {
+      name: "F",
+      connections: {},
+      nodes: [
+        { name: "Hook", type: "n8n-nodes-base.webhook", webhookId: "0a1b2c3d-1111-2222-3333-444455556666", parameters: { path: "contoso-intake" } },
+        {
+          name: "Sheet",
+          type: "n8n-nodes-base.googleSheets",
+          parameters: {
+            sheetId: "1AbCdEfSheetId",
+            columns: { mappingMode: "defineBelow", value: { Total: "={{ $json.total }}", Who: "Contoso", Sum: "={{ 'Contoso' }}" }, matchingColumns: ["Contoso id"], schema: [{ id: "Contoso salary" }] },
+            documentId: { __rl: true, mode: "id", value: "={{ \"1AbCdEfDoc\" }}", cachedResultName: "Contoso" },
+            range: { __rl: true, mode: "id", value: "={{ $('Hook').item.json.range }}" },
+          },
+        },
+      ],
+    };
+    const { flow: made } = kitFlow(flow);
+    const text = JSON.stringify(made);
+    for (const gone of ["contoso", "Contoso", "1AbCdEf", "webhookId", "cachedResult"]) expect(text).not.toContain(gone);
+    expect(text).toContain("={{ $json.total }}");
+    expect(text).toContain("$('Hook').item.json.range");
+    const withId = (node: object) => checkKit({ "pack.json": pack, "flows/a.json": JSON.stringify({ name: "F", connections: {}, nodes: [{ name: "Hook", type: "n8n-nodes-base.webhook", ...node }] }) });
+    expect(withId({ webhookId: "abc", parameters: {} }).ok).toBe(false);
+    expect(withId({ parameters: { path: "0a1b2c3d-1111-2222-3333-444455556666" } }).ok).toBe(false);
+    expect(withId({ parameters: { path: "intake" } }).ok).toBe(true);
+  });
+
   it("is written into the kit's folder, from an export only and inside the work folder", () => {
     const folder = mkdtempSync(join(tmpdir(), "kit-"));
     const ctx = { settings: { folder } } as Context;
