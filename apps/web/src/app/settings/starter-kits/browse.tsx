@@ -10,6 +10,7 @@ import { CLASSIFYING_LABELS } from "@ziffr/pack/audience";
 import { filterKits, kitGroups, UNCLASSIFIED, type BrowseKit, type KitFilter, type KitGroup, type KitSort } from "@ziffr/core/kit-browse";
 import { INDUSTRY_LABEL, SEGMENT_LABEL } from "@ziffr/core/workspace-profile";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
@@ -91,9 +92,9 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
         {n > 0 && <Button type="button" variant="ghost" className="h-11 lg:h-9 pointer-coarse:h-11" onClick={() => setFilter({})}>Clear filters</Button>}
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground max-[420px]:sr-only">Sort</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as KitSort)} className="h-11 rounded-[var(--radius-control)] border border-input bg-background px-2 text-base md:text-sm lg:h-9 pointer-coarse:h-11 pointer-coarse:text-base">
+          <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as KitSort)} className="[&>select]:h-11 lg:[&>select]:h-9 pointer-coarse:[&>select]:h-11 pointer-coarse:[&>select]:text-base">
             {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
