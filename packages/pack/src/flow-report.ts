@@ -160,7 +160,8 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
       const address = addressOf(p.url, settings, ziffr);
       const opts = object(p.options);
       const next = object(object(opts.pagination).pagination);
-      const { url, options: _o, ...others } = p;
+      const url = p.url;
+      const others = Object.fromEntries(Object.entries(p).filter(([k]) => k !== "url" && k !== "options"));
       rest = { ...others, options: { ...opts, proxy: undefined, pagination: { pagination: { ...next, nextURL: undefined } } } };
       // Read-only means a plain GET or HEAD with nothing calculated, no sign-in and no body; all else sends.
       const readOnly = (method === "GET" || method === "HEAD") && !(p.method !== undefined && p.requestMethod !== undefined)
@@ -207,7 +208,7 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
   const covered = new Set(uses.map((u) => u.address));
   for (const { node, hosts, dynamic } of others) {
     for (const host of hosts) {
-      const address = host.includes("<") || host === "unknown%20address" ? UNKNOWN_ADDRESS : addressOf(`https://${host}`, settings, ziffr);
+      const address = host.includes("<") || host === "unknown address" ? UNKNOWN_ADDRESS : addressOf(`https://${host}`, settings, ziffr);
       if (address !== ZIFFR && !covered.has(address)) flags.push({ kind: "destination", node, text: `names the address ${address}, which the lines above do not cover` });
     }
     if (dynamic) flags.push({ kind: "cannot-tell", node, text: "holds an address that is only filled in while the flow runs" });
