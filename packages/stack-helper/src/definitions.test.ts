@@ -1,4 +1,5 @@
 // Moving definitions fails closed: no safeguard is lost and the person reads what changes.
+import { writeLinks } from "./links.js";
 import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -97,9 +98,11 @@ describe("text from a Ziffr", () => {
 
 const servers: Server[] = [];
 afterAll(() => servers.forEach((s) => s.close()));
-async function ziffr(data: Record<string, unknown>, written: string[]): Promise<string> {
+async function ziffr(data: Record<string, unknown>, written: string[], bodies: string[] = []): Promise<string> {
   const server = createServer((req, res) => {
     const path = (req.url ?? "").split("?")[0]!.replace("/api/v1", "");
+    let body = "";
+    req.on("data", (c) => (body += c)).on("end", () => body && bodies.push(`${req.method} ${(req.url ?? "").replace("/api/v1", "")} ${body}`));
     if (req.method !== "GET") written.push(`${req.method} ${path}`);
     res.setHeader("content-type", "application/json");
     const found = data[path];
@@ -241,5 +244,26 @@ describe("what a move must not do", () => {
       expect(weakerApproval({ id: 1 }, "Next", [w(1, "Now", more), w(2, "Next", {})])).toContain("not reassigned");
       expect(weakerApproval({ id: 1 }, "Next", [w(1, "Now", more), w(2, "Next", more)])).toBeUndefined();
     }
+  });
+
+  it("keeps a new Metric's patch and a change apart when both are listed by the same words", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "defs-"));
+    writeLinks(folder, { target: "live", metrics: [{ from: "x", to: "cost" }], automations: [], feeds: [] });
+    const written: string[] = [];
+    const bodies: string[] = [];
+    const source = side([metric("cost", "Cost", { description: "of the new one" }), metric("x", "Cost", { description: "of the changed one" })]);
+    const from = await ziffr(source, written);
+    const to = await ziffr(side([metric("cost", "Cost")]), written, bodies);
+    const settings = { home: folder, folder, targets: new Map([["dev", { name: "dev", ziffrUrl: from, ziffrApiKey: "a" }], ["live", { name: "live", ziffrUrl: to, ziffrApiKey: "b" }]]) };
+    await applyDefinitions({ settings, ask: async () => true }, "dev", "live", { asNew: ["cost"] });
+    expect(bodies.find((b) => b.startsWith("PATCH /metrics/cost "))).toContain("of the changed one");
+  });
+
+  it("keeps the direction of a Metric whose Workflow holds back by its Target", () => {
+    const notes: { what: string; why: string }[] = [];
+    const patch: Record<string, unknown> = { polarity: "lower" };
+    keepSafeguards({}, { polarity: "higher" }, patch, "m", notes, true);
+    expect(patch).toEqual({});
+    expect(notes[0]!.why).toContain("direction");
   });
 });

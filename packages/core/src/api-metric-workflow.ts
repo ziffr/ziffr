@@ -86,20 +86,33 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   return { id: target, from: current };
 }
 
-/** Why this caller may not set these Targets, or null. Where the Metric's Workflow holds back Unusual Values and judges
- * them against the Target, widening or removing it lets values through unchecked: only a person, or a key that may
- * choose people, does that. `next` leaves out what is not being set. */
-export async function targetLoosening(actor: Actor | KeyActor, metric: Pick<Metric, "id" | "target_min" | "target_max">, next: { min?: number | null; max?: number | null }): Promise<string | null> {
-  const [min, max] = [metric.target_min ?? null, metric.target_max ?? null];
-  const wider = (min !== null && next.min !== undefined && (next.min === null || next.min < min)) || (max !== null && next.max !== undefined && (next.max === null || next.max > max));
-  if (!wider || (await mayChoosePeople(actor))) return null;
-  const ws = actor.workspaceId;
-  const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", ws).maybeSingle();
-  if (!row?.workflow_id) return null;
+/** Whether the Metric's Workflow holds back Unusual Values by its Target; one that cannot be read counts as one that does. */
+async function holdsByTarget(ws: string, metricId: number): Promise<boolean> {
+  const { data: row, error } = await db().from("metrics").select("workflow_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  if (error) return true;
+  if (!row?.workflow_id) return false;
   const w = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", row.workflow_id).eq("workspace_id", ws).maybeSingle()).data);
-  const steps = (w?.config as WorkflowConfig | undefined)?.steps ?? [];
-  const holds = steps.some((x) => x.type === "approve" && x.values !== "every") && steps.some((x) => x.type === "check" && x.outsideTarget);
-  return holds ? "This Metric's Workflow holds back values outside the target, so this key cannot widen or remove the target; do it in Ziffr." : null;
+  if (!w) return true;
+  const steps = (w.config as WorkflowConfig | undefined)?.steps ?? [];
+  return steps.some((x) => x.type === "approve" && x.values !== "every") && steps.some((x) => x.type === "check" && x.outsideTarget);
+}
+
+/** A Target's bounds for one period, or the Target Range itself. */
+type Bounds = { min: number | null; max: number | null };
+
+/** Whether `next` lets a value through that `was` holds back. */
+const looserBounds = ({ was, next }: { was: Bounds; next: Bounds }) =>
+  (was.min !== null && (next.min === null || next.min < was.min)) || (was.max !== null && (next.max === null || next.max > was.max));
+
+/** Why this change of what a Metric's values are judged against is refused, or null: where its Workflow holds back
+ * values outside the Target, only someone who may choose who approves widens or removes it, or turns its Polarity to or
+ * from "lower is better" (which changes the bound a Target Series sets). `noPeopleSteps` (a yes in chat) never may. */
+export async function targetLoosening(actor: Actor | KeyActor, metric: Pick<Metric, "id" | "polarity">, change: { bounds?: { was: Bounds; next: Bounds }[]; polarity?: unknown }, opts: { noPeopleSteps?: boolean } = {}): Promise<string | null> {
+  const flips = typeof change.polarity === "string" && (change.polarity === "lower") !== (metric.polarity === "lower");
+  if (!flips && !change.bounds?.some(looserBounds)) return null;
+  if (!opts.noPeopleSteps && (await mayChoosePeople(actor))) return null;
+  if (!(await holdsByTarget(actor.workspaceId, metric.id as number))) return null;
+  return "This Metric's Workflow holds back values outside the target, so the target cannot be widened or removed here, nor its direction turned; do it in Ziffr.";
 }
 
 /** The first period, from the last one that ended, whose Due Date is today or later and that a Schedule would list

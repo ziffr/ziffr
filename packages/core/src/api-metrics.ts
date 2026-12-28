@@ -23,6 +23,7 @@ import { metricDeletionWords } from "./metric-delete";
 import { cleanTagNames } from "./tag-names";
 import { metricTagNames } from "./tag-sight";
 import { setMetricTags } from "./tags";
+import { targetFor } from "./compare";
 import { checkWorkflowChoice, targetLoosening, type WorkflowRef } from "./api-metric-workflow";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
@@ -465,7 +466,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   if (lo !== null && hi !== null && lo > hi) throw new MetricChangeRefused("The lower target is above the upper one.");
   for (const v of [p.target_min, p.target_max]) if (v !== undefined && v !== null && !inRange(v)) throw new MetricChangeRefused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
   const range = rangeAsked(p);
-  const looser = await targetLoosening(actor, metric, { min: p.target_min, max: p.target_max });
+  const looser = await targetLoosening(actor, metric, { bounds: [{ was: { min: metric.target_min ?? null, max: metric.target_max ?? null }, next: { min: lo, max: hi } }], polarity: p.polarity });
   if (looser) throw new MetricChangeRefused(looser);
   // Only these parts, whatever else the patch holds.
   // Other Names are untrusted words: checked before the first change.
@@ -577,6 +578,13 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
   // The same right as on the Metric's page; then saves and removals are one database call, so a failure in either
   // leaves nothing written (ticket #215).
   await editableMetric(creator, metric.id as number, "targets and projections");
+  // As for the Target Range: what each period is judged against is not widened or removed past an Approval.
+  if (kind === "target") {
+    const now = (await getSeriesValues(actor.workspaceId, [metric.id as number])).targets[metric.id as number] ?? [];
+    const then = [...now.filter((p) => !last.has(p.period)), ...[...last].flatMap(([period, value]) => (value === null ? [] : [{ period, value }]))];
+    const looser = await targetLoosening(actor, metric, { bounds: [...last.keys()].map((period) => ({ was: targetFor(metric, period, now), next: targetFor(metric, period, then as typeof now) })) });
+    if (looser) throw new MetricChangeRefused(looser);
+  }
   // A Target outside the Metric's Allowed range is refused before anything is written (spec 0107).
   const stamp = await assertTargetSeriesInside(actor.workspaceId, metric.id as number, kind, [...last.values()].filter((v): v is number => v !== null)).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   const { data, error } = await db().rpc("set_series_values", { p_metric: metric.id, p_kind: kind, p_saves: saves, p_removes: removes, p_note: note, p_range: stamp });

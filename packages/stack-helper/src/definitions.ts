@@ -180,6 +180,11 @@ export function keepSafeguards(from: Row, to: Row, patch: Row, what: string, not
     }
     if (kept) notes.push({ what, why: "The source's allowed range is wider or has no limit there: the destination's limit stays." });
   }
+  // "Lower is better" turns a Target Series' bound around, past the Approval that judges by it.
+  if (holds && typeof patch.polarity === "string" && (patch.polarity === "lower") !== (to.polarity === "lower")) {
+    delete patch.polarity;
+    notes.push({ what, why: "Its Workflow there holds back values outside the target: the destination's direction (higher or lower is better) stays." });
+  }
   const more = Array.isArray(patch.sources) && Array.isArray(to.sources) && (patch.sources as string[]).some((x) => !(to.sources as string[]).includes(x));
   if (more) {
     delete patch.sources;
@@ -441,7 +446,9 @@ function lookPatch(from: Row, to: Row | undefined): Row {
 /** The parts of a Total that are still counted, by slug. */
 const counted = (m: Row) => ((m.total?.parts ?? []) as Row[]).filter((p) => !p.until);
 
-type Patch = { kind: Kind; name: string; patch: unknown };
+/** What is written for one item. A Metric's patch also says whose it is: the source slug, and the destination slug where it is a change. */
+type Ref = { from: string; to?: string; status: Item["status"] };
+type Patch = { kind: Kind; name: string; patch: unknown; ref?: Ref };
 type Plan = { items: Item[]; notWritten: NotWritten[]; matches: MetricMatch[]; slugs: Map<string, string>; patches: Patch[] };
 
 /** A value as a person reads it in the preview, cut when long. */
@@ -503,9 +510,9 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
   const slugs = new Map(matches.filter((m) => !m.unclear && !m.leftOut).map((m) => [m.from.slug as string, (m.to?.slug ?? `new:${m.from.slug}`) as string]));
   const names = new Map(source.metrics.map((m) => [m.slug as string, m.name as string]));
   const spoken = (line: string) => line.replace(/\{new:([a-z0-9-]+)\}|new:([a-z0-9-]+)/g, (whole, a?: string, b?: string) => (names.has(a ?? b!) ? `the new Metric ${names.get(a ?? b!)}` : whole));
-  const add = (kind: Kind, name: string, status: Item["status"], detail?: string[], patch?: unknown) => {
+  const add = (kind: Kind, name: string, status: Item["status"], detail?: string[], patch?: unknown, ref?: Pick<Ref, "from" | "to">) => {
     items.push({ kind, name, status, ...(detail?.length ? { detail: detail.map(spoken) } : {}) });
-    if (patch !== undefined) patches.push({ kind, name, patch });
+    if (patch !== undefined) patches.push({ kind, name, patch, ...(ref ? { ref: { ...ref, status } } : {}) });
   };
 
   for (const [kind, mine, theirs] of [["theme", source.themes, dest.themes], ["view design", source.viewDesigns, dest.viewDesigns]] as const) {
@@ -559,7 +566,7 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
         else fields.workflow = from.workflow.name;
       }
       if (from.kind === "rating") fields.scale = from.scale;
-      add("metric", `${from.name} (${from.slug})`, "new", fieldsOf(fields), fields);
+      add("metric", `${from.name} (${from.slug})`, "new", fieldsOf(fields), fields, { from: from.slug });
     } else {
       const patch = metricPatch(from, to, slugs, notes, holdsByTarget(to, dest));
       const was: Row = { ...metricFields(to), formula: to.formula };
@@ -577,7 +584,7 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
         was.total_parts = counted(to).map((p) => p.metric);
         patch.total_parts = [...(was.total_parts as string[]), ...missing.map((p) => slugs.get(p.metric))];
       }
-      if (Object.keys(patch).length) add("metric", `${from.name} (${to.slug})`, "changed", changes(patch, was), patch);
+      if (Object.keys(patch).length) add("metric", `${from.name} (${to.slug})`, "changed", changes(patch, was), patch, { from: from.slug, to: to.slug });
       else add("metric", `${from.name} (${to.slug})`, "same");
     }
   }
@@ -632,7 +639,7 @@ async function patchEach(api: ZiffrApi, path: string, patch: Row, what: string, 
 async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches, patches }: Plan, notes: NotWritten[]): Promise<Map<string, string>> {
   const status = (kind: Kind, name: string) => items.find((i) => i.kind === kind && i.name === name)?.status;
   // A Metric is written only where the plan marked it new or changed, and only with the fields the person was shown.
-  const planned = (from: Row, to?: Row) => patches.find((p) => p.kind === "metric" && p.name === `${from.name} (${to?.slug ?? from.slug})`)?.patch as Row | undefined;
+  const planned = (from: Row, to?: Row) => patches.find((p) => p.kind === "metric" && p.ref?.from === from.slug && p.ref?.to === to?.slug && p.ref?.status === (to ? "changed" : "new"))?.patch as Row | undefined;
   for (const [kind, path, mine] of [["theme", "/themes", source.themes], ["view design", "/view-designs", source.viewDesigns]] as const) {
     for (const from of mine) {
       const s = status(kind, from.name);

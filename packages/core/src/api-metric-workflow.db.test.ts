@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Scope, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
-import { createMetricWithKey, MetricChangeRefused, updateMetricWithKey } from "./api-metrics";
+import { createMetricWithKey, MetricChangeRefused, setSeriesWithKey, updateMetricWithKey } from "./api-metrics";
 import { changeMetricsWithKey } from "./api-metric-changes";
 import { WorkflowChoiceRefused } from "./api-metric-workflow";
 import { getMetric } from "./api";
@@ -198,11 +198,24 @@ describe("Targets behind an Approval of Unusual Values", () => {
     await setMetricWorkflow(w.actor(ben, "member"), m.id, held);
     const key = await keyFor(w, ben);
     for (const patch of [{ target_min: 5 }, { target_max: null }, { target_min: null }]) {
-      await expect(updateMetricWithKey(key, m.slug, patch)).rejects.toThrow(/cannot widen or remove the target/);
+      await expect(updateMetricWithKey(key, m.slug, patch)).rejects.toThrow(/cannot be widened or removed/);
     }
     const bulk = await changeMetricsWithKey(key, { change: "targets", metrics: [m.slug], target_max: 90 });
     expect(bulk.metrics[0]).toMatchObject({ outcome: "cannot" });
     expect((await db().from("metrics").select("target_min, target_max").eq("id", m.id).single()).data).toEqual({ target_min: 10, target_max: 20 });
+    // The same for each period of the Target Series, and for turning the direction around.
+    const series = (items: { period: string; value: number | null }[], by = key) => setSeriesWithKey(by, m.slug, "target", items);
+    const [a, b] = ["2030-01-01", "2030-02-01"];
+    // Higher is better: a number for a month takes that month's upper bound away.
+    await expect(series([{ period: a, value: 12 }])).rejects.toThrow(/cannot be widened or removed/);
+    await expect(updateMetricWithKey(key, m.slug, { polarity: "lower" })).rejects.toThrow(/direction/);
+    expect((await changeMetricsWithKey(key, { change: "numbers", metrics: [m.slug], polarity: "lower" })).metrics[0]).toMatchObject({ outcome: "cannot" });
+    const trustedFirst = await keyFor(w, ben, [...EDIT, "workflows:write", "workflows:people"]);
+    await series([{ period: a, value: 12 }, { period: b, value: 15 }], trustedFirst);
+    await series([{ period: a, value: 13 }]);
+    await expect(series([{ period: a, value: 11 }])).rejects.toThrow(/cannot be widened or removed/);
+    // Removal falls back to the Target Range, which has the lower bound only below the month's own.
+    await expect(series([{ period: b, value: null }])).rejects.toThrow(/cannot be widened or removed/);
     // Narrowing only holds back more.
     await updateMetricWithKey(key, m.slug, { target_min: 12, target_max: 18 });
     const trusted = await keyFor(w, ben, [...EDIT, "workflows:write", "workflows:people"]);

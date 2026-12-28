@@ -184,11 +184,13 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
       }
     }
   }
-  // As on one Metric: a key does not widen or remove a Target that decides which values are held back.
-  if (kind === "targets") {
-    const next = { min: p.target_min as number | null | undefined, max: p.target_max as number | null | undefined };
+  // As on one Metric: a Target that decides which values are held back is not widened, removed or turned around.
+  if (kind === "targets" || kind === "numbers") {
     for (const m of chosen) {
-      const why = await targetLoosening(actor, m, next);
+      const was = { min: m.target_min ?? null, max: m.target_max ?? null };
+      const end = (v: unknown, old: number | null) => (v === undefined ? old : (v as number | null));
+      const bounds = kind === "targets" ? [{ was, next: { min: end(p.target_min, was.min), max: end(p.target_max, was.max) } }] : [];
+      const why = await targetLoosening(actor, m, { bounds, polarity: kind === "numbers" ? p.polarity : undefined }, opts);
       if (why) blocked.set(m.id, why);
     }
   }
