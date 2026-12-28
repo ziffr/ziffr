@@ -131,19 +131,31 @@ load_flows() {
   dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" "$origin" < /dev/null
 }
 
-has_key() { [ -f "$settings" ] && grep -q "\"n8nUrl\": \"http://localhost:$(setting ZIFFR_AUTOMATION_PORT)\"" "$settings"; }
+# The saved key of this stack's own target, nothing when that target is absent or for another n8n. The settings file is
+# read in the app container: it holds other n8n's keys too, so it never enters Automation's.
+own_key() { [ -f "$settings" ] && dc exec -T app node -e "$jobs" own "$target" "$n8n" < "$settings" 2> /dev/null; }
+has_key() { [ -n "$(own_key)" ]; }
 
-# Whether n8n turns the saved key away: it has ended, or somebody deleted it.
-key_dead() { [ "$(dc exec -T automation node -e "$jobs" check http://127.0.0.1:5678 "$target" < "$settings" 2> /dev/null)" = dead ]; }
+# Whether n8n turns the saved key away: it has ended, or somebody deleted it. Only that one key goes to Automation.
+key_dead() { [ "$(own_key | dc exec -T automation node -e "$jobs" check http://127.0.0.1:5678 2> /dev/null)" = dead ]; }
 
 # How long a new key works. Asked at a terminal; else ZIFFR_DEV_API_KEY_DAYS.
 key_days=${ZIFFR_DEV_API_KEY_DAYS:-90}
+# A server's key works from anywhere, so there it always ends.
 choose_days() {
-  interactive || return 0
+  if ! interactive; then
+    [ -z "$domain" ] || [ "$key_days" != never ] || fail "On a server the key needs an end date: set ZIFFR_DEV_API_KEY_DAYS to 30, 90 or 365."
+    return 0
+  fi
+  choices="1) 30 days  2) 90 days (press Enter)  3) 1 year"
+  numbers="1, 2 or 3"
+  if [ -z "$domain" ]; then choices="$choices  4) until you delete it"; numbers="1, 2, 3 or 4"; fi
   while :; do
-    case "$(ask "How long should the key work? 1) 30 days  2) 90 days (press Enter)  3) 1 year  4) until you delete it: " 2)" in
+    reply=$(ask "How long should the key work? $choices: " 2)
+    [ -z "$domain" ] || [ "$reply" != 4 ] || reply=""
+    case "$reply" in
       1) key_days=30 ;; 2) key_days=90 ;; 3) key_days=365 ;; 4) key_days=never ;;
-      *) say "Type 1, 2, 3 or 4." >&2; continue ;;
+      *) say "Type $numbers." >&2; continue ;;
     esac
     return 0
   done
@@ -153,8 +165,10 @@ choose_days() {
 consent() {
   {
     say "Let your assistant work with n8n?"
-    say "It needs a key to build and change flows for you. With that key it can change or delete any flow, and use the logins you've saved in n8n."
-    say "The key stays on this computer."
+    say "It needs a key to build and change flows for you."
+    say "With this key anyone who has it can change or delete any flow and use the logins saved in n8n. You can delete it any time in n8n, under Settings, n8n API."
+    say "The key is kept in $settings, a file only you can read."
+    [ -z "$domain" ] || say "This server has a domain, so the key also works over the internet."
   } >&2
   if interactive; then reply=$(ask "Type yes to create it, or press Enter to skip: " no)
   else reply=${ZIFFR_DEV_API_KEY:-no}; fi
@@ -350,6 +364,7 @@ if [ -n "$expired" ] || ! has_key; then
       say "The key could not be made. To try again, run: sh dev-stack.sh finish"; by_hand
     elif write_settings "$key" ""; then
       say "Key created and saved in $settings. To delete it: n8n, Settings, n8n API."
+      say "Delete any older key there whose name starts with \"Ziffr stack helper\". Keep the newest one."
     else
       say "The key was made but could not be saved. Delete it at $n8n_public, Settings, n8n API (its name starts with \"Ziffr stack helper\")."
     fi

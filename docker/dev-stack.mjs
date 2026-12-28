@@ -4,8 +4,10 @@
 //
 //   key <n8n address> <owner email> <days|never>
 //                                            standard input: the owner's password. Prints a new n8n API key.
-//   check <n8n address> <name>               standard input: the helper's settings file. Prints "dead" when n8n turns that
-//                                            target's key away (ended or deleted), and nothing otherwise.
+//   own <name> <n8n url>                     standard input: the helper's settings file. Prints that target's key, only when
+//                                            the target is for this n8n.
+//   check <n8n address>                      standard input: a key. Prints "dead" when n8n turns it away (ended or
+//                                            deleted), and nothing otherwise.
 //   merge <name> <n8n url> <ziffr url> <workspace id> <folder>
 //                                            standard input: a line with the key (may be empty), then the helper's
 //                                            settings file (may be empty). Prints the new settings file.
@@ -45,10 +47,17 @@
     return;
   }
 
+  if (job === "own") {
+    const [name, n8nUrl] = args;
+    let target;
+    try { target = JSON.parse(await input()).targets?.[name]; } catch { return; }
+    if (target?.n8nUrl === n8nUrl && typeof target.n8nApiKey === "string") process.stdout.write(target.n8nApiKey);
+    return;
+  }
+
   if (job === "check") {
-    const [base, name] = args;
-    let key;
-    try { key = JSON.parse(await input()).targets?.[name]?.n8nApiKey; } catch { return; }
+    const [base] = args;
+    const key = (await input()).trim();
     if (!key) return;
     // Only a plain "not allowed" counts: n8n being away or busy must never make a second key.
     const res = await fetch(`${base}/api/v1/workflows?limit=1`, { redirect: "error", headers: { "x-n8n-api-key": key } });

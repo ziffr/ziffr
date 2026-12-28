@@ -68,3 +68,20 @@ test("the settings are merged, keep other targets and never take over another n8
   const taken = await run([...args, "", "/work"], `KEY\n${JSON.stringify({ targets: { dev: { n8nUrl: "http://localhost:5678", n8nApiKey: "x" } } })}`);
   assert.equal(taken.status, 1);
 });
+
+test("the settings file gives out only this n8n's dev key, and check takes a key alone", async () => {
+  const settings = JSON.stringify({ targets: { dev: { n8nUrl: "http://localhost:5778", n8nApiKey: "MINE" }, live: { n8nUrl: "https://a.example.com", n8nApiKey: "L" } } });
+  assert.equal((await run(["own", "dev", "http://localhost:5778"], settings)).out, "MINE");
+  assert.equal((await run(["own", "dev", "http://localhost:5999"], settings)).out, "");
+  assert.equal((await run(["own", "dev", "http://localhost:5778"], "not JSON")).out, "");
+  const server = createServer((req, res) => { res.statusCode = req.headers["x-n8n-api-key"] === "MINE" ? 200 : 401; res.end(); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    assert.equal((await run(["check", base], "MINE\n")).out, "");
+    assert.equal((await run(["check", base], "ended")).out, "dead");
+    assert.equal((await run(["check", base], "")).out, "");
+  } finally {
+    server.close();
+  }
+});
