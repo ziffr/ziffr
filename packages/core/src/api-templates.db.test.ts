@@ -1,0 +1,77 @@
+// Templates as files for programs (spec 0142), against the real database: each kind written and read back, the creator's
+// own changed in place with its history kept, another person's never, and the scopes and roles.
+import { afterEach, describe, expect, it } from "vitest";
+import { actorForKey, createAccessKey } from "./access-keys";
+import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
+import { getTemplateFileWithKey, listTemplateFilesWithKey, saveTemplateFileWithKey } from "./api-templates";
+import { db } from "./db";
+import { auditRowsOf, workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+async function setup() {
+  const w = await workspace(); cleanups.push(w.cleanup);
+  const owner = await w.person("owner");
+  const member = await w.person("member");
+  const key = async (id: string, role: "owner" | "member", scopes: Scope[]) =>
+    (await actorForKey((await createAccessKey(w.actor(id, role), { name: "Assistant", scopes, expiresOn: inDays(30) })).secret)) as KeyActor;
+  return { w, owner, member, key };
+}
+
+const dashboard = { format: "ziffr.dashboard-template/1", name: "Weekly", slots: [{ label: "Revenue" }], widgets: [{ view: "number", slots: [0], title: "Money", x: 0, y: 0, w: 4, h: 4 }] };
+const widget = { format: "ziffr.widget-template/1", name: "One number", slots: [{ label: "Metric" }], widget: { view: "number", slots: [0], w: 4, h: 4 } };
+const deck = { format: "ziffr.deck-template/1", name: "Review", slots: [{ label: "Revenue" }], slides: [{ shapes: [{ shape: "widget", view: "number", slots: [0], x: 0, y: 0, w: 400, h: 300 }] }] };
+const workflow = { format: "ziffr.workflow-template/1", name: "Sign off", dueWorkingDays: 3, steps: [{ type: "approve", approvers: 1 }] };
+
+describe("Templates through a key", () => {
+  it("adds each kind from its file and reads it back", async () => {
+    const { owner, key } = await setup();
+    const k = await key(owner, "owner", ["dashboards:read", "dashboards:write", "metrics:read", "workflows:write"]);
+    for (const [family, file] of [["dashboards", dashboard], ["dashboards", widget], ["dashboards", deck], ["workflows", workflow]] as const) {
+      const made = await saveTemplateFileWithKey(k, family, file);
+      expect(made.created).toBe(true);
+      const read = (await getTemplateFileWithKey(k, family, made.id))!;
+      expect(read.file).toMatchObject({ format: file.format, name: file.name });
+      expect(await saveTemplateFileWithKey(k, family, read.file)).toMatchObject({ id: made.id, created: false });
+    }
+    expect((await listTemplateFilesWithKey(k, "dashboards")).map((t) => t.kind).sort()).toEqual(["dashboard", "deck", "widget"]);
+    expect((await listTemplateFilesWithKey(k, "workflows")).map((t) => t.name)).toEqual(["Sign off"]);
+  });
+
+  it("changes only the creator's own, keeps the history and writes the Audit Log", async () => {
+    const { w, owner, member, key } = await setup();
+    const scopes: Scope[] = ["dashboards:read", "dashboards:write"];
+    const theirs = await saveTemplateFileWithKey(await key(member, "member", scopes), "dashboards", dashboard);
+    const k = await key(owner, "owner", scopes);
+    const mine = await saveTemplateFileWithKey(k, "dashboards", { ...dashboard, description: "Mine" });
+    expect(mine.id).not.toBe(theirs.id);
+    expect(await saveTemplateFileWithKey(k, "dashboards", { ...dashboard, name: "weekly", description: "Again" })).toMatchObject({ id: mine.id, created: false });
+    const { count } = await db().from("versions").select("id", { count: "exact", head: true }).eq("object_type", "template").eq("object_id", mine.id);
+    expect(count).toBe(2);
+    const { data } = await db().from("team_templates").select("description").eq("id", theirs.id).single();
+    expect(data!.description).toBe("");
+    expect((await auditRowsOf(w.id, "template.")).map((r) => r.kind)).toEqual(expect.arrayContaining(["template.added", "template.changed"]));
+  });
+
+  it("is refused without the scope, to a Guest and in the wrong family", async () => {
+    const { owner, key } = await setup();
+    const reader = await key(owner, "owner", ["dashboards:read"]);
+    await expect(saveTemplateFileWithKey(reader, "dashboards", dashboard)).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveTemplateFileWithKey(reader, "workflows", workflow)).rejects.toBeInstanceOf(Forbidden);
+    const k = await key(owner, "owner", ["dashboards:read", "dashboards:write"]);
+    await expect(saveTemplateFileWithKey(k, "dashboards", workflow)).rejects.toBeInstanceOf(Refused);
+    await expect(listTemplateFilesWithKey({ ...k, role: "guest" }, "dashboards")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveTemplateFileWithKey({ ...k, role: "guest" }, "dashboards", dashboard)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("refuses files that are not template files, or that name entries of a Starter Kit", async () => {
+    const { owner, key } = await setup();
+    const k = await key(owner, "owner", ["dashboards:read", "dashboards:write"]);
+    for (const bad of [{ name: "x" }, { ...dashboard, slots: [{ label: "Revenue", suggests: "revenue" }] }, { ...dashboard, widgets: [{ view: "design", slots: [0], x: 0, y: 0, w: 4, h: 4, settings: { design: "big" } }] }, { ...deck, theme: "house" }, { ...dashboard, widgets: [] , extra: 1 }]) {
+      await expect(saveTemplateFileWithKey(k, "dashboards", bad)).rejects.toBeInstanceOf(Refused);
+    }
+    expect(await listTemplateFilesWithKey(k, "dashboards")).toEqual([]);
+  });
+});

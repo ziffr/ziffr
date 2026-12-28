@@ -13,7 +13,7 @@ What an assistant can read and write of the definitions that move in a Promotion
 | Dashboards | `get_dashboard`, with Theme, Font Set and automatic Snapshots | `create_dashboard`, `update_dashboard` (name, introduction, Theme, Font Set, automatic Snapshots) | Nothing for these fields |
 | Widgets and Dashboard Designs | `get_dashboard` | `add_widget`, `update_widget` (settings it lists, position and size), `remove_widget` | Full widget settings; Free Layout, note, slide, design, analysis and story widgets |
 | Decks made by Ziffr | `list_decks`, `get_deck` | No | Writing |
-| Dashboard, Deck, Widget and Workflow Templates | `list_templates`, `list_workflow_templates` | No (they can be used, not changed) | Creating and changing |
+| Dashboard, Deck, Widget and Workflow Templates | `list_template_files`, `get_template_file`; `GET /templates/files`, `GET /workflow-templates/files` | `save_template_file`, `POST /templates/files`, `POST /workflow-templates/files` | Renaming and deleting. A Theme, font choices and what a template file cannot hold are listed in `leftOut` |
 | Themes | `list_themes`, `GET /themes` | `save_theme`, `POST /themes` (Owners and Admins, `workspace:write`) | Logo and background picture: a Theme file holds none, so what the target stores stays. An assistant cannot set or change the footer |
 | View Designs | `list_view_designs`, `GET /view-designs` | `save_view_design`, `POST /view-designs` (Owners and Admins, `workspace:write`) | An assistant only adds; changing one is done in Ziffr or with a program's key |
 | Analysis Recipes and saved analyses | `list_analyses` | No (`run_analysis` runs one) | Writing |

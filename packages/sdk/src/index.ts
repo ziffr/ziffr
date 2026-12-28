@@ -762,6 +762,14 @@ export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widg
 export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: "week" | "month" | "quarter" | "half" | "year" | null; snapshot_wait_days: number };
 /** A Theme with its Theme file. */
 export type Theme = { id: number; name: string; default: boolean; file: Record<string, unknown> };
+/** Which Templates: "dashboards" (Dashboard, Widget and Deck Templates) or "workflows". */
+export type TemplateFamily = "dashboards" | "workflows";
+/** A team Template as the list names it; `mine` means you made it. */
+export type TemplateFileEntry = { id: number; kind: "dashboard" | "widget" | "deck" | "workflow"; name: string; description: string; mine: boolean };
+/** A Template as its file; `leftOut` says what the file could not carry. */
+export type TemplateFile = { id: number; kind: TemplateFileEntry["kind"]; name: string; file: Record<string, unknown>; leftOut: string[] };
+const templatePath = (family: TemplateFamily) => (family === "workflows" ? "/workflow-templates/files" : "/templates/files");
+
 /** A View Design with its file. */
 export type ViewDesign = { id: number; name: string; file: Record<string, unknown> };
 
@@ -1109,6 +1117,15 @@ export class Ziffr {
     (await this.request<Workspace>("PATCH", "/workspace", undefined, change, options.idempotencyKey ?? newIdempotencyKey())).body;
 
   /** The Workspace's Themes: read with dashboards:read, written with workspace:write (an Owner's or Admin's key). */
+  /** Templates as their files, to move them to another Ziffr. `family` is "dashboards" (Dashboard, Widget and Deck Templates) or "workflows". */
+  templateFiles = {
+    all: async (family: TemplateFamily): Promise<TemplateFileEntry[]> => (await this.request<{ items: TemplateFileEntry[] }>("GET", templatePath(family))).body.items,
+    get: async (family: TemplateFamily, id: number): Promise<TemplateFile> => (await this.request<TemplateFile>("GET", `${templatePath(family)}/${encodeURIComponent(id)}`)).body,
+    /** Adds the Template of a file, or changes your own of the same kind and name. */
+    save: async (file: Record<string, unknown>): Promise<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }> =>
+      (await this.request<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }>("POST", templatePath(String(file.format ?? "").startsWith("ziffr.workflow-template/") ? "workflows" : "dashboards"), undefined, { file })).body,
+  };
+
   themes = {
     all: async (): Promise<Theme[]> => (await this.request<{ themes: Theme[] }>("GET", "/themes")).body.themes,
     /** Changes the Theme with the file's name, or adds it. */

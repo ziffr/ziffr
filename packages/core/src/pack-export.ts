@@ -519,7 +519,8 @@ async function gatherLooks(ws: string, picked: number[], keyOf: (row: Row) => st
   });
 }
 
-function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
+/** A saved widget as a Widget Template file. */
+export function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
   return {
     format: WIDGET_TEMPLATE_FORMAT, ...head, slots,
     widget: { view: b.view as WidgetTemplateFile["widget"]["view"], slots: b.metricSlots, ...titleOf(b.title), w: b.w, h: b.h, ...settingsOf(b.settings, designKey) },
