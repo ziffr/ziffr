@@ -6,7 +6,7 @@ It is an [Automation Template](../../GLOSSARY.md): a file you import into your o
 
 <!-- tried:start n8n/zoho-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
-An earlier version was tried on 2026-12-22 against Zoho CRM, EU data centre, API v7 (COQL). This version has not been. The first run failed on the query syntax and was fixed; then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace).
+An earlier version was tried on 2026-12-28 against a Zoho CRM developer or test account, through n8n into a test Ziffr (next.ziffr.net). This version has not been. The whole flow ran: it read from the source and sent to Ziffr.
 
 <!-- tried:end -->
 

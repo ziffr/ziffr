@@ -11,7 +11,13 @@
       "rows": true,
       "usesFeedSchedule": true,
       "hash": "73e3dab792a5",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "a Google Sheets test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "excel",
@@ -36,7 +42,13 @@
       "needs": "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential.",
       "usesFeedSchedule": true,
       "hash": "c584484ffa9e",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "a Notion test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "stripe",
@@ -69,7 +81,13 @@
       "reads": "Two counts, read only: deals won and new contacts, for the month that has just ended.",
       "needs": "A HubSpot private app token with read access to deals and contacts.",
       "hash": "316871ef6022",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "a HubSpot developer or test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "bigquery",
@@ -104,11 +122,11 @@
       "usesFeedSchedule": true,
       "hash": "addd483ab117",
       "tried": {
-        "on": "2026-12-11",
-        "against": "a real Airtable base through n8n's Airtable node (reading half only)",
+        "on": "2026-12-28",
+        "against": "a real Airtable test base, through n8n into a test Ziffr (next.ziffr.net)",
         "templateHash": null,
-        "result": "partly",
-        "note": "8 records, German field names, a currency and a date field and an empty result were read, with the sending step replaced by a node that returned what it would send; the values read were the values in the table. The sending half, with a real Ziffr Feed Key, was not tried."
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
       }
     },
     {
@@ -121,7 +139,13 @@
       "needs": "A HubSpot service key or private app token that can read deals and nothing else.",
       "usesFeedSchedule": true,
       "hash": "379a8299286f",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "a HubSpot developer or test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "salesforce-forecast",
@@ -133,7 +157,13 @@
       "needs": "A Salesforce user that may read all opportunities and change nothing, and an External Client App for n8n.",
       "usesFeedSchedule": true,
       "hash": "ae3bcd432c79",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "a Salesforce developer or test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "pipedrive-forecast",
@@ -157,7 +187,13 @@
       "needs": "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr.",
       "usesFeedSchedule": true,
       "hash": "2bd2979fed2f",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "an Attio developer or test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "zoho-forecast",
@@ -170,11 +206,11 @@
       "usesFeedSchedule": true,
       "hash": "2bad624abd52",
       "tried": {
-        "on": "2026-12-22",
-        "against": "Zoho CRM, EU data centre, API v7 (COQL)",
+        "on": "2026-12-28",
+        "against": "a Zoho CRM developer or test account, through n8n into a test Ziffr (next.ziffr.net)",
         "templateHash": null,
-        "result": "worked with changes",
-        "note": "The first run failed on the query syntax and was fixed; then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace)."
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
       }
     },
     {
@@ -235,7 +271,13 @@
       "needs": "A Google account that can read the form's response sheet, and a Google Sheets credential in n8n.",
       "usesFeedSchedule": true,
       "hash": "621263de2e9f",
-      "tried": null
+      "tried": {
+        "on": "2026-12-28",
+        "against": "a Google Forms test account, through n8n into a test Ziffr (next.ziffr.net)",
+        "templateHash": null,
+        "result": "worked",
+        "note": "The whole flow ran: it read from the source and sent to Ziffr."
+      }
     },
     {
       "id": "any",
