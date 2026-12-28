@@ -65,12 +65,22 @@ function readAutomation(ctx: Context, file: string): { key: string; incoming: Wo
   if (!parsed.success) throw new Error(`${path} is not an automation (${parsed.error.issues.slice(0, 5).map((i) => i.path.join(".")).join(", ")}).`);
   const data = parsed.data;
   const key = data[EXPORT_MARK] === 1 && data.key !== undefined ? data.key : `template:${fileName(basename(path, ".json"))}`;
+  return { key, incoming: workflowOf(data) };
+}
+
+/** A template that did not come from a file (a claimed Feed's), as the workflow to write; null when it is none. */
+export function parseAutomation(value: unknown): Workflow | null {
+  const parsed = automationShape.safeParse(value);
+  return parsed.success ? workflowOf(parsed.data) : null;
+}
+
+function workflowOf(data: z.infer<typeof automationShape>): Workflow {
   // Credential ids of a file are never used: only the target's own are.
   const nodes = data.nodes.map((n) => {
     const { credentials, ...rest } = n;
     return { ...rest, ...(credentials ? { credentials: Object.fromEntries(Object.entries(credentials).map(([t, c]) => [t, { name: c.name }])) } : {}) };
   });
-  return { key, incoming: { name: data.name, nodes, connections: data.connections, settings: data.settings ?? {} } };
+  return { name: data.name, nodes, connections: data.connections, settings: data.settings ?? {} };
 }
 
 const report = (p: Plan) => ({ needCredentials: p.needCredentials, emptySecrets: p.emptySecrets, notes: p.notes });

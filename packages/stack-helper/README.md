@@ -1,10 +1,10 @@
 # @ziffr/stack-helper
 
-The **Stack Helper** moves automations from one n8n to another and manages n8n credentials. You build and try an automation on your own development stack, then your assistant (or you, with a command) puts it on the live one. Secrets stay out of the chat. MIT licensed.
+The **Stack Helper** moves automations from one n8n to another, sets up Feeds and manages n8n credentials. You build and try an automation on your own development stack, then your assistant (or you, with a command) puts it on the live one. Secrets stay out of the chat. MIT licensed.
 
 It is a small local [MCP](https://modelcontextprotocol.io) server, and every action is also a command. It talks to [n8n's public API](https://docs.n8n.io/api/), and is tested against the n8n version that Ziffr's Automation bundles.
 
-For your Ziffr numbers themselves, use [@ziffr/mcp](../mcp/README.md). The Stack Helper does not create Feeds yet.
+For your Ziffr numbers themselves, use [@ziffr/mcp](../mcp/README.md).
 
 ## Get it
 
@@ -36,17 +36,47 @@ Either a file `settings.json` in `~/.ziffr-stack-helper/`, readable by you alone
 {
   "folder": "/path/to/your/work",
   "targets": {
-    "dev": { "n8nUrl": "http://localhost:5678", "n8nApiKey": "...", "ziffrUrl": "http://localhost:3000" },
-    "live": { "n8nUrl": "https://automation.example.com", "n8nApiKey": "...", "ziffrUrl": "https://ziffr.example.com" }
+    "dev": { "n8nUrl": "http://localhost:5678", "n8nApiKey": "...", "ziffrUrl": "http://localhost:3000", "workspaceId": "..." },
+    "live": { "n8nUrl": "https://automation.example.com", "n8nApiKey": "...", "ziffrUrl": "https://ziffr.example.com", "workspaceId": "..." }
   }
 }
 ```
 
-or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` and `ZIFFR_STACK_<NAME>_ZIFFR_URL`. A target whose webhooks are reached at another address than n8n itself (a tunnel or your own proxy) also takes `webhookUrl` (`ZIFFR_STACK_<NAME>_WEBHOOK_URL`); `webhooks <target> <automation>` (MCP: `webhook_addresses`) then shows the full address to enter in the source system. An overwrite keeps the target's webhook address, switch and secrets. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
+or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` `ZIFFR_STACK_<NAME>_ZIFFR_URL` and `ZIFFR_STACK_<NAME>_WORKSPACE_ID`. A target whose webhooks are reached at another address than n8n itself (a tunnel or your own proxy) also takes `webhookUrl` (`ZIFFR_STACK_<NAME>_WEBHOOK_URL`); `webhooks <target> <automation>` (MCP: `webhook_addresses`) then shows the full address to enter in the source system. An overwrite keeps the target's webhook address, switch and secrets. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
 
 ## Connect your assistant
 
 Any assistant that runs a local MCP server over stdio can use it. The command is `ziffr-stack-helper mcp`. Put the keys in the settings file rather than in the assistant's set-up, and never paste them into a chat.
+
+## Set up a Feed
+
+A **Feed** sends figures from another system into Ziffr. Your assistant proposes it, you confirm it on screen in Ziffr, and the helper does the rest, so the Feed's key never passes through the chat. The target needs its `ziffrUrl` and its `workspaceId`, and the assistant needs a Ziffr connection ([@ziffr/mcp](../mcp/README.md)) with **Propose Feeds**.
+
+**The Workspace id.** The helper installs a Feed Key only when it belongs to the Workspace in `workspaceId`, so a proposal made in another Workspace never reaches your n8n. It is the `id` that Ziffr's API answers for [`GET /api/v1/workspace`](../../docs/reference/api.md) with an Access Key of that Workspace (scope `metrics:read`):
+
+```sh skip="needs a running Ziffr and an Access Key"
+curl -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" https://ziffr.example.com/api/v1/workspace
+```
+
+You can also ask your connected assistant for your Workspace's id; check that the name beside it is the Workspace you mean.
+
+With an assistant:
+
+1. It asks the helper to prepare (`prepare_feed`) and gets the `code_challenge` and `return_port` to propose with.
+2. It proposes the Feed in Ziffr (`propose_feed`).
+3. It asks the helper to claim it (`claim_feed`). Ziffr's confirm page opens in your browser. Check it, confirm, and follow the link back to the helper.
+
+Or yourself, at a terminal:
+
+```sh skip="needs a running Ziffr and n8n; test/feed.test.ts runs these steps"
+ziffr-stack-helper feed connect live
+```
+
+It prints the two values to propose the Feed with, asks for the proposal's number, opens the confirm page and takes the code from the browser, or typed.
+
+The helper names the Workspace the key belongs to. If it is not the one in `workspaceId`, or Ziffr names another host than your `ziffrUrl`, nothing is made in n8n and you are told to revoke the key. Otherwise the helper stores the key in an n8n credential that n8n sends only to the host of your `ziffrUrl`, imports the automation template switched off, and lists what is left: other sign-ins, values to fill in, and switching it on. An automation that is already there for this Feed is not changed; you are told which nodes need the new credential.
+
+The code comes back to `http://127.0.0.1:<port>/ziffr-feed` on the machine the helper runs on. If your browser is on another machine, type the code instead (ask your assistant to claim with `typeCode`, or use the command). The helper keeps its side of the exchange in memory only, for 30 minutes: after a restart, prepare and propose again. If something fails after the key was made, the helper says so: revoke the key in Ziffr (Connections, Coming in, Feeds), then choose **New code** on the proposal's page.
 
 ## Put an automation into a Starter Kit
 
@@ -120,4 +150,4 @@ A secret is never an argument and never appears in an answer. At a terminal, `cr
 
 ## Test
 
-`pnpm --filter @ziffr/stack-helper test` runs the rules. To run the tests against a real n8n too, start a throw-away one and give its address and an API key in `STACK_HELPER_TEST_N8N_URL` and `STACK_HELPER_TEST_N8N_KEY`: the tests create and delete things there.
+`pnpm --filter @ziffr/stack-helper test` runs the rules and claims a Feed from a stand-in Ziffr. To run the tests against a real n8n too, start a throw-away one and give its address and an API key in `STACK_HELPER_TEST_N8N_URL` and `STACK_HELPER_TEST_N8N_KEY`: the tests create and delete things there.
