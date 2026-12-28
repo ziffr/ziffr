@@ -1,4 +1,5 @@
-# Dogfood (ticket #436): once a day, the release downloads, stars, forks, watchers and releases published of this repository go as values into the
+# Dogfood (ticket #436): once a day, the figures of this repository that the GitHub Feed reads (release downloads, stars,
+# forks, watchers, releases, code and contributors, issues, pull requests, builds and health) go as values into the
 # Workspace on app.ziffr.net, through the GitHub Feed (packages/feed-github, docs/guides/github-feed.md). Without the
 # repository secret ZIFFR_DOGFOOD_FEED_KEY the job says so and succeeds. Reads only public GitHub data; the Feed Key
 # is the one secret and goes only to app.ziffr.net.
