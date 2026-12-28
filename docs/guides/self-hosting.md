@@ -507,6 +507,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file. |
 | `ZIFFR_MARKETPLACE_URL` | Marketplace address | `https://marketplace.ziffr.net` | Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network. |
+| `ZIFFR_MARKETPLACE_SIGNALS` | Anonymous counts | `on`, `off` | While the connection is on, this server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's name and which of these, nothing about a person, a Workspace or this server. Off sends none. Empty: on. |
 
 **Check against bots**
 
