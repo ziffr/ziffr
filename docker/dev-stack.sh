@@ -13,7 +13,7 @@
 # The key goes into the stack helper's own settings file (mode 600, outside any repository) and nowhere else.
 # Without a terminal: ZIFFR_AUTOMATION_OWNER_EMAIL, ZIFFR_AUTOMATION_OWNER_PASSWORD, ZIFFR_DEV_API_KEY=yes,
 # ZIFFR_DEV_ASSISTANT=yes, ZIFFR_DIR, ZIFFR_IMAGE, ZIFFR_HTTP_PORT and the other ports of docker/README.md; on a server
-# also ZIFFR_SMTP_URL and ZIFFR_MAIL_FROM.
+# also ZIFFR_SMTP_URL and ZIFFR_MAIL_FROM. ZIFFR_AUTOMATION_PUBLIC (all, hooks or none) is kept in the settings file.
 set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
@@ -79,6 +79,8 @@ case "${1:-start}" in
     ;;
   *) fail "$usage" ;;
 esac
+exposed=${ZIFFR_AUTOMATION_PUBLIC:-}
+case "$exposed" in "" | all | hooks | none) ;; *) fail "ZIFFR_AUTOMATION_PUBLIC must be all, hooks or none." ;; esac
 command -v docker > /dev/null 2>&1 || fail "Docker is needed: https://docs.docker.com/get-docker/"
 docker info > /dev/null 2>&1 || fail "Docker does not answer. Start it first."
 command -v curl > /dev/null 2>&1 || fail "curl is needed."
@@ -120,9 +122,11 @@ pack_flows() (
 # Loads the flows of folder $2 on this machine (empty: Ziffr's own, out of the app image) into Automation; $1 starts the
 # id of a flow that brings none. Flows already there are left alone (the "flows" job of dev-stack.mjs).
 load_flows() {
+  origin=""
+  [ -z "$2" ] || origin=$(cd "$2" && pwd -P) || return 1
   { if [ -n "$2" ]; then pack_flows "$2"; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
     | dc exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' || return 1
-  dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" < /dev/null
+  dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" "$origin" < /dev/null
 }
 
 has_key() { [ -f "$settings" ] && grep -q "\"n8nUrl\": \"http://localhost:$(setting ZIFFR_AUTOMATION_PORT)\"" "$settings"; }
@@ -231,11 +235,15 @@ fi
 [ -f "$dir/.env" ] || fail "No developer stack in $dir yet: run sh dev-stack.sh"
 [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] || fail "$dir holds another kind of installation. Choose another folder with ZIFFR_DIR."
 email=$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)
+# Given in this shell: kept, or the next start would open again what was closed.
+if [ "$command" = start ] && [ -n "$exposed" ]; then
+  (umask 077; { grep -v '^ZIFFR_AUTOMATION_PUBLIC=' "$dir/.env" || true; say "ZIFFR_AUTOMATION_PUBLIC=$exposed"; } > "$dir/.env.new") && mv -f "$dir/.env.new" "$dir/.env"
+fi
 # On every start: the folder and the settings file are the owner's alone, whatever was done to them since.
 chmod 700 "$dir"
 chmod 600 "$dir/.env"
 # The settings file decides, not what this shell happens to have.
-unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT COMPOSE_PROJECT_NAME COMPOSE_PROFILES ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
+unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT ZIFFR_AUTOMATION_PUBLIC ZIFFR_AUTOMATION_OWNER ZIFFR_AUTOMATION_EDITOR_URL ZIFFR_AUTOMATION_WEBHOOK_URL COMPOSE_PROJECT_NAME COMPOSE_PROFILES ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
 # n8n is this machine's way to Automation (the stack helper's); n8n_public is the one people and assistants use.
 n8n="http://localhost:$(setting ZIFFR_AUTOMATION_PORT)"
 domain=$(setting ZIFFR_DOMAIN)
@@ -334,6 +342,12 @@ chmod 700 "$dir/stack-helper"
 
 if [ "$command" = start ]; then
   say ""
+  if [ -n "$domain" ]; then
+    say "This server is public. Before you connect an assistant: sign in to $n8n_public, Settings, Instance-level MCP,"
+    say "set Allowed callback URLs to Only trusted URLs and list your assistant's (for Claude Code:"
+    say "http://localhost/callback). Until you do, n8n allows every address. Never approve a request you did not start."
+    say ""
+  fi
   if command -v claude > /dev/null 2>&1 && [ "$(ask "Add Ziffr, Automation and the stack helper to Claude Code (user scope)? Type yes: " "${ZIFFR_DEV_ASSISTANT:-no}")" = yes ]; then
     claude mcp add --scope user --transport http ziffr-dev "$url/mcp" || say "ziffr-dev was not added (there may be one already)."
     claude mcp add --scope user --transport http n8n-dev "$n8n_public/mcp-server/http" || say "n8n-dev was not added."

@@ -17,7 +17,7 @@ case "$*" in
   "volume "*) [ -n "\${VOLUMES:-}" ] ;;
   *"exec -T app tar "*) ;;
   *"exec -T automation sh -c rm "*) tar -tf - >> "$LOG" 2> /dev/null || true ;;
-  *"exec -T automation sh -c . "*) while [ "$1" != flows ]; do shift; done; echo "flows $3" >> "$LOG" ;;
+  *"exec -T automation sh -c . "*) while [ "$1" != flows ]; do shift; done; echo "flows $3 $4" >> "$LOG" ;;
   "run "*) cat > /dev/null; printf 'hash' ;;
   *"cat /app/docker/dev-stack.mjs") cat "$JOBS" ;;
   *"exec -T app node -e "*) shift 6; job=$1; shift; exec "$NODE" -e "$job" "$@" ;;
@@ -133,10 +133,28 @@ test("on a server both names go into the settings, the ports stay public, and an
     assert.match(settings, /^ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='hash'$/m);
     assert.equal(existsSync(join(s.dir, "compose.override.yml")), false);
     assert.match(r.stdout, /https:\/\/n8n\.example\.com\/mcp-server\/http/);
+    // Who may sign in is restricted before the addresses to connect to are told.
+    assert.ok(r.stdout.indexOf("Only trusted URLs") >= 0 && r.stdout.indexOf("Only trusted URLs") < r.stdout.indexOf("/mcp-server/http"));
     assert.equal(s.run({}, names).status, 0);
     assert.match(s.run({}, ["other.example.com", "n8n.example.com"]).stderr, /another place/);
     assert.match(s.run({}, ["ziffr.example.com"]).stderr, /two host names/);
     assert.match(s.run({}, ["a.example.com", "a.example.com"]).stderr, /two host names/);
+  } finally {
+    s.done();
+  }
+});
+
+test("who Automation is public to is kept for later starts, and a wrong word is refused", () => {
+  const s = stack();
+  try {
+    const kept = () => readFileSync(join(s.dir, ".env"), "utf8").match(/^ZIFFR_AUTOMATION_PUBLIC=.*$/gm);
+    assert.equal(s.run({ ZIFFR_AUTOMATION_PUBLIC: "hooks" }).status, 0);
+    assert.deepEqual(kept(), ["ZIFFR_AUTOMATION_PUBLIC=hooks"]);
+    assert.equal(s.run().status, 0);
+    assert.deepEqual(kept(), ["ZIFFR_AUTOMATION_PUBLIC=hooks"]);
+    assert.equal(s.run({ ZIFFR_AUTOMATION_PUBLIC: "none" }).status, 0);
+    assert.deepEqual(kept(), ["ZIFFR_AUTOMATION_PUBLIC=none"]);
+    assert.match(s.run({ ZIFFR_AUTOMATION_PUBLIC: "x'y" }).stderr, /all, hooks or none/);
   } finally {
     s.done();
   }
@@ -163,7 +181,7 @@ test("Ziffr's automations load on every start, and a folder of your own on reque
   const s = stack();
   try {
     assert.equal(s.run().status, 0);
-    assert.match(s.logged(), /^flows ziffr$/m);
+    assert.match(s.logged(), /^flows ziffr $/m);
     const own = join(s.dir, "own");
     mkdirSync(join(own, "deeper.json"), { recursive: true });
     writeFileSync(join(own, "mine.json"), "{}");
@@ -171,7 +189,7 @@ test("Ziffr's automations load on every start, and a folder of your own on reque
     assert.equal(s.run({}, ["flows", own]).status, 0);
     assert.match(s.logged(), /^\.\/mine\.json$/m);
     assert.doesNotMatch(s.logged(), /linked|deeper/);
-    assert.match(s.logged(), /^flows local$/m);
+    assert.match(s.logged(), /^flows local \S+\/own$/m);
     assert.match(s.run({}, ["flows", join(s.dir, "none")]).stderr, /is not a folder/);
   } finally {
     s.done();
