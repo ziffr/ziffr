@@ -63,7 +63,8 @@ async function poolOf(ws: string): Promise<Pool | null> {
 /** Whether this person may know how much of the Pool is used: an Organisation Admin; and, only while billing is not at
  * the Organisation, the Workspace's Billing Owner. Nobody else, and no program. */
 async function maySeePool(actor: Actor, organisationId: string): Promise<boolean> {
-  if (actor.key) return false;
+  // `viaKey` too: `creatorOf` turns a key into its creator's Actor and drops `key`.
+  if (actor.key || actor.viaKey) return false;
   if (await isAdminHoldingRole(actor.personId, organisationId)) return true;
   if (await workspacePlanAtOrganisation(actor)) return false;
   return (await billingOwnerOf(actor.workspaceId)) === actor.personId;
