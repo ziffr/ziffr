@@ -32,7 +32,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
     // A fieldset is as wide as its widest content unless told otherwise, and the file picker is wide on a phone.
     <fieldset className="min-w-0">
       <legend className="mb-1 text-xs font-medium">Logo (optional)</legend>
-      <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Starter Kits page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share.</p>
+      <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Starter Kits page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share. It is not the square Icon of a Marketplace listing: that is a separate picture, which you add on the Marketplace after publishing.</p>
       <div className="flex flex-wrap items-center gap-2">
         {themes.length > 0 && (
           <NativeSelect aria-label="Take the logo of an App Content" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)}>

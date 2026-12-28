@@ -249,54 +249,6 @@ function plannerTo() {
   return w;
 }
 
-// ---- Slack: one channel, messages of our own bot, replies only from their threads ----
-const SLACK_API = "https://slack.com/api";
-const SLACK = { cred: ["predefined", "slackApi", "Slack account"] };
-const SLACK_FIELDS = [["channel", "REPLACE-WITH-THE-CHANNEL-ID"], ["botUserId", "REPLACE-WITH-THE-BOT-USER-ID"]];
-function slackFrom() {
-  const c = SLACK.cred;
-  const w = new WF("slack-from", "Ziffr to Slack");
-  w.note("Ziffr to Slack\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the Slack channel id and your Slack app's bot user id (Slack: auth.test).\n2. Add the Slack credential (the bot token) to the HTTP Request nodes. The bot must be a member of the channel.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr (events: action.created, action.done, alert.fired).\n\n" + SELF_HOSTED + " Details: docs/automations/slack.md", 340);
-  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, ...SLACK_FIELDS], 220, 300);
-  w.code("Verify and filter", fill(code("slack-verify"), { HEADING: code("heading").trimEnd() }), 440, 300);
-  w.copy(BASE.answer, 660, 300);
-  const sw = clone(BASE.switch);
-  const vals = sw.parameters.rules.values;
-  const alert = clone(vals[1]);
-  vals[1].conditions.conditions[0].rightValue = "done"; vals[1].outputKey = "done";
-  alert.conditions.conditions[0].id = nid("slack-from", "swalert"); alert.conditions.conditions[0].rightValue = "alert"; alert.outputKey = "alert";
-  vals.push(alert);
-  w.copy(sw, 880, 300);
-  w.http("Read channel", "GET", `${SLACK_API}/conversations.history`, c, 1100, 160, { query: [["channel", "={{ $('Settings').first().json.channel }}"], ["limit", "100"]] });
-  w.code("Find by ref", code("slack-find"), 1320, 160);
-  w.copy(BASE.if, 1540, 160);
-  w.http("Post message", "POST", `${SLACK_API}/chat.postMessage`, c, 1760, 260, { body: "={{ JSON.stringify($('Verify and filter').first().json.messageBody) }}" });
-  w.code("Prepare link", code("slack-prepare"), 1980, 160);
-  w.http("Say done in thread", "POST", `${SLACK_API}/chat.postMessage`, c, 1100, 380, { body: "={{ JSON.stringify($json.doneBody) }}" });
-  w.http("Tick message", "POST", `${SLACK_API}/reactions.add`, c, 1320, 380, { body: "={{ JSON.stringify($('Verify and filter').first().json.tickBody) }}" });
-  w.http("Post alert", "POST", `${SLACK_API}/chat.postMessage`, c, 1100, 540, { body: "={{ JSON.stringify($json.alertBody) }}" });
-  w.copy(BASE.signFrom, 2200, 160); w.copy(BASE.callFrom, 2420, 160);
-  for (const [a, b, o] of [["Ziffr event", "Settings", 0], ["Settings", "Verify and filter", 0], ["Verify and filter", "Answer Ziffr", 0], ["Answer Ziffr", "What to do", 0], ["What to do", "Read channel", 0], ["What to do", "Say done in thread", 1], ["What to do", "Post alert", 2], ["Say done in thread", "Tick message", 0], ["Read channel", "Find by ref", 0], ["Find by ref", "Already there?", 0], ["Already there?", "Prepare link", 0], ["Already there?", "Post message", 1], ["Post message", "Prepare link", 0], ["Prepare link", "Sign request", 0], ["Sign request", "Call Ziffr", 0]]) w.link(a, b, o);
-  return w;
-}
-function slackTo() {
-  const c = SLACK.cred;
-  const w = new WF("slack-to", "Slack to Ziffr");
-  w.note("Slack to Ziffr\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the Slack channel id, the bot user id and who may answer (Slack user ids, comma separated, or ANYONE).\n2. Add the Slack credential (the bot token; scopes channels:history, groups:history for a private channel, reactions:read) to the Read channel and Read thread nodes.\n3. Activate the workflow. Every 5 minutes it looks at the newest tasks the bot posted: a :white_check_mark: reaction marks the Task done, and replies in a message's thread become messages in the Thread.\n\n" + SELF_HOSTED + " Details: docs/automations/slack.md", 340);
-  w.add("Every 5 minutes", "n8n-nodes-base.scheduleTrigger", { rule: { interval: [{ field: "minutes", minutesInterval: 5 }] } }, 0, 300, 1.2);
-  w.settings([...BASE_FIELDS, ...SLACK_FIELDS, ["allowedUsers", "REPLACE-WITH-THE-SLACK-USER-IDS-WHO-MAY-ANSWER"]], 220, 300);
-  w.http("Read channel", "GET", `${SLACK_API}/conversations.history`, c, 440, 300, { query: [["channel", "={{ $('Settings').first().json.channel }}"], ["limit", "100"]] });
-  w.code("Our messages", code("slack-ours"), 660, 300);
-  w.http("Read thread", "GET", `${SLACK_API}/conversations.replies`, c, 880, 300, { query: [["channel", "={{ $json.channel }}"], ["ts", "={{ $json.ts }}"], ["limit", "100"]] });
-  w.code("Changes to tell Ziffr", code("slack-changes"), 1100, 300);
-  w.copy(BASE.signTo, 1320, 300).parameters.jsCode = code("slack-sign");
-  w.copy(BASE.callTo, 1540, 300).onError = "continueRegularOutput";
-  w.code("Remember what Ziffr took", code("slack-remember"), 1760, 300);
-  for (const [a, b] of [["Every 5 minutes", "Settings"], ["Settings", "Read channel"], ["Read channel", "Our messages"], ["Our messages", "Read thread"], ["Read thread", "Changes to tell Ziffr"], ["Changes to tell Ziffr", "Sign request"], ["Sign request", "Call Ziffr"], ["Call Ziffr", "Remember what Ziffr took"]]) w.link(a, b);
-  return w;
-}
-
-/** Every template: file name to the exact text that belongs in docs/automations. */
 // ---- Feed templates (spec 0043): another system's figures into Ziffr through a Feed ----
 // Every one reads a few figures on a schedule, shapes them into { metric, period?, value } items (feed-shape.js), sends them
 // to the Feed endpoint with the Feed Key in an n8n credential, and fails the run when Ziffr refuses an item (feed-answers.js).
@@ -1329,7 +1281,6 @@ export function generate() {
     "asana-from-ziffr.json": asanaFrom(asana), "asana-to-ziffr.json": listTo(asana),
     "todoist-from-ziffr.json": todoistFrom(), "todoist-to-ziffr.json": todoistTo(),
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
-    "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "zendesk-feed.json": zendeskFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };

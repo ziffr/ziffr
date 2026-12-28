@@ -225,7 +225,7 @@ export const THEMES: Record<string, DeckDrawingInput["theme"]> = {
   ...Object.fromEntries(STANDARD_THEMES.map((t) => [t.key, look(t.tokens, { footer: "Confidential · Northwind GmbH", logo: LOGO, logo_ratio: 4 })])),
   starter: look(STARTER_THEME.tokens),
   franklin: look({ ...light, accent: "#B24A38", fontHeading: "libre-franklin", fontBody: "libre-franklin" }, { logo: LOGO, logo_ratio: 4 }),
-  georgia: look({ ...standard("paris"), fontHeading: "georgia", fontBody: "arial" }, { show_slide_number: false }),
+  georgia: look({ ...standard("oslo"), fontHeading: "georgia", fontBody: "arial" }, { show_slide_number: false }),
   mono: look({ ...standard("ziffr-dark"), fontHeading: "ibm-plex-mono", fontBody: "geist-mono" }),
   // The fonts Ziffr serves that the standard Themes do not set: each as headline font and as text font.
   frontpage: look({ ...light, fontHeading: "bricolage-condensed", fontBody: "newsreader" }, { footer: "Confidential · Northwind GmbH", logo: LOGO, logo_ratio: 4 }),

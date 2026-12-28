@@ -28,7 +28,7 @@ import { bundledPacks, installIncludedPack, readIncludedPack } from "./included-
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { mailOn } from "./mail";
 import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
-import { marketplacePackToStart } from "./marketplace";
+import { FILE_CHANGED, marketplacePackToStart } from "./marketplace";
 import { saveSeriesRows } from "./metrics";
 import type { Pack } from "./pack";
 import { installManifest, itemHash, storedItems, type PackPreview, type LooksReport } from "./packs";
@@ -125,7 +125,6 @@ const AGAIN = "Answer the questions again.";
 const SET_UP = "This Starter Kit is set up here already. Open the Starter Kits page to see it or add to it.";
 const GONE = "This set-up cannot go on from here. Press Try again.";
 const OTHER_SOURCE = "This Workspace has this Starter Kit from another source: open it on the Starter Kits page.";
-const CHANGED = "The Marketplace's file for this Starter Kit is not the one you looked at. Reload this page and look at it again. Nothing was installed.";
 
 // ---- The Pack ----
 
@@ -760,7 +759,7 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
   const refused = source.blocked ?? stands.blocked ?? (await ended(actor));
   if (refused) throw new Refused(refused);
   // What is about to be installed is the file the person looked at and confirmed, or nothing is.
-  if (source.fileMark !== null && answers.confirmed?.fileMark !== source.fileMark) throw new Refused(CHANGED);
+  if (source.fileMark !== null && answers.confirmed?.fileMark !== source.fileMark) throw new Refused(FILE_CHANGED);
   const { open } = stands;
   if (run && (!open || run.id !== open.id || run.step !== open.step)) throw new Refused(GONE);
 
