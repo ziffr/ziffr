@@ -131,6 +131,8 @@ const KEPT_BY: Record<string, How> = {
   "docker/pdf-render.mjs": via("the optional PDF service: its browser loads only its own app, and core asks it for nothing on a Showcase-only Installation (deck-pdf.ts)"),
   "docker/pdf-render.test.mjs": via("the service's own test, on this machine alone; not part of the running stack"),
   "docker/migrate.mjs": via("calls only the stack's own Supabase (SUPABASE_URL) to apply and seed"),
+  "docker/dev-stack.mjs": via("the developer stack's jobs, run by hand through docker/dev-stack.sh: they call only the stack's own Automation and mail catcher; docker/init.mjs refuses Automation when ZIFFR_SHOWCASE_ONLY is on"),
+  "docker/dev-stack.test.mjs": via("the script's own test, against a stand-in on this machine alone; not part of the running stack"),
   "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
   "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
   "packages/feed-github/src/index.ts": via("a Feed is a program of its own (ADR 0006), never run by this app"),
