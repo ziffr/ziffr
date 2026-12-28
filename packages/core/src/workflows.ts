@@ -245,17 +245,24 @@ function refuseLoosening(was: WorkflowConfig, next: WorkflowConfig | null): void
   if (why) throw new WorkflowRefused(why);
 }
 
-/** A Workflow of the actor's workspace that the actor owns, or Forbidden; returns its stored steps. */
-async function ownWorkflow(actor: Actor, id: number): Promise<WorkflowConfig | null> {
-  const { data } = await db().from("workflows").select("id, owner_id, config").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+/** A Workflow of the actor's workspace that the actor owns, or Forbidden: its stored steps and when they were written,
+ * read together so that a check of the steps holds for exactly that version. */
+async function ownVersion(actor: Actor, id: number): Promise<{ config: WorkflowConfig | null; updatedAt: string | null }> {
+  const { data } = await db().from("workflows").select("id, owner_id, config, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data || data.owner_id !== actor.personId) throw new Forbidden();
-  return ((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | null) ?? null;
+  return { config: ((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | null) ?? null, updatedAt: (data.updated_at as string | null) ?? null };
+}
+
+/** The stored steps of a Workflow the actor owns, or Forbidden. */
+async function ownWorkflow(actor: Actor, id: number): Promise<WorkflowConfig | null> {
+  return (await ownVersion(actor, id)).config;
 }
 
 /** Saves a Workflow: a new one (Guests create nothing) or one the actor owns. Returns its id. */
 export async function saveWorkflow(actor: Actor, id: number | null, name: string, config: WorkflowConfig, opts: { message?: string; keepPeople?: boolean; keepWebhooks?: boolean } = {}): Promise<number> {
   let stored: WorkflowConfig | null = null;
-  if (id) stored = await ownWorkflow(actor, id);
+  let storedAt: string | null = null;
+  if (id) ({ config: stored, updatedAt: storedAt } = await ownVersion(actor, id));
   if (id) await assertKitOpen(actor.workspaceId, "workflow", id);
   const row = { name: String(name ?? "").trim().slice(0, 80) || "Untitled workflow", config: await cleanConfig(actor, config, stored, opts.keepWebhooks, id), updated_at: new Date().toISOString() };
   if (id) await refuseUnseeingApprovers(actor.workspaceId, await metricIdsOn(actor.workspaceId, id), row.config);
@@ -267,7 +274,7 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
     // The caller (an Access Key without "workflows:people") may not decide who approves or who is told: the Approve and
     // Tell steps must be exactly those stored (none for a new Workflow). Checked here, where every save passes.
     const was = stored ? await cleanConfig(actor, stored, stored, true, id) : { dueWorkingDays: 0, steps: [] };
-    if (id) seen = ((await db().from("workflows").select("updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single()).data?.updated_at as string | undefined) ?? null;
+    seen = storedAt;
     if (peopleSteps(row.config) !== peopleSteps(was)) throw new WorkflowRefused("This key cannot choose who approves or who is told: send the Approve and Tell steps exactly as they were read, or none for a new Workflow.");
     refuseLoosening(was, row.config);
   }

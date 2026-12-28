@@ -103,7 +103,8 @@ async function ziffr(data: Record<string, unknown>, written: string[]): Promise<
     if (req.method !== "GET") written.push(`${req.method} ${path}`);
     res.setHeader("content-type", "application/json");
     const found = data[path];
-    res.end(JSON.stringify(found ?? { items: [], next_cursor: null }));
+    if (found === 404) res.statusCode = 404;
+    res.end(JSON.stringify(found === 404 ? { error: "not found" } : found ?? { items: [], next_cursor: null }));
   });
   servers.push(server);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -142,5 +143,103 @@ describe("the question before writing", () => {
     expect(second.done).toBe(false);
     expect(second.needsYes![0]!.code).not.toBe(first.needsYes![0]!.code);
     expect(written.filter((w) => !w.includes("/setups/check"))).toEqual([]);
+  });
+});
+
+describe("what a move must not do", () => {
+  const metric = (slug: string, name: string, more: object = {}) => ({ slug, name, workflow: null, formula: null, kind: "number", tags: [], sources: [], derived: false, ...more });
+  const side = (metrics: ReturnType<typeof metric>[], workflows: (Record<string, unknown> & { id: number; name: string })[] = [], more: Record<string, unknown> = {}) => Object.fromEntries([
+    ["/themes", { themes: [] }], ["/view-designs", { view_designs: [] }], ["/metrics", { items: metrics, next_cursor: null, slug: "made" }], ["/workflows", { items: workflows.map(({ id, name }) => ({ id, name })), next_cursor: null }],
+    ...metrics.map((m) => [`/metrics/${m.slug}`, m]), ...workflows.map((w) => [`/workflows/${w.id}`, w.unreadable ? 404 : w]), ...Object.entries(more),
+  ]);
+  const run = async (source: object, dest: object, ask: (q: Question) => Promise<boolean> = async () => false) => {
+    const written: string[] = [];
+    const [from, to] = [await ziffr(source as never, written), await ziffr(dest as never, written)];
+    const folder = mkdtempSync(join(tmpdir(), "defs-"));
+    const settings = { home: folder, folder, targets: new Map([["dev", { name: "dev", ziffrUrl: from, ziffrApiKey: "a" }], ["live", { name: "live", ziffrUrl: to, ziffrApiKey: "b" }]]) };
+    const asked: Question[] = [];
+    const answer = await applyDefinitions({ settings, ask: async (q) => (asked.push(q), ask(q)) }, "dev", "live");
+    return { answer, asked, text: asked[0]?.lines.join("\n") ?? "", written: written.filter((w) => !w.includes("/setups/check")) };
+  };
+
+  it("does not take a live Metric of the same slug for a new one", async () => {
+    const source = side([metric("cost", "Cost"), metric("margin", "Margin", { formula: "{cost}*2", derived: true })]);
+    const dest = side([metric("cost", "Other", { retention: null }), metric("margin", "Margin", { formula: "{cost}*3", derived: true })]);
+    const written: string[] = [];
+    const [from, to] = [await ziffr(source, written), await ziffr(dest, written)];
+    const folder = mkdtempSync(join(tmpdir(), "defs-"));
+    const settings = { home: folder, folder, targets: new Map([["dev", { name: "dev", ziffrUrl: from, ziffrApiKey: "a" }], ["live", { name: "live", ziffrUrl: to, ziffrApiKey: "b" }]]) };
+    const asked: Question[] = [];
+    await applyDefinitions({ settings, ask: async (q) => (asked.push(q), false) }, "dev", "live", { asNew: ["cost"] });
+    const text = asked[0]!.lines.join("\n");
+    expect(text).toContain("the new Metric Cost");
+    expect(text).not.toContain("new:cost");
+  });
+
+  it("writes only the Metrics marked changed", async () => {
+    const same = metric("rev", "Revenue");
+    const out = await run(side([same, metric("cost", "Cost", { description: "x" })]), side([same, metric("cost", "Cost")]), async () => true);
+    expect(out.written).toEqual(["PATCH /metrics/cost"]);
+  });
+
+  it("lists a Workflow that is not yours as unclear and reads the others", async () => {
+    const w = (id: number, name: string, more: object = {}) => ({ id, name, steps: [], ...more });
+    const out = await run(side([], [w(1, "Mine", { due_working_days: 3 }), w(2, "Theirs", { unreadable: true })]), side([], []));
+    expect(out.text).toContain("new: workflow Mine");
+    expect(out.text).toContain("unclear, not written: workflow Theirs");
+  });
+
+  it("writes nothing of a kind the destination cannot be read for, and assigns no Workflow from it", async () => {
+    const source = side([metric("rev", "Revenue", { workflow: { id: 1, name: "Flow" } })], [{ id: 1, name: "Flow", steps: [] }], { "/themes": { themes: [{ name: "Dark", file: { a: 1 } }] } });
+    const out = await run(source, side([], [], { "/workflows": 404, "/themes": 404 }), async () => true);
+    expect(out.written).toEqual(["POST /metrics"]);
+    expect(out.text).toContain("unclear, not written: theme Dark");
+    expect(out.text).not.toContain("workflow: \"Flow\"");
+  });
+
+  it("does not assign a Workflow name that is there twice", async () => {
+    const flow = (id: number) => ({ id, name: "Flow", steps: [] });
+    const out = await run(side([metric("rev", "Revenue", { workflow: { id: 1, name: "Flow" } })], [flow(1)]), side([], [flow(5), flow(6)]));
+    expect(out.text).toContain("More than one Workflow is named");
+    expect(out.text).not.toContain("workflow: \"Flow\"");
+  });
+
+  it("keeps Targets that a holding Workflow judges values against", async () => {
+    const flow = { id: 5, name: "Held", steps: [{ type: "check", change_pct: 50, outside_target: true }, approve("unusual")] };
+    const to = side([metric("rev", "Revenue", { target_min: 10, target_max: 20, workflow: { id: 5, name: "Held" } })], [flow]);
+    const out = await run(side([metric("rev", "Revenue", { target_min: 2, target_max: null, description: "new" })]), to);
+    expect(out.text).not.toContain("target_min: 10");
+    expect(out.text).not.toContain("target_max: 20");
+    expect(out.text).toContain("stays as on the destination");
+  });
+
+  it("asks again when the destination changed while the person was asked", async () => {
+    const source = side([metric("rev", "Revenue", { description: "new" })]);
+    const dest = side([metric("rev", "Revenue", { description: "old" })]);
+    let times = 0;
+    const out = await run(source, dest, async () => {
+      if (++times === 1) (dest["/metrics/rev"] as { description: string }).description = "changed meanwhile";
+      return times === 1;
+    });
+    expect(out.asked).toHaveLength(2);
+    expect(out.asked[1]!.code).not.toBe(out.asked[0]!.code);
+    expect(out.answer.done).toBe(false);
+    expect(out.written).toEqual([]);
+  });
+
+  it("keeps a remind step only the destination has, and lists a Theme field only it has", async () => {
+    const remind = { type: "remind", days_before: 2 };
+    expect(mergedSteps({ steps: [] }, { steps: [remind] }).steps).toEqual([remind]);
+    const theme = (file: object) => ({ "/themes": { themes: [{ name: "T", file }] } });
+    const out = await run(side([], [], theme({ a: 1 })), side([], [], theme({ a: 1, only: "here" })));
+    expect(out.text).toContain("only: \"here\" -> none");
+  });
+
+  it("refuses a reassignment that drops the summary lock or a Checklist Item", () => {
+    const w = (id: number, name: string, more: object) => ({ id, name, steps: [], ...more });
+    for (const more of [{ lock_summary: true }, { steps: [item("a")] }]) {
+      expect(weakerApproval({ id: 1 }, "Next", [w(1, "Now", more), w(2, "Next", {})])).toContain("not reassigned");
+      expect(weakerApproval({ id: 1 }, "Next", [w(1, "Now", more), w(2, "Next", more)])).toBeUndefined();
+    }
   });
 });

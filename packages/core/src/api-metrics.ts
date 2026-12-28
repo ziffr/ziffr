@@ -23,7 +23,7 @@ import { metricDeletionWords } from "./metric-delete";
 import { cleanTagNames } from "./tag-names";
 import { metricTagNames } from "./tag-sight";
 import { setMetricTags } from "./tags";
-import { checkWorkflowChoice, type WorkflowRef } from "./api-metric-workflow";
+import { checkWorkflowChoice, targetLoosening, type WorkflowRef } from "./api-metric-workflow";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
 import { addSubmitters, assertSeriesFitsRating, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
@@ -465,6 +465,8 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   if (lo !== null && hi !== null && lo > hi) throw new MetricChangeRefused("The lower target is above the upper one.");
   for (const v of [p.target_min, p.target_max]) if (v !== undefined && v !== null && !inRange(v)) throw new MetricChangeRefused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
   const range = rangeAsked(p);
+  const looser = await targetLoosening(actor, metric, { min: p.target_min, max: p.target_max });
+  if (looser) throw new MetricChangeRefused(looser);
   // Only these parts, whatever else the patch holds.
   // Other Names are untrusted words: checked before the first change.
   assertOtherNames(p.other_names, p.name ?? metric.name);

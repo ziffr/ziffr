@@ -86,6 +86,22 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   return { id: target, from: current };
 }
 
+/** Why this caller may not set these Targets, or null. Where the Metric's Workflow holds back Unusual Values and judges
+ * them against the Target, widening or removing it lets values through unchecked: only a person, or a key that may
+ * choose people, does that. `next` leaves out what is not being set. */
+export async function targetLoosening(actor: Actor | KeyActor, metric: Pick<Metric, "id" | "target_min" | "target_max">, next: { min?: number | null; max?: number | null }): Promise<string | null> {
+  const [min, max] = [metric.target_min ?? null, metric.target_max ?? null];
+  const wider = (min !== null && next.min !== undefined && (next.min === null || next.min < min)) || (max !== null && next.max !== undefined && (next.max === null || next.max > max));
+  if (!wider || (await mayChoosePeople(actor))) return null;
+  const ws = actor.workspaceId;
+  const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", ws).maybeSingle();
+  if (!row?.workflow_id) return null;
+  const w = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", row.workflow_id).eq("workspace_id", ws).maybeSingle()).data);
+  const steps = (w?.config as WorkflowConfig | undefined)?.steps ?? [];
+  const holds = steps.some((x) => x.type === "approve" && x.values !== "every") && steps.some((x) => x.type === "check" && x.outsideTarget);
+  return holds ? "This Metric's Workflow holds back values outside the target, so this key cannot widen or remove the target; do it in Ziffr." : null;
+}
+
 /** The first period, from the last one that ended, whose Due Date is today or later and that a Schedule would list
  * (schedule.ts): no value is in, and it ended on or after the day the Metric and the actor's own Token existed, or
  * somebody was asked for it. An earlier one Ziffr may never ask for, so it is never called due. Reads periods only. */

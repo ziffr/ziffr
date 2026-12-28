@@ -24,13 +24,16 @@ export type NotWritten = { what: string; why: string };
 /** Choices of the person: source Metric slugs to be made new although one of the same name is there. */
 export type Choices = { asNew?: string[] };
 
-type Side = { metrics: Row[]; archived: Row[]; workflows: Row[]; dashboards: Row[]; themes: Row[]; viewDesigns: Row[] };
+/** What was read of one side. `unread` names the kinds whose list could not be read; a Workflow that alone could not be
+ * read (it is someone else's) stays listed, marked `unreadable`. */
+type Side = { metrics: Row[]; archived: Row[]; workflows: Row[]; dashboards: Row[]; themes: Row[]; viewDesigns: Row[]; unread: Set<Kind> };
 
 /** A read the key may not be allowed to make: then that kind is left out and said so. */
-async function readable<T>(what: string, run: () => Promise<T[]>, notes: NotWritten[]): Promise<T[]> {
+async function readable<T>(what: string, run: () => Promise<T[]>, notes: NotWritten[], failed: () => void): Promise<T[]> {
   try {
     return await run();
   } catch (e) {
+    failed();
     notes.push({ what, why: `Not compared, it could not be read: ${(e as Error).message}` });
     return [];
   }
@@ -48,14 +51,22 @@ async function read(api: ZiffrApi, where: string, notes: NotWritten[]): Promise<
   // A Total's own answer says which Metrics it adds up.
   for (const m of metrics) if (m.total) m.total.parts = (await api.get<Row>(`${metricPath(m)}/total`)).parts;
   const archived = await api.all<Row>("/metrics?archived=true&include_hidden=true");
-  const at = (what: string) => `${what} of ${where}`;
+  const unread = new Set<Kind>();
+  const kind = <T>(k: Kind, what: string, run: () => Promise<T[]>) => readable(`${what} of ${where}`, run, notes, () => unread.add(k));
+  // One Workflow at a time: the list also names those of others, whose details this key may not read.
+  const workflows = async () => {
+    const rows: Row[] = [];
+    for (const w of await api.all<Row>("/workflows")) rows.push(await api.get<Row>(`/workflows/${w.id}`).catch(() => ({ id: w.id, name: w.name, unreadable: true })));
+    return rows;
+  };
   return {
     metrics,
     archived,
-    workflows: await readable(at("Workflows"), async () => details(await api.all<Row>("/workflows"), (w) => `/workflows/${w.id}`), notes),
-    dashboards: await readable(at("Dashboards"), async () => details(await api.all<Row>("/dashboards"), (d) => `/dashboards/${d.id}`), notes),
-    themes: await readable(at("Themes"), async () => (await api.get<Row>("/themes")).themes as Row[], notes),
-    viewDesigns: await readable(at("View Designs"), async () => (await api.get<Row>("/view-designs")).view_designs as Row[], notes),
+    workflows: await kind("workflow", "Workflows", workflows),
+    dashboards: await kind("dashboard", "Dashboards", async () => details(await api.all<Row>("/dashboards"), (d) => `/dashboards/${d.id}`)),
+    themes: await kind("theme", "Themes", async () => (await api.get<Row>("/themes")).themes as Row[]),
+    viewDesigns: await kind("view design", "View Designs", async () => (await api.get<Row>("/view-designs")).view_designs as Row[]),
+    unread,
   };
 }
 
@@ -145,9 +156,9 @@ function matchMetrics(source: Side, dest: Side, links: { from: string; to: strin
   return source.metrics.map((m) => out.get(m.slug)!);
 }
 
-/** What differs of a matched Metric, as a patch; the formula only when every input has its match. */
-/** Takes out of a patch whatever would loosen a safeguard of a Metric on the destination, and says so. */
-export function keepSafeguards(from: Row, to: Row, patch: Row, what: string, notes: NotWritten[]): void {
+/** Takes out of a patch whatever would loosen a safeguard of a Metric on the destination, and says so. `holds`: its
+ * Workflow there holds back Unusual Values judged against the Target (or cannot be read). */
+export function keepSafeguards(from: Row, to: Row, patch: Row, what: string, notes: NotWritten[], holds = false): void {
   const range = (m: Row) => m.allowed_range as { status?: string; min?: number | null; max?: number | null } | undefined;
   const mine = range(from);
   const theirs = range(to);
@@ -182,15 +193,47 @@ export function keepSafeguards(from: Row, to: Row, patch: Row, what: string, not
     delete patch.submission_rule;
     notes.push({ what, why: "The destination refuses a second value for a period, and keeps it that way." });
   }
+  if (holds) {
+    let kept = false;
+    for (const [field, wider] of [["target_min", (a: number, b: number) => a < b], ["target_max", (a: number, b: number) => a > b]] as const) {
+      const live = to[field] as number | null | undefined;
+      const next = patch[field] as number | null | undefined;
+      if (live === null || live === undefined || next === undefined || (next !== null && !wider(next, live))) continue;
+      delete patch[field];
+      kept = true;
+    }
+    if (kept) notes.push({ what, why: "Its Workflow there holds back values outside the Target: a Target that would be wider or gone stays as on the destination. Change it in Ziffr." });
+  }
 }
 
-function metricPatch(from: Row, to: Row, slugs: Map<string, string>, notes: NotWritten[] = []): Row {
+/** Whether the destination Metric's Workflow holds back Unusual Values judged against its Target, or cannot be read. */
+function holdsByTarget(to: Row, dest: Side): boolean {
+  if (!to.workflow) return false;
+  const w = dest.workflows.find((x) => x.id === to.workflow.id);
+  if (!w || w.unreadable) return true;
+  const steps = (w.steps ?? []) as Row[];
+  return steps.some((x) => x.type === "approve" && x.values !== "every") && steps.some((x) => x.type === "check" && x.outside_target === true);
+}
+
+/** Why no Workflow of this name can be assigned on the destination, or undefined when exactly one is or will be there. */
+function unassignable(name: string, source: Side, dest: Side): string | undefined {
+  const named = (side: Side) => side.workflows.filter((w) => key(w.name) === key(name));
+  const [there, here] = [named(dest), named(source)];
+  if (dest.unread.has("workflow")) return "The Workflows there cannot be read: no Workflow is assigned.";
+  if (there.length > 1 || here.length > 1) return `More than one Workflow is named "${name}": none is assigned. Assign it in Ziffr.`;
+  if (there[0]?.unreadable) return `The Workflow "${name}" there cannot be read: it is not assigned. Assign it in Ziffr.`;
+  if (!there.length && (!here.length || here[0]!.unreadable)) return `No Workflow named "${name}" can be made there: none is assigned.`;
+  return undefined;
+}
+
+/** What differs of a matched Metric, as a patch; the formula only when every input has its match. */
+function metricPatch(from: Row, to: Row, slugs: Map<string, string>, notes: NotWritten[] = [], holds = false): Row {
   const mine = metricFields(from);
   const theirs = metricFields(to);
   const patch: Row = {};
   for (const [f, v] of Object.entries(mine)) if (stable(v) !== stable(theirs[f] ?? null)) patch[f] = v;
   const what = `Metric "${from.name}"`;
-  keepSafeguards(from, to, patch, what, notes);
+  keepSafeguards(from, to, patch, what, notes, holds);
   if (from.kind !== to.kind || stable(from.scale ?? null) !== stable(to.scale ?? null)) notes.push({ what, why: "Its kind or Rating Scale differs. Those are set when a Metric is made and are not changed afterwards." });
   if (from.formula) {
     const formula = mapFormula(from.formula, slugs);
@@ -270,6 +313,10 @@ export function mergedSteps(from: Row, to: Row | undefined): { steps: Row[]; lef
       steps.push(t);
       left.push(`${stepName(t)} is only on the destination and stays.`);
     } else if (t.type === "publish" && !steps.some((x) => x.type === "publish")) steps.push(t);
+    else if (t.type === "remind" && !steps.some((x) => x.type === "remind")) {
+      steps.unshift(t);
+      left.push("The remind step is only on the destination and stays.");
+    }
   }
   return { steps, left };
 }
@@ -286,11 +333,12 @@ function workflowPatch(from: Row, to: Row): { patch: Row; left: string[] } {
 
 /** Why a Metric is not moved from its Workflow on the destination to the one of this name: undefined when it may be. A
  * Workflow that cannot be read counts as one with an Approval. This move never writes an Approve step, so the new
- * Workflow's are the ones it has now. The new one must also lock, check and tell as the current one does. */
+ * Workflow's are the ones it has now. The new one must also lock (values and summary), check, tell and list Checklist
+ * Items as the current one does. A Send Snapshot step cannot be read through the API, so it is not compared. */
 export function weakerApproval(current: Row | null | undefined, name: string, workflows: Row[]): string | undefined {
   if (!current) return undefined;
   const now = workflows.find((w) => w.id === current.id);
-  if (!now) return "Its Workflow there cannot be read, so it is not moved to another one: assign it in Ziffr.";
+  if (!now || now.unreadable) return "Its Workflow there cannot be read, so it is not moved to another one: assign it in Ziffr.";
   const next = workflows.filter((w) => key(w.name) === key(name));
   // An Approve step that names nobody holds nothing back.
   const approve = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).find((x) => x.type === "approve" && Array.isArray(x.approvers) && x.approvers.length > 0);
@@ -298,8 +346,11 @@ export function weakerApproval(current: Row | null | undefined, name: string, wo
   const only = next.length === 1 ? next[0] : undefined;
   const tells = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).filter((x) => x.type === "tell").map(stable);
   const locks = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).some((x) => x.type === "publish" && x.lock === true);
+  const items = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).filter((x) => x.type === "checklist").map((x) => stable({ ...x, id: undefined }));
   const lost = [
     locks(now) && !locks(only) && "the lock when publishing",
+    now.lock_summary && !only?.lock_summary && "the lock of the summary",
+    items(now).some((i) => !items(only).includes(i)) && "a Checklist Item",
     checks(now) !== "[]" && checks(now) !== checks(only) && "the check step",
     tells(now).some((t) => !tells(only).includes(t)) && "a Tell step",
   ].filter(Boolean);
@@ -447,22 +498,28 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
   const items: Item[] = [];
   const patches: Patch[] = [];
   const matches = matchMetrics(source, dest, links, asNew);
-  // A new Metric's slug is not known before it is made: its own slug stands in, so that formulas and widgets can be read.
-  const slugs = new Map(matches.filter((m) => !m.unclear && !m.leftOut).map((m) => [m.from.slug as string, (m.to?.slug ?? m.from.slug) as string]));
+  // A new Metric's slug is not known before it is made. What stands in for it can be no Metric's slug (":" is in none),
+  // so it is never taken for a live Metric of the same slug.
+  const slugs = new Map(matches.filter((m) => !m.unclear && !m.leftOut).map((m) => [m.from.slug as string, (m.to?.slug ?? `new:${m.from.slug}`) as string]));
+  const names = new Map(source.metrics.map((m) => [m.slug as string, m.name as string]));
+  const spoken = (line: string) => line.replace(/\{new:([a-z0-9-]+)\}|new:([a-z0-9-]+)/g, (whole, a?: string, b?: string) => (names.has(a ?? b!) ? `the new Metric ${names.get(a ?? b!)}` : whole));
   const add = (kind: Kind, name: string, status: Item["status"], detail?: string[], patch?: unknown) => {
-    items.push({ kind, name, status, ...(detail?.length ? { detail } : {}) });
+    items.push({ kind, name, status, ...(detail?.length ? { detail: detail.map(spoken) } : {}) });
     if (patch !== undefined) patches.push({ kind, name, patch });
   };
 
   for (const [kind, mine, theirs] of [["theme", source.themes, dest.themes], ["view design", source.viewDesigns, dest.viewDesigns]] as const) {
     for (const from of mine) {
       const { to, unclear } = byName(theirs, mine, from);
-      if (unclear) add(kind, from.name, "unclear", [unclear]);
+      if (dest.unread.has(kind)) add(kind, from.name, "unclear", ["This kind cannot be read there: nothing of it is written."]);
+      else if (unclear) add(kind, from.name, "unclear", [unclear]);
       else if (to && stable(to.file) === stable(from.file)) add(kind, from.name, "same");
       else {
         const file = (from.file ?? {}) as Row;
         const was = (to?.file ?? {}) as Row;
-        const differs = Object.fromEntries(Object.entries(file).filter(([f, v]) => stable(v) !== stable(was[f] ?? null)));
+        // The file replaces the one there, so a field only the destination has is lost and is listed too.
+        const fields = [...new Set([...Object.keys(file), ...Object.keys(was)])];
+        const differs = Object.fromEntries(fields.filter((f) => stable(file[f] ?? null) !== stable(was[f] ?? null)).map((f) => [f, file[f]]));
         add(kind, from.name, to ? "changed" : "new", to ? changes(differs, was) : fieldsOf(file), file);
       }
     }
@@ -470,7 +527,10 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
   for (const from of source.workflows) {
     const { to, unclear } = byName(dest.workflows, source.workflows, from);
     const what = `Workflow "${from.name}"`;
-    if (unclear) add("workflow", from.name, "unclear", [unclear]);
+    if (dest.unread.has("workflow")) add("workflow", from.name, "unclear", ["The Workflows there cannot be read: none is written."]);
+    else if (from.unreadable) add("workflow", from.name, "unclear", ["Its details cannot be read on the source (it may be someone else's): not moved."]);
+    else if (unclear) add("workflow", from.name, "unclear", [unclear]);
+    else if (to?.unreadable) add("workflow", from.name, "unclear", ["The Workflow of this name there cannot be read (it may be someone else's): not written."]);
     else if (!to) {
       const { steps, left } = mergedSteps(from, undefined);
       notes.push(...left.map((why) => ({ what, why })));
@@ -493,16 +553,21 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
       const fields = metricFields(from);
       if (from.formula) fields.formula = mapFormula(from.formula, slugs) ?? null;
       if (from.total) fields.total_parts = counted(from).map((p) => slugs.get(p.metric) ?? p.metric);
-      if (from.workflow) fields.workflow = from.workflow.name;
+      if (from.workflow && !from.derived) {
+        const why = unassignable(from.workflow.name, source, dest);
+        if (why) notes.push({ what, why });
+        else fields.workflow = from.workflow.name;
+      }
       if (from.kind === "rating") fields.scale = from.scale;
       add("metric", `${from.name} (${from.slug})`, "new", fieldsOf(fields), fields);
     } else {
-      const patch = metricPatch(from, to, slugs, notes);
+      const patch = metricPatch(from, to, slugs, notes, holdsByTarget(to, dest));
       const was: Row = { ...metricFields(to), formula: to.formula };
       if (from.workflow && key(from.workflow.name) !== key(to.workflow?.name)) {
-        const refused = weakerApproval(to.workflow, from.workflow.name, dest.workflows);
+        const refused = unassignable(from.workflow.name, source, dest) ?? weakerApproval(to.workflow, from.workflow.name, dest.workflows);
         if (refused) notes.push({ what, why: refused });
         else {
+          if (to.workflow) notes.push({ what, why: "A Send Snapshot step cannot be read through the API, so it was not compared between the two Workflows: check it in Ziffr." });
           patch.workflow = from.workflow.name;
           was.workflow = to.workflow?.name;
         }
@@ -518,7 +583,8 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
   }
   for (const from of source.dashboards) {
     const { to, unclear } = byName(dest.dashboards, source.dashboards, from);
-    if (unclear) add("dashboard", from.name, "unclear", [unclear]);
+    if (dest.unread.has("dashboard")) add("dashboard", from.name, "unclear", ["The Dashboards there cannot be read: none is written."]);
+    else if (unclear) add("dashboard", from.name, "unclear", [unclear]);
     else {
       const widgets = widgetPlan(from, to, slugs, notes);
       if (widgets.extra.length) notes.push({ what: `Dashboard "${from.name}"`, why: `Only on the destination, left as they are (nothing is removed): ${widgets.extra.join(", ")}.` });
@@ -563,8 +629,10 @@ async function patchEach(api: ZiffrApi, path: string, patch: Row, what: string, 
 }
 
 /** Writes the plan on the destination and answers the slug each source Metric has there. */
-async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches }: Plan, notes: NotWritten[]): Promise<Map<string, string>> {
+async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches, patches }: Plan, notes: NotWritten[]): Promise<Map<string, string>> {
   const status = (kind: Kind, name: string) => items.find((i) => i.kind === kind && i.name === name)?.status;
+  // A Metric is written only where the plan marked it new or changed, and only with the fields the person was shown.
+  const planned = (from: Row, to?: Row) => patches.find((p) => p.kind === "metric" && p.name === `${from.name} (${to?.slug ?? from.slug})`)?.patch as Row | undefined;
   for (const [kind, path, mine] of [["theme", "/themes", source.themes], ["view design", "/view-designs", source.viewDesigns]] as const) {
     for (const from of mine) {
       const s = status(kind, from.name);
@@ -572,7 +640,9 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches }
     }
   }
 
-  const workflows = new Map(dest.workflows.map((w) => [key(w.name), w.id as number]));
+  // Only a name that is there once, and readable, stands for a Workflow.
+  const once = dest.workflows.filter((w) => !w.unreadable && dest.workflows.filter((x) => key(x.name) === key(w.name)).length === 1);
+  const workflows = new Map(once.map((w) => [key(w.name), w.id as number]));
   for (const from of source.workflows) {
     const what = `Workflow "${from.name}"`;
     const { to } = byName(dest.workflows, source.workflows, from);
@@ -587,12 +657,15 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches }
 
   // Metrics: a new one is made once every input of its Formula or Total has its slug there.
   const slugs = new Map(matches.filter((m) => m.to && !m.leftOut).map((m) => [m.from.slug as string, m.to!.slug as string]));
-  const workflowId = (m: Row) => (m.workflow ? workflows.get(key(m.workflow.name)) : undefined);
+  const workflowId = (m: Row, what: string) => {
+    const id = workflows.get(key(m.workflow.name));
+    if (!id) notes.push({ what, why: `The Workflow "${m.workflow.name}" was not made, so it is not assigned: assign it in Ziffr.` });
+    return id;
+  };
   // What is there is changed first, all but formulas: a new Total or Formula is judged by its inputs' units.
   for (const { from, to, leftOut } of matches) {
     if (!to || leftOut) continue;
-    const patch = metricPatch(from, to, slugs);
-    delete patch.formula;
+    const { formula: _formula, workflow: _workflow, total_parts: _parts, ...patch } = planned(from, to) ?? {};
     await patchEach(api, `/metrics/${encodeURIComponent(to.slug)}`, patch, `Metric "${from.name}"`, notes);
   }
   let waiting = matches.filter((m) => !m.to && !m.unclear && !m.leftOut).map((m) => m.from);
@@ -607,6 +680,7 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches }
       progress = true;
       const fields = metricFields(from);
       for (const f of Object.keys(fields)) if (fields[f] === null) delete fields[f];
+      const workflow = planned(from)?.workflow ? workflowId(from, what) : undefined;
       let made: Row | undefined;
       if (from.total) {
         const total: Row = { name: from.name, parts: parts.map((p) => slugs.get(p.metric)!), targets: from.total.targets };
@@ -622,7 +696,7 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches }
           // A Derived Metric takes no values, so the API refuses these.
           for (const f of ["sources", "aggregation", "submission_rule", "ask_for_note", "accepts_future_periods"]) delete input[f];
         }
-        if (!from.derived && workflowId(from)) input.workflow = workflowId(from);
+        if (workflow) input.workflow = workflow;
         made = await attempt(notes, what, () => api.post<Row>("/metrics", input));
         if (made && attainment_method) await patchEach(api, `/metrics/${made.slug}`, { attainment_method }, what, notes);
       }
@@ -635,17 +709,19 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches }
     if (!to || leftOut) continue;
     const what = `Metric "${from.name}"`;
     const path = `/metrics/${encodeURIComponent(to.slug)}`;
-    const { formula } = metricPatch(from, to, slugs);
+    const shown = planned(from, to) ?? {};
+    const formula = "formula" in shown ? mapFormula(from.formula, slugs) : undefined;
     const patch: Row = formula === undefined ? {} : { formula };
-    // Judged against the destination as it was read; this move adds no Approve step, so none appears meanwhile.
-    if (from.workflow && key(from.workflow.name) !== key(to.workflow?.name) && workflowId(from) && !weakerApproval(to.workflow, from.workflow.name, dest.workflows)) patch.workflow = workflowId(from);
+    if ("formula" in shown && formula === undefined) notes.push({ what, why: "Its Formula uses a Metric that was not made: the Formula is not written." });
+    const workflow = shown.workflow ? workflowId(from, what) : undefined;
+    if (workflow) patch.workflow = workflow;
     await patchEach(api, path, patch, what, notes);
     if (!from.total) continue;
     if (!to.total) {
       notes.push({ what, why: "It is a Total on the source and not on the destination; a Metric is not turned into a Total." });
       continue;
     }
-    const add = counted(from).filter((p) => slugs.has(p.metric) && !counted(to).some((q) => q.metric === slugs.get(p.metric))).map((p) => ({ metric: slugs.get(p.metric)! }));
+    const add = !("total_parts" in shown) ? [] : counted(from).filter((p) => slugs.has(p.metric) && !counted(to).some((q) => q.metric === slugs.get(p.metric))).map((p) => ({ metric: slugs.get(p.metric)! }));
     if (add.length) await attempt(notes, `${what}: parts`, () => api.patch(`${path}/total`, { add }));
     if (counted(to).some((q) => !counted(from).some((p) => slugs.get(p.metric) === q.metric))) notes.push({ what, why: "It adds up a Metric the source's does not; parts are not taken out by this move." });
   }
@@ -745,15 +821,22 @@ function confirmation({ items, notWritten }: Plan): string[] {
 
 /** Writes what is new or changed on `to`, after the person's yes to exactly that. Records the links and checks them. */
 export async function applyDefinitions(ctx: Context, from: string, to: string, choices: Choices = {}): Promise<Answer> {
-  const ready = await prepare(ctx, from, to, choices);
-  const { plan: p, source, dest, destApi, links } = ready;
-  const writes = p.items.filter((i) => i.status === "new" || i.status === "changed");
-  if (writes.length) {
-    // The code stands for both Workspaces, which Metric is which, every patch and everything that was read.
-    const about = [ready.from.ziffrUrl, ready.to.ziffrUrl, to, [...p.slugs], p.patches, p.notWritten, source, dest];
-    const stop = await unanswered(ctx, [question("definitions", `Write these definitions from "${from}" to "${to}" (${ready.to.ziffrUrl})?`, confirmation(p), about)]);
-    if (stop) return { ...stop, ...preview(p, to) };
+  // The code stands for both Workspaces, which Metric is which, every patch and everything that was read.
+  const ask = (r: Awaited<ReturnType<typeof prepare>>) =>
+    question("definitions", `Write these definitions from "${from}" to "${to}" (${r.to.ziffrUrl})?`, confirmation(r.plan), [r.from.ziffrUrl, r.to.ziffrUrl, to, [...r.plan.slugs], r.plan.patches, r.plan.notWritten, r.source, r.dest]);
+  const writesOf = (r: Awaited<ReturnType<typeof prepare>>) => r.plan.items.filter((i) => i.status === "new" || i.status === "changed");
+  let ready = await prepare(ctx, from, to, choices);
+  for (let round = 0; writesOf(ready).length; round++) {
+    const asked = ask(ready);
+    const stop = await unanswered(ctx, [asked]);
+    if (stop) return { ...stop, ...preview(ready.plan, to) };
+    // The person may have taken a while: what is written is what is there now, and only if it still is what they saw.
+    ready = await prepare(ctx, from, to, choices);
+    if (ask(ready).code === asked.code) break;
+    if (round === 2) return { done: false, message: "Nothing was changed: the Workspaces kept changing while you were asked. Try again when nobody else is changing them.", ...preview(ready.plan, to) };
   }
+  const { plan: p, source, dest, destApi, links } = ready;
+  const writes = writesOf(ready);
   const notes = [...p.notWritten];
   const slugs = writes.length ? await write(destApi, source, dest, p, notes) : new Map(p.matches.filter((m) => m.to && !m.leftOut).map((m) => [m.from.slug as string, m.to!.slug as string]));
   const metrics = [...links.metrics.filter((l) => !slugs.has(l.from)), ...[...slugs].map(([a, b]) => ({ from: a, to: b }))];
