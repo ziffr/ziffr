@@ -27,7 +27,7 @@ An install keeps what the file contained. An older install shows what it added.
 
 ## Saying whom a kit is for
 
-The `audience` gains `any`: the classifying parts that fit every value (needs Ziffr 0.54). A kit that says Any matches every value of that filter. **Unclassified** is only for a file that says neither, so only older files. Publishing from Ziffr refuses a draft until all four parts have values or Any (`preparePackHandOver`); installing never asks. Ziffr's own kits all have their answers.
+The `audience` gains `any`: the classifying parts that fit every value (needs Ziffr 0.55). A kit that says Any matches every value of that filter. **Unclassified** is only for a file that says neither, so only older files. Publishing from Ziffr refuses a draft until all four parts have values or Any (`preparePackHandOver`); installing never asks. Ziffr's own kits all have their answers.
 
 The publish screen reads and saves the answers with `readPackDraftClassification` and `savePackDraftClassification`.
 
