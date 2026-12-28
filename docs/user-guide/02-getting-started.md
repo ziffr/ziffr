@@ -8,7 +8,7 @@ Here you start your own Workspace, send your first number and find your way arou
 ## Sign in and name your Workspace
 
 1. On the sign-in page, enter your work email.
-2. Ziffr emails you a sign-in link. The page says **Check your email** and shows the address. **Use another address** takes you back.
+2. Ziffr emails you a sign-in link. The page shows the address and says **Type the code from your email** (or **Check your email** where the email carries no code). **Use another address** takes you back.
 3. Open the link, or type the 6-digit code on that page if the email carries one. A new person lands on [First Steps](#first-steps).
 4. Type a **Workspace name**, such as your name, your team or your company. For example: Northwind.
 5. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
@@ -249,7 +249,7 @@ A Guest with nothing shared sees "Nothing has been shared with you yet".
 
 No account is needed.
 
-1. On the sign-in page, choose **Try the demo**. It opens a made-up online shop with nine people. Its numbers move with today's date.
+1. On the sign-in page, choose **Or try the demo first**. It opens a made-up online shop with nine people. Its numbers move with today's date.
 2. Use **Viewing as** in the sidebar's footer (on a phone, in the bar at the top; **Leave the demo** is under **More**) to see Ziffr as a different person, such as the Owner, an Admin or the Guest. Each sees different numbers, and the Guest has no buttons for creating anything. Most people open on a dashboard of their own job: Sara the founder (board meeting), Anna (sales), Mia (finance), Ben (operations), Tom, Lena and Jonas (customer support) and Priya (People).
 3. Follow the **guided tour**, the card at the top of [Home](#home): a dashboard, what each person sees, an analysis, a deck, then sending a value and describing a Metric.
 4. When you are done, choose **Leave the demo**.

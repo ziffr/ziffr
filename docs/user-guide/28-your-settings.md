@@ -11,8 +11,8 @@ Your own pages are tabs under **Your settings** (open the menu with your name at
 ## Signing in
 
 1. Open your Ziffr. The page **Sign in to Ziffr** shows whenever you are not signed in.
-2. Type your address in **Work email** and choose **Send me a sign-in link**.
-3. The page says **Check your email**. Open the email and follow its link. If the email carries a 6-digit code, you can instead type it into **Code from the email** and choose **Sign in with the code**. The code helps when you read your email on another device. Its subject is "Your sign-in link", or "Confirm your email address" the first time. You land on [Home](app:/).
+2. Type your address in **Work email** and choose **Email me a link**.
+3. If the email carries a 6-digit code, the page says **Type the code from your email**: type it into **6-digit code** and choose **Sign in**, or follow the link in the email. Without a code the page says **Check your email**: follow the link. The code helps when you read your email on another device. Its subject is "Your sign-in link", or "Confirm your email address" the first time. You land on [Home](app:/).
 
 The link and the code work once, for an hour: using one ends both. A used or broken link asks you to request a new one. After 5 wrong tries a code ends: use the link, or ask for a new email. After many tries in a day, only the link signs you in for a while. Type the code only on the page where you asked for it. After your first sign-in you [start or join a Workspace](25-workspace-settings.md#starting-a-workspace). If it does not arrive, look in your spam folder. **Use another address** starts again.
 
@@ -20,15 +20,15 @@ Your Ziffr shows only the ways in that are set up for it:
 
 | On the page | What happens |
 | --- | --- |
-| **Work email**, then **Send me a sign-in link** | A link and a 6-digit code by email. No password |
+| **Work email**, then **Email me a link** | A link and a 6-digit code by email. No password |
 | **Continue with Google** (or with Microsoft, GitHub, LinkedIn) | You sign in with that account |
-| **Try the demo** | You look around a made-up company without an account, see [The demo](#the-demo) |
+| **Or try the demo first** | You look around a made-up company without an account, see [The demo](#the-demo) |
 
 - A new account, and an existing one that accepts an Invitation or uses Domain Joining, needs an address the provider or a sign-in link has proven.
 - **The link could not be sent. Try again.** means just that. After several requests close together, wait a minute. The demo still opens.
 - A Blocked User cannot sign in. Ask whoever runs your Ziffr.
 - Where this Ziffr has an **Admin Address**, Installation Admins sign in there, not here.
-- On hosted Ziffr a panel beside the form shows what Ziffr does (below it on a phone). Where a short Cloudflare check against bots is set up, the sign-in works once it has passed; if it fails, no link is sent and a new check appears. Where trials are offered, one line says a new address gets an account from the same link (see [trials](25-workspace-settings.md#on-a-ziffr-that-offers-trials)). The page follows your Appearance. A demo-only Ziffr shows **Try Ziffr** with no sign-in, only **Try the demo** and a link to run Ziffr yourself; where visitors may change it, everyone sees the changes and they go when it starts fresh, 15 minutes after a change.
+- On hosted Ziffr a panel beside the form shows what Ziffr does (below it on a phone). At an [Admin Address](29-installation-settings.md) the page is headed **Admin sign-in**, "For the people who run this Ziffr.", and has no words about new accounts, tips or the demo. Where a short Cloudflare check against bots is set up, the sign-in works once it has passed; if it fails, no link is sent and a new check appears. Where trials are offered, one line says a new address gets an account from the same link (see [trials](25-workspace-settings.md#on-a-ziffr-that-offers-trials)). The page follows your Appearance. A demo-only Ziffr shows **Try Ziffr** with no sign-in, only **Try the demo** and a link to run Ziffr yourself; where visitors may change it, everyone sees the changes and they go when it starts fresh, 15 minutes after a change.
 
 **Sign out** is in the menu with your name, and on your [profile](app:/settings/profile).
 
@@ -425,7 +425,7 @@ See [Personal Webhooks](27-connections-and-data.md#personal-webhooks).
 
 ### Opening the demo
 
-1. On the sign-in page choose **Try the demo**. If you are signed in, press ⌘K (Ctrl+K), type "demo" and choose **Open the demo**. Ziffr asks **Open the demo?**; choose **Open the demo**, or **Stay in my workspace** to go back.
+1. On the sign-in page choose **Or try the demo first**. If you are signed in, press ⌘K (Ctrl+K), type "demo" and choose **Open the demo**. Ziffr asks **Open the demo?**; choose **Open the demo**, or **Stay in my workspace** to go back.
 2. You see Northwind Goods, marked **Shared demo**, as Sara Lindqvist. The menu at the foot of the sidebar shows her name and "Viewing as founder & owner". Open it and pick someone under **View the demo as** to see and act as that person, for example Ben Okafor. On a phone the list **Viewing as** is in the bar at the top and names each person's role.
 3. Choose **Leave the demo** in the same menu (on a phone, under **More**; also on your profile). You are back in your own Ziffr.
 

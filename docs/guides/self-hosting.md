@@ -30,7 +30,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/compose.yml -
 docker compose up -d
 ```
 
-2. Open http://localhost. Enter your address under **Work email** and click **Send me a sign-in link**.
+2. Open http://localhost. Enter your address under **Work email** and click **Email me a link**.
 3. Without a mail server the link lands in Mailpit, at http://localhost:8025. Click it.
 4. Under **Set up your Workspace**, enter a **Workspace name**, such as `Northwind`, and click **Create Workspace**. You are its Owner.
 5. To run the Installation from the page too, open `/installation`, enter the **Setup code** from `docker compose logs app` and click **Claim**. See [Installation settings](#installation-settings).

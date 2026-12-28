@@ -98,7 +98,10 @@ export const AUTH_ENDING = "The link works once, for an hour. If you did not ask
 export const AUTH_ENDING_WITH_CODE = "The link and the code work once, for an hour: using one ends both. Type the code only on the page where you asked for it. If you did not ask, ignore this email: nobody signs in without the link or the code.";
 
 /** What a sign-in email says above its code. */
-export const AUTH_CODE_LEAD = "Or type this code on the page where you asked to sign in:";
+export const AUTH_CODE_LEAD = "Type this code on the page where you asked to sign in:";
+
+/** What stands above the button of a sign-in email whose code comes first. */
+export const AUTH_LINK_AFTER_CODE = "Or open this link:";
 
 /** The kinds whose email also carries the Sign-in Code: those our own sign-in screen asks for. */
 const WITH_CODE: readonly AuthEmailKind[] = ["magiclink", "signup", "recovery"];
@@ -109,9 +112,13 @@ const WITH_CODE: readonly AuthEmailKind[] = ["magiclink", "signup", "recovery"];
 export function authMail(to: string, subject: string, lead: string, button: string, url: string, code?: string) {
   // The code is in the body alone: never in the subject or the preview line, which a locked screen shows.
   const ending = code ? AUTH_ENDING_WITH_CODE : AUTH_ENDING;
-  const text = `${lead}\n\n<${url}>\n\n${code ? `${AUTH_CODE_LEAD}\n\n${code}\n\n` : ""}${ending}`;
+  // With a code, the code leads: the sign-in page asks for it first.
+  const start = code ? `${AUTH_CODE_LEAD}\n\n${code}\n\n${AUTH_LINK_AFTER_CODE}` : lead;
+  const words = `${start}\n\n<${url}>\n\n${ending}`;
+  // Plain text alone has no hidden preheader, so a preview shows its first lines: the safety words come before the code.
+  const text = code ? `${ending}\n\n${start}\n\n<${url}>` : words;
   const action = { label: button, url };
-  const html = ziffrEmailHtml({ text, action, preheader: ending, sentBy: "Sent by Ziffr because this address was used to sign in." });
+  const html = ziffrEmailHtml({ text: words, code, action, preheader: ending, sentBy: "Sent by Ziffr because this address was used to sign in." });
   return { to, subject, text, html, action };
 }
 

@@ -358,7 +358,7 @@ Public mail providers such as Gmail or Outlook never count.
 
 Hosted Ziffr offers **Trial Workspaces**. A Ziffr somebody else runs has none.
 
-The sign-in page says that a new address gets an account from the same link. **Try the demo** may be under the form, with **User guide**, **Imprint**, **Privacy notice** and **Terms** at its foot and sometimes a Cloudflare bot check above **Send me a sign-in link**. After signing in, First Steps makes one empty Trial Workspace for you alone. What works (email first) follows how that Ziffr is set up.
+The sign-in page says that a new address gets an account from the same link. **Or try the demo first** may be under the form, with **User guide**, **Imprint**, **Privacy notice** and **Terms** at its foot and sometimes a Cloudflare bot check above **Email me a link** (shown only when Cloudflare needs you to do something). Where Tips are on by default in trials, a short line under the button says so. After signing in, First Steps makes one empty Trial Workspace for you alone. What works (email first) follows how that Ziffr is set up.
 
 A new trial starts with [First Steps](02-getting-started.md#first-steps). Invitations and choosing a colleague to send values stay closed until your first value has arrived. The line above the page shows the days left, **Try it** and **Download your values** (a CSV of every Metric's values in your Number Style without group marks, a plain "-" for negatives, and ";" as separator when the decimal mark is a comma). With the [Upgrade box](02-getting-started.md#the-upgrade-box), on a wide screen these are on the [Plan](#plan) page. Once you record a value you can invite colleagues. Nothing is really sent to a Contact.
 
