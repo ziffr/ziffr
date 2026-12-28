@@ -229,6 +229,8 @@ export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException
   submit_values_table: later("undoable", "Later: a table pasted in bulk with breakdowns cannot be undone and needs a form's worth of checks; not part of the first set."),
   create_metric: later("builds", inApp),
   update_metric: later("builds", inApp),
+  create_total: later("builds", inApp),
+  add_to_total: later("builds", inApp),
   set_metric_workflow: later("builds", inApp),
   set_submitters: later("builds", "Later, in the app: names who is asked for values, which reaches people with Prompts."),
   set_target_series: later("builds", inApp),
