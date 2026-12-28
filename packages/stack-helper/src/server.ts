@@ -77,6 +77,7 @@ export function createServer(settings: Settings = readSettings()): McpServer {
 function automationTools(tool: Tool, settings: Settings, context: (terminal: string) => Context): void {
   tool("list_targets", "The stacks in the helper's settings: names and addresses.", {}, true, () => [...settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl })));
   tool("list_automations", "The automations of a target.", { target: targetName }, true, (a) => automations.listAutomations({ settings }, a.target));
+  tool("webhook_addresses", "The addresses another system calls to start an automation, and whether each is on. Enter one in the source system.", { target: targetName, automation }, true, (a) => automations.webhookAddresses({ settings }, a.target, a.automation));
   tool("export_automation", "Export a development automation to a file in the work folder: no secrets, no credential ids.", { target: targetName, automation, file: z.string().max(300).optional().describe("A .json path in the work folder. Left out: automations/<name>.json.") }, false,
     (a) => automations.exportToFile({ settings }, a.target, a.automation, a.file));
   tool("apply_automation", "Create the automation on a target, switched off, or overwrite the one made before, keeping the target's Settings values, credentials, schedule and on/off. Takes a file of export_automation, or imports an n8n template file.", { target: targetName, file: z.string().max(300).describe("A .json file in the work folder.") }, false,

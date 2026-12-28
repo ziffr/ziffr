@@ -236,3 +236,18 @@ describe("safety of addresses and files", () => {
     expect(() => readSettings({ ...env, ZIFFR_STACK_OTHER_N8N_URL: "https://x.example.com" })).toThrow(/needs both/);
   });
 });
+
+describe("a webhook on the target (ticket #3820)", () => {
+  const hook = (path: string, disabled: boolean) => ({ name: "Something changed", type: "n8n-nodes-base.webhook", typeVersion: 2, disabled, parameters: { path, httpMethod: "POST" } });
+  const flow = (node: ReturnType<typeof hook>) => ({ name: "Feed", nodes: [node], connections: {} });
+
+  it("keeps the target's address and switch on an overwrite", () => {
+    const written = plan(flow(hook("dev-path", true)), flow(hook("live-path", false))).body.nodes[0]!;
+    expect(written.parameters?.path).toBe("live-path");
+    expect(written.disabled).toBe(false);
+  });
+
+  it("says that a new webhook has to be entered in the source", () => {
+    expect(plan(flow(hook("dev-path", true)), undefined).notes.join(" ")).toContain("enter the target's address");
+  });
+});

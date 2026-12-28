@@ -135,6 +135,9 @@ function keepSettings(node: Node, live: Node, notes: string[]): Node {
   return { ...kept, parameters: { ...live.parameters, assignments: { ...(live.parameters?.assignments as object | undefined), assignments: [...assignments(live), ...added] } } };
 }
 
+/** A node another system calls: its path and whether it is on belong to the stack it runs on. */
+const isWebhook = (n: Node) => n.type === "n8n-nodes-base.webhook";
+
 /** What an overwrite or create will write, and what the person has to know about it. */
 export type Plan = {
   body: Workflow;
@@ -161,6 +164,11 @@ export function plan(incoming: Workflow, live: Workflow | undefined): Plan {
       result.keepsValues = true;
     }
     if (before && isSchedule(node)) node = { ...node, parameters: before.parameters, disabled: before.disabled };
+    if (isWebhook(node)) {
+      // Other systems call the target's address: it and the switch stay. A new one has to be entered in the source.
+      if (before && isWebhook(before)) node = { ...node, parameters: { ...node.parameters, path: before.parameters?.path }, disabled: before.disabled };
+      else result.notes.push(`"${node.name}" is a new webhook here: enter the target's address in the system that calls it.`);
+    }
     const kept: string[] = [];
     const missing: string[] = [];
     node.parameters = restoreRemoved(node.parameters ?? {}, before?.parameters, "", kept, missing) as Record<string, unknown>;
@@ -201,8 +209,8 @@ export const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(c
 /** What an overwrite would replace: all but what it keeps (Settings values, schedule, credentials, on/off) and positions. */
 function replaceable(w: Workflow) {
   const nodes = w.nodes.map((n) => {
-    const kept = isSettings(n) ? { names: assignments(n).map((a) => a.name) } : isSchedule(n) ? {} : (n.parameters ?? {});
-    return { name: n.name, type: n.type, typeVersion: n.typeVersion, parameters: kept, disabled: isSchedule(n) ? false : n.disabled === true, onError: n.onError };
+    const kept = isSettings(n) ? { names: assignments(n).map((a) => a.name) } : isSchedule(n) ? {} : isWebhook(n) ? { ...n.parameters, path: undefined } : (n.parameters ?? {});
+    return { name: n.name, type: n.type, typeVersion: n.typeVersion, parameters: kept, disabled: isSchedule(n) || isWebhook(n) ? false : n.disabled === true, onError: n.onError };
   });
   const settings = pick(w.settings ?? {}, SETTINGS_KEYS.filter((k) => !KEPT_SETTINGS.includes(k)));
   return { name: w.name, nodes: nodes.sort((a, b) => (a.name < b.name ? -1 : 1)), connections: w.connections, settings };

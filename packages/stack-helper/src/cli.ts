@@ -24,6 +24,7 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   link <target> <key> <automation>                     say which one on the target a key is
   links <target>                                       the link file
   link-metric <target> <from-slug> <to-slug>           record which Metric is which
+  webhooks <target> <automation>                       the addresses that start it
   credential list <target>
   credential fields <target> <type>
   credential create <target> <name> [--secrets-file f]
@@ -72,6 +73,7 @@ const COMMANDS: Record<string, Command> = {
   link: (ctx, arg) => automations.linkAutomation(ctx, arg(0), arg(1), arg(2)),
   links: (ctx, arg) => automations.getLinks(ctx, arg(0)),
   "link-metric": (ctx, arg) => automations.setLinks(ctx, arg(0), { metrics: [{ from: arg(1), to: arg(2) }] }),
+  webhooks: (ctx, arg) => automations.webhookAddresses(ctx, arg(0), arg(1)),
   "credential list": (ctx, arg) => credentials.listCredentials(ctx, arg(0)),
   "credential fields": (ctx, arg) => credentials.credentialFields(ctx, arg(0), arg(1)),
   "credential create": async (ctx, arg, flags) => {
