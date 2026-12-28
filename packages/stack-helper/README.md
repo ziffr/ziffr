@@ -1,0 +1,114 @@
+# @ziffr/stack-helper
+
+The **Stack Helper** moves automations from one n8n to another and manages n8n credentials. You build and try an automation on your own development stack, then your assistant (or you, with a command) puts it on the live one. Secrets stay out of the chat. MIT licensed.
+
+It is a small local [MCP](https://modelcontextprotocol.io) server, and every action is also a command. It talks to [n8n's public API](https://docs.n8n.io/api/), and is tested against the n8n version that Ziffr's Automation bundles.
+
+For your Ziffr numbers themselves, use [@ziffr/mcp](../mcp/README.md). The Stack Helper does not create Feeds yet.
+
+## Get it
+
+The package is not on npm yet. Until it is, build it from a checkout of Ziffr:
+
+```sh skip="needs a checkout and builds the package; CI builds and runs it"
+pnpm install
+pnpm --filter @ziffr/stack-helper build
+node packages/stack-helper/dist/cli.js --help
+```
+
+Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/cli.js`.
+
+## An n8n API key is full control
+
+In the n8n of each stack, open **Settings → n8n API** and create an API key. Know what you are handing over:
+
+- Whoever holds the key can read, change and delete every automation, and use every stored credential. An assistant with full access to n8n could write an automation that sends a stored credential somewhere else.
+- The Stack Helper asks before the risky steps it takes itself. It cannot guard against what is done with the key around it.
+- Give the key an end date, and revoke it in n8n when you are done. If your n8n offers scopes, give only those for workflows and credentials.
+
+## Settings
+
+The helper gets addresses and keys only from its own settings, never from a tool call. It calls `https` addresses, or `http` on this machine, and follows no redirect.
+
+Either a file `settings.json` in `~/.ziffr-stack-helper/`, readable by you alone (`chmod 600`):
+
+```json
+{
+  "folder": "/path/to/your/work",
+  "targets": {
+    "dev": { "n8nUrl": "http://localhost:5678", "n8nApiKey": "...", "ziffrUrl": "http://localhost:3000" },
+    "live": { "n8nUrl": "https://automation.example.com", "n8nApiKey": "...", "ziffrUrl": "https://ziffr.example.com" }
+  }
+}
+```
+
+or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` and `ZIFFR_STACK_<NAME>_ZIFFR_URL`. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
+
+## Connect your assistant
+
+Any assistant that runs a local MCP server over stdio can use it. The command is `ziffr-stack-helper mcp`. Put the keys in the settings file rather than in the assistant's set-up, and never paste them into a chat.
+
+## Move an automation
+
+```sh skip="needs two running n8n stacks; test/n8n.test.ts runs these actions against one"
+ziffr-stack-helper list dev
+ziffr-stack-helper export dev "Monthly figures"          # writes automations/monthly-figures.json
+ziffr-stack-helper apply live automations/monthly-figures.json
+```
+
+`import live template.json` does the same with an [Automation Template](../../docs/automations/README.md).
+
+**The export** holds no credential ids and no typed secrets: what looks like one is replaced by `<removed: secret>`. That is recognised by the field's name and the value's shape, so read the file before you share it. It names the development settings (Settings values, schedule) that the target keeps.
+
+**The first time**, the automation is created switched off. Give it its credentials, set its Settings node, check it, and switch it on in n8n.
+
+**Later**, the same file overwrites that automation. It keeps what is yours on the target:
+
+- the Settings node as it is (only new settings are added, and you are told),
+- the credential of each node,
+- the schedule,
+- whether it is on or off.
+
+If a new node needs a credential, the automation is switched off and the node is named. The helper asks first:
+
+- when the automation on the target was changed by hand since the helper wrote it (it shows the difference), and
+- separately, when the target keeps a credential or a Settings value and the new version works differently: any node removed or changed, any node added, a different wiring, name or workflow setting. The kept sign-in could end up somewhere else, and the helper does not try to guess from the parameters whether it would.
+
+Only moving nodes, notes, and adding a node that is connected to nothing and is of a type that runs no code and addresses nobody (No Operation, Manual Trigger, Schedule Trigger, Limit, without expressions) go through without that yes. Expect to be asked after most real changes: read the node names and the old and new values. A question always shows the host an address goes to; user names, passwords, query values and keys are hidden, and it says so.
+
+The error workflow and the settings for who may call an automation are always the target's own.
+
+With a terminal the helper asks there. An assistant that can show a question of its own asks you itself. One that cannot changes nothing and gives you the command to run in a terminal.
+
+Without a terminal, a command answers with the question and a code, and `--yes <code>` goes ahead. That is for a person, such as in your own script. An assistant that can run commands on your machine could use it too, and nothing in the helper can stop that: do not let an assistant run these commands unattended.
+
+**Put it back.** The version on the target is saved before every overwrite, in the helper's home folder (`backups/`, which may hold secrets typed into nodes, so only you can read it).
+
+```sh skip="needs a running n8n"
+ziffr-stack-helper versions live "Monthly figures"
+ziffr-stack-helper put-back live "Monthly figures"        # the newest; --version names another
+```
+
+Putting back always asks first, and lists what changes, including whether the automation will be switched on.
+
+**Already there under your own hand?** Say which one it is, so it is changed and not copied: `link <target> <key> <automation>`, with the key from the export file (`template:<file name>` for a template). When a name is already taken, the helper asks you to say, it does not guess.
+
+## Credentials
+
+A secret is never an argument and never appears in an answer. At a terminal, `credential create live "Ziffr Feed Key"` asks for each field without showing it. For an assistant, write a file yourself, in `~/.ziffr-stack-helper/secrets/`, readable by you alone:
+
+```json
+{ "type": "httpHeaderAuth", "data": { "name": "Authorization", "value": "Bearer ..." }, "allowedHosts": ["ziffr.example.com"] }
+```
+
+`allowedHosts` limits where n8n sends it. `credential fields <target> <type>` lists what a type wants. Then tell your assistant the file's name, or use `--secrets-file`. Delete the file afterwards.
+
+`credential use`, to give a node a credential, and `credential delete` ask first. A credential that needs an OAuth sign-in is finished in n8n: that click is yours.
+
+## The link file
+
+`links/<target>.json` in the work folder says which Metric on your development stack is which on the target (`link-metric`), which automation belongs to which, and each Feed's Metrics, figures, schedule and template. It holds no key, value or sign-in, so you can keep it in your repository. `links <target>` shows it.
+
+## Test
+
+`pnpm --filter @ziffr/stack-helper test` runs the rules. To run the tests against a real n8n too, start a throw-away one and give its address and an API key in `STACK_HELPER_TEST_N8N_URL` and `STACK_HELPER_TEST_N8N_KEY`: the tests create and delete things there.

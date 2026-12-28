@@ -34,7 +34,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `sameNamedMetrics` (metric-name-check.ts): a form hint in the app that warns before a Metric gets a name that is taken; the API's create answers with the Metric
 - `sendableMetrics` (send-values-options.ts): the picker on Connections → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
-- `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
 - `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
 - `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
@@ -63,8 +62,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
-- `setDashboardFontSet` (dashboards.ts): Themes
-- `setDashboardTheme` (dashboards.ts): Themes
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
 - `canvasAdd` (dashboards.ts): the dashboard canvas
@@ -317,13 +314,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addMetricTags` (tags.ts): the Tags field on the Metric page adds one word; a program sends the whole set with `tags` on create and update (spec 0038)
 - `removeMetricTags` (tags.ts): the Tags field on the Metric page takes one word off; a program sends the whole set with `tags` (spec 0038)
 - `restoreMetricTags` (tags.ts): restoring a Metric's Version in the app puts its Tags back; a program has no Versions to restore
-- `addViewDesign` (view-designs.ts): View Designs
 - `removeViewDesign` (view-designs.ts): View Designs
-- `saveTheme` (workspace-themes.ts): Themes
 - `saveThemeLogo` (workspace-themes.ts): Themes
 - `duplicateTheme` (workspace-themes.ts): Themes
 - `addStandardTheme` (workspace-themes.ts): Themes
-- `importTheme` (workspace-themes.ts): Themes
 - `deleteTheme` (workspace-themes.ts): Themes
 - `createMissingCells` (hierarchy-cells.ts): makes the cells inside adding an item or a number to a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `rewriteCells` (hierarchy-cells.ts): renames and re-units the cells inside changing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
@@ -489,7 +483,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `acceptBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `declineBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `cancelBillingOffer` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
-- `setAutoSnapshots` (auto-snapshots.ts): Workspace settings
 - `zapierBlocksFor` (feed-template-download.ts): the Zapier copy blocks are made by an Owner or Admin at the screen, as the n8n workflow below is (it can make a Feed and its key and puts the Feed among Submitters)
 - `automationTemplateFor` (feed-template-download.ts): the n8n workflow or Make blueprint for a Feed is made by an Owner or Admin at the screen (it makes a Feed and its key, set up by a person in Settings, and puts the Feed among Submitters)
 - `checkedMetrics` (feed-template-download.ts): the check both the template download and its email make of the Metrics named; no operation of its own
@@ -760,7 +753,6 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `alertChoices` (alerts.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `archivableMetric` (archived-metrics.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardTemplateChoices` (dashboard-templates.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `dashboardRole` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `editableWidget` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `specFrom` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `readKeptNumbers` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
@@ -802,7 +794,6 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportMetricValues` (metric-values-export.ts): the CSV download of chosen Metrics for a signed-in person (spec 0056); a program reads values through the API with its scopes and its own log, and the function refuses an Access Key
 - `exportMetricRecord` (metric-record.ts): the ZIP a Metric Owner downloads before deleting Metrics in the app (spec 0065); the function refuses an Access Key
 - `deleteChosenMetrics` (metric-delete.ts): the app's deletion, behind the record download and typed words (spec 0065); a program deletes one unused Metric with `deleteMetricWithKey`
-- `metricsHeldFromOutside` (metrics.ts): a check, not an action: whether something outside a test copy still uses its Metrics, asked before Test replaces or removes it
 - `archiveChosenMetrics` (metric-delete.ts): "Archive instead" in the app's deletion window; a program archives one Metric at a time
 - `archiveEach` (archived-metrics.ts): several Metrics at once, for the app's Usage page and deletion window; a program archives one at a time
 - `deletedInLink` (view-links.ts): what the app says before a View Link to a Snapshot is made (spec 0065); reads Workspace words, which opening needs the Workspace's key for (spec 0028)
@@ -941,9 +932,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)
 - `lockedAnalyses` (analyses-locked.ts): which picker questions the Workspace plan leaves out, shown greyed on the Analyze page; programs get the plain refusal from the run itself (#3123)
 - `runAnalysisSteps` (analyses-save.ts): the building block that stops a Workflow or Recipe run at the first paid question the plan does not include (spec 0116); no step of a Workflow or a Key's call runs an Analysis yet, so no route reaches it
-- `listPackTestCopies` (pack-test.ts): Developer, Test; the test copies in one's own Practice Workspace, shown on that page
-- `testPack` (pack-test.ts): Developer, Test; trying a Starter Kit is a person looking at the result, so no key does it
-- `removePackTestCopy` (pack-test.ts): Developer, Test; removing a test copy deletes Metrics and dashboards, a person's decision
 - `setMyDeveloperTools` (profile.ts): one's own menu switch
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do

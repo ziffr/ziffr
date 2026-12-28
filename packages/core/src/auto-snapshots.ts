@@ -7,6 +7,7 @@
 // hand before does not count (spec 0139).
 import { addDays, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
+import { audit } from "./audit-log";
 import { dashboardRole } from "./dashboards";
 import { db } from "./db";
 import { personBlockedIn } from "./user-block";
@@ -34,7 +35,7 @@ export type AutoSnapshotEffects = {
 
 const effectsOfCore: AutoSnapshotEffects = { notify: (ws, n) => deliverNotice(ws, { ...n, senderId: null }) };
 
-/** Sets whether and how often a dashboard takes Snapshots by itself. Only its owner: they are taken in their name. */
+/** Sets whether and how often a dashboard takes Snapshots by itself. Only its owner: they are taken in their name. A change is audited. */
 export async function setAutoSnapshots(actor: Actor, dashboardId: number, setting: { every: unknown; waitDays: unknown }): Promise<void> {
   if (!Number.isInteger(dashboardId)) throw new Forbidden();
   if ((await dashboardRole(actor, dashboardId)) !== "owner") throw new Forbidden();
@@ -42,8 +43,12 @@ export async function setAutoSnapshots(actor: Actor, dashboardId: number, settin
   if (every !== null && !SNAPSHOT_PERIOD_KINDS.includes(every as SnapshotPeriodKind)) throw new Error("Pick week, month, quarter, half-year or year, or none.");
   const waitDays = Math.round(Number(setting?.waitDays));
   if (!Number.isFinite(waitDays) || waitDays < 0 || waitDays > MAX_WAIT_DAYS) throw new Error(`Wait between 0 and ${MAX_WAIT_DAYS} days.`);
+  const { data: was } = await db().from("dashboards").select("name, snapshot_every, snapshot_wait_days").eq("id", dashboardId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!was) throw new Forbidden();
   const { error } = await db().from("dashboards").update({ snapshot_every: every, snapshot_wait_days: waitDays }).eq("id", dashboardId).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The setting could not be saved.");
+  if (was.snapshot_every === every && Number(was.snapshot_wait_days) === waitDays) return;
+  await audit(actor, { kind: "dashboard.auto_snapshots_set", object: { type: "dashboard", id: dashboardId, name: String(was.name) }, details: { every_before: was.snapshot_every ?? null, every, wait_days_before: Number(was.snapshot_wait_days), wait_days: waitDays } });
 }
 
 /** Takes the Snapshots that are due in one workspace on one day (yyyy-mm-dd, in its own time zone). Never in the

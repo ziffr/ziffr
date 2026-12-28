@@ -1,8 +1,7 @@
 // Dashboards built by programs (spec 0014, with stories folded into dashboards by spec 0013; GLOSSARY: Dashboard,
 // Finding, Widget Template, Dashboard Template, Access Key). A key with dashboards:read reads what its creator sees; one with dashboards:write builds as its
 // creator, through the very functions the web app uses, so it may change only what the creator may change, and only
-// while the creator's role may create. A key never shares, deletes, publishes a View Link, picks a theme, moves widgets
-// to exact places, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
+// while the creator's role may create. A key never shares, deletes, publishes a View Link, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
 import { lateForSections } from "./section-late";
 import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, type SectionLineKind, withoutCutSectionWords } from "./section-rules";
@@ -10,16 +9,21 @@ import { resolveTagWidgets } from "./tag-widgets";
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
 import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
 import { getCanvasData, visibleDashboards, visibleToPrograms } from "./access";
-import { audit } from "./audit-log";
+import { audit, auditedAsActor } from "./audit-log";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
-import { createDashboard, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, updateWidget } from "./dashboards";
+import { setAutoSnapshots } from "./auto-snapshots";
+import { createDashboard, dashboardRole, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, saveLayout, setDashboardFontSet, setDashboardTheme, updateWidget } from "./dashboards";
 import { db } from "./db";
+import { fontSet } from "./font-sets";
 import { openOne, openRows } from "./sealed-columns";
 import { withVersionNote } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { TEMPLATES } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
 import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
+
+/** How a dashboard looks and takes its Snapshots: its Theme (by name, the way it is matched across installations) and Font Set, null for the team default, and how often a Snapshot is taken by itself (null: never). */
+export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: string | null; snapshot_wait_days: number };
 
 /** Dashboards one key may create in any 24 hours. */
 export const DASHBOARDS_PER_DAY = 50;
@@ -67,7 +71,7 @@ export const noteOf = (w: Pick<Widget, "template" | "settings">): { note?: ApiNo
   (w.template === "note" ? { note: { text: String(w.settings?.note ?? ""), highlighted: w.settings?.noteHighlight === true } } : {});
 
 /** A dashboard with its introduction and its widgets, in reading order. */
-export type ApiDashboard = ApiDashboardSummary & { intro: string; widgets: ApiWidget[] };
+export type ApiDashboard = ApiDashboardSummary & DashboardLook & { intro: string; widgets: ApiWidget[] };
 
 /** A template as a program sees it: a built-in view, a team Widget Template or a Dashboard Template, with its Slots
  * and the Metrics suggested for each (only those the creator sees). */
@@ -243,7 +247,22 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
       ...(w.settings?.numberLook === "calm" ? { numberLook: "calm" as const } : {}),
     };
   });
-  return { ...summary(d), intro: d.intro ?? "", widgets };
+  return { ...summary(d), intro: d.intro ?? "", ...(await lookOf(actor.workspaceId, d.id)), widgets };
+}
+
+/** The look of a dashboard the caller has already checked the actor sees. */
+async function lookOf(ws: string, id: number): Promise<DashboardLook> {
+  const { data } = await db().from("dashboards").select("theme_id, font_set, snapshot_every, snapshot_wait_days").eq("id", id).eq("workspace_id", ws).single();
+  const theme = data?.theme_id ? (await db().from("themes").select("name").eq("id", data.theme_id).eq("workspace_id", ws).maybeSingle()).data : null;
+  return { theme: theme ? String(theme.name) : null, font_set: data?.font_set ?? null, snapshot_every: data?.snapshot_every ?? null, snapshot_wait_days: Number(data?.snapshot_wait_days ?? 0) };
+}
+
+/** The id of the one Theme of the Workspace with this name, whatever its letters' case. */
+async function themeNamed(ws: string, name: string): Promise<number> {
+  const { data } = await db().from("themes").select("id, name").eq("workspace_id", ws);
+  const found = (data ?? []).filter((t) => String(t.name).toLowerCase() === name.trim().toLowerCase());
+  if (found.length !== 1) throw new Unusable(found.length ? "Several Themes have that name; rename one first." : "There is no such Theme.");
+  return Number(found[0].id);
 }
 
 /** Creates an empty dashboard owned by the key's creator, with an introduction if given (scope dashboards:write).
@@ -310,10 +329,14 @@ export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, inp
 
 /** Changes a widget's view, Metrics, title or allowed settings (scope dashboards:write). A Free Layout and a composed
  * Finding are refused: the first is a drawing, the second's words are changed with updateFindingWithKey. */
-export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, widgetId: number, input: Omit<KeyWidgetInput, "template" | "fills">): Promise<ApiWidget> {
+export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, widgetId: number, input: Omit<KeyWidgetInput, "template" | "fills"> & { x?: number; y?: number; w?: number; h?: number }): Promise<ApiWidget> {
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     const cur = await widgetOn(creator, d.id, Number(widgetId));
+    const moves = [input.x, input.y, input.w, input.h].some((v) => v !== undefined);
+    const move = () => saveLayout(creator, d.id, [{ i: String(cur.id), x: input.x ?? cur.x, y: input.y ?? cur.y, w: input.w ?? cur.w, h: input.h ?? cur.h }]);
+    // Where a widget sits can be changed for every widget, as dragging it does.
+    if (moves && [input.view, input.metrics, input.settings, input.title, input.section].every((v) => v === undefined)) return move();
     if (!KEY_VIEWS.includes(cur.template)) throw new Unusable(isFinding(cur) ? "Change a Finding's words with PATCH /dashboards/{id}/findings/{findingId}." : "This widget can only be changed in Ziffr.");
     if (input.view !== undefined && !KEY_VIEWS.includes(input.view)) throw new Unusable(`A key may use these views: ${KEY_VIEWS.join(", ")}.`);
     const { bySlug } = await seenMetrics(creator);
@@ -321,6 +344,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
       if (cur.template !== "section" || (input.view && input.view !== "section")) throw new Unusable("A Section stays a Section. Add another widget instead.");
       if (input.metrics?.length || input.settings) throw new Unusable("A Section draws no Metric itself: set its line in “section”.");
       await updateWidget(creator, cur.id, { ...(input.section ? { settings: keySection(cur.settings ?? {}, input.section, bySlug), strictPicks: input.section.metrics !== undefined } : {}), ...(input.title !== undefined ? { title: input.title } : {}) });
+      if (moves) await move();
       return;
     }
     if (input.section) throw new Unusable("“section” is only for the view “section”.");
@@ -334,6 +358,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(metricIds ? { metricIds } : {}),
     }, { confirmReveal: input.confirmReveal === true });
+    if (moves) await move();
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === Number(widgetId))!;
 }
@@ -350,11 +375,28 @@ export async function removeWidgetWithKey(actor: KeyActor, dashboardId: number, 
   });
 }
 
-/** Changes a dashboard's name or introduction (scope dashboards:write). */
-export async function updateDashboardWithKey(actor: KeyActor, dashboardId: number, input: { name?: string; intro?: string }): Promise<ApiDashboard> {
+/** What a key may change of a dashboard itself; `theme` is a Theme's name, null follows the team default. */
+export type DashboardChange = { name?: string; intro?: string; theme?: string | null; font_set?: string | null; snapshot_every?: string | null; snapshot_wait_days?: number };
+
+/** Changes a dashboard's name, introduction, Theme, Font Set or automatic Snapshots (scope dashboards:write), each through
+ * the function the screen uses, so only an editor (for Snapshots, the owner) can. */
+export async function updateDashboardWithKey(actor: KeyActor, dashboardId: number, input: DashboardChange): Promise<ApiDashboard> {
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
-    await saveDashboardText(creator, d.id, { name: input.name, intro: input.intro === undefined ? undefined : String(input.intro).slice(0, MAX_INTRO) });
+    // Looked up and checked before the first change.
+    if (typeof input.font_set === "string" && !fontSet(input.font_set)) throw new Unusable("There is no such Font Set.");
+    const theme = input.theme === undefined || input.theme === null ? input.theme : await themeNamed(creator.workspaceId, input.theme);
+    const snapshots = input.snapshot_every !== undefined || input.snapshot_wait_days !== undefined;
+    const now = snapshots ? await lookOf(creator.workspaceId, d.id) : null;
+    // They see the dashboard, so their role on it is named rather than answered as not found.
+    const role = snapshots || theme !== undefined || input.font_set !== undefined ? await dashboardRole(creator, d.id) : null;
+    if (snapshots && role !== "owner") throw new Forbidden("Only the dashboard's owner sets its automatic Snapshots.");
+    if ((theme !== undefined || input.font_set !== undefined) && role !== "owner" && role !== "editor") throw new Forbidden("Only the dashboard's owner and Editors change its look.");
+    // First, as the strictest (owner only).
+    if (now) await auditedAsActor(actor, () => setAutoSnapshots(creator, d.id, { every: input.snapshot_every === undefined ? now.snapshot_every : input.snapshot_every, waitDays: input.snapshot_wait_days ?? now.snapshot_wait_days }));
+    if (input.name !== undefined || input.intro !== undefined) await saveDashboardText(creator, d.id, { name: input.name, intro: input.intro === undefined ? undefined : String(input.intro).slice(0, MAX_INTRO) });
+    if (theme !== undefined) await setDashboardTheme(creator, d.id, theme);
+    if (input.font_set !== undefined) await setDashboardFontSet(creator, d.id, input.font_set);
   });
   return asSeen(actor, Number(dashboardId));
 }

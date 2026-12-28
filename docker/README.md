@@ -4,7 +4,7 @@ Run Ziffr with Docker Compose, on a laptop to try it or on a server for your tea
 
 ## Start
 
-You need Docker with Compose 2.24 or newer, and about 1 GB of free memory.
+You need Docker with Compose 2.24 or newer, and about 1 GB of free memory (about 2 GB with [Automation](#automation-optional); see [How much memory and disk it needs](#how-much-memory-and-disk-it-needs)).
 
 1. Make an empty folder, for example `ziffr`, and open a terminal in it.
 2. Download the compose file and start:
@@ -47,6 +47,21 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 | `migrate` | Applies new migrations on every start and fills in the demo the first time, then stops | none |
 | `clock` | Calls the [scheduled jobs](../docs/guides/jobs.md) on time; with the two Usage Feed keys set, also the Usage Feed daily at 05:00 UTC | none |
 | `mail` | Mailpit: catches every email while no mail server is set. Anyone with a shell on the machine can read it | 127.0.0.1:8025 |
+
+## How much memory and disk it needs
+
+Measured in December 2026 with Docker on an Apple laptop (arm64), with a fresh Installation and a little use (first values, the scheduled jobs, 400 page and API requests; with Automation also 200 webhook calls). A large Installation needs more, mostly in `db`. The self-install test fails when the stack goes far above these figures.
+
+| Memory | Idle | A minute after use | Highest seen |
+|---|---|---|---|
+| Ziffr without optional parts | 0.35 GB | 0.6 GB | 0.75 GB |
+| with Automation | 0.7 GB | 1.05 GB | 1.1 GB |
+
+After use, the largest parts are `db` (about 300 MB), `app` (about 190 MB, about 300 MB while busy) and, with Automation, `automation` (about 440 MB). The processor is all but idle when nobody uses it (under 1%).
+
+The first download is about 620 MB, mostly the Ziffr image (175 MB) and PostgreSQL (370 MB). Automation adds about 310 MB, the PDF service about 1 GB. Your data comes on top: an empty database takes about 40 MB.
+
+To stay this small, `compose.yml` switches PostgreSQL's compiler off (`jit`), limits PostgREST to 6 connections and 2 threads, limits the memory of the app's runtime to 768 MB, keeps n8n's record of past runs for 7 days (2,000 runs at most) and does not load n8n's own AI assistant and agents screens. Each can be changed in a `compose.override.yml`, for example `EXECUTIONS_DATA_MAX_AGE` (hours) or `N8N_DISABLED_MODULES` (empty to load everything) under `services: automation: environment:`.
 
 **A server with little memory.** The app is not limited in memory. If you limit its container (`mem_limit`), give it 640 MiB or more, and at 640 MiB tell Node how much of it to use, in a `compose.override.yml` next to `compose.yml`:
 
@@ -213,10 +228,41 @@ The owner account is never made through the public address: it answers 404 to n8
 |---|---|
 | `ZIFFR_AUTOMATION_DOMAIN` | The host name. Default `automation.<ZIFFR_DOMAIN>`. |
 | `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. |
+| `ZIFFR_AUTOMATION_MCP` | `on`: n8n's MCP server, for [your assistant](#let-your-assistant-build-automations). `off` or unset: it is off. |
 | `ZIFFR_AUTOMATION_PORT` | The port on 127.0.0.1. Default `5678`. |
 | `ZIFFR_AUTOMATION_OWNER_EMAIL`, `ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH` | The owner account, both or neither. |
 | `ZIFFR_AUTOMATION_OWNER` | `exists`: the owner account is already in Automation (checked at every start). Unset by default. |
 | `ZIFFR_AUTOMATION_EDITOR_URL` | Where people open the editor, if that is another way: an `http` or `https` address without user name, password or path. |
+
+### Let your assistant build automations
+
+An assistant on your computer (any program that speaks MCP, the open protocol for connecting tools) can build, change and run automations for you. For this Ziffr can switch n8n's own MCP server on, at `<Automation address>/mcp-server/http`.
+
+**Switching it on and off.** `ZIFFR_AUTOMATION_MCP=on` in the settings file, then `docker compose up -d`; `off`, or no line, switches it off. The installer writes `on` into the settings of a new installation with Automation. An upgrade never switches it on: add the line yourself if you want it. The setting decides, not the switch in n8n's editor.
+
+It answers only to a signed-in caller, and not at all from outside when the editor is not public (`ZIFFR_AUTOMATION_PUBLIC=hooks`). The Automation address is `https://automation.<your domain>`, or `http://localhost:5678` on the server itself (from elsewhere, an SSH tunnel: `ssh -L 5678:localhost:5678 you@server`).
+
+1. Sign in to Automation as its owner.
+2. **For what MCP cannot do** (import a file, create or delete stored sign-ins), create an n8n API key: **Settings → n8n API → Create an API key**. Give it an end date, for example 30 days.
+3. **Put the key only into your assistant's settings on your own computer.** Never paste it into a chat, commit it to a repository or enter it in Ziffr.
+4. Under **Settings → Instance-level MCP**, set **Allowed callback URLs** to **Only trusted URLs** (n8n allows every address until you do).
+5. Connect the assistant to the MCP address. It signs you in through your browser, or, if it cannot, takes the access token shown on the same page. The n8n API key does not work there. Never approve a sign-in request you did not start yourself.
+6. In Automation, allow MCP for each automation the assistant may read and run: the menu of the automation, **Enable MCP access**.
+
+**What you give away.** The n8n API key is full control of that n8n: everything in it can be read, changed and deleted, and automations that use your stored sign-ins to other systems can be run. Over MCP the assistant reads and runs the automations you marked and can list the names of all of them. The marks do not limit what it can do otherwise: it can also build, publish and run new automations that use any stored sign-in you can use, and so send data, or the sign-in itself, elsewhere. Guard the MCP access token, and an assistant you signed in, like the API key.
+
+**Taking it back.** Delete the key under **Settings → n8n API** (it also stops at its end date). Remove the assistant under **Settings → Instance-level MCP**, where you can also replace the access token, which has no end date of its own.
+
+What each way can do, on the n8n version Ziffr ships (3.7.6):
+
+| | MCP | n8n API (`/api/v1`, header `X-N8N-API-KEY`) |
+|---|---|---|
+| Create an automation | yes, from n8n's workflow code | yes, import its JSON |
+| Edit, publish, unpublish | yes | yes |
+| Run | yes: test it or execute a published one | no (needs a paid n8n licence); call its webhook instead |
+| See past runs | yes | yes |
+| Stored sign-ins (credentials) | list them, without secrets | create and delete them; secrets are never returned |
+| Delete an automation | archive | yes |
 
 What is set up for you:
 

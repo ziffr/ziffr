@@ -206,12 +206,8 @@ export const itemKeys = (stored: ReturnType<typeof storedItems>) => [...stored.c
 /** The most a Workspace holds from Packs: installs, its own Metric Catalog entries, and templates of any kind. */
 export const PACK_CAPS = { installs: 25, entries: 1000, templates: 1000 } as const;
 
-/** What an install that is uninstalled first gives back, so that replacing it is judged as if it were gone. */
-export type Freed = { entries: number; templates: number; views: number };
-
-/** Why this actor cannot install this Pack in their Workspace, or null. With `freed`, as if the install of the same
- * Pack had been uninstalled already. */
-export async function blockedFor(actor: Actor, pack: Pack, freed?: Freed): Promise<string | null> {
+/** Why this actor cannot install this Pack in their Workspace, or null. */
+async function blockedFor(actor: Actor, pack: Pack): Promise<string | null> {
   if ((pack.contents.themes?.length ?? 0) > 0 && actor.role !== "owner") return "This Starter Kit holds Themes, and only Owners change Themes: an Owner installs it.";
   const { data } = await db().from("pack_installs").select("version").eq("workspace_id", actor.workspaceId).eq("pack_id", pack.id).maybeSingle();
   // A Workspace holds at most so many Packs and so many rows from them, so a taken-over Admin cannot fill the database.
@@ -220,15 +216,15 @@ export async function blockedFor(actor: Actor, pack: Pack, freed?: Freed): Promi
     db().from("catalog_metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
     db().from("team_templates").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
   ]);
-  if (!data && !freed && (installs.count ?? 0) >= PACK_CAPS.installs) return `A Workspace keeps at most ${PACK_CAPS.installs} Starter Kits; uninstall one first.`;
+  if (!data && (installs.count ?? 0) >= PACK_CAPS.installs) return `A Workspace keeps at most ${PACK_CAPS.installs} Starter Kits; uninstall one first.`;
   const adds = (k: "metrics" | "dashboards" | "decks" | "workflows" | "widgets") => pack.contents[k]?.length ?? 0;
-  if ((entries.count ?? 0) - (freed?.entries ?? 0) + adds("metrics") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Starter Kits; uninstall a Starter Kit first.`;
-  if ((templates.count ?? 0) - (freed?.templates ?? 0) + adds("dashboards") + adds("decks") + adds("workflows") + adds("widgets") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; delete some first.`;
-  if (data && !freed) return `${pack.name} ${data.version} is installed already. Updating an installed Starter Kit comes in a later version of Ziffr.`;
+  if ((entries.count ?? 0) + adds("metrics") > PACK_CAPS.entries) return `A Workspace keeps at most ${PACK_CAPS.entries} Metric Catalog entries from Starter Kits; uninstall a Starter Kit first.`;
+  if ((templates.count ?? 0) + adds("dashboards") + adds("decks") + adds("workflows") + adds("widgets") > PACK_CAPS.templates) return `A Workspace keeps at most ${PACK_CAPS.templates} templates; delete some first.`;
+  if (data) return `${pack.name} ${data.version} is installed already. Updating an installed Starter Kit comes in a later version of Ziffr.`;
   const views = (pack.contents.views?.length ?? 0) + (pack.contents.analyses?.length ?? 0);
   if (views) {
     const { count } = await db().from("view_designs").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
-    if ((count ?? 0) - (freed?.views ?? 0) + views > MAX_WORKSPACE_DESIGNS) return `A Workspace keeps at most ${MAX_WORKSPACE_DESIGNS} View Designs; this Starter Kit adds ${views}. Remove some first.`;
+    if ((count ?? 0) + views > MAX_WORKSPACE_DESIGNS) return `A Workspace keeps at most ${MAX_WORKSPACE_DESIGNS} View Designs; this Starter Kit adds ${views}. Remove some first.`;
   }
   return null;
 }
