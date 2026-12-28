@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 /** From this many entries the list gets its filter field. */
-export const FIND_FROM = 10;
+const FIND_FROM = 10;
 
 /** The entries whose name holds what was typed. */
 export function matching<T extends { name: string }>(items: T[], find: string): T[] {
