@@ -672,7 +672,8 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches, 
   // What is there is changed first, all but formulas: a new Total or Formula is judged by its inputs' units.
   for (const { from, to, leftOut } of matches) {
     if (!to || leftOut) continue;
-    const { formula: _formula, workflow: _workflow, total_parts: _parts, ...patch } = planned(from, to) ?? {};
+    // Formula, Workflow and Total parts are written later, once every Metric they name exists.
+    const patch = Object.fromEntries(Object.entries(planned(from, to) ?? {}).filter(([field]) => !["formula", "workflow", "total_parts"].includes(field)));
     await patchEach(api, `/metrics/${encodeURIComponent(to.slug)}`, patch, `Metric "${from.name}"`, notes);
   }
   let waiting = matches.filter((m) => !m.to && !m.unclear && !m.leftOut).map((m) => m.from);
