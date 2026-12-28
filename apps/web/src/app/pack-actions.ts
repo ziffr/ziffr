@@ -11,7 +11,7 @@ import { deletePackDraft } from "@ziffr/core/pack-drafts";
 import { setKitFavourite } from "@ziffr/core/kit-favourites";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
-import { findPacks, installFromMarketplace, installMarketplaceSolution, kitComments, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
+import { findPacks, installFromMarketplace, installLookedAtFromMarketplace, installMarketplaceSolution, kitComments, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
 import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
 import { dashboardPackOffer } from "@ziffr/core/dashboard-pack-offer";
 import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
@@ -180,6 +180,16 @@ export async function installFromTheMarketplace(packId: string, version: string,
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
     const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
+    revalidatePath("/", "layout");
+    return { id, looksLeftOut };
+  });
+}
+
+/** Adds a Marketplace Pack from its set-up page: only the file whose mark the page opened with. */
+export async function addLookedAtFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string }) {
+  return attempt(async () => {
+    let looksLeftOut: { name: string; reason: string }[] = [];
+    const id = await installLookedAtFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, fileMark: typeof confirmed?.fileMark === "string" ? confirmed.fileMark : undefined }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });

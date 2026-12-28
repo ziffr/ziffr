@@ -479,6 +479,7 @@ const CASES: Record<string, Case> = {
   "pack-actions:readKitComments": { blocked: () => ["ziffr/saas-metrics", 1] },
   "pack-actions:installSolutionFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", {}] },
   "pack-actions:installFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", { assistantTexts: true }] },
+  "pack-actions:addLookedAtFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", { assistantTexts: true, fileMark: "0".repeat(64) }] },
   "pack-actions:readMarketplaceUpdatePlan": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0"] },
   "pack-actions:updateFromTheMarketplace": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0", { assistantTexts: true }] },
   "pack-actions:readIncludedPackFile": { blocked: () => ["ziffr/sales"] },

@@ -295,6 +295,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:drawMarketplacePacks",
     "pack-actions:offerDashboardPacks",
     "pack-actions:installFromTheMarketplace",
+    "pack-actions:addLookedAtFromTheMarketplace",
     "pack-actions:installIncludedPackFile",
     "settings/usage/actions:setUpUsageFigures",
     "pack-actions:installPack",
