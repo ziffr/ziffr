@@ -4,6 +4,7 @@
   "ZIFFR_AUTOMATION_WEBHOOK_URL": "Set by the operator for a tunnel or own proxy (docker/README.md); docker/init.mjs hands the app the public address it worked out.",
   "ZIFFR_AUTOMATION_URL": "Set by docker/init.mjs for the app when the self-install's Automation is on; not set by an operator.",
   "ZIFFR_AUTOMATION_ZIFFR_URL": "Set by docker/init.mjs for the app: the address the bundled Automation reaches Ziffr at; not set by an operator.",
+  "ZIFFR_GATE_HOOKS_ONLY": "Set by docker/compose.yml for the tunnel-gate service alone, never by the person installing.",
   "ZIFFR_PROXY_SITES_DIR": "Tests only: where docker/init.mjs writes the proxy's extra sites.",
   "ZIFFR_BIG_IMPORT_VALUES": "Dev only: how many values the hand-run big Workspace import database test writes; unset, the test is skipped.",
   "ZIFFR_CLOUD": "Not a variable: only named in a test's pattern that checks the self-hosted guide never mentions hosted Ziffr.",
