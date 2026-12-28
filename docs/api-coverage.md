@@ -903,7 +903,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)
 - `offeredFillSources` (offered-deck.ts): the offered Metrics that fill a Deck Template, read inside `makeDeckFromTemplate` for a member only (spec 0100 ticket 4); it is a step of that operation, not an operation of its own
 - `listOfferedForPicker` (offered-picker.ts): the Offered Metrics a person may pick in the widget and deck pickers (spec 0100 ticket 3); a key gets none, so no API or MCP route reaches it
-- `offeredTiles` (offered-dashboards.ts): the offered block of a person's own Dashboard page (audience member); no API or MCP route reaches it, a key never sees an Offered Metric until spec 0088 ticket 7 (#1994)
 - `bulkContentAction` (content-bulk.ts): revokes the View Links ticked on the Content page, for Owners and Admins (spec 0084 ticket C3); a person's change that no API or MCP route reaches and a key never may
 - `bulkCreateViewLinks` (content-bulk.ts): makes a live View Link for each ticked Dashboard or Deck the person owns, from the Content page (ticket #2083); a person's change that no API or MCP route reaches and a key never may
 - `previewMetricsFromFile` (metrics-from-file-run.ts): shows what a Metric File would make, for a Workspace Owner or Admin signed in as a person (ticket #3040); an upload screen is the only caller and a key never may

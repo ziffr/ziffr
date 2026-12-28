@@ -9,6 +9,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deckTemplateFromFile } from "./deck-template-file";
 import type { Problem } from "./json-check";
+import { OFFERS_STAY_MESSAGE, offeredIdsOf, offeredMark, packSafeTemplates } from "./template-offered";
 import { deckFile, settingsOf, slideShapeOf, titleOf, widgetFile } from "./pack-export";
 import { names, store } from "./templates";
 import { plain } from "./theme-file";
@@ -58,8 +59,8 @@ function reader(actor: KeyActor, family: TemplateFamily): Actor {
 /** The team's Templates of one family. */
 export async function listTemplateFilesWithKey(actor: KeyActor, family: TemplateFamily): Promise<ApiTemplateFileEntry[]> {
   const creator = reader(actor, family);
-  const { data } = await db().from("team_templates").select("id, owner_id, kind, name, description").eq("workspace_id", creator.workspaceId).in("kind", [...FAMILIES[family].kinds]).order("kind").order("name");
-  return ((data ?? []) as Row[]).map((r) => ({ id: Number(r.id), kind: r.kind, name: r.name, description: r.description, mine: r.owner_id === creator.personId }));
+  const { data } = await db().from("team_templates").select("id, owner_id, kind, name, description, body").eq("workspace_id", creator.workspaceId).in("kind", [...FAMILIES[family].kinds]).order("kind").order("name");
+  return (await packSafeTemplates(creator, (data ?? []) as Row[])).map((r) => ({ id: Number(r.id), kind: r.kind, name: r.name, description: r.description, mine: r.owner_id === creator.personId }));
 }
 
 const slotsOf = (slots: Slot[]) => slots.map((s, i) => ({ label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}) }));
@@ -114,6 +115,8 @@ export async function getTemplateFileWithKey(actor: KeyActor, family: TemplateFa
   const { data } = await db().from("team_templates").select(COLUMNS).eq("id", id).eq("workspace_id", creator.workspaceId).in("kind", [...FAMILIES[family].kinds]).maybeSingle();
   if (!data) return null;
   const row = data as Row;
+  // The gate every Pack and export path asks: an Offer switched off since the save keeps the template inside.
+  if (!(await packSafeTemplates(creator, [row])).length) throw new Refused(OFFERS_STAY_MESSAGE);
   return { id: Number(row.id), kind: row.kind, name: row.name, ...fileOf(row) };
 }
 
@@ -179,7 +182,7 @@ export async function saveTemplateFileWithKey(actor: KeyActor, family: TemplateF
   // The file carries no examples, Theme or Fonts: those of the Template it replaces are kept.
   const slots = row.slots.map((s, i) => (old?.slots[i]?.label === s.label && old.slots[i].exampleIds ? { ...s, exampleIds: old.slots[i].exampleIds } : s));
   const kept = old && (row.kind === "deck" || row.kind === "dashboard") ? (old.body as { themeId?: number | null; fontSet?: string }) : undefined;
-  const body = { ...(row.body as Record<string, unknown>), ...(kept?.themeId ? { themeId: kept.themeId } : {}), ...(kept?.fontSet ? { fontSet: kept.fontSet } : {}) };
+  const body = { ...(row.body as Record<string, unknown>), ...(kept?.themeId ? { themeId: kept.themeId } : {}), ...(kept?.fontSet ? { fontSet: kept.fontSet } : {}), ...offeredMark(offeredIdsOf(old?.body) ?? []) };
   return auditedAsActor(actor, () => withVersionNote("Changed through the API", async () => {
     const named = names(creator, row.name, row.description, "Untitled template");
     const id = await store(creator, row.kind, old ? Number(old.id) : null, { ...named, view: row.view, slots, body, w: row.w, h: row.h, updated_at: new Date().toISOString() });

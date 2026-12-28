@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
 import { getTemplateFileWithKey, listTemplateFilesWithKey, saveTemplateFileWithKey } from "./api-templates";
+import { placeWidget } from "./dashboards";
 import { db } from "./db";
+import { offeredIdsOf, OFFERS_STAY_MESSAGE } from "./template-offered";
+import { saveTemplate } from "./templates";
+import { must, offeredSetup } from "./test/offered-fixtures";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -72,6 +76,27 @@ describe("Templates through a key", () => {
     for (const bad of [{ name: "x" }, { ...dashboard, slots: [{ label: "Revenue", suggests: "revenue" }] }, { ...dashboard, widgets: [{ view: "design", slots: [0], x: 0, y: 0, w: 4, h: 4, settings: { design: "big" } }] }, { ...deck, theme: "house" }, { ...dashboard, widgets: [] , extra: 1 }]) {
       await expect(saveTemplateFileWithKey(k, "dashboards", bad)).rejects.toBeInstanceOf(Refused);
     }
+    expect(await listTemplateFilesWithKey(k, "dashboards")).toEqual([]);
+  });
+});
+
+describe("a Template made from an offered number", () => {
+  it("keeps its mark when replaced, and is neither listed nor read once the Offer no longer reaches beyond members", async () => {
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+    cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); });
+    const s = await offeredSetup(cleanups);
+    await s.offer();
+    const beyond = (on: boolean) => must(db().from("offers").update({ beyond_members: on }).eq("metric_id", s.metric.id));
+    await beyond(true);
+    const w = await placeWidget(s.mine, s.board, { type: "spec", template: "number", metricIds: [s.metric.id], settings: {} });
+    const id = await saveTemplate(s.mine, { widgetId: w, name: "One", description: "", labels: [], choices: {} });
+    const k = (await actorForKey((await createAccessKey(s.mine, { name: "Assistant", scopes: ["dashboards:read", "dashboards:write"], expiresOn: inDays(30) })).secret)) as KeyActor;
+    const read = (await getTemplateFileWithKey(k, "dashboards", id))!;
+    expect(await saveTemplateFileWithKey(k, "dashboards", read.file)).toMatchObject({ id, created: false });
+    const row = await must(db().from("team_templates").select("body").eq("id", id).single());
+    expect(offeredIdsOf(row!.body)).toEqual([s.metric.id]);
+    await beyond(false);
+    await expect(getTemplateFileWithKey(k, "dashboards", id)).rejects.toThrow(OFFERS_STAY_MESSAGE);
     expect(await listTemplateFilesWithKey(k, "dashboards")).toEqual([]);
   });
 });
