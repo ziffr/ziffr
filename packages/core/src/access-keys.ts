@@ -2,6 +2,7 @@
 // and ending on a set day. A Guest has none (a Guest creates nothing). A key acts as its creator, with the creator's current role, and can do no more than its
 // scopes allow; it stops when it ends, when it is revoked, when its creator is no longer a member or while they are a Blocked User. Only a hash of
 // the secret is stored; the secret is shown once.
+import { endFeedProposals } from "./feed-proposal-end";
 import { storedScheduledExports } from "./scheduled-exports";
 import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
@@ -129,6 +130,7 @@ type RevokedKey = { id: number; name: string; created_by: string; kind: string; 
 /** What follows a key's revocation in the actor's Workspace: an assistant's tokens and connection, and the Audit Log. */
 async function closeRevoked(actor: Actor, key: RevokedKey) {
   const assistant = key.kind === "assistant";
+  await endFeedProposals({ accessKeyIds: [key.id] });
   if (assistant) await db().from("assistant_tokens").delete().eq("access_key_id", key.id);
   // One Workspace of a connection ends alone; if it was the default, the default empties (the connection does not guess).
   if (key.connection_id) await db().from("assistant_connections").update({ default_workspace_id: null }).eq("id", key.connection_id).eq("default_workspace_id", actor.workspaceId);

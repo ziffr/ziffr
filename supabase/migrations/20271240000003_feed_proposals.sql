@@ -30,7 +30,9 @@ create table feed_proposals (
   code_hash text check (code_hash ~ '^[0-9a-f]{64}$'),
   code_expires_at timestamptz,
   claim_failures smallint not null default 0,
-  claimed_at timestamptz
+  claimed_at timestamptz,
+  -- Every Metric the person was shown the Feed's key would write; the claim refuses a different set.
+  feed_writes bigint[]
 );
 create index feed_proposals_person_idx on feed_proposals (workspace_id, proposer_id, status, expires_at);
 
@@ -80,3 +82,11 @@ begin
 end $$;
 revoke execute on function claim_feed_try(text, int, int) from public, anon, authenticated;
 grant execute on function claim_feed_try(text, int, int) to service_role;
+
+-- One wrong verifier for the right code, counted in one step; the p_max-th drops the code. Only while that code stands.
+create function count_feed_claim_failure(p_id bigint, p_code_hash text, p_max int) returns void language sql set search_path = public as $$
+  update feed_proposals set claim_failures = claim_failures + 1, code_hash = case when claim_failures + 1 >= p_max then null else code_hash end
+  where id = p_id and code_hash = p_code_hash and status = 'confirmed';
+$$;
+revoke all on function count_feed_claim_failure(bigint, text, int) from public, anon, authenticated;
+grant execute on function count_feed_claim_failure(bigint, text, int) to service_role;

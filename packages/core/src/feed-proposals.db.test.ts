@@ -1,14 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAccessKey, actorForKey } from "./access-keys";
+import { createAccessKey, actorForKey, revokeAccessKey } from "./access-keys";
 import { creatorOf, Forbidden, type KeyActor } from "./actor";
 import { db } from "./db";
+import { endFeedProposals } from "./feed-proposal-end";
 import {
   claimFeedProposal, confirmFeedProposal, declineFeedProposal, FeedClaimRefused, feedProposalFingerprint, feedProposalStatus, feedProposalTemplates,
   newFeedProposalCode, openFeedProposals, proposeFeed, viewFeedProposal,
 } from "./feed-proposals";
 import { feedTemplates } from "./feed-template-download";
-import { createFeed, createFeedKey } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, removeFeedFromMetric } from "./feeds";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { auditRowsOf, rowsOf, workspace } from "./test/db-fixtures";
 
@@ -115,8 +116,72 @@ describe("Feed Proposals", () => {
     await db().from("feed_proposals").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", p.id).throwOnError();
     await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     const next = await newFeedProposalCode(owner, p.id, {});
-    for (let i = 0; i < 5; i++) await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
+    // Guessing codes changes nothing; only the right code with a wrong verifier counts.
+    for (let i = 0; i < 6; i++) await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
+    const rowNow = async () => (await db().from("feed_proposals").select("claim_failures, code_hash").eq("id", p.id).single().throwOnError()).data;
+    expect((await rowNow()).claim_failures).toBe(0);
+    const wrong = () => claim(p.id, next.code, randomBytes(48).toString("base64url"));
+    await Promise.all(Array.from({ length: 5 }, () => expect(wrong()).rejects.toBeInstanceOf(FeedClaimRefused)));
+    expect(await rowNow()).toEqual({ claim_failures: 5, code_hash: null });
     await expect(claim(p.id, next.code)).rejects.toBeInstanceOf(FeedClaimRefused);
+  });
+
+  const confirmedRow = async (id: number) => (await db().from("feed_proposals").select("status, code_hash").eq("id", id).single().throwOnError()).data;
+
+  it("makes no key for a blocked person", async () => {
+    const p = await propose("Blocked");
+    const c = await confirm(p.id);
+    const keys = await keysNow();
+    const organisation = (await db().from("workspaces").select("organisation_id").eq("id", w.id).single().throwOnError()).data.organisation_id;
+    await db().from("organisation_blocks").insert({ organisation_id: organisation, person_id: owner.personId, blocked_by: other.personId }).throwOnError();
+    try {
+      await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
+      await expect(newFeedProposalCode(owner, p.id, {})).rejects.toThrow(/right now/);
+      expect(await keysNow()).toBe(keys);
+    } finally {
+      await db().from("organisation_blocks").delete().eq("person_id", owner.personId).throwOnError();
+    }
+    await endFeedProposals({ personId: owner.personId, workspaceIds: [w.id] });
+    expect(await confirmedRow(p.id)).toEqual({ status: "declined", code_hash: null });
+  });
+
+  it("shows every Metric an existing Feed writes, and refuses a claim when that changed", async () => {
+    const feed = await createFeed(owner, "Has one already", "state");
+    const second = await w.metric(owner.personId);
+    await addFeedToMetric(owner, Number(second.id), feed.id);
+    const p = await proposeFeed(key, { feed: { id: feed.id }, metrics: [{ metric: slug }], template: template.id, codeChallenge: challenge }, SITE);
+    expect((await viewFeedProposal(owner, p.id)).alsoWrites.map((m) => m.id)).toEqual([Number(second.id)]);
+    const c = await confirm(p.id);
+    const third = await w.metric(owner.personId);
+    await addFeedToMetric(owner, Number(third.id), feed.id);
+    const keys = await keysNow();
+    await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
+    expect(await keysNow()).toBe(keys);
+    await removeFeedFromMetric(owner, Number(third.id), feed.id);
+    const next = await newFeedProposalCode(owner, p.id, {});
+    expect((await claim(p.id, next.code)).key.secret).toBeTruthy();
+  });
+
+  it("makes nothing for a removed connection", async () => {
+    const made = await createAccessKey(owner, { name: "Short lived", scopes: ["feeds:propose"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const gone = (await actorForKey(made.secret)) as KeyActor;
+    const by = (name: string) => proposeFeed(gone, { feed: { name }, metrics: [{ metric: slug }], template: template.id, codeChallenge: challenge }, SITE);
+    const open = await by("Removed, open");
+    const waiting = await by("Removed, confirmed");
+    const late = await by("Removed, unnoticed");
+    const c = await confirm(waiting.id);
+    const c2 = await confirm(late.id);
+    const keys = await keysNow();
+    // Revoked without the clean-up: the checks at the claim and at a new code hold by themselves.
+    await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", gone.key.id).throwOnError();
+    await expect(claim(late.id, c2.code)).rejects.toBeInstanceOf(FeedClaimRefused);
+    await expect(newFeedProposalCode(owner, late.id, {})).rejects.toThrow(/removed/);
+    await db().from("access_keys").update({ revoked_at: null }).eq("id", gone.key.id).throwOnError();
+    await revokeAccessKey(owner, Number(gone.key.id));
+    expect(await confirmedRow(open.id)).toEqual({ status: "declined", code_hash: null });
+    expect(await confirmedRow(waiting.id)).toEqual({ status: "declined", code_hash: null });
+    await expect(claim(waiting.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
+    expect(await keysNow()).toBe(keys);
   });
 
   it("limits claims by network address", async () => {

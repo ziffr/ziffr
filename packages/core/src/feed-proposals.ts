@@ -22,6 +22,7 @@ import { feedScheduleOf, setFeedSchedule } from "./feed-schedule";
 import { mailName } from "./mail-links";
 import { assertNotMadeUp } from "./made-up-person";
 import { openNames } from "./sealed-columns";
+import { personBlockedIn } from "./user-block";
 import { trialLimitsNow } from "./trial-limits-in-effect";
 
 /** The scope a connection needs to propose a Feed. */
@@ -30,6 +31,7 @@ export const FEED_PROPOSE_SCOPE = "feeds:propose" as const;
 export const FEED_PROPOSAL_DAYS = 7;
 /** Open proposals and proposals a day, per person (the database holds both too). */
 export const MAX_OPEN_FEED_PROPOSALS = 10;
+/** How many a person may make in 24 hours (the database holds both limits). */
 export const FEED_PROPOSALS_PER_DAY = 30;
 /** Minutes a code lasts. */
 export const FEED_CODE_MINUTES = 10;
@@ -37,6 +39,7 @@ export const FEED_CODE_MINUTES = 10;
 export const FEED_CLAIM_TRIES = 5;
 /** Claims per network address in an hour, and for the Installation as a whole. */
 export const FEED_CLAIMS_PER_NETWORK = 20;
+/** Claim tries an hour on the whole Installation. */
 export const FEED_CLAIMS_PER_HOUR = 600;
 
 /** The one answer to every claim that fails, whatever the reason. */
@@ -66,6 +69,8 @@ export type FeedProposalView = {
   id: number; status: FeedProposalStatus["status"]; proposedBy: string; workspace: string;
   feed: { isNew: boolean; name: string };
   metrics: { id: number; name: string; figure: string | null; submitters: string[] }[];
+  /** Other Metrics an existing Feed already writes: a new key of it writes them too. */
+  alsoWrites: { id: number; name: string }[];
   schedule: string; template: string; sheet: { label: string; value: string }[]; keyExpiresOn: string;
   returnPort: number | null; expiresAt: string;
   /** Why it cannot be confirmed now, or null. */
@@ -76,7 +81,7 @@ type Row = {
   id: number; workspace_id: string; proposer_id: string; access_key_id: number | null; proposed_by: string; name: string | null; feed_id: string | null;
   items: { metricId: number; figure: string | null }[]; template: string; sheet: TemplateSheet | null; schedule: unknown; time_zone: string | null;
   key_expires_on: string; code_challenge: string; return_port: number | null; status: "open" | "confirmed" | "declined" | "claimed";
-  expires_at: string; code_hash: string | null; code_expires_at: string | null; claim_failures: number;
+  expires_at: string; code_hash: string | null; code_expires_at: string | null; claim_failures: number; feed_writes: number[] | null;
 };
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -140,6 +145,27 @@ async function metricIds(actor: Actor, slugs: string[]): Promise<number[]> {
     if (!id) throw new Refused("One of the Metrics was not found. Use the slugs from the list of Metrics.");
     return id;
   });
+}
+
+const CONNECTION_GONE = "The connection that proposed this was removed. Ask your assistant to propose it again.";
+
+/** Whether what proposed this was removed since: then nothing it asked for is made. */
+async function connectionGone(row: Row): Promise<boolean> {
+  if (row.access_key_id === null) return true;
+  const { data } = await db().from("access_keys").select("revoked_at").eq("id", row.access_key_id).maybeSingle().throwOnError();
+  return !data || data.revoked_at !== null;
+}
+
+/** The person may not be blocked here, and what proposed must still be connected. A check that cannot be read refuses. */
+async function assertStillStands(row: Row): Promise<void> {
+  if (await personBlockedIn(row.proposer_id, row.workspace_id)) throw new Refused("You can't do that in this Workspace right now.");
+  if (await connectionGone(row)) throw new Refused(CONNECTION_GONE);
+}
+
+/** Every Metric the Feed submits to as itself: what a new key of it may write. */
+async function writtenBy(workspaceId: string, feedId: string): Promise<number[]> {
+  const { data } = await db().from("tokens").select("metric_id").eq("workspace_id", workspaceId).eq("submitter_id", feedId).is("stands_in_for", null).throwOnError();
+  return [...new Set((data ?? []).map((t) => Number(t.metric_id)))].sort((a, b) => a - b);
 }
 
 /** Everything a proposal names, checked as the person's to do; used when proposing, showing and confirming. */
@@ -244,9 +270,15 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
   const people = [...new Set((tokens ?? []).map((t) => String(t.submitter_id)))];
   const profiles: { id: string; name: string }[] = people.length ? (await db().from("profiles").select("id, name").in("id", people).throwOnError()).data ?? [] : [];
   const personName = new Map((await openNames(ws, profiles)).map((p) => [String(p.id), String(p.name)]));
-  // A connection removed since it proposed: nothing it asked for is made.
-  const { data: from } = row.access_key_id === null ? { data: null } : await db().from("access_keys").select("revoked_at").eq("id", row.access_key_id).maybeSingle();
-  if (!from || from.revoked_at) problem = "The connection that proposed this was removed. Ask your assistant to propose it again.";
+  if (await connectionGone(row)) problem = CONNECTION_GONE;
+  // An existing Feed's new key writes all its Metrics, not only the ones proposed: the person sees each of them.
+  const asked = new Set(row.items.map((i) => i.metricId));
+  const others = row.name === null && row.feed_id ? (await writtenBy(ws, row.feed_id)).filter((id) => !asked.has(id)) : [];
+  const alsoWrites = await Promise.all(others.map(async (id) => ({
+    id,
+    // Named only to someone who may change it.
+    name: await checkedMetrics(actor, [id]).then((m) => m[0].name, () => "A Metric you cannot see"),
+  })));
   const metricName = new Map((checked?.metrics ?? []).map((m) => [m.id, m.name]));
   const template = feedTemplates().find((t) => t.id === row.template);
   const feedName = row.name ?? checked?.feedName ?? "A Feed";
@@ -266,7 +298,7 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
       // Names of who submits, to an Owner or Admin who may change it.
       submitters: metricName.has(i.metricId) ? (tokens ?? []).filter((t) => Number(t.metric_id) === i.metricId).map((t) => personName.get(String(t.submitter_id)) ?? "Someone") : [],
     })),
-    schedule, template: template?.label ?? row.template, sheet, keyExpiresOn: trialEnd && trialEnd < row.key_expires_on ? trialEnd : row.key_expires_on,
+    alsoWrites, schedule, template: template?.label ?? row.template, sheet, keyExpiresOn: trialEnd && trialEnd < row.key_expires_on ? trialEnd : row.key_expires_on,
     returnPort: row.return_port, expiresAt: row.expires_at, problem,
   };
 }
@@ -279,7 +311,8 @@ export async function viewFeedProposal(actor: Actor, id: number): Promise<FeedPr
 
 /** A fingerprint of everything the screen showed; a change since then refuses the confirmation. */
 export function feedProposalFingerprint(v: FeedProposalView): string {
-  const { status: _status, returnPort: _port, expiresAt: _expires, problem: _problem, ...shown } = v;
+  // What the person was shown to decide on; what only says where the proposal stands is left out.
+  const shown = Object.fromEntries(Object.entries(v).filter(([k]) => !["status", "returnPort", "expiresAt", "problem"].includes(k)));
   return sha(JSON.stringify(shown)).slice(0, 32);
 }
 
@@ -351,6 +384,7 @@ export async function confirmFeedProposal(actor: Actor, id: number, proof: { see
   const row = await ownRow(actor, id);
   if (await needsSecondFactor(actor, proof.assurance)) throw new Refused("Give the code from your authenticator app first, then confirm.");
   if (row.status !== "open" || expired(row)) throw new Refused("This proposal can no longer be confirmed.");
+  await assertStillStands(row);
   const view = await viewOf(actor, row);
   if (view.problem) throw new Refused(view.problem);
   if (feedProposalFingerprint(view) !== proof.seen) throw new Refused(SEEN_GONE);
@@ -364,7 +398,9 @@ export async function confirmFeedProposal(actor: Actor, id: number, proof: { see
     await db().from("feed_proposals").update({ status: "open", decided_at: null }).eq("id", row.id);
     throw e;
   }
-  await db().from("feed_proposals").update({ feed_id: feedId }).eq("id", row.id).throwOnError();
+  // From the view the person confirmed, not read again: a Metric added since then stops the claim.
+  const writes = [...row.items.map((i) => i.metricId), ...view.alsoWrites.map((m) => m.id)];
+  await db().from("feed_proposals").update({ feed_id: feedId, feed_writes: writes }).eq("id", row.id).throwOnError();
   await recordAudit(actor.workspaceId, actor.personId, { kind: "feed_proposal.confirmed", object: { type: "feed_proposal", id: String(row.id), name: view.feed.name }, details: { by: row.proposed_by, metrics: row.items.length } });
   return issueCode({ ...row, feed_id: feedId });
 }
@@ -376,6 +412,7 @@ export async function newFeedProposalCode(actor: Actor, id: number, proof: { ass
   const row = await ownRow(actor, id);
   if (await needsSecondFactor(actor, proof.assurance)) throw new Refused("Give the code from your authenticator app first.");
   if (row.status !== "confirmed" || expired(row)) throw new Refused("This proposal can no longer be claimed.");
+  await assertStillStands(row);
   const code = await issueCode(row);
   await recordAudit(actor.workspaceId, actor.personId, { kind: "feed_proposal.new_code", object: { type: "feed_proposal", id: String(row.id), name: row.name } });
   return code;
@@ -398,10 +435,12 @@ export type FeedClaim = {
   feed: { id: string; name: string };
 };
 
-/** A wrong or late try is counted on the proposal; the fifth drops the code. */
-async function countFailure(row: Row, why: string): Promise<void> {
-  const failures = row.claim_failures + 1;
-  await db().from("feed_proposals").update({ claim_failures: failures, ...(failures >= FEED_CLAIM_TRIES ? { code_hash: null } : {}) }).eq("id", row.id);
+/**
+ * A refused try on a waiting code is audited. It counts against the code only when the code was right and the verifier
+ * wrong: someone who knows neither cannot spoil another's code by guessing.
+ */
+async function claimFailed(row: Row, why: "code" | "verifier" | "expired"): Promise<void> {
+  if (why === "verifier") await db().rpc("count_feed_claim_failure", { p_id: row.id, p_code_hash: row.code_hash, p_max: FEED_CLAIM_TRIES }).throwOnError();
   await recordAudit(row.workspace_id, row.proposer_id, { kind: "feed_proposal.claim_failed", object: { type: "feed_proposal", id: String(row.id), name: row.name }, details: { why } });
 }
 
@@ -424,7 +463,7 @@ export async function claimFeedProposal(input: { proposal?: unknown; code?: unkn
   const rightVerifier = same(createHash("sha256").update(verifier).digest("base64url"), row.code_challenge);
   const late = expired(row) || !row.code_expires_at || new Date(row.code_expires_at).getTime() <= Date.now();
   if (!rightCode || !rightVerifier || late) {
-    await countFailure(row, late ? "expired" : !rightCode ? "code" : "verifier");
+    await claimFailed(row, !rightCode ? "code" : !rightVerifier ? "verifier" : "expired");
     throw new FeedClaimRefused();
   }
   // Used once: taken off the row before anything is made.
@@ -433,7 +472,7 @@ export async function claimFeedProposal(input: { proposal?: unknown; code?: unkn
   try {
     const claim = await handOver(row, siteUrl);
     await recordAudit(row.workspace_id, row.proposer_id, { kind: "feed_proposal.claimed", object: { type: "feed_proposal", id: String(row.id), name: claim.feed.name } });
-    await tellClaimed(row, claim, siteUrl);
+    await tellClaimed(row, claim);
     return claim;
   } catch (e) {
     console.error("A Feed claim failed:", e instanceof Error ? e.message : e);
@@ -445,6 +484,7 @@ export async function claimFeedProposal(input: { proposal?: unknown; code?: unkn
 
 /** Builds the template without a key, then makes the key: as the confirmer, with their role as it is now. */
 async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
+  await assertStillStands(row);
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", row.workspace_id).eq("user_id", row.proposer_id).maybeSingle().throwOnError();
   const actor: Actor = { personId: row.proposer_id, workspaceId: row.workspace_id, role: (member?.role ?? "guest") as Actor["role"] };
   assertPersonManages(actor);
@@ -452,10 +492,9 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
   const feedId = row.feed_id!;
   const checked = await checkAll(actor, { feedId, items: row.items, template: row.template, sheet: row.sheet });
   await assertWithinTrial(actor.workspaceId, feedId);
-  // Taken off a Metric since the confirmation: the claim does not put the Feed back.
-  const { data: tokens } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", feedId).is("stands_in_for", null).throwOnError();
-  const has = new Set((tokens ?? []).map((t) => Number(t.metric_id)));
-  if (row.items.some((i) => !has.has(i.metricId))) throw new Refused("The Feed is no longer a Submitter of every Metric.");
+  // Its Metrics are exactly the ones confirmed: none taken off since, and none added that the key would also write.
+  const confirmed = [...(row.feed_writes ?? [])].map(Number).sort((a, b) => a - b);
+  if (String(await writtenBy(actor.workspaceId, feedId)) !== String(confirmed)) throw new Refused("The Feed’s Metrics changed since you confirmed.");
   const made = await automationTemplateFor(actor, siteUrl, { template: row.template, tool: "n8n", metrics: row.items.map((i) => i.metricId), feed: { id: feedId }, makeKey: false, figures: checked.figures, sheet: row.sheet ?? undefined });
   const trial = (await db().from("workspaces").select("trial_ends_at").eq("id", actor.workspaceId).single().throwOnError()).data.trial_ends_at;
   const expiresOn = trial && String(trial).slice(0, 10) < row.key_expires_on ? String(trial).slice(0, 10) : row.key_expires_on;
@@ -469,7 +508,7 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
 }
 
 /** Tells the confirmer that the key was fetched. A notice that cannot go out changes nothing. */
-async function tellClaimed(row: Row, claim: FeedClaim, siteUrl: string): Promise<void> {
+async function tellClaimed(row: Row, claim: FeedClaim): Promise<void> {
   try {
     const { data: w } = await db().from("workspaces").select("name").eq("id", row.workspace_id).maybeSingle();
     await deliverEmailNotice(row.workspace_id, {

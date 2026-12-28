@@ -1,0 +1,47 @@
+"use client";
+// Confirm, Decline and the one-time code of a Feed Proposal (spec 0142; GLOSSARY: Feed Proposal). The code is held only
+// in this page's memory: it goes to the helper on this machine, or the person types it there. It is never stored here.
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Check, X } from "lucide-react";
+import type { FeedCode } from "@ziffr/core/feed-proposals";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { shown, unwrap } from "@/lib/action-error";
+import { confirmFeed, declineFeed, newFeedCode } from "@/app/feed-proposal-actions";
+
+/** The choices for a proposal that is open, or the code and a way to a new one for a confirmed one. */
+export function FeedProposalButtons({ id, status, seen, problem }: { id: number; status: "open" | "confirmed"; seen: string; problem: string | null }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [code, setCode] = useState<FeedCode | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = (f: () => Promise<unknown>) => start(async () => {
+    setError(null);
+    try {
+      const done = unwrap(await f()) as FeedCode | { declined: true };
+      if ("code" in done) setCode(done);
+      router.refresh();
+    } catch (e) { setError(shown(e)); }
+  });
+  return (
+    <div className="space-y-3">
+      {code ? (
+        <div role="status" className="space-y-3 text-sm">
+          <p>Confirmed. Hand the code to your stack helper within {code.minutes} minutes. It works once.</p>
+          {/* A plain link the person clicks: the helper listens on this machine only, and no script calls it. */}
+          {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={buttonVariants({ className: "min-h-11" })}>Return to the helper on this computer</a>}
+          <p>If the helper does not answer, type this code into it:</p>
+          <p className="break-all rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-3 font-mono text-base select-all">{code.code}</p>
+        </div>
+      ) : status === "confirmed" ? (
+        <p className="text-sm">You confirmed this. If the code was lost or ran out, ask for a new one; the old one stops working.</p>
+      ) : problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        {status === "open" && !code && <Button className="min-h-11" disabled={pending || !!problem} onClick={() => run(() => confirmFeed(id, seen))}><Check aria-hidden /> Confirm</Button>}
+        {status === "open" && !code && <Button className="min-h-11" variant="outline" disabled={pending} onClick={() => run(() => declineFeed(id))}><X aria-hidden /> Decline</Button>}
+        {status === "confirmed" && <Button className="min-h-11" variant="outline" disabled={pending} onClick={() => run(() => newFeedCode(id))}>New code</Button>}
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
