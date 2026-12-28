@@ -5,7 +5,7 @@
 import { installationHref } from "@ziffr/core/admin-address";
 
 /** The pages of the panel. */
-export type PanelPageId = "overview" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "license" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
+export type PanelPageId = "overview" | "start" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "license" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
 
 /** A page: its address under the panel, its words in the navigation and the group it sits in. */
 export type PanelPage = { id: PanelPageId; path: string; label: string; group: string | null };
@@ -13,6 +13,7 @@ export type PanelPage = { id: PanelPageId; path: string; label: string; group: s
 /** Every page in navigation order. Feedback is listed too, but shown only where the central version runs. */
 export const PANEL_PAGES: readonly PanelPage[] = [
   { id: "overview", path: "/installation", label: "Overview", group: null },
+  { id: "start", path: "/installation/start", label: "Start-up", group: null },
   { id: "users", path: "/installation/users", label: "Users", group: "People" },
   { id: "workspaces", path: "/installation/workspaces", label: "Workspaces", group: "People" },
   { id: "deletions", path: "/installation/deletions", label: "Deletions", group: "People" },

@@ -898,6 +898,9 @@ importers:
       '@types/node':
         specifier: ^20
         version: 20.19.43
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.7.0)

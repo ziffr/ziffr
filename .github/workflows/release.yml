@@ -285,7 +285,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=("$RUNNER_TEMP/files/compose.yml" "$RUNNER_TEMP/files/install.sh" "$RUNNER_TEMP/files/restore.sh")
+          files=("$RUNNER_TEMP/files/compose.yml" "$RUNNER_TEMP/files/install.sh" "$RUNNER_TEMP/files/dev-stack.sh" "$RUNNER_TEMP/files/restore.sh")
           draft=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           case "$draft" in
             none) gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "Ziffr $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}" ;;
