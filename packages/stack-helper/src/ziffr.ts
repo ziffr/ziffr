@@ -4,7 +4,7 @@ import { send } from "./net.js";
 import type { Target } from "./settings.js";
 
 /** What Ziffr refused, in its own words. */
-export class ZiffrRefused extends Error {
+class ZiffrRefused extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
   }

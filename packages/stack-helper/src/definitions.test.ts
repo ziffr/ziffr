@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Question } from "./context.js";
-import { applyDefinitions, clean, mergedSteps, weakerApproval } from "./definitions.js";
+import { applyDefinitions, clean, keepSafeguards, mergedSteps, stepChanges, weakerApproval } from "./definitions.js";
 
-const approve = (values = "every", nobody_else = "self-check") => ({ type: "approve", approvers: [], values, nobody_else });
+const approve = (values = "every", nobody_else = "self-check") => ({ type: "approve", approvers: ["a@example.test"], values, nobody_else });
 const item = (text: string, read_group?: number) => ({ type: "checklist", id: text, kind: "tick", text, ...(read_group ? { read_group } : {}) });
 const check = (change_pct: number) => ({ type: "check", change_pct, outside_target: false });
 
@@ -42,6 +42,35 @@ describe("Approval", () => {
     expect(weakerApproval({ id: 7 }, "Next", [now])).toContain("cannot be read");
     expect(weakerApproval({ id: 1 }, "Next", [now, w(2, "Next", check(10), approve("unusual"))])).toBeUndefined();
     expect(weakerApproval(null, "Next", [])).toBeUndefined();
+  });
+});
+
+describe("safeguards of a destination", () => {
+  it("counts an Approve without Approvers as none, and other Approvers as another Approval", () => {
+    const w = (id: number, name: string, step: object) => ({ id, name, steps: [step] });
+    const now = w(1, "Now", approve());
+    expect(weakerApproval({ id: 1 }, "Next", [now, w(2, "Next", { ...approve(), approvers: [] })])).toBeDefined();
+    expect(weakerApproval({ id: 1 }, "Next", [now, w(2, "Next", { ...approve(), approvers: ["b@example.test"] })])).toBeDefined();
+    expect(weakerApproval({ id: 1 }, "Next", [w(1, "Now", { ...approve(), approvers: [] })])).toBeUndefined();
+  });
+  it("keeps a check, and the destination's Checklist Item", () => {
+    expect(mergedSteps({ steps: [check(90)] }, { steps: [check(10)] }).steps).toEqual([check(10)]);
+    expect(mergedSteps({ steps: [{ ...item("a"), kind: "info" }] }, { steps: [item("a")] }).steps).toContainEqual(item("a"));
+  });
+  it("never removes or widens a limit, or adds a Source", () => {
+    const range = (min?: number, max?: number) => ({ allowed_range: min === undefined && max === undefined ? { status: "none" } : { status: "set", min: min ?? null, max: max ?? null } });
+    const run = (from: object, to: object, patch: Record<string, unknown>) => (keepSafeguards(from as never, to as never, patch, "m", []), patch);
+    expect(run(range(), range(0, 10), { allowed_min: null, allowed_max: null })).toEqual({});
+    expect(run(range(-5, 8), range(0, 10), { allowed_min: -5, allowed_max: 8 })).toEqual({ allowed_max: 8 });
+    expect(run({ allowed_range: { status: "set" } }, range(0, 10), { allowed_min: 1 })).toEqual({});
+    expect(run(range(1), {}, { allowed_min: 1 })).toEqual({});
+    expect(run({}, { sources: ["api"] }, { sources: ["api", "mail"] })).toEqual({});
+  });
+  it("shows each step's change whole", () => {
+    const long = "b@example.test ".repeat(60);
+    const lines = stepChanges([approve("unusual"), item("x")], [{ ...approve(), approvers: [long] }]);
+    expect(lines.join("\n")).toContain(long);
+    expect(lines.join("\n")).toMatch(/changed approve step[^]*removed Checklist Item/);
   });
 });
 

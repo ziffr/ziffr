@@ -12,11 +12,11 @@ import { ziffr, type ZiffrApi } from "./ziffr.js";
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the API's answers, read field by field
 
 /** What is compared, in the order it is written. */
-export type Kind = "theme" | "view design" | "workflow" | "metric" | "dashboard";
+type Kind = "theme" | "view design" | "workflow" | "metric" | "dashboard";
 
 /** One definition of the source and what would happen to it, with old and new of what changes. `unclear` and `left out`
  * are not written. */
-export type Item = { kind: Kind; name: string; status: "new" | "changed" | "same" | "unclear" | "left out"; detail?: string[] };
+type Item = { kind: Kind; name: string; status: "new" | "changed" | "same" | "unclear" | "left out"; detail?: string[] };
 
 /** Something that could not be written, and why. */
 export type NotWritten = { what: string; why: string };
@@ -89,8 +89,11 @@ function mapFormula(formula: string, slugs: Map<string, string>): string | undef
 function metricFields(m: Row): Row {
   const out: Row = {};
   for (const f of METRIC_FIELDS) if (m[f] !== undefined) out[f] = f === "tags" || f === "other_names" || f === "sources" ? [...(m[f] as string[])].sort() : m[f];
-  out.allowed_min = m.allowed_range?.min ?? null;
-  out.allowed_max = m.allowed_range?.max ?? null;
+  // A limit is carried only where it can be read: never "none", which would take the destination's away.
+  if (m.allowed_range?.status === "set") {
+    if (typeof m.allowed_range.min === "number") out.allowed_min = m.allowed_range.min;
+    if (typeof m.allowed_range.max === "number") out.allowed_max = m.allowed_range.max;
+  }
   if (m.derived || m.total) for (const f of NOT_FOR_DERIVED) delete out[f];
   return out;
 }
@@ -143,12 +146,47 @@ function matchMetrics(source: Side, dest: Side, links: { from: string; to: strin
 }
 
 /** What differs of a matched Metric, as a patch; the formula only when every input has its match. */
+/** Takes out of a patch whatever would loosen a safeguard of a Metric on the destination, and says so. */
+export function keepSafeguards(from: Row, to: Row, patch: Row, what: string, notes: NotWritten[]): void {
+  const range = (m: Row) => m.allowed_range as { status?: string; min?: number | null; max?: number | null } | undefined;
+  const mine = range(from);
+  const theirs = range(to);
+  const unreadable = (r: ReturnType<typeof range>) => r?.status === "set" && r.min === undefined && r.max === undefined;
+  const differs = stable(mine ?? null) !== stable(theirs ?? null);
+  if (differs && (unreadable(mine) || unreadable(theirs) || !theirs || !mine)) {
+    delete patch.allowed_min;
+    delete patch.allowed_max;
+    notes.push({ what, why: "Its allowed range cannot be read on both sides: the destination's stays. Set it in Ziffr." });
+  } else if (differs) {
+    let kept = false;
+    for (const [field, end, tighter] of [["allowed_min", "min", (a: number, b: number) => a > b], ["allowed_max", "max", (a: number, b: number) => a < b]] as const) {
+      const a = mine!.status === "set" ? (mine![end] ?? null) : null;
+      const b = theirs!.status === "set" ? (theirs![end] ?? null) : null;
+      if (a === b) continue;
+      if (a !== null && (b === null || tighter(a, b))) continue;
+      delete patch[field];
+      kept = true;
+    }
+    if (kept) notes.push({ what, why: "The source's allowed range is wider or has no limit there: the destination's limit stays." });
+  }
+  const more = Array.isArray(patch.sources) && Array.isArray(to.sources) && (patch.sources as string[]).some((x) => !(to.sources as string[]).includes(x));
+  if (more) {
+    delete patch.sources;
+    notes.push({ what, why: "The source allows more ways to send values: the destination's Sources stay." });
+  }
+  if (patch.accepts_future_periods === true && to.accepts_future_periods === false) {
+    delete patch.accepts_future_periods;
+    notes.push({ what, why: "The destination takes no values for future periods, and keeps it that way." });
+  }
+}
+
 function metricPatch(from: Row, to: Row, slugs: Map<string, string>, notes: NotWritten[] = []): Row {
   const mine = metricFields(from);
   const theirs = metricFields(to);
   const patch: Row = {};
   for (const [f, v] of Object.entries(mine)) if (stable(v) !== stable(theirs[f] ?? null)) patch[f] = v;
   const what = `Metric "${from.name}"`;
+  keepSafeguards(from, to, patch, what, notes);
   if (from.kind !== to.kind || stable(from.scale ?? null) !== stable(to.scale ?? null)) notes.push({ what, why: "Its kind or Rating Scale differs. Those are set when a Metric is made and are not changed afterwards." });
   if (from.formula) {
     const formula = mapFormula(from.formula, slugs);
@@ -179,7 +217,7 @@ export function mergedSteps(from: Row, to: Row | undefined): { steps: Row[]; lef
   const used = new Set<Row>();
   const held = theirs.filter((t) => t.type === "approve");
   const checks = theirs.filter((t) => t.type === "check");
-  const keepCheck = checks.length > 0 && (!mine.some((m) => m.type === "check") || held.some((a) => a.values === "unusual"));
+  const keepCheck = checks.length > 0;
   if (keepCheck && stable(checks) !== stable(mine.filter((m) => m.type === "check"))) left.push("The check step stays as on the destination.");
   if (held.length && !mine.some((m) => m.type === "approve")) left.push("The source has no Approve step; the destination's stays.");
   for (const step of mine) {
@@ -188,6 +226,8 @@ export function mergedSteps(from: Row, to: Row | undefined): { steps: Row[]; lef
       continue;
     }
     if (step.type === "check" && keepCheck) continue;
+    // The destination's escalation stays where it has one.
+    if (step.type === "escalate" && theirs.some((t) => t.type === "escalate")) continue;
     if (step.type === "publish") {
       steps.push({ ...step, lock: step.lock === true || theirs.some((t) => t.type === "publish" && t.lock === true) });
       continue;
@@ -219,7 +259,7 @@ export function mergedSteps(from: Row, to: Row | undefined): { steps: Row[]; lef
   };
   if (keepCheck) steps.splice(publish(), 0, ...checks);
   steps.splice(publish(), 0, ...held);
-  steps.push(...theirs.filter((t) => t.type === "tell"));
+  steps.push(...theirs.filter((t) => t.type === "tell" || t.type === "escalate"));
   for (const t of theirs) {
     if (used.has(t)) continue;
     if (t.type === "checklist") {
@@ -248,12 +288,14 @@ export function weakerApproval(current: Row | null | undefined, name: string, wo
   const now = workflows.find((w) => w.id === current.id);
   if (!now) return "Its Workflow there cannot be read, so it is not moved to another one: assign it in Ziffr.";
   const next = workflows.filter((w) => key(w.name) === key(name));
-  const approve = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).find((x) => x.type === "approve");
+  // An Approve step that names nobody holds nothing back.
+  const approve = (w: Row | undefined) => ((w?.steps ?? []) as Row[]).find((x) => x.type === "approve" && Array.isArray(x.approvers) && x.approvers.length > 0);
   const checks = (w: Row | undefined) => stable(((w?.steps ?? []) as Row[]).filter((x) => x.type === "check"));
   const had = approve(now);
   if (!had) return undefined;
   const has = next.length === 1 ? approve(next[0]) : undefined;
-  const weaker = !has || (had.values === "every" && has.values !== "every") || (had.nobody_else === "self-check" && has.nobody_else !== "self-check") || (had.values === "unusual" && has.values === "unusual" && checks(now) !== checks(next[0]));
+  const who = (a: Row) => stable([...(a.approvers as string[])].sort());
+  const weaker = !has || who(had) !== who(has) || (had.values === "every" && has.values !== "every") || (had.nobody_else === "self-check" && has.nobody_else !== "self-check") || (had.values === "unusual" && has.values === "unusual" && checks(now) !== checks(next[0]));
   return weaker ? `Its Workflow there, "${now.name}", has an Approval that "${name}" does not give in the same way: not reassigned. Set this in Ziffr.` : undefined;
 }
 
@@ -341,12 +383,51 @@ type Plan = { items: Item[]; notWritten: NotWritten[]; matches: MetricMatch[]; s
 /** A value as a person reads it in the preview, cut when long. */
 function show(value: unknown): string {
   const text = value === undefined || value === null || value === "" ? "none" : typeof value === "string" ? `"${value}"` : stable(value);
-  return text.length > 300 ? `${text.slice(0, 300)}... (${text.length} characters)` : text;
+  return text;
+}
+const LONG = 300;
+/** Fields a person must see whole before a yes. */
+const WHOLE = ["steps", "lock_summary", "sources", "allowed_min", "allowed_max", "formula", "approvers"];
+const short = (text: string, field: string) => (WHOLE.includes(field) || text.length <= LONG ? text : `${text.slice(0, LONG)}... (cut: ${text.length} characters)`);
+/** "old -> new"; long other texts are shown where they differ, and it is said that they are cut. */
+function pair(field: string, old: unknown, next: unknown): string {
+  const a = show(old);
+  const b = show(next);
+  if (WHOLE.includes(field) || (a.length <= LONG && b.length <= LONG)) return `${a} -> ${b}`;
+  let at = 0;
+  while (at < a.length && a[at] === b[at]) at++;
+  const part = (t: string) => t.slice(Math.max(0, at - 40), at + 200);
+  return `(cut: ${a.length} and ${b.length} characters, differing from character ${at}) ...${part(a)}... -> ...${part(b)}...`;
+}
+/** One line per step that is added, removed or changed. */
+export function stepChanges(was: Row[], now: Row[]): string[] {
+  const keyed = (list: Row[]) => {
+    const seen = new Map<string, number>();
+    return new Map(list.map((x) => {
+      const base = x.type === "checklist" ? `Checklist Item "${x.id ?? x.text}"` : `${x.type} step`;
+      const n = (seen.get(base) ?? 0) + 1;
+      seen.set(base, n);
+      return [n > 1 ? `${base} ${n}` : base, x];
+    }));
+  };
+  const before = keyed(was);
+  const after = keyed(now);
+  const out: string[] = [];
+  for (const [name, step] of after) {
+    const old = before.get(name);
+    if (!old) out.push(`added ${name}: ${show(step)}`);
+    else if (stable(old) !== stable(step)) {
+      const fields = [...new Set([...Object.keys(old), ...Object.keys(step)])].filter((f) => stable(old[f] ?? null) !== stable(step[f] ?? null));
+      out.push(`changed ${name}: ${fields.map((f) => `${f}: ${pair(f === "text" ? f : "steps", old[f], step[f])}`).join(", ")}`);
+    }
+  }
+  for (const [name, step] of before) if (!after.has(name)) out.push(`removed ${name}: ${show(step)}`);
+  return out;
 }
 /** "field: old -> new" for each field of a patch. */
-const changes = (patch: Row, was: Row) => Object.entries(patch).map(([f, v]) => `${f}: ${show(was[f])} -> ${show(v)}`);
+const changes = (patch: Row, was: Row): string[] => Object.entries(patch).flatMap(([f, v]) => (f === "steps" ? stepChanges((was[f] ?? []) as Row[], v as Row[]) : [`${f}: ${pair(f, was[f], v)}`]));
 /** "field: value" for each field of something new. */
-const fieldsOf = (value: Row) => Object.entries(value).filter(([, v]) => v !== null && v !== undefined && stable(v) !== "[]" && v !== "").map(([f, v]) => `${f}: ${show(v)}`);
+const fieldsOf = (value: Row) => Object.entries(value).filter(([, v]) => v !== null && v !== undefined && stable(v) !== "[]" && v !== "").map(([f, v]) => `${f}: ${short(show(v), f)}`);
 
 /** What moving would do. Nothing is written. */
 function plan(source: Side, dest: Side, links: { from: string; to: string }[], asNew: string[], notes: NotWritten[]): Plan {
@@ -443,7 +524,7 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
 }
 
 /** What this move never writes, said every time. */
-export const NEVER_MOVED = [
+const NEVER_MOVED = [
   "Not moved by this command: values, people, Submitters, Approvers, owners, Shares, keys, Webhooks, Alerts and settings.",
   "Not written by this command: Hierarchies, Decks, Dashboard, Deck, Widget and Workflow Templates, saved analyses and Analysis Recipes, Retention and Hide from lists. Set these in Ziffr.",
 ];
@@ -646,7 +727,7 @@ function confirmation({ items, notWritten }: Plan): string[] {
     ...items.filter((i) => i.status === "unclear" || i.status === "left out").map((i) => `${i.status}, not written: ${i.kind} ${i.name}`),
     ...notWritten.map((n) => `Note: ${n.what}: ${n.why}`),
     `unchanged: ${items.filter((i) => i.status === "same").length}`,
-  ].map((line) => line.slice(0, 1000));
+  ];
 }
 
 /** Writes what is new or changed on `to`, after the person's yes to exactly that. Records the links and checks them. */

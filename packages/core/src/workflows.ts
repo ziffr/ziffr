@@ -249,9 +249,12 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
     const was = stored ? await cleanConfig(actor, stored, stored, true, id) : { dueWorkingDays: 0, steps: [] };
     if (id) seen = ((await db().from("workflows").select("updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single()).data?.updated_at as string | undefined) ?? null;
     if (peopleSteps(row.config) !== peopleSteps(was)) throw new WorkflowRefused("This key cannot choose who approves or who is told: send the Approve and Tell steps exactly as they were read, or none for a new Workflow.");
-    // An Approve step that holds back only Unusual Values holds nothing without the check that finds them.
+    // An Approve step that holds back only Unusual Values holds what the check finds: that check is not such a key's to change.
     const holdsUnusual = was.steps.some((x) => x.type === "approve" && x.values !== "every");
-    if (holdsUnusual && was.steps.some((x) => x.type === "check") && !row.config.steps.some((x) => x.type === "check")) throw new WorkflowRefused("This Workflow's Approve step holds back Unusual Values, so its check step stays; change the check instead.");
+    const checks = (c: { steps: WorkflowConfig["steps"] }) => JSON.stringify(c.steps.filter((x) => x.type === "check"));
+    if (holdsUnusual && checks(was) !== checks(row.config)) throw new WorkflowRefused("This Workflow's Approve step holds back Unusual Values, so its check step stays as it is; change it in Ziffr.");
+    const locks = (c: { steps: WorkflowConfig["steps"] }) => c.steps.some((x) => x.type === "publish" && x.lock === true);
+    if (locks(was) && !locks(row.config)) throw new WorkflowRefused("This key cannot turn off the lock when publishing; do that in Ziffr.");
   }
   if (id) {
     before = JSON.stringify(stored?.asking);

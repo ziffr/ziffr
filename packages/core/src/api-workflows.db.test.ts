@@ -183,7 +183,10 @@ describe("who approves and who is told", () => {
     // An Approve step that holds back only Unusual Values holds nothing without its check: that step stays.
     const unusual = await createWorkflowWithKey(programs, { name: "Unusual", steps: [check, { ...asked, values: "unusual" }, { type: "publish", lock: false }] });
     await expect(updateWorkflowWithKey(plain, unusual.id, { steps: [{ ...asked, values: "unusual" }, { type: "publish", lock: false }] })).rejects.toThrow(/check step stays/);
-    expect((await updateWorkflowWithKey(plain, unusual.id, { steps: [{ ...check, change_pct: 50 }, { ...asked, values: "unusual" }, { type: "publish", lock: false }] })).steps[0]).toMatchObject({ change_pct: 50 });
+    await expect(updateWorkflowWithKey(plain, unusual.id, { steps: [{ ...check, change_pct: 50 }, { ...asked, values: "unusual" }, { type: "publish", lock: false }] })).rejects.toThrow(/check step stays/);
+    // Nor is the lock turned off, or the publish step that carries it dropped.
+    await updateWorkflowWithKey(plain, unusual.id, { steps: [check, { ...asked, values: "unusual" }, { type: "publish", lock: true }] });
+    for (const steps of [[check, { ...asked, values: "unusual" as const }, { type: "publish" as const, lock: false }], [check, { ...asked, values: "unusual" as const }]]) await expect(updateWorkflowWithKey(plain, unusual.id, { steps })).rejects.toThrow(/lock when publishing/);
     // Parts left out change nothing of them; and deleting one that holds an Approval gate needs the scope too.
     expect((await updateWorkflowWithKey(plain, made.id, { name: "Renamed" })).steps).toEqual(changed.steps);
     await expect(deleteWorkflowWithKey(plain, made.id)).rejects.toThrow(/cannot delete a Workflow that has an Approve/);
