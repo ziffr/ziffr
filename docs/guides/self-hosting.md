@@ -9,6 +9,8 @@ There are two ways. Both end with the same [checklist](#before-you-invite-anyone
 
 ## Developer stack or compose install?
 
+It is the same Ziffr from the same containers. The developer stack is the compose install, already set up for building things. To use Ziffr, take the compose install; to build flows, Starter Kits or assistant setups, take the developer stack. The compose install also has a [guided installer](../../docker/README.md#start), `install.sh`, that asks for its settings.
+
 To only look, install nothing: use [the demo](https://demo.ziffr.net) or the trial on [app.ziffr.net](https://app.ziffr.net). To build something that works with Ziffr, the developer stack is one command and needs Docker with Compose 2.24 or newer, `curl` and about 2 GB of free memory:
 
 ```sh skip="sets up a developer stack with Docker"
@@ -19,14 +21,15 @@ To keep your organisation's numbers, use the compose install, [below](#with-dock
 
 | | Developer stack | Compose install |
 | --- | --- | --- |
-| For | Building something that works with Ziffr | Keeping your organisation's numbers |
-| Code | The newest release, not yours | The newest release, not yours |
+| For | Building flows, Starter Kits or assistant setups | Using Ziffr |
+| Ziffr and its database | The same | The same |
+| Demo | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` |
+| Built-in test inbox (Mailpit) | Yes | Yes |
+| Automation (runs on n8n) | Always on | Optional |
+| Ready-made flows | Loaded for you, switched off | You import them |
+| AI assistant | The script sets it up after your yes | You [set it up](../../docker/README.md#let-your-assistant-build-automations) |
+| ngrok tunnel | Not offered by the script | [Optional](../../docker/README.md#a-tunnel-with-ngrok), without a domain |
 | Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
-| Automation (runs on n8n) | Included, with Ziffr's ready-made automations loaded and switched off | Optional, off unless you switch it on |
-| Mail | A built-in test inbox. On a server it asks for your mail server | Your mail server. Without one, a test inbox |
-| Your AI assistant | The script offers to connect it | You [connect it yourself](../../docker/README.md#let-your-assistant-build-automations) |
-| Webhooks from the internet | Only on a server with host names. No tunnel | With a domain. Without one, an optional [ngrok tunnel](../../docker/README.md#a-tunnel-with-ngrok) to Automation |
-| Example data | Your Workspace starts empty. At `localhost` the demo is offered too | Your Workspace starts empty. At `localhost` the demo is offered too |
 
 Neither needs a clone of the repository. To change Ziffr's own code you do: see [CONTRIBUTING.md](../../CONTRIBUTING.md#running-it).
 
