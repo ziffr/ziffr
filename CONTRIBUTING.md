@@ -4,7 +4,7 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 ## Where to start
 
-- **Try it first:** the demo ("Try the demo" on the login page) shows every part of Ziffr with made-up data. The README says how to run it locally.
+- **Try it first:** the demo ("Try the demo" on the login page) shows every part of Ziffr with made-up data. To run your own code, see [Running it](#running-it).
 - **Pick an issue:** issues labelled [`good first issue`](https://github.com/ziffr/ziffr/labels/good%20first%20issue) are small and self-contained, and say how to check they are done. Comment on one before you start, so two people don't do the same work.
 - **Ask:** questions and half-formed ideas go to [Discussions](https://github.com/ziffr/ziffr/discussions); bugs and concrete proposals go to issues.
 
@@ -155,4 +155,22 @@ Publishing needs no token: each package has trusted publishing set up on npmjs.c
 
 ## Running it
 
-See the README. Never commit `.env.local` or any secret; ask in the issue if you need a key.
+To change Ziffr you need:
+
+- A clone of this repository (or of your fork).
+- Node 22 or newer.
+- pnpm 10, which `corepack enable` provides (on Node 25 and newer, run `npm install -g corepack` first).
+- Docker, running.
+- The Supabase CLI, version 2.116.0, as CI uses. It is a dev dependency, so `pnpm install` brings it (`pnpm exec supabase` runs it).
+
+```sh skip="starts the whole development setup"
+pnpm install
+pnpm prototype          # local Supabase and your code on http://localhost:3000
+pnpm typecheck && pnpm lint && pnpm test
+pnpm --filter @ziffr/core test:db   # needs the local Supabase
+pnpm precheck           # the quick pull-request checks, before every push
+```
+
+The [developer stack](docker/README.md#a-developer-stack) is something else: it runs the released version of Ziffr, not your code.
+
+Never commit `.env.local` or any secret; ask in the issue if you need a key.
