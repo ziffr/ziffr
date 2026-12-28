@@ -1,5 +1,5 @@
 // The Pack ranking as a table (spec 0052, ticket 5; GLOSSARY: Pack Audience): every rule of the points, the reasons, the ties,
-// a Pack with no audience, the empty profile, and the fourteen starting Packs against the answers they are for.
+// a Pack with no audience, the empty profile, and the fifteen starting Packs against the answers they are for.
 import { describe, expect, it } from "vitest";
 import type { PackAudience } from "@ziffr/pack/audience";
 import { becauseText, rankPacks, REASON_POINTS, suggestedPacks, type RankAnswers, type RankablePack } from "./pack-ranking";
@@ -139,7 +139,7 @@ describe("suggestedPacks and becauseText", () => {
   });
 });
 
-describe("the fourteen starting Packs", () => {
+describe("the fifteen starting Packs", () => {
   const packs = [...bundledPacks().values()].map(({ id, pack: p }) => ({ id, name: p.name, audience: p.audience }));
   const top3 = (answers: RankAnswers) => ids(suggestedPacks(rankPacks(answers, packs, INCLUDED_PACK_ORDER)));
   const firstOf = (a: PackAudience | undefined): RankAnswers => ({
@@ -147,8 +147,12 @@ describe("the fourteen starting Packs", () => {
     employeeBand: a?.employeeBands?.[0] ?? null, revenueBand: a?.revenueBands?.[0] ?? null, functions: a?.functions ?? [],
   });
 
+  /** Whether the Pack names a value to match; one that only says Any (spec 0140) fits everyone and is suggested to nobody. */
+  const namesValues = (a: PackAudience | undefined) => Object.keys(a ?? {}).some((part) => part !== "any");
+  const ANY_ONLY = ["ziffr/github-repository", "ziffr/workspace-usage", "ziffr/ziffr-operations"];
+
   // The answers each tagged Pack is meant for: the first key of every part it lists (and its functions), so each reaches the top three.
-  it.each(packs.filter((p) => p.audience))("$id is in the top three for the answers it is for", (p) => {
+  it.each(packs.filter((p) => namesValues(p.audience)))("$id is in the top three for the answers it is for", (p) => {
     expect(top3(firstOf(p.audience))).toContain(p.id);
   });
 
@@ -168,15 +172,19 @@ describe("the fourteen starting Packs", () => {
     expect(top3(answers)).toContain(id);
   });
 
-  it("puts a Pack with no audience nowhere above one that matches, and has no reason for it", () => {
-    const r = rankPacks(ans({ industry: "saas", functions: ["finance"] }), packs, INCLUDED_PACK_ORDER);
-    for (const id of ["ziffr/workspace-usage", "ziffr/ziffr-operations"]) expect(r.find((x) => x.id === id)).toMatchObject({ score: 0, because: [] });
+  it("names a value in every Pack but the three that fit anyone", () => {
+    expect(packs.filter((p) => !namesValues(p.audience)).map((p) => p.id).sort()).toEqual(ANY_ONLY);
   });
 
-  it("lists all fourteen for every row, none hidden", () => {
+  it("puts a Pack that only says Any nowhere above one that matches, and has no reason for it", () => {
+    const r = rankPacks(ans({ industry: "saas", functions: ["finance"] }), packs, INCLUDED_PACK_ORDER);
+    for (const id of ANY_ONLY) expect(r.find((x) => x.id === id)).toMatchObject({ score: 0, because: [] });
+  });
+
+  it("lists all fifteen for every row, none hidden", () => {
     for (const answers of [none, ans({ industry: "saas", segment: "b2b", functions: ["finance"], country: "DE" }), ans({ industry: "healthcare" })]) {
       expect(ids(rankPacks(answers, packs, INCLUDED_PACK_ORDER)).sort()).toEqual(packs.map((p) => p.id).sort());
-      expect(packs).toHaveLength(14);
+      expect(packs).toHaveLength(15);
     }
   });
 

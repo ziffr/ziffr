@@ -40,6 +40,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/ses-feedback.ts": "asks Amazon SNS alone, at the configured topic's host, for its certificate and to confirm the subscription; it sends nothing to anyone and knows no Workspace",
   "packages/core/src/mailbox-client.ts": "reads and deletes mail in the Installation's own Mailbox; it sends nothing and knows no Workspace",
   "packages/core/src/mailbox-poller.ts": "takes a reply only for a reply address of a real Workspace (receiveEmail); its refusals are answered through sendMail with the Workspace, which refuses a Practice Workspace",
+  "packages/core/src/kit-signals.ts": "an anonymous count of a Starter Kit to the Marketplace (its id and what happened), only while heldBack(\"marketplace_signal\") lets it go: never from the demo, a Practice Workspace or a Showcase",
   // Slack. A bot is handed out by slackBot alone, and none for a Practice Workspace.
   "packages/core/src/slack-api.ts": "the call itself; every caller below is kept out",
   "packages/core/src/slack-send.ts": "sendSlackDelivery asks heldBack with the very account it sends to",

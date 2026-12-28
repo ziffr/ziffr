@@ -88,7 +88,7 @@ describe("recommendedPacks", () => {
     const { owner } = await fresh();
     await installIncludedPack(owner, "ziffr/sales");
     const r = await recommendedPacks(owner);
-    expect(r).toHaveLength(13);
+    expect(r).toHaveLength(14);
     expect(r.find((p) => p.id === "ziffr/sales")?.installed).toBe(true);
     expect(r.filter((p) => p.installed)).toHaveLength(1);
   });

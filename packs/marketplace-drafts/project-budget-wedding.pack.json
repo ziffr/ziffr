@@ -2,13 +2,14 @@
   "format": "ziffr.pack/5",
   "id": "unpublished/project-budget-wedding",
   "name": "Project budget: wedding",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "summary": "Eight spending categories you add to as you pay, a total, and guests confirmed. Rename the categories for a renovation, a trip or a move. Private to you.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.34",
+  "ziffr": ">=0.54",
+  "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "setUp": {
     "line": "Your costs in one place: send each one, and see the total against your budget.",
     "happens": [

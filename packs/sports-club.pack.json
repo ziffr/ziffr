@@ -2,18 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sports-club",
   "name": "Sports club",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "summary": "Members, joiners and leavers, attendance per training, fees received and volunteer hours, with a season dashboard, a season report deck for the members and a Workflow that asks each coach for attendance after training.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
-  "audience": {
-    "segments": [
-      "non_profit"
-    ]
-  },
+  "ziffr": ">=0.54",
+  "audience": { "segments": ["non_profit"], "any": ["functions", "industries", "employeeBands"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },

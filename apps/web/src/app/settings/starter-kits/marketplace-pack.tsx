@@ -25,6 +25,8 @@ import { shown } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
 import { Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
+import { KitCounts } from "./browse";
+import { Comments } from "./comments";
 import type { ShownTerms } from "@ziffr/core/kit-lock";
 import { PartnerContact, PartnerPrice } from "./partner-offer";
 import { ListingLink, PackItems, ReportLink } from "./preview-view";
@@ -105,6 +107,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
           <p className="mt-2 max-w-[62ch] text-base">{sentence}</p>
         </div>
         <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
+        <KitCounts kit={listing} />
         {listing.newCreator && <p><span className="rounded-full border border-input px-2 py-0.5 text-xs">New creator</span></p>}
         {preview.unsigned && <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>}
         {preview.assistantTexts.length > 0 && (
@@ -173,6 +176,8 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
           ))}
         </ul>
       )}
+      {/* An older Marketplace says nothing of ratings or Comments, and is not asked for them. */}
+      {(listing.commentCount !== undefined || listing.ratingCount !== undefined) && <Comments packId={listing.id} />}
       <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground max-md:[&_a]:inline-flex max-md:[&_a]:min-h-11 max-md:[&_a]:min-w-11 max-md:[&_a]:items-center">
         <ListingLink href={manifest.listing?.homepage} unsigned={preview.unsigned}>Its page</ListingLink>
         {preview.report && <ReportLink href={preview.report} name={manifest.name} />}

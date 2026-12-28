@@ -31,6 +31,13 @@ export function rememberListed(marketplace: string, packs: { id: string; version
 export const wasListed = (marketplace: string, packId: string, version: string): boolean =>
   (listed.get(nameOf(marketplace, packId, version)) ?? 0) > Date.now();
 
+/** Whether a search of this Marketplace listed this Starter Kit lately, in any version. */
+export const wasListedId = (marketplace: string, packId: string): boolean => {
+  const prefix = `${marketplace} ${packId}@`;
+  for (const [name, until] of listed) if (name.startsWith(prefix) && until > Date.now()) return true;
+  return false;
+};
+
 /** Forgets every listed version; for tests. */
 export function forgetListed(): void {
   listed.clear();

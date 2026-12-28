@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/ziffr-operations",
   "name": "Ziffr operations",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "summary": "The figures of the Usage Feed as Metrics, with a dashboard: people, Workspaces, signups, trials, values by Source, calls and views. For whoever runs a Ziffr Installation.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.54",
+  "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
   },

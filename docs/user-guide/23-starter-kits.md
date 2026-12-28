@@ -17,15 +17,32 @@ Where the sidebar does not list it for you (a Member while My Starter Kits is of
 
 ## The views of the Starter Kits page
 
-| View | Who has it | What is there |
+| Tab | Who has it | What is there |
 | --- | --- | --- |
-| **Find a Starter Kit** | Owners and Admins. It opens first. | [Starter Kits from the Marketplace](#from-the-marketplace), or [Ziffr's own](#ziffrs-own-starter-kits) while the Marketplace connection is off. **Import from file** is at the top right (under the title on a phone). A line names each installed Starter Kit that was withdrawn or has a newer version, with **See Installed**. |
+| **All** | Owners and Admins. It opens first. | Every Starter Kit: [from the Marketplace](#from-the-marketplace), or [Ziffr's own](#ziffrs-own-starter-kits) while the Marketplace connection is off. **Import from file** is at the top right (under the title on a phone). A line names each installed Starter Kit that was withdrawn or has a newer version, with **See Installed**. |
+| **Favourites** | Everyone but Guests; not in the demo. | The Starter Kits you marked with the heart. |
 | **Installed** | Everyone but Guests. The number says how many there are. | [The installed Starter Kits](#the-installed-starter-kits), new versions offered and, where My Starter Kits is off, [Export as Starter Kit](#export-as-starter-kit). |
-| **My Starter Kits** (opens **Developer → Starter Kits**) | Owners, Admins and Members, where it is switched on. | Your own Starter Kit Drafts. |
+| **Made by us** | Owners, Admins and Members, where [My Starter Kits](#my-starter-kits) is switched on. | The installed Starter Kits you published, and a way to your Starter Kit Drafts (**My Starter Kits**, under **Developer → Starter Kits**). |
 
 Someone with only one view sees its content without a choice of views.
 
 Owners and Admins are also led here from empty pages: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Starter Kit**, and making a Metric, deck or Workflow offers **From a Starter Kit**. On the New metric page, **From a Starter Kit** instead [picks single Metrics](10-metrics.md) of installed Starter Kits. The [New dashboard window](17-dashboards.md#creating-a-dashboard) offers **A Starter Kit**: **Set it up** opens that Starter Kit's set-up, and **All Starter Kits** opens this page.
+
+## Browse Starter Kits
+
+Each Starter Kit is a card with a sample drawing or its logo, its name, one sentence, who made it, whether it is free or what it costs, **Contains** (such as Metrics and Dashboards), **Works with** (the systems it takes numbers from) and whether it is installed. The heart marks it as a **Favourite**; only you see your Favourites.
+
+Filter with the column on the left (on a phone, **Filter**): **Contains**, **Created by** (From Ziffr, Partner, Community), **Business function**, **Works with**, **Price**, **Industry**, **Company size** and **Kind of customer**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
+
+A Starter Kit from the Marketplace shows **Contains**, **Works with**, Partner and its date only where the Marketplace says them. **Works with** in the filter column offers systems Ziffr has an Automation Template for, and systems that at least two publishers name.
+
+### Ratings, comments and counts
+
+A Starter Kit from the Marketplace shows its average rating as stars with the number of ratings, or **No ratings yet**, and how often it was installed and favourited. Its page also shows the comments people wrote on the Marketplace, with their replies, 20 at a time (**Show older comments**). The publisher's answers are marked **Publisher**. They are other people's words, shown as plain text: links in them cannot be clicked. To rate, comment or report, use **Rate, comment or report on the Marketplace** under the comments; you write on the Marketplace, not in Ziffr.
+
+### Anonymous counts
+
+When the Marketplace connection is on, your server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited, so that the counts are right. It sends the Starter Kit's name on the Marketplace (publisher and name) and which of the three happened, and nothing else: no person, no Workspace, no server identity and no Ziffr version. As with any request, the Marketplace sees your server's network address; it keeps no record of it beyond a scrambled value for the current day, used to stop inflated counts. A preview, a set-up you do not finish, an update and a file you import send nothing, and neither does a demo or a Practice Workspace. An Installation Admin turns this off with [**Anonymous counts**](29-installation-settings.md#marketplace).
 
 ## Use this Starter Kit
 
@@ -33,7 +50,7 @@ This sets up a Starter Kit one question at a time. Owners and Admins can do it. 
 
 For example, Sara Lindqvist, founder of Northwind, sets up a Starter Kit for her weekly sales meeting. Which questions come up depends on the Starter Kit.
 
-1. Open **Starter Kits**. Under **Find a Starter Kit**, find the one you want and choose **Use this Starter Kit**.
+1. Open **Starter Kits**. Under **All**, find the one you want and choose **Use this Starter Kit**.
 2. Look at the preview: the name, a sentence about it, its first dashboard with Sample Data, what happens and what to have ready. Choose **Use this Starter Kit** again.
 3. Where it asks for a list, such as your salespeople, give one line each: a name and email address, or someone already here. **+ Add another** adds a line, or paste a list.
 4. Where it asks who takes a place, such as who approves, choose **I do**, **Someone already here**, or **Someone else** by name and email address.
@@ -48,7 +65,7 @@ You see who was asked and what became of it, or who is asked and when, with a bu
 
 | Screen | When you see it | What it asks |
 | --- | --- | --- |
-| Preview | First, for one of Ziffr's own that is not installed. For a Marketplace Starter Kit, its page under **Find a Starter Kit** is the preview. For a file, its [preview](#installing-from-a-file) comes first. | Nothing |
+| Preview | First, for one of Ziffr's own that is not installed. For a Marketplace Starter Kit, its page under **All** is the preview. For a file, its [preview](#installing-from-a-file) comes first. | Nothing |
 | A list, such as your sales team | For each Repeat | A name and email address for each line, or someone already here |
 | A place, such as who approves | For each other Position that is used | **I do**, **Someone already here** or **Someone else** |
 | **Who provides these numbers?** | When no Position submits them | **I do**, other people (up to 5) or **Nobody for now** |
@@ -100,7 +117,7 @@ It fills the Metrics your set-ups made, a few at a time, and says how far it is.
 
 ## Ziffr's own Starter Kits
 
-While the Marketplace connection is off, **Find a Starter Kit** lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
+While the Marketplace connection is off, **All** lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
 
 1. Look at a card: its name, one sentence, a small picture of its first dashboard and first slide, some of its Metrics (not on a phone) and how many Metrics, dashboards, decks and Workflows it brings.
 2. Open **What's inside** for the full description, the other counts, the version and whether only an Owner can install it.
@@ -126,7 +143,7 @@ When a newer Ziffr brings a newer version of a Starter Kit you installed, it sho
 
 ## From the Marketplace
 
-When an Installation Admin turned on the Marketplace connection, **Find a Starter Kit** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.
+When an Installation Admin turned on the Marketplace connection, **All** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.
 
 For a partner's Starter Kit you see the tick **Send my name and email address to …** as you add it, so the partner can contact you. It is not ticked for you. A free Starter Kit is added either way. A priced one is added only with the tick, and so is an update that puts a price on a free one. Only your name, email address, which Starter Kit and, for a priced one, the day the trial ends are sent. A Practice Workspace and a Showcase send nothing, so the tick is not there and a priced Starter Kit is added without it. A file you upload and a Kit Offer do not ask. A Starter Kit of several Workspaces shows who published it, whether a moderator looked at it and a link to report it, as a single one does.
 
@@ -136,13 +153,9 @@ For a partner's Starter Kit you see the tick **Send my name and email address to
 
 What the page shows:
 
-| Part of the list | What is there |
-| --- | --- |
-| **Suggested for you** | Up to three cards that fit your [Workspace Profile](25-workspace-settings.md) and the Business Functions of those who manage the Workspace, each with the reason, such as **Matches your industry** |
-| **Good to start with** | Where nothing is suggested: a few of Ziffr's own, as far as the Marketplace lists them and your Workspace does not have them. Suggestions leave out installed ones |
-| **More Starter Kits** (**All Starter Kits** where there is no card) | Every other one, newest first, with Ziffr's usage figure Starter Kits at the end. With Starter Kits from others, it splits into **From Ziffr** and **Community**. None is listed twice |
+With **Suggested** order, up to three Starter Kits that fit your [Workspace Profile](25-workspace-settings.md) and the Business Functions of those who manage the Workspace come first, each with the reason, such as **Matches your industry**. Suggestions leave out installed ones.
 
-A click anywhere on a card or line opens its page. The newest Starter Kits are there as soon as the page opens. While you search or filter, they show as lines only, with their Business Function.
+A click anywhere on a card opens its page. The newest Starter Kits are there as soon as the page opens. A card's drawing is loaded when it comes into view.
 
 A card shows one of the Starter Kit's Metrics as a tile drawn with Sample Data, its name and one sentence, and **Details**. It stays without a picture when the file cannot be fetched or fails a check, was withdrawn, has nothing to draw, or Ziffr has fetched many files in the last hour. **Installed** marks one you have already, also one that came with Ziffr or from a file. A Community card names the author and says **New creator** while that creator published only recently (or a report against them was upheld). When there are more than these, the page says it shows the first 50.
 
@@ -152,19 +165,15 @@ Texts aimed at assistants need the tick **I read the words aimed at assistants.*
 
 If your server cannot reach the Marketplace, or it has not admitted your Ziffr yet, the page says **The Marketplace is not reachable at the moment. Please check back later.** with **Check again**. **Import from file** and **Installed** work as before. Ziffr's built-in Starter Kits are not offered meanwhile; whoever runs the Installation can switch the connection off to get them back.
 
-**What is sent.** Opening a page asks the Marketplace for the newest Starter Kits and says which Ziffr version you run. A search also sends the words, filters and tag you chose. Your server fetches each shown file to draw cards and keeps the drawing for up to an hour. A Starter Kit's page fetches the named version, and so does each check during the set-up and **Set it up**. Nothing about your Workspace, your profile or you is sent; suggestions are worked out on your server. Once a day Ziffr asks which installed Starter Kits from the Marketplace, or that came with Ziffr, have newer versions.
+**What is sent.** Opening a page asks the Marketplace for the newest Starter Kits and says which Ziffr version you run. A search also sends the words, filters and tag you chose. Your server fetches each shown file to draw cards and keeps the drawing for up to an hour. A Starter Kit's page fetches the named version, and so does each check during the set-up and **Set it up**. Nothing about your Workspace, your profile or you is sent; suggestions are worked out on your server. Opening a Starter Kit's page also asks for its comments, and an install or a favourite sends one [anonymous count](#anonymous-counts). Once a day Ziffr asks which installed Starter Kits from the Marketplace, or that came with Ziffr, have newer versions.
 
-## Search, filters and tags
+## Search and tags
 
-1. Type in **Search**: it looks at names, sentences, authors and tags, and runs after a short pause. It says how many Starter Kits it shows.
-2. Press a **Business Function** button to narrow to one function. Where the page holds every Starter Kit, the buttons show how many each leaves.
-3. Open **More filters** (on a phone **Filters**) for **Industry**, **Company size** and **Kind of customer**.
-4. Press a tag on a Starter Kit's page to see the Starter Kits with it; press it again to remove it.
-5. **Clear** takes away words, filters and tag.
+1. Type in **Search**: it looks at names, sentences, authors and tags, and runs after a short pause.
+2. Press a tag on a Starter Kit's page to see the Starter Kits with it; press it again to remove it.
+3. **Clear** takes away words and tag.
 
-You choose one value per filter, and all chosen values have to fit. Starter Kits made for something else are left out. Only Business Functions that some Starter Kit names are offered. Starter Kits that name your choice come first, then, under **Not limited to your choice**, those that name no limit. Filters always start empty.
-
-**Whom a Starter Kit is for.** Ziffr's own Starter Kits, and others that say it, name their industries, kinds of customers, Business Functions, sizes and countries. Ziffr suggests first the ones that fit what your Workspace told it, with the reason ("your industry", "your function"). Suggesting never hides one, and what you answered stays in your Workspace.
+Search, tags and [the filters](#browse-starter-kits) work together. The number of Starter Kits shown stands above the cards.
 
 ## Installing from a file
 
@@ -366,15 +375,13 @@ Unchanged, unused items are removed. Items you changed and Themes in use stay, n
 
 ## My Starter Kits
 
-Your drafts are under **Developer → Starter Kits**; the view **My Starter Kits** on the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, **Developer → Test** checks a draft or a file for mistakes and shows what it brings, without changing anything.
-
-**My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then a view of the Starter Kits page for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
+**My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then under **Developer → Starter Kits** for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number; **My Starter Kits** under the **Made by us** tab of the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, **Developer → Test** checks a draft or a file for mistakes and shows what it brings, without changing anything, and lets you try a draft in your Nordwind Workspace. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
 
 Each row shows its name, version and [where it stands](#publish), and one main button: **Continue**, **Update** (once a version is published) or **Finish publishing** (while the Marketplace waits for you). **More** (⋯) holds the rest, and **Create a Starter Kit** and **Import** are at the top. Open a draft from its row (**Workspace → Starter Kits → draft name**). **Delete** removes a draft for good and changes nothing else. Your drafts are deleted if you are removed from the Workspace.
 
 ## Create a Starter Kit
 
-1. On **My Starter Kits**, choose **Create a Starter Kit**.
+1. Under **Developer → Starter Kits**, choose **Create a Starter Kit**.
 2. In **What's in it**, tick things in the tabs **Dashboards**, **Decks**, **Workflows**, **Widgets**, **Themes** and **Metrics**. One thing is enough.
 3. Give it a name and choose **Save the draft**, then **Open the draft**. Ziffr asks for no id or version and never fills in your name. You need not save anything as a template first.
 
@@ -413,6 +420,8 @@ Both choices are needed to publish. Changing the size, contents, guide, question
 
 Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Nordwind Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
 
+**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; people [filter](#browse-starter-kits) by them.
+
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
 3. There, choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
@@ -426,7 +435,7 @@ Keep both windows open until the Ziffr tab says **Published**, **Held for a pers
 
 **Id and version** are set for you. The draft takes your publisher name once it is live; until then its id begins `unpublished/`. The first version is 1.0.0; then the first number goes up when something was removed, the second when something was added, the last for other changes. Removed means a Metric, template, design, Theme, Position or list.
 
-**My Starter Kits** shows where each draft stands; **Check status** under **More** asks again (**Check again** on the Publish step).
+**Developer → Starter Kits** shows where each draft stands; **Check status** under **More** asks again (**Check again** on the Publish step).
 
 | It says | What it means |
 | --- | --- |

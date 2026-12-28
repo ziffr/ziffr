@@ -11,12 +11,13 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits" 
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="drawing" />, Preview: () => <div />, PackWidgetPreview: () => <div /> }));
 vi.mock("@/components/pack-numbers", () => ({ PackNumbersView: () => <div>where the numbers come from</div> }));
 vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ back: () => {}, open: () => {} }) }));
-import { cardTiles, MarketplacePackCard, MarketplacePackRow } from "./marketplace-card";
+import { aboutListing } from "@ziffr/core/kit-browse";
+import { cardTiles, MarketplacePackCard } from "./marketplace-card";
 import { MarketplacePackView } from "./marketplace-pack";
 
 const listing = (over: Partial<MarketplaceListing> = {}): MarketplaceListing => ({ id: "someone/forecast", name: "Forecast", summary: "A weekly call.", author: "Someone", license: "MIT", version: "3.1.4", ...over });
 const card = (l: MarketplaceListing, line: string | null, installed = false) =>
-  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} pending={false} onOpen={() => {}} viewer="me" numberStyle={"en" as never} /></ul>);
+  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} kit={aboutListing(l)} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} pending={false} onOpen={() => {}} viewer="me" numberStyle={"en" as never} /></ul>);
 
 describe("a Marketplace Starter Kit's card", () => {
   it("says the set-up line, else the summary, and a moderator's description before both", () => {
@@ -45,8 +46,18 @@ describe("a Marketplace Starter Kit's card", () => {
   it("names author and New creator for a community Starter Kit only, and never version, licence or tags", () => {
     const html = card(listing({ newCreator: true, tags: ["Sales"] }), null, true);
     for (const said of ["By Someone", "New creator", "Installed"]) expect(html).toContain(said);
-    for (const left of ["3.1.4", "MIT", "Sales"]) expect(html).not.toContain(left);
+    const words = new DOMParser().parseFromString(html, "text/html").body.textContent!;
+    for (const left of ["3.1.4", "MIT", "Sales"]) expect(words).not.toContain(left);
     expect(card(listing({ id: "ziffr/forecast", author: "Ziffr" }), null)).not.toContain("By Ziffr");
+  });
+
+  it("says who it is from, the price, and what it contains and works with, and nothing where the listing says nothing", () => {
+    const html = card(listing({ partner: true, priceText: "9 EUR a month", price: { monthly: 9 } as never, contains: ["metrics", "dashboards"], worksWith: ["Zoho CRM"] }), null);
+    for (const said of ["Partner", "9 EUR a month", "Contains:", "Metrics, Dashboards", "Works with:", "Zoho CRM"]) expect(html).toContain(said);
+    const bare = card(listing(), null);
+    expect(bare).toContain("Free");
+    for (const left of ["Contains:", "Works with:", "Partner"]) expect(bare).not.toContain(left);
+    expect(card(listing({ id: "ziffr/forecast" }), null)).toContain("From Ziffr");
   });
 });
 
@@ -60,31 +71,6 @@ describe("the tile on each card", () => {
     expect(cardTiles([drawing(["gauge", "Margin"], ["number", "Revenue"])])).toEqual([1]);
     expect(cardTiles([drawing(["number", "Revenue"]), drawing(["number", "Revenue"], ["gauge", "Margin"]), drawing(["number", "Revenue"])])).toEqual([0, 1, 0]);
     expect(cardTiles([null, undefined])).toEqual([0, 0]);
-  });
-});
-
-describe("a Marketplace Starter Kit's row", () => {
-  const row = (l: MarketplaceListing, installed = false) => renderToStaticMarkup(<ul><MarketplacePackRow listing={l} installed={installed} pending={false} onOpen={() => {}} /></ul>);
-
-  it("keeps the card's markers, names the area, and opens from anywhere on the row", () => {
-    const html = row(listing({ newCreator: true, audience: { functions: ["sales", "finance"] } }), true);
-    for (const said of ["Forecast", "A weekly call.", "Sales, Finance", "By Someone", "New creator", "Installed"]) expect(html).toContain(said);
-    for (const left of ["3.1.4", "MIT"]) expect(html).not.toContain(left);
-    const host = new DOMParser().parseFromString(html, "text/html").body;
-    expect(host.querySelectorAll("button, a")).toHaveLength(1);
-    expect(host.querySelector("button")!.className).toContain("after:inset-0");
-    expect(host.querySelector("button")!.getAttribute("aria-haspopup")).toBe("dialog");
-  });
-
-  it("says the shipped line instead of the summary, and a moderator's description before both", () => {
-    const shipped = (l: MarketplaceListing) => renderToStaticMarkup(<ul><MarketplacePackRow listing={l} line="Shipped words." installed={false} pending={false} onOpen={() => {}} /></ul>);
-    expect(shipped(listing({ id: "ziffr/forecast" }))).toContain("Shipped words.");
-    expect(shipped(listing({ id: "ziffr/forecast" }))).not.toContain("A weekly call.");
-    expect(shipped(listing({ id: "ziffr/forecast", description: "The moderator's." }))).not.toContain("Shipped words.");
-  });
-
-  it("says nothing of a creator for a Starter Kit of Ziffr's", () => {
-    expect(row(listing({ id: "ziffr/forecast", author: "Ziffr" }))).not.toContain("By Ziffr");
   });
 });
 

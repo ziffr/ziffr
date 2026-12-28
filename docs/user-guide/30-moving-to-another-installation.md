@@ -77,7 +77,7 @@ Run both side by side for a short time, then stop collecting on the old one. Whe
 The Workspace Export does not copy your personal settings. Each person can move them.
 
 1. Sign in within the last 10 minutes. If you signed in longer ago, choose **Sign in again to move your settings**.
-2. In the old Installation, open **Your profile** and choose **Download my settings**.
+2. In the old Installation, open **Your profile** and choose **Download my settings**. The file also holds your Favourite Starter Kits, which the new Installation marks for you.
 3. In the new one, open **Your profile** and choose the file under **Read a file back here**, then choose **Check the file**.
 4. Read what would be added, then choose **Read it into my account**. Alerts arrive paused.
 
