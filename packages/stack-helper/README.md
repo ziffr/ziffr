@@ -42,7 +42,7 @@ Either a file `settings.json` in `~/.ziffr-stack-helper/`, readable by you alone
 }
 ```
 
-or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` `ZIFFR_STACK_<NAME>_ZIFFR_URL` and `ZIFFR_STACK_<NAME>_WORKSPACE_ID`. A target whose webhooks are reached at another address than n8n itself (a tunnel or your own proxy) also takes `webhookUrl` (`ZIFFR_STACK_<NAME>_WEBHOOK_URL`); `webhooks <target> <automation>` (MCP: `webhook_addresses`) then shows the full address to enter in the source system. An overwrite keeps the target's webhook address, switch and secrets. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
+or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` `ZIFFR_STACK_<NAME>_ZIFFR_URL` and `ZIFFR_STACK_<NAME>_WORKSPACE_ID` (the Workspace, also shown on Ziffr's Start-up page). A target whose webhooks are reached at another address than n8n itself (a tunnel or your own proxy) also takes `webhookUrl` (`ZIFFR_STACK_<NAME>_WEBHOOK_URL`); `webhooks <target> <automation>` (MCP: `webhook_addresses`) then shows the full address to enter in the source system. An overwrite keeps the target's webhook address, switch and secrets. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
 
 ## Connect your assistant
 
@@ -143,6 +143,17 @@ A secret is never an argument and never appears in an answer. At a terminal, `cr
 `allowedHosts` limits where n8n sends it. `credential fields <target> <type>` lists what a type wants. Then tell your assistant the file's name, or use `--secrets-file`. Delete the file afterwards.
 
 `credential use`, to give a node a credential, and `credential delete` ask first. A credential that needs an OAuth sign-in is finished in n8n: that click is yours.
+
+## Move definitions from your development Ziffr to the live one
+
+Give each target a `ziffrApiKey` (or `ZIFFR_STACK_<NAME>_ZIFFR_API_KEY`), a program's Access Key of that Workspace: it reads on the development side, and on the live side also creates and changes Metrics, Workflows and dashboards (Themes and View Designs need an Owner's or Admin's key with `workspace:write`).
+
+```sh skip="needs two real Ziffr Workspaces; src/definitions.test.ts covers the actions"
+ziffr-stack-helper compare dev live
+ziffr-stack-helper apply-definitions dev live --new costs
+```
+
+`compare` writes nothing. `apply-definitions` shows old and new of every change and asks first; an assistant cannot answer that question for you. `--new <slug>` says an unclear Metric is a new one. The MCP tools are `compare_definitions` and `apply_definitions`. What is and is not moved: [Moving definitions](../../docs/guides/moving-definitions.md).
 
 ## The link file
 

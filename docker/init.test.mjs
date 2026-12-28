@@ -256,6 +256,17 @@ test("public none: no public site at all, and the start says what is open otherw
   withInit(base, ({ result }) => assert.match(result.stderr, /form is PUBLIC at https:\/\/automation\.ziffr\.example\.com.*ZIFFR_AUTOMATION_PUBLIC=none/));
 });
 
+test("the Start-up page learns that there is an owner and whether n8n's MCP server is on, and no secret", () => {
+  withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: hash, ZIFFR_AUTOMATION_MCP: "on" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    const app = read("app.env");
+    assert.equal(value(app, "ZIFFR_STARTUP_N8N_ACCOUNT"), "1");
+    assert.equal(value(app, "ZIFFR_STARTUP_N8N_MCP"), "1");
+    assert.doesNotMatch(app, /a@example\.com|\$2b\$/);
+  });
+  withInit({ COMPOSE_PROFILES: "automation" }, ({ read }) => assert.doesNotMatch(read("app.env"), /ZIFFR_STARTUP/));
+});
+
 test("the tunnel profile needs Automation and a token, and the token is written and shown nowhere", () => {
   for (const bad of [{ COMPOSE_PROFILES: "automation,tunnel" }, { COMPOSE_PROFILES: "tunnel", NGROK_AUTHTOKEN: "tok_123" }]) {
     withInit(bad, ({ result, read }) => {

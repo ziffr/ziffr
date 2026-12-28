@@ -132,7 +132,7 @@ const MAX_OWN_WORKFLOWS = 100;
 /** The key's creator as the Actor every core function takes: Workflows are always theirs, whatever the key holds. */
 
 /** Whether this key may choose who approves and who is told: the scope, and a program's key (also in the database). */
-async function mayNamePeople(actor: KeyActor): Promise<boolean> {
+export async function mayNamePeople(actor: KeyActor): Promise<boolean> {
   if (!actor.key.scopes.includes("workflows:people")) return false;
   const { data: key } = await db().from("access_keys").select("kind, revoked_at").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
   return Boolean(key && key.kind === "program" && !key.revoked_at);

@@ -36,6 +36,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Group | Page | What you do there |
 | --- | --- | --- |
 | | **Overview** | See what needs you, the headline numbers and Health |
+| | [**Start-up**](#start-up) | See what is done and what is left after setting up: Automation, the MCP servers, the webhook address, tunnel or domain |
 | People | [**Users**](#users) | Look after everyone who signed up |
 | People | [**Workspaces**](#workspaces) | See Workspaces, give trial days, close one |
 | People | [**Deletions**](#deletions) | See and cancel what waits to be deleted |
@@ -58,6 +59,10 @@ The [review queue for **Feedback**](#feedback) exists only in the central versio
 **Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health).
 
 Old links such as `/installation#mail` still work. With the phone block on, a phone says "This page needs a larger screen." on these pages.
+
+### Start-up
+
+A checklist for the first days: Automation and its owner account, the two MCP servers, the n8n API key (with a link to where you make it; Ziffr never takes or stores it), connecting your assistant and the stack helper, your Workspace id with a copy button, the webhook address, the tunnel or domain, and a test call. Each step shows whether it is done where Ziffr can know that. No secret is shown. It lists only Workspaces you belong to.
 
 ### Settings set on the server
 
@@ -278,7 +283,7 @@ Whether Members and Owners can make their own drafts (**My Starter Kits**, see [
 
 ## Demo
 
-**Offer the demo** decides whether the sign-in page has **Try the demo**: **Offered on the login page** or **Not offered**. With Docker on a domain the server turns the demo off, and it shows as set on the server. On a laptop it is offered unless you choose otherwise. A demo-only Ziffr is set so on the server, and nobody signs in there.
+**Offer the demo** decides whether the sign-in page has **Or try the demo first**: **Offered on the login page** or **Not offered**. With Docker on a domain the server turns the demo off, and it shows as set on the server. On a laptop it is offered unless you choose otherwise. A demo-only Ziffr is set so on the server, and nobody signs in there.
 
 **Visitors may change the demo** (off by default) works only on a demo-only Ziffr. Visitors can then try everyday work: entering values, answering as demo people, approving, locking, dashboards, decks, Snapshots, Metrics, Questions, Tasks and sharing among demo people. Everyone sees it, and it starts fresh 15 minutes after a change (see [Getting started](02-getting-started.md#when-the-demo-lets-you-change-things)). Nothing is ever sent from the demo, and the Workspace's settings and people, Contacts, invitations, View Links, keys, Feeds, Webhooks and uploads stay refused. Switching it off closes changes at once. Set it in the server's settings file if you can: the clock for the 15-minute reset reads only its own environment (with Docker Compose use `compose.override.yml`), so a value saved only here keeps the nightly schedule. See [Running a public demo that visitors may change](../guides/self-hosting.md#running-a-public-demo-that-visitors-may-change).
 

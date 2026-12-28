@@ -3,7 +3,7 @@
 // the change runs as the key's creator through the same bulk and single operations as in the app, which decide again who
 // may. A Metric the creator does not see is answered without a name. Handing over, hiding in lists and Retention are never
 // made by a program, a Guest's key changes nothing, and there is no Undo call: send the opposite change.
-import { checkWorkflowChoice } from "./api-metric-workflow";
+import { checkWorkflowChoice, targetLoosening } from "./api-metric-workflow";
 import { hasRunningTotals } from "./lock-wait";
 import { assertRangeOnForPeople } from "./allowed-range-view";
 import { auditDetailsChanged, SERIES_VALUE_MAX } from "./api-metrics";
@@ -182,6 +182,16 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
         if (!(e instanceof Refused || e instanceof WorkflowRefused || e instanceof Forbidden)) throw e;
         blocked.set(m.id, e.message);
       }
+    }
+  }
+  // As on one Metric: a Target that decides which values are held back is not widened, removed or turned around.
+  if (kind === "targets" || kind === "numbers") {
+    for (const m of chosen) {
+      const was = { min: m.target_min ?? null, max: m.target_max ?? null };
+      const end = (v: unknown, old: number | null) => (v === undefined ? old : (v as number | null));
+      const bounds = kind === "targets" ? [{ was, next: { min: end(p.target_min, was.min), max: end(p.target_max, was.max) } }] : [];
+      const why = await targetLoosening(actor, m, { bounds, polarity: kind === "numbers" ? p.polarity : undefined }, opts);
+      if (why) blocked.set(m.id, why);
     }
   }
   const ids = chosen.filter((m) => !blocked.has(m.id)).map((m) => m.id);

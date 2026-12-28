@@ -33,7 +33,7 @@ function importsOutside(file: string): boolean {
   const outside = [...text.matchAll(IMPORT)].some(([, path]) => {
     const to = resolve(dirname(file), path);
     if (!`${to}${sep}`.startsWith(here)) return true;
-    // "./x.js" is how some files name x.ts.
+    // An import may name the file by its built ".js" name.
     const source = to.replace(/\.js$/, "");
     const module = [to, `${source}.ts`, `${source}.tsx`, join(to, "index.ts")].find((f) => /\.tsx?$/.test(f) && existsSync(f) && statSync(f).isFile());
     return module !== undefined && importsOutside(module);

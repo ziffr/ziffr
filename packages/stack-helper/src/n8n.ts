@@ -26,11 +26,14 @@ export function assertId(id: string): string {
 
 /** n8n's public API on one target, with the target's key. */
 export function n8n(target: Target) {
+  if (!target.n8nUrl || !target.n8nApiKey) throw new Error(`The target "${target.name}" has no n8n in the helper's settings.`);
+  const n8nUrl: string = target.n8nUrl;
+  const n8nApiKey: string = target.n8nApiKey;
   /** `quiet` keeps n8n's words out of the error, for requests whose body holds secrets: n8n may quote them back. */
   async function call<T>(method: string, path: string, body?: unknown, quiet = false): Promise<T> {
-    const { status, text } = await send(`${target.n8nUrl}/api/v1${path}`, {
+    const { status, text } = await send(`${n8nUrl}/api/v1${path}`, {
       method,
-      headers: { "X-N8N-API-KEY": target.n8nApiKey, accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: { "X-N8N-API-KEY": n8nApiKey, accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     let json: unknown;

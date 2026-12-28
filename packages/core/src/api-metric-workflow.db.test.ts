@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Scope, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
-import { createMetricWithKey, MetricChangeRefused, updateMetricWithKey } from "./api-metrics";
+import { createMetricWithKey, MetricChangeRefused, setSeriesWithKey, updateMetricWithKey } from "./api-metrics";
+import { changeMetricsWithKey } from "./api-metric-changes";
 import { WorkflowChoiceRefused } from "./api-metric-workflow";
 import { getMetric } from "./api";
 import { periodStart, shiftPeriod } from "./periods";
@@ -141,10 +142,10 @@ describe("a Metric's Workflow with a key", () => {
     const metric = await w.metric(ben, { name: "Revenue" });
     const key = await keyFor(w, ben);
     // A Workflow that decides who sees values is joined in Ziffr; so is leaving it, which would drop its Approvals.
-    await expect(updateMetricWithKey(key, metric.slug, { workflow: approves })).rejects.toThrow(/Approve or Tell step/);
+    await expect(updateMetricWithKey(key, metric.slug, { workflow: approves })).rejects.toThrow(/Approve, Tell, checklist or Send Snapshot step/);
     expect((await getMetric(key, metric.slug)).workflow).toBeNull();
     await setMetricWorkflow(w.actor(ben, "member"), metric.id, approves);
-    await expect(updateMetricWithKey(key, metric.slug, { workflow: plain })).rejects.toThrow(/out of a Workflow that has an Approve or Tell step/);
+    await expect(updateMetricWithKey(key, metric.slug, { workflow: plain })).rejects.toThrow(/out of a Workflow that has an Approve, Tell, checklist or Send Snapshot step/);
     await expect(updateMetricWithKey(key, metric.slug, { workflow: null })).rejects.toBeInstanceOf(WorkflowChoiceRefused);
     expect((await getMetric(key, metric.slug)).workflow?.name).toBe("Approved");
   });
@@ -186,5 +187,38 @@ describe("a Metric's Workflow with a key", () => {
     expect(await updateWorkflowWithKey(key, made.id, { due_working_days: 1 })).toMatchObject({ due_working_days: 1, due_note: expect.stringContaining("left as set") });
     expect(await updateWorkflowWithKey(key, made.id, { asking: on(5) })).toMatchObject({ due_working_days: 1, due_note: expect.stringContaining("left as set") });
     expect(await updateWorkflowWithKey(key, made.id, { name: "Fridays" })).not.toHaveProperty("due_note");
+  });
+});
+
+describe("Targets behind an Approval of Unusual Values", () => {
+  it("are not widened or removed by a key that may not choose people, on one Metric or many", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const held = await saveWorkflow(w.actor(ben, "member"), null, "Held", { dueWorkingDays: 3, steps: [{ type: "check", changePct: 50, outsideTarget: true }, { type: "approve", approvers: [ben], values: "unusual", nobodyElse: "self-check" }, ...publish] });
+    const m = await w.metric(ben, { name: "Revenue", target_min: 10, target_max: 20 });
+    await setMetricWorkflow(w.actor(ben, "member"), m.id, held);
+    const key = await keyFor(w, ben);
+    for (const patch of [{ target_min: 5 }, { target_max: null }, { target_min: null }]) {
+      await expect(updateMetricWithKey(key, m.slug, patch)).rejects.toThrow(/cannot be widened or removed/);
+    }
+    const bulk = await changeMetricsWithKey(key, { change: "targets", metrics: [m.slug], target_max: 90 });
+    expect(bulk.metrics[0]).toMatchObject({ outcome: "cannot" });
+    expect((await db().from("metrics").select("target_min, target_max").eq("id", m.id).single()).data).toEqual({ target_min: 10, target_max: 20 });
+    // The same for each period of the Target Series, and for turning the direction around.
+    const series = (items: { period: string; value: number | null }[], by = key) => setSeriesWithKey(by, m.slug, "target", items);
+    const [a, b] = ["2030-01-01", "2030-02-01"];
+    // Higher is better: a number for a month takes that month's upper bound away.
+    await expect(series([{ period: a, value: 12 }])).rejects.toThrow(/cannot be widened or removed/);
+    await expect(updateMetricWithKey(key, m.slug, { polarity: "lower" })).rejects.toThrow(/direction/);
+    expect((await changeMetricsWithKey(key, { change: "numbers", metrics: [m.slug], polarity: "lower" })).metrics[0]).toMatchObject({ outcome: "cannot" });
+    const trustedFirst = await keyFor(w, ben, [...EDIT, "workflows:write", "workflows:people"]);
+    await series([{ period: a, value: 12 }, { period: b, value: 15 }], trustedFirst);
+    await series([{ period: a, value: 13 }]);
+    await expect(series([{ period: a, value: 11 }])).rejects.toThrow(/cannot be widened or removed/);
+    // Removal falls back to the Target Range, which has the lower bound only below the month's own.
+    await expect(series([{ period: b, value: null }])).rejects.toThrow(/cannot be widened or removed/);
+    // Narrowing only holds back more.
+    await updateMetricWithKey(key, m.slug, { target_min: 12, target_max: 18 });
+    const trusted = await keyFor(w, ben, [...EDIT, "workflows:write", "workflows:people"]);
+    await updateMetricWithKey(trusted, m.slug, { target_min: 1 });
   });
 });

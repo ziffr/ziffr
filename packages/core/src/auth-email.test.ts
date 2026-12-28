@@ -2,7 +2,7 @@
 // call would make Ziffr send sign-in emails to anyone, so this check is the whole defence.
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authHookSecrets, authHookSigned, firstHookCall, sendAuthEmail } from "./auth-email";
+import { authMail, authHookSecrets, authHookSigned, firstHookCall, sendAuthEmail } from "./auth-email";
 
 const sent = vi.hoisted(() => [] as string[]);
 vi.mock("./sign-in-codes", () => ({ issueSignInCode: async () => "482913" }));
@@ -88,8 +88,23 @@ describe("the Sign-in Code in the email", () => {
       const text = await send(kind);
       expect(text).toContain("/auth/v1/verify?token=");
       expect(text).toMatch(/^482913$/m);
+      // A preview or lock screen shows the first lines: safety words, never the code.
+      expect(text.startsWith("The link and the code work once")).toBe(true);
+      expect(text.slice(0, 200)).not.toContain("482913");
+      // The code comes first, then the link.
+      expect(text.indexOf("482913")).toBeLessThan(text.indexOf("Or open this link:"));
+      expect(text.indexOf("Or open this link:")).toBeLessThan(text.indexOf("/auth/v1/verify?token="));
       expect(text).not.toContain("7305128846");
     }
     expect(await send("invite")).not.toContain("482913");
+  });
+});
+
+describe("a sign-in email with a code", () => {
+  it("draws the code large above the button, and leaves a mail without a code as it was", () => {
+    const { html } = authMail("a@example.org", "s", "Lead:", "Sign in", "https://ziffr.example/x", "482913");
+    expect(html).toContain('letter-spacing:6px;">482913</p>');
+    expect(html.indexOf("482913</p>")).toBeLessThan(html.indexOf('class="btn"'));
+    expect(authMail("a@example.org", "s", "Lead:", "Sign in", "https://ziffr.example/x").text).toMatch(/^Lead:\n\n</);
   });
 });

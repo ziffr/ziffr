@@ -19,3 +19,5 @@ What an assistant can read and write of the definitions that move in a Promotion
 | Analysis Recipes and saved analyses | `list_analyses` | No (`run_analysis` runs one) | Writing |
 
 People named in a Workflow step, Submitters, Approvers, Shares, keys and View Links stay in each Workspace and are not part of this list.
+
+How to move them: [Moving definitions](moving-definitions.md).

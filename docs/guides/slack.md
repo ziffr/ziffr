@@ -33,11 +33,14 @@ Answer **in the thread** of the message.
 | Message | What you do |
 | --- | --- |
 | A Prompt for a number | Reply with the number, such as "52". A Breakdown takes one row per line. |
-| A question or task | Reply in words. A line "Correction: 52" proposes a Correction. |
+| A question | Reply in words. A line "Correction: 52" proposes a Correction. |
+| A task, or its reminder | Choose **Done**, or reply in words. A line "Correction: 52" proposes a Correction. |
 | A message asking for several numbers | Choose **Enter all** and type them in the window that opens, each with an optional note. |
 | An approval task | Choose **Approve**, or write "approve". "send back: <why>" returns the value. |
 
 For example, Ziffr asks for Average order value for December and you reply "52". The app answers in the thread with what happened. When it then asks what is behind the number, choose **Add a note** or **No note**. The Metric's In-period Aggregation, Locks and Approvals apply. If the Metric does not take values from Slack, you get your form link.
+
+**Done** marks the task done without a note, for a checklist task too. The message then shows "Done." A reply in the thread afterwards is added to the task as a note. Only the person asked has the button. If the task is done or closed already, the app says so and changes nothing. After 30 days, open the task in Ziffr.
 
 Ziffr ignores replies from anyone but the person asked, edits, replies after 30 days and more than 20 replies to one message. A message outside a thread that Ziffr cannot read gets a short list of what you can send.
 

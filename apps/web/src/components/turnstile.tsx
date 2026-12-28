@@ -18,6 +18,9 @@ export function Turnstile({ siteKey, onAnswer, resetKey }: { siteKey: string; on
       if (gone || !box.current || !window.turnstile) return;
       widget = window.turnstile.render(box.current, {
         sitekey: siteKey,
+        language: "en",
+        // Nothing to see unless Cloudflare needs the person to do something.
+        appearance: "interaction-only",
         callback: (t: string) => onAnswer(t),
         "expired-callback": () => onAnswer(null),
         "error-callback": () => onAnswer(null),
@@ -31,5 +34,5 @@ export function Turnstile({ siteKey, onAnswer, resetKey }: { siteKey: string; on
     }
     return () => { gone = true; if (widget && window.turnstile) window.turnstile.remove(widget); };
   }, [siteKey, onAnswer, resetKey]);
-  return <div ref={box} className="min-h-[65px]" />;
+  return <div ref={box} />;
 }

@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { deliverPrompt } from "./deliveries";
-import { ask, askForMissingValues } from "./questions";
+import { ask, askForMissingValues, markTaskDone, sendDueReminders } from "./questions";
 import { finishSlackInstall, slackBot, startSlackInstall, type SlackBot } from "./slack-connection";
 import { receiveSlackEvent, receiveSlackInteraction, slackSigned, slackText } from "./slack-inbound";
 import { startSlackLink, slackUserFor } from "./slack-people";
@@ -224,6 +224,78 @@ describe("answers by Slack", () => {
     expect(await slackBot(w.id)).not.toBeNull();
     expect(await receiveSlackEvent({ type: "event_callback", team_id: bot.teamId, api_app_id: bot.appId, event_id: eventId(), event: { type: "app_uninstalled" } })).toEqual({ outcome: "disconnected" });
     expect(await slackBot(w.id)).toBeNull();
+  });
+});
+
+describe("Done on a Task's message", () => {
+  const buttonsIn = (params: Record<string, string>) => (JSON.parse(params.attachments ? JSON.stringify(JSON.parse(params.attachments)[0].blocks) : (params.blocks ?? "[]")) as { elements?: { action_id: string }[] }[]).flatMap((b) => b.elements ?? []).map((e) => e.action_id);
+  const lastPost = () => slack.of("chat.postMessage").at(-1)!;
+  /** A press of Done, with the message as Slack sends it back. */
+  const done = (bot: SlackBot, user: string, d: { id: number; slack_channel: string; slack_ts: string }) => ({
+    ...press(bot, user, d, "ziffr_done"),
+    message: { attachments: [{ color: "#123456", blocks: [{ type: "section", text: { type: "mrkdwn", text: "Please look" } }, { type: "actions" }] }] },
+  });
+  const statusOf = async (id: number) => (await db().from("actions").select("status").eq("id", id).single()).data!.status;
+
+  async function asked(kind: "task" | "question" = "task") {
+    const s = await setup();
+    for (const k of ["task", "question", "reminder"]) await db().from("delivery_preferences").insert({ workspace_id: s.w.id, user_id: s.ann, kind: k, connector: "slack" });
+    const today = new Date().toISOString().slice(0, 10);
+    const id = await ask(s.w.actor(s.sara), { metricId: s.m.id, period: periodStart(new Date(), "month", JANUARY), assigneeId: s.ann, kind, text: "Please look", ...(kind === "task" ? { due: today } : {}) });
+    return { ...s, id, d: await sent(s.w.id, s.ann) };
+  }
+
+  it("marks the Task done once, for its Assignee only, and takes the button away", async () => {
+    const s = await asked();
+    expect(buttonsIn(lastPost().params)).toEqual(["ziffr_done"]);
+    const ben = mail("ben");
+    await s.w.person("member", { email: ben });
+    expect(await receiveSlackInteraction(done(s.bot, slack.user(ben), s.d))).toBe("wrong_user");
+    expect(await receiveSlackInteraction({ ...done(s.bot, s.annSlack, s.d), container: { channel_id: s.d.slack_channel, message_ts: "1600000000.000100" } })).toBe("unknown_thread");
+    expect(await receiveSlackInteraction({ ...done(s.bot, s.annSlack, s.d), api_app_id: "AOTHER" })).toBe("unknown_team");
+    expect(await statusOf(s.id)).toBe("open");
+    const click = done(s.bot, s.annSlack, s.d);
+    expect(await receiveSlackInteraction(click)).toBe("done");
+    expect(await statusOf(s.id)).toBe("answered");
+    const update = slack.of("chat.update").at(-1)!.params;
+    expect(update.attachments).toContain("Please look");
+    expect(update.attachments).toContain("Done.");
+    expect(update.attachments).not.toContain("ziffr_done");
+    expect(lastPost().params.text).toBe("Marked done.");
+    expect(await receiveSlackInteraction(click)).toBe("duplicate");
+    expect(await receiveSlackInteraction(done(s.bot, s.annSlack, s.d))).toBe("refused");
+    expect(lastPost().params.text).toContain("Nothing changed.");
+  });
+
+  it("is on the reminder too, and closes a Checklist Task without a note", async () => {
+    const s = await asked();
+    expect(await sendDueReminders(s.w.actor(s.sara))).toBe(1);
+    await sendSlackDelivery((await sent(s.w.id, s.ann)).id);
+    const reminder = await sent(s.w.id, s.ann);
+    expect(reminder.kind).toBe("reminder");
+    expect(buttonsIn(lastPost().params)).toEqual(["ziffr_done", "ziffr_stop"]);
+    // A Checklist Task has a Workflow and no Metric.
+    const flow = await saveWorkflow(s.w.actor(s.sara), null, "Close", { dueWorkingDays: 2, steps: [{ type: "publish", lock: false }] });
+    expect((await db().from("actions").update({ purpose: "checklist", metric_id: null, workflow_id: flow, checklist_item_id: "tick-bank-aaaa" }).eq("id", s.id)).error).toBeNull();
+    expect(await receiveSlackInteraction(done(s.bot, s.annSlack, reminder))).toBe("done");
+    expect(await statusOf(s.id)).toBe("closed");
+    expect(slack.of("chat.update").at(-1)!.params.attachments).toContain("ziffr_stop");
+  });
+
+  it("is not on a question, and changes nothing for a Task done in Ziffr or an old message", async () => {
+    const q = await asked("question");
+    expect(buttonsIn(lastPost().params)).toEqual([]);
+    expect(await receiveSlackInteraction(done(q.bot, q.annSlack, q.d))).toBe("ignored");
+    expect(await statusOf(q.id)).toBe("open");
+
+    const s = await asked();
+    await db().from("deliveries").update({ created_at: new Date(Date.now() - 31 * 86_400_000).toISOString() }).eq("id", s.d.id);
+    expect(await receiveSlackInteraction(done(s.bot, s.annSlack, s.d))).toBe("expired");
+    expect(await statusOf(s.id)).toBe("open");
+    await db().from("deliveries").update({ created_at: new Date().toISOString() }).eq("id", s.d.id);
+    await markTaskDone(s.w.actor(s.ann, "member"), s.id);
+    expect(await receiveSlackInteraction(done(s.bot, s.annSlack, s.d))).toBe("refused");
+    expect(await statusOf(s.id)).toBe("answered");
   });
 });
 

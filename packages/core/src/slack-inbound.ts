@@ -16,7 +16,8 @@ import { callSlack, slackOn } from "./slack-api";
 import { noteSlackEventsChecked } from "./slack-setup";
 import { slackBotOfTeam, slackConnectionEnded, type SlackBot } from "./slack-connection";
 import { isSlackId, linkSlackByCode, personOfSlackUser, slackSenderOf } from "./slack-people";
-import { SLACK_BUTTONS } from "./slack-send";
+import { markTaskDone } from "./questions";
+import { SLACK_BUTTONS, stopButton } from "./slack-send";
 import type { SubmissionEffects } from "./submissions";
 import { approve } from "./workflow-engine";
 import { trialEnded } from "./trials";
@@ -52,7 +53,7 @@ export function slackSigned(timestamp: string | null, signature: string | null, 
 
 /** What became of an event or a button press, for Slack's logs and ours; never more than the outcome's name. */
 export type SlackOutcome =
-  | "recorded" | "refused" | "form_link" | "replied" | "corrected" | "noted" | "closed" | "approved" | "stopped" | "linked" | "hint"
+  | "recorded" | "refused" | "form_link" | "replied" | "corrected" | "noted" | "closed" | "approved" | "done" | "stopped" | "linked" | "hint"
   | "captured" | "asked" | "undone" | "limited"
   | "opened" | "taken" | "unknown_team" | "unknown_thread" | "expired" | "wrong_user" | "duplicate" | "too_many" | "empty" | "ignored" | "disconnected";
 
@@ -246,7 +247,28 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects, pr
   bot = { ...bot, workspaceId: d.workspace_id as string };
   if ((await personOfSlackUser(bot.workspaceId, bot.teamId, presser)) !== d.recipient_id) return "wrong_user";
   // An ended trial takes no reply and answers none, as if the message were too old (spec 0021).
-  if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return "expired";
+  if (await trialEnded(d.workspace_id)) return "expired";
+  if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000) {
+    if (action.action_id === SLACK_BUTTONS.done) await slackSay(bot, channel, ts, presser, "This message is too old. Open the task in Ziffr.");
+    return "expired";
+  }
+  if (action.action_id === SLACK_BUTTONS.done && d.action_id && (d.kind === "task" || d.kind === "reminder")) {
+    // A Blocked User changes nothing (spec 0066), and a Practice Workspace shows its names to its own person only.
+    if ((await personBlockedIn(d.recipient_id, d.workspace_id as string)) || !(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${presser}`))) return "refused";
+    // The Actor is whoever Slack proves the presser to be now; the core lets only the Task's Assignee mark it done.
+    const actor = await slackSenderOf(bot.workspaceId, bot.teamId, presser);
+    if (!actor || actor.personId !== d.recipient_id) return "wrong_user";
+    try {
+      await markTaskDone(actor, d.action_id, { type: "slack" });
+    } catch (e) {
+      const notOpen = e instanceof Error && e.message === "That task is not open, or it is not yours.";
+      await slackSay(bot, channel, ts, presser, notOpen ? "This task is not open, or it is not yours any more. Nothing changed." : "That did not work. Check the task in Ziffr.");
+      return "refused";
+    }
+    await showDone(bot, channel, ts, p.message, d);
+    await slackSay(bot, channel, ts, presser, "Marked done.");
+    return "done";
+  }
   if (action.action_id === SLACK_BUTTONS.approve && d.action_id) {
     // A Blocked User decides nothing (spec 0066).
     if (await personBlockedIn(d.recipient_id, d.workspace_id as string)) return "refused";
@@ -307,6 +329,24 @@ async function questionPressed(bot: SlackBot, p: Obj, at: { id: number; channel:
   await closeQuestions(d.workspace_id, d.id, asked.map((q) => q.promptId));
   await withoutButtons(bot, at.channel, at.ts, obj(p.message).blocks);
   return "closed";
+}
+
+// Takes **Done** off a Task's message and says it is done: its own words and side bar stay, as Slack sent them back.
+async function showDone(bot: SlackBot, channel: string, ts: string, message: unknown, d: { id: number; kind: string }) {
+  const m = obj(message);
+  const attachment = obj(Array.isArray(m.attachments) ? m.attachments[0] : null);
+  const blocks = Array.isArray(attachment.blocks) ? attachment.blocks : m.blocks;
+  const words = str(obj(obj(Array.isArray(blocks) ? blocks[0] : null).text).text).slice(0, 2900);
+  if (!words) return;
+  const text = `${words}\nDone.`;
+  const left = OPT_OUT_KINDS.includes(d.kind) ? [{ type: "actions", block_id: "ziffr", elements: [stopButton(d.id)] }] : [];
+  const shown = [{ type: "section", text: { type: "mrkdwn", text } }, ...left];
+  const color = str(attachment.color);
+  try {
+    await callSlack("chat.update", { channel, ts, text: text.slice(0, 3000), ...(color ? { attachments: [{ color, blocks: shown }] } : { blocks: shown }) }, bot.token);
+  } catch {
+    // The task is done either way; the answer in the thread says so.
+  }
 }
 
 // Takes the buttons off the question once "No note" answered it: its own words stay, as Slack sent them back.

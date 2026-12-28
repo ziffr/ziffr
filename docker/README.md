@@ -14,7 +14,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/compose.yml -
 docker compose up -d
 ```
 
-3. Open http://localhost. Enter your address under **Work email** and click **Send me a sign-in link**.
+3. Open http://localhost. Enter your address under **Work email** and click **Email me a link**.
 4. Without a mail server, the link is in Mailpit at http://localhost:8025, which only this machine reaches. Click it.
 5. Under **Set up your Workspace**, enter a **Workspace name**, for example `Northwind`, and click **Create Workspace**. You are its Owner.
 
@@ -32,6 +32,30 @@ Ziffr is then at `https://ziffr.example.com`, with a certificate from Let's Encr
 ```sh
 curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | sh
 ```
+
+## A developer stack
+
+For building automations against a Ziffr of your own, one command sets up Ziffr, Automation with its MCP server and a mail inbox on this machine only:
+
+```sh
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh
+```
+
+From a clone of the repository: `ZIFFR_IMAGE=ziffr:local sh docker/dev-stack.sh`, after building that image (see [Building the image yourself](#building-the-image-yourself)).
+
+It asks for your email address and a password for Automation's owner. The password is not stored: only its hash goes into the settings file. It then asks whether to make an n8n API key for the [stack helper](https://www.npmjs.com/package/@ziffr/stack-helper). That key is full control of your Automation; it ends after 30 days and is written only to `~/.ziffr-stack-helper/settings.json`, readable by you alone. Say no and it tells you how to make one yourself:
+
+```json
+{ "targets": { "dev": { "n8nUrl": "http://localhost:5778", "n8nApiKey": "...", "ziffrUrl": "http://localhost:8180", "workspaceId": "..." } } }
+```
+
+Ziffr's ready-made automations (the templates of this release) are loaded into Automation on every start: switched off, without any sign-in, and open to your assistant through MCP (a flow of your own that says `availableInMCP: false` stays closed). One that is there already is never overwritten, so your changes stay; one you deleted comes back on the next start. Flows of your own lie in folders as `*.json` files and load the same way with `sh dev-stack.sh flows FOLDER...`.
+
+On a server of your own, give two host names that point at it, with ports 80 and 443 open: `sh dev-stack.sh ziffr.example.com n8n.example.com`. It asks for your mail server as well (without one, sign-in links only reach the server's own inbox), and Automation's owner account is made before its address opens. The addresses are then public. Before you connect an assistant, sign in to `https://n8n.example.com` and, under **Settings → Instance-level MCP**, set **Allowed callback URLs** to **Only trusted URLs** and list your assistant's (for Claude Code `http://localhost/callback`); n8n allows every address until you do. Never approve a request you did not start. Then point the assistant on your own computer at `https://ziffr.example.com/mcp` and `https://n8n.example.com/mcp-server/http`. `ZIFFR_AUTOMATION_PUBLIC` given to the script is kept in its settings file.
+
+The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing is installed from npm. If Claude Code is there, the script offers to add both MCP servers and the helper to it; otherwise it prints what to configure. Allowing your assistant in (the consent screens), signing in to your source systems and a tunnel stay yours.
+
+It waits for your sign-in link and your first Workspace. If you stopped it before, run `sh dev-stack.sh finish`. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
 
 ## What runs
 
