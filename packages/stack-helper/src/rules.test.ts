@@ -208,7 +208,9 @@ describe("safety of addresses and files", () => {
     mkdirSync(join(folder, "work"));
     const work = join(folder, "work");
     symlinkSync(folder, join(work, "out"));
-    for (const bad of ["../a.json", "/etc/a.json", ".claude/settings.json", "a.txt", "out/a.json"]) expect(() => inFolder(work, bad)).toThrow();
+    // A link that leads nowhere yet would be followed by a write.
+    symlinkSync(join(folder, "not-there.json"), join(work, "dangling.json"));
+    for (const bad of ["../a.json", "/etc/a.json", ".claude/settings.json", "a.txt", "out/a.json", "dangling.json"]) expect(() => inFolder(work, bad)).toThrow();
     expect(inFolder(work, "automations/a.json")).toBe(join(work, "automations", "a.json"));
   });
 

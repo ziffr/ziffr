@@ -43,6 +43,12 @@ const FILLED_IN = new RegExp(
   "i",
 );
 
+// The keys that hold the value of a pair with a `name`, a Set node's in every version.
+const PAIR_VALUE = /^(?:value|stringValue|numberValue|booleanValue|arrayValue|objectValue)$/;
+// The nodes with a web address of their own; an id in that address is one stack's, and calling it starts the flow.
+const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/;
+const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
 type Visit = (path: string, text: string, secret: boolean, isNumber: boolean) => void;
 
 /** Reads every text, number and field name of a JSON value, each with its path; `secret` holds for all below a
@@ -58,7 +64,7 @@ function walk(value: unknown, path: string, visit: Visit, field = "", secret = f
       visit(p, k, false, false);
       // n8n writes headers and parameters as pairs: { name: "Authorization", value: "…" }.
       // Only the tail: the pattern is end-anchored, and a huge name over many values would stall the check.
-      walk(v, p, visit, (k === "value" && typeof o.name === "string" ? o.name : k).slice(-64), below);
+      walk(v, p, visit, (typeof o.name === "string" && PAIR_VALUE.test(k) ? o.name : k).slice(-64), below);
     }
   }
 }
@@ -79,8 +85,25 @@ function checkFlow(file: string, text: string, add: Add) {
   if (!flow || typeof flow !== "object" || !Array.isArray(flow.nodes) || !flow.connections || typeof flow.connections !== "object")
     return add(file, "is not an n8n workflow: it needs “nodes” and “connections”.");
   if (flow.nodes.length > KIT_LIMITS.nodes) return add(file, `has ${flow.nodes.length} nodes; at most ${KIT_LIMITS.nodes} are allowed.`, "nodes", line("nodes"));
+  const names = flow.nodes.map((node) => (node as { name: string }).name);
+  const twice = names.findIndex((name, i) => names.indexOf(name) !== i);
+  if (twice >= 0) add(file, "has two nodes with the same name.", `nodes[${twice}].name`, line(`nodes[${twice}].name`));
   flow.nodes.forEach((node, i) => {
     if (node && typeof node === "object" && "credentials" in node) add(file, "names a credential: remove “credentials”; logins go in on the customer's side.", `nodes[${i}].credentials`, line(`nodes[${i}].credentials`));
+  });
+  // Everything below, and every reader of an accepted flow, takes a node's name and type as text.
+  const unnamed = flow.nodes.findIndex((node) => {
+    const { name, type } = (node ?? {}) as { name?: unknown; type?: unknown };
+    return typeof name !== "string" || typeof type !== "string";
+  });
+  if (unnamed >= 0) return add(file, "has a node without a written name and type.", `nodes[${unnamed}]`, line(`nodes[${unnamed}]`));
+  flow.nodes.forEach((node, i) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as { type?: unknown; webhookId?: unknown; parameters?: { path?: unknown; options?: { path?: unknown; webhookSuffix?: unknown }; webhookSuffix?: unknown } };
+    const at = `nodes[${i}]`;
+    if ("webhookId" in n) add(file, "holds the id of a web address of the stack it was built on: remove “webhookId”.", `${at}.webhookId`, line(`${at}.webhookId`));
+    const paths = [n.parameters?.path, n.parameters?.options?.path, n.parameters?.webhookSuffix, n.parameters?.options?.webhookSuffix];
+    if (WEB_NODE.test(String(n.type)) && paths.some((p) => typeof p === "string" && HAS_UUID.test(p))) add(file, "has a web address path with an id in it: use a plain name the installer chooses.", `${at}.parameters`, line(`${at}.parameters`));
   });
   if (flow.pinData && Object.keys(flow.pinData).length) add(file, "holds pinned data, which is data of a real run: remove it.", "pinData", line("pinData"));
   if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));

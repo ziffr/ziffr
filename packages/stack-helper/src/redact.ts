@@ -19,6 +19,9 @@ const SECRET_SHAPES = [
 /** An n8n expression: it reads a value rather than being one. */
 const isExpression = (value: string) => value.startsWith("=") && value.includes("{{");
 
+/** The keys that hold the value of a pair with a `name`: headers and query fields, and a Set node's in every version. */
+export const PAIR_VALUE = /^(?:value|stringValue|numberValue|booleanValue|arrayValue|objectValue)$/;
+
 /** Whether a string in the field `name` looks like a secret typed in by hand. */
 export function looksSecret(name: string, value: string): boolean {
   if (value === REMOVED || value.length === 0) return false;
@@ -113,9 +116,9 @@ export function redact<T>(value: T): { value: T; removed: string[] } {
     if (Array.isArray(v)) return v.map((item, i) => walk(item, name, `${path}[${i}]`));
     if (v === null || typeof v !== "object") return v;
     const object = v as Record<string, unknown>;
-    // Headers, query fields and Set assignments are pairs of `name` and `value`: the name says what the value is.
-    const pair = typeof object.name === "string" && "value" in object ? object.name : undefined;
-    return Object.fromEntries(Object.entries(object).map(([k, item]) => [k, walk(item, k === "value" && pair !== undefined ? pair : k, path ? `${path}.${k}` : k)]));
+    // Headers, query fields and Set assignments are pairs of `name` and `value` (or `stringValue` and the like): the name says what the value is.
+    const pair = typeof object.name === "string" ? object.name : undefined;
+    return Object.fromEntries(Object.entries(object).map(([k, item]) => [k, walk(item, pair !== undefined && PAIR_VALUE.test(k) ? pair : k, path ? `${path}.${k}` : k)]));
   };
   return { value: walk(value, "", "") as T, removed };
 }
