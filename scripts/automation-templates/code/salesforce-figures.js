@@ -1,6 +1,7 @@
 // Salesforce -> Ziffr (spec 0130): the figures of the jobs of "Pick periods". "Questions" asked what each job needs (one question may serve
 // several Metrics) and "Read totals" answered, in the same order. This node makes one plain row { metric, period, value, note? } for each job:
-//  - closed: the amounts of opportunities won whose close date is in the period;  pipeline: the amounts open now (a snapshot);
+//  - closed: the amounts of opportunities won whose close date is in the period;  pipeline: the amounts open now (a snapshot), without
+//    the forecast category Omitted (an owner with only omitted ones still counts as seen: a true 0);
 //  - commit: closed plus the open amounts in the forecast category Commit;  bestcase: closed plus the open amounts in Commit, Best case and
 //    Most likely (the open part is a snapshot of now, filed late with a Value Note);
 //  - a quarter-to-date figure ("pipeline-qtd", "commit-qtd", "bestcase-qtd") takes only the open ones that close by the quarter's end;
@@ -27,7 +28,7 @@ const groupsOf = (answer, key) => {
     const c = r.ForecastCategory;
     if (key.startsWith('open') && c !== null && c !== undefined && !KNOWN.includes(c)) throw new Error('Salesforce named a forecast category this template does not know: ' + String(c).slice(0, 40) + '. No figure was sent.');
     const unpriced = Math.max(0, Number(r.dealCount || 0) - Number(r.pricedCount || 0));
-    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key.startsWith('open') ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
+    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key.startsWith('open') ? (c === 'Omitted' ? 'omitted' : c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
   });
 };
 const byKey = new Map();
@@ -40,7 +41,7 @@ const mine = [];
 for (const j of picked.jobs) {
   const name = j.figure.name;
   const won = name === 'pipeline' ? [] : byKey.get('won|' + j.from + '|' + j.to) ?? [];
-  const open = (byKey.get(j.until ? 'open|' + j.until : 'open') ?? []).filter((g) => name === 'pipeline' || (CATEGORIES[name] ?? []).includes(g.category));
+  const open = (byKey.get(j.until ? 'open|' + j.until : 'open') ?? []).filter((g) => (name === 'pipeline' ? g.category !== 'omitted' : (CATEGORIES[name] ?? []).includes(g.category)));
   const owner = j.figure.args.owner;
   const same = (g) => g.owner === owner;
   const groups = [...won, ...open];
