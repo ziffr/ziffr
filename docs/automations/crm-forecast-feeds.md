@@ -29,8 +29,8 @@ A **Feed figure** is a short text that tells the template what a Metric takes. Y
 |---|---|
 | `closed-qtd` | Closed this quarter: deals won since the quarter began, up to the end of the period. A week spanning two quarters counts for the one it starts in. |
 | `closed` | Deals won within the Metric's own period. |
-| `pipeline-qtd` | Pipeline value: open deals that can still close this quarter, those in Commit included. |
-| `pipeline` | All open deals as they stand now, whatever their close date. |
+| `pipeline-qtd` | Pipeline value: open deals that can still close this quarter, those in Commit included. Salesforce: without the forecast category **Omitted**. |
+| `pipeline` | All open deals as they stand now, whatever their close date. Salesforce: without the forecast category **Omitted**. |
 | `commit-qtd` (HubSpot, Salesforce) | `closed-qtd` plus the open deals in the forecast category **Commit** closing by the quarter's end. |
 | `best-case-qtd` (HubSpot), `bestcase-qtd` (Salesforce) | `closed-qtd` plus the open deals in **Commit**, **Best case** and **Most likely** closing by the quarter's end. |
 | `commit`, `best-case` (Salesforce `bestcase`) | Deals won in the Metric's own period, plus **all** open deals of those categories. |

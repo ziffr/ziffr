@@ -378,6 +378,7 @@ function feedFlow(s, reads) {
   note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
   // What a figure means where that was a choice, in n8n's own yellow, under the node that makes the rows.
   if (s.figureNote) note("figures", s.figureNote, x - 20, 460, 300, 460);
+  if (s.setupNote) note("set up", s.setupNote.text, s.setupNote.x, s.setupNote.width, s.setupNote.height, s.setupNote.y);
   const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "What now", "Route"];
   for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
   w.link("Route", "Check the answers", 0);
@@ -705,8 +706,8 @@ if (!${SALESFORCE_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new E
 `;
 const SALESFORCE_FORECAST = {
   id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md", usesFeedSchedule: true,
-  reads: "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
-  needs: "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
+  reads: "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline (without those in the forecast category Omitted), and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
+  needs: "A Salesforce user that may read all opportunities and change nothing, and an External Client App for n8n.",
   fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read totals"],
   figures: WITH_CATEGORIES, ownerHelp: "the Salesforce User id of the opportunity owner, 15 or 18 characters starting with 005", ownerExample: "005000000000001AAA",
   own: [["instanceUrl", "https://REPLACE-WITH-YOUR-DOMAIN.my.salesforce.com"]], check: SALESFORCE_CHECK,
@@ -751,8 +752,12 @@ const salesforceRead = (w, x, y) => {
   const n = w.http("Read totals", "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", "={{ $json.query }}"]] });
   return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
 };
+/** The note beside "Read totals": how to connect Salesforce (an External Client App; new Connected Apps can no longer be made). The same words as the steps in template-steps.json. */
+const SALESFORCE_SETUP_NOTE = "## Set up Salesforce\n\n1. In Salesforce: **Setup**, **App Manager**, **New External Client App**. Give it a name and a contact email, and tick **Enable OAuth**.\n2. **Callback URL**: in n8n, open a new **Salesforce OAuth2 API** credential, copy its **OAuth Redirect URL** and paste it in Salesforce (it differs from one n8n to another).\n3. **OAuth scopes**: **Full access (full)** and **Perform requests at any time (refresh_token, offline_access)**.\n4. **Flow**: tick **Enable Authorization Code and Credentials Flow**. Keep ticked: **Require Secret for Web Server Flow**, **Require Secret for Refresh Token Flow** and **Require PKCE**.\n5. Press **Consumer Key and Secret**. It opens a new tab (allow pop-ups) and Salesforce emails you a verification code. In n8n, the Key is the **Client ID** and the Secret is the **Client Secret**.\n6. **Environment Type** in n8n: **Production** (also for a Developer Edition org). **Sandbox** only for a sandbox of a company org.\n7. Press **Connect my account** and sign in as a user of its own that may only read. A new app can take about 10 minutes to work.\n8. In the **Settings** node, `instanceUrl` is your My Domain address (`https://....my.salesforce.com`, see **Setup**, **My Domain**), not the `lightning.force.com` one.\n\nSalesforce ends a refresh token that is not used for 30 days: connect the credential again if n8n asks.";
 const salesforceForecast = () => feedFlow({
   ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
+  // Below "Read totals" and the row of notes, where no node is.
+  setupNote: { text: SALESFORCE_SETUP_NOTE, x: 1180, y: 440, width: 660, height: 660 },
   figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
   extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or bestcase (\"closed-qtd\"; the open opportunities are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",

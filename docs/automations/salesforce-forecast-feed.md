@@ -19,16 +19,21 @@ Before the steps, [create the Feed in Ziffr](crm-forecast-feeds.md#set-up-the-pa
 <!-- steps:start n8n/salesforce-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Salesforce use a **user of its own** for this that may **read all opportunities** (View All on Opportunity, and read on the fields Amount, Close Date, Stage and Owner) and may change nothing. The totals hold only what that user can see: one who sees only some opportunities gives sums that are too low.
-2. Make a connected app (or external client app) for n8n, and in n8n a **Salesforce OAuth2 API** credential signed in as that user. n8n asks for full access in that credential; the user's permissions are what keeps it to reading.
-3. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.
-4. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
-5. In n8n choose **Workflows, Import from file** and pick `salesforce-forecast-feed.json`.
-6. Open the **Settings** node: your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.
-7. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed-qtd` or `pipeline`. For **Closed this quarter** take `closed-qtd` (won since the quarter began); `closed` is the Metric's own period only. For **Pipeline value** take `pipeline-qtd` (what can still close this quarter); where the CRM has commit and best case, they take their `-qtd` figures too. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.
-8. Choose the Salesforce credential in **Read totals**.
-9. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-10. Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.
-11. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
+2. In Salesforce open **Setup**, **App Manager**, **New External Client App**. Give it a name and a contact email, and tick **Enable OAuth**. (New connected apps can no longer be made.)
+3. For the **Callback URL**, open a new **Salesforce OAuth2 API** credential in n8n, copy its **OAuth Redirect URL** and paste it in Salesforce (it differs from one n8n to another).
+4. Choose the **OAuth scopes** **Full access (full)** and **Perform requests at any time (refresh_token, offline_access)**. n8n asks for full access; the user's permissions are what keeps it to reading.
+5. Under the flow settings tick **Enable Authorization Code and Credentials Flow**. Keep ticked **Require Secret for Web Server Flow**, **Require Secret for Refresh Token Flow** and **Require PKCE**.
+6. Press **Consumer Key and Secret**. It opens a new tab (allow pop-ups) and Salesforce emails you a verification code. In the n8n credential, the Key is the **Client ID** and the Secret is the **Client Secret**.
+7. In the credential, **Environment Type** is **Production** (also for a Developer Edition org); take **Sandbox** only for a sandbox of a company org. Press **Connect my account** and sign in as the user of step 1. A new app can take about 10 minutes to work.
+8. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.
+9. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
+10. In n8n choose **Workflows, Import from file** and pick `salesforce-forecast-feed.json`.
+11. Open the **Settings** node: your Salesforce address (`instanceUrl`: your My Domain address, such as `https://yourcompany.my.salesforce.com`, shown under **Setup**, **My Domain**, not the `lightning.force.com` one; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.
+12. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed-qtd` or `pipeline`. For **Closed this quarter** take `closed-qtd` (won since the quarter began); `closed` is the Metric's own period only. For **Pipeline value** take `pipeline-qtd` (what can still close this quarter); where the CRM has commit and best case, they take their `-qtd` figures too. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.
+13. Choose the Salesforce credential in **Read totals**.
+14. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+15. Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.
+16. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
@@ -38,6 +43,7 @@ On the first run, watch for:
 - The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's id.
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric.
 - Totals that are too low usually mean the Salesforce user cannot see every opportunity.
+- Salesforce ends a refresh token that is not used for 30 days: connect the credential again if n8n asks.
 
 <!-- steps:end -->
 
@@ -55,9 +61,9 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 |---|---|
 | `closed-qtd` | Closed this quarter: won since the quarter began, up to the end of the period. |
 | `commit-qtd`, `bestcase-qtd` | `closed-qtd` plus the open opportunities of those categories closing by the quarter's end. |
-| `pipeline-qtd` | The pipeline as it stands now, only deals closing by the end of the quarter. |
+| `pipeline-qtd` | The pipeline as it stands now, only deals closing by the end of the quarter, without those in the forecast category `Omitted`. |
 | `closed` | Won opportunities (`IsWon = true`) whose `CloseDate` lies in the Metric's own period, by `OwnerId`. Exact however late. |
-| `pipeline` | Open opportunities (`IsClosed = false`) as they stand now, whatever their close date. |
+| `pipeline` | Open opportunities (`IsClosed = false`) as they stand now, whatever their close date, without those in the forecast category `Omitted`. |
 | `commit` | Closed in the period, plus the open opportunities with the forecast category `Forecast`. |
 | `bestcase` | As commit, plus the categories `BestCase` and `MostLikely`. |
 
@@ -69,11 +75,11 @@ A figure that is not listed, or an id with anything but letters and digits, a qu
 
 A Metric without a figure is looked up in the older settings and the **Owners** table.
 
-**Before you switch over from the older weekly form:** `closed` is the Metric's own period (`closed-qtd` is "this quarter to date", as in the earlier weekly form), and `pipeline` is every open opportunity (`pipeline-qtd` those closing by the quarter's end). Compare them before you switch a Pack's Metrics over.
+**Before you switch over from the older weekly form:** `closed` is the Metric's own period (`closed-qtd` is "this quarter to date", as in the earlier weekly form), and `pipeline` is every open opportunity that is not `Omitted` (`pipeline-qtd` those of them closing by the quarter's end). Compare them before you switch a Pack's Metrics over.
 
 **Which closed figure?** For a weekly Metric that counts since the quarter began, such as **Closed this quarter** in the Sales forecast Pack (and its **Commit** and **Best case**), use the `-qtd` figure, such as `closed-qtd` or `closed-qtd:owner=<id>`; for a Metric counting each period by itself, leave `-qtd` off. The older settings mean quarter to date for a weekly Metric, and the period itself for any other.
 
-**Open deals by quarter.** With `-qtd`, open deals are only those closing by the end of the quarter the period starts in. An overdue deal counts; one without a close date does not. This is what the Pack's Pipeline value, Commit and Best case mean. Without `-qtd`, every open deal counts.
+**Open deals by quarter.** With `-qtd`, open deals are only those closing by the end of the quarter the period starts in. An overdue deal counts; one without a close date does not. This is what the Pack's Pipeline value, Commit and Best case mean. Without `-qtd`, every open deal counts, whatever its close date. In both, the pipeline leaves out deals in the forecast category `Omitted`.
 
 ## How Salesforce is read
 
