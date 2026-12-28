@@ -141,7 +141,7 @@ if [ "$command" = start ]; then
   fi
   compose_url=${ZIFFR_COMPOSE_URL:-}
   [ -n "$compose_url" ] || [ "$installer" != "$here/install.sh" ] || [ ! -f "$here/compose.yml" ] || compose_url="file://$here/compose.yml"
-  ZIFFR_NONINTERACTIVE=1 ZIFFR_DIR="$dir" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer"
+  ZIFFR_NONINTERACTIVE=1 ZIFFR_DEV_STACK=1 ZIFFR_DIR="$dir" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer"
 fi
 
 # The jobs of dev-stack.mjs, read once: `docker compose exec` would otherwise swallow the input meant for the job.

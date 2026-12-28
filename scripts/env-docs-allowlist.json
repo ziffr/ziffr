@@ -7,6 +7,7 @@
   "ZIFFR_STARTUP_N8N_ACCOUNT": "Set by docker/init.mjs for the app's Start-up page: the bundled Automation has an owner account; not set by an operator.",
   "ZIFFR_STARTUP_N8N_MCP": "Set by docker/init.mjs for the app's Start-up page: Automation's MCP server is on; not set by an operator.",
   "ZIFFR_STARTUP": "Not a variable: a prefix in docker/init.test.mjs's pattern.",
+  "ZIFFR_DEV_STACK": "Set by docker/dev-stack.sh for docker/install.sh; not set by an operator.",
   "ZIFFR_DEV_API_KEY": "docker/dev-stack.sh only: the consent to make the n8n API key when it cannot ask.",
   "ZIFFR_DEV_ASSISTANT": "docker/dev-stack.sh only: the consent to register the MCP servers in Claude Code when it cannot ask.",
   "ZIFFR_N8N_VERSION": "Tests only: overrides the n8n version docker/dev-stack.mjs was tried with.",
