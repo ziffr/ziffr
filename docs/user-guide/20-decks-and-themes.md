@@ -358,11 +358,8 @@ The standard ones are:
 | Ziffr Light | Ziffr's own look, deep slate navy accent; what a new Workspace starts with. |
 | Ziffr Dark | Dark. |
 | Quiet | Slate navy, forest green and muted brick red on cool grey. |
-| Tokyo | Dark, vivid colours. |
-| Paris | Warm, serif headlines. |
 | Oslo | Cool and restrained. |
 | Print | Black on white, for PDF and PowerPoint. |
-| Survey | Calm greys with one signal colour, light and dark. |
 
 All standard ones keep text readable on cards (WCAG AA) and keep Good and Bad apart for red-green colour blindness. One you added never changes when Ziffr improves the original.
 
@@ -402,7 +399,7 @@ The setting **In a dark Appearance** decides what happens for viewers whose [App
 | **Follows the viewer's Appearance** | The default: dark viewers see the Theme's dark variant, also when presenting. |
 | **Always as designed** | Looks the same for everyone, for brand decks. |
 
-Every Theme has a dark variant. Standard Themes and Themes from a file may carry one designed with them (Ziffr Dark and Tokyo are dark already). Otherwise Ziffr works one out and checks contrast; if that fails it uses Ziffr Dark's colours. The note under the setting says which you have. Snapshots, View Links and PowerPoint and PDF exports keep the look they were made with. A Theme file holds only the designed dark variant, not a worked-out one, and changing a colour does not change it.
+Every Theme has a dark variant. Standard Themes and Themes from a file may carry one designed with them (Ziffr Dark is dark already). Otherwise Ziffr works one out and checks contrast; if that fails it uses Ziffr Dark's colours. The note under the setting says which you have. Snapshots, View Links and PowerPoint and PDF exports keep the look they were made with. A Theme file holds only the designed dark variant, not a worked-out one, and changing a colour does not change it.
 
 ### Fonts and cards
 

@@ -130,7 +130,7 @@ Format: `ziffr.showcase/1`. Shapes (what a generated series does): `steady-growt
 - countries: AD, AE, AF, AG, AI, AL, AM, AO, AQ, AR, AS, AT, ... (all 249: `showcase vocabulary` or the `showcase_vocabulary` tool)
 - widget views: number, big-number, line, bars, gauge, table, forecast, correlation, matrix, drivers, scoreboard, progress, bullet, stacked, pareto, slope, running-total, bump, heatmap, histogram, control, funnel, cohort, ranked, share, pictogram, story, story-line
 - views that can draw an offered Metric: number, line, bars, gauge, table, progress, slope, heatmap, pareto, story
-- standard themes: ziffr-light, ziffr-dark, tokyo, paris, oslo, print, survey
+- standard themes: ziffr-light, ziffr-dark, quiet, oslo, print
 - font sets: plex, franklin, inter, editorial, office, classic, survey, front-page
 - fonts: general-sans, inter, ibm-plex-sans, libre-franklin, source-serif, playfair, georgia, arial, geist-mono, ibm-plex-mono, geologica, geologica-sharp, bricolage-grotesque, bricolage-condensed, newsreader
 - connector kinds: email, slack, teams, spreadsheet-link, crm-feed

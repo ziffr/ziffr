@@ -54,16 +54,16 @@ describe("the Theme picker", () => {
     expect([...host.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Standard (team default)", "Acme board"]);
   });
   it("adds a standard Theme and applies it in one step", async () => {
-    await mount(true); await pick("standard:survey");
-    expect(add).toHaveBeenCalledWith("survey", true);
+    await mount(true); await pick("standard:quiet");
+    expect(add).toHaveBeenCalledWith("quiet", true);
     expect(onChange).toHaveBeenCalledWith(7);
   });
   it("does not list a standard Theme the Workspace has already", async () => {
-    themes.push({ id: 3, name: "Paris", is_default: false, tokens: {} } as never);
+    themes.push({ id: 3, name: "Oslo", is_default: false, tokens: {} } as never);
     await mount(true);
     const names = [...host.querySelectorAll("optgroup option")].map((o) => o.textContent);
-    expect(names).toContain("Survey");
-    expect(names).not.toContain("Paris");
-    expect([...host.querySelectorAll("option")].filter((o) => o.textContent === "Paris")).toHaveLength(1);
+    expect(names).toContain("Quiet");
+    expect(names).not.toContain("Oslo");
+    expect([...host.querySelectorAll("option")].filter((o) => o.textContent === "Oslo")).toHaveLength(1);
   });
 });

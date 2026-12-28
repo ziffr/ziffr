@@ -246,7 +246,7 @@ The one Organisation whose Workspaces the file makes.
 | Field | Holds | What it means |
 | --- | --- | --- |
 | `name` | text, 1 to 80 characters; required | The Theme's name; a Workspace's `theme` refers to it. |
-| `base` | one of `ziffr-light`, `ziffr-dark`, `tokyo`, `paris`, `oslo`, `print`, `survey` | A Theme Ziffr delivers to start from. Default ziffr-light. |
+| `base` | one of `ziffr-light`, `ziffr-dark`, `quiet`, `oslo`, `print` | A Theme Ziffr delivers to start from. Default ziffr-light. |
 | `colors` | object | Colours as six hex digits. Any you leave out come from `base`. See `themes[].colors`. |
 | `fontSet` | one of `plex`, `franklin`, `inter`, `editorial`, `office`, `classic`, `survey`, `front-page` | Three fonts at once. Not with `fonts`. |
 | `fonts` | object | Three fonts, one by one. Not with `fontSet`. See `themes[].fonts`. |

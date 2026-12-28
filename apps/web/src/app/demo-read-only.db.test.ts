@@ -692,7 +692,7 @@ const CASES: Record<string, Case> = {
   "theme-actions:saveTheme": { open: (i) => [i.theme, "Renamed theme", i.themeTokens, i.themeSlides] },
   "theme-actions:saveThemeLogo": { open: (i) => [i.theme, null, null] },
   "theme-actions:duplicateTheme": { open: (i) => [i.theme] },
-  "theme-actions:addStandardTheme": { open: () => ["tokyo"] },
+  "theme-actions:addStandardTheme": { open: () => ["oslo"] },
   "theme-actions:newTheme": { open: () => [] },
   "theme-actions:importTheme": { blocked: () => [JSON.stringify(themeToFile("Our look", STANDARD_THEMES[0].tokens, STANDARD_THEMES[0].slides))] },
   "theme-actions:themeLogoSource": { reads: (i) => [i.theme] },
@@ -900,7 +900,7 @@ describe("with the setting in effect, a visit", () => {
     await ok("theme-actions:saveThemeLogo", theme, null, null);
     await ok("theme-actions:setDashboardTheme", dash, theme);
     await ok("theme-actions:setDashboardFontSet", dash, "editorial");
-    await ok("theme-actions:addStandardTheme", "tokyo");
+    await ok("theme-actions:addStandardTheme", "oslo");
     await ok("theme-actions:newTheme");
     await ok("theme-actions:deleteTheme", theme);
     await ok("canvas-actions:removeWidget", await demoLatestId("widgets", { dashboard_id: dash }));
