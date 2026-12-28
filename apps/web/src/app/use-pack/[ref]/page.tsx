@@ -46,7 +46,7 @@ export default async function UsePackPage({ params }: { params: Promise<{ ref: s
     if ("marketplace" in ref && !(await marketplaceOn())) {
       const runner = await installationActor();
       return (
-        <div className="mx-auto w-full max-w-xl space-y-4 md:py-8">
+        <div className="layout-reading space-y-4">
           <MarketplaceOff admin={runner ? await isInstallationAdmin(runner) : false} />
           <Link href="/settings/starter-kits" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Go to the Starter Kits page</Link>
         </div>

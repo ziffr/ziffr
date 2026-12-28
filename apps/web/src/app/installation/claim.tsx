@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { claimInstallation } from "@/app/installation-actions";
 
 /** The form that makes the signed-in person the first Installation Admin with the setup code. */
@@ -38,7 +39,7 @@ export function ClaimForm({ words, fixed }: { words: string; /** What the server
         <div className="w-full space-y-2 pb-2 text-sm">
           <p>{words}</p>
           <label className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" role="switch" className="size-5" checked={connect} disabled={fixed !== null} onChange={(e) => setConnect(e.target.checked)} />
+            <Checkbox checked={connect} disabled={fixed !== null} onCheckedChange={(v) => setConnect(v === true)} />
             Connect to the Marketplace
           </label>
           {fixed !== null && <p className="text-muted-foreground">This server&apos;s <code className="break-words">ZIFFR_MARKETPLACE</code> setting decides it.</p>}

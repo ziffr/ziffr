@@ -470,6 +470,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 
 Settings an Owner or Installation Admin makes at the screen. Programs with a key do not change who runs the Workspace.
 
+- `marketplaceConnectionView` (marketplace-connection.ts): what the Marketplace connection sends, for the Installation Admin; Installation administration, never a key (spec 0070)
+- `finishMarketplaceSetup` (marketplace-connection.ts): the switch at set-up; Installation administration, never a key (spec 0070)
+- `setMarketplaceConnection` (marketplace-connection.ts): the Installation Admin's Marketplace switch; Installation administration, never a key (spec 0070)
 - `handOverMetric` (metric-owner.ts): handing a Metric to another Member: a person's call at the Metric's page, so a key must not change who owns a Metric
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
