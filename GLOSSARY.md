@@ -881,7 +881,7 @@ An address of its own that whoever runs the server may give the Installation's p
 _Avoid_: Admin domain, admin subdomain, back office
 
 **Sign-in Code**:
-The 6-digit number in a sign-in email, next to its link, typed on the page where the email was asked for. It works once and for an hour; using the code or the link ends both.
+The 6-digit number Ziffr makes for a sign-in email, next to its link, typed on the page where the email was asked for. It works once and for an hour; using the code or the link ends both.
 _Avoid_: OTP, PIN, one-time password (in words people read)
 
 **Second Factor**:

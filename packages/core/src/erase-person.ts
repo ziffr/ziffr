@@ -10,7 +10,8 @@ import { mailboxKey } from "./mail";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { openNames, openRows, sealedPatch, UNREADABLE_NAME } from "./sealed-columns";
 import { ServerFault } from "./server-fault";
-import { signInAddressKey } from "./sign-in-limits";
+import { signInCodeKey } from "./sign-in-codes";
+import { codeTryKey, signInAddressKey } from "./sign-in-limits";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 const FAILED = "Ziffr could not finish deleting your account. Try again.";
@@ -125,6 +126,12 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   if (outcome === "only_admin") throw new Refused("You are the only Installation Admin and other people use this Installation. Add another Installation Admin first.");
   if (outcome === "not_a_person") throw new Forbidden("Only a person who signs in can be erased.");
   if (outcome !== "ok") throw new ServerFault(FAILED);
+  if (address) {
+    // The rows of this address that the function above does not know: the code and the tries counted on codes.
+    const { error: codes } = await db().from("sign_in_codes").delete().eq("address_key", signInCodeKey(address));
+    const { error: tries } = await db().from("sign_in_requests").delete().eq("address_key", codeTryKey(address));
+    if (codes || tries) throw new ServerFault(FAILED);
+  }
   if (signIn) {
     // Admin sessions are keyed by the sign-in id, which the generic row erasure cannot match (it compares the profile id).
     const { error: sessions } = await db().from("admin_sessions").delete().eq("auth_user_id", signIn);

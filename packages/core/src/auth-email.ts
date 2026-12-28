@@ -8,6 +8,7 @@ import { isAddress, mailEnabled, sendMail, type MailTransport } from "./mail";
 import { ziffrEmailHtml } from "./branded-email";
 import { settingsInEffect } from "./settings-in-effect";
 import { adminAddress } from "./admin-address";
+import { issueSignInCode, type CodeKind } from "./sign-in-codes";
 
 /** How far a hook call's timestamp may be from now, in seconds, either way. */
 export const AUTH_HOOK_TOLERANCE_SECONDS = 300;
@@ -81,8 +82,8 @@ function authAddress(): string {
 
 const TOKEN_HASH = /^[A-Za-z0-9_-]{8,200}$/;
 
-/** Ziffr's words for each kind; the link and the code are all that is taken from the call. Auth's own templates carry the same
- * words (supabase/templates), for a setup where the hook is off. */
+/** Ziffr's words for each kind; the link's token is all that is taken from the call. Auth's own templates carry the same
+ * words (supabase/templates), without a code, for a setup where the hook is off. */
 export const AUTH_WORDS: Record<Exclude<AuthEmailKind, "email_change">, { subject: string; lead: string; button: string }> = {
   magiclink: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr:", button: "Sign in to Ziffr" },
   signup: { subject: "Your Ziffr sign-in link", lead: "Open this link to sign in to Ziffr for the first time:", button: "Sign in to Ziffr" },
@@ -142,9 +143,17 @@ export async function sendAuthEmail(payload: unknown, transport?: MailTransport)
     if (data.token_hash_new) mails.push(authMail(email, "Confirm the change of your Ziffr address", `Open this link to confirm that ${fresh} replaces this address for Ziffr:`, "Confirm the change", link(data.token_hash_new, "email_change")));
   } else {
     const w = AUTH_WORDS[kind as Exclude<AuthEmailKind, "email_change">];
-    // Only a six-digit code goes out: the screen takes no other (GOTRUE_MAILER_OTP_LENGTH, docker/compose.yml).
-    const code = WITH_CODE.includes(kind as AuthEmailKind) && typeof data.token === "string" && /^\d{6}$/.test(data.token) ? data.token : undefined;
-    mails.push(authMail(email, w.subject, w.lead, w.button, link(data.token_hash, kind as string), code));
+    const url = link(data.token_hash, kind as string);
+    // Ziffr's own code, not the one in the call: it stands for the same token as the link (sign-in-codes.ts).
+    let code: string | undefined;
+    if (WITH_CODE.includes(kind as AuthEmailKind)) {
+      try {
+        code = await issueSignInCode(email, data.token_hash as string, kind as CodeKind);
+      } catch {
+        throw new AuthEmailRefused("send_failed");
+      }
+    }
+    mails.push(authMail(email, w.subject, w.lead, w.button, url, code));
   }
   for (const m of mails) {
     try {

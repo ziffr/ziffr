@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { claimSignInCodeTry, claimSignInLink, networkAddress } from "@ziffr/core/sign-in-limits";
+import { takeSignInCode } from "@ziffr/core/sign-in-codes";
 import { neverRouted } from "@ziffr/core/practice";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { forBrowser } from "@/lib/auth-settings";
@@ -66,7 +67,10 @@ export async function verifySignInCode(email: string, code: string, next?: strin
   const head = await headers();
   if (!(await claimSignInCodeTry(address, networkAddress(head)))) return { error: TOO_MANY_TRIES };
   const auth = (await authClient()).auth;
-  const { data, error } = await auth.verifyOtp({ email: address, token, type: "email" });
+  // The code is Ziffr's own; what it stands for is the token of the link in the same email, taken once.
+  const taken = await takeSignInCode(address, token);
+  if (!taken) return { error: WRONG_CODE };
+  const { data, error } = await auth.verifyOtp({ token_hash: taken.tokenHash, type: taken.type });
   if (error || !data.session) return { error: error?.status === 429 ? TOO_MANY_TRIES : WRONG_CODE };
   if (!(await finishSignIn(head, data.session.access_token, data.user))) {
     await auth.signOut().catch(() => {});

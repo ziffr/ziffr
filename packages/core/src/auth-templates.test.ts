@@ -15,13 +15,13 @@ const forAuth = (html: string) => html
   .replace(/height="48"/g, "")
   .replace(/height:48px;/g, "height:auto;");
 
-const linked = (lead: string, button: string, code?: string) => authMail("a@example.org", "", lead, button, LINK, code).html;
-const TOKEN = "{{ .Token }}";
+// No code in these: the Sign-in Code is made by Ziffr, so only an email Ziffr sends carries one.
+const linked = (lead: string, button: string) => authMail("a@example.org", "", lead, button, LINK).html;
 
 const templates = {
-  magic_link: linked(AUTH_WORDS.magiclink.lead, AUTH_WORDS.magiclink.button, TOKEN),
-  confirmation: linked(AUTH_WORDS.signup.lead, AUTH_WORDS.signup.button, TOKEN),
-  recovery: linked(AUTH_WORDS.recovery.lead, AUTH_WORDS.recovery.button, TOKEN),
+  magic_link: linked(AUTH_WORDS.magiclink.lead, AUTH_WORDS.magiclink.button),
+  confirmation: linked(AUTH_WORDS.signup.lead, AUTH_WORDS.signup.button),
+  recovery: linked(AUTH_WORDS.recovery.lead, AUTH_WORDS.recovery.button),
   invite: linked(AUTH_WORDS.invite.lead, AUTH_WORDS.invite.button),
   email_change: linked("Someone asked to change the address of your Ziffr account from {{ .Email }} to {{ .NewEmail }}. Confirm only if this was you:", "Confirm the new address"),
   reauthentication: ziffrEmailHtml({ text: `Type this code in Ziffr to confirm that it is you:\n\n{{ .Token }}\n\n${AUTH_ENDING.replace("The link", "The code").replace("without the link", "without it")}`, sentBy: "Sent by Ziffr because this address was used to sign in." }),
@@ -35,12 +35,11 @@ describe("Supabase Auth's email templates", () => {
     await expect(forAuth(html)).toMatchFileSnapshot(join(__dirname, "../../../supabase/templates", `${name}.html`));
   });
 
-  it("carry the code where the sign-in screen asks for one", () => {
-    for (const name of ["magic_link", "confirmation", "recovery"] as const) {
-      expect(templates[name]).toContain(TOKEN);
-      expect(templates[name]).toContain(AUTH_CODE_LEAD);
+  it("carry no code beside the link", () => {
+    for (const name of ["magic_link", "confirmation", "recovery", "invite"] as const) {
+      expect(templates[name]).not.toContain("{{ .Token }}");
+      expect(templates[name]).not.toContain(AUTH_CODE_LEAD);
     }
-    expect(templates.invite).not.toContain(TOKEN);
   });
 
   it("are all named in config.toml", async () => {

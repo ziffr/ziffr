@@ -15,8 +15,17 @@ export function enabledProviders(): Provider[] {
   return (process.env.ZIFFR_AUTH_PROVIDERS ?? "").split(",").map((s) => s.trim()).filter((s): s is Provider => known.includes(s as Provider));
 }
 
-/** Where to go after signing in: only a path inside Ziffr, never another site. */
+/** Where to go after signing in: a path of this site, or "/". Control characters and backslashes are refused (a browser
+ * drops or rewrites them), and what the address resolves to must stay on this site. */
 export function safeNext(next: string | null | undefined): string {
   const n = String(next ?? "");
-  return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/";
+  if (!n.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(n)) return "/";
+  try {
+    const base = new URL(SITE_URL);
+    const url = new URL(n, base);
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    return url.origin === base.origin && !path.startsWith("//") ? path : "/";
+  } catch {
+    return "/";
+  }
 }

@@ -95,12 +95,12 @@ services:
       GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/second_factor_verification_hook"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_MAILER_OTP_EXP: "3600"
-      # The sign-in email carries a code of six digits next to its link; the sign-in screen takes no other length.
-      GOTRUE_MAILER_OTP_LENGTH: "6"
+      # The sign-in service's own one-time code, which Ziffr does not show: the code in the email is made by Ziffr.
+      GOTRUE_MAILER_OTP_LENGTH: "10"
       # Auth counts sign-in verifications from outside per client address, which the proxy names in this header
-      # (without the header Auth counts nothing). Ziffr counts code tries itself.
+      # (without the header Auth counts nothing).
       GOTRUE_RATE_LIMIT_HEADER: X-Ziffr-Client
-      GOTRUE_RATE_LIMIT_VERIFY: "30"
+      GOTRUE_RATE_LIMIT_VERIFY: "600"
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role

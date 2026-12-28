@@ -117,7 +117,23 @@ services:
     # ports: !override ["172.19.0.1:8930:80"]
 ```
 
-4. Tell Caddy to trust your proxy. Add `servers { trusted_proxies static <your proxy's address or range> }` to the global block at the top of the Caddyfile (in `compose.yml`, under `configs: caddyfile`; keep it in a `compose.override.yml` that replaces that config, so it survives an upgrade). Use `172.19.0.0/16` for a proxy in a Docker network, or `127.0.0.1/32` for one on this machine.
+4. Tell Caddy to trust your proxy. Add these lines to the global block at the top of the Caddyfile (in `compose.yml`, under `configs: caddyfile`; keep it in a `compose.override.yml` that replaces that config, so it survives an upgrade). Use `172.19.0.0/16` for a proxy in a Docker network, or `127.0.0.1/32` for one on this machine.
+
+```caddyfile
+servers {
+	trusted_proxies static <your proxy's address or range>
+	trusted_proxies_strict
+}
+```
+
+If you replace the Caddyfile, keep this line in the block that forwards to `auth:9999`, so the sign-in service's own limits apply per client:
+
+```caddyfile
+reverse_proxy auth:9999 {
+	header_up X-Ziffr-Client {client_ip}
+}
+```
+
 5. Point your proxy at `http://127.0.0.1:8930` (or `http://172.19.0.1:8930`).
 
 Why step 4: Caddy believes `X-Forwarded-For` only from proxies it trusts. Until then Ziffr finds no client address, and every limit that counts by address (sign-in links, the demo's limits) either skips it or refuses. Do not use a range wider than your proxy: whoever it covers can claim any address. A public demo also needs `ZIFFR_DEMO_ADDRESS_KEY`; where visitors may change the demo and no client address is found, the server log says once every 15 minutes `demo: no trusted client address: check ZIFFR_PROXY_HOPS`, and changes are refused as "The demo is busy".

@@ -12,7 +12,7 @@ Your own pages are tabs under **Your settings** (open the menu with your name at
 
 1. Open your Ziffr. The page **Sign in to Ziffr** shows whenever you are not signed in.
 2. Type your address in **Work email** and choose **Send me a sign-in link**.
-3. The page says **Check your email**. Open the email and follow its link, or type the 6-digit code from the same email into **Code from the email** and choose **Sign in with the code**. The code helps when you read your email on another device. Its subject is "Your sign-in link", or "Confirm your email address" the first time. You land on [Home](app:/).
+3. The page says **Check your email**. Open the email and follow its link. If the email carries a 6-digit code, you can instead type it into **Code from the email** and choose **Sign in with the code**. The code helps when you read your email on another device. Its subject is "Your sign-in link", or "Confirm your email address" the first time. You land on [Home](app:/).
 
 The link and the code work once, for an hour: using one ends both. A used or broken link asks you to request a new one. After too many wrong codes, use the link or try again in an hour. Type the code only on the page where you asked for it. After your first sign-in you [start or join a Workspace](25-workspace-settings.md#starting-a-workspace). If it does not arrive, look in your spam folder. **Use another address** starts again.
 

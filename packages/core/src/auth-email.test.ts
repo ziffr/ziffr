@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authHookSecrets, authHookSigned, firstHookCall, sendAuthEmail } from "./auth-email";
 
 const sent = vi.hoisted(() => [] as string[]);
+vi.mock("./sign-in-codes", () => ({ issueSignInCode: async () => "482913" }));
 vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({ ZIFFR_SITE_URL: "https://app.example.com" }) }));
 vi.mock("./mail", async (original) => ({ ...(await original<typeof import("./mail")>()), mailEnabled: () => true, sendMail: async (m: { text: string }) => { sent.push(m.text); } }));
 
@@ -76,22 +77,19 @@ describe("where a sign-in link may lead back to", () => {
 
 describe("the Sign-in Code in the email", () => {
   afterEach(() => { delete process.env.SUPABASE_PUBLIC_URL; sent.length = 0; });
-  const send = async (kind: string, token: string) => {
+  const send = async (kind: string) => {
     process.env.SUPABASE_PUBLIC_URL = "https://app.example.com";
-    await sendAuthEmail({ user: { email: "ann@example.com" }, email_data: { email_action_type: kind, token, token_hash: "a".repeat(32) } });
+    await sendAuthEmail({ user: { email: "ann@example.com" }, email_data: { email_action_type: kind, token: "7305128846", token_hash: "a".repeat(32) } });
     return sent.at(-1)!;
   };
 
-  it("stands next to the link where the sign-in screen asks for one", async () => {
+  it("is Ziffr's own, next to the link where the sign-in screen asks for one", async () => {
     for (const kind of ["magiclink", "signup", "recovery"]) {
-      const text = await send(kind, "482913");
+      const text = await send(kind);
       expect(text).toContain("/auth/v1/verify?token=");
       expect(text).toMatch(/^482913$/m);
+      expect(text).not.toContain("7305128846");
     }
-    expect(await send("invite", "482913")).not.toContain("482913");
-  });
-
-  it("is left out when it is not six digits", async () => {
-    expect(await send("magiclink", "48291357")).not.toContain("48291357");
+    expect(await send("invite")).not.toContain("482913");
   });
 });
