@@ -489,7 +489,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `zapierBlocksFor` (feed-template-download.ts): the Zapier copy blocks are made by an Owner or Admin at the screen, as the n8n workflow below is (it can make a Feed and its key and puts the Feed among Submitters)
 - `mailTemplateSteps` (template-steps-mail.ts): the email of a template's steps goes to the person's own address from the screen (an Owner or Admin; it changes nothing and holds no key)
 - `checkFeedSetup` (feed-check.ts): Check my setup is run by an Owner or Admin at the screen, on a Feed; it reads no value and sends nothing, and a pasted Feed Key must never travel through an API call that could be logged
-- `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)
 - `setFeedWinsOverPeople` (feeds.ts): the switch "Feed wins over other channels" is set up by a person in Settings, like the Feed's update mode
 - `setFeedFigure` (feeds.ts): the Figure field is set by the owner or an Editor of the Metric on its Feed row under Who submits; the Feed itself only reads it (spec 0130)
