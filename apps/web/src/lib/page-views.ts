@@ -48,7 +48,7 @@ export const FIXED_PAGES = new Set([
   "/installation/audit", "/installation/connections", "/installation/deletions", "/installation/feature-access",
   "/installation/feedback", "/installation/health", "/installation/license", "/installation/messaging-limits",
   "/installation/security/administrators", "/installation/security/keys", "/installation/security/practice",
-  "/installation/security/second-factor", "/installation/trials", "/installation/usage", "/installation/users",
+  "/installation/security/second-factor", "/installation/start", "/installation/trials", "/installation/usage", "/installation/users",
   "/installation/workspaces", "/kit-offers", "/login", "/metrics", "/metrics/new", "/metrics/new/from-file",
   "/metrics/new/from-starter-kit", "/metrics/new/rating", "/my-data", "/my-data/owned", "/organisation/billing",
   "/organisation/log", "/organisation/people", "/organisation/plan", "/organisation/plan/activating",

@@ -28,6 +28,7 @@ const WORDS: Record<string, string> = {
 
 // Addresses whose last segment means something else than the word above says.
 const AT: Record<string, string> = {
+  "/installation/start": "Start-up",
   "/developer-tools/packs": "Starter Kits",
   "/hierarchies/new": "New Hierarchy",
   "/hierarchies/values": "Send values from a file",
