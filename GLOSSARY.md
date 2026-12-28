@@ -505,7 +505,7 @@ A workspace where a user drops one or more metrics and runs analyses on them. On
 _Avoid_: Workbench, lab
 
 **Developer tools**:
-A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: Design (the Playground), Packs (their own Pack Drafts), Test (a Pack in their own Practice Workspace, removable again) and Connect (the MCP Server and the public skills). It only shows or hides and grants nothing.
+A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: Design (the Playground), Packs (their own Pack Drafts), Test (checking a Pack file without writing anything, and the way to try it in a new Workspace) and Connect (the MCP Server and the public skills). It only shows or hides and grants nothing.
 _Avoid_: Developer mode, developer role
 
 **Playground**:

@@ -504,4 +504,4 @@ Where it is turned on, a card may ask whether you like Ziffr. **Yes** offers a l
 
 ## Developer tools
 
-In your [profile](app:/settings/profile), tick **Developer tools** to add **Developer** to your menu, above your name (on a phone, under **More**). It holds the Playground, your Starter Kit drafts, a safe test install in your Nordwind Workspace and how to connect Claude. It is off unless you tick it, only you see the change, and it changes nobody's rights. Guests do not have it. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).
+In your [profile](app:/settings/profile), tick **Developer tools** to add **Developer** to your menu, above your name (on a phone, under **More**). It holds the Playground, your Starter Kit drafts, a check for Starter Kit files with the way to try one in a new Workspace, and how to connect Claude. It is off unless you tick it, only you see the change, and it changes nobody's rights. Guests do not have it. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).
