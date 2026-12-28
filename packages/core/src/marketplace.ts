@@ -2,7 +2,9 @@
 // browser, asks the Marketplace for lists of Packs, a Pack's page, a version's file, and which installed Packs have
 // newer versions. Off unless an Installation Admin turns it on (ZIFFR_MARKETPLACE).
 // Security: what goes out is only what is asked for (a search's words and the filters and Pack Tag a person chose, a
-// Pack's id and version), the Installation's list of installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. The
+// Pack's id and version), the Installation's list of installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. After an install
+// or a favourite one anonymous Signal goes out too (kit-signals.ts, spec 0141), and a Starter Kit's Comments are read
+// from here, held to a size and a shape and shown as plain words. The
 // address is https, never inside this server's own network (unless ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1), the connection
 // goes to the address that was checked, redirects are not followed, and every answer is held to a size, a time and a
 // shape before it is used. A Pack's file must come with a Signed Statement about exactly that file by a key this Ziffr
@@ -13,7 +15,7 @@
 // says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
 // preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
 // installs the very bytes it just verified, only when their mark is the one the person looked at.
-import { checkRevocation, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing as PackListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
+import { checkMarketplaceAnswer, checkRevocation, marketplaceCommentsPath, type MarketplaceComments, type MarketplaceReply, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing as PackListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
 import { knownAudience } from "@ziffr/pack/audience";
 import { isPackTag } from "@ziffr/pack/pack-tag";
 import { createHash } from "node:crypto";
@@ -37,6 +39,7 @@ import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
 import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
+import { signalKit } from "./kit-signals";
 import { assertMayHavePack, bundledPacks, INSTALLATION_ADMIN_PACK } from "./included-packs";
 import { isInstallationAdmin } from "./installation-admins";
 
@@ -89,10 +92,11 @@ export const marketplaceTls = outboundTls;
 export const marketplaceTransport = {
   /** Sends one request to an https address the core checked, and reads at most `maxBytes` of the answer. No redirect is
    * followed and the whole request ends within MARKETPLACE_TIMEOUT_MS (the shared rules: outbound-request.ts). */
-  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number }): Promise<Answer> =>
+  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean }): Promise<Answer> =>
     outboundRequest(url, {
       method: init.method, body: init.body, maxBytes: init.maxBytes, deadlineMs: Math.min(init.deadlineMs ?? MARKETPLACE_TIMEOUT_MS, MARKETPLACE_TIMEOUT_MS),
-      headers: { accept: "application/json", ...(init.body ? { "content-type": "application/json" } : {}) },
+      // A Signal (`bare`) says nothing but its two fields: no version and no header of its own beyond the body's type.
+      bare: init.bare, headers: { ...(init.bare ? {} : { accept: "application/json" }), ...(init.body ? { "content-type": "application/json" } : {}) },
       allowPrivate: init.env.ZIFFR_ALLOW_PRIVATE_MARKETPLACE === "1",
     }),
 };
@@ -137,7 +141,7 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
 // The contract's own schemas, so Ziffr holds an answer to exactly what a service is checked against.
 const LISTING = MARKETPLACE_SCHEMAS.packs.properties!.packs.items!;
 // What spec 0072 added is read on its own, so that one part a reader does not take never hides the Pack.
-const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured", "price", "priceDescription", "trialDays", "contains", "worksWith", "partner", "published"];
+const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured", "price", "priceDescription", "trialDays", "contains", "worksWith", "partner", "published", "installs", "favourites", "ratingCount", "ratingAverage", "commentCount"];
 const BASE_LISTING = { ...LISTING, properties: Object.fromEntries(Object.entries(LISTING.properties!).filter(([name]) => !ADDED.includes(name))) };
 const NAMED_VERSION = MARKETPLACE_SCHEMAS.updates.properties!.updates.items!;
 
@@ -213,6 +217,46 @@ export async function marketplaceHandOverStatus(statusKey: string): Promise<stri
   if (answer.status === 404) return null;
   if (answer.status !== 200) throw new MarketplaceUnavailable();
   return answer.body;
+}
+
+/** A Starter Kit's Comments as a kit's page shows them: every string is a stranger's, to be shown as text and nothing
+ * else. `writeAt` is kept only when it is under the Marketplace's own address. `unreachable` says the Marketplace gave
+ * no answer Ziffr takes; `none` that it offers no Comments for this kit (an older service, or no longer listed). */
+export type KitComments =
+  | { state: "shown"; comments: MarketplaceComments["comments"]; total: number; more: boolean; writeAt: string | null }
+  | { state: "none" } | { state: "unreachable" };
+
+// Control characters other than a line break, and the marks that turn the reading direction, could make words read as
+// something they are not.
+const plain = (text: string) => text.replace(/(?!\n)[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu, "");
+const shownComment = ({ id, name, byAuthor, at, text }: MarketplaceReply): MarketplaceReply => ({ id, name: plain(name).replace(/\n/g, " "), byAuthor, at, text: plain(text) });
+
+// Where to write a Comment, only when it is a page of the Marketplace itself.
+function writeAddress(marketplace: URL, writeAt: string): string | null {
+  if (!URL.canParse(writeAt)) return null;
+  const at = new URL(writeAt);
+  return !at.username && !at.password && at.href.startsWith(marketplace.href) ? at.href : null;
+}
+
+/** One page of the Comments on a listed Starter Kit, 20 newest first with their Replies (Owners and Admins, who see the
+ * kit's page). Sent: the kit's id and the page number only. Nothing is stored. */
+export async function kitComments(actor: Actor, packId: string, page = 1): Promise<KitComments> {
+  assertManages(actor);
+  await assertMayHavePack(actor, packId);
+  const path = typeof packId === "string" && packId.length <= 100 ? marketplaceCommentsPath(packId, page) : null;
+  if (!path) return { state: "none" };
+  try {
+    const { url, env } = await connection();
+    const answer = await marketplaceTransport.request(new URL(path, url), { method: "GET", maxBytes: MARKETPLACE_CONTRACT.commentsBytes, env, deadlineMs: MARKETPLACE_LIST_TIMEOUT_MS });
+    if (answer.status === 404) return { state: "none" };
+    if (answer.status !== 200 || answer.tooBig) return { state: "unreachable" };
+    const read = checkMarketplaceAnswer<MarketplaceComments>("comments", answer.body);
+    if (!read.ok) return { state: "unreachable" };
+    const { comments, total, more, writeAt } = read.value;
+    return { state: "shown", comments: comments.map((c) => ({ ...shownComment(c), replies: c.replies.map(shownComment) })), total, more, writeAt: writeAddress(url, writeAt) };
+  } catch {
+    return { state: "unreachable" };
+  }
 }
 
 /** The search words as they go out: single spaces, cut to the contract's length. */
@@ -433,6 +477,7 @@ export async function installMarketplaceSolution(actor: Actor, packId: string, v
   const { file, origin, partner } = await signedFile(packId, version);
   await assertContactAgreed(actor, file, partner, choices?.shareContact);
   const done = await installSolution(actor, file, choices, origin);
+  void signalKit(actor, packId, "installed");
   await shareContact(actor, file, partner, choices?.shareContact, done.workspaces.map((w) => w.id));
   return done;
 }
@@ -465,6 +510,7 @@ export async function installFromMarketplace(actor: Actor, packId: string, versi
   const { file, origin, partner } = await signedFile(packId, version);
   await assertContactAgreed(actor, file, partner, confirmed?.shareContact);
   const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
+  void signalKit(actor, packId, "installed");
   await shareContact(actor, file, partner, confirmed?.shareContact, [actor.workspaceId]);
   return id;
 }
@@ -503,6 +549,7 @@ export async function marketplacePackToStart(actor: Actor, packId: string, versi
     install: async (confirmed, report) => {
       await assertContactAgreed(actor, file, partner, confirmed?.shareContact);
       const id = await installPack(actor, file, origin, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
+      void signalKit(actor, packId, "installed");
       await shareContact(actor, file, partner, confirmed?.shareContact, [actor.workspaceId]);
       return id;
     },

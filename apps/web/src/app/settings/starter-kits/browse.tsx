@@ -3,11 +3,11 @@
 // the filter column with its counts, the result count and sort, and what every card says about its kit. The rules are
 // the pure ones of the core (kit-browse.ts); nothing here decides who may see a kit, only which of the listed ones show.
 import { useId, useState } from "react";
-import { Heart, SlidersHorizontal } from "lucide-react";
+import { Heart, SlidersHorizontal, Star } from "lucide-react";
 import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
 import { CONTAINS_LABELS } from "@ziffr/pack/classify";
 import { CLASSIFYING_LABELS } from "@ziffr/pack/audience";
-import { filterKits, kitGroups, UNCLASSIFIED, type BrowseKit, type KitFilter, type KitGroup, type KitSort } from "@ziffr/core/kit-browse";
+import { filterKits, kitGroups, sortsFor, UNCLASSIFIED, type BrowseKit, type KitFilter, type KitGroup, type KitSort } from "@ziffr/core/kit-browse";
 import { INDUSTRY_LABEL, SEGMENT_LABEL } from "@ziffr/core/workspace-profile";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -71,7 +71,7 @@ function Column({ kits, filter, setFilter }: { kits: readonly BrowseKit[]; filte
   );
 }
 
-const SORTS: Record<KitSort, string> = { suggested: "Suggested", az: "A to Z", newest: "Newest" };
+const SORTS: Record<KitSort, string> = { suggested: "Suggested", az: "A to Z", newest: "Newest", favourites: "Most favourited", installs: "Most downloaded", rating: "Best rated" };
 
 /** The page's frame for a list of kits: the filter column (behind "Filter (n)" on a small screen), the result count,
  * the sort and the list. `kits` are all kits of the tab, before the ticks. */
@@ -81,6 +81,8 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
   const n = ticks(filter);
   const column = useId();
   const count = shown ?? filterKits(kits, filter).length;
+  // A count this tab's kits do not have cannot order them.
+  const sorts = sortsFor(kits);
   return (
     <div className="space-y-4">
       {above}
@@ -92,8 +94,8 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
         {n > 0 && <Button type="button" variant="ghost" className="h-11 lg:h-9 pointer-coarse:h-11" onClick={() => setFilter({})}>Clear filters</Button>}
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground max-[420px]:sr-only">Sort</span>
-          <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as KitSort)} className="[&>select]:h-11 lg:[&>select]:h-9 pointer-coarse:[&>select]:h-11 pointer-coarse:[&>select]:text-base">
-            {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          <NativeSelect value={sorts.includes(sort) ? sort : "suggested"} onChange={(e) => setSort(e.target.value as KitSort)} className="[&>select]:h-11 lg:[&>select]:h-9 pointer-coarse:[&>select]:h-11 pointer-coarse:[&>select]:text-base">
+            {sorts.map((value) => <option key={value} value={value}>{SORTS[value]}</option>)}
           </NativeSelect>
         </label>
       </div>
@@ -113,6 +115,33 @@ export function FavouriteHeart({ name, on, onToggle }: { name: string; on: boole
     <Button type="button" variant="ghost" size="icon" className="relative z-20 size-11 shrink-0" aria-pressed={on} aria-label={`Favourite: ${name}`} onClick={onToggle}>
       <Heart aria-hidden className={cn("size-4.5", on ? "fill-primary text-primary" : "text-muted-foreground")} />
     </Button>
+  );
+}
+
+const plural = (n: number, word: string) => `${n.toLocaleString("en-GB")} ${word}${n === 1 ? "" : "s"}`;
+const Stars = ({ filled }: { filled?: boolean }) => <span className="flex w-max">{[0, 1, 2, 3, 4].map((i) => <Star key={i} className={cn("size-3.5 shrink-0", filled ? "fill-primary text-primary" : "text-muted-foreground")} />)}</span>;
+
+/** A kit's rating, installs and Favourites as the Marketplace counts them (spec 0141): stars only with a rating, “No
+ * ratings yet” without one, and nothing at all from a Marketplace that says nothing of them. */
+export function KitCounts({ kit }: { kit: Pick<BrowseKit, "installs" | "favourites" | "ratingCount" | "ratingAverage"> }) {
+  const { installs, favourites, ratingCount, ratingAverage } = kit;
+  if (installs === undefined && favourites === undefined && ratingCount === undefined) return null;
+  const rated = Boolean(ratingCount && ratingAverage);
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+      {rated ? (
+        <span className="flex items-center gap-1">
+          <span aria-hidden className="relative inline-block">
+            <Stars />
+            <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${(Math.min(5, ratingAverage!) / 5) * 100}%` }}><Stars filled /></span>
+          </span>
+          <span className="sr-only">Rated </span><span className="fig text-foreground">{ratingAverage!.toFixed(1)}</span><span className="sr-only"> of 5 from</span>
+          <span><span aria-hidden>(</span>{plural(ratingCount!, "rating")}<span aria-hidden>)</span></span>
+        </span>
+      ) : ratingCount !== undefined && <span>No ratings yet</span>}
+      {installs !== undefined && <span>{plural(installs, "install")}</span>}
+      {favourites !== undefined && <span>{plural(favourites, "favourite")}</span>}
+    </p>
   );
 }
 

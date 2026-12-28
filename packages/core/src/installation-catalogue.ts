@@ -163,6 +163,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file." },
   { name: "ZIFFR_MARKETPLACE_URL", section: "marketplace", label: "Marketplace address", secret: false, placeholder: "https://marketplace.ziffr.net",
     help: "Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network." },
+  { name: "ZIFFR_MARKETPLACE_SIGNALS", section: "marketplace", label: "Anonymous counts", secret: false, choices: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],
+    help: "While the connection is on, this server tells the Marketplace that a Starter Kit was installed or marked as a favourite: the kit's name and which of these, nothing about a person, a Workspace or this server. Off sends none. Empty: on." },
   { name: "ZIFFR_DELETE_UNUSED_AFTER_DAYS", section: "limits", label: "Delete unused Workspaces after", secret: false, placeholder: "Never",
     help: "Days without a sign-in and without values after which a Workspace on the default limit is warned; 14 days after the warning, still unused, it is deleted with its key. 30 to 3650; empty: never. Never a trial, the demo, a Workspace with a limit of its own or one of a paying Organisation." },
   { name: "ZIFFR_LIMIT_GRACE_DAYS", section: "limits", label: "Days over the limit", secret: false, placeholder: "14",

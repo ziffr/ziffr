@@ -5,6 +5,7 @@
 import { CLASSIFYING_PARTS, EMPLOYEE_BANDS, INDUSTRIES, SEGMENTS, type ClassifyingPart, type PackAudience } from "@ziffr/pack/audience";
 import { CONTAINS, packContains, packWorksWith, type PackContains } from "@ziffr/pack/classify";
 import { BUSINESS_FUNCTIONS } from "@ziffr/pack/business-functions";
+import { FEED_TEMPLATE_LABELS } from "@ziffr/pack/comes-from";
 import type { Pack } from "@ziffr/pack";
 
 /** Who a kit is from, as the “Created by” group says it. */
@@ -19,10 +20,16 @@ export type KitAbout = {
   contains: PackContains[];
   /** When it was published or first came with Ziffr, for “Newest”; absent where nothing says. */
   published?: string;
+  /** The Marketplace's counts (spec 0141); absent where nothing was said, as for an older Marketplace. */
+  installs?: number;
+  favourites?: number;
+  ratingCount?: number;
+  ratingAverage?: number;
 };
 
-/** One kit as the list filters it. `ours` is a kit this Workspace made. */
-export type BrowseKit = KitAbout & { id: string; name: string; installed: boolean; ours?: boolean };
+/** One kit as the list filters it. `ours` is a kit this Workspace made; `systems` are those of `worksWith` that “Works
+ * with” offers (`withOfferedSystems`). */
+export type BrowseKit = KitAbout & { id: string; name: string; installed: boolean; ours?: boolean; systems?: string[] };
 
 /** `KitAbout` of a checked Starter Kit file. `author` and `published` come from where the file came from, never from it. */
 export function aboutPack(pack: Pick<Pack, "contents" | "hierarchies" | "feeds" | "workspaces" | "offers" | "audience" | "price">, from: { author: KitAuthorKind; published?: string }): KitAbout {
@@ -34,11 +41,12 @@ export function aboutPack(pack: Pick<Pack, "contents" | "hierarchies" | "feeds" 
 
 /** `KitAbout` of a Marketplace listing: what the service says, for filtering and labelling only. Installing and buying
  * read the signed file. */
-export function aboutListing(listing: { id: string; audience?: PackAudience; contains?: PackContains[]; worksWith?: string[]; partner?: boolean; published?: string; price?: unknown }): KitAbout {
+export function aboutListing(listing: { id: string; audience?: PackAudience; contains?: PackContains[]; worksWith?: string[]; partner?: boolean; published?: string; price?: unknown; installs?: number; favourites?: number; ratingCount?: number; ratingAverage?: number }): KitAbout {
+  const counts = Object.fromEntries((["installs", "favourites", "ratingCount", "ratingAverage"] as const).flatMap((k) => (listing[k] === undefined ? [] : [[k, listing[k]]])));
   return {
     author: listing.id.startsWith("ziffr/") ? "ziffr" : listing.partner ? "partner" : "community",
     priced: !!listing.price, ...(listing.audience ? { audience: listing.audience } : {}),
-    worksWith: listing.worksWith ?? [], contains: listing.contains ?? [], ...(listing.published ? { published: listing.published } : {}),
+    worksWith: listing.worksWith ?? [], contains: listing.contains ?? [], ...(listing.published ? { published: listing.published } : {}), ...counts,
   };
 }
 
@@ -50,6 +58,27 @@ export type KitTab = (typeof KIT_TABS)[number];
 /** The kits a tab lists. */
 export function inTab<K extends BrowseKit>(kits: readonly K[], tab: KitTab, favourites: ReadonlySet<string>): K[] {
   return kits.filter((k) => tab === "all" || (tab === "favourites" ? favourites.has(k.id) : tab === "installed" ? k.installed : !!k.ours));
+}
+
+// The systems of the Automation Templates Ziffr knows; a template's "forecast" twin is the same system.
+const TEMPLATE_SYSTEMS = Object.values(FEED_TEMPLATE_LABELS).map((label) => label.replace(/ forecast$/, ""));
+
+/** The kits with what “Works with” offers of each (spec 0141, the rule of the public site): a name is a publisher's free
+ * text, so it becomes a filter value only when it is a system of a known Automation Template, or two different
+ * publishers among `listed` name it. A card keeps the publisher's own words. */
+export function withOfferedSystems<K extends BrowseKit>(kits: readonly K[], listed: readonly { id: string; worksWith?: readonly string[] }[] = kits): K[] {
+  const offered = new Map(TEMPLATE_SYSTEMS.map((n) => [n.toLowerCase(), n]));
+  const first = new Map<string, { name: string; publisher: string }>();
+  for (const k of listed) {
+    const publisher = k.id.split("/")[0]!;
+    for (const name of k.worksWith ?? []) {
+      const key = name.toLowerCase();
+      const seen = first.get(key);
+      if (!seen) first.set(key, { name, publisher });
+      else if (seen.publisher !== publisher && !offered.has(key)) offered.set(key, seen.name);
+    }
+  }
+  return kits.map((k) => ({ ...k, systems: [...new Set(k.worksWith.flatMap((n) => offered.get(n.toLowerCase()) ?? []))] }));
 }
 
 /** The filter groups in the order the column shows them. */
@@ -72,11 +101,11 @@ const FIXED: Record<Exclude<KitGroup, "worksWith">, readonly string[]> = {
 const classifying = (group: KitGroup): group is ClassifyingPart => (CLASSIFYING_PARTS as readonly string[]).includes(group);
 
 /** The values a kit has in a group. A kit that says “Any” has every value there is. */
-export function kitValues(kit: KitAbout, group: KitGroup): readonly string[] {
+export function kitValues(kit: KitAbout & { systems?: string[] }, group: KitGroup): readonly string[] {
   if (group === "createdBy") return [kit.author];
   if (group === "price") return [kit.priced ? "paid" : "free"];
   if (group === "contains") return kit.contains;
-  if (group === "worksWith") return kit.worksWith;
+  if (group === "worksWith") return kit.systems ?? kit.worksWith;
   if (kit.audience?.any?.includes(group)) return FIXED[group];
   const named = kit.audience?.[group];
   return named?.length ? named : [UNCLASSIFIED];
@@ -121,16 +150,29 @@ export function kitGroups(kits: readonly BrowseKit[], filter: KitFilter): KitGro
   });
 }
 
-/** The orders of the list. */
-export const KIT_SORTS = ["suggested", "az", "newest"] as const;
+/** The orders of the list. The last three need the Marketplace's counts (`sortsFor`). */
+export const KIT_SORTS = ["suggested", "az", "newest", "favourites", "installs", "rating"] as const;
 /** One of them. */
 export type KitSort = (typeof KIT_SORTS)[number];
 
+/** The orders offered for these kits: one by a count only when some kit has that count, so none with an older
+ * Marketplace. */
+export function sortsFor(kits: readonly KitAbout[]): KitSort[] {
+  const counted = { favourites: "favourites", installs: "installs", rating: "ratingCount" } as const;
+  return KIT_SORTS.filter((s) => !(s in counted) || kits.some((k) => k[counted[s as keyof typeof counted]] !== undefined));
+}
+
+// “Best rated” (spec 0141): the average pulled towards 3 by three ratings, so that one 5-star rating does not lead.
+const score = (k: KitAbout) => (k.ratingCount ? ((k.ratingAverage ?? 0) * k.ratingCount + 3 * 3) / (k.ratingCount + 3) : -1);
+
 /** Sorts without changing the input. “Suggested” is the order given (the caller ranks first); “Newest” puts a kit with no
- * date last. */
+ * date last, “Best rated” an unrated one. */
 export function sortKits<K extends BrowseKit>(kits: readonly K[], sort: KitSort): K[] {
   const out = [...kits];
   if (sort === "az") out.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
   if (sort === "newest") out.sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
+  if (sort === "favourites") out.sort((a, b) => (b.favourites ?? -1) - (a.favourites ?? -1));
+  if (sort === "installs") out.sort((a, b) => (b.installs ?? -1) - (a.installs ?? -1));
+  if (sort === "rating") out.sort((a, b) => score(b) - score(a) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0));
   return out;
 }

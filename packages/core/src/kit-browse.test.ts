@@ -4,7 +4,7 @@ import { classificationProblem, unclassifiedParts } from "@ziffr/pack/audience";
 import { packContains, packWorksWith } from "@ziffr/pack/classify";
 import { checkPack } from "./pack";
 import { INCLUDED_KIT_ADDED } from "./included-pack-order";
-import { filterKits, inTab, kitGroups, sortKits, UNCLASSIFIED, type BrowseKit } from "./kit-browse";
+import { filterKits, inTab, kitGroups, sortKits, sortsFor, UNCLASSIFIED, withOfferedSystems, type BrowseKit } from "./kit-browse";
 import { repoFile } from "./test/repo-file";
 
 const kit = (id: string, over: Partial<BrowseKit> = {}): BrowseKit => ({ id, name: id, installed: false, author: "ziffr", priced: false, worksWith: [], contains: ["metrics"], ...over });
@@ -66,5 +66,20 @@ describe("Ziffr's own kits", () => {
   it("reads Works With from the file's Automation Templates", () => {
     const checked = checkPack(readFileSync(repoFile("packs/subscription-billing.pack.json"), "utf8"));
     expect(checked.ok && packWorksWith(checked.pack)).toEqual(["Zuora"]);
+  });
+});
+
+describe("Starter Kit counts and systems (spec 0141)", () => {
+  it("offers a sort by a count only when some kit has it, and puts kits without one last", () => {
+    expect(sortsFor([kit("a")])).toEqual(["suggested", "az", "newest"]);
+    expect(sortsFor([kit("a", { installs: 0, favourites: 0, ratingCount: 0 })])).toEqual(["suggested", "az", "newest", "favourites", "installs", "rating"]);
+    const kits = [kit("none"), kit("one", { ratingCount: 1, ratingAverage: 5, installs: 2 }), kit("many", { ratingCount: 40, ratingAverage: 4.6, installs: 9 }), kit("bad", { ratingCount: 3, ratingAverage: 1 })];
+    expect(ids(sortKits(kits, "rating"))).toEqual(["many", "one", "bad", "none"]);
+    expect(ids(sortKits(kits, "installs")).slice(0, 2)).toEqual(["many", "one"]);
+  });
+
+  it("filters by a system only when a template knows it or two publishers name it", () => {
+    const kits = [kit("ann/a", { worksWith: ["HubSpot", "Our Tool", "Shared"] }), kit("ann/b", { worksWith: ["Our Tool"] }), kit("bob/c", { worksWith: ["shared"] })];
+    expect(withOfferedSystems(kits).map((k) => k.systems)).toEqual([["HubSpot", "Shared"], [], ["Shared"]]);
   });
 });

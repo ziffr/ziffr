@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { becauseText } from "@ziffr/core/pack-ranking";
-import { aboutListing, filterKits, inTab, sortKits, type BrowseKit, type KitFilter } from "@ziffr/core/kit-browse";
+import { aboutListing, filterKits, inTab, sortKits, withOfferedSystems, type BrowseKit, type KitFilter } from "@ziffr/core/kit-browse";
 import { installFromTheMarketplace, installSolutionFromTheMarketplace, readFromMarketplace, searchPacks } from "@/app/pack-actions";
 import { PHONE_TEXT_LINK } from "@/app/setup/phone";
 import { fromPath, marketplaceSetUpPath, setsUp } from "@/app/use-pack/paths";
@@ -129,9 +129,11 @@ export function FindPacks({ first, installed, viewer, numberStyle, tab, favourit
   const lead = suggested.length ? suggested.map((s) => s.pack.id) : START_WITH.filter((id) => !installed.includes(id));
   const rank = (id: string) => (lead.includes(id) ? lead.indexOf(id) : lead.length + (LAST.includes(id) ? 1 : 0));
   // The list's own order is "Suggested": the suggested or good first ones, then the rest, Ziffr's own figures last.
-  const kits: (BrowseKit & { listing: MarketplaceListing })[] = [...listed]
+  const plainKits: (BrowseKit & { listing: MarketplaceListing })[] = [...listed]
     .sort((a, b) => (searching ? 0 : rank(a.id) - rank(b.id)))
     .map((l) => ({ ...aboutListing(l), id: l.id, name: l.name, installed: installed.includes(l.id), listing: l }));
+  // “Works with” offers what the newest list and this answer bear out together, so a search does not lose a system.
+  const kits = withOfferedSystems(plainKits, [...newest, ...listed]);
   const tabbed = inTab(kits, tab, favourites);
   const visible = sortKits(filterKits(tabbed, browsing.filter), browsing.sort);
   // Only the cards that have been in view have a picture, so only their files are asked for.

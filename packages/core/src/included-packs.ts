@@ -5,6 +5,7 @@
 // a query; the text installed is always the bundled text, checked in full by checkPack like any Pack's file (the build
 // checks it too: included-packs.test.ts). Owners and Admins only, never an Access Key, never the demo; nothing installs
 // without a person's call, and an update is offered, never applied by itself. Nothing here leaves the Installation.
+import { signalKit } from "./kit-signals";
 import { isInstallationAdmin } from "./installation-admins";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
@@ -131,7 +132,10 @@ export async function readIncludedPack(actor: Actor, packId: string): Promise<Pa
 export async function installIncludedPack(actor: Actor, packId: string, confirmed: { assistantTexts?: boolean; terms?: string } = {}, report?: LooksReport): Promise<number> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  return installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
+  const id = await installPack(actor, bundled(packId).text, INCLUDED, { unsigned: false, assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, report);
+  // Ziffr's own kits are listed on the Marketplace too; nothing goes out while the connection is off.
+  void signalKit(actor, packId, "installed");
+  return id;
 }
 
 /** The bundled file for an install made from the bundle, or a refusal: another source's install is not Ziffr's to update. */

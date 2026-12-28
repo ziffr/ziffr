@@ -17,7 +17,7 @@ import { unwrap } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { KitFacts } from "./browse";
+import { KitCounts, KitFacts } from "./browse";
 
 /** How many Packs one question names. Server actions run one at a time, so a press waits for at most one question. */
 const BATCH = 4;
@@ -189,6 +189,7 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
         </div>
         <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
         {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
+        <KitCounts kit={kit} />
         <KitFacts kit={kit} />
         <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 pt-1">
           <Creator listing={l} kit={kit} />

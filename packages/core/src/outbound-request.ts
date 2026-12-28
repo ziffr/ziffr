@@ -55,6 +55,8 @@ export type OutboundInit = {
   method: "GET" | "POST" | "PUT";
   body?: string;
   headers?: Record<string, string>;
+  /** Names this server without its version, for a request that must say nothing about it. */
+  bare?: boolean;
   maxBytes: number;
   deadlineMs?: number;
   /** For sending a large body (PUT only): the whole request may take this long, up to UPLOAD_MAX_MS. A pause of
@@ -93,7 +95,7 @@ export function outboundRequest(url: URL, init: OutboundInit): Promise<OutboundA
     const deadline = setTimeout(() => { live.req?.destroy(); done(() => reject(new Error("timeout"))); }, init.method === "PUT" && init.uploadDeadlineMs ? Math.min(init.uploadDeadlineMs, UPLOAD_MAX_MS) : Math.min(init.deadlineMs ?? OUTBOUND_TIMEOUT_MS, OUTBOUND_TIMEOUT_MS));
     const req = live.req = request(url, {
       method: init.method,
-      headers: { ...headers, "user-agent": `Ziffr/${ZIFFR_VERSION}`, ...(init.body ? { "content-length": Buffer.byteLength(init.body) } : {}) },
+      headers: { ...headers, "user-agent": init.bare ? "Ziffr" : `Ziffr/${ZIFFR_VERSION}`, ...(init.body ? { "content-length": Buffer.byteLength(init.body) } : {}) },
       // A connection of its own each time: a pooled one would skip the lookup and its checks.
       agent: false,
       ...(outboundTls.ca ? { ca: outboundTls.ca } : {}),

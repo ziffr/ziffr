@@ -6,6 +6,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import { signalKit } from "./kit-signals";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How many favourites one person keeps at most (the database holds the same number). */
@@ -41,11 +42,12 @@ export async function setKitFavourite(actor: Actor, kitId: string, favourite: bo
   refuseInDemo(actor);
   if (!isKitId(kitId) || typeof favourite !== "boolean") throw new KitFavouriteRefused("This is not a Starter Kit.");
   if (!favourite) {
-    const { error } = await db().from("kit_favourites").delete().eq("person_id", personId).eq("kit_id", kitId);
+    const { data, error } = await db().from("kit_favourites").delete().eq("person_id", personId).eq("kit_id", kitId).select("kit_id");
     if (error) throw new Error("The favourite could not be saved.");
+    if (data?.length) void signalKit(actor, kitId, "unfavourited");
     return;
   }
-  await storeKitFavourite(personId, kitId);
+  if (await storeKitFavourite(personId, kitId)) void signalKit(actor, kitId, "favourited");
 }
 
 /** The person's stored ids, for their own Person Move; `personId` must be the signed-in person themselves. Not exported from the package. */
@@ -55,11 +57,12 @@ export async function storedKitFavourites(personId: string): Promise<string[]> {
   return (data ?? []).map((r) => r.kit_id as string);
 }
 
-/** Writes one mark for the signed-in person themselves (checked by the caller). */
-export async function storeKitFavourite(personId: string, kitId: string): Promise<void> {
+/** Writes one mark for the signed-in person themselves (checked by the caller); answers whether it was new. No Signal:
+ * a Person Move brings marks that were counted where they were made. */
+export async function storeKitFavourite(personId: string, kitId: string): Promise<boolean> {
   if (!isKitId(kitId)) throw new KitFavouriteRefused("This is not a Starter Kit.");
-  const { error } = await db().from("kit_favourites").upsert({ person_id: personId, kit_id: kitId }, { onConflict: "person_id,kit_id", ignoreDuplicates: true });
-  if (!error) return;
+  const { data, error } = await db().from("kit_favourites").upsert({ person_id: personId, kit_id: kitId }, { onConflict: "person_id,kit_id", ignoreDuplicates: true }).select("kit_id");
+  if (!error) return Boolean(data?.length);
   if (error.code === "ZF543") throw new KitFavouriteRefused(`You can keep up to ${MAX_KIT_FAVOURITES} favourites. Remove one first.`);
   throw new Error("The favourite could not be saved.");
 }

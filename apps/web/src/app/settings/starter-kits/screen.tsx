@@ -7,7 +7,7 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
-import { filterKits, inTab, sortKits, type KitFilter, type KitSort } from "@ziffr/core/kit-browse";
+import { filterKits, inTab, sortKits, withOfferedSystems, type KitFilter, type KitSort } from "@ziffr/core/kit-browse";
 import { favouriteStarterKit } from "@/app/pack-actions";
 import { shown, unwrap } from "@/lib/action-error";
 import { FavouriteHeart, KitLayout } from "./browse";
@@ -82,7 +82,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   const gone = (p: ShownPack) => withdrawn.find((w) => w.installId === p.id)?.reason ?? null;
   // Kits this Workspace's viewer made: what one of their drafts was published as.
   const ours = new Set((drafts ?? []).flatMap((d) => (d.publish ? [d.publish.id] : [])));
-  const installedKits = installed.map((p) => ({ ...p.about, id: p.packId, name: p.name, installed: true, ours: ours.has(p.packId), pack: p }));
+  const installedKits = withOfferedSystems(installed.map((p) => ({ ...p.about, id: p.packId, name: p.name, installed: true, ours: ours.has(p.packId), pack: p })));
   const rows = (kits: typeof installedKits, label: string) => kits.length > 0 && (
     <ul aria-label={label} className="space-y-3">
       {kits.map(({ pack: p }) => (
@@ -109,7 +109,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   );
   // Ziffr's own kits, while the connection is off.
   const ownKits = (tab: "all" | "favourites") => {
-    const kits = [...included].sort((a, b) => place(a.id) - place(b.id)).map((c) => ({ ...c.about, id: c.id, name: c.name, installed: !!c.installed, card: c }));
+    const kits = withOfferedSystems([...included].sort((a, b) => place(a.id) - place(b.id)).map((c) => ({ ...c.about, id: c.id, name: c.name, installed: !!c.installed, card: c })));
     const tabbed = inTab(kits, tab, hearts);
     const listed = sortKits(filterKits(tabbed, filter), sort);
     const others = tab === "favourites" ? sortKits(filterKits(inTab(installedKits, tab, hearts).filter((k) => !kits.some((c) => c.id === k.id)), filter), sort) : [];
