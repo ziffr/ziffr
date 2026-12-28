@@ -9,8 +9,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import { confirmFeed, declineFeed, newFeedCode } from "@/app/feed-proposal-actions";
 
-/** The choices for a proposal that is open, or the code and a way to a new one for a confirmed one. */
-export function FeedProposalButtons({ id, status, seen, problem }: { id: number; status: "open" | "confirmed"; seen: string; problem: string | null }) {
+/** The choices for a proposal that is open, or the code and a way to a new one for a confirmed or claimed one. */
+export function FeedProposalButtons({ id, status, seen, problem }: { id: number; status: "open" | "confirmed" | "claimed"; seen: string; problem: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [code, setCode] = useState<FeedCode | null>(null);
@@ -35,11 +35,13 @@ export function FeedProposalButtons({ id, status, seen, problem }: { id: number;
         </div>
       ) : status === "confirmed" ? (
         <p className="text-sm">You confirmed this. If the code was lost or ran out, ask for a new one; the old one stops working.</p>
+      ) : status === "claimed" ? (
+        <p className="text-sm">If the helper did not receive the key, revoke that key on the Feed’s page, then ask for a new code.</p>
       ) : problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
       <div className="flex flex-wrap gap-2">
         {status === "open" && !code && <Button className="min-h-11" disabled={pending || !!problem} onClick={() => run(() => confirmFeed(id, seen))}><Check aria-hidden /> Confirm</Button>}
         {status === "open" && !code && <Button className="min-h-11" variant="outline" disabled={pending} onClick={() => run(() => declineFeed(id))}><X aria-hidden /> Decline</Button>}
-        {status === "confirmed" && <Button className="min-h-11" variant="outline" disabled={pending} onClick={() => run(() => newFeedCode(id))}>New code</Button>}
+        {status !== "open" && <Button className="min-h-11" variant="outline" disabled={pending} onClick={() => run(() => newFeedCode(id))}>New code</Button>}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>

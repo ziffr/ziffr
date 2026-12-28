@@ -81,6 +81,7 @@ type Row = {
   id: number; workspace_id: string; proposer_id: string; access_key_id: number | null; proposed_by: string; name: string | null; feed_id: string | null;
   items: { metricId: number; figure: string | null }[]; template: string; sheet: TemplateSheet | null; schedule: unknown; time_zone: string | null;
   key_expires_on: string; code_challenge: string; return_port: number | null; status: "open" | "confirmed" | "declined" | "claimed";
+  feed_key_id?: number | null;
   expires_at: string; code_hash: string | null; code_expires_at: string | null; claim_failures: number; feed_writes: number[] | null;
 };
 
@@ -405,14 +406,23 @@ export async function confirmFeedProposal(actor: Actor, id: number, proof: { see
   return issueCode({ ...row, feed_id: feedId });
 }
 
-/** A new code for a confirmed, unclaimed proposal: another click, and the code before it stops working. */
+/**
+ * A new code for a confirmed, unclaimed proposal: another click, and the code before it stops working. A claimed one gets a
+ * new code only when the key it made has been revoked (the helper's answer was lost), so at most one key lives.
+ */
 export async function newFeedProposalCode(actor: Actor, id: number, proof: { assurance?: Assurance | null }): Promise<FeedCode> {
   assertPersonManages(actor);
   await assertNotMadeUp(actor, "make a Feed Key");
   const row = await ownRow(actor, id);
   if (await needsSecondFactor(actor, proof.assurance)) throw new Refused("Give the code from your authenticator app first.");
-  if (row.status !== "confirmed" || expired(row)) throw new Refused("This proposal can no longer be claimed.");
+  if ((row.status !== "confirmed" && row.status !== "claimed") || expired(row)) throw new Refused("This proposal can no longer be claimed.");
   await assertStillStands(row);
+  if (row.status === "claimed") {
+    const { data: made } = row.feed_key_id ? await db().from("access_keys").select("revoked_at").eq("id", row.feed_key_id).maybeSingle().throwOnError() : { data: null };
+    if (!made?.revoked_at) throw new Refused("The helper has collected the key. If it was lost, revoke that key on the Feed’s page first.");
+    const { data: again } = await db().from("feed_proposals").update({ status: "confirmed", claimed_at: null, feed_key_id: null }).eq("id", row.id).eq("status", "claimed").eq("feed_key_id", row.feed_key_id!).select("id").throwOnError();
+    if (!again?.length) throw new Refused("This proposal can no longer be claimed.");
+  }
   const code = await issueCode(row);
   await recordAudit(actor.workspaceId, actor.personId, { kind: "feed_proposal.new_code", object: { type: "feed_proposal", id: String(row.id), name: row.name } });
   return code;
@@ -498,7 +508,8 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
   const made = await automationTemplateFor(actor, siteUrl, { template: row.template, tool: "n8n", metrics: row.items.map((i) => i.metricId), feed: { id: feedId }, makeKey: false, figures: checked.figures, sheet: row.sheet ?? undefined });
   const trial = (await db().from("workspaces").select("trial_ends_at").eq("id", actor.workspaceId).single().throwOnError()).data.trial_ends_at;
   const expiresOn = trial && String(trial).slice(0, 10) < row.key_expires_on ? String(trial).slice(0, 10) : row.key_expires_on;
-  const { secret } = await createFeedKey(actor, feedId, { name: `n8n: ${checked.template.label}`.slice(0, 80), expiresOn });
+  const { id: keyId, secret } = await createFeedKey(actor, feedId, { name: `n8n: ${checked.template.label}`.slice(0, 80), expiresOn });
+  await db().from("feed_proposals").update({ feed_key_id: keyId }).eq("id", row.id).throwOnError();
   return {
     template: { tool: "n8n", fileName: made.fileName, workflow: made.workflow, startSheet: made.startSheet },
     credential: { name: made.credential!, type: "httpHeaderAuth", header: "Authorization", value: `Bearer ${secret}`, allowedDomain: new URL(siteUrl).host },

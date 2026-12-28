@@ -4,12 +4,14 @@ import { createAccessKey, actorForKey, revokeAccessKey } from "./access-keys";
 import { creatorOf, Forbidden, type KeyActor } from "./actor";
 import { db } from "./db";
 import { endFeedProposals } from "./feed-proposal-end";
+import { blockPerson } from "./organisation-block";
+import { adminSetup } from "./test/organisation-admin-fixtures";
 import {
   claimFeedProposal, confirmFeedProposal, declineFeedProposal, FeedClaimRefused, feedProposalFingerprint, feedProposalStatus, feedProposalTemplates,
   newFeedProposalCode, openFeedProposals, proposeFeed, viewFeedProposal,
 } from "./feed-proposals";
 import { feedTemplates } from "./feed-template-download";
-import { addFeedToMetric, createFeed, createFeedKey, removeFeedFromMetric } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, removeFeedFromMetric, revokeFeedKey } from "./feeds";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { auditRowsOf, rowsOf, workspace } from "./test/db-fixtures";
 
@@ -145,6 +147,20 @@ describe("Feed Proposals", () => {
     expect(await confirmedRow(p.id)).toEqual({ status: "declined", code_hash: null });
   });
 
+  it("is declined by an Organisation Block itself", async () => {
+    const s = await adminSetup();
+    try {
+      const ben = await s.w.person("admin", { email: `ben-${randomBytes(4).toString("hex")}@example.org` });
+      const p = await propose("Template row");
+      const { id: _id, ...row } = (await rowsOf("feed_proposals", { id: p.id }))[0];
+      const made = (await db().from("feed_proposals").insert({ ...row, workspace_id: s.w.id, proposer_id: ben, access_key_id: null, feed_id: null, status: "confirmed", code_hash: "0".repeat(64) }).select("id").single().throwOnError()).data;
+      await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
+      expect(await confirmedRow(made.id)).toEqual({ status: "declined", code_hash: null });
+    } finally {
+      await s.cleanup();
+    }
+  });
+
   it("shows every Metric an existing Feed writes, and refuses a claim when that changed", async () => {
     const feed = await createFeed(owner, "Has one already", "state");
     const second = await w.metric(owner.personId);
@@ -181,6 +197,18 @@ describe("Feed Proposals", () => {
     expect(await confirmedRow(open.id)).toEqual({ status: "declined", code_hash: null });
     expect(await confirmedRow(waiting.id)).toEqual({ status: "declined", code_hash: null });
     await expect(claim(waiting.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
+    expect(await keysNow()).toBe(keys);
+  });
+
+  it("gives a new code after a lost answer only once the key is revoked", async () => {
+    const p = await propose("Lost answer");
+    const c = await confirm(p.id);
+    const got = await claim(p.id, c.code);
+    await expect(newFeedProposalCode(owner, p.id, {})).rejects.toThrow(/revoke/);
+    const keys = await keysNow();
+    await revokeFeedKey(owner, Number((await rowsOf("feed_proposals", { id: p.id }))[0].feed_key_id));
+    const next = await newFeedProposalCode(owner, p.id, {});
+    expect((await claim(p.id, next.code)).key.secret).not.toBe(got.key.secret);
     expect(await keysNow()).toBe(keys);
   });
 

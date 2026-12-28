@@ -24,7 +24,9 @@ export default async function FeedProposalPage({ params }: { params: Promise<{ i
   const p = Number.isSafeInteger(id) && id > 0 ? await viewFeedProposal(actor, id).catch(() => null) : null;
   if (!p) notFound();
   const live = p.status === "open" || p.status === "confirmed";
-  const second = live && (await needsSecondFactor(actor, await sessionAssurance()));
+  // A claimed one can be handed over again once its key is revoked (a lost answer), until it would have run out.
+  const again = p.status === "claimed" && new Date(p.expiresAt) > new Date();
+  const second = (live || again) && (await needsSecondFactor(actor, await sessionAssurance()));
   const fact = (term: string, value: ReactNode) => (
     <div className="grid gap-0.5 sm:grid-cols-[11rem_1fr]"><dt className="text-muted-foreground">{term}</dt><dd className="min-w-0 break-words">{value}</dd></div>
   );
@@ -63,9 +65,9 @@ export default async function FeedProposalPage({ params }: { params: Promise<{ i
             </ul>
           </div>
         )}
-        {!live ? <p className="text-sm text-muted-foreground">{CLOSED[p.status as keyof typeof CLOSED]}</p>
-          : second ? <p className="text-sm">First give your second factor, then come back to this page. <Link className="inline-flex min-h-11 items-center underline" href="/installation/security/second-factor">Give the code</Link></p>
-          : <FeedProposalButtons id={p.id} status={p.status as "open" | "confirmed"} seen={feedProposalFingerprint(p)} problem={p.problem} />}
+        {!live && <p className="text-sm text-muted-foreground">{CLOSED[p.status as keyof typeof CLOSED]}</p>}
+        {(live || again) && (second ? <p className="text-sm">First give your second factor, then come back to this page. <Link className="inline-flex min-h-11 items-center underline" href="/installation/security/second-factor">Give the code</Link></p>
+          : <FeedProposalButtons id={p.id} status={p.status as "open" | "confirmed" | "claimed"} seen={feedProposalFingerprint(p)} problem={p.problem} />)}
       </div>
     </div>
   );
