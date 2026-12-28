@@ -149,6 +149,16 @@ const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 10
 // The optional PDF service (ADR 0022), on when compose was started with the `pdf` profile. Its secret is shared with the
 // app alone and is all that service knows.
 const pdfOn = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("pdf");
+// The optional ngrok tunnel (compose.yml `tunnel`) goes to Automation's webhooks and forms and needs a token of its own.
+const profiles = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim());
+const tunnelOn = profiles.includes("tunnel");
+if (tunnelOn && !profiles.includes("automation")) fail("The `tunnel` profile needs the `automation` profile: a tunnel leads to Automation's webhooks only.");
+// The token itself is never written or echoed here: only whether there is one.
+if (tunnelOn && !set(env.NGROK_AUTHTOKEN) && !set(env.NGROK_AUTHTOKEN_SET)) {
+  fail("The `tunnel` profile needs NGROK_AUTHTOKEN in the settings file. Set it, or take `tunnel` out of COMPOSE_PROFILES.");
+}
+// Said with every refusal of a tunnel: a container started before stays until it is removed.
+const REMOVE_TUNNEL = "A tunnel that runs already is removed with: docker compose --profile tunnel rm -sf tunnel tunnel-gate";
 // The optional Automation (it runs on n8n), on with the `automation` profile (compose.yml). Its name is its own host
 // under the domain, or automation.internal inside the stack without one; compose.yml works it out the same way.
 const automation = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("automation") ? automationSettings() : null;
@@ -328,7 +338,7 @@ function envFile(values) {
  * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account: one
  * set here, or one that already exists (ZIFFR_AUTOMATION_OWNER=exists, checked in Automation's database).
  * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public. =none opens nothing to the
- * outside: no public site for Automation at all (the editor, webhooks and forms stay on this machine and in the stack).
+ * outside (and refuses the `tunnel` profile): no public site for Automation at all (the editor, webhooks and forms stay on this machine and in the stack).
  * With a domain, webhooks and forms are public in every case (a source system has to reach them); only the editor waits
  * for the owner account. A tunnel or an own reverse proxy goes to the hooks-only port, and ZIFFR_AUTOMATION_WEBHOOK_URL
  * names the address it is reached at.
@@ -345,6 +355,10 @@ function automationSettings() {
   if (!domain && given) fail("ZIFFR_AUTOMATION_DOMAIN needs ZIFFR_DOMAIN: without a domain Automation is reached on this machine only.");
   const exposed = (env.ZIFFR_AUTOMATION_PUBLIC ?? "").trim().toLowerCase() || "all";
   if (!["all", "hooks", "none"].includes(exposed)) fail('ZIFFR_AUTOMATION_PUBLIC must be "all" (the default), "hooks" (only webhooks and forms) or "none" (nothing).');
+  // none means nothing is reached from outside: a tunnel would be exactly that.
+  if (tunnelOn && exposed === "none") {
+    fail("ZIFFR_AUTOMATION_PUBLIC=none allows no tunnel: take `tunnel` out of COMPOSE_PROFILES, or set ZIFFR_AUTOMATION_PUBLIC to \"hooks\". " + REMOVE_TUNNEL);
+  }
   const port = env.ZIFFR_AUTOMATION_PORT || "5678";
   if (!/^\d{1,5}$/.test(port)) fail("ZIFFR_AUTOMATION_PORT must be a port number.");
   const email = (env.ZIFFR_AUTOMATION_OWNER_EMAIL ?? "").trim();
@@ -359,6 +373,15 @@ function automationSettings() {
   if (mcp !== "on" && mcp !== "off") fail('ZIFFR_AUTOMATION_MCP must be "on" or "off" (the default).');
   const editorUrl = originOf("ZIFFR_AUTOMATION_EDITOR_URL");
   const editorOpen = Boolean(domain && (hash || owner) && exposed === "all");
+  // The tunnel's container may reach this machine's ports, the editor's among them (compose.yml `tunnel-gate`): so the
+  // first account is taken before it opens. A hash set here makes that account as n8n starts.
+  if (tunnelOn && !hash && !automationHasOwner()) {
+    fail(
+      "The `tunnel` profile needs Automation's owner account first, and it has none yet, or it cannot be read. Take `tunnel` out of " +
+        "COMPOSE_PROFILES, start again and make the account on this machine (or set ZIFFR_AUTOMATION_OWNER_EMAIL and " +
+        "ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH), then add `tunnel` again. " + REMOVE_TUNNEL,
+    );
+  }
   // Refusing here also keeps n8n from starting (compose.yml: it waits for init), so a site the proxy still serves from
   // an earlier start never leads to a fresh, unclaimed one.
   if (editorOpen && !hash && !automationHasOwner()) {
@@ -380,7 +403,12 @@ function automationSettings() {
   const withPort = httpsPort === "443" ? "" : `:${httpsPort}`;
   // What Ziffr sends to and what a person copies from a webhook; without a domain this name exists inside the stack only.
   // ZIFFR_AUTOMATION_WEBHOOK_URL says it is another one (a tunnel or proxy of your own in front of the hooks-only port).
-  const given_hooks = originOf("ZIFFR_AUTOMATION_WEBHOOK_URL", { httpsOnly: true });
+  const tunnelDomain = tunnelOn ? (env.NGROK_DOMAIN ?? "").trim().toLowerCase() : "";
+  if (tunnelDomain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(tunnelDomain)) {
+    fail("NGROK_DOMAIN must be a host name alone, such as name.ngrok-free.app, without https:// or a path.");
+  }
+  // An address set by hand wins over the tunnel's.
+  const given_hooks = originOf("ZIFFR_AUTOMATION_WEBHOOK_URL", { httpsOnly: true }) || (tunnelDomain ? `https://${tunnelDomain}` : "");
   const hooks = given_hooks || `https://${host}${domain ? withPort : ""}`;
   const hooksPort = env.ZIFFR_AUTOMATION_HOOKS_PORT || "5680";
   if (!/^\d{1,5}$/.test(hooksPort)) fail("ZIFFR_AUTOMATION_HOOKS_PORT must be a port number.");
@@ -408,8 +436,10 @@ function automationSettings() {
     `${address} {\n\t@hooks path /webhook/* /webhook-waiting/* /form/* /form-waiting/*\n\thandle @hooks {\n\t\treverse_proxy automation:5678\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}`;
   // Port 8443 is published nowhere: the sites on it are for the stack's own networks. The first is the way Ziffr's
   // Webhooks take, so it opens no more than they need.
-  // http://:8678 is published on this machine only (compose.yml `automation-gate`): the way for a tunnel or own proxy, never the editor.
+  // http://:8678 is published on this machine only (compose.yml `automation-gate`): the way for a tunnel or own proxy of yours, never the editor.
   const sites = [hooksSite(`https://${host}:8443`), hooksSite("http://:8678")];
+  // The tunnel has a port of its own, served only while it is on: a tunnel container left running reaches nothing.
+  if (tunnelOn) sites.push(hooksSite("http://:8679"));
   // The owner account is never claimed from outside, also not after `n8n user-management:reset`: only on this machine,
   // through n8n's own port. Caddy compares paths without regard to case, decoded and with slashes merged.
   if (editorOpen) sites.push(`https://${host} {\n\trespond /rest/owner/setup* 404\n\treverse_proxy automation:5678\n}`);

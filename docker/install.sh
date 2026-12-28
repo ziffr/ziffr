@@ -8,7 +8,9 @@
 # Without a terminal to ask in (CI, a provisioning script), it takes ZIFFR_DIR, ZIFFR_DOMAIN, ZIFFR_SMTP_URL,
 # ZIFFR_MAIL_FROM and ZIFFR_ORGANISATION_NAME (what the organisation is called) from the environment.
 # ZIFFR_AUTOMATION=1 also runs Automation (it runs on n8n), with ZIFFR_AUTOMATION_DOMAIN and, for its owner account,
-# ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD.
+# ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD. Without a domain, set NGROK_TUNNEL to yes and give your ngrok token
+# (and, if you know it, NGROK_DOMAIN) and the two owner settings adds an ngrok tunnel to Automation's webhooks and forms
+# alone. A token that is only set in the environment opens nothing.
 set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
@@ -30,6 +32,46 @@ ask() { # question default -> answer
   printf '%s' "$answer"
 }
 
+# A public tunnel is only ever opened on purpose: a person types a token or says yes, or NGROK_TUNNEL=yes says so. That
+# NGROK_AUTHTOKEN is set is not a choice. Sets ngrok_token, empty for no tunnel.
+choose_tunnel() {
+  ngrok_token=""
+  if [ -r /dev/tty ] && [ -z "${ZIFFR_NONINTERACTIVE:-}" ]; then
+    say "A source system can report changes to Automation through an ngrok tunnel: it reaches the webhooks and forms only,"
+    say "and the traffic passes ngrok. It needs a free ngrok account: https://dashboard.ngrok.com/get-started/your-authtoken"
+    if [ -n "${NGROK_AUTHTOKEN:-}" ]; then
+      case "$(ask "An ngrok authtoken is set here. Open a public tunnel with it? y/N" "N")" in
+        [Yy]*) ngrok_token="$NGROK_AUTHTOKEN" ;;
+      esac
+    else
+      ngrok_token=$(ask_secret "ngrok authtoken (empty for no tunnel)" "")
+    fi
+  elif [ "${NGROK_TUNNEL:-}" = "yes" ]; then
+    [ -n "${NGROK_AUTHTOKEN:-}" ] || fail "NGROK_TUNNEL=yes needs NGROK_AUTHTOKEN."
+    ngrok_token="$NGROK_AUTHTOKEN"
+  fi
+  [ -n "$ngrok_token" ] || return 0
+  case "$ngrok_token" in
+    *[!A-Za-z0-9_-]*) fail "That is not an ngrok authtoken." ;;
+  esac
+  case "${NGROK_DOMAIN:-}" in
+    *[!A-Za-z0-9.-]*) fail "Give NGROK_DOMAIN as a host name alone, such as name.ngrok-free.app." ;;
+  esac
+}
+
+# The owner account of Automation. Sets automation_email (empty for none) and automation_password.
+ask_owner() {
+  automation_email=$(ask "Email address of the Automation owner" "${ZIFFR_AUTOMATION_OWNER_EMAIL:-}")
+  [ -n "$automation_email" ] || return 0
+  case "$automation_email" in
+    *\'* | *[[:space:]]*) fail "That is not an email address." ;;
+    *@*) ;;
+    *) fail "That is not an email address." ;;
+  esac
+  automation_password=$(ask_secret "Password for it, 12 characters or more" "${ZIFFR_AUTOMATION_OWNER_PASSWORD:-}")
+  [ "$(printf '%s' "$automation_password" | wc -m | tr -d ' ')" -ge 12 ] || fail "The password needs 12 characters or more."
+}
+
 # A password, not shown while it is typed. Without a terminal it is the default.
 ask_secret() { # question default -> answer
   if [ -r /dev/tty ] && [ -z "${ZIFFR_NONINTERACTIVE:-}" ]; then
@@ -47,6 +89,7 @@ ask_secret() { # question default -> answer
 
 automation_email=""
 automation_password=""
+ngrok_token=""
 
 say "Ziffr installer (version ${ZIFFR_VERSION})"
 say "Ziffr is source-available under the Business Source License 1.1: you may run it for your own organisation,"
@@ -116,15 +159,18 @@ else
       esac
       # The first visitor to a new n8n can claim it, so it is public only once its owner account exists.
       say "Its owner account is made now, so that nobody else can claim it. Leave the email empty to keep it private."
-      automation_email=$(ask "Email address of the Automation owner" "${ZIFFR_AUTOMATION_OWNER_EMAIL:-}")
-      if [ -n "$automation_email" ]; then
-        case "$automation_email" in
-          *\'* | *[[:space:]]*) fail "That is not an email address." ;;
-          *@*) ;;
-          *) fail "That is not an email address." ;;
-        esac
-        automation_password=$(ask_secret "Password for it, 12 characters or more" "${ZIFFR_AUTOMATION_OWNER_PASSWORD:-}")
-        [ "$(printf '%s' "$automation_password" | wc -m | tr -d ' ')" -ge 12 ] || fail "The password needs 12 characters or more."
+      ask_owner
+    else
+      # Only a machine without a domain needs a tunnel.
+      choose_tunnel
+      # The tunnel is not opened before the owner account is claimed.
+      if [ -n "$ngrok_token" ]; then
+        say "Before the tunnel opens, Automation gets its owner account. Leave the email empty for no tunnel."
+        ask_owner
+        if [ -z "$automation_email" ]; then
+          say "No owner account, so no tunnel. See \"A tunnel with ngrok\" in docker/README.md."
+          ngrok_token=""
+        fi
       fi
     fi
   fi
@@ -135,9 +181,11 @@ else
     say "ZIFFR_DOMAIN=${domain}"
     [ -z "$orgname" ] || say "ZIFFR_ORGANISATION_NAME='${orgname}'"
     [ -z "$demo" ] || say "ZIFFR_DEMO=1"
-    [ -z "$automation" ] || say "COMPOSE_PROFILES=automation"
+    [ -z "$automation" ] || say "COMPOSE_PROFILES=automation${ngrok_token:+,tunnel}"
     # Only in a settings file the installer makes: an upgrade never switches n8n's MCP server on by itself.
     [ -z "$automation" ] || say "ZIFFR_AUTOMATION_MCP=on"
+    [ -z "$ngrok_token" ] || say "NGROK_AUTHTOKEN=${ngrok_token}"
+    [ -z "$ngrok_token" ] || [ -z "${NGROK_DOMAIN:-}" ] || say "NGROK_DOMAIN=${NGROK_DOMAIN}"
     [ -z "$automation_domain" ] || say "ZIFFR_AUTOMATION_DOMAIN=${automation_domain}"
     if [ -n "$smtp" ]; then
       say "ZIFFR_SMTP_URL='${smtp}'"
@@ -166,8 +214,21 @@ fi
 say "Starting Ziffr (the first start downloads the images)…"
 docker compose up -d --wait || {
   docker compose logs --tail 40 init migrate app >&2 || true
+  if grep -q '^COMPOSE_PROFILES=.*tunnel' .env; then docker compose logs --tail 10 tunnel >&2 || true; fi
   fail "Ziffr did not start; the lines above say why. Fix it and run docker compose up -d in $(pwd)."
 }
+
+# The tunnel's address is your ngrok account's dev domain, known once ngrok is connected: kept in the settings, so that
+# Automation and Ziffr show webhook addresses that work from outside.
+if grep -q '^COMPOSE_PROFILES=.*tunnel' .env && ! grep -q '^NGROK_DOMAIN=.' .env; then
+  found=$(docker compose exec -T tunnel wget -qO- http://127.0.0.1:4040/api/tunnels 2> /dev/null | sed -n 's|.*"public_url":"https://\([A-Za-z0-9.-]*\)".*|\1|p' || true)
+  if [ -n "$found" ]; then
+    printf '\nNGROK_DOMAIN=%s\n' "$found" >> .env
+    docker compose up -d --wait || fail "Ziffr did not start again with the tunnel's address. Run docker compose up -d in $(pwd)."
+  else
+    say "The tunnel's address could not be read. See \"A tunnel with ngrok\" in docker/README.md."
+  fi
+fi
 
 # The address init worked out, as the app sees it.
 url=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_SITE_URL"' 2> /dev/null || true)

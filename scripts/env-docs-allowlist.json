@@ -11,6 +11,7 @@
   "ZIFFR_DEV_API_KEY": "docker/dev-stack.sh only: the consent to make the n8n API key when it cannot ask.",
   "ZIFFR_DEV_ASSISTANT": "docker/dev-stack.sh only: the consent to register the MCP servers in Claude Code when it cannot ask.",
   "ZIFFR_N8N_VERSION": "Tests only: overrides the n8n version docker/dev-stack.mjs was tried with.",
+  "ZIFFR_GATE_HOOKS_ONLY": "Set by docker/compose.yml for the tunnel-gate service alone, never by the person installing.",
   "ZIFFR_PROXY_SITES_DIR": "Tests only: where docker/init.mjs writes the proxy's extra sites.",
   "ZIFFR_BIG_IMPORT_VALUES": "Dev only: how many values the hand-run big Workspace import database test writes; unset, the test is skipped.",
   "ZIFFR_CLOUD": "Not a variable: only named in a test's pattern that checks the self-hosted guide never mentions hosted Ziffr.",

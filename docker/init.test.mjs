@@ -266,3 +266,68 @@ test("the Start-up page learns that there is an owner and whether n8n's MCP serv
   });
   withInit({ COMPOSE_PROFILES: "automation" }, ({ read }) => assert.doesNotMatch(read("app.env"), /ZIFFR_STARTUP/));
 });
+
+test("the tunnel profile needs Automation and a token, and the token is written and shown nowhere", () => {
+  for (const bad of [{ COMPOSE_PROFILES: "automation,tunnel" }, { COMPOSE_PROFILES: "tunnel", NGROK_AUTHTOKEN: "tok_123" }]) {
+    withInit(bad, ({ result, read }) => {
+      assert.equal(result.status, 1, JSON.stringify(bad));
+      assert.match(result.stderr, /`tunnel` profile needs/);
+      assert.equal(read("app.env"), null);
+    });
+  }
+  const owned = { COMPOSE_PROFILES: "automation,tunnel", ZIFFR_AUTOMATION_OWNER_EMAIL: "a@example.com", ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH: hash };
+  withInit({ ...owned, NGROK_AUTHTOKEN: "tok_secret", NGROK_DOMAIN: "Name.ngrok-free.app" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "https://name.ngrok-free.app");
+    assert.equal(value(read("automation.env"), "WEBHOOK_URL"), "https://name.ngrok-free.app/");
+    for (const text of [read("app.env"), read("automation.env"), read("migrate.env"), read("automation.caddy"), result.stdout, result.stderr]) {
+      assert.doesNotMatch(text, /tok_secret|NGROK_AUTHTOKEN/);
+    }
+  });
+  // Without the dev domain yet there is no public address; an address set by hand wins; a URL is not a host name.
+  withInit({ ...owned, NGROK_AUTHTOKEN_SET: "1" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "");
+  });
+  withInit({ ...owned, NGROK_AUTHTOKEN_SET: "1", NGROK_DOMAIN: "a.ngrok-free.app", ZIFFR_AUTOMATION_WEBHOOK_URL: "https://hooks.example.org" }, ({ read }) => {
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "https://hooks.example.org");
+  });
+  withInit({ ...owned, NGROK_AUTHTOKEN_SET: "1", NGROK_DOMAIN: "https://a.ngrok-free.app" }, ({ result }) => assert.equal(result.status, 1));
+  // none: no tunnel either.
+  withInit({ ...owned, NGROK_AUTHTOKEN_SET: "1", ZIFFR_AUTOMATION_PUBLIC: "none" }, ({ result, read }) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /allows no tunnel/);
+    assert.match(result.stderr, /docker compose --profile tunnel rm -sf tunnel tunnel-gate/);
+    assert.equal(read("app.env"), null);
+  });
+  // With the profile off, a kept dev domain changes nothing.
+  withInit({ COMPOSE_PROFILES: "automation", NGROK_DOMAIN: "a.ngrok-free.app" }, ({ read }) => assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), ""));
+});
+
+test("a tunnel waits for Automation's owner account, and only then has a site of its own", () => {
+  const base = { COMPOSE_PROFILES: "automation,tunnel", NGROK_AUTHTOKEN_SET: "1" };
+  const claimed = n8nData({ password: "x" });
+  const fresh = n8nData({});
+  try {
+    for (const extra of [{}, { ZIFFR_AUTOMATION_OWNER: "exists" }]) {
+      withInit({ ...base, ...extra, ZIFFR_AUTOMATION_DATA_DIR: fresh }, ({ result, read }) => {
+        assert.equal(result.status, 1, JSON.stringify(extra));
+        assert.match(result.stderr, /`tunnel` profile needs Automation's owner account first/);
+        assert.match(result.stderr, /docker compose --profile tunnel rm -sf tunnel tunnel-gate/);
+        assert.equal(read("automation.caddy"), null);
+      });
+    }
+    // An account made by hand on this machine is enough; switching the tunnel off or to none takes its port away.
+    withInit({ ...base, ZIFFR_AUTOMATION_DATA_DIR: claimed }, ({ result, read, again }) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(read("automation.caddy"), /\nhttp:\/\/:8679 \{\n\t@hooks path/);
+      for (const off of [{ COMPOSE_PROFILES: "automation" }, { COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_PUBLIC: "none" }]) {
+        assert.equal(again(off).status, 0);
+        assert.doesNotMatch(read("automation.caddy"), /8679/);
+        assert.match(read("automation.caddy"), /http:\/\/:8678/);
+      }
+    });
+  } finally {
+    for (const dir of [claimed, fresh]) rmSync(dir, { recursive: true, force: true });
+  }
+});
