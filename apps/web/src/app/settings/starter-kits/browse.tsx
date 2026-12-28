@@ -37,7 +37,7 @@ export function valueLabel(group: KitGroup, value: string): string {
 export type Browsing = { filter: KitFilter; setFilter: (f: KitFilter) => void; sort: KitSort; setSort: (s: KitSort) => void };
 
 /** How many ticks there are. */
-export const ticks = (filter: KitFilter) => Object.values(filter).reduce((n, v) => n + (v?.length ?? 0), 0);
+const ticks = (filter: KitFilter) => Object.values(filter).reduce((n, v) => n + (v?.length ?? 0), 0);
 
 function Column({ kits, filter, setFilter }: { kits: readonly BrowseKit[]; filter: KitFilter; setFilter: (f: KitFilter) => void }) {
   const [open, setOpen] = useState<readonly KitGroup[]>([]);
