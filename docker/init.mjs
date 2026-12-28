@@ -412,6 +412,11 @@ function automationSettings() {
       WEBHOOK_URL: `${hooks}/`,
       N8N_EDITOR_BASE_URL: url,
       N8N_PROXY_HOPS: "1",
+      // The MCP server at /mcp-server/http, for the owner's assistant (spec 0142): on, and set here rather than in the
+      // editor. It answers only a signed-in token, and reaches only the workflows the owner marks for it. Where the editor is
+      // not published, the proxy keeps it closed like the editor.
+      N8N_MCP_MANAGED_BY_ENV: "true",
+      N8N_MCP_ACCESS_ENABLED: "true",
       N8N_SECURE_COOKIE: editorOpen || url.startsWith("https:") ? "true" : "false",
       // Nothing is reported to n8n or fetched from it on its own.
       N8N_DIAGNOSTICS_ENABLED: "false",

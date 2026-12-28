@@ -64,6 +64,9 @@ test("without a domain Automation is inside the stack and on this machine, with 
     const own = read("automation.env");
     assert.equal(value(own, "WEBHOOK_URL"), "https://automation.internal/");
     assert.equal(value(own, "N8N_SECURE_COOKIE"), "false");
+    // The MCP server for the owner's assistant is on (spec 0142).
+    assert.equal(value(own, "N8N_MCP_MANAGED_BY_ENV"), "true");
+    assert.equal(value(own, "N8N_MCP_ACCESS_ENABLED"), "true");
     assert.match(value(own, "N8N_ENCRYPTION_KEY"), /^[0-9a-f]{64}$/);
     // None of Ziffr's secrets.
     assert.doesNotMatch(own, /SUPABASE|ZIFFR_|JWT|PGPASSWORD/);
