@@ -19,7 +19,7 @@ export function safeBaseUrl(address: string): string {
 }
 
 /** One request that follows no redirect; answers the status and the text, never the request's headers. */
-export async function send(url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<{ status: number; text: string }> {
+export async function send(url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<{ status: number; text: string; retryAfter?: number }> {
   const host = new URL(url).host;
   let response: Response;
   try {
@@ -37,5 +37,6 @@ export async function send(url: string, init: { method: string; headers: Record<
     if (size > MAX_BYTES) throw new Error(`${host} answered with more than the helper reads.`);
     chunks.push(chunk);
   }
-  return { status: response.status, text: Buffer.concat(chunks).toString("utf8") };
+  const wait = Number(response.headers.get("retry-after") ?? NaN);
+  return { status: response.status, text: Buffer.concat(chunks).toString("utf8"), ...(Number.isFinite(wait) && wait >= 0 ? { retryAfter: wait } : {}) };
 }

@@ -5,13 +5,14 @@
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import * as definitions from "./definitions.js";
 import * as automations from "./automations.js";
 import type { Context, Question } from "./context.js";
 import * as credentials from "./credentials.js";
 import { createServer } from "./server.js";
 import { readSettings } from "./settings.js";
 
-const HELP = `ziffr-stack-helper: move automations between stacks
+const HELP = `ziffr-stack-helper: move automations and definitions between stacks
 
   mcp                                                  run the MCP server (for an assistant)
   targets                                              the stacks in the settings
@@ -26,6 +27,8 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   links <target>                                       the link file
   link-metric <target> <from-slug> <to-slug>           record which Metric is which
   webhooks <target> <automation>                       the addresses that start it
+  compare <from> <to> [--new slug]...                  what differs between two Ziffr Workspaces
+  apply-definitions <from> <to> [--new slug]...        write that to <to>, after your yes
   credential list <target>
   credential fields <target> <type>
   credential create <target> <name> [--secrets-file f]
@@ -60,7 +63,7 @@ async function typedSecrets(ctx: Context, target: string): Promise<credentials.S
   return credentials.secretsShape.parse({ type, data, ...(hosts.length ? { allowedHosts: hosts } : {}) });
 }
 
-type Flags = { file?: string; version?: string; "secrets-file"?: string; yes?: string[] };
+type Flags = { file?: string; version?: string; "secrets-file"?: string; yes?: string[]; new?: string[] };
 type Command = (ctx: Context, arg: (i: number) => string, flags: Flags) => unknown;
 
 const COMMANDS: Record<string, Command> = {
@@ -75,6 +78,8 @@ const COMMANDS: Record<string, Command> = {
   link: (ctx, arg) => automations.linkAutomation(ctx, arg(0), arg(1), arg(2)),
   links: (ctx, arg) => automations.getLinks(ctx, arg(0)),
   "link-metric": (ctx, arg) => automations.setLinks(ctx, arg(0), { metrics: [{ from: arg(1), to: arg(2) }] }),
+  compare: (ctx, arg, flags) => definitions.compare(ctx, arg(0), arg(1), { asNew: flags.new ?? [] }),
+  "apply-definitions": (ctx, arg, flags) => definitions.applyDefinitions(ctx, arg(0), arg(1), { asNew: flags.new ?? [] }),
   webhooks: (ctx, arg) => automations.webhookAddresses(ctx, arg(0), arg(1)),
   "credential list": (ctx, arg) => credentials.listCredentials(ctx, arg(0)),
   "credential fields": (ctx, arg) => credentials.credentialFields(ctx, arg(0), arg(1)),
@@ -105,7 +110,7 @@ async function run(words: string[], flags: Flags): Promise<unknown> {
 }
 
 try {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { help: { type: "boolean" }, file: { type: "string" }, version: { type: "string" }, "secrets-file": { type: "string" }, yes: { type: "string", multiple: true } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { help: { type: "boolean" }, file: { type: "string" }, version: { type: "string" }, "secrets-file": { type: "string" }, yes: { type: "string", multiple: true }, new: { type: "string", multiple: true } } });
   if (values.help || positionals.length === 0) console.log(HELP);
   else if (positionals[0] === "mcp") await createServer().connect(new StdioServerTransport());
   else {

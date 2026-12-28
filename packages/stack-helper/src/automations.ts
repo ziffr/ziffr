@@ -21,7 +21,7 @@ export async function listAutomations(ctx: Context, name: string) {
 export async function webhookAddresses(ctx: Context, name: string, automation: string) {
   const to = target(ctx.settings, name);
   const live = await find(stack(ctx, name), automation);
-  const base = (to.webhookUrl ?? to.n8nUrl).replace(/\/+$/, "");
+  const base = (to.webhookUrl ?? to.n8nUrl ?? "").replace(/\/+$/, "");
   return live.nodes
     .filter((n) => n.type === "n8n-nodes-base.webhook" && typeof n.parameters?.path === "string")
     .map((n) => ({ node: n.name, on: live.active && n.disabled !== true, address: `${base}/webhook/${String(n.parameters?.path).replace(/^\/+/, "")}` }));
