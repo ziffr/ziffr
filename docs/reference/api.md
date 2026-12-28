@@ -4903,7 +4903,7 @@ Changes the Theme with the file's name in place, or adds it. Owners and Admins o
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `file` | object | yes | A Theme file. The Theme with its name is changed in place, else one is added. |
+| `file` | object | yes | A Theme file. The Theme with its name is changed in place, else one is added. An assistant, or a key that is not a program's, cannot set or change the footer (422). |
 
 **Answer** (200)
 
@@ -4956,7 +4956,7 @@ Changes the View Design with the file's name in place, or adds it. Owners and Ad
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `file` | object | yes | A View Design file. The design with its name is changed in place, else one is added. |
+| `file` | object | yes | A View Design file. The design with its name is changed in place, else one is added. An assistant, or a key that is not a program's, only adds: an existing name is refused (422). |
 
 **Answer** (200)
 
