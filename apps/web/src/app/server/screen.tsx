@@ -36,7 +36,7 @@ export async function ServerScreen({ view, service, done }: { view: ServerView; 
   const page = await serverPage(actor, view, service);
   if ("refused" in page) {
     if (page.refused === "off") notFound();
-    if (page.refused === "not_allowed") return <Refused words="The Server section is for the people this server's console lists: its administrator, as Owner or Admin of a Workspace." />;
+    if (page.refused === "not_allowed") return <Refused words="The Server section is for this server's administrator, as Owner or Admin of a Workspace. The Workspace for Ziffr operations does not count: if you have no other one, choose New workspace in the Workspace switcher, then open this page again. Sign in with the address the server was set up for." />;
     if (page.refused === "locked") return <Refused words="Too many wrong codes. Wait 15 minutes, then open this page again." />;
     if (page.refused === "unreachable") return <Refused words="The server's console did not answer. Try again in a minute." />;
     return (await isInstallationAdmin(actor))
@@ -105,7 +105,7 @@ function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; ti
           <p className="text-sm text-muted-foreground">What you enter goes from your browser straight into the automation engine on this server. Ziffr never receives or stores it, and it is never shown again.</p>
           {!data.systems.length && <p>None of your automations needs a login yet.</p>}
           {data.systems.map((system) => (
-            <SettingsSection key={system.id} title={system.label} description={system.connected ? "connected" : "missing"}>
+            <SettingsSection key={system.id} title={system.label} description={system.refused ? "refused" : system.connected ? "connected" : "not connected"}>
               {system.call && page.handedOver ? (
                 <p>This one needs a sign-in of your own, set up in your automation engine.</p>
               ) : system.call ? (
