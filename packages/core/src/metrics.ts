@@ -272,6 +272,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (error?.code === "ZF430") throw new Error(trialLimitMessage("ZF430")!);
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
+  // The Nordwind Workspace's cap is the database's own sentence, written for people: a Test says why it stopped.
+  if (error?.message.startsWith("A Nordwind Workspace holds at most ")) throw new Error(error.message);
   if (error || !metric) throw new Error("The Metric could not be created.");
   if (original) await markKitCopy("metric", original.id, metric.id);
   if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
@@ -356,6 +358,39 @@ export class MetricKept extends Error {
     super(message);
     this.name = "MetricKept";
   }
+}
+
+/** Why some of these Metrics could not be deleted because of what is outside `going` (the Metrics, dashboards and decks
+ * that are deleted with them), or null. Asked before a set of things is removed, so that it goes whole or not at all. */
+export async function metricsHeldFromOutside(actor: Actor, going: { metrics: number[]; dashboards: number[]; decks: number[] }): Promise<string | null> {
+  if (actor.key) throw new Forbidden();
+  const ws = actor.workspaceId;
+  const ids = new Set(going.metrics);
+  if (!ids.size) return null;
+  if ((await cellsOfRemovedNumbers(ws, going.metrics)).size) return REMOVED_NUMBER_CELL;
+  const today = new Date().toISOString().slice(0, 10);
+  const all = await Promise.all([
+    db().from("metrics").select("id, slug, owner_id").eq("workspace_id", ws),
+    db().from("metrics").select("id, formula").eq("workspace_id", ws).not("formula", "is", null),
+    db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws),
+    db().from("decks").select("id, document, made").eq("workspace_id", ws),
+    db().from("view_links").select("object_type, object_id, metric_ids").eq("workspace_id", ws).is("revoked_at", null).gte("expires_at", today),
+    db().from("total_parts").select("total_id, part_id").eq("workspace_id", ws),
+  ]);
+  if (all.some((r) => r.error)) throw new Error("What uses these Metrics could not be read.");
+  const [metrics, derived, widgets, decks, links, parts] = all.map((r) => r.data ?? []) as [{ id: number; slug: string; owner_id: string }[], Record<string, unknown>[], { dashboard_id: number; metric_ids: number[] | null; settings: Parameters<typeof widgetMetricIds>[1] }[], { id: number; document: Parameters<typeof allDeckMetricIds>[0]; made: Parameters<typeof allDeckMetricIds>[1] }[], { object_type: string; object_id: number; metric_ids: number[] | null }[], { total_id: number; part_id: number }[]];
+  const mine = metrics.filter((m) => ids.has(Number(m.id)));
+  if (mine.some((m) => m.owner_id !== actor.personId)) return "Some of its Metrics have another owner now.";
+  const slugs = new Set(mine.map((m) => m.slug));
+  const open = (await openRows("metrics", ws, derived)) as unknown as { id: number; formula: string }[];
+  if (open.some((d) => !ids.has(Number(d.id)) && formulaInputs(String(d.formula)).some((s) => slugs.has(s)))) return "Other Metrics are computed from its Metrics. Change their formulas first.";
+  if (parts.some((t) => ids.has(Number(t.part_id)) && !ids.has(Number(t.total_id)))) return "A Total adds up one of its Metrics. Remove it from the Total first.";
+  const shows = (of: number[]) => of.some((m) => ids.has(Number(m)));
+  if (widgets.some((w) => !going.dashboards.includes(Number(w.dashboard_id)) && shows(widgetMetricIds(w.metric_ids ?? [], w.settings)))) return "Another dashboard shows one of its Metrics. Take it out of that dashboard first.";
+  if (decks.some((d) => !going.decks.includes(Number(d.id)) && shows(allDeckMetricIds(d.document, d.made)))) return "Another deck shows one of its Metrics. Take it out of that deck first.";
+  const goes = (l: { object_type: string; object_id: number }) => (l.object_type === "dashboard" && going.dashboards.includes(Number(l.object_id))) || (l.object_type === "deck" && going.decks.includes(Number(l.object_id)));
+  if (links.some((l) => !goes(l) && shows((l.metric_ids ?? []).map(Number)))) return "A View Link that still works shows one of its Metrics. Revoke the link first.";
+  return null;
 }
 
 /** Deletes a Metric with its values, Tokens, Prompts, Actions, targets and Locks, for its owner only. The owner types

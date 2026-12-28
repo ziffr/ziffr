@@ -23,6 +23,13 @@ Open your personal settings, **Profile**, and tick **Developer tools**. **Develo
 
 Your real Workspace is not changed, and nothing is sent to anyone.
 
+## What a test does not do
+
+- A test only replaces or removes copies it installed itself. A kit you set up another way under the same id stays as it is: uninstall it there first, or give your file another id.
+- A kit with a price is not tested, because installing it would start a Kit Trial. Test a copy of the file without the price.
+- The Nordwind Workspace holds a limited number of Metrics. A large kit is installed in part, and the result says where it stopped.
+- Texts in the file that are aimed at AI assistants are listed in the result, so you can check them.
+
 ## Claude and the skills
 
 **Developer → Connect** shows how to connect Claude to this Ziffr (the MCP Server). It also has three skills to download: build a Starter Kit, design a widget, and test a Starter Kit safely. In Claude Code, save each file as `.claude/skills/<name>/SKILL.md`. Claude cannot upload or install a kit or a design through this connection: you do that in Ziffr.

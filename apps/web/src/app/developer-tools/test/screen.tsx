@@ -75,9 +75,16 @@ export function TestScreen({ drafts, picked, workspaceId, copies }: { drafts: { 
       </section>
       {result && (
         <section aria-label="Result" aria-live="polite" className="stock space-y-2 rounded-[var(--radius-card)] p-4 text-sm">
-          <h2 className="text-base font-medium">{result.problems.length ? "Mistakes in the file" : result.notes.length ? "Installed, with things to look at" : "Installed, no mistakes"}</h2>
+          <h2 className="text-base font-medium">{result.problems.length ? "Not installed" : result.notes.length ? "Installed, with things to look at" : "Installed, no mistakes"}</h2>
           {result.copy && <p>Installed: {counted(result.copy)}.</p>}
           <ul className="list-disc space-y-1 pl-5 [overflow-wrap:anywhere]">{[...result.problems, ...result.notes].map((line, i) => <li key={i}>{line}</li>)}</ul>
+          {result.assistantTexts.length > 0 && (
+            <div className="space-y-1 pt-2">
+              <h3 className="font-medium">Texts for assistants in this file</h3>
+              <p className="text-muted-foreground">An AI assistant may read these. Check that they say only what you mean.</p>
+              <ul className="space-y-2 [overflow-wrap:anywhere]">{result.assistantTexts.map((t) => <li key={t.path}><span className="fig text-muted-foreground">{t.path}</span><br /><span className="whitespace-pre-wrap">{t.text}</span></li>)}</ul>
+            </div>
+          )}
         </section>
       )}
       {copies.length > 0 && workspaceId && (

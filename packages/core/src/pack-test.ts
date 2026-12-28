@@ -1,6 +1,8 @@
 // Testing a Pack safely (GLOSSARY: Developer tools, Practice Workspace, Pack): a Pack file is installed into the actor's
 // own Practice Workspace, set up with the preselected answers and filled with made-up numbers, and can be removed
 // again. Takes the Actor first.
+// Only installs that testing made (marked `test_copy`) are listed, replaced or removed; a kit the person set up
+// themselves is never touched.
 // SECURITY: every write is made in the Practice Workspace that was made for this person, as its Owner, never in the
 // Workspace they are in. It is found from the person alone; no Workspace id is taken from the browser. Practice
 // Workspaces send nothing. The file is untrusted and goes through the same checks as any install.
@@ -9,12 +11,13 @@ import { deleteDashboard } from "./dashboard-deletion";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deleteDeck } from "./decks";
-import { deleteMetric } from "./metrics";
+import { deleteMetric, metricsHeldFromOutside } from "./metrics";
 import { checkPack } from "./pack";
+import { wordsForPeople } from "./pack-setup";
 import { startOptions, startPackStep } from "./pack-start";
 import { defaultChoices, startSteps, type StartChoices } from "./pack-start-steps";
-import { uninstallPack } from "./pack-updates";
-import { installPackFile, listInstalledPacks } from "./packs";
+import { readUninstall, uninstallPack } from "./pack-updates";
+import { blockedFor, installPackFile, listInstalledPacks } from "./packs";
 import { fillSetUpNumbers } from "./practice-fill";
 import { practiceFor } from "./practice";
 import { openRows } from "./sealed-columns";
@@ -24,8 +27,12 @@ import { deleteWorkflow } from "./workflows";
 /** A test copy in the Practice Workspace: an installed Pack and what its set-up made there. */
 export type PackTestCopy = { installId: number; name: string; version: string; metrics: number; dashboards: number; decks: number; workflows: number };
 
-/** How a test went. `problems` are mistakes in the file (nothing was installed); `notes` are what the set-up could not do. */
-export type PackTestResult = { problems: string[]; notes: string[]; copy: PackTestCopy | null; workspaceId: string | null };
+/** How a test went. `problems` are mistakes in the file or why nothing was installed; `notes` are what the set-up could not
+ * do; `assistantTexts` are the file's texts aimed at assistants, which the person is shown as plain text. */
+export type PackTestResult = { problems: string[]; notes: string[]; assistantTexts: { path: string; text: string }[]; copy: PackTestCopy | null; workspaceId: string | null };
+
+/** Said for a file with a price: a test starts no Kit Trial, and installing a priced kit would. */
+export const PRICED_NOT_TESTED = "A Starter Kit with a price cannot be tested, because installing it starts a Kit Trial. Test a copy of the file without its price.";
 
 const STEPS_MAX = 40;
 
@@ -42,7 +49,25 @@ async function practiceActor(actor: Actor): Promise<Actor | null> {
   return { personId: actor.personId, workspaceId: own.id, role: "owner" };
 }
 
-const failure = (e: unknown) => (e instanceof Refused || e instanceof Forbidden || e instanceof Error ? e.message : "It could not be done.");
+/** Ziffr's own words for an error; anything else (a database's or a provider's text) goes to the log. */
+function failure(e: unknown): string {
+  const words = e instanceof Refused ? e.message : wordsForPeople(e);
+  if (!words) console.error("Testing a Starter Kit stopped:", e);
+  return words ?? "It could not be done.";
+}
+
+/** The ids of the installs that testing made in the Practice Workspace. */
+async function testCopyIds(practice: Actor): Promise<Set<number>> {
+  const { data, error } = await db().from("pack_installs").select("id").eq("workspace_id", practice.workspaceId).eq("test_copy", true);
+  if (error) throw new Error("The test copies could not be read.");
+  return new Set((data ?? []).map((r) => Number(r.id)));
+}
+
+/** The test copies installed in the Practice Workspace; never a kit the person set up there themselves. */
+async function testCopies(practice: Actor) {
+  const [marked, installed] = await Promise.all([testCopyIds(practice), listInstalledPacks(practice)]);
+  return installed.filter((p) => marked.has(p.id));
+}
 
 async function madeBy(practice: Actor, installId: number) {
   const { data: setups, error } = await db().from("pack_setups").select("id").eq("workspace_id", practice.workspaceId).eq("install_id", installId);
@@ -64,8 +89,8 @@ export async function listPackTestCopies(actor: Actor): Promise<{ workspaceId: s
   assertTests(actor);
   const practice = await practiceActor(actor);
   if (!practice) return { workspaceId: null, copies: [] };
-  const uploads = (await listInstalledPacks(practice)).filter((p) => p.source === "upload");
-  return { workspaceId: practice.workspaceId, copies: await Promise.all(uploads.map((p) => copyOf(practice, p))) };
+  const copies = await testCopies(practice);
+  return { workspaceId: practice.workspaceId, copies: await Promise.all(copies.map((p) => copyOf(practice, p))) };
 }
 
 /**
@@ -74,23 +99,42 @@ export async function listPackTestCopies(actor: Actor): Promise<{ workspaceId: s
  */
 export async function testPack(actor: Actor, text: unknown): Promise<PackTestResult> {
   assertTests(actor);
-  const nothing = { notes: [], copy: null, workspaceId: null };
   const checked = checkPack(typeof text === "string" ? text : "");
-  if (!checked.ok) return { ...nothing, problems: checked.problems.map((p) => `${p.path ? `${p.path}: ` : ""}${p.message}`) };
+  if (!checked.ok) return { problems: checked.problems.map((p) => `${p.path ? `${p.path}: ` : ""}${p.message}`), notes: [], assistantTexts: [], copy: null, workspaceId: null };
+  const assistantTexts = checked.assistantTexts.map(({ path, text: t }) => ({ path, text: t }));
+  const stopped = (why: string, workspaceId: string | null): PackTestResult => ({ problems: [why], notes: [], assistantTexts, copy: null, workspaceId });
+  if (checked.pack.price) return stopped(PRICED_NOT_TESTED, null);
   let practice = await practiceActor(actor);
   if (!practice) {
     await makePracticeWorkspace({ personId: actor.personId });
     practice = await practiceActor(actor);
     if (!practice) throw new Refused("Your Nordwind Workspace is being made. Try again in a moment.");
   }
-  // An earlier test of the same Pack goes first, so what is seen is what the file says now.
-  const earlier = (await listInstalledPacks(practice)).filter((p) => p.packId === checked.pack.id);
-  for (const p of earlier) await removeCopy(practice, p.id);
+  // Everything that can refuse is asked before anything of an earlier test is deleted.
+  const [marked, installed] = await Promise.all([testCopyIds(practice), listInstalledPacks(practice)]);
+  const same = installed.filter((p) => p.packId === checked.pack.id);
+  const own = same.find((p) => !marked.has(p.id));
+  if (own) return stopped(`Your Nordwind Workspace has “${own.name}” already, set up outside a test. Nothing was changed. Uninstall it there first, or give your file another id.`, practice.workspaceId);
+  const earlier = same[0];
+  try {
+    const freed = earlier ? await mayRemoveCopy(practice, earlier.id) : undefined;
+    const blocked = await blockedFor(practice, checked.pack, freed);
+    if (blocked) return stopped(blocked, practice.workspaceId);
+    // An earlier test of the same Pack goes first, so what is seen is what the file says now.
+    if (earlier) await removeCopy(practice, earlier.id);
+  } catch (e) {
+    return stopped(failure(e), practice.workspaceId);
+  }
   let installId: number;
   try {
     installId = await installPackFile(practice, text as string, { unsigned: true, assistantTexts: true });
+    const { error } = await db().from("pack_installs").update({ test_copy: true }).eq("id", installId).eq("workspace_id", practice.workspaceId);
+    if (error) {
+      await uninstallPack(practice, installId);
+      throw new Error("The test copy could not be installed; nothing was added.");
+    }
   } catch (e) {
-    return { ...nothing, problems: [failure(e)], workspaceId: practice.workspaceId };
+    return stopped(failure(e), practice.workspaceId);
   }
   const notes: string[] = [];
   try {
@@ -104,8 +148,8 @@ export async function testPack(actor: Actor, text: unknown): Promise<PackTestRes
   } catch (e) {
     notes.push(failure(e));
   }
-  const installed = (await listInstalledPacks(practice)).find((p) => p.id === installId)!;
-  return { problems: [], notes, copy: await copyOf(practice, installed), workspaceId: practice.workspaceId };
+  const made = (await listInstalledPacks(practice)).find((p) => p.id === installId)!;
+  return { problems: [], notes, assistantTexts, copy: await copyOf(practice, made), workspaceId: practice.workspaceId };
 }
 
 async function setUpCopy(practice: Actor, installId: number, notes: string[]) {
@@ -120,10 +164,23 @@ async function setUpCopy(practice: Actor, installId: number, notes: string[]) {
   else notes.push("The set-up did not finish. Open the Nordwind Workspace to finish it.");
 }
 
+const idsOf = (items: Awaited<ReturnType<typeof madeBy>>, kind: string) => [...new Set(items.filter((i) => i.kind === kind).map((i) => Number(i.object_id)))].sort((a, b) => b - a);
+
+/** Refuses before anything is deleted where the copy cannot go whole; answers what removing it gives back. */
+async function mayRemoveCopy(practice: Actor, installId: number) {
+  const items = await madeBy(practice, installId);
+  const held = await metricsHeldFromOutside(practice, { metrics: idsOf(items, "metric"), dashboards: idsOf(items, "dashboard"), decks: idsOf(items, "deck") });
+  if (held) throw new Refused(`The earlier test copy cannot be removed, so nothing was changed. ${held}`);
+  const plan = await readUninstall(practice, installId);
+  if (plan.blocked) throw new Refused(plan.blocked);
+  const gone = (...kinds: string[]) => plan.remove.filter((r) => kinds.includes(r.kind)).length;
+  return { entries: gone("metric"), templates: gone("dashboard", "widget", "deck", "workflow"), views: gone("view") };
+}
+
 /** What a test made goes, then the Pack is uninstalled. What uses something else goes first. */
 async function removeCopy(practice: Actor, installId: number) {
   const items = await madeBy(practice, installId);
-  const ids = (kind: string) => [...new Set(items.filter((i) => i.kind === kind).map((i) => Number(i.object_id)))].sort((a, b) => b - a);
+  const ids = (kind: string) => idsOf(items, kind);
   const names = async (table: "dashboards" | "metrics", of: number[]) => {
     if (!of.length) return [];
     const { data, error } = await db().from(table).select("id, name").eq("workspace_id", practice.workspaceId).in("id", of).order("id", { ascending: false });
@@ -149,7 +206,8 @@ async function removeCopy(practice: Actor, installId: number) {
 export async function removePackTestCopy(actor: Actor, installId: unknown): Promise<void> {
   assertTests(actor);
   const practice = await practiceActor(actor);
-  const found = practice && (await listInstalledPacks(practice)).find((p) => p.id === Number(installId) && p.source === "upload");
+  const found = practice && (await testCopies(practice)).find((p) => p.id === Number(installId));
   if (!practice || !found) throw new Refused("That test copy is not there any more.");
+  await mayRemoveCopy(practice, found.id);
   await removeCopy(practice, found.id);
 }
