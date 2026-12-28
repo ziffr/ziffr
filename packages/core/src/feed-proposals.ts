@@ -4,6 +4,7 @@
 // among the Metrics' Submitters, and the key is made only when the code is claimed, so an unclaimed code leaves no live key.
 // Visibility: an assistant gets ids, statuses and the confirm page's address, never a code, a verifier or a key.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { visibleMetricIds } from "./access";
 import { assertKeysAllowed } from "./access-keys";
 import { type Actor, Forbidden, type KeyActor, Refused } from "./actor";
 import { recordAudit } from "./audit-log";
@@ -16,11 +17,12 @@ import {
   assertSiteAddress, automationTemplateFor, checkedFigures, checkedMetrics, DOWNLOAD_METRICS_MAX, feedTemplates,
 } from "./feed-template-download";
 import { checkedSheet, type TemplateSheet } from "./feed-template-slots";
-import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
 import { cleanFeedSchedule, type FeedSchedule, knownTimeZone, scheduleSentence } from "./feed-schedule-rules";
 import { feedScheduleOf, setFeedSchedule } from "./feed-schedule";
 import { mailName } from "./mail-links";
 import { assertNotMadeUp } from "./made-up-person";
+import { getMetrics } from "./workspace-data";
 import { openNames } from "./sealed-columns";
 import { personBlockedIn } from "./user-block";
 import { trialLimitsNow } from "./trial-limits-in-effect";
@@ -37,11 +39,13 @@ export const FEED_PROPOSALS_PER_DAY = 30;
 export const FEED_CODE_MINUTES = 10;
 /** Wrong tries after which a proposal's code is dropped. */
 export const FEED_CLAIM_TRIES = 5;
-/** Claims per network address in an hour, and for the Installation as a whole. */
+/** Refused claims per network address in an hour. */
 export const FEED_CLAIMS_PER_NETWORK = 20;
-/** Claim tries an hour on the whole Installation. */
+/** Refused claims an hour on the whole Installation. */
 export const FEED_CLAIMS_PER_HOUR = 600;
 
+/** Refused tries written to the Audit Log for one issued code; later ones are not recorded. */
+export const FEED_CLAIM_AUDITS = 3;
 /** The one answer to every claim that fails, whatever the reason. */
 export class FeedClaimRefused extends Refused {
   constructor() { super("That code cannot be claimed. Confirm again in Ziffr for a new one."); }
@@ -137,13 +141,20 @@ async function assertWithinTrial(workspaceId: string, feedId: string | null): Pr
   }
 }
 
-/** The Metrics' ids by slug, for this person; a slug they cannot change is refused by `checkedMetrics` as any other. */
+// One answer for a slug nobody has and a Metric this person cannot see: telling them apart would give it away.
+const NOT_FOUND = "One of the Metrics was not found. Use the slugs from the list of Metrics.";
+
+/** The ids of the Metrics the person sees. */
+const seenBy = async (person: Actor) => visibleMetricIds(person.workspaceId, person.personId, await getMetrics(person.workspaceId));
+
+/** The Metrics' ids by slug, among those this person sees; one they see but cannot change is refused by `checkedMetrics`. */
 async function metricIds(actor: Actor, slugs: string[]): Promise<number[]> {
   const { data } = await db().from("metrics").select("id, slug").eq("workspace_id", actor.workspaceId).in("slug", slugs).is("archived_at", null).throwOnError();
   const by = new Map((data ?? []).map((m) => [String(m.slug), Number(m.id)]));
+  const seen = await seenBy(actor);
   return slugs.map((s) => {
     const id = by.get(s);
-    if (!id) throw new Refused("One of the Metrics was not found. Use the slugs from the list of Metrics.");
+    if (!id || !seen.has(id)) throw new Refused(NOT_FOUND);
     return id;
   });
 }
@@ -173,6 +184,10 @@ async function writtenBy(workspaceId: string, feedId: string): Promise<number[]>
 async function checkAll(person: Actor, p: { feedId: string | null; items: { metricId: number; figure: string | null }[]; template: string; sheet: TemplateSheet | null }) {
   const template = feedTemplates().find((t) => t.id === p.template);
   if (!template) throw new Refused("Pick one of the templates offered.");
+  // Only figures the template lists: anything else would be the assistant's own words, shown as a figure.
+  if (p.items.some((i) => i.figure && !template.figures.some((f) => f.setting === i.figure))) throw new Refused("Pick a figure the template lists, or none.");
+  const seen = await seenBy(person);
+  if (p.items.some((i) => !seen.has(i.metricId))) throw new Refused(NOT_FOUND);
   const metrics = await checkedMetrics(person, p.items.map((i) => i.metricId));
   const figures = Object.fromEntries(p.items.filter((i) => i.figure).map((i) => [String(i.metricId), i.figure as string]));
   await checkedFigures(person, template, figures, metrics).catch((e) => refusing(() => { throw e; }));
@@ -295,7 +310,7 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
     feed: { isNew: row.name !== null, name: feedName },
     metrics: row.items.map((i) => ({
       id: i.metricId, name: metricName.get(i.metricId) ?? "A Metric you can no longer change",
-      figure: template?.figures.find((f) => f.setting === i.figure)?.label ?? i.figure,
+      figure: template?.figures.find((f) => f.setting === i.figure)?.label ?? null,
       // Names of who submits, to an Owner or Admin who may change it.
       submitters: metricName.has(i.metricId) ? (tokens ?? []).filter((t) => Number(t.metric_id) === i.metricId).map((t) => personName.get(String(t.submitter_id)) ?? "Someone") : [],
     })),
@@ -340,7 +355,7 @@ export type FeedCode = { code: string; redirect: string | null; minutes: number 
 /** Stores a new code over any before it, so the older one stops working. */
 async function issueCode(row: Row): Promise<FeedCode> {
   const code = newCode();
-  const { data } = await db().from("feed_proposals").update({ code_hash: codeHash(row, code), code_expires_at: new Date(Date.now() + FEED_CODE_MINUTES * 60_000).toISOString(), claim_failures: 0 })
+  const { data } = await db().from("feed_proposals").update({ code_hash: codeHash(row, code), code_expires_at: new Date(Date.now() + FEED_CODE_MINUTES * 60_000).toISOString(), claim_failures: 0, claim_audits: 0 })
     .eq("id", row.id).eq("status", "confirmed").select("id").throwOnError();
   if (!data?.length) throw new Refused("This proposal can no longer be claimed.");
   return { code, redirect: row.return_port ? `http://127.0.0.1:${row.return_port}/ziffr-feed?proposal=${row.id}&code=${code}` : null, minutes: FEED_CODE_MINUTES };
@@ -446,48 +461,49 @@ export type FeedClaim = {
 };
 
 /**
- * A refused try on a waiting code is audited. It counts against the code only when the code was right and the verifier
- * wrong: someone who knows neither cannot spoil another's code by guessing.
+ * A refused try on a waiting, unexpired code. It counts against the code only when the code was right and the verifier
+ * wrong: someone who knows neither cannot spoil another's code by guessing. Only the first few of a code are audited.
  */
-async function claimFailed(row: Row, why: "code" | "verifier" | "expired"): Promise<void> {
+async function claimFailed(row: Row, why: "code" | "verifier", mayAudit: boolean): Promise<void> {
+  // Before the count below, whose last one drops the code.
+  const audit = mayAudit && (await db().rpc("count_feed_claim_audit", { p_id: row.id, p_code_hash: row.code_hash, p_max: FEED_CLAIM_AUDITS }).throwOnError()).data === true;
   if (why === "verifier") await db().rpc("count_feed_claim_failure", { p_id: row.id, p_code_hash: row.code_hash, p_max: FEED_CLAIM_TRIES }).throwOnError();
-  await recordAudit(row.workspace_id, row.proposer_id, { kind: "feed_proposal.claim_failed", object: { type: "feed_proposal", id: String(row.id), name: row.name }, details: { why } });
+  if (audit) await recordAudit(row.workspace_id, row.proposer_id, { kind: "feed_proposal.claim_failed", object: { type: "feed_proposal", id: String(row.id), name: row.name }, details: { why } });
 }
 
 /**
  * The stack helper exchanges a code and its verifier. The caller (the claim endpoint) takes no key or token: whoever holds
  * both the code and the verifier is the helper. The confirmer must still be Owner or Admin. Every failure answers the same.
+ * Only failures count towards the hourly limits, and a right claim passes them: strangers cannot block anyone's helper.
  */
 export async function claimFeedProposal(input: { proposal?: unknown; code?: unknown; codeVerifier?: unknown }, network: string | null, siteUrl: string): Promise<FeedClaim> {
-  const { data: within, error: limited } = await db().rpc("claim_feed_try", { p_network_key: sha(`ziffr-feed-claim:${(network ?? "unknown").toLowerCase().slice(0, 64)}`), p_per_network: FEED_CLAIMS_PER_NETWORK, p_total: FEED_CLAIMS_PER_HOUR });
-  if (limited || within !== true) throw new FeedClaimRefused();
   const id = Number(input?.proposal);
   const code = typeof input?.code === "string" && input.code.length <= 80 ? input.code : "";
   const verifier = typeof input?.codeVerifier === "string" && /^[A-Za-z0-9._~-]{43,128}$/.test(input.codeVerifier) ? input.codeVerifier : "";
-  if (!Number.isSafeInteger(id) || id <= 0 || !code || !verifier) throw new FeedClaimRefused();
-  const { data } = await db().from("feed_proposals").select("*").eq("id", id).maybeSingle();
-  const row = data as Row | null;
-  if (!row || row.status !== "confirmed" || !row.code_hash || !row.feed_id) throw new FeedClaimRefused();
+  const asked = Number.isSafeInteger(id) && id > 0 && code && verifier;
+  const row = asked ? ((await db().from("feed_proposals").select("*").eq("id", id).maybeSingle()).data as Row | null) : null;
+  const waiting = row && row.status === "confirmed" && row.code_hash && row.feed_id && !expired(row) && row.code_expires_at && new Date(row.code_expires_at).getTime() > Date.now() ? row : null;
   const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  const rightCode = same(codeHash(row, code), row.code_hash);
-  const rightVerifier = same(createHash("sha256").update(verifier).digest("base64url"), row.code_challenge);
-  const late = expired(row) || !row.code_expires_at || new Date(row.code_expires_at).getTime() <= Date.now();
-  if (!rightCode || !rightVerifier || late) {
-    await claimFailed(row, !rightCode ? "code" : !rightVerifier ? "verifier" : "expired");
+  const rightCode = !!waiting && same(codeHash(waiting, code), waiting.code_hash!);
+  const rightVerifier = !!waiting && same(createHash("sha256").update(verifier).digest("base64url"), waiting.code_challenge);
+  if (!waiting || !rightCode || !rightVerifier) {
+    const { data: within } = await db().rpc("claim_feed_try", { p_network_key: sha(`ziffr-feed-claim:${(network ?? "unknown").toLowerCase().slice(0, 64)}`), p_per_network: FEED_CLAIMS_PER_NETWORK, p_total: FEED_CLAIMS_PER_HOUR });
+    // Over a limit nothing more is recorded; a wrong verifier for the right code still counts against that code.
+    if (waiting) await claimFailed(waiting, rightCode ? "verifier" : "code", within === true);
     throw new FeedClaimRefused();
   }
   // Used once: taken off the row before anything is made.
-  const { data: taken } = await db().from("feed_proposals").update({ status: "claimed", code_hash: null, claimed_at: new Date().toISOString() }).eq("id", row.id).eq("status", "confirmed").eq("code_hash", row.code_hash).select("id").throwOnError();
+  const { data: taken } = await db().from("feed_proposals").update({ status: "claimed", code_hash: null, claimed_at: new Date().toISOString() }).eq("id", waiting.id).eq("status", "confirmed").eq("code_hash", waiting.code_hash!).select("id").throwOnError();
   if (!taken?.length) throw new FeedClaimRefused();
   try {
-    const claim = await handOver(row, siteUrl);
-    await recordAudit(row.workspace_id, row.proposer_id, { kind: "feed_proposal.claimed", object: { type: "feed_proposal", id: String(row.id), name: claim.feed.name } });
-    await tellClaimed(row, claim);
+    const claim = await handOver(waiting, siteUrl);
+    await recordAudit(waiting.workspace_id, waiting.proposer_id, { kind: "feed_proposal.claimed", object: { type: "feed_proposal", id: String(waiting.id), name: claim.feed.name } });
+    await tellClaimed(waiting, claim);
     return claim;
   } catch (e) {
     console.error("A Feed claim failed:", e instanceof Error ? e.message : e);
-    await db().from("feed_proposals").update({ status: "confirmed", claimed_at: null }).eq("id", row.id);
-    await recordAudit(row.workspace_id, row.proposer_id, { kind: "feed_proposal.claim_failed", object: { type: "feed_proposal", id: String(row.id), name: row.name }, details: { why: "not made" } });
+    await db().from("feed_proposals").update({ status: "confirmed", claimed_at: null }).eq("id", waiting.id);
+    await recordAudit(waiting.workspace_id, waiting.proposer_id, { kind: "feed_proposal.claim_failed", object: { type: "feed_proposal", id: String(waiting.id), name: waiting.name }, details: { why: "not made" } });
     throw new FeedClaimRefused();
   }
 }
@@ -509,7 +525,12 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
   const trial = (await db().from("workspaces").select("trial_ends_at").eq("id", actor.workspaceId).single().throwOnError()).data.trial_ends_at;
   const expiresOn = trial && String(trial).slice(0, 10) < row.key_expires_on ? String(trial).slice(0, 10) : row.key_expires_on;
   const { id: keyId, secret } = await createFeedKey(actor, feedId, { name: `n8n: ${checked.template.label}`.slice(0, 80), expiresOn });
-  await db().from("feed_proposals").update({ feed_key_id: keyId }).eq("id", row.id).throwOnError();
+  const saved = await db().from("feed_proposals").update({ feed_key_id: keyId }).eq("id", row.id);
+  if (saved.error) {
+    // A key the proposal does not name could not be given a new code after: it must not stay alive.
+    await revokeFeedKey(actor, keyId);
+    throw new Error("The key could not be saved.");
+  }
   return {
     template: { tool: "n8n", fileName: made.fileName, workflow: made.workflow, startSheet: made.startSheet },
     credential: { name: made.credential!, type: "httpHeaderAuth", header: "Authorization", value: `Bearer ${secret}`, allowedDomain: new URL(siteUrl).host },

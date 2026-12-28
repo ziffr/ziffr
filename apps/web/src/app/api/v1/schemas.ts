@@ -1866,7 +1866,7 @@ export const KitOfferList = z.object({ items: z.array(KitOffer) });
 
 /** POST /api/v1/feed-proposals takes this (spec 0142). */
 export const CreateFeedProposal = z.strictObject({
-  feed: z.union([z.strictObject({ name: z.string().max(100) }), z.strictObject({ id: z.uuid() })]).describe("A new Feed by name, or an existing one by id."),
+  feed: z.union([z.strictObject({ name: z.string().max(100) }), z.strictObject({ id: z.string().regex(/^feed-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) })]).describe("A new Feed by name, or an existing one by id."),
   metrics: z.array(z.strictObject({ metric: z.string().max(200).describe("The Metric's slug."), figure: z.string().max(100).nullable().optional().describe("The template figure it takes.") })).min(1).max(50),
   template: z.string().max(100).describe("A template id, from GET /feed-proposals/templates."),
   sheet: z.strictObject({ id: z.string().max(300).optional(), tab: z.string().max(200).optional(), table: z.string().max(200).optional() }).nullable().optional().describe("Where the sheet a template reads is."),

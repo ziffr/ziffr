@@ -9,6 +9,20 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import { confirmFeed, declineFeed, newFeedCode } from "@/app/feed-proposal-actions";
 
+/** The one-time code, with the way back to the helper and the warning that no assistant gets it. */
+export function FeedCodeShown({ code }: { code: FeedCode }) {
+  return (
+    <div role="status" className="space-y-3 text-sm">
+      <p>Confirmed. Hand the code to your stack helper within {code.minutes} minutes. It works once.</p>
+      <p className="font-semibold">Never give this code to your assistant or paste it into a chat.</p>
+      {/* A plain link the person clicks: the helper listens on this machine only, and no script calls it. */}
+      {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={buttonVariants({ className: "h-auto min-h-11 max-w-full whitespace-normal py-2 text-center" })}>Return to the helper on this computer</a>}
+      <p>If the helper does not answer, type this code into it:</p>
+      <p className="break-all rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-3 font-mono text-base select-all">{code.code}</p>
+    </div>
+  );
+}
+
 /** The choices for a proposal that is open, or the code and a way to a new one for a confirmed or claimed one. */
 export function FeedProposalButtons({ id, status, seen, problem }: { id: number; status: "open" | "confirmed" | "claimed"; seen: string; problem: string | null }) {
   const router = useRouter();
@@ -26,13 +40,7 @@ export function FeedProposalButtons({ id, status, seen, problem }: { id: number;
   return (
     <div className="space-y-3">
       {code ? (
-        <div role="status" className="space-y-3 text-sm">
-          <p>Confirmed. Hand the code to your stack helper within {code.minutes} minutes. It works once.</p>
-          {/* A plain link the person clicks: the helper listens on this machine only, and no script calls it. */}
-          {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={buttonVariants({ className: "h-auto min-h-11 max-w-full whitespace-normal py-2 text-center" })}>Return to the helper on this computer</a>}
-          <p>If the helper does not answer, type this code into it:</p>
-          <p className="break-all rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-3 font-mono text-base select-all">{code.code}</p>
-        </div>
+        <FeedCodeShown code={code} />
       ) : status === "confirmed" ? (
         <p className="text-sm">You confirmed this. If the code was lost or ran out, ask for a new one; the old one stops working.</p>
       ) : status === "claimed" ? (

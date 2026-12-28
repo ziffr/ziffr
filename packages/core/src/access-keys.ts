@@ -130,7 +130,7 @@ type RevokedKey = { id: number; name: string; created_by: string; kind: string; 
 /** What follows a key's revocation in the actor's Workspace: an assistant's tokens and connection, and the Audit Log. */
 async function closeRevoked(actor: Actor, key: RevokedKey) {
   const assistant = key.kind === "assistant";
-  await endFeedProposals({ accessKeyIds: [key.id] });
+  await endFeedProposals({ accessKeyIds: [key.id] }, "connection removed");
   if (assistant) await db().from("assistant_tokens").delete().eq("access_key_id", key.id);
   // One Workspace of a connection ends alone; if it was the default, the default empties (the connection does not guess).
   if (key.connection_id) await db().from("assistant_connections").update({ default_workspace_id: null }).eq("id", key.connection_id).eq("default_workspace_id", actor.workspaceId);

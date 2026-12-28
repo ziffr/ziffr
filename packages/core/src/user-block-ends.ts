@@ -69,7 +69,7 @@ export async function endWhatBlockedPersonMade(personId: string): Promise<number
 
   for (const c of got(await db().from("calendar_links").delete().eq("person_id", id).select("workspace_id"))) bump(c.workspace_id, "calendarLinks");
   for (const l of got(await db().from("spreadsheet_links").delete().eq("person_id", id).select("workspace_id"))) bump(l.workspace_id, "spreadsheetLinks");
-  await endFeedProposals({ personId: id });
+  await endFeedProposals({ personId: id }, "blocked");
   // Open links in messages from Ziffr, in every Workspace, as for an Away.
   await endLinksOf(id, "blocked");
 
