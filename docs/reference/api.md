@@ -1507,7 +1507,7 @@ The Metrics a Total adds up that you see, with the periods each counts in, and w
 
 `PATCH /metrics/{slug}/total` · scope `metrics:edit`
 
-Needs metrics:read as well. Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. A change that names neither is refused. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. An assistant may not switch to the parts' targets while the Total has a target of its own.
+Needs metrics:read as well. Adds Metrics to a Total and chooses where its target comes from, for its owner and Editors. A change that names neither is refused. Nothing is taken out or ended: that is done on its page. A Total its owner opened is changed on its page only. A Metric added without `from` counts from the current period; `first_value` counts it from its first value and changes past sums. An assistant may not switch to the parts' targets while the Total has a target of its own (a range or a Target Series).
 
 **Parameters**
 
@@ -1521,7 +1521,7 @@ Needs metrics:read as well. Adds Metrics to a Total and chooses where its target
 | --- | --- | --- | --- |
 | `add` | array of object (at most 200) | no | Metrics to add, by slug; one already listed is left as it is. |
 | `add[].metric` | string, at most 200 characters | yes |  |
-| `add[].from` | string | no |  |
+| `add[].from` | string or string | no | A day: count from its period. Left out: from the current period. first_value: from its first value, which changes past sums. |
 | `targets` | `"own"`, `"parts"` | no |  |
 
 **Answer** (200)
