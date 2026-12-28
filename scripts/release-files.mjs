@@ -10,7 +10,7 @@ import { setDockerVersion } from "./release-lib.mjs";
 const [version, out] = process.argv.slice(2);
 if (!out) throw new Error("Give the version and the folder to write to.");
 mkdirSync(out, { recursive: true });
-for (const file of ["docker/compose.yml", "docker/install.sh"]) {
+for (const file of ["docker/compose.yml", "docker/install.sh", "docker/dev-stack.sh"]) {
   writeFileSync(join(out, basename(file)), setDockerVersion(readFileSync(file, "utf8"), version), { mode: 0o644 });
 }
 writeFileSync(join(out, "restore.sh"), readFileSync("docker/restore.sh"), { mode: 0o644 });

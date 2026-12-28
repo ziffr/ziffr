@@ -16,6 +16,10 @@ set -eu
 ZIFFR_VERSION=0.0.0-dev
 RELEASE_URL="https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}"
 here=$(cd "$(dirname "$0")" 2> /dev/null && pwd || pwd)
+# Neighbouring files are used only in a source checkout: a released copy always fetches the files of its own version,
+# not whatever happens to lie beside it (a download folder).
+source_checkout=""
+[ "$ZIFFR_VERSION" != 0.0.0-dev ] || source_checkout=1
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Ziffr developer stack: %s\n' "$*" >&2; exit 1; }
@@ -94,13 +98,15 @@ if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
   asked=1
   if consent; then make_key=1; fi
 
-  if [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
+  if [ -n "$source_checkout" ] && [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
   else curl -fsSL "${ZIFFR_COMPOSE_URL:-$RELEASE_URL/compose.yml}" -o "$dir/compose.yml" || fail "Could not download compose.yml."; fi
   image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
   [ -n "$image" ] || fail "compose.yml names no n8n image."
   hash=$(printf '%s' "$password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))") || fail "Could not prepare the Automation owner account."
+  # The redirect is inside the subshell: the file holds the password hash and must not be readable even for a moment.
   (
     umask 077
+    {
     say "# A developer stack on this machine only (docker/README.md, \"A developer stack\")."
     say "COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-ziffr-dev}"
     say "ZIFFR_HTTP_PORT=${ZIFFR_HTTP_PORT:-8180}"
@@ -115,7 +121,8 @@ if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
     say "ZIFFR_REMOTE_MCP=1"
     say "ZIFFR_AUTOMATION_OWNER_EMAIL='${email}'"
     say "ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH='${hash}'"
-  ) > "$dir/.env"
+    } > "$dir/.env"
+  )
   # This machine only, not the whole network.
   cat > "$dir/compose.override.yml" << 'YAML'
 services:
@@ -128,6 +135,9 @@ fi
 [ -f "$dir/.env" ] || fail "No developer stack in $dir yet: run sh dev-stack.sh"
 [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] || fail "$dir holds another kind of installation. Choose another folder with ZIFFR_DIR."
 email=$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)
+# On every start: the folder and the settings file are the owner's alone, whatever was done to them since.
+chmod 700 "$dir"
+chmod 600 "$dir/.env"
 # The settings file decides, not what this shell happens to have.
 unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT COMPOSE_PROJECT_NAME COMPOSE_PROFILES ZIFFR_DOMAIN ZIFFR_SMTP_URL ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
 url="http://localhost:$(setting ZIFFR_HTTP_PORT)"
@@ -135,7 +145,7 @@ n8n="http://localhost:$(setting ZIFFR_AUTOMATION_PORT)"
 
 if [ "$command" = start ]; then
   installer="$here/install.sh"
-  if [ ! -f "$installer" ]; then
+  if [ -z "$source_checkout" ] || [ ! -f "$installer" ]; then
     installer="$dir/install.sh"
     curl -fsSL "$RELEASE_URL/install.sh" -o "$installer" || fail "Could not download install.sh."
   fi
@@ -147,14 +157,21 @@ fi
 # The jobs of dev-stack.mjs, read once: `docker compose exec` would otherwise swallow the input meant for the job.
 jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null) || fail "The stack does not run, or its image is too old for this script."
 
-# Writes the stack helper's settings. $1: a new key or empty, $2: the Workspace id or empty.
-write_settings() {
-  mkdir -p "$helper_home" "$work"
-  chmod 700 "$helper_home"
+# The stack helper's settings with $1 (a new key or empty) and $2 (the Workspace id or empty), on standard output.
+merged() {
   old=""
-  [ ! -f "$settings" ] || old=$(cat "$settings")
-  new=$(printf '%s\n%s' "$1" "$old" | dc exec -T app node -e "$jobs" merge "$target" "$n8n" "$url" "$2" "$work") || return 1
-  (umask 077; printf '%s\n' "$new" > "$settings.new") && mv "$settings.new" "$settings" && chmod 600 "$settings"
+  [ ! -f "$settings" ] || old=$(cat "$settings") || return 1
+  printf '%s\n%s' "$1" "$old" | dc exec -T app node -e "$jobs" merge "$target" "$n8n" "$url" "$2" "$work"
+}
+# Whether write_settings would work: asked before a key is made that would then have nowhere to go.
+can_write() {
+  mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" && [ ! -d "$settings" ] && merged check "" > /dev/null \
+    && (umask 077; : > "$settings.new") && rm -f "$settings.new"
+}
+write_settings() {
+  mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" || return 1
+  new=$(merged "$1" "$2") || return 1
+  (umask 077; printf '%s\n' "$new" > "$settings.new") && mv -f "$settings.new" "$settings" && chmod 600 "$settings"
 }
 
 by_hand() {
@@ -164,10 +181,15 @@ by_hand() {
 if ! has_key; then
   if [ -z "$asked" ] && consent; then ask_password; make_key=1; fi
   if [ -n "$make_key" ]; then
-    if key=$(printf '%s' "$password" | dc exec -T automation node -e "$jobs" key http://127.0.0.1:5678 "$email") && write_settings "$key" ""; then
+    if ! can_write; then
+      say "No key was made: the stack helper's settings in $settings cannot be written (see above)."; by_hand
+    elif ! key=$(printf '%s' "$password" | dc exec -T automation node -e "$jobs" key http://127.0.0.1:5678 "$email"); then
+      say "The key could not be made."; by_hand
+    elif write_settings "$key" ""; then
       say "Wrote the n8n API key and the stack helper's settings to $settings."
     else
-      say "The key could not be made."; by_hand
+      say "The key was made, but $settings could not be written. The key still exists in Automation and nothing here holds it:"
+      say "delete it at $n8n, Settings, n8n API (its name starts with \"Ziffr stack helper\")."
     fi
     key=""
   else
