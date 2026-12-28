@@ -228,6 +228,7 @@ The owner account is never made through the public address: it answers 404 to n8
 |---|---|
 | `ZIFFR_AUTOMATION_DOMAIN` | The host name. Default `automation.<ZIFFR_DOMAIN>`. |
 | `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. |
+| `ZIFFR_AUTOMATION_MCP` | `on`: n8n's MCP server, for [your assistant](#let-your-assistant-build-automations). `off` or unset: it is off. |
 | `ZIFFR_AUTOMATION_PORT` | The port on 127.0.0.1. Default `5678`. |
 | `ZIFFR_AUTOMATION_OWNER_EMAIL`, `ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH` | The owner account, both or neither. |
 | `ZIFFR_AUTOMATION_OWNER` | `exists`: the owner account is already in Automation (checked at every start). Unset by default. |
@@ -235,15 +236,20 @@ The owner account is never made through the public address: it answers 404 to n8
 
 ### Let your assistant build automations
 
-An assistant on your computer (any program that speaks MCP, the open protocol for connecting tools) can build, change and run automations for you. Ziffr switches n8n's own MCP server on, at `<Automation address>/mcp-server/http`. It answers only to a signed-in caller, and not at all from outside when the editor is not public (`ZIFFR_AUTOMATION_PUBLIC=hooks`). The Automation address is `https://automation.<your domain>`, or `http://localhost:5678` on the server itself (from elsewhere, an SSH tunnel: `ssh -L 5678:localhost:5678 you@server`).
+An assistant on your computer (any program that speaks MCP, the open protocol for connecting tools) can build, change and run automations for you. For this Ziffr can switch n8n's own MCP server on, at `<Automation address>/mcp-server/http`.
+
+**Switching it on and off.** `ZIFFR_AUTOMATION_MCP=on` in the settings file, then `docker compose up -d`; `off`, or no line, switches it off. The installer writes `on` into the settings of a new installation with Automation. An upgrade never switches it on: add the line yourself if you want it. The setting decides, not the switch in n8n's editor.
+
+It answers only to a signed-in caller, and not at all from outside when the editor is not public (`ZIFFR_AUTOMATION_PUBLIC=hooks`). The Automation address is `https://automation.<your domain>`, or `http://localhost:5678` on the server itself (from elsewhere, an SSH tunnel: `ssh -L 5678:localhost:5678 you@server`).
 
 1. Sign in to Automation as its owner.
 2. **For what MCP cannot do** (import a file, create or delete stored sign-ins), create an n8n API key: **Settings → n8n API → Create an API key**. Give it an end date, for example 30 days.
 3. **Put the key only into your assistant's settings on your own computer.** Never paste it into a chat, commit it to a repository or enter it in Ziffr.
-4. Connect the assistant to the MCP address. It signs you in through your browser, or, if it cannot, takes the access token shown under **Settings → Instance-level MCP**. The n8n API key does not work there.
-5. In Automation, allow MCP for each automation the assistant may read and run: the menu of the automation, **Enable MCP access**.
+4. Under **Settings → Instance-level MCP**, set **Allowed callback URLs** to **Only trusted URLs** (n8n allows every address until you do).
+5. Connect the assistant to the MCP address. It signs you in through your browser, or, if it cannot, takes the access token shown on the same page. The n8n API key does not work there. Never approve a sign-in request you did not start yourself.
+6. In Automation, allow MCP for each automation the assistant may read and run: the menu of the automation, **Enable MCP access**.
 
-**What you give away.** The n8n API key is full control of that n8n: everything in it can be read, changed and deleted, and automations that use your stored sign-ins to other systems can be run. The MCP server reads and runs only the automations you marked; it can list the names of all of them, and it can create new ones.
+**What you give away.** The n8n API key is full control of that n8n: everything in it can be read, changed and deleted, and automations that use your stored sign-ins to other systems can be run. Over MCP the assistant reads and runs the automations you marked and can list the names of all of them. The marks do not limit what it can do otherwise: it can also build, publish and run new automations that use any stored sign-in you can use, and so send data, or the sign-in itself, elsewhere. Guard the MCP access token, and an assistant you signed in, like the API key.
 
 **Taking it back.** Delete the key under **Settings → n8n API** (it also stops at its end date). Remove the assistant under **Settings → Instance-level MCP**, where you can also replace the access token, which has no end date of its own.
 

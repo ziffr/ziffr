@@ -173,7 +173,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
 const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
 // Of Automation the app gets only what is worked out for it above, never its owner's password hash.
-for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_MCP", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -328,6 +328,7 @@ function envFile(values) {
  * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account: one
  * set here, or one that already exists (ZIFFR_AUTOMATION_OWNER=exists, checked in Automation's database).
  * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public.
+ * ZIFFR_AUTOMATION_MCP=on switches n8n's MCP server on; unset means off, so an upgrade never switches it on.
  */
 function automationSettings() {
   // Automation may call any address and send anything: the opposite of an Installation that must send nothing.
@@ -350,6 +351,8 @@ function automationSettings() {
   }
   const owner = (env.ZIFFR_AUTOMATION_OWNER ?? "").trim().toLowerCase();
   if (owner && owner !== "exists") fail('ZIFFR_AUTOMATION_OWNER can only be "exists" (Automation already has its owner account), or be left out.');
+  const mcp = (env.ZIFFR_AUTOMATION_MCP ?? "").trim().toLowerCase() || "off";
+  if (mcp !== "on" && mcp !== "off") fail('ZIFFR_AUTOMATION_MCP must be "on" or "off" (the default).');
   const editorUrl = editorAddress();
   const editorOpen = Boolean(domain && (hash || owner) && exposed === "all");
   // Refusing here also keeps n8n from starting (compose.yml: it waits for init), so a site the proxy still serves from
@@ -412,11 +415,11 @@ function automationSettings() {
       WEBHOOK_URL: `${hooks}/`,
       N8N_EDITOR_BASE_URL: url,
       N8N_PROXY_HOPS: "1",
-      // The MCP server at /mcp-server/http, for the owner's assistant (spec 0142): on, and set here rather than in the
-      // editor. It answers only a signed-in token, and reaches only the workflows the owner marks for it. Where the editor is
-      // not published, the proxy keeps it closed like the editor.
+      // The MCP server at /mcp-server/http, for the owner's assistant (spec 0142): switched here (ZIFFR_AUTOMATION_MCP),
+      // not in the editor. Its token can build, publish and run workflows with the stored credentials, so it is off unless
+      // asked for. Where the editor is not published, the proxy keeps it closed like the editor.
       N8N_MCP_MANAGED_BY_ENV: "true",
-      N8N_MCP_ACCESS_ENABLED: "true",
+      N8N_MCP_ACCESS_ENABLED: mcp === "on" ? "true" : "false",
       N8N_SECURE_COOKIE: editorOpen || url.startsWith("https:") ? "true" : "false",
       // Nothing is reported to n8n or fetched from it on its own.
       N8N_DIAGNOSTICS_ENABLED: "false",

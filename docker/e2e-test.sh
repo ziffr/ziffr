@@ -264,12 +264,17 @@ COMPOSE_PROFILES=automation compose_in up -d --wait --wait-timeout 600 > /dev/nu
 sleep 30 # n8n goes on loading after it reports healthy
 memory_budget 1700 || { echo "the stack with Automation uses more memory than its budget" >&2; exit 1; }
 ok "memory with Automation is within budget"
-# Both answer (401, not 404: they are on and want a signed-in caller).
-for path in mcp-server/http api/v1/workflows; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$ZIFFR_AUTOMATION_PORT/$path" || true)
-  [ "$code" = 401 ] || { echo "Automation's /$path answered $code instead of 401" >&2; exit 1; }
-done
-ok "Automation's MCP server and API answer and want a sign-in"
+answers() { # path code
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$ZIFFR_AUTOMATION_PORT/$1" || true)
+  [ "$code" = "$2" ] || { echo "Automation's /$1 answered $code instead of $2" >&2; exit 1; }
+}
+# 401: on, and wants a signed-in caller. The MCP server is off (404) until ZIFFR_AUTOMATION_MCP=on.
+answers api/v1/workflows 401
+answers mcp-server/http 404
+ok "Automation's API wants a sign-in, and its MCP server is off without the setting"
+COMPOSE_PROFILES=automation ZIFFR_AUTOMATION_MCP=on compose_in up -d --wait --wait-timeout 600 > /dev/null
+answers mcp-server/http 401
+ok "with ZIFFR_AUTOMATION_MCP=on the MCP server answers and wants a sign-in"
 compose_in --profile automation rm -sfv automation automation-gate automation-ca > /dev/null
 compose_in up -d --wait --wait-timeout 300 > /dev/null
 

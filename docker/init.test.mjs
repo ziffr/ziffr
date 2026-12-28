@@ -64,9 +64,9 @@ test("without a domain Automation is inside the stack and on this machine, with 
     const own = read("automation.env");
     assert.equal(value(own, "WEBHOOK_URL"), "https://automation.internal/");
     assert.equal(value(own, "N8N_SECURE_COOKIE"), "false");
-    // The MCP server for the owner's assistant is on (spec 0142).
+    // The MCP server for the owner's assistant is off unless asked for (spec 0142).
     assert.equal(value(own, "N8N_MCP_MANAGED_BY_ENV"), "true");
-    assert.equal(value(own, "N8N_MCP_ACCESS_ENABLED"), "true");
+    assert.equal(value(own, "N8N_MCP_ACCESS_ENABLED"), "false");
     assert.match(value(own, "N8N_ENCRYPTION_KEY"), /^[0-9a-f]{64}$/);
     // None of Ziffr's secrets.
     assert.doesNotMatch(own, /SUPABASE|ZIFFR_|JWT|PGPASSWORD/);
@@ -79,6 +79,20 @@ test("without a domain Automation is inside the stack and on this machine, with 
     assert.match(sites, /https:\/\/automation\.internal:8443 \{\n\t@hooks path \/webhook\/\* \/webhook-waiting\/\* \/form\/\* \/form-waiting\/\*\n\thandle @hooks \{\n\t\treverse_proxy automation:5678\n\t\}\n\thandle \{\n\t\trespond 404/);
     assert.doesNotMatch(sites, /webhook-test/);
     assert.equal(read("ca-needed"), "");
+  });
+});
+
+test("Automation's MCP server is on only when the setting says so", () => {
+  for (const [given, enabled] of [["on", "true"], [" ON ", "true"], ["off", "false"], ["", "false"]]) {
+    withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_MCP: given }, ({ result, read }) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(value(read("automation.env"), "N8N_MCP_ACCESS_ENABLED"), enabled, given);
+      assert.doesNotMatch(read("app.env"), /AUTOMATION_MCP/);
+    });
+  }
+  withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_MCP: "true" }, ({ result }) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ZIFFR_AUTOMATION_MCP must be/);
   });
 });
 
