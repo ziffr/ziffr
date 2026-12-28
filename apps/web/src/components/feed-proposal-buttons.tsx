@@ -29,7 +29,7 @@ export function FeedProposalButtons({ id, status, seen, problem }: { id: number;
         <div role="status" className="space-y-3 text-sm">
           <p>Confirmed. Hand the code to your stack helper within {code.minutes} minutes. It works once.</p>
           {/* A plain link the person clicks: the helper listens on this machine only, and no script calls it. */}
-          {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={buttonVariants({ className: "min-h-11" })}>Return to the helper on this computer</a>}
+          {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={buttonVariants({ className: "h-auto min-h-11 max-w-full whitespace-normal py-2 text-center" })}>Return to the helper on this computer</a>}
           <p>If the helper does not answer, type this code into it:</p>
           <p className="break-all rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-3 font-mono text-base select-all">{code.code}</p>
         </div>
