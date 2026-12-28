@@ -211,6 +211,8 @@ export type NewMetric = {
 /** What `metrics.update` may change of a Metric (scope metrics:edit): its description, Sources, Target Range and
  * Workflow. Each part left out stays; null clears an end of the Target Range, the Metric's own Attainment method or its Workflow. */
 export type MetricPatch = {
+  /** Hide from lists: a display setting, never a permission. Only the Metric's owner and the Workspace Owners. */
+  hidden?: boolean;
   unit_position?: Metric["unit_position"];
   decimals?: number;
   aggregation?: "sum" | "average" | "last" | "none";
