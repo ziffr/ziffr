@@ -1,0 +1,626 @@
+{
+  "format": "ziffr.pack/3",
+  "id": "ziffr/themes",
+  "name": "Themes",
+  "version": "1.0.0",
+  "summary": "Eleven looks for dashboards and decks, from calm greys and warm paper to vivid colours for a wall display and strong contrast for projectors and low vision.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.55",
+  "audience": {
+    "any": [
+      "functions",
+      "industries",
+      "employeeBands",
+      "segments"
+    ]
+  },
+  "contents": {
+    "themes": [
+      {
+        "key": "tokyo",
+        "theme": {
+          "format": "ziffr.theme/1",
+          "name": "Tokyo",
+          "colors": {
+            "canvas": "#0B0A1A",
+            "surface": "#14122B",
+            "ink": "#F1EEFF",
+            "muted": "#A39FCC",
+            "rule": "#2E2A5A",
+            "accent": "#FF3EA5",
+            "good": "#2EE6A6",
+            "bad": "#FF4D6D",
+            "band": "#211E45",
+            "data": [
+              "#FF3EA5",
+              "#38BDF8",
+              "#FACC15",
+              "#A78BFA"
+            ]
+          },
+          "fonts": {
+            "heading": "inter",
+            "body": "inter",
+            "figures": "geist-mono"
+          },
+          "radius": 6,
+          "cards": "flat",
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "paris",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Paris",
+          "colors": {
+            "canvas": "#EFE6DA",
+            "surface": "#FBF6EE",
+            "ink": "#2B1F1A",
+            "muted": "#6B5A4E",
+            "rule": "#DACBB8",
+            "accent": "#9B2C3B",
+            "good": "#2F6B3A",
+            "bad": "#B3261E",
+            "band": "#EADFCF",
+            "data": [
+              "#9B2C3B",
+              "#A06A12",
+              "#6B7F5E",
+              "#3F4A6B"
+            ]
+          },
+          "fonts": {
+            "heading": "playfair",
+            "body": "source-serif",
+            "figures": "source-serif"
+          },
+          "radius": 4,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#17110E",
+            "surface": "#211914",
+            "ink": "#F1E7DA",
+            "muted": "#B5A596",
+            "rule": "#3A2D25",
+            "accent": "#E0707F",
+            "good": "#8CDB9B",
+            "bad": "#EB5545",
+            "band": "#2D221B",
+            "data": [
+              "#E0707F",
+              "#D9A441",
+              "#8FAE80",
+              "#8E9BD0"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 52,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "survey",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Survey",
+          "colors": {
+            "canvas": "#E9EDF0",
+            "surface": "#E9EDF0",
+            "ink": "#0E171E",
+            "muted": "#465259",
+            "rule": "#C5CCD0",
+            "accent": "#397100",
+            "good": "#326829",
+            "bad": "#A02D00",
+            "band": "#D9DFE3",
+            "data": [
+              "#397100",
+              "#4F606D",
+              "#2C373F"
+            ]
+          },
+          "fonts": {
+            "heading": "geologica-sharp",
+            "body": "geologica",
+            "figures": "geologica-sharp"
+          },
+          "radius": 4,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#04090C",
+            "surface": "#04090C",
+            "ink": "#EBEFF2",
+            "muted": "#8F9AA0",
+            "rule": "#20282C",
+            "accent": "#BCF053",
+            "good": "#BCF053",
+            "bad": "#F99E63",
+            "band": "#111A1F",
+            "data": [
+              "#BCF053",
+              "#86A3B3",
+              "#BDC6CA"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "graphite",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Graphite",
+          "colors": {
+            "canvas": "#EDEDEC",
+            "surface": "#FAFAF9",
+            "ink": "#1F2124",
+            "muted": "#5B5F65",
+            "rule": "#D6D6D3",
+            "accent": "#3D5A73",
+            "good": "#1D7558",
+            "bad": "#AB3A2C",
+            "band": "#E3E3E0",
+            "data": [
+              "#34383E",
+              "#4F7696",
+              "#83868C",
+              "#8A6D4B",
+              "#566F66"
+            ]
+          },
+          "fonts": {
+            "heading": "geologica-sharp",
+            "body": "inter",
+            "figures": "ibm-plex-mono"
+          },
+          "radius": 4,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#111214",
+            "surface": "#1A1C1F",
+            "ink": "#E8E9EA",
+            "muted": "#A2A6AC",
+            "rule": "#2E3135",
+            "accent": "#93B4CF",
+            "good": "#5BCBA2",
+            "bad": "#EF8370",
+            "band": "#26292D",
+            "data": [
+              "#D9DBDE",
+              "#7FA8C9",
+              "#868B93",
+              "#C3A27C",
+              "#8FAEA3"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "forest",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Forest",
+          "colors": {
+            "canvas": "#E8EDE6",
+            "surface": "#FBFCF9",
+            "ink": "#18281F",
+            "muted": "#53655A",
+            "rule": "#D3DCD0",
+            "accent": "#24573F",
+            "good": "#1C7263",
+            "bad": "#A83E28",
+            "band": "#E0E8DB",
+            "data": [
+              "#24573F",
+              "#6E8B4E",
+              "#9A6B35",
+              "#3F7580",
+              "#7D6A58"
+            ]
+          },
+          "fonts": {
+            "heading": "newsreader",
+            "body": "libre-franklin",
+            "figures": "libre-franklin"
+          },
+          "radius": 8,
+          "cards": "paper",
+          "dark": {
+            "canvas": "#0C1410",
+            "surface": "#131E18",
+            "ink": "#E5EEE6",
+            "muted": "#9AAEA0",
+            "rule": "#27372D",
+            "accent": "#8CCBA4",
+            "good": "#62D3BC",
+            "bad": "#F0866A",
+            "band": "#1E2D24",
+            "data": [
+              "#7FC299",
+              "#B3CB7F",
+              "#D9A56A",
+              "#7DB8C4",
+              "#B8A48F"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "sand",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Sand",
+          "colors": {
+            "canvas": "#F0E9DC",
+            "surface": "#FCF8F0",
+            "ink": "#2B251C",
+            "muted": "#6A604F",
+            "rule": "#DED3BF",
+            "accent": "#2F5470",
+            "good": "#2C7159",
+            "bad": "#A93B2F",
+            "band": "#EDE3CF",
+            "data": [
+              "#2F5470",
+              "#A0702A",
+              "#6F7A55",
+              "#8C5A48",
+              "#7B7365"
+            ]
+          },
+          "fonts": {
+            "heading": "source-serif",
+            "body": "ibm-plex-sans",
+            "figures": "source-serif"
+          },
+          "radius": 2,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#17140F",
+            "surface": "#201C15",
+            "ink": "#EFE8D9",
+            "muted": "#B0A58F",
+            "rule": "#383125",
+            "accent": "#93BBD8",
+            "good": "#66C7A1",
+            "bad": "#EE8674",
+            "band": "#2D271D",
+            "data": [
+              "#93BBD8",
+              "#D9AC66",
+              "#AFBC8B",
+              "#CF9A86",
+              "#A89F8E"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "terracotta",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Terracotta",
+          "colors": {
+            "canvas": "#F4E9E1",
+            "surface": "#FFFAF6",
+            "ink": "#33201A",
+            "muted": "#73584D",
+            "rule": "#E7D5CA",
+            "accent": "#A4472A",
+            "good": "#1F6F68",
+            "bad": "#A82F3D",
+            "band": "#F3E1D4",
+            "data": [
+              "#B4512F",
+              "#5F6E3A",
+              "#B07A1E",
+              "#2F6670",
+              "#8D5B6B"
+            ]
+          },
+          "fonts": {
+            "heading": "bricolage-grotesque",
+            "body": "libre-franklin",
+            "figures": "bricolage-grotesque"
+          },
+          "radius": 14,
+          "cards": "paper",
+          "dark": {
+            "canvas": "#1A100D",
+            "surface": "#241714",
+            "ink": "#F4E7E0",
+            "muted": "#BDA297",
+            "rule": "#3F2B25",
+            "accent": "#F09A78",
+            "good": "#5CCBBC",
+            "bad": "#FF7F8E",
+            "band": "#33221D",
+            "data": [
+              "#E8916F",
+              "#B4C07C",
+              "#E3B15C",
+              "#7FBCC4",
+              "#CF9BAD"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "plum",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Plum",
+          "colors": {
+            "canvas": "#EFE9EF",
+            "surface": "#FCFAFC",
+            "ink": "#2A1A2E",
+            "muted": "#66556B",
+            "rule": "#DFD3E0",
+            "accent": "#6D2E6B",
+            "good": "#196F63",
+            "bad": "#B23A22",
+            "band": "#EBE0EC",
+            "data": [
+              "#6D2E6B",
+              "#B25078",
+              "#8A6A24",
+              "#47708F",
+              "#7A6A80"
+            ]
+          },
+          "fonts": {
+            "heading": "playfair",
+            "body": "inter",
+            "figures": "inter"
+          },
+          "radius": 10,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#140E17",
+            "surface": "#1F1523",
+            "ink": "#F0E8F2",
+            "muted": "#B3A2B8",
+            "rule": "#38283E",
+            "accent": "#D79BD4",
+            "good": "#55CDB8",
+            "bad": "#FA8A6E",
+            "band": "#2E2033",
+            "data": [
+              "#CE8FCB",
+              "#EC90B2",
+              "#D6B567",
+              "#8DB8D8",
+              "#A999B0"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 24
+          }
+        }
+      },
+      {
+        "key": "night-signal",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Night Signal",
+          "colors": {
+            "canvas": "#ECEEF4",
+            "surface": "#FFFFFF",
+            "ink": "#0E1020",
+            "muted": "#4E536B",
+            "rule": "#D5D8E5",
+            "accent": "#4B34D6",
+            "good": "#00766C",
+            "bad": "#C3163F",
+            "band": "#E4E6F2",
+            "data": [
+              "#4B34D6",
+              "#00808C",
+              "#C01C86",
+              "#5C7A00",
+              "#B85400"
+            ]
+          },
+          "fonts": {
+            "heading": "bricolage-condensed",
+            "body": "ibm-plex-sans",
+            "figures": "bricolage-condensed"
+          },
+          "radius": 6,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#06070D",
+            "surface": "#0F111C",
+            "ink": "#F2F4FF",
+            "muted": "#A4A9C4",
+            "rule": "#262A40",
+            "accent": "#C6F432",
+            "good": "#2DF5B5",
+            "bad": "#FF5C77",
+            "band": "#1B1E30",
+            "data": [
+              "#C6F432",
+              "#2EE6F0",
+              "#FF5FC8",
+              "#A58BFF",
+              "#FFB020"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 28
+          }
+        }
+      },
+      {
+        "key": "citrus",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Citrus",
+          "colors": {
+            "canvas": "#FFF0B8",
+            "surface": "#FFFDF4",
+            "ink": "#20240F",
+            "muted": "#5A5C3E",
+            "rule": "#EEDFA0",
+            "accent": "#A84300",
+            "good": "#0F7048",
+            "bad": "#B8221F",
+            "band": "#FFF0B0",
+            "data": [
+              "#D35400",
+              "#4E7D0E",
+              "#A67C00",
+              "#0B7A75",
+              "#C2255C"
+            ]
+          },
+          "fonts": {
+            "heading": "geologica",
+            "body": "geologica",
+            "figures": "geologica"
+          },
+          "radius": 18,
+          "cards": "plain",
+          "dark": {
+            "canvas": "#141503",
+            "surface": "#1F210A",
+            "ink": "#FBF8E1",
+            "muted": "#BEBC93",
+            "rule": "#3A3D17",
+            "accent": "#FFB347",
+            "good": "#4FE3A0",
+            "bad": "#FF7A66",
+            "band": "#2F3210",
+            "data": [
+              "#FF9F1C",
+              "#B5E048",
+              "#FFDD33",
+              "#3DDAD0",
+              "#FF7AA2"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 28
+          }
+        }
+      },
+      {
+        "key": "full-contrast",
+        "theme": {
+          "format": "ziffr.theme/3",
+          "name": "Full Contrast",
+          "colors": {
+            "canvas": "#FFFFFF",
+            "surface": "#FFFFFF",
+            "ink": "#000000",
+            "muted": "#262626",
+            "rule": "#595959",
+            "accent": "#00309C",
+            "good": "#004C8C",
+            "bad": "#9E3D00",
+            "band": "#FFE97A",
+            "data": [
+              "#00309C",
+              "#000000",
+              "#8A3B00",
+              "#6A006A",
+              "#00595C"
+            ]
+          },
+          "fonts": {
+            "heading": "ibm-plex-sans",
+            "body": "ibm-plex-sans",
+            "figures": "ibm-plex-sans"
+          },
+          "radius": 4,
+          "cards": "flat",
+          "dark": {
+            "canvas": "#000000",
+            "surface": "#000000",
+            "ink": "#FFFFFF",
+            "muted": "#E0E0E0",
+            "rule": "#A6A6A6",
+            "accent": "#FFE14D",
+            "good": "#70CCFF",
+            "bad": "#FF9A4D",
+            "band": "#333300",
+            "data": [
+              "#FFE14D",
+              "#FFFFFF",
+              "#66E0FF",
+              "#FF9CF0",
+              "#9DFF8A"
+            ]
+          },
+          "slides": {
+            "logoPosition": "top-right",
+            "logoWidth": 140,
+            "showSlideNumber": true,
+            "titleSize": 56,
+            "bodySize": 28
+          }
+        }
+      }
+    ]
+  }
+}
