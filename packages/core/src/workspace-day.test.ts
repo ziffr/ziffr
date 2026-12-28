@@ -64,7 +64,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/installation-usage.ts": [1, "The Installation's usage is counted in UTC days across Workspaces."],
   "packages/core/src/held-sending-settings.ts": [1, "Which View Links still work: an expiry, counted in UTC as in view-links.ts."],
   "packages/core/src/metric-delete.ts": [1, "Which View Links still work: an expiry."],
-  "packages/core/src/metrics.ts": [2, "Which View Links still work: an expiry, for a delete and for what holds a test copy."],
+  "packages/core/src/metrics.ts": [1, "Which View Links still work: an expiry."],
   "packages/core/src/pack-set-up-next.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/paid-plan.ts": [1, "The day a paid plan changes or ends, counted in UTC as billing names it; not a day of a Period."],
   "packages/core/src/period-figure-soak.soak.ts": [1, "The night's seed is taken from the UTC date of the run; no Workspace, no Period."],

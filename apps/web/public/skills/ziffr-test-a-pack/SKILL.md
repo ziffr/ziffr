@@ -1,19 +1,19 @@
 ---
 name: ziffr-test-a-pack
-description: Test a Ziffr Starter Kit file (Pack) safely before anyone else sees it, with made-up numbers in the person's own Nordwind Workspace. Use when asked to test, try or check a Starter Kit or Pack.
+description: Check a Ziffr Starter Kit file (Pack) for mistakes, then try it in a new Workspace before anyone else uses it. Use when asked to test, try or check a Starter Kit or Pack.
 ---
 
 # Test a Starter Kit safely
 
-A test installs the file into the person's own Nordwind Workspace, a practice copy that only they see and that sends nothing. Their real Workspace is not changed.
+First check the file, which writes nothing. Then try it in a new Workspace, added the same way anyone would add it.
 
 ## Steps
 
-1. If there is a copy of Ziffr's code (https://github.com/ziffr/ziffr), check the file first: `pnpm install`, `pnpm --filter @ziffr/pack build`, `node packages/pack/dist/cli.js check my-kit.pack.json`.
-2. The person opens **Developer**, then **Test**, picks a draft or uploads the file and presses **Install and check**. Ziffr sets it up with the preselected answers and made-up numbers. MCP cannot do this step.
-3. Ask for what Ziffr lists: the mistakes in the file, and what it could not set up. Fix the file and test again; a new test replaces the earlier copy. A kit set up outside a test is never replaced, and a kit with a price is not tested: test a copy without the price. A large kit may not fit in the Nordwind Workspace and is then installed in part.
-4. With **Open it**, the person looks at every dashboard: names, units, decimals, periods, targets, and whether each derived number is right.
-5. Afterwards they press **Remove the test copy**.
+1. If there is a copy of Ziffr's code (https://github.com/ziffr/ziffr), check the file there first: `pnpm install`, `pnpm --filter @ziffr/pack build`, `node packages/pack/dist/cli.js check my-kit.pack.json`.
+2. The person opens **Developer**, then **Test**, picks a draft or uploads the file and presses **Check**. Ziffr lists the mistakes, what the file brings, what is still needed and its texts for assistants. Nothing is written. MCP cannot do this step.
+3. Fix the file and check again until there are no mistakes.
+4. To try it, the person makes a new Workspace and, with it open, goes to **Starter Kits** and chooses **Import from file** (they download a draft's file first). Tell them before they do: a new Workspace is a regular one. It can send real messages to the people they ask, and it counts towards their plan. They can delete it afterwards.
+5. The person sets the kit up and looks at every dashboard: names, units, decimals, periods, targets, and whether each derived number is right.
 
 ## Look for
 
