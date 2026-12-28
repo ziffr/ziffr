@@ -1,0 +1,5 @@
+---
+"@ziffr/web": minor
+---
+
+Developer tools: switch them on in your profile to get a Developer page with Design (the Playground), your Starter Kit drafts, a safe test install in your Nordwind Workspace that you can remove again, and how to connect Claude with three skills to download. "My Starter Kits" moved there; old addresses lead to the new ones. New Developer guide on the docs site.

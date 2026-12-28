@@ -21,7 +21,7 @@ Where the sidebar does not list it for you (a Member while My Starter Kits is of
 | --- | --- | --- |
 | **Find a Starter Kit** | Owners and Admins. It opens first. | [Starter Kits from the Marketplace](#from-the-marketplace), or [Ziffr's own](#ziffrs-own-starter-kits) while the Marketplace connection is off. **Import from file** is at the top right (under the title on a phone). A line names each installed Starter Kit that was withdrawn or has a newer version, with **See Installed**. |
 | **Installed** | Everyone but Guests. The number says how many there are. | [The installed Starter Kits](#the-installed-starter-kits), new versions offered and, where My Starter Kits is off, [Export as Starter Kit](#export-as-starter-kit). |
-| **My Starter Kits** | Owners, Admins and Members, where it is switched on. | Your own Starter Kit Drafts. |
+| **My Starter Kits** (opens **Developer → Starter Kits**) | Owners, Admins and Members, where it is switched on. | Your own Starter Kit Drafts. |
 
 Someone with only one view sees its content without a choice of views.
 
@@ -365,6 +365,8 @@ To unlock it, an Owner or Admin gives the **unlock number** shown on that page t
 Unchanged, unused items are removed. Items you changed and Themes in use stay, no longer marked as from the Starter Kit. Metrics and everything else made from it stay. If a kept Theme still shows the Starter Kit's logo, **Also remove the author's logo from this Theme** is ticked for you; a logo you chose stays. The Audit Log records it, with how many Themes lost the logo. Themes that a dashboard, deck or Workspace default uses are kept.
 
 ## My Starter Kits
+
+Your drafts are under **Developer → Starter Kits**; the view **My Starter Kits** on the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, you can also try a draft in your Nordwind Workspace under **Developer → Test**.
 
 **My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then a view of the Starter Kits page for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
 

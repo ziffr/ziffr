@@ -798,6 +798,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportMetricValues` (metric-values-export.ts): the CSV download of chosen Metrics for a signed-in person (spec 0056); a program reads values through the API with its scopes and its own log, and the function refuses an Access Key
 - `exportMetricRecord` (metric-record.ts): the ZIP a Metric Owner downloads before deleting Metrics in the app (spec 0065); the function refuses an Access Key
 - `deleteChosenMetrics` (metric-delete.ts): the app's deletion, behind the record download and typed words (spec 0065); a program deletes one unused Metric with `deleteMetricWithKey`
+- `metricsHeldFromOutside` (metrics.ts): a check, not an action: whether something outside a test copy still uses its Metrics, asked before Test replaces or removes it
 - `archiveChosenMetrics` (metric-delete.ts): "Archive instead" in the app's deletion window; a program archives one Metric at a time
 - `archiveEach` (archived-metrics.ts): several Metrics at once, for the app's Usage page and deletion window; a program archives one at a time
 - `deletedInLink` (view-links.ts): what the app says before a View Link to a Snapshot is made (spec 0065); reads Workspace words, which opening needs the Workspace's key for (spec 0028)
@@ -935,6 +936,10 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `takeMetricOffHidden` (take-off.ts): taking a Metric off dashboards and decks its owner cannot see is a person's decision at the Metric's page, so a key must not do it (#2958)
 - `lockedAnalyses` (analyses-locked.ts): which picker questions the Workspace plan leaves out, shown greyed on the Analyze page; programs get the plain refusal from the run itself (#3123)
 - `runAnalysisSteps` (analyses-save.ts): the building block that stops a Workflow or Recipe run at the first paid question the plan does not include (spec 0116); no step of a Workflow or a Key's call runs an Analysis yet, so no route reaches it
+- `listPackTestCopies` (pack-test.ts): Developer, Test; the test copies in one's own Practice Workspace, shown on that page
+- `testPack` (pack-test.ts): Developer, Test; trying a Starter Kit is a person looking at the result, so no key does it
+- `removePackTestCopy` (pack-test.ts): Developer, Test; removing a test copy deletes Metrics and dashboards, a person's decision
+- `setMyDeveloperTools` (profile.ts): one's own menu switch
 - `installPackReport` (packs.ts): `installPack` with the Recipes left out named; installing a Starter Kit is a person's decision on the Packs page, so a key does not do it
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused

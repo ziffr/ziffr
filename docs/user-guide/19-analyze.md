@@ -256,7 +256,7 @@ A View Design says which Metrics it takes, what it draws and which Theme colours
 
 ## Playground
 
-Owners and Admins open it with **Open the Playground** in the Library, or **Write your own method** below the questions.
+Owners and Admins open it with **Open the Playground** in the Library, under **Developer → Design** (with Developer tools switched on), or **Write your own method** below the questions.
 
 1. In **Start from**, choose a built-in View or Analysis Recipe (moving average, growth, linear trend, seasonality, unusual periods, correlation, share of a total), or **Upload** a file, or paste one.
 2. Edit the file on the left; the drawing on the right follows. Each mistake is listed with its line; choose one to go to it. Until the file passes, the drawing keeps the last good version.

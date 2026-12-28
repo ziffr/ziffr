@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow, Server } from "lucide-react";
+import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, Code2, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow, Server } from "lucide-react";
 import { forGuest } from "@/lib/guest-menu";
 import { AppearanceMenuGroup, PhoneAppearance } from "@/components/appearance-menu";
 import { INSTALLATION, MAIN, SERVER, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
@@ -160,6 +160,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <SidebarFooter>
             {upgrade && <SidebarUpgradeBox offer={upgrade} />}
             <HelpSidebarItem guide={guide} />
+            {account?.developer && <SidebarItem render={<Link href="/developer-tools" onClick={() => go("/developer-tools")} />} icon={<Code2 aria-hidden />} label="Developer" active={on("/developer-tools", isOn(path, "/developer-tools"))} />}
             {account && <UserMenu account={account} />}
             {people && <DemoMenu people={people} />}
           </SidebarFooter>
@@ -530,6 +531,8 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         )}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
         <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
+        {/* Phones open on the Packs tab: the Design editor wants a larger screen. */}
+        {account?.developer && <li><MenuRow render={<Link href="/developer-tools/packs" />} icon={<Code2 aria-hidden />} active={isOn(path, "/developer-tools")}>Developer</MenuRow></li>}
       </ul>
       {demoPages && (
         <>

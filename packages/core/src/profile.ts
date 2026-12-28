@@ -92,6 +92,24 @@ export async function setMyAppearance(actor: Actor, choice: unknown): Promise<Ap
   return choice as Appearance;
 }
 
+/** Whether the actor switched Developer tools on for themselves (GLOSSARY: Developer tools). It only shows or hides the
+ * Developer entry in their own menu and grants nothing. Read with the Appearance, in one query per request. */
+export async function myDeveloperTools(actor: Pick<Actor, "personId">): Promise<boolean> {
+  return (await profileSettingsOf(actor.personId))?.developer_tools === true;
+}
+
+/** Switches the actor's own Developer tools on or off; there is no person to pass, so nobody else's can change. Not for
+ * Guests, keys, the demo or its people. */
+export async function setMyDeveloperTools(actor: Actor, on: unknown): Promise<void> {
+  await assertOwnRealProfile(actor);
+  await assertNotMadeUp(actor, "change a profile");
+  if (actor.role === "guest") throw new Forbidden("Developer tools are not for Guests.");
+  if (typeof on !== "boolean") throw new Error("Pick on or off.");
+  const { error } = await db().from("profiles").update({ developer_tools: on }).eq("id", actor.personId);
+  settingsChanged();
+  if (error) throw new Error("Developer tools could not be switched.");
+}
+
 /** What the actor's own Deliveries page shows: their account-wide Delivery Preferences, their override for this Workspace and the team default beside them, whether
  * they stopped Prompts and reminders by email here, and their Away dates. Nobody else's. */
 export async function myDeliverySettings(actor: Actor) {

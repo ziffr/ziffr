@@ -44,6 +44,14 @@ export async function setMyBusinessFunction(value: string | null) {
   });
 }
 
+/** Switches "Developer tools" for yourself: whether Developer shows in your menu. It grants nothing. */
+export async function setDeveloperTools(on: boolean) {
+  return attempt(async () => {
+    await profile.setMyDeveloperTools(await currentActor(), on);
+    revalidatePath("/", "layout");
+  });
+}
+
 /** Sets how Ziffr's own screens are drawn for you (GLOSSARY: Appearance). A person's choice is stored by the core and
  * follows them to every device; the browser keeps a copy for the sign-in page. In the demo, where nothing is stored,
  * only the browser's copy is set. */

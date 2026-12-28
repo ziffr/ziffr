@@ -104,7 +104,7 @@ export function QuestionSheet({ open, onOpenChange, list, failed, writes, onPick
               <LockedHelp help={list?.planHelp} />
             </div>
           )}
-          {writes && <p className="border-t border-[var(--border)] pt-3 text-xs text-muted-foreground">Can&rsquo;t find the question you want? <Link href="/settings/library/playground" className="text-primary underline-offset-4 hover:underline">Write your own method</Link></p>}
+          {writes && <p className="border-t border-[var(--border)] pt-3 text-xs text-muted-foreground">Can&rsquo;t find the question you want? <Link href="/developer-tools" className="text-primary underline-offset-4 hover:underline">Write your own method</Link></p>}
         </div>
       </SheetContent>
     </Sheet>
