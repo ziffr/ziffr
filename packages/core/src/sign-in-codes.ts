@@ -35,20 +35,20 @@ export async function issueSignInCode(address: string, token: string, kind: Code
     token_sealed: sealSecret(token, `sign-in-code:${row}`, key("seal")),
     kind,
     expires_at: new Date(Date.now() + CODE_LIFETIME_SECONDS * 1000).toISOString(),
+    wrong_tries: 0,
   });
   if (stale || error) throw new Error("The Sign-in Code could not be kept.");
   return code;
 }
 
-/** Takes the code, once: what it stands for, or null for a wrong, used, old or unknown one. The match and the removal
- * are one statement, so of two tries at once only one gets it. Count the try (claimSignInCodeTry) before calling. */
+/** Takes the code, once: what it stands for, or null for a wrong, used, old or unknown one. The database matches,
+ * counts a wrong try (the fifth ends the code) and removes in one step. Count the try (claimSignInCodeTry) before calling. */
 export async function takeSignInCode(address: string, code: string): Promise<{ tokenHash: string; type: CodeKind } | null> {
   const row = signInCodeKey(address);
-  const { data, error } = await db().from("sign_in_codes").delete()
-    .eq("address_key", row).eq("code_mac", codeMac(address, code)).gt("expires_at", new Date().toISOString())
-    .select("token_sealed, kind").maybeSingle();
+  const { data: rows, error } = await db().rpc("take_sign_in_code", { p_address_key: row, p_code_mac: codeMac(address, code) });
   if (error) throw new Error("Sign-in is not available right now. Try again in a minute.");
+  const data = (rows as { token_sealed: string; kind: CodeKind }[] | null)?.[0];
   if (!data) return null;
-  const tokenHash = openSecret(data.token_sealed as string, `sign-in-code:${row}`, key("seal"));
-  return tokenHash ? { tokenHash, type: data.kind as CodeKind } : null;
+  const tokenHash = openSecret(data.token_sealed, `sign-in-code:${row}`, key("seal"));
+  return tokenHash ? { tokenHash, type: data.kind } : null;
 }

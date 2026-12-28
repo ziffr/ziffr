@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "./db";
 import { erasePerson } from "./erase-person";
 import { issueSignInCode, signInCodeKey, takeSignInCode } from "./sign-in-codes";
-import { claimSignInCodeTry, claimSignInLink, CODE_TRIES_PER_ADDRESS, CODE_TRIES_PER_PLACE, codeTryKey } from "./sign-in-limits";
+import { claimSignInCodeTry, claimSignInLink, CODE_TRIES_PER_ADDRESS, CODE_TRIES_PER_DAY, CODE_TRIES_PER_PLACE, codeTryKey } from "./sign-in-limits";
 
 const client = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 const address = () => `code-${crypto.randomUUID()}@example.com`;
@@ -65,6 +65,30 @@ describe("the Sign-in Code", () => {
     const { code } = await issued(email);
     const both = await Promise.all([takeSignInCode(email, code), takeSignInCode(email, code)]);
     expect(both.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("ends after five wrong tries, also when they come at once, and a new email starts again", async () => {
+    const email = address();
+    const four = await issued(email);
+    for (let i = 0; i < 4; i++) expect(await takeSignInCode(email, other(four.code))).toBeNull();
+    expect((await takeSignInCode(email, four.code))!.tokenHash).toBe(four.token);
+
+    const five = await issued(email);
+    await Promise.all(Array.from({ length: 5 }, () => takeSignInCode(email, other(five.code))));
+    expect(await takeSignInCode(email, five.code)).toBeNull();
+
+    const next = await issued(email);
+    expect((await takeSignInCode(email, next.code))!.tokenHash).toBe(next.token);
+  });
+
+  it("may be tried only so often in a day, while a link can still be asked for", async () => {
+    const email = address();
+    const earlier = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const rows = Array.from({ length: CODE_TRIES_PER_DAY - 1 }, () => ({ address_key: codeTryKey(email), at: earlier }));
+    await db().from("sign_in_requests").insert(rows).throwOnError();
+    expect(await claimSignInCodeTry(email, null)).toBe(true);
+    expect(await claimSignInCodeTry(email, null)).toBe(false);
+    expect(await claimSignInLink(email, null)).toBe(true);
   });
 
   it("may be tried only so often per address and place, and from anywhere", async () => {

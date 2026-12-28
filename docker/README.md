@@ -126,7 +126,7 @@ servers {
 }
 ```
 
-If you replace the Caddyfile, keep this line in the block that forwards to `auth:9999`, so the sign-in service's own limits apply per client:
+If you replace the Caddyfile, keep this line in the block that forwards to `auth:9999`:
 
 ```caddyfile
 reverse_proxy auth:9999 {

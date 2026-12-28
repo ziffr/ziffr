@@ -27,7 +27,7 @@ const DEMO_ONLY = "Signing in is off here: this Ziffr is a public demo.";
 const SHOWCASE_ONLY_SIGN_IN = "Signing in by email or with a provider is off here: this Ziffr holds Showcases only. Use the link you were given.";
 const BOT_CHECK = "The check against bots did not pass. Try it again.";
 const WRONG_CODE = "That code did not work. Check it, or ask for a new email.";
-const TOO_MANY_TRIES = "Too many tries. Use the link in the email, or try again in an hour.";
+const TOO_MANY_TRIES = "Too many tries. Use the link in the email, or try again later.";
 
 // Both return what went wrong instead of throwing it: a production build replaces a thrown message with a generic
 // one ("An error occurred in the Server Components render"), and the person would never learn why.

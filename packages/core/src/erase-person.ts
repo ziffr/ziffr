@@ -108,6 +108,13 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   const mailbox = address ? mailboxKey(address) : null;
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
   const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
+  if (address) {
+    // The code and the tries counted on codes, which the function below does not know. Before it: afterwards the
+    // address is gone, and a repeated run could no longer find them.
+    const { error: codes } = await db().from("sign_in_codes").delete().eq("address_key", signInCodeKey(address));
+    const { error: tries } = await db().from("sign_in_requests").delete().eq("address_key", codeTryKey(address));
+    if (codes || tries) throw new ServerFault(FAILED);
+  }
   await opts?.stillMine?.(); // the lease once more, right before the erasing call (the scan above may have been long)
   const { data, error } = await db().rpc(opts?.onlyNewIn ? "erase_new_account" : "erase_person", {
     ...(opts?.onlyNewIn ? { p_session: opts.onlyNewIn } : {}),
@@ -126,12 +133,6 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   if (outcome === "only_admin") throw new Refused("You are the only Installation Admin and other people use this Installation. Add another Installation Admin first.");
   if (outcome === "not_a_person") throw new Forbidden("Only a person who signs in can be erased.");
   if (outcome !== "ok") throw new ServerFault(FAILED);
-  if (address) {
-    // The rows of this address that the function above does not know: the code and the tries counted on codes.
-    const { error: codes } = await db().from("sign_in_codes").delete().eq("address_key", signInCodeKey(address));
-    const { error: tries } = await db().from("sign_in_requests").delete().eq("address_key", codeTryKey(address));
-    if (codes || tries) throw new ServerFault(FAILED);
-  }
   if (signIn) {
     // Admin sessions are keyed by the sign-in id, which the generic row erasure cannot match (it compares the profile id).
     const { error: sessions } = await db().from("admin_sessions").delete().eq("auth_user_id", signIn);

@@ -58,6 +58,8 @@ export const CODE_TRIES_PER_PLACE = 10;
 export const CODE_TRIES_PER_ADDRESS = 20;
 /** Sign-in Code tries per network address in an hour, at any addresses. */
 export const CODE_TRIES_PER_NETWORK = 40;
+/** Sign-in Code tries per address in a day, from anywhere; the link in the email keeps working. */
+export const CODE_TRIES_PER_DAY = 40;
 
 /** Whether a Sign-in Code may be tried for this address from this network address, and counts the try if so. Asked
  * before the sign-in service hears the code. Counted apart from links, so wrong codes never stop a link being asked
@@ -65,13 +67,14 @@ export const CODE_TRIES_PER_NETWORK = 40;
 export async function claimSignInCodeTry(address: string, network: string | null): Promise<boolean> {
   const inbox = inboxOf(address);
   const place = network ? String(network).trim().toLowerCase().slice(0, 64) : "";
-  const { data, error } = await db().rpc("claim_sign_in_link", {
+  const { data, error } = await db().rpc("claim_sign_in_code_try", {
     p_address_key: codeTryKey(address),
     p_pair_key: place ? hash("code-pair", `${inbox} ${place}`) : null,
     p_network_key: place ? hash("code-network", place) : null,
     p_per_pair: CODE_TRIES_PER_PLACE,
     p_per_address: CODE_TRIES_PER_ADDRESS,
     p_per_network: CODE_TRIES_PER_NETWORK,
+    p_per_day: CODE_TRIES_PER_DAY,
   });
   if (error) throw new Error("Sign-in is not available right now. Try again in a minute.");
   return data === true;

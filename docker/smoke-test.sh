@@ -57,7 +57,7 @@ if [ -n "$link" ]; then
   check "the link leads back to the app (${to%%[#?]*})" "true" "$back"
 fi
 
-# The sign-in service limits how often one client may ask it to verify: a burst beyond its allowance answers 429.
+# The sign-in service answers 429 to a burst of verifications from one client.
 limited=false
 for _ in $(seq 1 120); do [ "$(status "$SITE/auth/v1/verify")" = "429" ] && limited=true && break; done
 check "a burst of verifications is limited" "true" "$limited"
