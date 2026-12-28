@@ -61,20 +61,23 @@ async function poolOf(ws: string): Promise<Pool | null> {
   return data ? { organisationId, max: data.metrics as number, left: Math.max(0, (data.metrics as number) - (data.used as number)) } : null;
 }
 
-/** Whether this person may know how much of the Pool is used: its Billing Owner or an Organisation Admin, the rule of
- * the Plan pages (`boughtPlanOf`'s `mayCount`). Nobody else, and no program. */
+/** Whether this person may know how much of the Pool is used: an Organisation Admin; and, only while billing is not at
+ * the Organisation, the Workspace's Billing Owner. Nobody else, and no program. */
 async function maySeePool(actor: Actor, organisationId: string): Promise<boolean> {
   if (actor.key) return false;
   if (await isAdminHoldingRole(actor.personId, organisationId)) return true;
-  const payer = (await workspacePlanAtOrganisation(actor)) ? await effectiveBillingOwnerOf(organisationId) : await billingOwnerOf(actor.workspaceId);
-  return payer === actor.personId;
+  if (await workspacePlanAtOrganisation(actor)) return false;
+  return (await billingOwnerOf(actor.workspaceId)) === actor.personId;
 }
 
-/** Why the Pool has no room for `n` more Metrics, in the words this person may read, or null where it has room. */
+/** Why the Pool has no room for `n` more Metrics, or null. Who may count it is told when `n` does not fit, with the
+ * numbers. Anyone else is refused here only when the Pool is completely full, so that asking with other sizes does not
+ * tell them what is left; the database refuses the Metric that does not fit when it is made (`PoolReached`). */
 export async function poolShort(actor: Actor, n: number): Promise<string | null> {
   const pool = await poolOf(actor.workspaceId);
   if (!pool || n <= pool.left) return null;
-  return (await maySeePool(actor, pool.organisationId)) ? tooSmallWords({ planName: null, workspace: null, pool }, n) : poolFullWords(pool.max, n);
+  if (await maySeePool(actor, pool.organisationId)) return tooSmallWords({ planName: null, workspace: null, pool }, n);
+  return pool.left === 0 ? poolFullWords(pool.max, n) : null;
 }
 
 /** A hosted Workspace with no plan of its own, held to the default limit, is called Free on screens (GLOSSARY: Plan). */

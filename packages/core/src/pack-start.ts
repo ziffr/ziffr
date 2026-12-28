@@ -333,7 +333,7 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
   const earlier = hierarchies && preview.step === "preview" && !preview.setsUp && stands.blocked === SET_UP ? null : stands.blocked;
   const me = people.get(actor.personId);
   if (!me) throw new Forbidden();
-  // Whoever may not count the Metric Pool has none of it in `room`, so the core says here whether the kit fits.
+  // Whoever may not count the Metric Pool has none of it in `room`, so the core says here when it is completely full.
   const unmade = source.declarations.metrics.length - made.filter((m) => m.kind === "metric").length;
   const short = !source.blocked && !earlier && !over && preview.step === "preview" && !preview.blocked && preview.setsUp && unmade > 0 ? await poolShort(actor, unmade) : null;
   const tooSmall = preview.step === "preview" && preview.blocked && room.limit ? room.limit.help : short ? await limitHelp(actor) : null;

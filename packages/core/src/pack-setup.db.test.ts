@@ -5,7 +5,7 @@
 import { startOptions } from "./pack-start";
 import { setCloudOrganisationPool } from "./organisation-pool";
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { createFeed, deleteFeed } from "./feeds";
 import { installPackFile } from "./packs";
@@ -269,7 +269,7 @@ describe("a Feed as the Submitter", () => {
 });
 
 describe("the Organisation's Metric Pool in the set-up", () => {
-  it("shows its usage to an Organisation Admin, and to any other Owner or Admin only its size and that the kit does not fit", async () => {
+  it("shows its usage to an Organisation Admin, and tells any other Owner or Admin nothing of it, and no size that fits", async () => {
     const unhost = await hostedInstallation();
     const { w, sara, install } = await withPack("online-shop");
     cleanups.push(unhost); // after the Workspace's own cleanup: the setting stays while its Organisation exists
@@ -283,18 +283,34 @@ describe("the Organisation's Metric Pool in the set-up", () => {
     const theirs = await packSetupOptions(w.actor(ada, "admin"), install);
     expect(theirs.room).toBeNull();
     expect(theirs.refusal).toBeNull();
-    const refused = await setUpFromPack(w.actor(ada, "admin"), install, { metrics: ["orders", "revenue"] }).then(() => "", (e: Error) => e.message);
-    expect(refused).toBe("Your Organisation holds 3 Metrics in all its Workspaces and has no room for this Starter Kit. It needs 2.");
+    // Writing nothing tells them no size that fits: with room for 1, a kit of several is not refused here.
+    const otto = await w.person("owner");
+    const kit = { included: "ziffr/sales-forecast" } as const;
+    const open = await startOptions(w.actor(otto), kit);
+    expect(open.blocked).toBeNull();
+    expect(open.room.metrics).toBeNull();
+    expect((await packSetupOptions(w.actor(ada, "admin"), install)).refusal).toBeNull();
+    // Making them is what the Pool refuses, with its size only.
+    await expect(setUpFromPack(w.actor(ada, "admin"), install, { metrics: ["orders", "revenue"] })).rejects.toThrow(/used all 3 Metrics/);
 
-    // The preview says it before any question, in the same words.
-    const preview = await startOptions(w.actor(ada, "admin"), { included: "ziffr/sales-forecast" });
-    expect(preview.blocked).toMatch(/^Your Organisation holds 3 Metrics in all its Workspaces and has no room for this Starter Kit\. It needs \d+\.$/);
-    expect(preview.limitHelp).toBeDefined();
-    expect(preview.room.metrics).toBeNull();
-    // An Organisation Admin counts.
+    // Billing at the Organisation: a Billing Owner who is not an Admin reads no numbers, an Admin does.
     await db().from("organisation_admins").upsert({ organisation_id: org, person_id: sara }, { onConflict: "organisation_id,person_id" });
+    vi.stubEnv("ZIFFR_BILLING_AT_ORGANISATION", "true");
+    await db().from("organisation_billing").upsert({ organisation_id: org, billing_owner_id: otto }).throwOnError();
+    expect((await db().rpc("organisation_effective_billing_owner", { p_org: org })).data).toBe(otto);
+    await db().from("metrics").delete().eq("workspace_id", w.id);
+    await w.metric(sara, { name: "One" });
+    await w.metric(sara, { name: "Two" });
+    expect((await packSetupOptions(w.actor(otto), install)).room).toBeNull();
     const mine = await packSetupOptions(w.actor(sara), install);
     expect(mine.room!.facts.pool).toEqual({ max: 3, left: 1 });
     expect(mine.room!.allowed).toBe(1);
+
+    // Completely full, the preview says so before any question.
+    await w.metric(sara, { name: "Three" });
+    const full = await startOptions(w.actor(otto), kit);
+    expect(full.blocked).toMatch(/^Your Organisation holds 3 Metrics in all its Workspaces and has no room for this Starter Kit\. It needs \d+\.$/);
+    expect(full.limitHelp).toBeDefined();
+    vi.unstubAllEnvs();
   });
 });
