@@ -104,7 +104,7 @@ mkdir -p "$dir"
 cd "$dir"
 
 if [ -f .env ]; then
-  say "Keeping the settings in $(pwd)/.env."
+  [ -n "${ZIFFR_DEV_STACK:-}" ] || say "Keeping the settings in $(pwd)/.env."
 else
   domain=$(ask "Domain, pointed at this machine (empty for http://localhost)" "${ZIFFR_DOMAIN:-}")
   case "$domain" in
@@ -197,7 +197,7 @@ fi
 
 curl -fsSL "$COMPOSE_URL" -o compose.yml.download || fail "Could not download ${COMPOSE_URL}."
 mv compose.yml.download compose.yml
-say "Wrote $(pwd)/compose.yml."
+[ -n "${ZIFFR_DEV_STACK:-}" ] || say "Wrote $(pwd)/compose.yml."
 
 # Only the bcrypt hash of the Automation owner's password is kept. n8n's own image makes it; the password goes in on
 # standard input, never as an argument.
@@ -234,14 +234,18 @@ fi
 url=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_SITE_URL"' 2> /dev/null || true)
 say ""
 say "Ziffr is running at ${url:-http://localhost}."
-say "Sign in with your email address; the first workspace you create is yours."
-if ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
+# dev-stack.sh gives its own steps, in one order.
+[ -n "${ZIFFR_DEV_STACK:-}" ] || say "Sign in with your email address; the first workspace you create is yours."
+if [ -z "${ZIFFR_DEV_STACK:-}" ] && ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
   # Asked of Compose: ZIFFR_MAIL_PORT may come from the settings file or from the shell.
   mail=$(docker compose port mail 8025 2> /dev/null || true)
   mail=${mail##*:}
   say "No mail server is set: sign-in links land in Mailpit, at http://localhost:${mail:-8025} on this machine."
 fi
-if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
+if [ -n "${ZIFFR_DEV_STACK:-}" ]; then
+  # dev-stack.sh gives the addresses and what is left; n8n's licence is still said.
+  say "Automation runs on n8n, under n8n's own licence."
+elif grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   flows=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_URL"' 2> /dev/null || true)
   say ""
   say "Automation (it runs on n8n, under n8n's licence) is at ${flows:-http://localhost:5678}."
@@ -256,16 +260,14 @@ if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   else
     say "First step: open it on this machine (from elsewhere over an SSH tunnel) and create the owner account."
   fi
-  # dev-stack.sh does these steps itself and says what is left.
-  if [ -z "${ZIFFR_DEV_STACK:-}" ]; then
-    say ""
-    say "To let your assistant build automations (optional), after that first step:"
-    say "  1. In Automation, open Settings, then n8n API, and create a key with an end date (for example 30 days)."
-    say "  2. Put the key only into your assistant's settings on your own computer: never into a chat, a repository or Ziffr."
-    say "  3. Know what you give away: the key is full control of this n8n, its stored sign-ins included in what it can run."
-    say "     Delete it on the same page to take it back."
-    grep -q '^ZIFFR_AUTOMATION_MCP=on' .env || say "  n8n's MCP server is off: add ZIFFR_AUTOMATION_MCP=on to .env and run docker compose up -d."
-    say "  How to connect it, and what it can then do: docker/README.md, \"Let your assistant build automations\"."
-  fi
+  say ""
+  say "To let your assistant build automations (optional), after that first step:"
+  say "  1. In Automation, open Settings, then n8n API, and create a key with an end date (for example 30 days)."
+  say "  2. Put the key only into your assistant's settings on your own computer: never into a chat, a repository or Ziffr."
+  say "  3. Know what you give away: the key is full control of this n8n, its stored sign-ins included in what it can run."
+  say "     Delete it on the same page to take it back."
+  grep -q '^ZIFFR_AUTOMATION_MCP=on' .env || say "  n8n's MCP server is off: add ZIFFR_AUTOMATION_MCP=on to .env and run docker compose up -d."
+  say "  How to connect it, and what it can then do: docker/README.md, \"Let your assistant build automations\"."
 fi
-say "Settings: $(pwd)/.env. Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"
+docs="Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"
+if [ -n "${ZIFFR_DEV_STACK:-}" ]; then say "$docs"; else say "Settings: $(pwd)/.env. $docs"; fi

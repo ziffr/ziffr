@@ -21,7 +21,8 @@ case "$*" in
   "run "*) cat > /dev/null; printf 'hash' ;;
   *"cat /app/docker/dev-stack.mjs") cat "$JOBS" ;;
   *"exec -T app node -e "*) shift 6; job=$1; shift; exec "$NODE" -e "$job" "$@" ;;
-  *"exec -T automation node -e "*) cat > /dev/null; echo key >> "$LOG"; [ -z "\${BLOCK:-}" ] || mkdir -p "$BLOCK"; printf 'kkkkkkkkkkkkkkkkkkkkkkkk' ;;
+  *" check http://127.0.0.1:5678") printf 'checked %s\\n' "$(cat)" >> "$LOG"; printf '%s' "\${DEAD:-}" ;;
+  *"exec -T automation node -e "*) for days; do :; done; echo "days $days" >> "$LOG"; cat > /dev/null; echo key >> "$LOG"; [ -z "\${BLOCK:-}" ] || mkdir -p "$BLOCK"; printf 'kkkkkkkkkkkkkkkkkkkkkkkk' ;;
 esac
 `;
 const CURL = `#!/bin/sh
@@ -106,6 +107,88 @@ test("no key is made when the settings could not take it", () => {
   }
 });
 
+test("a key that n8n turns away is replaced on the next run, a working one is kept", () => {
+  const s = stack();
+  const keys = () => s.logged().split("\n").filter((l) => l === "key").length;
+  try {
+    const first = s.run();
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(s.logged(), /^days 90$/m);
+    assert.equal(s.run().status, 0);
+    assert.equal(keys(), 1);
+    const skipped = s.run({ DEAD: "dead", ZIFFR_DEV_API_KEY: "" });
+    assert.match(skipped.stdout, /has ended or was deleted[\s\S]*No key made/);
+    assert.equal(keys(), 1);
+    const again = s.run({ DEAD: "dead", ZIFFR_DEV_API_KEY_DAYS: "never" });
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(keys(), 2);
+    assert.match(s.logged(), /^days never$/m);
+    assert.match(s.run({ ZIFFR_DEV_API_KEY_DAYS: "7" }).stderr, /30, 90, 365 or never/);
+  } finally {
+    s.done();
+  }
+});
+
+test("only this stack's own dev target counts as its key, and only the key goes to Automation", () => {
+  const s = stack();
+  try {
+    mkdirSync(s.helper);
+    const file = join(s.helper, "settings.json");
+    // Another n8n's "dev", and this stack's address under another name: neither is this stack's key.
+    const foreign = JSON.stringify({ targets: { dev: { n8nUrl: "https://n8n.example.com", n8nApiKey: "FOREIGN" }, other: { n8nUrl: "http://localhost:5778", n8nApiKey: "OTHER" } } }, null, 2);
+    writeFileSync(file, foreign);
+    const r = s.run({ DEAD: "dead" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /has ended/);
+    assert.match(r.stdout, /No key was made/);
+    assert.doesNotMatch(s.logged(), /^(key$|checked )/m);
+    assert.equal(readFileSync(file, "utf8"), foreign);
+    rmSync(file);
+    assert.match(s.run().stdout, /name starts with "Ziffr stack helper"/);
+    assert.equal(s.run().status, 0);
+    assert.match(s.logged(), /^checked k{24}$/m);
+  } finally {
+    s.done();
+  }
+});
+
+test("a key on a server says it works over the internet and always ends", () => {
+  const s = stack();
+  try {
+    const names = ["ziffr.example.com", "n8n.example.com"];
+    assert.match(s.run({ ZIFFR_DEV_API_KEY_DAYS: "never" }, names).stderr, /needs an end date/);
+    const r = s.run({}, names);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /also works over the internet/);
+    assert.doesNotMatch(s.logged(), /^days never$/m);
+  } finally {
+    s.done();
+  }
+});
+
+test("at a terminal a server offers no key without an end", () => {
+  const fns = readFileSync(here("dev-stack.sh"), "utf8").match(/^choose_days\(\) \{[\s\S]*?^\}$/m)[0];
+  const root = mkdtempSync(join(tmpdir(), "ziffr-dev-days-"));
+  // Stand-ins: a terminal that types 4 first, then 3.
+  const run = (domain) => {
+    rmSync(join(root, "n"), { force: true });
+    return spawnSync("sh", ["-c", `set -eu
+      say() { printf '%s\\n' "$*"; }; fail() { exit 1; }; interactive() { :; }
+      ask() { echo "$1" >&2; echo >> "${root}/n"; if [ "$(wc -l < "${root}/n" | tr -d ' ')" -gt 1 ]; then echo 3; else echo 4; fi; }
+      ${fns}
+      domain=${domain}; key_days=90; choose_days; echo "days $key_days"`], { encoding: "utf8" });
+  };
+  try {
+    assert.match(run("").stdout, /^days never$/m);
+    const server = run("ziffr.example.com");
+    assert.match(server.stdout, /^days 365$/m);
+    assert.match(server.stderr, /Type 1, 2 or 3\./);
+    assert.doesNotMatch(server.stderr, /until you delete/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a key that was made but not written is named, with where to delete it", () => {
   const s = stack();
   try {
@@ -113,7 +196,7 @@ test("a key that was made but not written is named, with where to delete it", ()
     const r = s.run({ BLOCK: join(s.helper, "settings.json.new") });
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.logged(), /^key$/m);
-    assert.match(r.stdout, /delete it at http:\/\/localhost:5778, Settings, n8n API/);
+    assert.match(r.stdout, /Delete it at http:\/\/localhost:5778, Settings, n8n API/);
     assert.doesNotMatch(r.stdout + r.stderr, /kkkkkkkk/);
   } finally {
     s.done();
@@ -193,5 +276,30 @@ test("Ziffr's automations load on every start, and a folder of your own on reque
     assert.match(s.run({}, ["flows", join(s.dir, "none")]).stderr, /is not a folder/);
   } finally {
     s.done();
+  }
+});
+
+test("at a terminal the password is typed twice and asked again until it fits, and is never printed", () => {
+  const fns = readFileSync(here("dev-stack.sh"), "utf8").match(/^password_fault\(\) \{[\s\S]*?^ask_password\(\) \{[\s\S]*?^\}$/m)[0];
+  const root = mkdtempSync(join(tmpdir(), "ziffr-dev-password-"));
+  // Stand-ins: a terminal that types one line of the file "typed" per question.
+  const run = (typed) => {
+    writeFileSync(join(root, "typed"), typed.map((l) => `${l}\n`).join(""));
+    rmSync(join(root, "n"), { force: true });
+    const script = `set -eu
+      say() { printf '%s\\n' "$*"; }; fail() { say "$*" >&2; exit 1; }; interactive() { :; }
+      ask_secret() { echo >> "${root}/n"; sed -n "$(wc -l < "${root}/n" | tr -d ' ')p" "${root}/typed"; }
+      ${fns}
+      given_password=""; ask_password; [ "$password" = Good-password-1 ]`;
+    return spawnSync("sh", ["-c", script], { encoding: "utf8" });
+  };
+  try {
+    const r = run(["short", "Good-password-1", "Good-password-2", "Good-password-1", "Good-password-1"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /12 characters or more\. Try again\.\nThose two did not match\. Try again\./);
+    assert.doesNotMatch(r.stdout + r.stderr, /Good-password/);
+    assert.equal(run([]).status, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

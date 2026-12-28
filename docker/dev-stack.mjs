@@ -2,7 +2,12 @@
 // containers with `node -e "$(this file)" <job> …`, so it imports nothing and exports nothing. Nothing is logged: secrets
 // come in on standard input and go out on standard output only to the script that asked.
 //
-//   key <n8n address> <owner email>          standard input: the owner's password. Prints a new n8n API key.
+//   key <n8n address> <owner email> <days|never>
+//                                            standard input: the owner's password. Prints a new n8n API key.
+//   own <name> <n8n url>                     standard input: the helper's settings file. Prints that target's key, only when
+//                                            the target is for this n8n.
+//   check <n8n address>                      standard input: a key. Prints "dead" when n8n turns it away (ended or
+//                                            deleted), and nothing otherwise.
 //   merge <name> <n8n url> <ziffr url> <workspace id> <folder>
 //                                            standard input: a line with the key (may be empty), then the helper's
 //                                            settings file (may be empty). Prints the new settings file.
@@ -15,20 +20,20 @@
   // Creating a key is n8n's own editor API, not its public one, so it holds for one version only. Moving compose.yml to
   // another n8n must try this against it first; docker/dev-stack.test.mjs keeps the two numbers the same.
   const N8N_VERSION = "3.7.6";
-  const DAYS = 30;
   const [job, ...args] = process.argv.slice(1);
   const input = () => new Promise((done) => { let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => done(text)); });
   const fail = (words) => { process.stderr.write(words + "\n"); process.exit(1); };
 
   if (job === "key") {
-    const [base, email] = args;
+    const [base, email, days] = args;
+    if (!["30", "90", "365", "never"].includes(days)) fail("Choose 30, 90, 365 or never.");
     const password = (await input()).replace(/\r?\n$/, "");
     const version = process.env.ZIFFR_N8N_VERSION || require("/usr/local/lib/node_modules/n8n/package.json").version;
     if (version !== N8N_VERSION) fail(`This installer creates keys for n8n ${N8N_VERSION} only; this is ${version}.`);
     const call = async (path, cookie, body) => {
       const res = await fetch(`${base}/rest${path}`, { method: body ? "POST" : "GET", redirect: "error", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
       // n8n's answer may quote what was sent: only the status is told.
-      if (!res.ok) fail(`n8n refused ${path} (${res.status}).`);
+      if (!res.ok) fail(path === "/login" && res.status === 401 ? "n8n did not accept that password." : `n8n refused ${path} (${res.status}).`);
       return { res, data: (await res.json()).data };
     };
     const login = await call("/login", "", { emailOrLdapLoginId: email, password });
@@ -36,9 +41,27 @@
     // Workflows and credentials are all the stack helper touches. They are still full control of this n8n.
     const scopes = (await call("/api-keys/scopes", cookie)).data.filter((s) => /^(workflow|credential):/.test(s));
     const now = Math.floor(Date.now() / 1000);
-    const made = await call("/api-keys", cookie, { label: `Ziffr stack helper ${new Date().toISOString().slice(0, 19)}`, expiresAt: now + DAYS * 86400, scopes });
+    const made = await call("/api-keys", cookie, { label: `Ziffr stack helper ${new Date().toISOString().slice(0, 19)}`, expiresAt: days === "never" ? null : now + Number(days) * 86400, scopes });
     if (!/^[A-Za-z0-9._-]{20,}$/.test(made.data?.rawApiKey ?? "")) fail("n8n answered without a key.");
     process.stdout.write(made.data.rawApiKey);
+    return;
+  }
+
+  if (job === "own") {
+    const [name, n8nUrl] = args;
+    let target;
+    try { target = JSON.parse(await input()).targets?.[name]; } catch { return; }
+    if (target?.n8nUrl === n8nUrl && typeof target.n8nApiKey === "string") process.stdout.write(target.n8nApiKey);
+    return;
+  }
+
+  if (job === "check") {
+    const [base] = args;
+    const key = (await input()).trim();
+    if (!key) return;
+    // Only a plain "not allowed" counts: n8n being away or busy must never make a second key.
+    const res = await fetch(`${base}/api/v1/workflows?limit=1`, { redirect: "error", headers: { "x-n8n-api-key": key } });
+    if (res.status === 401) process.stdout.write("dead");
     return;
   }
 
@@ -104,7 +127,7 @@
         fs.rmSync(own, { recursive: true, force: true });
       }
     }
-    return void process.stdout.write(`Automations: ${add.length} added, switched off; ${kept} already there, left as they are.\n`);
+    return void process.stdout.write(`Ready-made flows: ${add.length} added (switched off), ${kept} already there.\n`);
   }
 
   if (job === "link") {

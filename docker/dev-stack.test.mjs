@@ -36,7 +36,7 @@ test("a key is made with an end date and only workflow and credential scopes", a
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    const r = await run(["key", base, "a@example.com"], "Secret-password-1", { ZIFFR_N8N_VERSION: "3.7.6" });
+    const r = await run(["key", base, "a@example.com", "30"], "Secret-password-1", { ZIFFR_N8N_VERSION: "3.7.6" });
     assert.equal(r.status, 0, r.err);
     assert.equal(r.out, "k".repeat(30));
     assert.deepEqual(seen[2].body.scopes, ["workflow:read", "credential:create"]);
@@ -44,7 +44,10 @@ test("a key is made with an end date and only workflow and credential scopes", a
     const days = (seen[2].body.expiresAt - Date.now() / 1000) / 86400;
     assert.ok(days > 29 && days <= 30);
     assert.doesNotMatch(r.err, /Secret-password/);
-    const other = await run(["key", base, "a@example.com"], "x", { ZIFFR_N8N_VERSION: "3.8.0" });
+    const forever = await run(["key", base, "a@example.com", "never"], "x", { ZIFFR_N8N_VERSION: "3.7.6" });
+    assert.equal(forever.status, 0, forever.err);
+    assert.equal(seen.at(-1).body.expiresAt, null);
+    const other = await run(["key", base, "a@example.com", "30"], "x", { ZIFFR_N8N_VERSION: "3.8.0" });
     assert.equal(other.status, 1);
     assert.match(other.err, /3\.7\.6 only/);
   } finally {
@@ -64,4 +67,21 @@ test("the settings are merged, keep other targets and never take over another n8
   assert.deepEqual(second.targets.dev, { n8nUrl: "http://localhost:5778", ziffrUrl: "http://localhost:8180", n8nApiKey: "KEY", workspaceId: "ws-1" });
   const taken = await run([...args, "", "/work"], `KEY\n${JSON.stringify({ targets: { dev: { n8nUrl: "http://localhost:5678", n8nApiKey: "x" } } })}`);
   assert.equal(taken.status, 1);
+});
+
+test("the settings file gives out only this n8n's dev key, and check takes a key alone", async () => {
+  const settings = JSON.stringify({ targets: { dev: { n8nUrl: "http://localhost:5778", n8nApiKey: "MINE" }, live: { n8nUrl: "https://a.example.com", n8nApiKey: "L" } } });
+  assert.equal((await run(["own", "dev", "http://localhost:5778"], settings)).out, "MINE");
+  assert.equal((await run(["own", "dev", "http://localhost:5999"], settings)).out, "");
+  assert.equal((await run(["own", "dev", "http://localhost:5778"], "not JSON")).out, "");
+  const server = createServer((req, res) => { res.statusCode = req.headers["x-n8n-api-key"] === "MINE" ? 200 : 401; res.end(); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    assert.equal((await run(["check", base], "MINE\n")).out, "");
+    assert.equal((await run(["check", base], "ended")).out, "dead");
+    assert.equal((await run(["check", base], "")).out, "");
+  } finally {
+    server.close();
+  }
 });
