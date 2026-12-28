@@ -55,14 +55,29 @@ A weaker model may get a step wrong. The safeguards therefore sit in Ziffr and t
 
 ## 2. A Feed, confirmed once
 
-An assistant still never makes a key on its own.
+An assistant still never makes a key, and never sees one.
 
-1. The assistant **proposes** a Feed: name, Metrics, the figure each one takes, schedule and template.
-2. The person sees it in Ziffr and confirms once.
-3. Ziffr makes the Feed, adds it as Submitter and hands out a **one-time claim code** that runs out after 10 minutes.
-4. The stack helper exchanges the code for the filled template and writes it straight into n8n, with the Feed Key in an n8n credential.
+1. The stack helper starts: it creates a secret verifier that stays with it, and the assistant **proposes** a Feed: name, Metrics, the figure each one takes, schedule and template. Proposing creates nothing.
+2. The helper opens Ziffr's confirm page in the person's browser. The person who proposed it confirms there, signed in.
+3. Ziffr makes the Feed, adds it as Submitter, and returns a one-time code to the helper's own address on this machine (`127.0.0.1`). The code does not pass through the chat or a tool result.
+4. The helper exchanges code and verifier for a **keyless** template and, separately, the Feed Key. It puts the key into an n8n credential and the template into n8n.
 
-The key never appears in the conversation. This matters most with a cloud model. Only Owners and Admins can confirm, as for Feeds today.
+The code alone is useless, so a stranger or the assistant cannot redeem it. Where the browser cannot reach the helper, the person types the code into the helper's own prompt.
+
+### What the build must meet (design review, 2026-12-28)
+
+- **Propose:** its own scope, `feeds:propose`, ticked separately; `feeds:write` stays closed to assistants. The person must be an Owner or Admin.
+- **Confirm:** only the proposer, on screen, with the second factor where required; refused for anything acting through a key, including a key's creator; never through `confirm_proposal`. Role, Metrics and template are checked again, and a change since display refuses.
+- **Create:** all or nothing, once on a double click. The key is made when claimed, so an unclaimed code leaves no live key.
+- **Code:** at least 128 random bits, stored as a hash, bound to proposal, Workspace, person and verifier; 10 minutes; used once. Never in a log, the Audit Log, an email or the proposal's status. A new code needs another click and cancels the old one.
+- **Claim:** its own `POST` endpoint, not stored by anything in between; refuses Access Keys and assistant tokens; the confirmer must still be Owner or Admin. Every failure answers the same. A lost answer means revoking that key and confirming again.
+- **Helper:** Ziffr's and n8n's addresses come from its own settings, never from a tool argument; HTTPS or this machine only; no redirects. No tool result or error holds code, verifier or key. The n8n credential is limited to Ziffr's host where n8n supports it.
+- **Confirm screen:** Workspace, the connection that proposed, Feed (new or existing), every Metric with its figure and current Submitters, schedule with time zone, template, sheet location, the key's end date, and "this lets a program write values to these Metrics". Proposed text is plain text and marked as the assistant's.
+- **Limits:** 10 open and 30 proposals a day per person, expiry after 7 days, at most 50 Metrics; claims limited per address and per proposal.
+- **Audit:** proposed, confirmed, declined, new code, claimed, claim failed, key created; no secrets. The confirmer is told when a claim succeeds.
+- **Demo and trial:** the demo refuses every step; a trial's Feed and key limits apply before anything is made.
+
+An assistant with full n8n access could still make n8n send a stored credential elsewhere. The guide says so.
 
 ## 3. Moving
 
