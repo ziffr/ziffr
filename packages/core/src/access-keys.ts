@@ -58,6 +58,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (scopes.includes("exports:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that fetches a Scheduled Export.");
   if (scopes.includes("kits:offer") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that offers Starter Kits.");
   if (scopes.includes("feeds:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that creates, renames or deletes Feeds.");
+  if (scopes.includes("feeds:propose") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can have Feeds proposed, so only their keys and assistants can.");
   if (scopes.includes("workflows:run") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that runs Workflows now.");
   if (scopes.includes("tags:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that renames or merges Tags.");
   if (scopes.includes("workflows:write") && !can(actor, "create")) throw new Forbidden("Your role cannot build Workflows, so neither can a key of yours.");
