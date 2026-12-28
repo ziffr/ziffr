@@ -41,38 +41,48 @@ const LITERAL = /^(?:https?|wss?|ftps?):\/\/[^/?#\s"'<>\\{}]+(?=[/?#]|$)/i;
 const PLACEHOLDER = /^(?:<[^<>]*>|)$/;
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
-// A Set node's versions keep their list in one place each; a list that is not the version's own is not what runs.
-const LISTS = [
-  { at: (p: Item) => (p.values === undefined ? undefined : Object.values(object(p.values)).flat()), fits: (v: number) => v < 3 },
-  { at: (p: Item) => (p.fields === undefined ? undefined : object(p.fields).values), fits: (v: number) => v >= 3 && v < 3.3 },
-  { at: (p: Item) => (p.assignments === undefined ? undefined : object(p.assignments).assignments), fits: (v: number) => v >= 3.3 },
-];
+const plain = (v: unknown): v is Item => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** The entries of a Set node's list, from the one place its version keeps them; null when they are anywhere else or in another shape. */
+function setEntries(p: Item, version: number): unknown[] | null {
+  const present = ["values", "fields", "assignments"].filter((k) => p[k] !== undefined);
+  const own = version < 3 ? "values" : version < 3.3 ? "fields" : "assignments";
+  const held = p[own];
+  if (present.length !== 1 || present[0] !== own || !plain(held)) return null;
+  const lists = own === "values" ? Object.values(held) : [held[own === "fields" ? "values" : "assignments"]];
+  return lists.every(Array.isArray) ? lists.flat() : null;
+}
 
 /** One Settings node's written values, or none where what it hands on cannot be told from the flow. */
 function writtenValues(n: Item): Map<string, unknown> {
-  const p = object(n.parameters);
   const version = typeof n.typeVersion === "number" ? n.typeVersion : 0;
   const none = new Map<string, unknown>();
-  const held = LISTS.filter((l) => l.at(p) !== undefined);
-  if (n.disabled || (p.mode !== undefined && p.mode !== "manual") || p.jsonOutput !== undefined || held.length !== 1 || !held[0].fits(version)) return none;
-  const list = held[0].at(p);
+  const p = n.parameters;
+  if (!plain(p) || n.disabled || (p.mode !== undefined && p.mode !== "manual") || p.jsonOutput !== undefined) return none;
+  const entries = setEntries(p, version);
+  if (!entries) return none;
   const values = new Map<string, unknown>();
-  for (const e of Array.isArray(list) ? list : []) {
-    const { name, value, stringValue } = object(e);
+  for (const e of entries) {
+    if (!plain(e)) return none;
+    const { name, type } = e;
+    const held = Object.keys(e).filter((k) => k !== "name" && k !== "type" && k !== "id");
     // A calculated or dotted name can write over another value while the flow runs.
     if (typeof name !== "string" || calculated(name) || /[.[\]]/.test(name)) return none;
-    values.set(name, values.has(name) ? null : (value ?? stringValue));
+    // Only the key this version reads: from 3 to 3.2 the one `type` names, else `value`. Any other says it cannot be told.
+    const key = version >= 3 && version < 3.3 ? (type === undefined ? "stringValue" : text(type)) : "value";
+    if (held.some((k) => k !== key)) return none;
+    values.set(name, values.has(name) ? null : e[key]);
   }
   return values;
 }
 
-/** The Settings nodes' written values by node name; a name two nodes share holds none. */
+/** The Settings nodes' written values by node name; a name shared by any two nodes holds none. */
 function settingsOf(nodes: Item[]): Map<string, Map<string, unknown>> {
   const found = new Map<string, Map<string, unknown>>();
   for (const n of nodes) {
     const name = text(n.name);
     if (n.type !== `${BASE}set` || !/^settings$/i.test(name.trim())) continue;
-    found.set(name, found.has(name) ? new Map() : writtenValues(n));
+    found.set(name, nodes.filter((other) => text(other.name) === name).length > 1 ? new Map() : writtenValues(n));
   }
   return found;
 }
@@ -146,7 +156,8 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
       if (address === UNKNOWN_ADDRESS) flag("cannot-tell", "uses an address that is calculated or built while it runs");
     };
     // What the address rules below read themselves; every other address in the node is checked at the end.
-    let rest: Item = p;
+    let rest: unknown = n.parameters;
+    if (n.parameters !== undefined && !plain(n.parameters)) flag("cannot-tell", "has settings in a shape that is not known");
     if (holdsCode(n)) flag("code", "runs code, which can read and send anything the flow can reach");
     else if (reachesEnvironment(n.parameters)) flag("code", "reads the server's environment variables or stored secrets");
     const entry = webEntry(n);
@@ -159,16 +170,21 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
       const method = written === undefined ? "GET" : text(written).toUpperCase();
       const address = addressOf(p.url, settings, ziffr);
       const opts = object(p.options);
-      const next = object(object(opts.pagination).pagination);
+      const pages = object(opts.pagination);
+      const next = object(pages.pagination);
+      // A part that is there but is not a plain object cannot be read, so it is taken to send.
+      const shaped = [n.parameters, p.options, opts.pagination, pages.pagination].every((v) => v === undefined || plain(v));
+      if (!shaped) flag("cannot-tell", "has settings in a shape that is not known");
       const url = p.url;
       const others = Object.fromEntries(Object.entries(p).filter(([k]) => k !== "url" && k !== "options"));
-      rest = { ...others, options: { ...opts, proxy: undefined, pagination: { pagination: { ...next, nextURL: undefined } } } };
+      // The addresses read below leave the check at the end; a part in another shape stays in it as it is written.
+      rest = { ...others, options: shaped ? { ...opts, proxy: undefined, pagination: { ...pages, pagination: { ...next, nextURL: undefined } } } : p.options };
       // Read-only means a plain GET or HEAD with nothing calculated, no sign-in and no body; all else sends.
-      const readOnly = (method === "GET" || method === "HEAD") && !(p.method !== undefined && p.requestMethod !== undefined)
-        && !calculated(others) && !calculated(opts) && !(typeof url === "string" && calculated(url.replace(FROM_SETTINGS, "")))
+      const readOnly = shaped && (method === "GET" || method === "HEAD") && !(p.method !== undefined && p.requestMethod !== undefined)
+        && !calculated(others) && !calculated(p.options) && !(typeof url === "string" && calculated(url.replace(FROM_SETTINGS, "")))
         && (p.authentication === undefined || p.authentication === "none") && !p.sendBody && p.contentType !== "binaryData" && BODY.every((k) => p[k] === undefined);
       use(address, true, !readOnly);
-      if (calculated(p.method) || calculated(p.requestMethod)) flag("cannot-tell", "decides while it runs how it calls the address");
+      if (calculated(p.method) || calculated(p.requestMethod) || (written !== undefined && typeof written !== "string")) flag("cannot-tell", "decides while it runs how it calls the address");
       const unknown = [...Object.keys(p).filter((k) => !HTTP_PARAMETERS.has(k)), ...Object.keys(opts).filter((k) => !HTTP_OPTIONS.has(k))];
       if (unknown.length) flag("cannot-tell", `has settings that are not known (${clean(unknown.join(", "), 120)})`);
       if (p.nodeCredentialType !== undefined || p.authentication === "predefinedCredentialType") {
@@ -195,7 +211,9 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
       const service = type.slice(BASE.length).replace(/Trigger$/, "");
       const operation = typeof p.operation === "string" ? p.operation : (DEFAULT_OPERATION[type] ?? "");
       const query = operation === "executeQuery" || type.endsWith("postgres") && operation === "" || type.endsWith("mySql") && operation === "";
-      const reads = /Trigger$/.test(type) || READS.has(operation) || (operation === "select" && !query);
+      const odd = p.operation !== undefined && typeof p.operation !== "string";
+      if (odd) flag("cannot-tell", "has an operation in a shape that is not known");
+      const reads = !odd && (/Trigger$/.test(type) || READS.has(operation) || (operation === "select" && !query));
       use(`${service} (your sign-in)`, reads, !reads);
       if (query) flag("code", "runs a database query written in the flow");
       if (calculated(p.operation) || calculated(p.resource)) flag("cannot-tell", "decides while it runs whether it reads or writes");

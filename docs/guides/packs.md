@@ -696,7 +696,7 @@ kits/agency-kpis/
 - `pack.json` passes the Starter Kit checks above.
 - No file holds a secret (a key, a token, a private key, a password written out), a real email address, phone number, bank account, IP address or street address. For examples use addresses at `example.com`.
 - `pack.json`, `demo.json` and the text files hold no real web address, except `listing`, a set-up step's `link` and a partner link's `url` in `pack.json`.
-- A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`.
+- A flow may call public web services over http or https. It names no machine of one's own (an IP address, a name such as `crm.internal`), no webhook address (it works as a password), no address with a user, password or key in it, and no `credentials`, `pinData` or `staticData`. A value such as a token is filled in when the flow runs (`={{ … }}`) or left as `your_…`. Every node has a name of its own and a type.
 - At most 30 flows of 512 KiB and 200 nodes each. Another file in the folder is refused without being read.
 
 These are likenesses, not proof: read the files before you hand a kit on.

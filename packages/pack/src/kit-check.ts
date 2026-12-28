@@ -85,6 +85,9 @@ function checkFlow(file: string, text: string, add: Add) {
   if (!flow || typeof flow !== "object" || !Array.isArray(flow.nodes) || !flow.connections || typeof flow.connections !== "object")
     return add(file, "is not an n8n workflow: it needs “nodes” and “connections”.");
   if (flow.nodes.length > KIT_LIMITS.nodes) return add(file, `has ${flow.nodes.length} nodes; at most ${KIT_LIMITS.nodes} are allowed.`, "nodes", line("nodes"));
+  const names = flow.nodes.map((node) => (node as { name: string }).name);
+  const twice = names.findIndex((name, i) => names.indexOf(name) !== i);
+  if (twice >= 0) add(file, "has two nodes with the same name.", `nodes[${twice}].name`, line(`nodes[${twice}].name`));
   flow.nodes.forEach((node, i) => {
     if (node && typeof node === "object" && "credentials" in node) add(file, "names a credential: remove “credentials”; logins go in on the customer's side.", `nodes[${i}].credentials`, line(`nodes[${i}].credentials`));
   });

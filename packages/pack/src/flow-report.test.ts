@@ -93,4 +93,28 @@ describe("the flow report", () => {
   ])("cannot tell what a Settings node hands on %#", (settingsNode) => {
     expect(kinds(report(settingsNode, http({ url: "={{ $('Settings').item.json.base }}/x" })))).toContain("cannot-tell");
   });
+  it.each([{ options: "={{ $json.o }}" }, { options: [1] }, { options: { pagination: "x" } }, { options: { pagination: { pagination: [] } } }])("cannot tell options in another shape, and counts them as sending: %o", (parameters) => {
+    const r = report(http(parameters));
+    expect(kinds(r)).toContain("cannot-tell");
+    expect(r.sends).toEqual(["api.example.com"]);
+  });
+  it.each([
+    set({ fields: { values: [{ name: "base", stringValue: "https://a.example", value: "https://b.example" }] } }, 3.2),
+    set({ fields: { values: [{ name: "base", type: "numberValue", stringValue: "https://a.example" }] } }, 3.2),
+    set({ assignments: { assignments: [{ name: "base", stringValue: "https://a.example" }] } }),
+    set({ assignments: { assignments: [{ name: "base", value: "https://a.example", other: 1 }] } }),
+    set({ assignments: { assignments: "x" } }),
+  ])("reads only the value key of the Set node's version %#", (settingsNode) => {
+    expect(kinds(report(settingsNode, http({ url: "={{ $('Settings').item.json.base }}/x" })))).toContain("cannot-tell");
+  });
+  it("resolves the version's own key, and nothing where two nodes share the name", () => {
+    const get = http({ url: "={{ $('Settings').item.json.base }}/x" });
+    const good = set({ fields: { values: [{ name: "base", stringValue: "https://a.example" }] } }, 3.2);
+    expect(report(good, get).reads).toEqual(["a.example"]);
+    const other = node("Settings", "noOp");
+    expect(kinds(report(good, other, get))).toContain("cannot-tell");
+    expect(kinds(report(node("S", "googleSheets", { operation: { x: 1 } })))).toContain("cannot-tell");
+    const two = checkKit({ "pack.json": "{}", "flows/a.json": JSON.stringify({ nodes: [good, other], connections: {} }) });
+    expect(two.ok ? [] : two.problems.map((p) => p.message).join()).toContain("two nodes with the same name");
+  });
 });
