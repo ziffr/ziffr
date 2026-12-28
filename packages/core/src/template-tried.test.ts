@@ -57,19 +57,20 @@ describe("what the repository says about trials", () => {
   });
 
   it("tells the truth about the five CRM templates, Make and Zapier", () => {
-    for (const key of ["n8n/salesforce-forecast", "n8n/hubspot-forecast", "n8n/pipedrive-forecast", "n8n/attio-forecast", "make/send-values", "zapier/custom-request"]) {
+    for (const key of ["n8n/pipedrive-forecast", "make/send-values", "zapier/custom-request"]) {
       expect(triedEntryFor(key).tried, key).toBeNull();
     }
-    const zoho = triedEntryFor("n8n/zoho-forecast");
-    expect(zoho.tried?.on).toBe("2026-12-22");
-    // The date-less pipeline query was not run for real, so the current file must not claim the trial.
-    expect(triedState(zoho)).toBe("earlier");
+    // Run for real on 2026-12-28; the versions were not recorded, so the current files must not claim the runs.
+    for (const key of ["n8n/salesforce-forecast", "n8n/hubspot-forecast", "n8n/attio-forecast", "n8n/zoho-forecast"]) {
+      expect(triedEntryFor(key).tried?.on, key).toBe("2026-12-28");
+      expect(triedState(triedEntryFor(key)), key).toBe("earlier");
+    }
   });
 
   it("puts the sentence on the screen and in the email steps of every template", () => {
     const v = { address: "https://z.example", feed: "F", slugs: ["a"], file: "x.json", credential: "c", checkLink: "https://z.example/x" };
-    expect(nextStepsFor("n8n", "zoho-forecast", v)?.tried).toMatch(/^An earlier version was tried on 2026-12-22/);
-    expect(nextStepsFor("n8n", "salesforce-forecast", v)?.tried).toMatch(/^Not yet tried/);
+    expect(nextStepsFor("n8n", "zoho-forecast", v)?.tried).toMatch(/^An earlier version was tried on 2026-12-28/);
+    expect(nextStepsFor("n8n", "pipedrive-forecast", v)?.tried).toMatch(/^Not yet tried/);
     expect(nextStepsFor("make", "send-values", v)?.tried).toMatch(/^Not yet tried/);
     expect(nextStepsFor("zapier", "custom-request", v)?.tried).toMatch(/^Not yet tried/);
   });
