@@ -106,7 +106,7 @@ function overwriteQuestions(to: string, live: LiveWorkflow, p: Plan, written: st
   const moved = newHosts(p, live, changed);
   if (moved.length) {
     const lines = moved.map((m) => `${m.node}: ${m.before.join(", ") || "(none)"} -> ${m.after.join(", ") || "(none)"}`);
-    questions.push(question("newHost", `A sign-in kept on "${to}" would now be sent somewhere else ("?" is an address only known while it runs). Allow it?`, lines, [to, live.id, lines, hash(p.body)]));
+    questions.push(question("newHost", `A sign-in or setting kept on "${to}" would now be sent somewhere else ("?" is an address only known while it runs). Allow it?`, lines, [to, live.id, lines, hash(p.body)]));
   }
   return questions;
 }

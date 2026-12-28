@@ -1,7 +1,7 @@
 // The pure rules of moving an automation (spec 0142, ticket #3812; GLOSSARY: Automation): what an export holds, what an
 // overwrite keeps of the live one, what counts as changed by hand, what differs, and where a node sends its data.
 import { createHash } from "node:crypto";
-import { redact, REMOVED } from "./redact.js";
+import { redact, redactText, REMOVED } from "./redact.js";
 
 /** A node's credential: its type maps to a name and, on a live stack, an id. */
 export type Credentials = Record<string, { id?: string; name: string }>;
@@ -143,17 +143,22 @@ export type Plan = {
   emptySecrets: { node: string; field: string }[];
   /** Matched nodes that keep a credential or a typed secret of the target. */
   keepsSecret: { node: Node; before: Node }[];
+  /** Whether Settings values of the target are kept: they may hold an address or a key. */
+  keepsValues: boolean;
   notes: string[];
 };
 
 /** Lays what an overwrite keeps of the live automation over the incoming one (`live` undefined: a new one). */
 export function plan(incoming: Workflow, live: Workflow | undefined): Plan {
   const matched = matchNodes(incoming.nodes, live?.nodes ?? []);
-  const result: Plan = { body: { ...incoming, nodes: [] }, needCredentials: [], emptySecrets: [], keepsSecret: [], notes: [] };
+  const result: Plan = { body: { ...incoming, nodes: [] }, needCredentials: [], emptySecrets: [], keepsSecret: [], keepsValues: false, notes: [] };
   result.body.nodes = incoming.nodes.map((original) => {
     const before = matched.get(original);
     let node: Node = { ...original };
-    if (before && isSettings(node)) node = keepSettings(node, before, result.notes);
+    if (before && isSettings(node)) {
+      node = keepSettings(node, before, result.notes);
+      result.keepsValues = true;
+    }
     if (before && isSchedule(node)) node = { ...node, parameters: before.parameters, disabled: before.disabled };
     const kept: string[] = [];
     const missing: string[] = [];
@@ -206,7 +211,7 @@ export const fingerprint = (w: Workflow) => hash(replaceable(w));
 /** The differences between what is on the target and what would replace it, secrets hidden, at most 40 lines. */
 export function differences(live: Workflow, next: Workflow): string[] {
   const lines: string[] = [];
-  const show = (v: unknown) => (v === undefined ? "(none)" : JSON.stringify(v).slice(0, 120));
+  const show = (v: unknown) => (v === undefined ? "(none)" : JSON.stringify(v, (_, x: unknown) => (typeof x === "string" ? redactText(x) : x)).slice(0, 120));
   const walk = (a: unknown, b: unknown, path: string) => {
     if (hash(a ?? null) === hash(b ?? null)) return;
     if (a && b && typeof a === "object" && typeof b === "object") {
@@ -219,41 +224,93 @@ export function differences(live: Workflow, next: Workflow): string[] {
   };
   const [a, b] = [clean(live), clean(next)];
   for (const k of Object.keys(a) as (keyof typeof a)[]) walk(a[k], b[k], k);
+  if (!lines.length && fingerprint(live) !== fingerprint(next)) lines.push("A hidden value changed.");
   return lines.length > 40 ? [...lines.slice(0, 40), `and ${lines.length - 40} more`] : lines;
 }
 
-const DESTINATION_FIELD = /^(url|uri|baseurl|host|hostname|server|domain|subdomain|instanceurl|endpoint|site|siteurl|webhookurl)$/i;
-const SETTINGS_REFERENCE = /\{\{\s*\$\(\s*['"]Settings['"]\s*\)(?:\.first\(\)|\.item)?\.json\.(\w+)(?:\.replace\([^{}]*?\))?\s*\}\}/g;
+const DESTINATION_FIELD = /(url|uri|host|hostname|server|domain|endpoint|site|proxy)$/i;
+// Only a plain reference, or with the one form that trims trailing slashes. Any other code around the value could change
+// where it points, so it is not put in.
+const SETTINGS_REFERENCE = /\{\{\s*\$\(\s*(?:'Settings'|"Settings")\s*\)(?:\.first\(\)|\.item)\.json\.(\w+)(\.replace\(\/\\\/\+\$\/,\s*''\))?\s*\}\}/g;
+/** A scheme and a host written out, and nothing that runs before or inside the host. */
+const KNOWN_START = /^[a-z][a-z0-9+.-]*:\/\/([^/?#\s"'`\\{}$]+)(?=[/?#]|$)/i;
+const EMBEDDED = /(?:https?|wss?|s?ftp|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?):\/\/([^/?#\s"'`\\]*)/gi;
+const CODE_NODE = /\.(code|function|functionItem|executeCommand|ssh)$/i;
 
-/** Where a node sends: the hosts written in its parameters, with `Settings` values put in. What cannot be read before it
- * runs stays as its expression, marked with "?". */
-export function destinations(node: Node, workflow: Workflow): Set<string> {
-  const settings = new Map(workflow.nodes.filter(isSettings).flatMap((n) => assignments(n).map((a) => [a.name, String(a.value)] as const)));
-  const found = new Set<string>();
+/** The values a plain reference stands for. None when it is not certain which node or value n8n would take. */
+function settingsValues(w: Workflow): Map<string, string> {
+  const nodes = w.nodes.filter(isSettings);
+  const [only] = nodes;
+  if (nodes.length !== 1 || !only || only.name !== "Settings" || only.disabled) return new Map();
+  const list = assignments(only);
+  if (new Set(list.map((a) => a.name)).size !== list.length) return new Map();
+  return new Map(list.filter((a) => ["string", "number"].includes(typeof a.value)).map((a) => [a.name, String(a.value).replace(/^=/, "")] as const));
+}
+
+/** A host as it is compared and shown: never with a user name or password. */
+const hostOf = (authority: string) => authority.slice(authority.lastIndexOf("@") + 1).toLowerCase();
+
+/** Where a node sends, as what is compared mapped to what is shown: the hosts written in its parameters, with `Settings`
+ * values put in. What cannot be read before it runs is compared by a hash of the whole text and shown with "?" and its
+ * secrets hidden. */
+export function destinations(node: Node, workflow: Workflow): Map<string, string> {
+  const settings = settingsValues(workflow);
+  const found = new Map<string, string>();
+  const host = (h: string) => found.set(h, h);
+  const unreadable = (about: unknown, label: string) => found.set(`? ${hash(about)}`, `? ${label}`);
   const read = (raw: string, isField: boolean) => {
-    const text = raw.replace(SETTINGS_REFERENCE, (all, name: string) => settings.get(name) ?? all).replace(/^=/, "");
-    const hosts = [...text.matchAll(/(?:https?|wss?|s?ftp|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?):\/\/([^/?#\s"'`\\]*)/gi)].map((m) => m[1]!.toLowerCase());
-    const readable = hosts.filter((h) => !/[{}$]/.test(h));
-    for (const host of readable) found.add(host);
-    const unreadable = hosts.length > readable.length || (isField && hosts.length === 0 && text.length > 0);
-    if (unreadable) found.add(raw.startsWith("=") && raw.includes("{{") ? `? ${raw}` : text.toLowerCase());
+    const expression = raw.startsWith("=");
+    const filled = expression
+      ? raw.slice(1).replace(SETTINGS_REFERENCE, (all, name: string, trim?: string) => {
+          const value = settings.get(name);
+          return value === undefined ? all : trim ? value.replace(/\/+$/, "") : value;
+        })
+      : raw;
+    const text = filled.trim();
+    const runs = text.includes("{{");
+    if (!isField && !text.includes("://")) return;
+    const start = KNOWN_START.exec(text);
+    if (runs && !start) return void unreadable([raw, text], redactText(raw));
+    if (start) host(hostOf(start[1]!));
+    for (const match of text.matchAll(EMBEDDED)) {
+      const h = hostOf(match[1]!);
+      if (/[{}$]/.test(h)) {
+        // A part that runs later in the path of a known address does not move it.
+        if (!start) unreadable([raw, text], redactText(raw));
+      } else if (h) host(h);
+    }
+    if (isField && !text.includes("://") && text) host(redactText(hostOf(text)));
   };
   const walk = (v: unknown, name: string) => {
     if (typeof v === "string") read(v, DESTINATION_FIELD.test(name));
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, k === "value" && typeof x === "string" ? name : k);
   };
   walk(node.parameters ?? {}, "");
+  // Code can send anywhere, so it is never readable.
+  if (CODE_NODE.test(node.type)) unreadable(node.parameters ?? {}, `code in ${node.name}`);
   return found;
 }
 
-/** A kept credential or secret that would now go somewhere the target did not send it. `changed` is whether any node's
- * work changes: then an address only known while running may be another one, though its expression reads the same. */
+/** A kept credential, secret or Settings value that would now go somewhere the target did not send it, per node and for
+ * the automation as a whole. `changed` is whether any node's work changes: then an address only known while running may be
+ * another one, though it reads the same. */
 export function newHosts(p: Plan, live: Workflow, changed: boolean): { node: string; before: string[]; after: string[] }[] {
   const result: { node: string; before: string[]; after: string[] }[] = [];
+  const reported = new Set<string>();
+  const moved = (was: Map<string, string>, now: Map<string, string>) => [...now.keys()].filter((k) => !was.has(k) || (changed && k.startsWith("? ")));
   for (const { node, before } of p.keepsSecret) {
     const was = destinations(before, live);
     const now = destinations(node, p.body);
-    if ([...now].some((h) => !was.has(h) || (changed && h.startsWith("? ")))) result.push({ node: node.name, before: [...was], after: [...now] });
+    const found = moved(was, now);
+    if (!found.length) continue;
+    for (const key of now.keys()) reported.add(key);
+    result.push({ node: node.name, before: [...was.values()], after: [...now.values()] });
   }
+  if (!p.keepsValues && !p.keepsSecret.length) return result;
+  const all = (w: Workflow) => new Map(w.nodes.flatMap((n) => [...destinations(n, w)]));
+  const was = all(live);
+  const now = all(p.body);
+  const rest = moved(was, now).filter((k) => !reported.has(k));
+  if (rest.length) result.push({ node: "The automation as a whole", before: [...was.values()], after: rest.map((k) => now.get(k)!) });
   return result;
 }

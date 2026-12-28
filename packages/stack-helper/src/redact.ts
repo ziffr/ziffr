@@ -22,6 +22,15 @@ export function looksSecret(name: string, value: string): boolean {
   return SECRET_NAME.test(name) && !isExpression(value) && !value.startsWith("REPLACE") && value.length >= 4;
 }
 
+/** Text on its way to a person or an assistant (an expression, a difference): user names in addresses, known secret
+ * shapes and quoted pieces that may be a key are hidden. Stricter than what an export does, as nothing is written back. */
+export function redactText(text: string): string {
+  if (/PRIVATE KEY-----/.test(text)) return REMOVED;
+  let out = text.replace(/:\/\/[^/\s"'`?#]*@/g, "://");
+  for (const shape of SECRET_SHAPES) out = out.replace(new RegExp(shape.source, `${shape.flags}g`), REMOVED);
+  return out.replace(/(?<!\$\(\s*)(["'`])(?!Settings\1)((?:(?!:\/\/)[^"'`\s]){8,})\1/g, `$1${REMOVED}$1`);
+}
+
 /** A copy of a node's parameters (or any JSON) with every secret replaced, and the paths it replaced. */
 export function redact<T>(value: T): { value: T; removed: string[] } {
   const removed: string[] = [];

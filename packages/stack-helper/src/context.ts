@@ -28,8 +28,14 @@ export async function unanswered(ctx: Context, questions: Question[]): Promise<A
   return { done: false, message: "Nothing was changed. Show the person every question below, word for word. Only when they say yes to one, call again and add its code to `yes`.", needsYes: open };
 }
 
+// Control, soft hyphen, zero-width and direction characters: they can hide or reorder what a person reads before a yes.
+const UNSEEN = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]", "g");
+
+/** One line as a person can trust it: nothing unseen in it, and no line breaks of its own. */
+export const visible = (text: string) => text.replace(/[\t\n\r]+/g, " ").replace(UNSEEN, "");
+
 /** A question whose code is made of everything it is about, so a yes does not carry over to something else. */
-export const question = (kind: Question["kind"], text: string, lines: string[], about: unknown): Question => ({ kind, text, lines, code: hash([kind, about]).slice(0, 12) });
+export const question = (kind: Question["kind"], text: string, lines: string[], about: unknown): Question => ({ kind, text: visible(text), lines: lines.map(visible), code: hash([kind, about]).slice(0, 12) });
 
 /** A target's n8n. */
 export const stack = (ctx: Context, name: string): N8n => n8n(target(ctx.settings, name));

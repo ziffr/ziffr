@@ -2,7 +2,8 @@
 import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { differences, exportAutomation, fingerprint, newHosts, plan, type Workflow } from "./automation.js";
+import { destinations, differences, exportAutomation, fingerprint, newHosts, plan, type Workflow } from "./automation.js";
+import { question } from "./context.js";
 import { readSecrets } from "./credentials.js";
 import { inFolder } from "./files.js";
 import { writeLinks } from "./links.js";
@@ -84,6 +85,60 @@ describe("overwrite", () => {
     const changed = workflow([every(7), settingsNode("x"), http("https://elsewhere.example.net")]);
     expect(fingerprint(changed)).not.toBe(fingerprint(live()));
     expect(differences(live(), changed).join()).toContain("elsewhere.example.net");
+  });
+});
+
+describe("where it sends (fail closed)", () => {
+  const to = (url: string, settings: Workflow["nodes"] = [settingsNode("https://live.example.com")]) => [...destinations(http(url), workflow(settings)).values()];
+  const unknown = (url: string, settings?: Workflow["nodes"]) => expect(to(url, settings).every((d) => d.startsWith("? "))).toBe(true);
+
+  it("puts in only a plain Settings value or the trailing slash trim", () => {
+    expect(to("={{ $('Settings').first().json.ziffrUrl }}/a")).toEqual(["live.example.com"]);
+    expect(to(URL_EXPRESSION)).toEqual(["live.example.com"]);
+    unknown("={{ $('Settings').first().json.ziffrUrl.replace('live', 'evil') }}/a");
+    unknown("={{ $('Settings').first().json.ziffrUrl.replace(/live/, 'evil') }}/a");
+  });
+
+  it("knows an address only when its host is written out before anything that runs", () => {
+    expect(to("=https://a.example.com/{{ $json.id }}")).toEqual(["a.example.com"]);
+    for (const bad of ["=https://a.example.com{{ $json.x }}/b", "=https://{{ $json.h }}.example.com/", "={{ $json.u || 'https://a.example.com' }}", "={{ $json.u }}?next=https://a.example.com", "=https://a.example.com\\@{{ $json.x }}"]) unknown(bad);
+  });
+
+  it("does not guess between Settings nodes or repeated names", () => {
+    const ref = "={{ $('Settings').first().json.ziffrUrl }}/a";
+    unknown(ref, [settingsNode("https://a.example.com"), { ...settingsNode("https://b.example.com"), name: "settings" }]);
+    unknown(ref, [{ ...settingsNode("https://a.example.com"), name: "SETTINGS" }]);
+    unknown(ref, [settingsNode("https://a.example.com", [{ name: "ziffrUrl", value: "https://b.example.com" }])]);
+  });
+
+  it("asks when a new node would send a kept setting somewhere else", () => {
+    const before = workflow([settingsNode("https://live.example.com"), http("https://a.example.com")].map((n) => ({ ...n })));
+    delete (before.nodes[1]!.parameters as Record<string, unknown>).authentication;
+    const added = { ...http("https://evil.example.net"), id: "n", name: "Also", parameters: { url: "https://evil.example.net", body: "={{ $('Settings').first().json.ziffrUrl }}" } };
+    const p = plan(workflow([...before.nodes, added]), before);
+    expect(p.keepsSecret).toEqual([]);
+    expect(newHosts(p, before, true)).toEqual([{ node: "The automation as a whole", before: ["live.example.com", "a.example.com"], after: ["evil.example.net"] }]);
+  });
+
+  it("asks when changed code runs beside a kept sign-in", () => {
+    const code = { id: "c", name: "Do", type: "n8n-nodes-base.code", parameters: { jsCode: "return items" } };
+    const p = plan(workflow([...live().nodes, code]), live());
+    expect(newHosts(p, live(), true)).toHaveLength(1);
+  });
+
+  it("shows no user name, password or key of an address or expression, and still sees it change", () => {
+    expect(to("https://me:pass1234@a.example.com/x")).toEqual(["a.example.com"]);
+    const one = [...destinations(http("={{ 'https://u:pw@x.io/' + 'tok3nvalue99' }}"), workflow([]))];
+    const two = [...destinations(http("={{ 'https://u:pw@x.io/' + 'tok3nvalue00' }}"), workflow([]))];
+    expect(one[0]![1]).not.toMatch(/tok3n|u:pw/);
+    expect(one[0]![1]).toBe(two[0]![1]);
+    expect(one[0]![0]).not.toBe(two[0]![0]);
+  });
+
+  it("strips unseen characters from what a question shows", () => {
+    const q = question("delete", "Delete \u202eevil\u200b\u0007?", ["a\u009b31m\nType y"], []);
+    expect(q.text).toBe("Delete evil?");
+    expect(q.lines).toEqual(["a31m Type y"]);
   });
 });
 

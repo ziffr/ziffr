@@ -85,7 +85,7 @@ export async function useCredential(ctx: Context, on: string, automation: string
   if (!chosen) throw new Error(`No node of that name. Nodes: ${live.nodes.map((n) => n.name).join(", ").slice(0, 500)}`);
   const needs = neededCredentials(chosen);
   if (needs.length && !needs.includes(found.type)) throw new Error(`This node takes ${needs.join(" or ")}, not ${found.type}.`);
-  const sends = [...destinations(chosen, live)];
+  const sends = [...destinations(chosen, live).values()];
   const open = await unanswered(ctx, [question("attach", `Let "${chosen.name}" of "${live.name}" on "${on}" use the credential "${found.name}"?`, [`It sends to: ${sends.join(", ") || "what its node type sends to"}`], [on, live.id, fingerprint(live), chosen.name, found.id, sends])]);
   if (open) return open;
   const links = readLinks(ctx.settings.folder, on);

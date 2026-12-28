@@ -94,7 +94,9 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
 
   it("switches off for a new node without a credential, and puts the version before back", async () => {
     const next = template([trigger, settingsNode, send("h", "Send", "https://elsewhere.example.net/x"), send("n", "Also send", "https://other.example.org")]);
-    const done = await applyAutomation(ctx, "live", file(next));
+    const asked = await applyAutomation(ctx, "live", file(next));
+    expect(asked.needsYes?.map((q) => q.kind)).toEqual(["newHost"]);
+    const done = await applyAutomation({ ...ctx, yes: asked.needsYes!.map((q) => q.code) }, "live", "figures.json");
     expect(done).toMatchObject({ done: true, on: false, needCredentials: [{ node: "Also send", type: "httpHeaderAuth" }] });
     expect((await api().workflow(id)).active).toBe(false);
     expect((await listSaved(ctx, "live", id)).versions.length).toBeGreaterThan(2);
