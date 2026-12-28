@@ -2,7 +2,7 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
@@ -529,7 +529,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub issues open",
           "description": "Issues open at the end of the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub gives no history of this, so it starts with the first run.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps no history of this, so past weeks are worked back from today's count and the dates of opening and closing.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",
@@ -659,7 +659,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub PRs open",
           "description": "Pull requests open at the end of the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub gives no history of this, so it starts with the first run.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps no history of this, so past weeks are worked back from today's count and the dates of opening and closing.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",

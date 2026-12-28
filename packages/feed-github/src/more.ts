@@ -182,7 +182,28 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
       return known(a, s) ? a.items.filter((i) => inRange(i[by], s, startOf(periodEnd))).length : null;
     },
   });
-  const openNow = (kind: "issue" | "pr"): MetricSource => ({ fetch: async ({ current }) => (current && extras.openNow ? extras.openNow(kind).catch(() => null) : null) });
+  const openNow = {
+    issue: lazy(async () => (extras.openNow ? extras.openNow("issue").catch(() => null) : null)),
+    pr: lazy(async () => (extras.openNow ? extras.openNow("pr").catch(() => null) : null)),
+  };
+  // GitHub keeps no history of what was open, so a past week is worked back from today's count: less what was opened
+  // since and is still open, plus what was open then and has closed since. A reopened item counts as open throughout.
+  const openAt = (kind: "issue" | "pr", list: () => Promise<Activity | null>): MetricSource => ({
+    fetch: async ({ period, periodEnd, current }) => {
+      if (current) return openNow[kind]();
+      const s = startOf(period);
+      const e = startOf(periodEnd);
+      const a = await list();
+      if (!known(a, s)) return null;
+      const total = await openNow[kind]();
+      if (total === null) return null;
+      const since = a.items.filter((i) => i.created >= e && i.closed === null).length;
+      const closedSince = a.items.filter((i) => i.created < e && i.closed !== null && i.closed >= e).length;
+      const open = total - since + closedSince;
+      // A list and a count that disagree give nothing rather than a number below zero.
+      return open < 0 ? null : open;
+    },
+  });
   const toEnd = (get: () => Promise<Activity | null>, by: "closed" | "merged"): MetricSource => ({
     fetch: async ({ period, periodEnd }) => {
       const a = await get();
@@ -261,12 +282,12 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
     [METRICS.activeContributors.slug]: codeFigure("contributors"),
     [METRICS.issuesOpened.slug]: opened(issues),
     [METRICS.issuesClosed.slug]: ended(issues, "closed"),
-    [METRICS.issuesOpen.slug]: openNow("issue"),
+    [METRICS.issuesOpen.slug]: openAt("issue", issues),
     [METRICS.issueFirstAnswerHours.slug]: toFirst(issues),
     [METRICS.issueCloseHours.slug]: toEnd(issues, "closed"),
     [METRICS.prsOpened.slug]: opened(pulls),
     [METRICS.prsMerged.slug]: ended(pulls, "merged"),
-    [METRICS.prsOpen.slug]: openNow("pr"),
+    [METRICS.prsOpen.slug]: openAt("pr", pulls),
     [METRICS.prFirstReviewHours.slug]: toFirst(pulls),
     [METRICS.prMergeHours.slug]: toEnd(pulls, "merged"),
   };

@@ -136,9 +136,18 @@ describe("issues and pull requests", () => {
     expect(await f.metrics[METRICS.issuesClosed.slug].fetch(week)).toBe(2);
     expect(await f.metrics[METRICS.issueCloseHours.slug].fetch(week)).toBe(median([24 * 7 - 0, 24]));
     expect(await f.metrics[METRICS.issuesOpen.slug].fetch(week)).toBe(12);
-    expect(await f.metrics[METRICS.issuesOpen.slug].fetch(lastWeek)).toBeNull();
+    // A week back: #4 was not open yet, #2 still was.
+    expect(await f.metrics[METRICS.issuesOpen.slug].fetch(lastWeek)).toBe(12);
+    expect(await f.metrics[METRICS.issuesOpen.slug].fetch(ctx("2020-01-06", "2020-01-13", false))).toBeNull();
     // Issue 4: first answer by someone else after 12 hours; issue 3 has no comments; the median is of those that have one.
     expect(await f.metrics[METRICS.issueFirstAnswerHours.slug].fetch(week)).toBe(12);
+  });
+  it("works back what was open in a past week, and sends nothing without today's count", async () => {
+    const rows = [issue(1, "2026-12-08", null, 0), issue(2, "2026-12-09", null, 0), issue(3, "2026-12-01", null, 0)];
+    const past = (search: object) => feedWith(answers({ "/repos/a/b/issues?": { body: rows }, "/search/issues": search })).metrics[METRICS.issuesOpen.slug].fetch(lastWeek);
+    expect(await past({ body: { total_count: 12 } })).toBe(10);
+    expect(await past({ body: { total_count: 1 } })).toBeNull();
+    expect(await past({ status: 500, body: {} })).toBeNull();
   });
   it("counts pull requests, reviews (ignoring pending ones) and merge time", async () => {
     const f = feedWith(answers(routes));
