@@ -82,13 +82,13 @@ describe("the starting Packs", () => {
     expect(contents.metrics!.flatMap((e) => (e.ask ? [[e.key, e.ask]] : []))).toEqual([["commit", { question: "What is each quota this quarter?", name: "Quota", every: "quarter" }]]);
   });
 
-  // 0.54 is the first release that reads what every starting Pack now says of itself: what it contains and works with.
+  // 0.55 is the first release that reads what every starting Pack now says of itself: what it contains and works with.
   it.each(STARTING_PACKS)("%s says where every number that takes values comes from, and needs the release that reads it", (file) => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
-    expect(res.pack.ziffr).toBe(">=0.54");
+    expect(res.pack.ziffr).toBe(">=0.55");
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
-    expect(checkPack(startingPack(file), "0.53.0").ok).toBe(false);
+    expect(checkPack(startingPack(file), "0.54.0").ok).toBe(false);
   });
 
   it("Sales forecast takes what is closed and in the pipeline from a CRM, whose templates leave the calls to people", () => {

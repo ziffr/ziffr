@@ -8,7 +8,7 @@
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.54",
+  "ziffr": ">=0.55",
   "audience": { "segments": ["non_profit"], "any": ["functions", "industries", "employeeBands"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"

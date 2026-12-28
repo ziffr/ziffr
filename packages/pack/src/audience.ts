@@ -52,7 +52,7 @@ export type ClassifyingPart = (typeof CLASSIFYING_PARTS)[number];
 /** The words for each, as a refusal names them. */
 export const CLASSIFYING_LABELS: Record<ClassifyingPart, string> = { functions: "Business Function", industries: "Industry", employeeBands: "Company size", segments: "Kind of customer" };
 /** The oldest Ziffr that reads `any` in an audience. */
-export const ANY_SINCE = "0.54";
+export const ANY_SINCE = "0.55";
 
 /** A Pack Audience as the manifest holds it: each part optional, each a list of distinct keys from its fixed list. */
 export type PackAudience = {

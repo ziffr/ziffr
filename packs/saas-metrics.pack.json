@@ -8,7 +8,7 @@
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.54",
+  "ziffr": ">=0.55",
   "audience": { "industries": ["saas"], "segments": ["b2b"], "functions": ["management", "finance"], "any": ["employeeBands"] },
   "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48dGl0bGU+U2FhUyBtZXRyaWNzPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxMiIgZmlsbD0iIzBGNUM1NCIvPjxyZWN0IHg9IjEyIiB5PSIzOCIgd2lkdGg9IjkiIGhlaWdodD0iMTQiIHJ4PSIyIiBmaWxsPSIjOUZFMEQ1Ii8+PHJlY3QgeD0iMjcuNSIgeT0iMjgiIHdpZHRoPSI5IiBoZWlnaHQ9IjI0IiByeD0iMiIgZmlsbD0iIzlGRTBENSIvPjxyZWN0IHg9IjQzIiB5PSIxNCIgd2lkdGg9IjkiIGhlaWdodD0iMzgiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIi8+PC9zdmc+",
   "listing": {

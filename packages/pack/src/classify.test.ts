@@ -23,8 +23,8 @@ describe("classifying a Starter Kit", () => {
   });
 
   it("refuses Any beside values and needs the release that reads it", () => {
-    expect(problems({ functions: ["sales"], any: ["functions"] }, ">=0.54")).not.toEqual([]);
+    expect(problems({ functions: ["sales"], any: ["functions"] }, ">=0.55")).not.toEqual([]);
     expect(problems({ any: ["functions"] }, ">=0.53")).toContain("ziffr");
-    expect(problems({ any: ["functions"] }, ">=0.54")).toEqual([]);
+    expect(problems({ any: ["functions"] }, ">=0.55")).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.54",
+  "ziffr": ">=0.55",
   "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "setUp": {
     "line": "Three more daily numbers next to your Daily check-in: water, weight and something good. Only you see them.",
