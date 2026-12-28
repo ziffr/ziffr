@@ -108,7 +108,7 @@ An Installation Admin can instead set the mail server and sender on the Installa
 
 Any SMTP provider works. Every email has a plain-text part, and most also have an HTML part in the Workspace's Theme. Sign-in emails have Ziffr's own look.
 
-**Sign-in links** go through your mail server when Supabase Auth hands them to Ziffr with its Send Email Hook (`POST /api/auth/send-email`, signed with `ZIFFR_AUTH_HOOK_SECRET`). The Docker setup does this itself. With your own Supabase project, [add the hook](self-hosting.md#with-your-own-supabase-project). Without it, Auth sends sign-in links with its own mail settings.
+**Sign-in links** and the 6-digit sign-in code in the same email go through your mail server when Supabase Auth hands them to Ziffr with its Send Email Hook (`POST /api/auth/send-email`, signed with `ZIFFR_AUTH_HOOK_SECRET`). The Docker setup does this itself. With your own Supabase project, [add the hook](self-hosting.md#with-your-own-supabase-project). Without it, Auth sends sign-in links with its own mail settings.
 
 **Deck Mails** (decks mailed to people outside) can have their own sender: `ZIFFR_DECK_MAIL_FROM`, and with Amazon SES also `ZIFFR_DECK_MAIL_SES_CONFIGURATION_SET`. Use a subdomain such as `send.example.com` with its own SPF and DKIM. A hosted Ziffr mails no deck until this is set; a self-hosted one uses `ZIFFR_MAIL_FROM`.
 

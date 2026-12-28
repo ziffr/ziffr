@@ -49,6 +49,31 @@ export async function claimSignInLink(address: string, network: string | null): 
   return data === true;
 }
 
+/** Sign-in Code tries per address from one network address in an hour. */
+export const CODE_TRIES_PER_PLACE = 10;
+/** Sign-in Code tries per address in an hour, from anywhere: at most this many guesses at a million codes. */
+export const CODE_TRIES_PER_ADDRESS = 20;
+/** Sign-in Code tries per network address in an hour, at any addresses. */
+export const CODE_TRIES_PER_NETWORK = 40;
+
+/** Whether a Sign-in Code may be tried for this address from this network address, and counts the try if so. Asked
+ * before the sign-in service hears the code. Counted apart from links, so wrong codes never stop a link being asked
+ * for; asking for a new email does not start the count again. The rows are hashes and go after a day. */
+export async function claimSignInCodeTry(address: string, network: string | null): Promise<boolean> {
+  const inbox = inboxOf(address);
+  const place = network ? String(network).trim().toLowerCase().slice(0, 64) : "";
+  const { data, error } = await db().rpc("claim_sign_in_link", {
+    p_address_key: hash("code-address", inbox),
+    p_pair_key: place ? hash("code-pair", `${inbox} ${place}`) : null,
+    p_network_key: place ? hash("code-network", place) : null,
+    p_per_pair: CODE_TRIES_PER_PLACE,
+    p_per_address: CODE_TRIES_PER_ADDRESS,
+    p_per_network: CODE_TRIES_PER_NETWORK,
+  });
+  if (error) throw new Error("Sign-in is not available right now. Try again in a minute.");
+  return data === true;
+}
+
 /** The network address a request came from, or null when it cannot be trusted. Only with ZIFFR_PROXY_HOPS (how many
  * proxies in front of Ziffr add to X-Forwarded-For, usually 1): the entry that many from the right, which the
  * self-hoster's own proxy wrote; entries further left are whatever the client sent. An IPv6 address counts by its

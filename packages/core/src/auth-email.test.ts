@@ -73,3 +73,25 @@ describe("where a sign-in link may lead back to", () => {
     for (const other of ["https://admin.example.com.evil.test/auth/callback", "https://evil.test/auth/callback"]) await expect(email(other)).rejects.toThrow("redirect_outside");
   });
 });
+
+describe("the Sign-in Code in the email", () => {
+  afterEach(() => { delete process.env.SUPABASE_PUBLIC_URL; sent.length = 0; });
+  const send = async (kind: string, token: string) => {
+    process.env.SUPABASE_PUBLIC_URL = "https://app.example.com";
+    await sendAuthEmail({ user: { email: "ann@example.com" }, email_data: { email_action_type: kind, token, token_hash: "a".repeat(32) } });
+    return sent.at(-1)!;
+  };
+
+  it("stands next to the link where the sign-in screen asks for one", async () => {
+    for (const kind of ["magiclink", "signup", "recovery"]) {
+      const text = await send(kind, "482913");
+      expect(text).toContain("/auth/v1/verify?token=");
+      expect(text).toMatch(/^482913$/m);
+    }
+    expect(await send("invite", "482913")).not.toContain("482913");
+  });
+
+  it("is left out when it is not six digits", async () => {
+    expect(await send("magiclink", "48291357")).not.toContain("48291357");
+  });
+});

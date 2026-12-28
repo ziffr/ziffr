@@ -9,7 +9,7 @@ Here you start your own Workspace, send your first number and find your way arou
 
 1. On the sign-in page, enter your work email.
 2. Ziffr emails you a sign-in link. The page says **Check your email** and shows the address. **Use another address** takes you back.
-3. Open the link. A new person lands on [First Steps](#first-steps).
+3. Open the link, or type the 6-digit code from the same email on that page. A new person lands on [First Steps](#first-steps).
 4. Type a **Workspace name**, such as your name, your team or your company. For example: Northwind.
 5. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
 6. Choose **Create Workspace**. You are its Owner and can invite others later.

@@ -103,7 +103,7 @@ In the Supabase dashboard, under "Authentication":
 
 1. Set "Site URL" to where Ziffr is reached, the same as `ZIFFR_SITE_URL`, such as `https://ziffr.example.com`.
 2. Under "Redirect URLs", add `https://ziffr.example.com/auth/callback`.
-3. Turn "Email confirmations" on. Ziffr counts an address as a person's only when a sign-in proved it.
+3. Turn "Email confirmations" on. Ziffr counts an address as a person's only when a sign-in proved it. Under "Providers, Email", set "Email OTP length" to 6 and "Email OTP expiration" to 3600 seconds: the sign-in email carries that code next to its link, and Ziffr sends no code of another length. Under "Rate Limits", keep the limit for token verifications low (30 in 5 minutes): the service is reachable there without going through Ziffr, so Ziffr's own count of code tries does not cover it.
 4. Send sign-in emails through Ziffr (recommended). Under "Hooks", add a "Send Email" hook of type HTTPS with the address `https://ziffr.example.com/api/auth/send-email`, let Supabase make its secret, and set that secret (`v1,whsec_…`) as `ZIFFR_AUTH_HOOK_SECRET` where Ziffr runs. Ziffr then sends sign-in links with its own mail server, also one saved on the [Installation settings](#installation-settings) page. Without the hook, set your own SMTP server in Supabase: its built-in sender is meant for trying things out and sends only a few emails an hour.
 5. Optional: add "Providers" (Google, Microsoft (azure), GitHub or LinkedIn), each with its client id and secret, and list the ones you set up in `ZIFFR_AUTH_PROVIDERS`, comma separated.
 
