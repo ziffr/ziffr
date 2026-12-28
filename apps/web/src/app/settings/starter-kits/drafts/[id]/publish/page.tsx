@@ -20,7 +20,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
   const { id, actor } = await draftViewer(params);
   const { read: draft, says } = await readOrSay(previewPackDraft(actor, id));
   if (!draft) return <DraftRefused says={says!} />;
-  const [publishing, drafts, forWhom] = await Promise.all([packPublishing(actor), listPackDrafts(actor), readPackDraftClassification(actor, id)]);
+  const [publishing, drafts, forWhom] = await Promise.all([packPublishing(actor), listPackDrafts(actor), readOrSay(readPackDraftClassification(actor, id))]);
   const status = drafts.find((d) => d.id === draft.id)?.publish ?? null;
   const on = publishing === "on";
   const missing = draft.problems.length > 0;
@@ -32,8 +32,9 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
     <DraftFrame id={draft.id} name={draft.name || "Starter Kit Draft"} step={5} says={heading}>
       <div className="layout-reading space-y-4 text-sm [overflow-wrap:anywhere]">
         <WhereItStands id={draft.id} status={status} ask={on} />
-        {/* Keyed by the draft's state, so a save elsewhere shows after a refresh. */}
-        <Classification key={forWhom.updatedAt} id={draft.id} read={forWhom} />
+        {/* Keyed by the draft's state, so a save elsewhere shows after a refresh. Left out for a draft whose file no
+            longer passes the checks: the list below says what is missing. */}
+        {forWhom.read && <Classification key={forWhom.read.updatedAt} id={draft.id} read={forWhom.read} />}
         {!on ? (
           <>
             <p>{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
