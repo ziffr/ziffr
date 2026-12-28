@@ -107,7 +107,7 @@ export default async function StartUpPage() {
             <Step title="Test call" state="Try it" done={null}>
               <p>In Automation, make a workflow with a Webhook step, switch it on, and call its address:</p>
               <Copyable text={`curl -X POST ${(hooks || n8n).replace(/\/$/, "")}/webhook/YOUR-PATH`} what="the test call" />
-              <p>The run shows under Executions in Automation.</p>
+              <p>Automation lists the run.</p>
             </Step>
           </>
         )}
