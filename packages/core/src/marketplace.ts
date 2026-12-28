@@ -40,6 +40,7 @@ import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
 import { signalKit } from "./kit-signals";
+import { noteMarketplaceAnswer } from "./marketplace-state";
 import { assertMayHavePack, bundledPacks, INSTALLATION_ADMIN_PACK } from "./included-packs";
 import { isInstallationAdmin } from "./installation-admins";
 
@@ -73,9 +74,9 @@ export function marketplaceUrlProblem(raw: string, env: Record<string, string | 
   return null;
 }
 
-/** The connection in effect: on only when ZIFFR_MARKETPLACE says on, to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
+/** The connection in effect: on unless ZIFFR_MARKETPLACE says off (spec 0070), to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
 export function marketplaceConfig(settings: Record<string, string | undefined>): MarketplaceConfig {
-  const on = /^(on|1|true|yes)$/i.test((settings.ZIFFR_MARKETPLACE ?? "").trim());
+  const on = !/^(off|0|false|no)$/i.test((settings.ZIFFR_MARKETPLACE ?? "").trim());
   if (!on) return { on: false, url: null, problem: null };
   const raw = (settings.ZIFFR_MARKETPLACE_URL ?? "").trim() || MARKETPLACE_DEFAULT_URL;
   const problem = marketplaceUrlProblem(raw, settings);
@@ -92,18 +93,24 @@ export const marketplaceTls = outboundTls;
 export const marketplaceTransport = {
   /** Sends one request to an https address the core checked, and reads at most `maxBytes` of the answer. No redirect is
    * followed and the whole request ends within MARKETPLACE_TIMEOUT_MS (the shared rules: outbound-request.ts). */
-  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean }): Promise<Answer> =>
-    outboundRequest(url, {
+  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean }): Promise<Answer> => {
+    // Tests and CI never reach Ziffr's own Marketplace (spec 0070): a test that wants an answer puts a stub here.
+    if ((process.env.VITEST || process.env.CI) && url.hostname === new URL(MARKETPLACE_DEFAULT_URL).hostname) return Promise.reject(new Error("A test or CI run tried to reach the real Marketplace."));
+    return outboundRequest(url, {
       method: init.method, body: init.body, maxBytes: init.maxBytes, deadlineMs: Math.min(init.deadlineMs ?? MARKETPLACE_TIMEOUT_MS, MARKETPLACE_TIMEOUT_MS),
       // A Signal (`bare`) says nothing but its two fields: no version and no header of its own beyond the body's type.
       bare: init.bare, headers: { ...(init.bare ? {} : { accept: "application/json" }), ...(init.body ? { "content-type": "application/json" } : {}) },
       allowPrivate: init.env.ZIFFR_ALLOW_PRIVATE_MARKETPLACE === "1",
-    }),
+    });
+  },
 };
+
+/** What a screen says while the connection is off (spec 0070); never "check back later". */
+export const MARKETPLACE_OFF_WORDS = "The Marketplace connection is off on this Ziffr. You can add a Starter Kit from a file.";
 
 /** Thrown when the Marketplace is off, cannot be reached, or answers what Ziffr does not take; its words are for people. */
 export class MarketplaceUnavailable extends Error {
-  constructor(message = "The Marketplace cannot be reached just now; try again later, or install a Starter Kit from a file.") {
+  constructor(message = "The Marketplace is not reachable at the moment. Please check back later.") {
     super(message);
     this.name = "MarketplaceUnavailable";
   }
@@ -113,7 +120,7 @@ export class MarketplaceUnavailable extends Error {
 async function connection(): Promise<{ url: URL; env: Record<string, string | undefined> }> {
   const env = await settingsInEffect();
   const c = marketplaceConfig(env);
-  if (!c.on) throw new MarketplaceUnavailable("The Marketplace connection is off on this Installation. An Installation Admin turns it on; a Starter Kit can always be installed from a file.");
+  if (!c.on) throw new MarketplaceUnavailable(MARKETPLACE_OFF_WORDS);
   if (!c.url) throw new MarketplaceUnavailable(`The Marketplace connection is not set up: ${c.problem}`);
   return { url: c.url, env };
 }
@@ -126,11 +133,13 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
   try {
     answer = await marketplaceTransport.request(target, { method: init.method ?? "GET", body: init.body === undefined ? undefined : JSON.stringify(init.body), maxBytes: init.maxBytes ?? MARKETPLACE_CONTRACT.listBytes, env, deadlineMs: init.deadlineMs });
   } catch {
+    await noteMarketplaceAnswer("It could not be reached.");
     throw new MarketplaceUnavailable();
   }
   if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
   if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Starter Kit or version (any more): it may have been withdrawn. Nothing was installed.");
   if (answer.status !== 200) throw new MarketplaceUnavailable();
+  await noteMarketplaceAnswer(answer.status === 200 ? null : `It answered ${answer.status}.`);
   try {
     return JSON.parse(answer.body);
   } catch {

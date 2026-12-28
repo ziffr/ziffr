@@ -4,11 +4,15 @@
 // answers to this person (the Pack's words, the room as counts, the people of the Workspace by name, and the Preview of
 // a Pack not installed yet), and the names of the Feeds and n8n templates a template download offers.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { feedChoices } from "@ziffr/core/feeds";
-import { MarketplaceUnavailable } from "@ziffr/core/marketplace";
+import { marketplaceOn, MarketplaceUnavailable } from "@ziffr/core/marketplace";
+import { isInstallationAdmin } from "@ziffr/core/installation-admins";
+import { installationActor } from "@/lib/installation";
+import { MarketplaceOff } from "@/app/settings/starter-kits/off";
 import { startScreen } from "@ziffr/core/pack-start";
 import { trialEnded } from "@ziffr/core/trials";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
@@ -37,7 +41,19 @@ export default async function UsePackPage({ params }: { params: Promise<{ ref: s
     if (e instanceof MarketplaceUnavailable || e instanceof Refused) return e.message;
     throw e;
   });
-  if (typeof screen === "string") return <PackUnread why={screen} />;
+  if (typeof screen === "string") {
+    // While the connection is off a Marketplace Starter Kit cannot be fetched: say that, with the way back.
+    if ("marketplace" in ref && !(await marketplaceOn())) {
+      const runner = await installationActor();
+      return (
+        <div className="mx-auto w-full max-w-xl space-y-4 md:py-8">
+          <MarketplaceOff admin={runner ? await isInstallationAdmin(runner) : false} />
+          <Link href="/settings/starter-kits" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Go to the Starter Kits page</Link>
+        </div>
+      );
+    }
+    return <PackUnread why={screen} />;
+  }
   const { options, drawing, view } = screen;
   const [feeds, numberStyle] = await Promise.all([feedChoices(actor), numberStyleOf(actor.workspaceId)]);
   return (

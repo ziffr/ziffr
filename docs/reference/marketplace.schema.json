@@ -4,6 +4,30 @@
   "title": "Marketplace contract",
   "description": "What a Marketplace answers, what Ziffr and a person's browser send it, and what it signs (specs 0059 and 0073). Check each against the definition of its kind.",
   "$defs": {
+    "installationRequest": {
+      "title": "Marketplace: POST v1/installations (request)",
+      "description": "The daily message by which Installations are counted: a random number the Installation made and its Ziffr version. No other field is taken.",
+      "type": "object",
+      "properties": {
+        "installation": {
+          "type": "string",
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "The Installation ID."
+        },
+        "ziffr": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}$",
+          "description": "The Installation’s Ziffr version."
+        }
+      },
+      "required": [
+        "installation",
+        "ziffr"
+      ],
+      "additionalProperties": false
+    },
     "signalRequest": {
       "title": "Marketplace: POST v1/signals (request)",
       "description": "An anonymous Signal from a Ziffr server: a Starter Kit and what happened. Nothing of a person, a Workspace or the server is in it, and no other field is taken.",

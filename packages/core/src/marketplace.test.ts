@@ -1,12 +1,12 @@
-// The Marketplace connection's rules (spec 0030, #278): off unless turned on, an https address outside the server's
+// The Marketplace connection's rules (spec 0030, #278): on unless switched off, an https address outside the server's
 // network, and the trusted keys by their part (spec 0059; the signatures themselves: packages/pack marketplace.test.ts).
 import { describe, expect, it } from "vitest";
 import { marketplaceConfig, marketplaceKeyProblem, marketplaceUrlProblem, MARKETPLACE_DEFAULT_URL, MARKETPLACE_PUBLIC_KEYS, trustedKeys } from "./marketplace";
 import { testKeys } from "./test/marketplace-keys";
 
 describe("the connection's settings", () => {
-  it("is off unless turned on", () => {
-    expect(marketplaceConfig({}).on).toBe(false);
+  it("is on unless switched off (spec 0070), and an empty value counts as unset", () => {
+    expect(marketplaceConfig({}).on).toBe(true);
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "off" }).on).toBe(false);
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "on" }).url?.href).toBe(`${MARKETPLACE_DEFAULT_URL}/`);
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://packs.example.com/market" }).url?.href).toBe("https://packs.example.com/market/");

@@ -12,6 +12,7 @@ export const CALCULATION_MODULES: string[] = JSON.parse(readFileSync(new URL("./
 export default defineConfig({
   test: {
     globals: true,
+    env: { ZIFFR_MARKETPLACE_DEFAULT: "off" },
     include: ["src/**/*.test.ts", "../../ee/hierarchies/src/**/*.test.ts", "../../ee/peer-standing/src/**/*.test.ts", "../../ee/analyses/src/**/*.test.ts", "../../ee/ask-ziffr/src/**/*.test.ts", "../../ee/kit-unlock/src/**/*.test.ts"],
     setupFiles: ["src/test/register-paid-analyses.ts"],
     // A pull request that changed no calculation path sets ZIFFR_SKIP_HEAVY and skips the slow simulations of calculation code

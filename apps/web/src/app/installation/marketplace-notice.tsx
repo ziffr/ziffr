@@ -1,0 +1,30 @@
+"use client";
+// The notice an Installation Admin sees once (spec 0070; GLOSSARY: Marketplace, Installation Admin): what the
+// connection does, and the answer to it. It holds nothing back: until answered the connection stays as it is.
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { setMarketplaceConnection } from "@/app/installation-actions";
+
+/** Shows the connection's words with "Keep it on" and "Turn it off"; where the server decides, only "OK". */
+export function MarketplaceNotice({ words, on, fixed }: { words: string; on: boolean; fixed: boolean }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const answer = (connect: boolean) => start(async () => {
+    const r = await setMarketplaceConnection(connect);
+    if ("error" in r) toast.error(r.error);
+    else router.refresh();
+  });
+  return (
+    <section aria-labelledby="marketplace-notice" className="space-y-3 rounded-[var(--radius-card)] border border-input p-3">
+      <h2 id="marketplace-notice" className="text-lg font-medium">Connection to the Marketplace: {on ? "on" : "off"}</h2>
+      <p>{words}</p>
+      {fixed && <p className="text-muted-foreground">This server&apos;s <code className="break-words">ZIFFR_MARKETPLACE</code> setting decides it.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button className="h-11 sm:h-9" disabled={pending} onClick={() => answer(on)}>{fixed ? "OK" : on ? "Keep it on" : "Keep it off"}</Button>
+        {!fixed && <Button variant="outline" className="h-11 sm:h-9" disabled={pending} onClick={() => answer(!on)}>{on ? "Turn it off" : "Turn it on"}</Button>}
+      </div>
+    </section>
+  );
+}

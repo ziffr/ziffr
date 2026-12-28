@@ -57,6 +57,8 @@ export const MARKETPLACE_CONTRACT = {
   /** A Signal about a Starter Kit, and a page of its Comments: bytes, Comments on a page, Replies to one, and the
    * characters of one (spec 0141). */
   signalRequestBytes: 256,
+  /** The daily message of an Installation: bytes (spec 0070). */
+  installationRequestBytes: 256,
   commentsBytes: 2_097_152,
   comments: 20,
   replies: 20,
@@ -201,6 +203,10 @@ const STATUS: Schema = {
  * Answers may hold fields a reader does not know (it ignores them); the signed statements, what Ziffr sends, a status
  * answer and what crosses between a page and the Marketplace's window may not. */
 export const MARKETPLACE_SCHEMAS = {
+  installationRequest: titled("Marketplace: POST v1/installations (request)", "The daily message by which Installations are counted: a random number the Installation made and its Ziffr version. No other field is taken.", object({
+    installation: { type: "string", maxLength: 36, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: "The Installation ID." },
+    ziffr: { type: "string", maxLength: MARKETPLACE_CONTRACT.key, pattern: "^[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}$", description: "The Installation’s Ziffr version." },
+  }, ["installation", "ziffr"], { additionalProperties: false })),
   signalRequest: titled("Marketplace: POST v1/signals (request)", "An anonymous Signal from a Ziffr server: a Starter Kit and what happened. Nothing of a person, a Workspace or the server is in it, and no other field is taken.", object({
     kit: ID_RULE,
     signal: { enum: ["installed", "favourited", "unfavourited"], description: "“installed” only for a real install, never a preview." },
@@ -447,6 +453,9 @@ export const marketplaceVersionPath = (id: string, version: string): string | nu
 
 /** Where a Ziffr server sends an anonymous Signal. */
 export const MARKETPLACE_SIGNALS_PATH = "v1/signals";
+
+/** Where an Installation sends its daily message (spec 0070). */
+export const MARKETPLACE_INSTALLATIONS_PATH = "v1/installations";
 /** The path of a page of a Starter Kit's Comments, or null when the id is not one. */
 export const marketplaceCommentsPath = (id: string, page = 1): string | null =>
   checkSchema(ID_RULE, id).length || !Number.isInteger(page) || page < 1 || page > 9_999 ? null : `v1/packs/${id}/comments${page > 1 ? `?page=${page}` : ""}`;
@@ -493,7 +502,7 @@ export type MarketplaceReply = { id: number; name: string; byAuthor: boolean; at
 export type MarketplaceComments = { comments: (MarketplaceReply & { replies: MarketplaceReply[] })[]; total: number; more: boolean; writeAt: string };
 
 /** The kinds of answers a service sends, and the requests it receives. */
-export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest" | "leadRequest" | "signalRequest" | "comments";
+export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest" | "leadRequest" | "signalRequest" | "installationRequest" | "comments";
 
 /** The problems of a version answer that a schema cannot say: the file is a free or priced Pack Ziffr installs, and the statement
  * is about it; with trusted keys, also that its signature and every revocation hold. */
@@ -563,7 +572,7 @@ export function checkHandOverStatus(text: string, file: string): { ok: true; val
  * With `keys`, signatures and revocations are verified too. */
 export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind, text: string, keys?: MarketplaceKeys): FormatCheck<T> {
   const c = MARKETPLACE_CONTRACT;
-  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes, leadRequest: c.leadRequestBytes, signalRequest: c.signalRequestBytes, comments: c.commentsBytes }[kind];
+  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes, leadRequest: c.leadRequestBytes, signalRequest: c.signalRequestBytes, installationRequest: c.installationRequestBytes, comments: c.commentsBytes }[kind];
   const parsed = parseJson(text, { maxBytes, maxDepth: 6 });
   if (!parsed.ok) return parsed;
   const problems: Problem[] = checkSchema(MARKETPLACE_SCHEMAS[kind], parsed.value, parsed.lines);
