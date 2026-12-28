@@ -465,7 +465,7 @@ export async function admitBuild(actor: KeyActor, what: "create" | "change"): Pr
   q = what === "create"
     ? q.eq("method", "POST").in("route", ["/api/v1/dashboards", "/api/v1/dashboards/from-template"])
     // Widgets and Findings changed, and a dashboard's name or introduction (PATCH /dashboards/{id}).
-    : q.in("method", ["POST", "PATCH", "DELETE"]).or("route.like./api/v1/dashboards/%/widgets%,route.like./api/v1/dashboards/%/findings%,and(method.eq.PATCH,route.like./api/v1/dashboards/%)");
+    : q.in("method", ["POST", "PATCH", "DELETE"]).or("route.like./api/v1/dashboards/%/widgets%,route.like./api/v1/dashboards/%/widget-settings,route.like./api/v1/dashboards/%/findings%,and(method.eq.PATCH,route.like./api/v1/dashboards/%)");
   const { data, count } = await q.order("at", { ascending: true }).limit(1);
   const max = what === "create" ? DASHBOARDS_PER_DAY : CHANGES_PER_DAY;
   if ((count ?? 0) < max) return { ok: true };

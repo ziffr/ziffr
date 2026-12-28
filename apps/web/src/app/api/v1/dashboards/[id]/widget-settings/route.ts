@@ -1,7 +1,8 @@
 // /api/v1/dashboards/{id}/widget-settings (spec 0142; GLOSSARY: Widget). GET ?widget=: one widget's settings (scope
 // dashboards:read). POST: add a widget with its settings, or change one (scope dashboards:write).
 import { getWidgetSettingsWithKey, saveWidgetSettingsWithKey } from "@ziffr/core/api-widgets";
-import { json, jsonBody, wordedRoute } from "@/lib/api";
+import { json, jsonBody, keyRoute, wordedRoute } from "@/lib/api";
+import { build } from "@/lib/api-build";
 import { calledFromMcp } from "@/lib/mcp-context";
 import { ApiWidgetSettings, idParam, PutWidgetSettings } from "../../../schemas";
 
@@ -14,8 +15,10 @@ export const GET = wordedRoute("dashboards:read", async (actor, req, ctx: Ctx) =
   return json(ApiWidgetSettings.parse(await getWidgetSettingsWithKey(actor, id, widget)));
 });
 
-/** Adds or changes one. */
-export const POST = wordedRoute("dashboards:write", async (actor, req, ctx: Ctx) => {
+/** Adds or changes one, within the key's daily limit of changes. */
+export const POST = keyRoute("dashboards:write", async (actor, req, ctx: Ctx) => {
   const id = idParam.parse((await ctx.params).id);
-  return json(ApiWidgetSettings.parse(await saveWidgetSettingsWithKey(actor, id, PutWidgetSettings.parse(await jsonBody(req)), { assistant: calledFromMcp() })));
+  const input = PutWidgetSettings.parse(await jsonBody(req));
+  const assistant = calledFromMcp();
+  return build(actor, req, "change", "save_widget_settings", input, async () => ({ status: 200, body: ApiWidgetSettings.parse(await saveWidgetSettingsWithKey(actor, id, input, { assistant })) }));
 });

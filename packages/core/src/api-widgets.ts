@@ -3,7 +3,7 @@
 // same way in another. Every write goes through the functions the screen uses (placeWidget, updateWidget), so the
 // same checks apply, and records a Version of the dashboard. An assistant does not write words onto a dashboard that
 // is shown outside (a View Link, automatic Snapshots, a mailed Snapshot).
-import { assertScope, creatorOf, type KeyActor } from "./actor";
+import { assertScope, creatorOf, type Actor, type KeyActor } from "./actor";
 import { asKey, idsFor, KEY_VIEWS, seenMetrics, Unusable, visible, widgetOn } from "./api-dashboards";
 import { placeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
@@ -74,27 +74,33 @@ const read = (w: Widget): ApiWidgetSettings => {
   };
 };
 
+/** The one way a Widget's settings leave, for reading and writing: a Widget over a Metric the key's creator does not see is refused. */
+async function seenWidget(creator: Actor, dashboardId: number, widgetId: number): Promise<Widget> {
+  const cur = await widgetOn(creator, dashboardId, widgetId);
+  const { byId } = await seenMetrics(creator);
+  // Visibility: words about a hidden Metric stay behind, as on the dashboard itself.
+  if (!widgetForReader(cur, (id) => byId.has(id)) || widgetMetricIds(cur.metric_ids ?? [], cur.settings).some((id) => !byId.has(id))) throw new Unusable("This widget shows a Metric the key's creator does not see.");
+  return cur;
+}
+
 /** One Widget's settings (scope dashboards:read). A Widget that draws a Metric the creator does not see is refused. */
 export async function getWidgetSettingsWithKey(actor: KeyActor, dashboardId: number, widgetId: number): Promise<ApiWidgetSettings> {
   assertScope(actor, "dashboards:read");
   const creator = creatorOf(actor);
   const d = await visible(creator, Number(dashboardId));
-  const cur = await widgetOn(creator, d.id, Number(widgetId));
-  const { byId } = await seenMetrics(creator);
-  // Visibility: words about a hidden Metric stay behind, as on the dashboard itself.
-  if (!widgetForReader(cur, (id) => byId.has(id)) || widgetMetricIds(cur.metric_ids ?? [], cur.settings).some((id) => !byId.has(id))) throw new Unusable("This widget shows a Metric the key's creator does not see.");
-  return read(cur);
+  return read(await seenWidget(creator, d.id, Number(widgetId)));
 }
 
 /** Adds a Widget with its settings, or changes one (`widget`), on a dashboard the creator may change (scope dashboards:write). */
 export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: number, input: WidgetSettingsInput, call: { assistant?: boolean } = {}): Promise<ApiWidgetSettings> {
   const widgetId = await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
-    const cur = input.widget !== undefined ? await widgetOn(creator, d.id, Number(input.widget)) : null;
+    const cur = input.widget !== undefined ? await seenWidget(creator, d.id, Number(input.widget)) : null;
     const view = (input.view ?? cur?.template ?? "number") as TemplateId;
     if (!SETTINGS_VIEWS.includes(view) || (cur && !SETTINGS_VIEWS.includes(cur.template))) throw new Unusable(`A key may set these views: ${SETTINGS_VIEWS.join(", ")}. Others are changed in Ziffr.`);
     const sent = checked(input.settings ?? {});
-    const words = Boolean(input.title) || Object.entries(sent).some(([k, v]) => KEYS[k] === "text" && v);
+    // A View Design carries words of its own, so placing or changing one counts as writing them.
+    const words = input.design !== undefined || (view === "design" && cur?.template !== "design") || Boolean(input.title) || Object.entries(sent).some(([k, v]) => KEYS[k] === "text" && v);
     if (words && (await isAssistants(actor, call.assistant)) && (await shownOutside(creator.workspaceId, d.id))) {
       throw new Unusable("This dashboard is shown outside Ziffr (a View Link or Snapshots), so an assistant does not write words on it. Write them in Ziffr.");
     }
@@ -124,5 +130,5 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
     return cur.id;
   });
   const creator = creatorOf(actor);
-  return read(await widgetOn(creator, Number(dashboardId), widgetId));
+  return read(await seenWidget(creator, Number(dashboardId), widgetId));
 }
