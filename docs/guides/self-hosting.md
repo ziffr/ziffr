@@ -51,7 +51,7 @@ The stack makes its own keys on the first start, applies the migrations on every
 
 ### A tunnel to the webhooks (ngrok)
 
-Off unless you switch it on, for a Docker machine without a public address; `ZIFFR_AUTOMATION_PUBLIC=none` refuses it. It reaches Automation's webhooks and forms only, never its editor, API, MCP or Ziffr. The traffic passes ngrok, which can read it. The free plan allows 1 GB of data out and 20,000 requests a month (checked December 2026). By hand, in this order:
+Off unless you switch it on, for a Docker machine without a public address; `ZIFFR_AUTOMATION_PUBLIC=none` refuses it, and so does an Automation without its owner account. It reaches Automation's webhooks and forms only, never its editor, API, MCP or Ziffr. The traffic passes ngrok, which can read it. The free plan allows 1 GB of data out and 20,000 requests a month (checked December 2026). By hand, in this order:
 
 1. Make a free account at ngrok.com.
 2. Copy the authtoken from its dashboard.

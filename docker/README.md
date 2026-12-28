@@ -242,7 +242,7 @@ Never tunnel to port 5678.
 
 For a machine without a public address (a laptop, a server behind a router) whose source system must call a webhook. Off unless you switch it on.
 
-**What it reaches.** Only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/`. ngrok runs in a container that shares a network with one small relay and nothing else of the stack; the relay passes on only to the hooks-only site, which answers 404 to the editor, its API, MCP and Ziffr. **This is not full isolation:** the ngrok container has a way out to the internet, and on Docker Desktop it can reach ports of your machine, also those published on 127.0.0.1 such as the editor's. So claim Automation's owner account before you open the tunnel. **The traffic passes ngrok:** HTTPS ends at ngrok, so ngrok can read what a source sends, including its password header. If that is not acceptable, do not use it.
+**What it reaches.** Only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/`. ngrok runs in a container that shares a network with one small relay and nothing else of the stack; the relay passes on only to the hooks-only site, which answers 404 to the editor, its API, MCP and Ziffr. The tunnel has a port of its own on the proxy, served only while `tunnel` is on: a tunnel container left running after you switch it off reaches nothing. **This is not full isolation:** the ngrok container has a way out to the internet, and on Docker Desktop it can reach ports of your machine, also those published on 127.0.0.1 such as the editor's. So claim Automation's owner account before you open the tunnel. **The traffic passes ngrok:** HTTPS ends at ngrok, so ngrok can read what a source sends, including its password header. If that is not acceptable, do not use it.
 
 **Free plan limits** ([ngrok's list](https://ngrok.com/docs/pricing-limits/free-plan-limits), checked December 2026; they can change): 1 GB of data out and 20,000 requests a month, 4,000 requests a minute, 3 endpoints online at once, one fixed "dev domain" that ngrok picks for you (your own domain name needs a paid plan). A browser opening a page, such as a form, first sees ngrok's warning page; a source system's calls and `curl` do not.
 
@@ -251,7 +251,7 @@ By hand, in this order:
 1. **Make an account** at <https://dashboard.ngrok.com/signup> (free).
 2. **Copy your authtoken** from <https://dashboard.ngrok.com/get-started/your-authtoken>. It is a secret: it goes into the settings file only, never into Ziffr, a chat or a repository.
 3. **Note your dev domain** at <https://dashboard.ngrok.com/domains> (such as `name.ngrok-free.app`).
-4. **Claim the owner account first**, if Automation has none yet: with only the `automation` profile running, open http://localhost:5678 and create it (or set the two `ZIFFR_AUTOMATION_OWNER_` lines above and run `docker compose up -d`). Then **put the token and domain in** the settings file next to `compose.yml`, and add `tunnel` to the profiles you already have:
+4. **Claim the owner account first**, if Automation has none yet: with only the `automation` profile running, open http://localhost:5678 and create it (or set the two `ZIFFR_AUTOMATION_OWNER_` lines above and run `docker compose up -d`). While there is no account, the stack refuses to start with `tunnel`, however you start it. Then **put the token and domain in** the settings file next to `compose.yml`, and add `tunnel` to the profiles you already have:
 
 ```sh
 COMPOSE_PROFILES=automation,tunnel

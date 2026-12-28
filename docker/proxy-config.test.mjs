@@ -41,13 +41,16 @@ test("the tunnel is off unless asked for, and ngrok finds nothing but the hooks-
   assert.match(gate, /^    profiles: \[tunnel\]$/m);
   assert.match(ngrok, /image: ngrok\/ngrok:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/m);
   assert.match(ngrok, /^    networks: \[tunnel\]$/m);
-  assert.match(ngrok, / tunnel-gate:8678$/m);
+  assert.match(ngrok, / tunnel-gate:8679$/m);
   assert.doesNotMatch(ngrok, /ports:|env_file|volumes:/);
   assert.match(gate, /ZIFFR_GATE_HOOKS_ONLY: "1"/);
   // No other service joins that network.
   assert.equal(compose.match(/networks: \[[^\]]*\btunnel\b[^\]]*\]/g)?.length, 2);
   const relay = readFileSync(new URL("./automation-gate.mjs", import.meta.url), "utf8");
   assert.match(relay, /for \(const port of hooksOnly \? \[\] :/);
+  assert.match(relay, /const hooksPort = hooksOnly \? 8679 : 8678;/);
+  // The tunnel's port is published nowhere.
+  assert.doesNotMatch(compose, /ports:.*8679/);
 });
 
 test("the installer opens a tunnel only on purpose, never because a token is in the environment", () => {
