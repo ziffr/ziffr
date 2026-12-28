@@ -131,7 +131,7 @@ export type UpdatePlan = {
   terms?: ShownTerms;
  
   from: string; to: string; name: string;
-  /** What the publisher says is new in this version (GLOSSARY: What's New): untrusted words, shown as plain text. */
+  /** What the publisher says is new in this version (GLOSSARY: Version Note): untrusted words, shown as plain text. */
   whatsNew?: string;
   /** A new major version "may change how things look or work". */
   major: boolean;

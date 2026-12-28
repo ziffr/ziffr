@@ -1193,8 +1193,8 @@ _Avoid_: Readme, manual, documentation, tutorial
 One of up to five words a publisher gives a Starter Kit so people can find it, in the Starter Kit's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
 _Avoid_: Category, label, keyword, hashtag
 
-**What's New**:
-The publisher's short plain-text note on what changed in one version of a Starter Kit (the manifest's `whatsNew`, at most 500 characters, no markup or web address; needs Ziffr 0.56). Typed at publishing an update, never for a first version and never carried over to the next; shown before an update is accepted and in the Marketplace's version history. Not a release note of Ziffr itself.
+**Version Note**:
+Shown as **What's new in this version**: the publisher's short plain-text note on what changed in one version of a Starter Kit (the manifest's `whatsNew`, at most 500 characters, no markup or web address; needs Ziffr 0.56). Typed at publishing an update, never for a first version and never carried over to the next; shown before an update is accepted and in the Marketplace's version history. Not a release note of Ziffr itself.
 _Avoid_: changelog, release notes
 
 **Made For**:

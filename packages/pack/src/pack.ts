@@ -59,7 +59,7 @@ export const TOTAL_LISTS_SINCE = "0.52";
 export const PACK_FORMAT_8 = "ziffr.pack/8";
 /** The first Ziffr that reads ziffr.pack/8. */
 export const SOLUTIONS_SINCE = "0.53";
-/** The oldest Ziffr that reads `whatsNew` (GLOSSARY: What's New): an older one refuses the field as unknown, so a Pack
+/** The oldest Ziffr that reads `whatsNew` (GLOSSARY: Version Note): an older one refuses the field as unknown, so a Pack
  * that uses it states at least this `ziffr` minimum. */
 export const WHATS_NEW_SINCE = "0.56";
 /** Every Pack format this Ziffr reads. */
@@ -110,7 +110,7 @@ export type Pack = {
   name: string;
   version: string;
   summary: string;
-  /** What is new in this version (GLOSSARY: What's New), shown before an update is accepted. Needs `ziffr` beside it. */
+  /** What is new in this version (GLOSSARY: Version Note), shown before an update is accepted. Needs `ziffr` beside it. */
   whatsNew?: string;
   author: { name: string };
   license: (typeof PACK_LICENSES)[number];

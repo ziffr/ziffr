@@ -50,7 +50,7 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
   );
 }
 
-/** The publisher's words on what is new in the version (GLOSSARY: What's New), shown as plain text before accepting. */
+/** The publisher's words on what is new in the version (GLOSSARY: Version Note), shown as plain text before accepting. */
 export function WhatsNew({ text }: { text?: string }) {
   if (!text) return null;
   return (
