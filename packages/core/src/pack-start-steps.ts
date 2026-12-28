@@ -49,6 +49,8 @@ export type StartDeclarations = {
   workflows?: StartWorkflow[];
   /** How many Widget Templates setting up adds; none where the Pack is installed already. */
   widgets?: number;
+  /** The Hierarchies the Pack brings, by their names. */
+  hierarchies?: string[];
   /** The n8n templates the Pack says fill its entries. */
   feeds?: { template: string; fills: string[] }[];
 };

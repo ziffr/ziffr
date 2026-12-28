@@ -55,6 +55,8 @@ export type PackFlowData = {
 export type PackFlowActions = {
   /** Adds a Pack that is not installed yet and has nothing to set up. */
   add?: (confirmed: AddConfirmed) => Promise<void>;
+  /** Makes the Hierarchies of an installed Pack that has nothing else to set up. */
+  setUpHierarchies?: (installId: number) => Promise<void>;
   /** What the answers would make, without writing anything. */
   check: (choices: StartChoices) => Promise<StartPlan | ActionError>;
   /** One step of the set-up. A try never takes one. */
@@ -240,7 +242,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":
-        return <PreviewScreen step={preview} view={data.view} drawing={data.drawing} drawn={preview.draws?.kind === "dashboard" ? preview.draws.key : undefined} viewer={data.viewer} numberStyle={numberStyle} blocked={options.blocked} unfinished={options.unfinished?.made ?? null} onUse={next} add={options.pack.installId === null && actions.add ? { confirms: options, run: (c) => actions.add!(lookedAt ? { ...c, fileMark: lookedAt } : c) } : undefined} exit={tryOut?.onClose ?? home} />;
+        return <PreviewScreen step={preview} view={data.view} drawing={data.drawing} drawn={preview.draws?.kind === "dashboard" ? preview.draws.key : undefined} viewer={data.viewer} numberStyle={numberStyle} blocked={options.blocked} unfinished={options.unfinished?.made ?? null} onUse={next} hierarchies={options.hierarchies} setUp={options.pack.installId !== null && actions.setUpHierarchies ? () => actions.setUpHierarchies!(options.pack.installId!) : undefined} add={options.pack.installId === null && actions.add ? { confirms: options, run: (c) => actions.add!(lookedAt ? { ...c, fileMark: lookedAt } : c) } : undefined} exit={tryOut?.onClose ?? home} />;
       case "lines": return <LinesScreen key={keys[at]} step={step} {...shared} {...everyone} />;
       case "who": return <WhoScreen key={keys[at]} step={step} {...shared} {...everyone} />;
       case "providers": return <ProvidersScreen step={step} {...shared} {...everyone} />;

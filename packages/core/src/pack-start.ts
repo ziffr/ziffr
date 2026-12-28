@@ -33,7 +33,8 @@ import { saveSeriesRows } from "./metrics";
 import type { Pack } from "./pack";
 import { installManifest, itemHash, storedItems, type PackPreview, type LooksReport } from "./packs";
 import { listed } from "./pack-places";
-import { setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
+import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
+import { setUpFromPack, setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
 import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
 import { claimGuidedRecord, dropIdleGuided, heldKey, setupStates, stillMade, type GuidedRecord, type MadeThing, type SetupState } from "./pack-setup-record";
@@ -87,6 +88,8 @@ export type PackStartOptions = {
   /** Whether "Set up and ask" may be offered: false in a Practice Workspace and in a Trial Workspace whose invitations are
    * still locked (spec 0080), where the steps stay as they were. */
   asksAtOnce: boolean;
+  /** Where nothing is asked: the Pack's Hierarchies, how many are not made here yet, and why none can be. */
+  hierarchies?: { names: string[]; missing: number; refusal: string | null };
 };
 
 /** What a finished set-up made, who is asked from when, and what is left to do. */
@@ -319,11 +322,13 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
   const made = stands.open ? await stillMade(actor, stands.open.id) : [];
   const [room, people, clock, over] = await Promise.all([roomOf(actor, made.filter((m) => m.kind === "metric").length), setupPeople(actor), workflowSchedule(actor), ended(actor)]);
   const [preview] = startSteps(source.declarations, room);
+  const hierarchies = preview.step === "preview" && !preview.setsUp ? await hierarchiesOf(actor, source.declarations.hierarchies ?? []) : null;
   const me = people.get(actor.personId);
   if (!me) throw new Forbidden();
   return {
     pack: { ...source.pack, installId: source.installId },
     declarations: source.declarations, room,
+    ...(hierarchies ? { hierarchies } : {}),
     me: { id: me.id, name: me.name },
     people: [...people.values()].filter((p) => p.id !== actor.personId).map(pickable),
     assistantTexts: source.assistantTexts,
@@ -335,6 +340,25 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     blocked: source.blocked ?? stands.blocked ?? over ?? (preview.step === "preview" ? preview.blocked : null),
     asksAtOnce: await askingOpen(actor),
   };
+}
+
+// Where the Hierarchies of a Pack that sets up nothing else stand here: how many are still to be made, and why none can be.
+async function hierarchiesOf(actor: Actor, names: string[]): Promise<PackStartOptions["hierarchies"] | null> {
+  if (!names.length) return null;
+  const kit = hierarchyKit();
+  const refusal = kit ? await kit.refusal(actor) : NO_HIERARCHIES;
+  if (refusal) return { names, missing: names.length, refusal };
+  const here = new Set((await kit!.list(actor)).map((h) => h.name.toLowerCase()));
+  return { names, missing: names.filter((n) => !here.has(n.toLowerCase())).length, refusal: null };
+}
+
+/** Sets up an installed Pack that holds only Hierarchies (Owners and Admins): each is made unless one of its name is
+ * there; what was left out comes back in words. */
+export async function setUpPackHierarchies(actor: Actor, installId: number): Promise<{ made: string[]; byHand: string[] }> {
+  assertSetsUp(actor);
+  const p = await installedForSetup(actor, Number(installId));
+  const done = await setUpFromPack(actor, p.install.id, { metrics: [], hierarchies: p.hierarchies.map((h) => h.key) });
+  return { made: done.hierarchies, byHand: done.byHand };
 }
 
 // ---- The answers, from a browser ----

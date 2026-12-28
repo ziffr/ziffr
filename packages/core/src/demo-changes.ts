@@ -151,6 +151,7 @@ const OUTSIDE: readonly string[] = [
   "first-steps/value-actions:readSender",
   "first-steps/value-actions:typeValue",
   "use-pack/actions:checkPackStart",
+  "use-pack/actions:setUpHierarchies",
   "use-pack/actions:takePackStartStep",
   "use-pack/actions:readPackInvite",
   "use-pack/actions:readPackNext",

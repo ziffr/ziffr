@@ -2,7 +2,7 @@
 // The first screen of a guided Pack set-up (spec 0068; GLOSSARY: Pack, Preview, Sample Data): the Pack's name and one
 // sentence, its first dashboard drawn with Sample Data (without one, its deck's first slides), "Use this Starter Kit", what
 // happens and what the person needs. For a Pack not installed yet it is the Pack's Preview as the Packs page shows it,
-// with the button in Install's place. A Pack with nothing to set up is added from here. The drawing holds made-up numbers only, never the Workspace's.
+// with the button in Install's place. A Pack with nothing to ask about is added from here, its Hierarchies made with it. The drawing holds made-up numbers only, never the Workspace's.
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ScreenHeading } from "@/app/first-steps/parts";
@@ -46,13 +46,26 @@ function PackDrawing({ drawing, viewer, numberStyle }: Look & { drawing: PackSta
   );
 }
 
+/** The button that makes the Hierarchies of an installed Pack that has nothing else to set up. */
+function SetUpHierarchies({ run }: { run: () => Promise<void> }) {
+  const [pending, start] = useTransition();
+  const press = () => start(async () => {
+    try {
+      await run();
+    } catch (e) {
+      toast.error("Not set up", { description: shown(e) });
+    }
+  });
+  return <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} disabled={pending} onClick={press}>Set it up</Button>;
+}
+
 /** What has to be confirmed before a Pack not installed yet is added. */
 type AddConfirms = Pick<PackStartOptions, "assistantTexts" | "partner" | "terms">;
 /** What was ticked, sent with the install; the server checks every one again. */
 export type AddConfirmed = { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string };
 
-/** The button that adds a Pack with nothing to set up, with the confirmations the set-up would ask at "Set it up". */
-function AddToWorkspace({ confirms, blocked, onAdd }: { confirms: AddConfirms; blocked: boolean; onAdd: (confirmed: AddConfirmed) => Promise<void> }) {
+/** The button that adds a Pack with nothing to ask about, with the confirmations the set-up would ask at "Set it up". */
+function AddToWorkspace({ confirms, blocked, label, onAdd }: { confirms: AddConfirms; blocked: boolean; label: string; onAdd: (confirmed: AddConfirmed) => Promise<void> }) {
   const [read, setRead] = useState(false);
   const [share, setShare] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -78,7 +91,7 @@ function AddToWorkspace({ confirms, blocked, onAdd }: { confirms: AddConfirms; b
       )}
       {!blocked && confirms.terms && <PartnerPrice terms={confirms.terms} checked={terms} onChange={setTerms} />}
       {!blocked && confirms.partner && <PartnerContact partner={confirms.partner} required={Boolean(confirms.terms)} checked={share} onChange={setShare} />}
-      <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} disabled={!ready || pending} onClick={press}>Add to my Workspace</Button>
+      <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} disabled={!ready || pending} onClick={press}>{label}</Button>
     </div>
   );
 }
@@ -96,6 +109,10 @@ type Props = Look & {
   onUse: () => void;
   /** Adds a Pack with nothing to set up; left out once it is in the Workspace. */
   add?: { confirms: AddConfirms; run: (confirmed: AddConfirmed) => Promise<void> };
+  /** The Hierarchies of a Pack that has nothing else to set up. */
+  hierarchies?: PackStartOptions["hierarchies"];
+  /** Makes them for a Pack that is in the Workspace already. */
+  setUp?: () => Promise<void>;
   /** The way back out: the address of a page, or, where the screens stand over one, what closes them. */
   exit: string | (() => void);
 };
@@ -103,14 +120,21 @@ type Props = Look & {
 const EXIT = "inline-flex min-h-11 items-center justify-center text-sm underline underline-offset-4 sm:min-h-9";
 
 /** The Preview, with "Use this Starter Kit". */
-export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle, blocked, unfinished, onUse, add, exit }: Props) {
+export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle, blocked, unfinished, onUse, hierarchies, setUp, add, exit }: Props) {
   const drawingNode = drawing && <PackDrawing drawing={drawing} viewer={viewer} numberStyle={numberStyle} />;
+  const makes = Boolean(hierarchies?.missing && !hierarchies.refusal);
+  const named = hierarchies && `the ${hierarchies.names.length === 1 ? "Hierarchy" : "Hierarchies"} ${hierarchies.names.map((n) => `“${n}”`).join(", ")}`;
+  const nothing = makes
+    ? `This Starter Kit brings ${named}. Setting it up makes ${hierarchies!.names.length === 1 ? "it" : "them"}, and you own every Item.`
+    : add ? "This Starter Kit has nothing to set up. Add it to your Workspace to use what it brings." : "There is nothing to set up: this Starter Kit is in your Workspace.";
   const actions = (
     <div className="space-y-5">
       {unfinished && !blocked && <p className={NOTE}>You started this before. Made so far: {namesWords(unfinished)}. To finish it, name the same people as before; only what is missing is made.</p>}
       {blocked && <p role="alert" className={NOTE}>{blocked}</p>}
-      {!step.setsUp && !blocked && <p className={NOTE}>{add ? "This Starter Kit has nothing to set up. Add it to your Workspace to use what it brings." : "There is nothing to set up: this Starter Kit is in your Workspace."}</p>}
-      {!step.setsUp && add && <AddToWorkspace confirms={add.confirms} blocked={blocked !== null} onAdd={add.run} />}
+      {!step.setsUp && !blocked && <p className={NOTE}>{nothing}</p>}
+      {!step.setsUp && !blocked && hierarchies?.refusal && <p className={NOTE}>It brings {named}, left out here. {hierarchies.refusal}</p>}
+      {!step.setsUp && add && <AddToWorkspace confirms={add.confirms} blocked={blocked !== null} label={makes ? "Add and set up" : "Add to my Workspace"} onAdd={add.run} />}
+      {!step.setsUp && !add && setUp && makes && !blocked && <SetUpHierarchies run={setUp} />}
       <div className={PHONE_ACTIONS}>
         {step.setsUp && <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} disabled={blocked !== null} onClick={onUse}>{unfinished ? "Finish setting up" : "Use this Starter Kit"}</Button>}
         {/* A plain link: the app around the Packs page is not drawn here, so it is loaded anew. */}

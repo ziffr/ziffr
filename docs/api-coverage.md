@@ -172,6 +172,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `claimGuidedRecord` (pack-setup-record.ts): Packs
 - `dropIdleGuided` (pack-setup-record.ts): Packs
 - `startOptions` (pack-start.ts): Packs
+- `setUpPackHierarchies` (pack-start.ts): Packs
 - `startPackStep` (pack-start.ts): Packs
 - `checkStart` (pack-start.ts): Packs
 - `checkStartOf` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
