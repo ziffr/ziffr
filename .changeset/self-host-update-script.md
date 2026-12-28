@@ -1,0 +1,5 @@
+---
+"@ziffr/web": minor
+---
+
+Self-hosters: `sh update.sh` updates a Docker Installation in one command. It backs up first, checks the new `compose.yml`, and goes back to the old one if the new version does not start. `docker compose pull` alone never updated Ziffr. The installer puts the script next to `compose.yml`; an existing Installation downloads it once ([Upgrading](https://github.com/ziffr/ziffr/blob/main/docker/README.md#upgrading)).

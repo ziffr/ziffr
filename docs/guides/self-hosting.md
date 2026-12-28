@@ -864,6 +864,9 @@ These variables are read by the Docker files, the installer and the scheduler ra
 | `ZIFFR_DIR` | the installer | The folder the installer puts Ziffr in when it has no terminal to ask in | `./ziffr` |
 | `ZIFFR_COMPOSE_URL` | the installer | Where the installer downloads `compose.yml` from. Use it to test an installer against a compose file of your own | The compose file of the same release on GitHub |
 | `ZIFFR_NONINTERACTIVE` | the installer | Any value: the installer asks nothing, even on a terminal, and takes `ZIFFR_DIR`, `ZIFFR_DOMAIN`, `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` and `ZIFFR_ORGANISATION_NAME` from the environment | Unset: asks on a terminal |
+| `ZIFFR_UPDATE_URL` | the installer | Where the installer downloads `update.sh` from, to test an installer against a script of your own | The `update.sh` of the same release on GitHub |
+| `ZIFFR_RELEASE_URL` | `update.sh` | Where `update.sh` looks for releases, laid out as GitHub's (`latest/download/`, `download/vX.Y.Z/`), for a mirror or a test | `https://github.com/ziffr/ziffr/releases` |
+| `ZIFFR_UPDATE_WAIT` | `update.sh` | How many seconds `update.sh` waits for the new version to be healthy before it goes back | `900` |
 | `ZIFFR_DEMO_WRITE_BODY` | `scripts/demo-load.mjs` | The form body the load script posts to `ZIFFR_DEMO_WRITE_PATH` (see [Measure before you open it](#measure-before-you-open-it)) | An empty form |
 
 **A server with little memory.** If you limit the app's container to about 640 MiB, also set `NODE_OPTIONS=--max-old-space-size=448` for it, so it does not run out of memory when several pages are opened at once.
@@ -874,7 +877,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 
 **Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
 
-**Upgrade with Docker:** follow [docker/README.md](../../docker/README.md#upgrading).
+**Upgrade with Docker:** run `sh update.sh` in the folder of `compose.yml`; it backs up first. `docker compose pull` alone does not update Ziffr, because `compose.yml` names the version and changes between releases. How to get the script and what it does: [docker/README.md](../../docker/README.md#upgrading).
 
 **Upgrade with your own Supabase project.** Releases are tagged `vX.Y.Z`, with notes on the [Releases page](https://github.com/ziffr/ziffr/releases) ([ADR 0014](../adr/0014-a-release-is-a-tag-on-main.md); versions up to 0.11.0 are in `CHANGELOG.md`). Notes for you are under "For self-hosters" and come first.
 

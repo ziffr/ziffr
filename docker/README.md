@@ -357,22 +357,38 @@ To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker 
 
 ## Upgrading
 
-1. Find the newest release: [docs.ziffr.net](https://docs.ziffr.net), [version.json](https://docs.ziffr.net/version.json), or the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
-2. Read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". The Installation settings page says which release runs.
-3. [Back up](#backups).
-4. Download the new version's `compose.yml`, with your version for `X.Y.Z`, and start again:
+**`docker compose pull` alone does not update Ziffr.** `compose.yml` names the version it starts, and it changes between releases. Use `update.sh`, in the folder of `compose.yml`:
 
 ```sh
-curl -fsSL https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml -o compose.yml
-docker compose pull
-docker compose up -d
+sh update.sh --check   # the running and the newest version
+sh update.sh           # update to the newest release
+sh update.sh X.Y.Z     # or to a release you name
 ```
 
-`migrate` applies the new migrations before the new app starts. Migrations only add, so nothing is taken away from the version before.
+The installer puts `update.sh` next to `compose.yml`. An Installation that does not have it gets it with:
+
+```sh
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/update.sh
+```
+
+Before you update, read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". Ziffr never calls home to tell you about a new one: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
+
+What `update.sh` does:
+
+1. Takes the new release's own `update.sh`, when it differs, and continues with it.
+2. [Backs up](#backups) the database, the keys and, with Automation on, its data into `backups/<date and time>/`, readable by you alone. If a backup fails, it stops and changes nothing. Automation stops for a moment.
+3. Downloads the release's `compose.yml`, checks that Docker Compose accepts it with your `compose.override.yml`, and downloads the images.
+4. Keeps the old file as `compose.yml.previous`, starts the new version and waits until it is healthy.
+
+If the new version does not start, the old `compose.yml` is put back and the old version started. The database is not rolled back: migrations only add, so the version before works with it. If the new version had already changed the database, the old release's `migrate` step refuses it; `update.sh` then leaves that step out of the restored `compose.yml` and says so. The next successful update brings it back. By hand it is the same: set `command: ["true"]` on the `migrate` service before you start an older release again. Automation is different: n8n changes its own data and cannot go back, so if a release brought a newer n8n and the update failed, restore its data from the backup.
+
+It never changes your settings file or `compose.override.yml`, and never goes to an older version. `ZIFFR_UPDATE_WAIT` is how many seconds it waits for the new version (900). Old backups stay until you delete them.
+
+By hand it is the same steps: back up, download the release's `compose.yml` (`https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml`) over yours, then `docker compose pull` and `docker compose up -d`. `migrate` applies the new migrations before the new app starts.
 
 ## Backups
 
-Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:
+`sh update.sh` takes these backups before every update. Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:
 
 ```sh
 docker compose exec -T db pg_dump -U postgres -d postgres --format custom > ziffr-$(date +%F).dump
