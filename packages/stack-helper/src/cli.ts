@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// The `ziffr-stack-helper` command (spec 0142, ticket #3812): `mcp` runs the MCP server over stdio, every other command is
+// one of its actions, so a developer can script it or use no assistant at all. Secrets are typed at the helper's own
+// prompt (not shown) or read from a file; they are never arguments.
+import { createInterface } from "node:readline";
+import { parseArgs } from "node:util";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import * as automations from "./automations.js";
+import type { Context, Question } from "./context.js";
+import * as credentials from "./credentials.js";
+import { createServer } from "./server.js";
+import { readSettings } from "./settings.js";
+
+const HELP = `ziffr-stack-helper: move automations between stacks
+
+  mcp                                                  run the MCP server (for an assistant)
+  targets                                              the stacks in the settings
+  list <target>                                        its automations
+  export <target> <automation> [--file f.json]         write one to a file, without secrets
+  apply <target> <file.json>                           create it there, or overwrite the one made before
+  import <target> <template.json>                      the same for an n8n template file
+  versions <target> <automation>                       the saved versions
+  put-back <target> <automation> [--version v]         return to a saved version
+  link <target> <key> <automation>                     say which one on the target a key is
+  links <target>                                       the link file
+  link-metric <target> <from-slug> <to-slug>           record which Metric is which
+  credential list <target>
+  credential fields <target> <type>
+  credential create <target> <name> [--secrets-file f]
+  credential use <target> <automation> <node> <credential>
+  credential delete <target> <credential>
+
+  --yes <code>   answer a question shown earlier with yes (without a terminal)`;
+
+/** One line typed at the terminal; `hidden` shows nothing of it. */
+function prompt(label: string, hidden = false): Promise<string> {
+  const lines = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  return new Promise((done) => {
+    lines.question(label, (answer) => {
+      lines.close();
+      if (hidden) process.stdout.write("\n");
+      done(answer.trim());
+    });
+    if (hidden) (lines as unknown as { _writeToOutput: () => void })._writeToOutput = () => {};
+  });
+}
+
+async function typedSecrets(ctx: Context, target: string): Promise<credentials.Secrets> {
+  if (!process.stdin.isTTY) throw new Error("No terminal to ask at: give --secrets-file.");
+  const type = await prompt("Credential type (as n8n names it, such as httpHeaderAuth): ");
+  const data: Record<string, string | number | boolean> = {};
+  for (const field of await credentials.credentialFields(ctx, target, type)) {
+    if (field.name === "allowedHttpRequestDomains" || field.name === "allowedDomains") continue;
+    const value = await prompt(`${field.name}${field.choices ? ` (${field.choices.join("/")})` : ""} (Enter to leave out, not shown): `, true);
+    if (value) data[field.name] = field.type === "number" ? Number(value) : field.type === "boolean" ? value === "true" : value;
+  }
+  const hosts = (await prompt("Hosts it may be sent to, comma separated (Enter: not limited): ")).split(",").map((h) => h.trim()).filter(Boolean);
+  return credentials.secretsShape.parse({ type, data, ...(hosts.length ? { allowedHosts: hosts } : {}) });
+}
+
+type Flags = { file?: string; version?: string; "secrets-file"?: string; yes?: string[] };
+type Command = (ctx: Context, arg: (i: number) => string, flags: Flags) => unknown;
+
+const COMMANDS: Record<string, Command> = {
+  targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl })),
+  list: (ctx, arg) => automations.listAutomations(ctx, arg(0)),
+  export: (ctx, arg, flags) => automations.exportToFile(ctx, arg(0), arg(1), flags.file),
+  apply: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),
+  import: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),
+  versions: (ctx, arg) => automations.listSaved(ctx, arg(0), arg(1)),
+  "put-back": (ctx, arg, flags) => automations.putBack(ctx, arg(0), arg(1), flags.version),
+  link: (ctx, arg) => automations.linkAutomation(ctx, arg(0), arg(1), arg(2)),
+  links: (ctx, arg) => automations.getLinks(ctx, arg(0)),
+  "link-metric": (ctx, arg) => automations.setLinks(ctx, arg(0), { metrics: [{ from: arg(1), to: arg(2) }] }),
+  "credential list": (ctx, arg) => credentials.listCredentials(ctx, arg(0)),
+  "credential fields": (ctx, arg) => credentials.credentialFields(ctx, arg(0), arg(1)),
+  "credential create": async (ctx, arg, flags) => {
+    const file = flags["secrets-file"];
+    return credentials.createCredential(ctx, arg(0), arg(1), file ? credentials.readSecretsFile(file) : await typedSecrets(ctx, arg(0)));
+  },
+  "credential use": (ctx, arg) => credentials.useCredential(ctx, arg(0), arg(1), arg(2), arg(3)),
+  "credential delete": (ctx, arg) => credentials.deleteCredential(ctx, arg(0), arg(1)),
+};
+
+/** At a terminal the helper asks itself; elsewhere the question comes back with its code for `--yes`. */
+function context(flags: Flags): Context {
+  const ask = async (q: Question) => flags.yes?.includes(q.code) || /^y(es)?$/i.test(await prompt(`${[q.text, ...q.lines].join("\n  ")}\nType y to say yes: `));
+  return { settings: readSettings(), ...(flags.yes ? { yes: flags.yes } : {}), ...(process.stdin.isTTY ? { ask } : {}) };
+}
+
+async function run(words: string[], flags: Flags): Promise<unknown> {
+  const name = words[0] === "credential" ? words.slice(0, 2).join(" ") : words[0]!;
+  const rest = words.slice(name.split(" ").length);
+  const command = COMMANDS[name];
+  if (!command) throw new Error(`Unknown command.\n\n${HELP}`);
+  return command(context(flags), (i) => {
+    const value = rest[i];
+    if (value === undefined) throw new Error(`Something is missing.\n\n${HELP}`);
+    return value;
+  }, flags);
+}
+
+try {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { help: { type: "boolean" }, file: { type: "string" }, version: { type: "string" }, "secrets-file": { type: "string" }, yes: { type: "string", multiple: true } } });
+  if (values.help || positionals.length === 0) console.log(HELP);
+  else if (positionals[0] === "mcp") await createServer().connect(new StdioServerTransport());
+  else {
+    const answer = await run(positionals, values);
+    console.log(JSON.stringify(answer, null, 2));
+    if ((answer as { done?: boolean }).done === false) process.exitCode = 2;
+  }
+} catch (e) {
+  console.error((e as Error).message);
+  process.exitCode = 1;
+}
