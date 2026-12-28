@@ -8,6 +8,7 @@
 // manifest's own words here, where they must also hold a letter or digit.
 import { PLAIN, textPasses } from "@ziffr/pack/file-text";
 import { PACK_LIMITS } from "@ziffr/pack/pack";
+import { PACK_HIERARCHY_LIMITS } from "@ziffr/pack/pack-hierarchies";
 import { PACK_SET_UP_LIMITS as L, type PackSetUpWords } from "@ziffr/pack/set-up";
 import { nextSteps } from "./pack-next-read";
 import { safeOverview } from "./installed-pack-guides";
@@ -74,8 +75,10 @@ export function declarationsFrom(manifest: unknown, entries: DeclaredEntry[], te
   const slots = (t: DeclaredTemplate): StartSlot[] => (t.slots ?? []).map((s) => ({ suggests: s.suggests ?? null, multiple: Boolean(s.multiple) }));
   const of = (kind: DeclaredTemplate["kind"]) => templates.filter((t) => t.kind === kind);
   const feeds = Array.isArray(m.feeds) ? m.feeds.flatMap((f) => { const x = object(f); return typeof x.template === "string" && Array.isArray(x.fills) ? [{ template: x.template, fills: x.fills.filter((k): k is string => typeof k === "string") }] : []; }) : [];
+  const hierarchies = (Array.isArray(m.hierarchies) ? m.hierarchies : []).flatMap((h) => plain(object(h).name, PACK_HIERARCHY_LIMITS.name) ?? []);
   return {
     name: String(m.name ?? ""),
+    ...some("hierarchies", hierarchies.length ? hierarchies : undefined),
     ...some("summary", plain(m.summary, PACK_LIMITS.summary)),
     setUp: setUpWords(m.setUp),
     metrics,

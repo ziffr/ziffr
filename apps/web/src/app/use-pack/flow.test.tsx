@@ -298,4 +298,33 @@ describe("a Starter Kit with nothing to set up", () => {
     expect(text()).toContain("this Starter Kit is in your Workspace");
     expect(button("Add to my Workspace")).toBeUndefined();
   });
+
+  const trees = (missing: number, refusal: string | null = null) => ({ hierarchies: { names: ["Regions"], missing, refusal } });
+  const installed = { id: "ziffr/x", name: "Daily cups", version: "1.0.0", installId: 3 };
+
+  it("adds and sets up one that brings Hierarchies", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, trees(1)), { ...server(only), add });
+    expect(text()).toContain("brings the Hierarchy “Regions”");
+    await press("Add and set up");
+    expect(add).toHaveBeenCalled();
+  });
+
+  it("offers the set-up of Hierarchies not made yet in an installed one", async () => {
+    const setUpHierarchies = vi.fn(async () => {});
+    await show(data(only, { ...trees(1), pack: installed }), { ...server(only), setUpHierarchies });
+    await press("Set it up");
+    expect(setUpHierarchies).toHaveBeenCalledWith(3);
+  });
+
+  it("offers no set-up once the Hierarchies are there", async () => {
+    await show(data(only, { ...trees(0), pack: installed }), { ...server(only), setUpHierarchies: vi.fn() });
+    expect(button("Set it up")).toBeUndefined();
+  });
+
+  it("says why where Hierarchies cannot be made", async () => {
+    await show(data(only, trees(1, "Hierarchies are a Business feature.")), { ...server(only), add: vi.fn() });
+    expect(text()).toContain("left out here. Hierarchies are a Business feature.");
+    expect(button("Add to my Workspace")).toBeDefined();
+  });
 });

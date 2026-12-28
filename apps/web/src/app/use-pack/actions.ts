@@ -11,7 +11,7 @@ import { confirmPackNumber, invitePackPeople, packInvite, sendFirstPackNumber } 
 import { setPackNumbers } from "@ziffr/core/pack-after-numbers";
 import { setPackProviders } from "@ziffr/core/pack-after-providers";
 import { makePackFeedKey, packNextState } from "@ziffr/core/pack-set-up-next";
-import { checkStart, startPackStep, type PackStartRef } from "@ziffr/core/pack-start";
+import { checkStart, setUpPackHierarchies, startPackStep, type PackStartRef } from "@ziffr/core/pack-start";
 import type { SetupRun } from "@ziffr/core/pack-setup";
 import type { StartChoices, StartPerson } from "@ziffr/core/pack-start-steps";
 import { headers } from "next/headers";
@@ -32,6 +32,11 @@ async function changed<T>(work: (actor: Actor) => Promise<T>) {
       revalidatePath("/", "layout");
     }
   });
+}
+
+/** Makes the Hierarchies of a Starter Kit that holds nothing else to set up. */
+export async function setUpHierarchies(installId: number) {
+  return changed((actor) => setUpPackHierarchies(actor, Number(installId)));
 }
 
 /** From First Steps: notes that the Owner leaves the first number for later, so that Home does not lead them back. */

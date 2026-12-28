@@ -146,6 +146,7 @@ const CASES: Record<string, Case> = {
   "use-pack/actions:savePackNumbers": { outside: "sets targets in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:sendPackNumber": { outside: "records the first number of an Owner after a set-up; the core refuses a demo actor; switched off" },
   "use-pack/actions:checkPackStart": { outside: "reads what a guided Pack set-up would make; the core refuses a demo actor; switched off" },
+  "use-pack/actions:setUpHierarchies": { outside: "makes a Starter Kit's Hierarchies in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:takePackStartStep": { outside: "sets a Pack up in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "r/recipient-actions:askForLink": { outside: "a Recipient of a real Owner asks for a sign-in link; the demo has none and the core finds no invitation" },
   "r/recipient-actions:redeemLink": { outside: "a Recipient of a real Owner signs in; the demo has none" },

@@ -436,8 +436,9 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     }
     await makeDashboards(actor, b, p.theme, tickedShares(b, input?.shares), record!, done);
     await guided?.after(b, done.metrics);
-    // The guided and the operations set-up make none.
-    if (!guided && !uncounted) hierarchies = await makeHierarchies(actor, p.hierarchies, input?.hierarchies);
+    // The guided set-up asks nothing about them and makes all the Pack brings; the operations set-up makes none. The
+    // caller has checked the trial; rights and the feature are checked inside.
+    if (!uncounted) hierarchies = await makeHierarchies(actor, p.hierarchies, guided ? p.hierarchies.map((h) => h.key) : input?.hierarchies);
     await record!.finish(done.messages);
   } catch (e) {
     for (const r of reused) done.metrics.delete(r.planned.plan);
