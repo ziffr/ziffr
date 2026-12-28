@@ -74,7 +74,7 @@ async function connectFeed(ctx: Context, target: string) {
     console.log(`Propose the Feed in Ziffr (your assistant's propose_feed tool, or POST /api/v1/feed-proposals) with\n  code_challenge ${String(prepared.codeChallenge)}\n  return_port ${String(prepared.returnPort)}`);
     const proposal = Number(await prompt("Proposal number (the end of the address Ziffr answers with): "));
     for (let tries = 0; ; tries++) {
-      const answer = await claims.claim(ctx, target, proposal, { waitMs: 10 * 60_000, typed: (signal) => prompt("Confirm in the browser. If it does not come back by itself, type the code here: ", false, signal) });
+      const answer = await claims.claim(ctx, target, proposal, { waitMs: 10 * 60_000, note: (text) => console.log(text), typed: (signal) => prompt("Confirm in the browser. If it does not come back by itself, type the code here: ", false, signal) });
       if (!answer.again || tries >= 4) return answer;
       console.log(answer.message);
     }
@@ -87,7 +87,7 @@ type Flags = { file?: string; version?: string; "secrets-file"?: string; yes?: s
 type Command = (ctx: Context, arg: (i: number) => string, flags: Flags) => unknown;
 
 const COMMANDS: Record<string, Command> = {
-  targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl })),
+  targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl, workspaceId: t.workspaceId })),
   list: (ctx, arg) => automations.listAutomations(ctx, arg(0)),
   export: (ctx, arg, flags) => automations.exportToFile(ctx, arg(0), arg(1), flags.file),
   apply: (ctx, arg) => automations.applyAutomation(ctx, arg(0), arg(1)),

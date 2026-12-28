@@ -36,13 +36,13 @@ Either a file `settings.json` in `~/.ziffr-stack-helper/`, readable by you alone
 {
   "folder": "/path/to/your/work",
   "targets": {
-    "dev": { "n8nUrl": "http://localhost:5678", "n8nApiKey": "...", "ziffrUrl": "http://localhost:3000" },
-    "live": { "n8nUrl": "https://automation.example.com", "n8nApiKey": "...", "ziffrUrl": "https://ziffr.example.com" }
+    "dev": { "n8nUrl": "http://localhost:5678", "n8nApiKey": "...", "ziffrUrl": "http://localhost:3000", "workspaceId": "..." },
+    "live": { "n8nUrl": "https://automation.example.com", "n8nApiKey": "...", "ziffrUrl": "https://ziffr.example.com", "workspaceId": "..." }
   }
 }
 ```
 
-or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` and `ZIFFR_STACK_<NAME>_ZIFFR_URL`. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
+or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY`, `ZIFFR_STACK_<NAME>_ZIFFR_URL` and `ZIFFR_STACK_<NAME>_WORKSPACE_ID`. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
 
 ## Connect your assistant
 
@@ -50,7 +50,15 @@ Any assistant that runs a local MCP server over stdio can use it. The command is
 
 ## Set up a Feed
 
-A **Feed** sends figures from another system into Ziffr. Your assistant proposes it, you confirm it on screen in Ziffr, and the helper does the rest, so the Feed's key never passes through the chat. The target needs its `ziffrUrl`, and the assistant needs a Ziffr connection ([@ziffr/mcp](../mcp/README.md)) with **Propose Feeds**.
+A **Feed** sends figures from another system into Ziffr. Your assistant proposes it, you confirm it on screen in Ziffr, and the helper does the rest, so the Feed's key never passes through the chat. The target needs its `ziffrUrl` and its `workspaceId`, and the assistant needs a Ziffr connection ([@ziffr/mcp](../mcp/README.md)) with **Propose Feeds**.
+
+**The Workspace id.** The helper installs a Feed Key only when it belongs to the Workspace in `workspaceId`, so a proposal made in another Workspace never reaches your n8n. It is the `id` that Ziffr's API answers for [`GET /api/v1/workspace`](../../docs/reference/api.md) with an Access Key of that Workspace (scope `metrics:read`):
+
+```sh skip="needs a running Ziffr and an Access Key"
+curl -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" https://ziffr.example.com/api/v1/workspace
+```
+
+You can also ask your connected assistant for your Workspace's id; check that the name beside it is the Workspace you mean.
 
 With an assistant:
 
@@ -66,7 +74,7 @@ ziffr-stack-helper feed connect live
 
 It prints the two values to propose the Feed with, asks for the proposal's number, opens the confirm page and takes the code from the browser, or typed.
 
-The helper then stores the key in an n8n credential that n8n sends only to your Ziffr's host, imports the automation template switched off, and lists what is left: other sign-ins, values to fill in, and switching it on. An automation that is already there for this Feed is not changed; you are told which nodes need the new credential.
+The helper names the Workspace the key belongs to. If it is not the one in `workspaceId`, or Ziffr names another host than your `ziffrUrl`, nothing is made in n8n and you are told to revoke the key. Otherwise the helper stores the key in an n8n credential that n8n sends only to the host of your `ziffrUrl`, imports the automation template switched off, and lists what is left: other sign-ins, values to fill in, and switching it on. An automation that is already there for this Feed is not changed; you are told which nodes need the new credential.
 
 The code comes back to `http://127.0.0.1:<port>/ziffr-feed` on the machine the helper runs on. If your browser is on another machine, type the code instead (ask your assistant to claim with `typeCode`, or use the command). The helper keeps its side of the exchange in memory only, for 30 minutes: after a restart, prepare and propose again. If something fails after the key was made, the helper says so: revoke the key in Ziffr (Connections, Coming in, Feeds), then choose **New code** on the proposal's page.
 
