@@ -1,7 +1,7 @@
 #!/bin/sh
 # Ziffr's installer (spec 0015, docker/README.md): asks for a folder, the domain and the mail server, downloads
-# Ziffr's compose.yml into the folder, writes .env next to it and starts Ziffr. It downloads nothing else and runs
-# nothing else it downloads. Run it again in the same folder and it keeps the .env there.
+# Ziffr's compose.yml and update.sh into the folder, writes .env next to it and starts Ziffr. It downloads nothing else and
+# runs nothing else it downloads. Run it again in the same folder and it keeps the .env there.
 #
 #   curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | sh
 #
@@ -16,6 +16,7 @@ set -eu
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
 ZIFFR_VERSION=0.0.0-dev
 COMPOSE_URL="${ZIFFR_COMPOSE_URL:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}/compose.yml}"
+UPDATE_URL="${ZIFFR_UPDATE_URL:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}/update.sh}"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Ziffr installer: %s\n' "$*" >&2; exit 1; }
@@ -198,6 +199,17 @@ fi
 curl -fsSL "$COMPOSE_URL" -o compose.yml.download || fail "Could not download ${COMPOSE_URL}."
 mv compose.yml.download compose.yml
 [ -n "${ZIFFR_DEV_STACK:-}" ] || say "Wrote $(pwd)/compose.yml."
+
+# The script that updates this Installation later (docker/README.md, "Upgrading"). A source checkout has no release to
+# take it from; a failed download does not stop the install.
+if [ "$ZIFFR_VERSION" != 0.0.0-dev ] || [ -n "${ZIFFR_UPDATE_URL:-}" ]; then
+  if curl -fsSL "$UPDATE_URL" -o update.sh.download; then
+    mv update.sh.download update.sh
+  else
+    rm -f update.sh.download
+    say "Could not download update.sh; docker/README.md, \"Upgrading\", says how to get it."
+  fi
+fi
 
 # Only the bcrypt hash of the Automation owner's password is kept. n8n's own image makes it; the password goes in on
 # standard input, never as an argument.

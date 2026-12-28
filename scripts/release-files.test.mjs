@@ -17,7 +17,7 @@ test("every file release.yml attaches is written, with the release's version in 
     const attached = [...workflow.matchAll(/\$RUNNER_TEMP\/files\/([\w.-]+)/g)].map((m) => m[1]);
     assert.deepEqual(readdirSync(out).sort(), [...new Set(attached)].sort());
     const read = (file) => readFileSync(join(out, file), "utf8");
-    for (const file of ["install.sh", "dev-stack.sh"]) assert.match(read(file), /^ZIFFR_VERSION=9\.8\.7$/m);
+    for (const file of ["install.sh", "dev-stack.sh", "update.sh"]) assert.match(read(file), /^ZIFFR_VERSION=9\.8\.7$/m);
     for (const file of ["compose.yml", "dev-stack.sh"]) assert.match(read(file), /ghcr\.io\/ziffr\/ziffr:9\.8\.7/);
     // The placeholder stays in the test for a source checkout: it is what tells a released copy from one.
     assert.match(read("dev-stack.sh"), /"\$ZIFFR_VERSION" != 0\.0\.0-dev/);

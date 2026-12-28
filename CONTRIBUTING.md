@@ -102,6 +102,7 @@ Run `scripts/verify-pr.sh` before the push. It looks at what your branch changed
 - One concern per pull request; small is better.
 - Fill in the template: what and why, screenshots for UI, tests, migrations, security impact, docs.
 - Migrations are add-only: never edit a migration that is already merged. Two pull requests can pick the same version, so run `pnpm precheck` (or `.github/scripts/migrations-unique-version.sh`) after every rebase and give yours a free, later version if it clashes.
+- A migration that removes something an earlier release uses (a table, a column, a function) first raises the Minimum Version: `select public.raise_minimum_app_version('X.Y.Z');`, with the release it ships in. An older self-hosted release then no longer starts on that database. `scripts/minimum-version.test.mjs` checks dropped and renamed tables and columns; functions and changed meanings are yours to check.
 - A new table with a `workspace_id` gets the demo's guard in the same migration: `select attach_demo_guard('my_table');`. The demo is read-only (#271), and `demo-read-only.db.test.ts` names any table without it.
 - A new core operation that changes data is reached by the REST API, or is listed in `docs/api-coverage.md` with the reason it is not; `api-coverage.test.ts` fails otherwise (#432).
 - Typecheck, lint, tests and the docs checks must pass; the CLA must be signed.
