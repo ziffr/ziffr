@@ -63,6 +63,8 @@ describe("the figure field", () => {
     act(() => root.render(<NewFeedForm {...props} />));
     click(host.querySelector("#new-feed-metric-1"));
     expect(figure()).not.toBeNull();
+    expect(host.textContent).toContain("1 Metric ticked.");
+    expect(host.querySelector('button[type="submit"]')?.parentElement?.className).toContain("sticky");
     expect(host.textContent).toContain("what the number is called in your other system");
     click([...host.querySelectorAll("label")].find((l) => l.textContent?.includes("My own program"))?.querySelector('[role="radio"]'));
     expect(figure()).toBeNull();

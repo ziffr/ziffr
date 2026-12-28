@@ -221,13 +221,6 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
       <SettingsSection
         title="New Feed"
         description="Everything on one page: what sends the numbers, which Metrics it may fill and a key. One Save makes it all."
-        footer={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="max-md:h-11" disabled={pending || blocker !== null}>{pending ? "Creating…" : "Create Feed"}</Button>
-            {canCancel && <Button type="button" variant="ghost" className="max-md:h-11" disabled={pending} onClick={onClose}>Cancel</Button>}
-            {blocker && <span className="text-sm text-muted-foreground" role="status">{blocker}</span>}
-          </div>
-        }
       >
         <Field>
           <FieldLabel htmlFor="new-feed-name">Name</FieldLabel>
@@ -296,6 +289,12 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
           )}
         </fieldset>
       </SettingsSection>
+      {/* Outside the card, which clips: the button stays in reach however long the Metric list is (on a phone, above the tab bar). */}
+      <div className="sticky bottom-0 z-20 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]">
+        <Button type="submit" className="max-md:h-11" disabled={pending || blocker !== null}>{pending ? "Creating…" : "Create Feed"}</Button>
+        {canCancel && <Button type="button" variant="ghost" className="max-md:h-11" disabled={pending} onClick={onClose}>Cancel</Button>}
+        <span className="text-sm text-muted-foreground" role="status">{ids.length === 1 ? "1 Metric ticked." : `${ids.length} Metrics ticked.`}{blocker ? ` ${blocker}` : ""}</span>
+      </div>
     </form>
   );
 }
