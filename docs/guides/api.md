@@ -396,6 +396,43 @@ A **Share Proposal** lets a program prepare a share without making it (scopes **
 
 A proposal ends after 7 days, at most 10 wait per person, and link emails go at most 20 a day per person and 3 a day to one address. The Audit Log records proposed, confirmed and declined, naming the key.
 
+### Feed Proposals: an assistant proposes, a person confirms
+
+An assistant can prepare a Feed without making it, and it never gets a key. It needs the scope **Propose Feeds** (`feeds:propose`), ticked on purpose by an Owner or Admin. A stack helper, a small program on the person's own machine, fetches the key after the person has confirmed.
+
+1. The helper makes a random verifier of 43 to 128 characters (`A-Z a-z 0-9 . _ ~ -`), keeps it to itself, and gives the assistant only `codeChallenge` = BASE64URL(SHA-256(verifier)).
+2. The assistant reads `GET /api/v1/feed-proposals/templates`, then sends `POST /api/v1/feed-proposals`:
+
+```json
+{ "feed": { "name": "CRM numbers" }, "metrics": [{ "metric": "pipeline", "figure": null }], "template": "<id>",
+  "schedule": { "kind": "daily", "hour": 6, "minute": 0 }, "timeZone": "Europe/Berlin",
+  "codeChallenge": "<43 characters>", "returnPort": 8765 }
+```
+
+The answer is `{ "id", "status", "feed", "url", "expiresAt" }`. The assistant gives the person the `url`. `GET /api/v1/feed-proposals/{id}` reports the status: `open`, `confirmed`, `declined`, `claimed` or `expired`.
+
+3. The person confirms on screen. The screen then offers a link to `http://127.0.0.1:<returnPort>/ziffr-feed?proposal=<id>&code=<code>`. The helper listens there, on 127.0.0.1 only. If it cannot, the person types the code into the helper (case, spaces and hyphens do not matter).
+4. The helper sends `POST /api/v1/feed-proposals/claim` with no `Authorization` header:
+
+```json
+{ "proposal": 12, "code": "<code>", "codeVerifier": "<verifier>" }
+```
+
+It gets, once:
+
+```json
+{ "template": { "tool": "n8n", "fileName": "...", "workflow": "...", "startSheet": null },
+  "credential": { "name": "...", "type": "httpHeaderAuth", "header": "Authorization", "value": "Bearer <key>", "allowedDomain": "<Ziffr's host>" },
+  "key": { "secret": "<key>", "expiresOn": "2027-01-01" },
+  "feed": { "id": "...", "name": "..." } }
+```
+
+The workflow holds no key. The helper creates the one n8n credential from `credential`, limited to `allowedDomain` where n8n supports it, and imports the workflow.
+
+**What a helper must do.** Take Ziffr's and n8n's addresses from its own settings, never from the assistant. Use HTTPS, or localhost. Follow no redirects. Never put the code, the verifier or the key into a tool result, an error or a log.
+
+A proposal ends after 7 days; a person has at most 10 open and makes at most 30 a day; a proposal names at most 50 Metrics. A code works once, for 10 minutes, and **New code** cancels the one before. Claims are limited per network address and per Installation. Every refused claim gets the same answer. If the answer is lost after a claim, revoke the key, then ask for a new code on the same proposal. The Audit Log records proposed, confirmed, declined, new code, claimed, failed claim and key created, and the person gets a notice when the key was fetched.
+
 ## Sharing, Groups and people
 
 A program can share what you own, manage Groups, and invite or remove people. These change who sees what, so each has a scope of its own, never ticked by default:
@@ -561,6 +598,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 | `workspace:write` | Change Workspace settings | keys and assistants | no |
 | `kits:offer` | Offer Starter Kits to this Workspace | programs' Access Keys only | no |
+| `feeds:propose` | Propose Feeds | keys and assistants | yes |
 <!-- /generated:scopes -->
 
 ## Refusal codes
@@ -572,6 +610,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | --- | --- |
 | `ZF001` | slack match by address stopped |
 | `ZF0O1` | A Workspace never moves to another Organisation. |
+| `ZF3A1` | Too many open Feed Proposals. |
+| `ZF3A2` | Too many Feed Proposals today. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
 | `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A Metric uses the Workflow now. Try again.; A row changed meanwhile.; A value arrived meanwhile. Try again.; It is in use now. Try again.; That Promotion is already undone.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This Workspace changed since the preview.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF423` | This belongs to a kit that is locked. |

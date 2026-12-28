@@ -183,7 +183,8 @@ describe("templates and limits", () => {
     await logCalls(id, DASHBOARDS_PER_DAY, { method: "POST", route: "/api/v1/dashboards", status: 201 });
     expect(await admitBuild(key, "create")).toMatchObject({ ok: false });
     expect(await admitBuild(key, "change")).toEqual({ ok: true });
-    await logCalls(id, CHANGES_PER_DAY - 1, { method: "PATCH", route: "/api/v1/dashboards/1/findings/2", status: 200 });
+    await logCalls(id, 1, { method: "POST", route: "/api/v1/dashboards/1/widget-settings", status: 200 });
+    await logCalls(id, CHANGES_PER_DAY - 2, { method: "PATCH", route: "/api/v1/dashboards/1/findings/2", status: 200 });
     await logCalls(id, 5, { method: "POST", route: "/api/v1/dashboards/1/widgets", status: 422 });
     expect(await admitBuild(key, "change")).toEqual({ ok: true });
     await logCalls(id, 1, { method: "DELETE", route: "/api/v1/dashboards/1/widgets/2", status: 200 });

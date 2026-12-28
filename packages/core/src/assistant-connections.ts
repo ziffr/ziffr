@@ -16,6 +16,7 @@ import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAc
 import { DEMO_WORKSPACE_ID } from "./team";
 import { audit, recordAudit } from "./audit-log";
 import { trialLimitMessage } from "./trials";
+import { endFeedProposals } from "./feed-proposal-end";
 
 /** How long an access token works, in seconds. */
 export const ACCESS_TOKEN_SECONDS = 3600;
@@ -329,11 +330,14 @@ async function endConnection(owner: Owner): Promise<void> {
   if ("keyId" in owner) {
     await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", owner.keyId).eq("kind", "assistant").is("revoked_at", null);
     await db().from("assistant_tokens").delete().eq("access_key_id", owner.keyId);
+    await endFeedProposals({ accessKeyIds: [owner.keyId] }, "connection removed");
     return;
   }
   const { data: c } = await db().from("assistant_connections").select("person_id").eq("id", owner.connectionId).maybeSingle();
   const { data: ended } = await db().rpc("end_assistant_connection", { p_connection: owner.connectionId });
-  for (const k of (ended ?? []) as { id: number; workspace_id: string; name: string }[]) {
+  const keys = (ended ?? []) as { id: number; workspace_id: string; name: string }[];
+  await endFeedProposals({ accessKeyIds: keys.map((k) => k.id) }, "connection removed");
+  for (const k of keys) {
     await recordAudit(k.workspace_id, c?.person_id ?? null, { kind: "assistant.disconnected", object: { type: "access_key", id: k.id, name: k.name }, details: { whole_connection: true } });
   }
 }

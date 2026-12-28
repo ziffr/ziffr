@@ -115,12 +115,15 @@ export function can(actor: Actor | KeyActor, capability: Capability): boolean {
  * "workspace:write" changes the settings of the creator's Workspace (#3710): offered to Owners and Admins only, never ticked by default, and the
  * creator's role is read again at every call; a setting only an Owner changes still needs an Owner.
  *
+ * "feeds:propose" (spec 0142) proposes a Feed for the creator to confirm on screen and reads that proposal's status: it
+ * makes nothing and never gives a key. Owners and Admins only, ticked on its own; `feeds:write` stays closed to assistants.
+ *
  * "kits:offer" (spec 0005) lets a Workspace's own repository send Kit Offers and read them, nothing else: it goes alone on a
  * key, only Owners and Admins make it, and it is for programs only. */
-export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "actions:ask" | "away:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run" | "exports:read" | "workspaces:create" | "people:invite" | "shares:confirm" | "figures:send" | "addresses:new" | "promotions:propose" | "workspace:write" | "kits:offer";
+export type Scope = "metrics:read" | "values:submit" | "metrics:write" | "metrics:edit" | "dashboards:read" | "decks:read" | "decks:send" | "dashboards:write" | "alerts:write" | "actions:read" | "actions:write" | "actions:ask" | "away:write" | "values:approve" | "view-links:write" | "usage:read" | "workflows:write" | "workflows:people" | "shares:write" | "groups:write" | "people:write" | "shares:propose" | "tags:write" | "feeds:write" | "workflows:run" | "exports:read" | "workspaces:create" | "people:invite" | "shares:confirm" | "figures:send" | "addresses:new" | "promotions:propose" | "workspace:write" | "kits:offer" | "feeds:propose";
 
 /** Every scope a key can have. */
-export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "actions:ask", "away:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run", "exports:read", "workspaces:create", "people:invite", "shares:confirm", "figures:send", "addresses:new", "promotions:propose", "workspace:write", "kits:offer"];
+export const SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit", "dashboards:read", "decks:read", "decks:send", "dashboards:write", "alerts:write", "actions:read", "actions:write", "actions:ask", "away:write", "values:approve", "view-links:write", "usage:read", "workflows:write", "workflows:people", "shares:write", "groups:write", "people:write", "shares:propose", "tags:write", "feeds:write", "workflows:run", "exports:read", "workspaces:create", "people:invite", "shares:confirm", "figures:send", "addresses:new", "promotions:propose", "workspace:write", "kits:offer", "feeds:propose"];
 
 /** The scopes only a program's key may hold: approving is a person's check (ticket #427), and text in a Thread could
  * talk an assistant into it, so no assistant is offered them and none can be granted them. */
@@ -138,7 +141,7 @@ export const OUTWARD_SCOPES: Scope[] = ["actions:ask", "actions:write", "away:wr
 export const AFTER_YES_SCOPES: Scope[] = ["workspaces:create", "people:invite", "shares:confirm", "figures:send", "addresses:new"];
 
 /** Scopes that change things for everyone in a Workspace: "Select all" on the consent screen never ticks them. */
-export const OWN_TICK_SCOPES: Scope[] = ["workspace:write"];
+export const OWN_TICK_SCOPES: Scope[] = ["workspace:write", "feeds:propose"];
 
 /** The scopes an assistant may be given on the consent screen (spec 0023); those of spec 0134 only while offered. */
 export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.includes(s) && (AFTER_A_YES_OFFERED || !AFTER_YES_SCOPES.includes(s)));
@@ -147,13 +150,13 @@ export const ASSISTANT_SCOPES: Scope[] = SCOPES.filter((s) => !KEY_ONLY_SCOPES.i
 export const NEW_WORKSPACE_SCOPES: Scope[] = ["metrics:read", "values:submit", "metrics:write", "metrics:edit"];
 
 /** Each scope by the label the key form and the consent screen give it, so a refusal names what to tick. */
-export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "actions:ask": "Ask questions and tasks", "away:write": "Set and clear my Away dates", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now", "exports:read": "Fetch a Scheduled Export", "workspaces:create": "Create Workspaces", "people:invite": "Invite people", "shares:confirm": "Share after my yes", "figures:send": "Send figures after my yes", "addresses:new": "Send to new addresses after my yes", "promotions:propose": "Prepare Promotions", "workspace:write": "Change Workspace settings", "kits:offer": "Offer Starter Kits to this Workspace" };
+export const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "decks:read": "Read decks", "decks:send": "Send decks", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "actions:ask": "Ask questions and tasks", "away:write": "Set and clear my Away dates", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people" , "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now", "exports:read": "Fetch a Scheduled Export", "workspaces:create": "Create Workspaces", "people:invite": "Invite people", "shares:confirm": "Share after my yes", "figures:send": "Send figures after my yes", "addresses:new": "Send to new addresses after my yes", "promotions:propose": "Prepare Promotions", "workspace:write": "Change Workspace settings", "kits:offer": "Offer Starter Kits to this Workspace", "feeds:propose": "Propose Feeds" };
 
 /** Why a key without this scope is refused, in the same words wherever it is refused (API and core alike). */
 export const scopeRefusal = (scope: Scope) => `This key lacks the scope "${SCOPE_LABEL[scope]}" (${scope}).`;
 
 /** Scopes only a creator whose role may create can give a key. */
-export const CREATING_SCOPES: Scope[] = ["metrics:write", "metrics:edit", "dashboards:write", "view-links:write", "workflows:write", "workflows:people", "shares:propose", "decks:send", "promotions:propose"];
+export const CREATING_SCOPES: Scope[] = ["metrics:write", "metrics:edit", "dashboards:write", "view-links:write", "workflows:write", "workflows:people", "shares:propose", "decks:send", "promotions:propose", "feeds:propose"];
 
 /** Refuses an Access Key without the scope; a signed-in person passes (their role decides elsewhere). */
 export function assertScope(actor: Actor | KeyActor, scope: Scope): void {
