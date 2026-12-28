@@ -49,8 +49,9 @@ tmp=""
 locked=""
 # Where the update is, for an interruption: trial (compose.yml holds the new file, nothing started), starting, rolling.
 stage=""
-# Set while this run is the one that wrote the marker of an update in progress.
+# The marker of an update in progress holds its target version. marked: this run made it. marker_was: what it held before.
 marked=""
+marker_was=""
 automation_stopped=""
 partial=""
 backup=""
@@ -64,7 +65,10 @@ finish() {
   trap '' INT TERM HUP PIPE
   set +e
   if [ -n "$automation_stopped" ]; then docker compose start automation > /dev/null 2>&1; fi
-  [ "$stage" != trial ] || { put "$tmp/old.yml" && [ -z "$marked" ] || rm -f .update-in-progress; }
+  if [ "$stage" = trial ] && put "$tmp/old.yml"; then
+    [ -z "$marked" ] || rm -f .update-in-progress
+    [ -z "$marker_was" ] || printf '%s\n' "$marker_was" > .update-in-progress
+  fi
   [ -z "$partial" ] || rm -rf "$partial"
   [ -z "$tmp" ] || rm -rf "$tmp" compose.yml.update-new
   [ -z "$locked" ] || rm -rf .update.lock
@@ -306,10 +310,11 @@ main() {
   say "Newest version:  ${latest:-unknown (GitHub could not be reached)}"
   target="${wanted:-$latest}"
   [ -z "$check" ] || exit 0
+  # A healthy app on compose.yml's version: no update is half done, whatever a leftover marker says.
+  if [ -n "$running" ] && [ "$running" = "$in_file" ] && app_healthy; then rm -f .update-in-progress; fi
   [ -n "$target" ] || fail "Could not find the newest release. Check your connection, or name a version."
   if newer "$installed" "$target"; then fail "$target is older than $installed. Ziffr is not moved to an older version."; fi
   if [ "$target" = "$in_file" ] && [ "$target" = "$running" ] && app_healthy; then
-    rm -f .update-in-progress
     say "Ziffr $target is running already. Nothing to do."
     exit 0
   fi
@@ -335,13 +340,18 @@ main() {
     say "Warning: not healthy before the update: $unwell. See docker compose logs. The update goes on; it is not undone for an optional service."
 
   back_up
-  # compose.yml.previous is kept from before only while an update is in progress (cut off, or a rollback that failed):
-  # compose.yml is then the new file already. Otherwise it is stale, and the file to go back to is the one there now.
-  if [ ! -f .update-in-progress ] || [ ! -f compose.yml.previous ]; then
+  # compose.yml.previous is kept from before only while an update is in progress (cut off, or a rollback that failed) and
+  # compose.yml is still the file that update put there. Otherwise the file to go back to is the one there now.
+  if [ -f compose.yml.previous ] && [ -f .update-in-progress ] && [ "$(cat .update-in-progress)" = "$in_file" ]; then
+    marker_was="$in_file"
+  else
     cp -p "$tmp/old.yml" compose.yml.previous
-    : > .update-in-progress
+    # A migrate step left out by an earlier fallback is put back: going back to this file then has to pass the Minimum
+    # Version check again (skip_migrate).
+    sed 's|^\(    command: \)\["true"\].*$|\1[node, docker/migrate.mjs]|' "$tmp/old.yml" > compose.yml.previous
     marked=1
   fi
+  printf '%s\n' "$target" > .update-in-progress
   say "Downloading Ziffr $target ..."
   stage=trial
   put "$tmp/compose.yml"

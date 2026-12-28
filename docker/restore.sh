@@ -1,6 +1,7 @@
 #!/bin/sh
 # Restores a Ziffr backup (ticket #1762, docker/README.md "Backups"): stops everything but the database, restores the
-# database dump as the database's own superuser, checks that sign-in data and Metrics are back, and starts Ziffr again.
+# database dump as the database's own superuser, checks that the restore had no errors and that row level security,
+# sign-in data and Metrics are back as the dump has them, and only then starts Ziffr again.
 # Run it in the folder of compose.yml:
 #
 #   sh restore.sh ziffr-2026-12-01.dump
@@ -64,6 +65,14 @@ for table in "auth users" "public metrics"; do
   esac
 done
 
+# How many rows the dump holds of a table. Fails unless the dump's data of it was read to its end.
+dumped() { # schema table
+  docker compose exec -T db pg_restore --data-only -n "$1" -t "$2" -f - < "$FILE" |
+    awk 'on && $0 == "\\." { on = 0; whole = 1; next } on { rows++ } /^COPY / { on = 1 } END { if (!whole) exit 1; print rows + 0 }'
+}
+dump_users=$(dumped auth users) && dump_metrics=$(dumped public metrics) ||
+  fail "The sign-in data and Metrics in $FILE could not be read. Nothing was changed."
+
 asked="The database could not be asked what it holds. Nothing was changed."
 have=$(count public.metrics) || fail "$asked"
 people=$(count auth.users) || fail "$asked"
@@ -101,29 +110,42 @@ if [ "$used" = t ]; then
 fi
 
 LOG=$(mktemp "${TMPDIR:-/tmp}/ziffr-restore.XXXXXX")
+# Ziffr is not started: what is wrong, where the details and the data as it was are.
+stopped() { # sentence
+  say "Last lines of the restore (all of it is in $LOG):" >&2
+  tail -n 20 "$LOG" >&2 || true
+  fail "$1 Ziffr is stopped. The backup file is untouched${safety:+, and the database as it was is in $safety}: check the lines above, then run this again."
+}
 say "Restoring $FILE (the details go to $LOG) ..."
-# pg_restore exits 1 for warnings about objects the image owns; whether the data is back is decided by the checks below.
+# A restore into the empty database of the image Ziffr ships reports no error at all, so any error is one.
 status=0
 dbsh pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists < "$FILE" > "$LOG" 2>&1 || status=$?
+[ "$status" = 0 ] || stopped "pg_restore did not finish cleanly (exit status $status)."
+
+# Row level security decides who sees what, so every table and policy the dump protects must be protected again.
+wanted=$(printf '%s\n' "$contents" | awk '
+  $4 == "ROW" && $5 == "SECURITY" { print "table " $6 " " $7 }
+  $4 == "POLICY" { line = "policy " $5 " " $6; for (i = 7; i < NF; i++) line = line " " $i; print line }')
+there=$(sql "select 'table ' || n.nspname || ' ' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relrowsecurity
+  union all select 'policy ' || schemaname || ' ' || tablename || ' ' || policyname from pg_policies") ||
+  stopped "The database could not be asked whether row level security is back."
+missing=""
+if [ -n "$wanted" ]; then
+  missing=$(printf '%s\n' "$wanted" | grep -vxF -e "$there") || [ $? = 1 ] || stopped "Row level security could not be compared."
+fi
+if [ -n "$missing" ]; then
+  printf '%s\n' "$missing" | head -n 20 >&2
+  stopped "Row level security is missing after the restore (above: what the dump has and the database has not)."
+fi
 
 users=$(count auth.users) || users="unknown"
 metrics=$(count public.metrics) || metrics="unknown"
 say "Sign-in data: $users people. Metrics: $metrics."
-case "$users $metrics" in
-  "0 "* | *" 0" | *unknown*)
-    say "Last lines of the restore (all of it is in $LOG):" >&2
-    tail -n 20 "$LOG" >&2 || true
-    fail "The restore did not bring the sign-in data and Metrics back. Ziffr is stopped. The backup file is untouched${safety:+, and the database as it was is in $safety}: check the lines above, then run this again."
-    ;;
-esac
+[ "$users $metrics" = "$dump_users $dump_metrics" ] ||
+  stopped "The restore did not bring the sign-in data and Metrics back: the backup holds $dump_users people and $dump_metrics Metrics."
 
 say "Starting Ziffr ..."
 docker compose up -d --wait > /dev/null || fail "The app did not start after the restore. See: docker compose logs app. The restore's log is $LOG."
+rm -f "$LOG"
 say "Restored: sign-in data and Metrics are back, and the app is running. Sign in and look at a Metric you know."
 [ -z "$safety" ] || say "The database as it was before is in $safety. Delete it once you are sure."
-if [ "$status" = 0 ]; then
-  rm -f "$LOG"
-else
-  errors=$(grep -c '^pg_restore: error:' "$LOG" || true)
-  say "pg_restore reported $errors errors. Some are usual (objects the database image owns); the log is kept at $LOG."
-fi

@@ -18,8 +18,11 @@ case "$*" in
   *to_regclass*) [ -z "\${FAKE_SQL_FAILS:-}" ] || exit 1; echo "\${FAKE_EXISTS:-t}" ;;
   *"count(*) from public.metrics") [ -z "\${FAKE_COUNT_FAILS:-}" ] || exit 1; echo "\${FAKE_METRICS:-3}" ;;
   *"count(*) from auth.users") echo "\${FAKE_USERS:-2}" ;;
-  *"pg_restore -l") cat > /dev/null; echo "1; 0 1 TABLE DATA auth users a"; [ -n "\${FAKE_NO_METRICS:-}" ] || echo "2; 0 2 TABLE DATA public metrics postgres" ;;
-  *"--clean --if-exists") cat > /dev/null; [ -z "\${FAKE_RESTORE_ERRORS:-}" ] || { echo "pg_restore: error: one"; echo "pg_restore: error: two"; exit 1; } ;;
+  *relrowsecurity*) echo "table public metrics"; [ -n "\${FAKE_NO_RLS:-}" ] || echo "table auth users"; [ -n "\${FAKE_NO_POLICY:-}" ] || echo "policy public metrics members can read" ;;
+  *"--data-only -n auth -t users"*) cat > /dev/null; echo "COPY auth.users (id) FROM stdin;"; i=0; while [ "$i" -lt "\${FAKE_DUMP_USERS:-2}" ]; do echo "u$i"; i=$((i + 1)); done; echo '\\.' ;;
+  *"--data-only -n public -t metrics"*) cat > /dev/null; printf 'COPY public.metrics (id) FROM stdin;\\na\\nb\\nc\\n'; [ -n "\${FAKE_DUMP_CUT:-}" ] || echo '\\.' ;;
+  *"pg_restore -l") cat > /dev/null; echo "1; 0 1 TABLE DATA auth users a"; [ -n "\${FAKE_NO_METRICS:-}" ] || echo "2; 0 2 TABLE DATA public metrics postgres"; printf '%s\\n' "3; 0 3 ROW SECURITY auth users a" "4; 0 4 ROW SECURITY public metrics postgres" "5; 3256 5 POLICY public metrics members can read postgres" ;;
+  *"--clean --if-exists") cat > /dev/null; [ -z "\${FAKE_RESTORE_STATUS:-}" ] || { echo "pg_restore: error: one"; exit "$FAKE_RESTORE_STATUS"; } ;;
   *pg_dump*) [ -z "\${FAKE_DUMP_FAILS:-}" ] || exit 1; echo dump ;;
   *pg_restore*) cat > /dev/null ;;
   "compose ps --status running --services") printf 'db\\napp\\nclock\\n' ;;
@@ -87,9 +90,29 @@ test("a failed safety dump starts what was stopped and changes nothing", () => {
   assert.deepEqual(r.safety, []);
 });
 
-test("errors of pg_restore are counted and the log is kept", () => {
-  const r = run(["--yes"], { FAKE_RESTORE_ERRORS: "1" });
-  assert.equal(r.status, 0, r.out);
-  const [, log] = /reported 2 errors.*the log is kept at (\S+)\./.exec(r.out);
-  assert.match(readFileSync(log, "utf8"), /error: two/);
+const staysStopped = (r, said) => {
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, said);
+  assert.match(r.out, /Ziffr is stopped\.[\s\S]*ziffr-before-restore-/);
+  assert.doesNotMatch(r.calls, /^compose up -d --wait$/m);
+};
+
+test("any error or other exit status of pg_restore leaves Ziffr stopped", () => {
+  for (const status of ["1", "2", "137"]) {
+    staysStopped(run(["--yes"], { FAKE_RESTORE_STATUS: status }), new RegExp(`exit status ${status}`));
+  }
+});
+
+test("row level security or a policy that did not come back leaves Ziffr stopped", () => {
+  staysStopped(run(["--yes"], { FAKE_NO_RLS: "1" }), /table auth users[\s\S]*Row level security is missing/);
+  staysStopped(run(["--yes"], { FAKE_NO_POLICY: "1" }), /policy public metrics members can read[\s\S]*Row level security is missing/);
+});
+
+test("people and Metrics must be as many as the backup holds, which may be none", () => {
+  const none = run(["--yes"], { FAKE_USERS: "0", FAKE_DUMP_USERS: "0" });
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.calls, /^compose up -d --wait$/m);
+  staysStopped(run(["--yes"], { FAKE_USERS: "0" }), /backup holds 2 people and 3 Metrics/);
+  staysStopped(run(["--yes"], { FAKE_METRICS: "2" }), /backup holds 2 people and 3 Metrics/);
+  nothingChanged(run(["--yes"], { FAKE_DUMP_CUT: "1" }));
 });

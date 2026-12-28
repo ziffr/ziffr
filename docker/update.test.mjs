@@ -238,6 +238,38 @@ test("database ahead and minimum too high, or unreadable: the old release is not
   assert.match(old.run([], { FAKE_UP_FAILS: "1.1.0", FAKE_AHEAD: "1", FAKE_NO_FLOOR: "1" }).out, /Ziffr 1\.0\.0 runs again/);
 });
 
+test("a second failed update does not go back to a file without migrate past a raised Minimum Version", () => {
+  const s = setup({ releases: { "1.2.0": { "compose.yml": compose("1.2.0") } } });
+  assert.equal(s.run([], { FAKE_UP_FAILS: "1.1.0", FAKE_AHEAD: "1" }).status, 1);
+  assert.match(s.read("compose.yml"), /command: \["true"\]/);
+  const r = s.run(["1.2.0"], { FAKE_UP_FAILS: "1.2.0", FAKE_AHEAD: "1", FAKE_FLOOR: "1.0.1" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /needs Ziffr 1\.0\.1 or newer, so 1\.0\.0 is not started/);
+  assert.equal(s.read("compose.yml"), compose("1.2.0"));
+  assert.equal(s.read("compose.yml.previous"), compose("1.0.0"));
+});
+
+test("a leftover marker does not keep a stale compose.yml.previous", () => {
+  // Healthy on compose.yml's version, or compose.yml is not the file the marked update put there.
+  for (const [target, app] of [["1.1.0", "healthy"], ["0.9.0", "unhealthy"]]) {
+    const s = setup({ installed: "1.1.0", latest: "1.2.0" });
+    writeFileSync(join(s.dir, "compose.yml.previous"), compose("1.0.0"));
+    writeFileSync(join(s.dir, ".update-in-progress"), `${target}\n`);
+    writeFileSync(join(s.state, "app"), `${app}\n`);
+    assert.equal(s.run().status, 0);
+    assert.equal(s.read("compose.yml.previous"), compose("1.1.0"), target);
+  }
+});
+
+test("a failed download after a cut-off update leaves its marker as it was", () => {
+  const s = setup({ releases: { "1.2.0": { "compose.yml": compose("1.2.0") } } });
+  assert.equal(s.run([], { FAKE_INTERRUPT: "1.1.0" }).status, 130);
+  assert.equal(s.run(["1.2.0"], { FAKE_PULL_FAILS: "1" }).status, 1);
+  assert.equal(s.read(".update-in-progress"), "1.1.0\n");
+  assert.equal(s.read("compose.yml"), compose("1.1.0"));
+  assert.equal(s.read("compose.yml.previous"), compose("1.0.0"));
+});
+
 test("a stale compose.yml.previous is never gone back to", () => {
   const s = setup();
   writeFileSync(join(s.dir, "compose.yml.previous"), compose("0.8.0"));

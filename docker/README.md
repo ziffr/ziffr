@@ -434,10 +434,10 @@ curl -fsSLO https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/restore.sh
 sh restore.sh ziffr-2026-12-01.dump
 ```
 
-3. A database Ziffr has used is first saved to `ziffr-before-restore-<date and time>.dump` and then emptied (its volume is made anew), so that nothing a newer release added stays behind to stop the next update. The script restores the dump into the empty database, checks that the sign-in data and the Metrics are back, starts the app again and ends with a plain sentence that says it worked, or what is missing.
+3. A database Ziffr has used is first saved to `ziffr-before-restore-<date and time>.dump` and then emptied (its volume is made anew), so that nothing a newer release added stays behind to stop the next update. The script restores the dump into the empty database, checks that `pg_restore` reported no error, that row level security and its policies are back and that there are as many people and Metrics as the backup holds, and only then starts the app again. It ends with a plain sentence that says it worked, or what is wrong; in that case Ziffr stays stopped and the sentence names the dump of the database as it was.
 4. Sign in and open a Metric you know. Or count: `docker compose exec -T db psql -U postgres -d postgres -Atc "select count(*) from public.metrics"`.
 
-If the database already holds Metrics or people, the script stops and changes nothing, because a restore replaces them. Run it again with `--yes` if that is what you want. It also refuses a missing file, and a file that is not a dump or holds no sign-in data or Metrics. It starts the database itself if it is not running. If `pg_restore` reports errors, the script says how many and keeps its log.
+If the database already holds Metrics or people, the script stops and changes nothing, because a restore replaces them. Run it again with `--yes` if that is what you want. It also refuses a missing file, and a file that is not a dump or holds no sign-in data or Metrics. It starts the database itself if it is not running. A backup from before anyone signed in restores as well.
 
 **Do not restore as `postgres`.** The script restores as `supabase_admin`, the database's own superuser. As `postgres` it looks as if it worked but silently loses the sign-in data and most tables.
 
