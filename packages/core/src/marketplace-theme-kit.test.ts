@@ -7,7 +7,7 @@ import { INCLUDED_PACK_FILES } from "./included-packs.generated";
 import { themeFromFile } from "./theme-file";
 import { cleanTokens } from "./theme-tokens";
 
-const text = readFileSync(new URL("../../../packs/marketplace-drafts/tokyo-paris-survey-themes.pack.json", import.meta.url), "utf8");
+const text = readFileSync(new URL("../../../packs/marketplace-themes/tokyo-paris-survey-themes.pack.json", import.meta.url), "utf8");
 
 describe("the Tokyo, Paris and Survey Starter Kit", () => {
   it("is a valid Starter Kit of three Themes that are stored as written", () => {
