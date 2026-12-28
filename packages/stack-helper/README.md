@@ -64,7 +64,7 @@ ziffr-stack-helper apply live automations/monthly-figures.json
 
 **Later**, the same file overwrites that automation. It keeps what is yours on the target:
 
-- the values in the Settings node (new settings are added, and you are told),
+- the Settings node as it is (only new settings are added, and you are told),
 - the credential of each node,
 - the schedule,
 - whether it is on or off.
@@ -72,9 +72,9 @@ ziffr-stack-helper apply live automations/monthly-figures.json
 If a new node needs a credential, the automation is switched off and the node is named. The helper asks first:
 
 - when the automation on the target was changed by hand since the helper wrote it (it shows the difference), and
-- separately, when a credential or setting it keeps would now be sent somewhere else.
+- separately, when the target keeps a credential or a Settings value and the new version works differently: any node added, removed or changed, or wired differently. The kept sign-in could end up somewhere else, and the helper does not try to guess from the parameters whether it would.
 
-An address counts as known only when its host is written out, after a plain `Settings` value or one with its trailing slashes trimmed (`.replace(/\/+$/, '')`) is put in. Code nodes, other expressions and more than one `Settings` node are never guessed: the helper asks.
+Only moving nodes, notes, and adding or changing a few node types that run no code and address nobody (No Operation, Manual Trigger, Schedule Trigger, Limit, without expressions) go through without that yes, as long as the wiring is the same. Expect to be asked after most real changes: read the node names and the old and new values.
 
 With a terminal it asks there. An assistant that can show a question of its own asks you itself; otherwise the answer comes back with a code, and the same call with `--yes <code>` goes ahead.
 

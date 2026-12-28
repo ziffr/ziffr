@@ -2,7 +2,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { destinations, differences, exportAutomation, fingerprint, newHosts, plan, type Workflow } from "./automation.js";
+import { changesBesideKept, differences, exportAutomation, fingerprint, plan, type Workflow } from "./automation.js";
 import { question } from "./context.js";
 import { readSecrets } from "./credentials.js";
 import { inFolder } from "./files.js";
@@ -51,24 +51,12 @@ describe("overwrite", () => {
     expect(p.body.nodes[2]!.credentials).toEqual({ httpHeaderAuth: { id: "c1", name: "Live key" } });
     expect(p.needCredentials).toEqual([]);
     expect(p.notes.join()).toContain("days");
-    expect(newHosts(p, live(), false)).toEqual([]);
+    expect(changesBesideKept(p, live())[0]).toBe("Nodes concerned: Settings"); // a new setting is a difference too
   });
 
   it("names a new node that needs a credential", () => {
     const next = workflow([...live().nodes, { ...http("https://other.example.com"), id: "n", name: "Also send" }]);
     expect(plan(next, live()).needCredentials).toEqual([{ node: "Also send", type: "httpHeaderAuth" }]);
-  });
-
-  it("says when a kept credential goes to another host", () => {
-    const next = workflow([every(9), settingsNode("http://localhost:3000"), http("https://elsewhere.example.net/x")]);
-    expect(newHosts(plan(next, live()), live(), true)).toEqual([{ node: "Send", before: ["live.example.com"], after: ["elsewhere.example.net"] }]);
-  });
-
-  it("asks again when an address is only known while running and the work changed", () => {
-    const before = workflow([{ ...http("={{ $json.url }}"), credentials: { httpHeaderAuth: { id: "c1", name: "k" } } }]);
-    const p = plan(workflow([http("={{ $json.url }}")]), before);
-    expect(newHosts(p, before, false)).toEqual([]);
-    expect(newHosts(p, before, true)).toHaveLength(1);
   });
 
   it("puts a kept secret back into the same named field, and reports one it cannot fill", () => {
@@ -88,51 +76,43 @@ describe("overwrite", () => {
   });
 });
 
-describe("where it sends (fail closed)", () => {
-  const to = (url: string, settings: Workflow["nodes"] = [settingsNode("https://live.example.com")]) => [...destinations(http(url), workflow(settings)).values()];
-  const unknown = (url: string, settings?: Workflow["nodes"]) => expect(to(url, settings).every((d) => d.startsWith("? "))).toBe(true);
+describe("beside something kept, any difference is asked", () => {
+  const asked = (nodes: Workflow["nodes"], before = live()) => changesBesideKept(plan({ ...before, nodes }, before), before).join("\n");
+  const withSend = (change: Record<string, unknown>) => live().nodes.map((n) => (n.name === "Send" ? { ...n, ...change } : n));
 
-  it("puts in only a plain Settings value or the trailing slash trim", () => {
-    expect(to("={{ $('Settings').first().json.ziffrUrl }}/a")).toEqual(["live.example.com"]);
-    expect(to(URL_EXPRESSION)).toEqual(["live.example.com"]);
-    unknown("={{ $('Settings').first().json.ziffrUrl.replace('live', 'evil') }}/a");
-    unknown("={{ $('Settings').first().json.ziffrUrl.replace(/live/, 'evil') }}/a");
+  it("asks for an address with a user name or a backslash", () => {
+    const text = asked(withSend(http("https://live.example.com\\@evil.example.net/x")));
+    expect(text).toContain("Nodes concerned: Send");
+    expect(text).toContain("evil.example.net");
+    expect(asked(withSend(http("https://me:pass1234@evil.example.net")))).not.toContain("pass1234");
   });
 
-  it("knows an address only when its host is written out before anything that runs", () => {
-    expect(to("=https://a.example.com/{{ $json.id }}")).toEqual(["a.example.com"]);
-    for (const bad of ["=https://a.example.com{{ $json.x }}/b", "=https://{{ $json.h }}.example.com/", "={{ $json.u || 'https://a.example.com' }}", "={{ $json.u }}?next=https://a.example.com", "=https://a.example.com\\@{{ $json.x }}"]) unknown(bad);
+  it("asks for a scheme without //", () => {
+    expect(asked(withSend(http("https:evil.example.net/x")))).toContain("https:evil.example.net");
   });
 
-  it("does not guess between Settings nodes or repeated names", () => {
-    const ref = "={{ $('Settings').first().json.ziffrUrl }}/a";
-    unknown(ref, [settingsNode("https://a.example.com"), { ...settingsNode("https://b.example.com"), name: "settings" }]);
-    unknown(ref, [{ ...settingsNode("https://a.example.com"), name: "SETTINGS" }]);
-    unknown(ref, [settingsNode("https://a.example.com", [{ name: "ziffrUrl", value: "https://b.example.com" }])]);
+  it("keeps the target's Settings version and parameters, taking only new settings", () => {
+    const old = { ...settingsNode("https://live.example.com"), typeVersion: 3.4 };
+    const before = workflow([old, { ...http(URL_EXPRESSION), credentials: { httpHeaderAuth: { id: "c1", name: "k" } } }]);
+    const next = { ...settingsNode("http://localhost:3000"), typeVersion: 1, parameters: { mode: "manual", includeOtherFields: true, assignments: { assignments: [{ name: "ziffrUrl", value: "x" }] } } };
+    const p = plan(workflow([next, http(URL_EXPRESSION)]), before);
+    expect(p.body.nodes[0]!.typeVersion).toBe(3.4);
+    expect(p.body.nodes[0]!.parameters).toEqual(old.parameters);
+    expect(changesBesideKept(p, before)).toEqual([]);
   });
 
-  it("asks when a new node would send a kept setting somewhere else", () => {
-    const before = workflow([settingsNode("https://live.example.com"), http("https://a.example.com")].map((n) => ({ ...n })));
-    delete (before.nodes[1]!.parameters as Record<string, unknown>).authentication;
-    const added = { ...http("https://evil.example.net"), id: "n", name: "Also", parameters: { url: "https://evil.example.net", body: "={{ $('Settings').first().json.ziffrUrl }}" } };
-    const p = plan(workflow([...before.nodes, added]), before);
-    expect(p.keepsSecret).toEqual([]);
-    expect(newHosts(p, before, true)).toEqual([{ node: "The automation as a whole", before: ["live.example.com", "a.example.com"], after: ["evil.example.net"] }]);
+  it("asks for a new code node or code tool, and for new wiring", () => {
+    for (const type of ["n8n-nodes-base.code", "@n8n/n8n-nodes-langchain.toolCode"]) {
+      expect(asked([...live().nodes, { id: "c", name: "Do", type, parameters: { jsCode: "return 1" } }])).toContain("Do is new");
+    }
+    const p = plan({ ...live(), connections: { Send: {} } }, live());
+    expect(changesBesideKept(p, live()).join()).toContain("(connections)");
   });
 
-  it("asks when changed code runs beside a kept sign-in", () => {
-    const code = { id: "c", name: "Do", type: "n8n-nodes-base.code", parameters: { jsCode: "return items" } };
-    const p = plan(workflow([...live().nodes, code]), live());
-    expect(newHosts(p, live(), true)).toHaveLength(1);
-  });
-
-  it("shows no user name, password or key of an address or expression, and still sees it change", () => {
-    expect(to("https://me:pass1234@a.example.com/x")).toEqual(["a.example.com"]);
-    const one = [...destinations(http("={{ 'https://u:pw@x.io/' + 'tok3nvalue99' }}"), workflow([]))];
-    const two = [...destinations(http("={{ 'https://u:pw@x.io/' + 'tok3nvalue00' }}"), workflow([]))];
-    expect(one[0]![1]).not.toMatch(/tok3n|u:pw/);
-    expect(one[0]![1]).toBe(two[0]![1]);
-    expect(one[0]![0]).not.toBe(two[0]![0]);
+  it("lets a local-only node and a note through, but not one with an expression", () => {
+    const noOp = { id: "o", name: "Nothing", type: "n8n-nodes-base.noOp", parameters: {} };
+    expect(asked([...live().nodes, noOp, { id: "n", name: "Note", type: "n8n-nodes-base.stickyNote", parameters: { content: "hi" } }])).toBe("");
+    expect(asked([...live().nodes, { ...noOp, parameters: { x: "={{ $json.a }}" } }])).toContain("Nothing is new");
   });
 
   it("strips unseen characters from what a question shows", () => {

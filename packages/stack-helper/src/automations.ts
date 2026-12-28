@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
-import { apiBody, differences, EXPORT_MARK, exportAutomation, fingerprint, hash, newHosts, plan, type ExportFile, type Plan, type Workflow } from "./automation.js";
+import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, plan, type ExportFile, type Plan, type Workflow } from "./automation.js";
 import { find, question, stack, unanswered, type Answer, type Context, type Question } from "./context.js";
 import { inFolder, readJson, savedVersions, saveVersion, writeJson } from "./files.js";
 import { AUTOMATION_KEY, readLinks, writeLinks, type Links } from "./links.js";
@@ -103,10 +103,9 @@ function overwriteQuestions(to: string, live: LiveWorkflow, p: Plan, written: st
     const why = written ? "was changed by hand since the helper wrote it" : "was not written by the helper";
     questions.push(question("changedByHand", `"${live.name}" on "${to}" ${why}. Overwrite it? These would change (on the target -> new):`, differences(live, p.body), [to, live.id, before, fingerprint(p.body)]));
   }
-  const moved = newHosts(p, live, changed);
-  if (moved.length) {
-    const lines = moved.map((m) => `${m.node}: ${m.before.join(", ") || "(none)"} -> ${m.after.join(", ") || "(none)"}`);
-    questions.push(question("newHost", `A sign-in or setting kept on "${to}" would now be sent somewhere else ("?" is an address only known while it runs). Allow it?`, lines, [to, live.id, lines, hash(p.body)]));
+  const lines = changesBesideKept(p, live);
+  if (lines.length) {
+    questions.push(question("besideKept", `"${to}" keeps its sign-ins and Settings values, and the new version works differently: it could send them somewhere else. Allow it?`, lines, [to, live.id, lines, hash(p.body)]));
   }
   return questions;
 }

@@ -67,7 +67,10 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
       : n.name === "Every day" ? { ...n, parameters: { rule: { interval: [{ field: "days", triggerAtHour: 6 }] } } } : n);
     await api().update(id, { name: live.name, nodes, connections: live.connections, settings: live.settings });
     const changed = { ...send("h", "Send", toZiffr), parameters: { ...send("h", "Send", toZiffr).parameters, method: "PUT" } };
-    const done = await applyAutomation(ctx, "live", file(template([trigger, settingsNode, changed])));
+    const changedFile = file(template([trigger, settingsNode, changed]));
+    const first = await applyAutomation(ctx, "live", changedFile);
+    expect(first.needsYes?.map((q) => q.kind)).toContain("besideKept");
+    const done = await applyAutomation({ ...ctx, yes: first.needsYes!.map((q) => q.code) }, "live", changedFile);
     expect(done).toMatchObject({ done: true, on: true });
     const after = await api().workflow(id);
     expect(after.activeVersionId).toBe(after.versionId);
@@ -78,15 +81,15 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
     expect(text).toContain('"PUT"');
   });
 
-  it("asks before overwriting a change made by hand, and separately before a kept credential goes elsewhere", async () => {
+  it("asks before overwriting a change made by hand, and separately before the work beside something kept changes", async () => {
     const live = await api().workflow(id);
     await api().update(id, { name: live.name, nodes: live.nodes.map((n) => (n.name === "Send" ? { ...n, parameters: { ...n.parameters, method: "PATCH" } } : n)), connections: live.connections, settings: live.settings });
     const elsewhere = file(template([trigger, settingsNode, send("h", "Send", "https://elsewhere.example.net/x")]));
     const asked = await applyAutomation(ctx, "live", elsewhere);
     expect(asked.done).toBe(false);
-    expect(asked.needsYes?.map((q) => q.kind)).toEqual(["changedByHand", "newHost"]);
+    expect(asked.needsYes?.map((q) => q.kind)).toEqual(["changedByHand", "besideKept"]);
     const half = await applyAutomation({ ...ctx, yes: [asked.needsYes![0]!.code] }, "live", elsewhere);
-    expect(half.needsYes?.map((q) => q.kind)).toEqual(["newHost"]);
+    expect(half.needsYes?.map((q) => q.kind)).toEqual(["besideKept"]);
     expect(JSON.stringify((await api().workflow(id)).nodes)).toContain('"PATCH"');
     const done = await applyAutomation({ ...ctx, yes: asked.needsYes!.map((q) => q.code) }, "live", elsewhere);
     expect(done).toMatchObject({ done: true, on: true });
@@ -95,7 +98,7 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
   it("switches off for a new node without a credential, and puts the version before back", async () => {
     const next = template([trigger, settingsNode, send("h", "Send", "https://elsewhere.example.net/x"), send("n", "Also send", "https://other.example.org")]);
     const asked = await applyAutomation(ctx, "live", file(next));
-    expect(asked.needsYes?.map((q) => q.kind)).toEqual(["newHost"]);
+    expect(asked.needsYes?.map((q) => q.kind)).toEqual(["besideKept"]);
     const done = await applyAutomation({ ...ctx, yes: asked.needsYes!.map((q) => q.code) }, "live", "figures.json");
     expect(done).toMatchObject({ done: true, on: false, needCredentials: [{ node: "Also send", type: "httpHeaderAuth" }] });
     expect((await api().workflow(id)).active).toBe(false);
