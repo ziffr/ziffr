@@ -36,6 +36,7 @@ import { listed } from "./pack-places";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { setUpFromPack, setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
+import type { LimitHelp } from "./limit-words";
 import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
 import { claimGuidedRecord, dropIdleGuided, heldKey, setupStates, stillMade, type GuidedRecord, type MadeThing, type SetupState } from "./pack-setup-record";
 import { entryTotal, isComputed } from "./pack-setup-totals";
@@ -85,6 +86,8 @@ export type PackStartOptions = {
   unfinished: { made: string[] } | null;
   /** Why it cannot be set up here, in words, or null. */
   blocked: string | null;
+  /** Set where `blocked` is a limit: the way out of it. */
+  limitHelp?: LimitHelp;
   /** Whether "Set up and ask" may be offered: false in a Practice Workspace and in a Trial Workspace whose invitations are
    * still locked (spec 0080), where the steps stay as they were. */
   asksAtOnce: boolean;
@@ -250,12 +253,13 @@ export async function roomOf(actor: Actor, made: number): Promise<StartRoom> {
   const ws = actor.workspaceId;
   const [room, ends, practice] = await Promise.all([roomNow(actor, START_METRICS_MAX), trialEndsAt(ws), isPracticeWorkspace(ws)]);
   const metrics = room ? room.allowed + made : null;
-  if (!ends) return { metrics, trial: null, practice };
+  const limit = room ? { limit: { facts: room.facts, help: room.help } } : {};
+  if (!ends) return { metrics, trial: null, practice, ...limit };
   const [limits, { data: taken, error }, { count, error: unread }] = await Promise.all([
     trialLimitsInEffect(), db().rpc("trial_people", { p_workspace: ws }), db().from("memberships").select("user_id", { count: "exact", head: true }).eq("workspace_id", ws),
   ]);
   if (error || unread) throw new Error("The trial's places could not be counted.");
-  return { metrics, practice, trial: { metricCap: limits.metrics, places: Math.max(0, limits.people - Number(taken)), others: Math.max(0, (count ?? 0) - 1) } };
+  return { metrics, practice, ...limit, trial: { metricCap: limits.metrics, places: Math.max(0, limits.people - Number(taken)), others: Math.max(0, (count ?? 0) - 1) } };
 }
 
 /** Why nothing can be added here: a trial that has ended. */
@@ -341,6 +345,7 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
     blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked : null),
+    ...(!source.blocked && !earlier && !over && preview.step === "preview" && preview.blocked && room.limit ? { limitHelp: room.limit.help } : {}),
     asksAtOnce: await askingOpen(actor),
   };
 }

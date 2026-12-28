@@ -12,6 +12,7 @@ import { audit } from "./audit-log";
 import { assertNotMadeUp } from "./made-up-person";
 import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
+import { RECIPES_NOT_INCLUDED } from "./analyses-list";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin, noRoomForLook } from "./packs";
 import { packLogoAddress } from "./brand-logo";
@@ -134,6 +135,8 @@ export type UpdatePlan = {
   /** A new major version "may change how things look or work". */
   major: boolean;
   items: UpdateItem[];
+  /** Which plans hold what `leftOut` names. */
+  leftOutWhy?: string;
   /** Names of the Recipes (and templates holding one) this plan leaves out, installed or new. */
   leftOut?: string[];
   /** App Looks of the new version that will not be saved, with why. */ looksLeftOut?: { name: string; reason: string }[]; assistantTexts: { path: string; text: string }[];
@@ -272,7 +275,7 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const terms = await shownTerms(actor.workspaceId, pack);
   const held = (install.manifest as { kit_terms?: { price_text?: string; price_description?: string; days?: number } }).kit_terms;
   const changed = terms && (held?.price_text !== terms.price || held?.price_description !== terms.priceDescription || held?.days !== terms.trialDays);
-  const plan: UpdatePlan = { ...(changed ? { terms } : {}), ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
+  const plan: UpdatePlan = { ...(changed ? { terms } : {}), ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut, leftOutWhy: RECIPES_NOT_INCLUDED } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
   const holdsLooks = Boolean(pack.contents.looks?.length) || copies.some((c) => c.table === "looks");
   return { ok: true as const, plan, ops, pack, holdsLooks, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
     keptKeys: [...leftOutKeys, ...failing].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };

@@ -6,6 +6,9 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { readPlaces, type PackPlaces } from "./pack-places";
+import { cloudEnabled } from "./cloud-api";
+import { limitHelp } from "./limit-help";
+import { tooSmallWords, type LimitFacts, type LimitHelp } from "./limit-words";
 import { graceNow, limitOf, limitRefusal, limitRule, metricCount, metricsAllowed, nextGraceOn } from "./workspace-limits";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import type { Slot } from "./types";
@@ -38,7 +41,25 @@ export type InstalledForSetup = {
 /** The count, limit, what is left and what may be made now, as the set-up form shows it. `left` is what the plan still
  * holds; `allowed` is how many may be made now at all, the room and grace of spec 0029 included. A trial's cap is a
  * limit with no plan name. The core checks again when a set-up is asked for: these numbers are only for reading. */
-export type PackSetupRoom = { count: number; limit: number; label: string | null; left: number; allowed: number; graceDays: number };
+export type PackSetupRoom = { count: number; limit: number; label: string | null; left: number; allowed: number; graceDays: number; facts: LimitFacts; help: LimitHelp };
+
+/** The Organisation's Metric Pool this Workspace counts towards, as numbers only, or null. */
+async function poolRoom(ws: string): Promise<LimitFacts["pool"]> {
+  const org = await db().rpc("metric_pool_org", { p_workspace: ws });
+  if (org.error) throw new Error("The pool could not be read.");
+  if (!org.data) return null;
+  const { data, error } = await db().from("organisation_pools").select("metrics, used").eq("organisation_id", org.data as string).maybeSingle();
+  if (error) throw new Error("The pool could not be read.");
+  return data ? { max: data.metrics as number, left: Math.max(0, (data.metrics as number) - (data.used as number)) } : null;
+}
+
+/** A hosted Workspace with no plan of its own, held to the default limit, is called Free on screens (GLOSSARY: Plan). */
+async function planName(ws: string, label: string | null): Promise<string | null> {
+  if (label || !cloudEnabled()) return label;
+  const { data, error } = await db().from("workspace_limits").select("workspace_id").eq("workspace_id", ws).maybeSingle();
+  if (error) throw new Error("The Workspace's limit could not be read.");
+  return data ? null : "Free";
+}
 
 /** Refuses anyone but a person who is an Owner or Admin of a Workspace that is not the demo: setting up creates Metrics
  * and sends Prompts, so no program does it. */
@@ -112,6 +133,8 @@ export async function roomFor(actor: Actor, n: number): Promise<string | null> {
     const cap = (await trialLimitsInEffect()).metrics;
     return (all ?? 0) + n > cap ? `A trial holds at most ${cap} Metrics; it has ${all ?? 0}, and this makes ${n}. Pick fewer.` : null;
   }
+  const pool = await poolRoom(ws);
+  if (pool && n > pool.left) return tooSmallWords({ planName: null, workspace: null, pool }, n);
   if (!limit) return null;
   let since = space?.over_limit_since ? new Date(space.over_limit_since as string) : null;
   const last = space?.last_grace_started_at ? new Date(space.last_grace_started_at as string) : null;
@@ -130,19 +153,25 @@ export async function roomFor(actor: Actor, n: number): Promise<string | null> {
  * counted to: the most one set-up makes. */
 export async function roomNow(actor: Actor, atMost: number): Promise<PackSetupRoom | null> {
   const ws = actor.workspaceId;
-  const [{ data: space }, limit, count, grace] = await Promise.all([
+  const [{ data: space }, limit, count, grace, help, pool] = await Promise.all([
     db().from("workspaces").select("trial_ends_at, over_limit_since, last_grace_started_at").eq("id", ws).maybeSingle(),
-    limitOf(ws), metricCount(ws), graceNow(),
+    limitOf(ws), metricCount(ws), graceNow(), limitHelp(actor), poolRoom(ws),
   ]);
   if (space?.trial_ends_at) {
     const { count: all } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
     const cap = (await trialLimitsInEffect()).metrics;
     const left = Math.max(0, cap - (all ?? 0));
-    return { count: all ?? 0, limit: cap, label: null, left, allowed: left, graceDays: 0 };
+    const facts = { planName: null, workspace: { max: cap, count: all ?? 0 }, pool: null };
+    return { count: all ?? 0, limit: cap, label: null, left, allowed: left, graceDays: 0, facts, help };
   }
-  if (!limit) return null;
+  if (!limit) {
+    if (!pool) return null;
+    return { count: pool.max - pool.left, limit: pool.max, label: null, left: pool.left, allowed: Math.min(pool.left, atMost), graceDays: 0, facts: { planName: null, workspace: null, pool }, help };
+  }
   const since = space?.over_limit_since ? new Date(space.over_limit_since as string) : null;
   const last = space?.last_grace_started_at ? new Date(space.last_grace_started_at as string) : null;
-  const allowed = metricsAllowed(count, limit.metrics, since, new Date(), last, grace, atMost);
-  return { count, limit: limit.metrics, label: limit.label, left: Math.max(0, limit.metrics - count), allowed, graceDays: grace.days };
+  const inPlan = metricsAllowed(count, limit.metrics, since, new Date(), last, grace, atMost);
+  const facts = { planName: await planName(ws, limit.label), workspace: { max: limit.metrics, count }, pool };
+  const allowed = pool ? Math.min(inPlan, pool.left) : inPlan;
+  return { count, limit: limit.metrics, label: limit.label, left: Math.max(0, limit.metrics - count), allowed, graceDays: grace.days, facts, help };
 }

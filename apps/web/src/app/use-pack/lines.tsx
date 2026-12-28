@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { StartRoom } from "@ziffr/core/pack-start-steps";
 import type { StartPickable } from "@ziffr/core/pack-start-plan";
 import { addPasted, eligible, emptyLine, filledLines, limitWords, meDraft, stepProblem, type Answers, type LineDraft, type LinesStep } from "./answers";
+import { LimitWay } from "@/components/limit-way";
 import { Card, NOTE, PersonPick, StepForm, TEXT_BUTTON, TEXT_FIELD } from "./parts";
 
 type Props = { step: LinesStep; answers: Answers; onChange: (answers: Answers) => void; onContinue: () => void; room: StartRoom; me: { name: string }; people: StartPickable[] };
@@ -48,10 +49,11 @@ export function LinesScreen({ step, answers, onChange, onContinue, room, me, peo
   const set = (list: LineDraft[], next = answers.next) => onChange({ ...answers, lines: { ...answers.lines, [step.repeat]: list }, next });
   const change = (id: number, patch: Partial<LineDraft>) => set(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const filled = filledLines(step, answers).length;
-  const limit = limitWords(step.limit, room.trial !== null);
+  const limit = limitWords(step.limit, room.trial !== null, room.limit?.facts.pool ? null : room.limit?.facts.planName);
   return (
     <>
       <ScreenHeading title={step.question}>{step.person ? "Name and email are enough. Nothing is sent yet." : "A name for each is enough. Nothing is sent yet."}</ScreenHeading>
+      {allowed === 0 && step.limit.because === "metrics" && room.limit && <LimitWay help={room.limit.help} />}
       <StepForm problem={stepProblem(step, answers)} onContinue={onContinue}>
         {allowed > 0 && lines.length > 0 && (
           <ol className="space-y-3">

@@ -176,7 +176,10 @@ describe("the Workspace Limit", () => {
     expect(await count("metrics", w.id)).toBe(1);
     expect(await asked(room!.allowed)).toBeNull();
     // Counts only: no name, no value, no person.
-    expect(Object.keys(room!).sort()).toEqual(["allowed", "count", "graceDays", "label", "left", "limit"]);
+    expect(Object.keys(room!).sort()).toEqual(["allowed", "count", "facts", "graceDays", "help", "label", "left", "limit"]);
+    // Without Ziffr Cloud there is nothing to sell, and no name is given.
+    expect(room!.help).toEqual({ seePlans: false, ask: "Ask whoever runs this Ziffr to raise the limit." });
+    expect(room!.facts).toEqual({ planName: null, workspace: { max: 3, count: 1 }, pool: null });
   });
 
   it("holds a trial to its 25 Metrics", async () => {
