@@ -240,7 +240,8 @@ describe("emails that are no Delivery", () => {
       const url = mail.text.match(/<([^>]+)>/)![1];
       expect(url.startsWith(`${AUTH}/auth/v1/verify?token=`)).toBe(true);
       const m = await check(mail, [url, kind === "invite" ? "Accept and sign in" : kind !== "email_change" ? "Sign in to Ziffr" : mail.to === "b@example.test" ? "Confirm the new address" : "Confirm the change"]);
-      expect(m.text).toContain(`\n<${url}>\n`);
+      // On a line of its own; with a code the link comes last.
+      expect(m.text.split("\n")).toContain(`<${url}>`);
     }
   });
   it("the Installation's test email and test of replies", async () => {
