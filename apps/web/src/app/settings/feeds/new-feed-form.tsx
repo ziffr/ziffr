@@ -117,6 +117,9 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [kind, setKind] = useState<FeedKind>("tool");
   const [ticked, setTicked] = useState<Record<number, string>>({});
   const [find, setFind] = useState("");
+  // A program of one’s own names its numbers itself, so its figures sit behind "Advanced".
+  const [advanced, setAdvanced] = useState(false);
+  const showFigures = kind === "tool" || advanced;
   const [sched, setSched] = useState({ kind: "daily" as FeedSchedule["kind"], time: "06:00", every: 2, days: [1] as number[], zone: workspaceZone });
   const [makeKey, setMakeKey] = useState(true);
   const [keyName, setKeyName] = useState("Main key");
@@ -136,7 +139,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
     try {
       const made = unwrap(await createFeedWithSetup({
         name,
-        metrics: ids.map((metricId) => ({ metricId, figure: ticked[metricId] || null })),
+        metrics: ids.map((metricId) => ({ metricId, figure: (showFigures && ticked[metricId]) || null })),
         schedule: kind === "tool" && schedule ? { schedule, timeZone: sched.zone } : null,
         key: makeKey ? { name: keyName, expiresOn: expires } : null,
       })) as FeedSetupResult;
@@ -244,6 +247,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             <>
             {/* The most a Feed takes at once (FEED_SETUP_METRICS_MAX; a template download takes as many). */}
             <TickAll items={metrics} ticked={ids} find={find} onFind={setFind} findLabel="Find a Metric" max={50} onChange={(next) => setTicked((t) => Object.fromEntries(next.map((id) => [id, t[id] ?? ""])))} />
+            {kind === "program" && (
+              <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-expanded={advanced} onClick={() => setAdvanced((v) => !v)}>Advanced: figures</Button>
+            )}
+            {showFigures && <p id="new-feed-figure-help" className="text-muted-foreground">A figure is what the number is called in your other system, such as closed. CRM and similar templates skip a Metric left empty; others need none.</p>}
             {ids.length >= 50 && metrics.length > 50 && <p className="text-muted-foreground">Add the rest afterwards under each Metric’s Settings.</p>}
             <ul className="space-y-1">
               {matching(metrics, find).map((m) => {
@@ -254,10 +261,11 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                       <NativeCheckbox id={`new-feed-metric-${m.id}`} className="size-5" checked={on} onChange={(e) => setTicked((t) => { const n = { ...t }; if (e.target.checked) n[m.id] = ""; else delete n[m.id]; return n; })} />
                       <span className="min-w-0 break-words">{m.name}</span>
                     </label>
-                    {on && (
-                      <Field className="ml-8 min-w-0">
+                    {on && showFigures && (
+                      // Padding, not margin: a Field is as wide as its row, so a margin pushes it past the card.
+                      <Field className="min-w-0 pl-8">
                         <FieldLabel htmlFor={`new-feed-figure-${m.id}`}>Figure for {m.name} (optional)</FieldLabel>
-                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} className="w-full min-w-0" />
+                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" aria-describedby="new-feed-figure-help" maxLength={80} className="w-full min-w-0" />
                       </Field>
                     )}
                   </li>
@@ -266,7 +274,6 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             </ul>
             </>
           )}
-          <p className="text-muted-foreground">A figure says which number of the other system this Metric takes. Letters, digits and : = . _ - only.</p>
         </fieldset>
         {kind === "tool" && <ScheduleFields zoneDefault={workspaceZone} value={sched} onChange={setSched} />}
         <fieldset className="space-y-2 text-sm">

@@ -56,7 +56,7 @@ A **Feed** reads a number from another system and sends it to Ziffr, for example
 1. Open [Connections → Coming in](app:/connectors/coming-in) and open **Feeds**.
 2. In **New Feed**, type a **Name**, such as "CRM". If you already have a Feed, open **New Feed** first.
 3. Choose **An automation tool (n8n, Make, Zapier)** or **My own program or another Feed kit (SQL, GitHub, usage)**.
-4. Tick the Metrics it may fill, such as **New customers** (or use **Select all**, up to 50 at once). For each you may type a figure (see below).
+4. Tick the Metrics it may fill, such as **New customers** (or use **Select all**, up to 50 at once). For each you may type a figure (see below); for your own program the field is under **Advanced: figures**.
 5. For an automation tool, set **How often it runs**, the time and the time zone.
 6. Leave **Create a key now and show it once** ticked. Set **Key name** and **Until**.
 7. Press **Create Feed**. Ziffr checks everything first. If one part is wrong, nothing is saved and it says which.

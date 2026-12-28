@@ -3,3 +3,5 @@
 ---
 
 Long lists of checkboxes now have "Select all" and "Select none", and a find field from eleven entries on: the Metrics of a new Feed and of the Templates panel, and who submits a Rating or a Hierarchy's numbers.
+
+In a new Feed, the Figure field now says what it is for, sits under "Advanced: figures" for your own program, and no longer sticks out of the card.
