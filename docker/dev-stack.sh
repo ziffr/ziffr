@@ -1,20 +1,22 @@
 #!/bin/sh
 # One command for a developer's own stack (ticket #3821, docker/README.md "A developer stack"): Ziffr, Automation (it runs
-# on n8n) with its MCP server, and a mail inbox, on this machine only. It asks for an email address and an Automation
-# password, installs with install.sh, and, only after a yes, creates an n8n API key for the stack helper. Ziffr's
+# on n8n) with its MCP server, and a mail inbox, on this machine only. It asks a few questions, installs with install.sh,
+# creates an n8n API key for the stack helper only after a typed yes, and walks through the first sign-in. Ziffr's
 # ready-made automations are loaded into Automation on every start, switched off; one that is there already is left alone.
 #
-#   sh dev-stack.sh                                    install, or start again, on this machine only
+#   sh dev-stack.sh                                    set up, or start again and carry on, on this machine only
 #   sh dev-stack.sh ziffr.example.com n8n.example.com  the same on a server of your own, with https
-#   sh dev-stack.sh finish                             after you have signed in: the Workspace id for the stack helper
-#   sh dev-stack.sh flows FOLDER...                    load the flows (*.json) of folders of your own, the same way
+#   sh dev-stack.sh finish                             do what was skipped, and connect the Workspace to the helper
+#   sh dev-stack.sh automations FOLDER...              load the automations (*.json) of folders of your own
+#   sh dev-stack.sh remove                             delete this stack and all its data, after a typed yes
 #
 # The password is never stored: only its bcrypt hash goes into the settings file (ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH).
-# The key goes into the stack helper's own settings file (mode 600, outside any repository) and nowhere else.
+# The key goes into the stack helper's own settings file (mode 600, outside any repository) and nowhere else. What Docker
+# and the installer print goes into setup.log in the install folder (mode 600), with secrets and sign-in links removed.
 # Without a terminal: ZIFFR_AUTOMATION_OWNER_EMAIL, ZIFFR_AUTOMATION_OWNER_PASSWORD, ZIFFR_DEV_API_KEY=yes,
-# ZIFFR_DEV_API_KEY_DAYS (30, 90, 365 or never; 90 if not given),
-# ZIFFR_DEV_ASSISTANT=yes, ZIFFR_DIR, ZIFFR_IMAGE, ZIFFR_HTTP_PORT and the other ports of docker/README.md; on a server
-# also ZIFFR_SMTP_URL and ZIFFR_MAIL_FROM. ZIFFR_AUTOMATION_PUBLIC (all, hooks or none) is kept in the settings file.
+# ZIFFR_DEV_API_KEY_DAYS (30, 90, 365 or never; 90 if not given), ZIFFR_DEV_ASSISTANT=yes, ZIFFR_DIR, ZIFFR_IMAGE,
+# ZIFFR_HTTP_PORT and the other ports of docker/README.md; on a server also ZIFFR_SMTP_URL and ZIFFR_MAIL_FROM.
+# ZIFFR_AUTOMATION_PUBLIC (all, hooks or none) is kept in the settings file. Removing always needs a terminal.
 set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
@@ -26,33 +28,72 @@ here=$(cd "$(dirname "$0")" 2> /dev/null && pwd || pwd)
 source_checkout=""
 [ "$ZIFFR_VERSION" != 0.0.0-dev ] || source_checkout=1
 
+# Lines, ticks and rules, in plain ASCII where the terminal cannot show more.
+tick="[ok]" skip_mark="-" dot="-" heavy="=" light="-"
+if [ "${TERM:-}" != dumb ]; then
+  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+    *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) tick="✓" skip_mark="–" dot="·" heavy="═" light="─" ;;
+  esac
+fi
+
 say() { printf '%s\n' "$*"; }
+# One argument, one line; no argument, an empty line.
+lines() { if [ $# -eq 0 ]; then printf '\n'; else printf '%s\n' "$@"; fi; }
+rule() { # character -> 64 of it
+  drawn=""; count=0
+  while [ "$count" -lt 64 ]; do drawn="$drawn$1"; count=$((count + 1)); done
+  say "$drawn"
+}
+done_line() { say "  $tick $*"; }
+skip_line() { say "  $skip_mark $*"; }
+# A path as people write it, so that lines stay short.
+tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
 fail() { printf 'Ziffr developer stack: %s\n' "$*" >&2; exit 1; }
+
 interactive() { [ -z "${ZIFFR_NONINTERACTIVE:-}" ] && { : < /dev/tty; } 2> /dev/null; }
-ask() { # question default -> answer
-  if interactive; then
-    printf '%s' "$1" > /dev/tty
-    IFS= read -r answer < /dev/tty || answer=""
-    [ -n "$answer" ] || answer="$2"
-  else answer="$2"; fi
-  printf '%s' "$answer"
+
+# Where the person is: before anything is installed ("before"), after that ("after"), or removing ("remove").
+phase=before
+hidden=""
+stopped() { # a cancel, a closed input or Ctrl-C
+  [ -z "$hidden" ] || stty echo < /dev/tty 2> /dev/null || true
+  lines
+  case "$phase" in
+    before) say "Cancelled. Nothing was installed." ;;
+    remove) say "Cancelled. Nothing was removed." ;;
+    *) lines "Stopped. What is already installed stays." "Continue: sh dev-stack.sh" "Remove: sh dev-stack.sh remove" ;;
+  esac
+  exit 1
 }
-ask_secret() { # question default -> answer, not shown while typed
-  if interactive; then
-    printf '%s: ' "$1" > /dev/tty
-    trap 'stty echo < /dev/tty' EXIT INT TERM
-    stty -echo < /dev/tty
-    IFS= read -r answer < /dev/tty || answer=""
-    stty echo < /dev/tty
-    trap - EXIT INT TERM
-    printf '\n' > /dev/tty
-  else answer="$2"; fi
-  printf '%s' "$answer"
+trap stopped INT TERM
+trap '[ -z "$hidden" ] || stty echo < /dev/tty 2> /dev/null || true' EXIT
+
+# One typed line into REPLY. A closed input, or the word cancel, stops.
+read_line() {
+  IFS= read -r REPLY < /dev/tty || stopped
+  [ "$REPLY" != cancel ] || stopped
 }
+read_hidden() {
+  hidden=1
+  stty -echo < /dev/tty
+  read_line
+  stty echo < /dev/tty
+  hidden=""
+  printf '\n'
+}
+# Only the words yes, no and cancel count; there is no default.
+yes_no() { # [question] -> 0 for yes, 1 for no
+  while :; do
+    printf '%sType yes, no or cancel: ' "${1:+$1 }"
+    read_line
+    case "$REPLY" in yes) return 0 ;; no) return 1 ;; esac
+  done
+}
+
 dc() { (cd "$dir" && docker compose "$@"); }
 setting() { sed -n "s/^$1='\{0,1\}\([^']*\)'\{0,1\}\$/\1/p" "$dir/.env" | head -n 1; }
 
-usage="Use: sh dev-stack.sh [start|finish|flows FOLDER...|ziffr.example.com n8n.example.com]"
+usage="Use: sh dev-stack.sh [start|finish|automations FOLDER...|remove|ziffr.example.com n8n.example.com]"
 host_name() {
   case "$1" in
     *[!a-z0-9.-]* | .* | *. | -* | *- | *..*) return 1 ;;
@@ -66,8 +107,10 @@ automation_domain=""
 case "${1:-start}" in
   start) ;;
   finish) command=finish ;;
-  flows)
-    command=flows
+  remove) command=remove phase=remove ;;
+  # "flows" is what an earlier release called it.
+  automations | flows)
+    command=automations
     shift
     [ $# -gt 0 ] || fail "$usage"
     for folder in "$@"; do [ -d "$folder" ] || fail "$folder is not a folder."; done
@@ -83,16 +126,17 @@ esac
 exposed=${ZIFFR_AUTOMATION_PUBLIC:-}
 case "$exposed" in "" | all | hooks | none) ;; *) fail "ZIFFR_AUTOMATION_PUBLIC must be all, hooks or none." ;; esac
 case "${ZIFFR_DEV_API_KEY_DAYS:-90}" in 30 | 90 | 365 | never) ;; *) fail "ZIFFR_DEV_API_KEY_DAYS must be 30, 90, 365 or never." ;; esac
-command -v docker > /dev/null 2>&1 || fail "Docker is needed: https://docs.docker.com/get-docker/"
+command -v docker > /dev/null 2>&1 || fail "Docker is needed. Get it at https://docs.docker.com/get-docker/ and run this again."
 docker info > /dev/null 2>&1 || fail "Docker is not running. Start it, then run this again."
-command -v curl > /dev/null 2>&1 || fail "curl is needed."
+command -v curl > /dev/null 2>&1 || fail "curl is needed. Install it and run this again."
 
 dir=${ZIFFR_DIR:-$HOME/ziffr-dev}
-mkdir -p "$dir"
-dir=$(cd "$dir" && pwd)
+case "$dir" in /*) ;; *) dir="$(pwd)/$dir" ;; esac
+# Made only once there is something to put in it, so that a cancel leaves nothing behind.
+[ ! -d "$dir" ] || dir=$(cd "$dir" && pwd)
 helper_home=${ZIFFR_STACK_HELPER_HOME:-$HOME/.ziffr-stack-helper}
 settings="$helper_home/settings.json"
-work="$dir/automations"
+log="$dir/setup.log"
 target=dev
 email=${ZIFFR_AUTOMATION_OWNER_EMAIL:-}
 given_password=${ZIFFR_AUTOMATION_OWNER_PASSWORD:-}
@@ -100,35 +144,234 @@ given_password=${ZIFFR_AUTOMATION_OWNER_PASSWORD:-}
 unset ZIFFR_AUTOMATION_OWNER_PASSWORD
 password=""
 
-# The first port from $1 upwards that nothing listens on (curl ends with 7 when a connection is refused).
-free_port() {
-  port=$1
-  while [ "$port" -lt $(($1 + 50)) ]; do
-    status=0
-    curl -s -m 1 -o /dev/null "http://127.0.0.1:$port" || status=$?
-    [ "$status" != 7 ] || { printf '%s' "$port"; return; }
-    port=$((port + 1))
-  done
-  printf '%s' "$1"
+# --- The log -----------------------------------------------------------------------------------------------------------
+
+# Takes out whatever must never be kept: the setup code, sign-in links, passwords, keys and their hashes.
+redact() {
+  LC_ALL=C sed \
+    -e '/[Ss]etup[ -][Cc]ode/d' \
+    -e 's/[A-Z0-9]\{4\}-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}-[A-Z0-9]\{4\}/[removed]/g' \
+    -e 's#https\{0,1\}://[^ "]*token[^ "]*#[link removed]#g' \
+    -e 's#https\{0,1\}://[^ "]*verify[^ "]*#[link removed]#g' \
+    -e 's#https\{0,1\}://[^ "]*confirm[^ "]*#[link removed]#g' \
+    -e 's#https\{0,1\}://[^ "]*code=[^ "]*#[link removed]#g' \
+    -e 's#\(smtps\{0,1\}://\)[^ "]*@#\1[removed]@#g' \
+    -e 's/eyJ[A-Za-z0-9_.-]*/[removed]/g' \
+    -e 's#\$2[aby]\$[0-9]*\$[A-Za-z0-9./]*#[removed]#g' \
+    -e 's/\(PASSWORD[A-Za-z_]*[=:] *\)[^ ]*/\1[removed]/g' \
+    -e 's/\(SECRET[A-Za-z_]*[=:] *\)[^ ]*/\1[removed]/g'
 }
+# Runs a command with all it prints going to the log. Returns its exit code.
+logged() {
+  { code=0; "$@" 2>&1 || code=$?; echo "$code" > "$dir/.status"; } | redact >> "$log"
+  code=$(cat "$dir/.status")
+  rm -f "$dir/.status"
+  return "$code"
+}
+# Fetches only the images that are not here: one built on this machine is in no registry.
+download() {
+  images=$(dc config --images) || return 1
+  for image in $(printf '%s\n' "$images" | sort -u); do
+    docker image inspect "$image" > /dev/null 2>&1 || docker pull "$image" || return 1
+  done
+}
+# What a command wrote to the file of errors goes into the log.
+log_errors() { [ ! -f "$dir/.err" ] || { redact < "$dir/.err" >> "$log"; rm -f "$dir/.err"; }; }
+die() { # what went wrong, what to do
+  lines "" "$1" "$2" >&2
+  [ ! -f "$log" ] || lines "The log:" "  $(tilde "$log")" >&2
+  exit 1
+}
+
+# --- Answers, kept so that a later run carries on -----------------------------------------------------------------------
+
+saved() { [ ! -f "$dir/setup-answers" ] || sed -n "s/^$1=//p" "$dir/setup-answers" | head -n 1; }
+remember() { # name value
+  (umask 077; { [ ! -f "$dir/setup-answers" ] || grep -v "^$1=" "$dir/setup-answers" || true; say "$1=$2"; } > "$dir/setup-answers.new") \
+    && mv -f "$dir/setup-answers.new" "$dir/setup-answers"
+}
+
+# --- Questions ---------------------------------------------------------------------------------------------------------
+
+intro_head() {
+  lines ""
+  rule "$heavy"
+  say "  Ziffr developer setup    version $ZIFFR_VERSION"
+  rule "$heavy"
+  lines ""
+}
+intro() {
+  license_ref=v$ZIFFR_VERSION
+  [ -z "$source_checkout" ] || license_ref=main
+  lines \
+    "Ziffr keeps your numbers. It never goes into your other" \
+    "systems to fetch them: numbers are sent to Ziffr, typed in by" \
+    "people or delivered by a program." \
+    "" \
+    "One way to deliver them is an automation tool: it reads a" \
+    "number from, say, your CRM and sends it to Ziffr on a" \
+    "schedule. For convenience, we include one called n8n." \
+    "" \
+    "n8n is not part of Ziffr. It is made by another company and" \
+    "you use it under their terms. It is free for your own" \
+    "company's internal use and for personal, non-commercial use." \
+    "You may not offer it to others as a service. Their terms:" \
+    "  https://docs.n8n.io/sustainable-use-license/" \
+    ""
+  if [ -n "$domain" ]; then say "Five steps:"; else say "Four steps:"; fi
+  lines \
+    "  1  Answer a few questions (you)" \
+    "  2  Install (automatic)" \
+    "  3  Sign in and become the administrator (you, in your browser)"
+  if [ -n "$domain" ]; then lines "  4  Protect n8n (you, in your browser)" "  5  Connect your assistant (you)"
+  else say "  4  Connect your assistant (you)"; fi
+  lines "" "Ziffr itself is under the Business Source License 1.1:" \
+    "  https://github.com/ziffr/ziffr/blob/$license_ref/LICENSE" ""
+}
+header() { # number title
+  total=4
+  [ -z "$domain" ] || total=5
+  lines "" "$light$light Step $1 of $total $dot $2 $light$light" ""
+}
+
+password_fault() { # password -> what is wrong with it, nothing when it is fine
+  if [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -lt 12 ]; then printf 'The password needs 12 characters or more.'
+  else
+    case "$1" in
+      *[0-9]*) case "$1" in *[A-Z]*) ;; *) printf 'The password needs a capital letter.' ;; esac ;;
+      *) printf 'The password needs a number.' ;;
+    esac
+  fi
+}
+# Typed twice and asked again until it fits. Without a terminal it is the one from the environment.
+ask_password() {
+  if ! interactive; then
+    password=$given_password
+    problem=$(password_fault "$password")
+    [ -z "$problem" ] || fail "$problem"
+    return 0
+  fi
+  lines "A password for n8n. At least 12 characters, with a capital" "letter and a number. Nothing shows while you type."
+  while :; do
+    printf 'Password, or cancel: '
+    read_hidden
+    password=$REPLY
+    problem=$(password_fault "$password")
+    if [ -z "$problem" ]; then
+      printf 'Once more: '
+      read_hidden
+      [ "$REPLY" != "$password" ] || break
+      problem="Those two did not match."
+    fi
+    say "$problem Try again."
+  done
+  done_line "Password set"
+}
+is_email() {
+  case "$1" in
+    *\'* | *\"* | *\\* | *[[:space:]]*) return 1 ;;
+    ?*@?*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+ask_email() {
+  if ! interactive; then is_email "$email" || fail "That is not an email address. Set ZIFFR_AUTOMATION_OWNER_EMAIL."; return 0; fi
+  say "Your email address, to sign in to Ziffr and n8n."
+  while :; do
+    printf 'Type it, or cancel: '
+    read_line
+    email=$REPLY
+    ! is_email "$email" || break
+    say "That is not an email address."
+  done
+  lines ""
+}
+
+# How long a new key works. A server's key works from anywhere, so there it always ends.
+key_days=${ZIFFR_DEV_API_KEY_DAYS:-90}
+choose_days() {
+  if ! interactive; then
+    [ -z "$domain" ] || [ "$key_days" != never ] || fail "On a server the key needs an end date: set ZIFFR_DEV_API_KEY_DAYS to 30, 90 or 365."
+    return 0
+  fi
+  lines "" "How long should the key work?"
+  if [ -z "$domain" ]; then say "1) 30 days  2) 90 days  3) 1 year  4) until you delete it"; numbers="1, 2, 3, 4"
+  else say "1) 30 days  2) 90 days  3) 1 year"; numbers="1, 2, 3"; fi
+  while :; do
+    printf 'Type %s or cancel: ' "$numbers"
+    read_line
+    [ -z "$domain" ] || [ "$REPLY" != 4 ] || REPLY=""
+    case "$REPLY" in
+      1) key_days=30 ;; 2) key_days=90 ;; 3) key_days=365 ;; 4) key_days=never ;;
+      *) continue ;;
+    esac
+    return 0
+  done
+}
+
+# The yes that creates a key. At a terminal only a typed yes counts.
+consent() {
+  lines ""
+  rule "$light"
+  lines \
+    "Let your AI assistant work with n8n?" \
+    "" \
+    "An AI assistant is a program you chat with that can also do" \
+    "things for you, for example Claude Code, Codex, Gemini CLI or" \
+    "Cursor. You could tell it:" \
+    "  \"Fetch our won deals from the CRM every Monday and send" \
+    "  them to Ziffr.\"" \
+    "and it builds that automation in n8n for you." \
+    "" \
+    "For this it needs a key to n8n. Anyone who has the key can" \
+    "change or delete any automation, and use the logins saved in" \
+    "n8n."
+  if [ -z "$domain" ]; then say "You can delete the key in n8n at any time."
+  else lines "This server has a domain, so the key also works over the" "internet."; fi
+  lines "" "No assistant? Type no. You can do this later."
+  rule "$light"
+  if interactive; then
+    if ! yes_no; then return 1; fi
+  else
+    [ "${ZIFFR_DEV_API_KEY:-no}" = yes ] || return 1
+  fi
+  choose_days
+}
+ask_claude() { # -> 0 to connect Claude Code
+  if ! interactive; then [ "${ZIFFR_DEV_ASSISTANT:-no}" = yes ]; return; fi
+  lines "" "Do you use Claude Code? We can connect it for you. For" \
+    "another assistant, we save the settings to a file and tell you" \
+    "where it is."
+  yes_no
+}
+
+# --- n8n jobs ----------------------------------------------------------------------------------------------------------
+
 # A tar of the folder's own *.json files: regular ones at its top only, so a link never carries another file along.
-pack_flows() (
+pack_automations() (
   cd "$1" || exit 1
   set --
   for f in *.json; do
     if [ -f "$f" ] && [ ! -L "$f" ]; then set -- "$@" "./$f"; fi
   done
-  [ $# -gt 0 ] || { say "No flows (*.json files) in this folder." >&2; exit 1; }
+  [ $# -gt 0 ] || { say "No automations (*.json files) in this folder." >&2; exit 1; }
   COPYFILE_DISABLE=1 tar -cf - "$@"
 )
-# Loads the flows of folder $2 on this machine (empty: Ziffr's own, out of the app image) into Automation; $1 starts the
-# id of a flow that brings none. Flows already there are left alone (the "flows" job of dev-stack.mjs).
-load_flows() {
+# Loads the automations of folder $2 on this machine (empty: Ziffr's own, out of the app image); $1 starts the id of one
+# that brings none. Those already there are left alone (the "flows" job of dev-stack.mjs).
+load_automations() {
   origin=""
   [ -z "$2" ] || origin=$(cd "$2" && pwd -P) || return 1
-  { if [ -n "$2" ]; then pack_flows "$2"; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
+  { if [ -n "$2" ]; then pack_automations "$2"; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
     | dc exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' || return 1
   dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" "$origin" < /dev/null
+}
+# The same, keeping what n8n prints in the log. Prints the job's own last line.
+load_and_log() {
+  out=$(load_automations "$1" "$2" 2> "$dir/.err") || { log_errors; return 1; }
+  log_errors
+  printf '%s\n' "$out" | redact >> "$log"
+  printf '%s\n' "$out" | grep '^Ready-made automations:' || true
 }
 
 # The saved key of this stack's own target, nothing when that target is absent or for another n8n. The settings file is
@@ -139,112 +382,266 @@ has_key() { [ -n "$(own_key)" ]; }
 # Whether n8n turns the saved key away: it has ended, or somebody deleted it. Only that one key goes to Automation.
 key_dead() { [ "$(own_key | dc exec -T automation node -e "$jobs" check http://127.0.0.1:5678 2> /dev/null)" = dead ]; }
 
-# How long a new key works. Asked at a terminal; else ZIFFR_DEV_API_KEY_DAYS.
-key_days=${ZIFFR_DEV_API_KEY_DAYS:-90}
-# A server's key works from anywhere, so there it always ends.
-choose_days() {
-  if ! interactive; then
-    [ -z "$domain" ] || [ "$key_days" != never ] || fail "On a server the key needs an end date: set ZIFFR_DEV_API_KEY_DAYS to 30, 90 or 365."
-    return 0
-  fi
-  choices="1) 30 days  2) 90 days (press Enter)  3) 1 year"
-  numbers="1, 2 or 3"
-  if [ -z "$domain" ]; then choices="$choices  4) until you delete it"; numbers="1, 2, 3 or 4"; fi
-  while :; do
-    reply=$(ask "How long should the key work? $choices: " 2)
-    [ -z "$domain" ] || [ "$reply" != 4 ] || reply=""
-    case "$reply" in
-      1) key_days=30 ;; 2) key_days=90 ;; 3) key_days=365 ;; 4) key_days=never ;;
-      *) say "Type $numbers." >&2; continue ;;
-    esac
-    return 0
-  done
+# --- Claude Code -------------------------------------------------------------------------------------------------------
+
+# What Claude Code has under a name, nothing when it has no such entry.
+claude_has() { claude mcp get "$1" 2> /dev/null || true; }
+# Adds one entry unless one of that name is there: one that points elsewhere is somebody's own and is left.
+claude_entry() { # name, what shows it is this stack's, then the arguments of "claude mcp add"
+  name=$1 mine=$2
+  shift 2
+  have=$(claude_has "$name")
+  case "$have" in
+    "") logged claude mcp add --scope user "$@" || return 1 ;;
+    *"$mine"*) ;;
+    *) lines "  Claude Code already has another \"$name\". It was left as it is."; return 1 ;;
+  esac
+}
+connect_claude() {
+  ok=1
+  claude_entry ziffr-dev "$url/mcp" --transport http ziffr-dev "$url/mcp" || ok=""
+  claude_entry n8n-dev "$n8n_public/mcp-server/http" --transport http n8n-dev "$n8n_public/mcp-server/http" || ok=""
+  claude_entry ziffr-stack "$dir/stack-helper" ziffr-stack -- "$dir/stack-helper" mcp || ok=""
+  [ -n "$ok" ]
 }
 
-# The yes that creates a key. At a terminal only a typed yes counts, so that Enter always skips.
-consent() {
-  {
-    say "Let your assistant work with n8n?"
-    say "It needs a key to build and change flows for you."
-    say "With this key anyone who has it can change or delete any flow and use the logins saved in n8n. You can delete it any time in n8n, under Settings, n8n API."
-    say "The key is kept in $settings, a file only you can read."
-    [ -z "$domain" ] || say "This server has a domain, so the key also works over the internet."
-  } >&2
-  if interactive; then reply=$(ask "Type yes to create it, or press Enter to skip: " no)
-  else reply=${ZIFFR_DEV_API_KEY:-no}; fi
-  [ "$reply" = yes ] || return 1
-  choose_days
+# --- The stack helper's settings ----------------------------------------------------------------------------------------
+
+# The stack helper's settings with $1 (a new key or empty) and $2 (the Workspace id or empty), on standard output.
+merged() {
+  old=""
+  [ ! -f "$settings" ] || old=$(cat "$settings") || return 1
+  printf '%s\n%s' "$1" "$old" | dc exec -T app node -e "$jobs" merge "$target" "$n8n" "$url" "$2" "$work"
 }
-password_fault() { # password -> what is wrong with it, nothing when it is fine
-  if [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -lt 12 ]; then printf 'The password needs 12 characters or more.'
+# Whether write_settings would work: asked before a key is made that would then have nowhere to go.
+can_write() {
+  mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" && [ ! -d "$settings" ] && merged check "" > /dev/null 2> "$dir/.err" \
+    && (umask 077; : > "$settings.new") && rm -f "$settings.new"
+}
+write_settings() {
+  mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" || return 1
+  new=$(merged "$1" "$2" 2> "$dir/.err") || { log_errors; return 1; }
+  (umask 077; printf '%s\n' "$new" > "$settings.new") && mv -f "$settings.new" "$settings" && chmod 600 "$settings"
+}
+# The day a key made now ends, written the ISO way; BSD and GNU date differ.
+end_date() { date -v+"$1"d +%Y-%m-%d 2> /dev/null || date -d "+$1 days" +%Y-%m-%d; }
+key_line() { # the saved end of this stack's key
+  case "$(saved key_until)" in
+    "") done_line "Key for your assistant" ;;
+    never) done_line "Key for your assistant, works until you delete it" ;;
+    *) done_line "Key for your assistant, works until $(saved key_until)" ;;
+  esac
+}
+by_hand() { lines "  You can make one in n8n, under Settings, n8n API:" "  $n8n_public"; }
+
+# Makes the key with the password, which is asked for again when this run has not had it.
+make_key() {
+  if [ -z "$password" ]; then
+    if interactive; then
+      lines "  Your n8n password, to make the key. Nothing shows while you" "  type."
+      printf '  Password, or cancel: '
+      read_hidden
+      password=$REPLY
+    else password=$given_password; fi
+  fi
+  if ! can_write; then
+    log_errors
+    lines "  No key was made, because this file cannot be written:" "    $(tilde "$settings")"
+  elif ! key=$(printf '%s' "$password" | dc exec -T automation node -e "$jobs" key http://127.0.0.1:5678 "$email" "$key_days" 2> "$dir/.err"); then
+    log_errors
+    lines "  n8n did not make the key (a wrong password does this)." "  To try again: sh dev-stack.sh finish"
+    by_hand
+  elif write_settings "$key" ""; then
+    log_errors
+    if [ "$key_days" = never ]; then remember key_until never; done_line "Key created, works until you delete it"
+    else remember key_until "$(end_date "$key_days")"; done_line "Key created, works until $(saved key_until)"; fi
+    lines "  Saved in: $(tilde "$settings")" "  Delete older keys in n8n (Settings, n8n API) whose name" "  starts with \"Ziffr stack helper\"."
   else
-    case "$1" in
-      *[0-9]*) case "$1" in *[A-Z]*) ;; *) printf 'The password needs a capital letter.' ;; esac ;;
-      *) printf 'The password needs a number.' ;;
-    esac
+    lines "  The key was made but could not be saved. Delete it at" "  $n8n_public, Settings, n8n API" "  (its name starts with \"Ziffr stack helper\")."
   fi
-}
-# At a terminal it is typed twice and asked again until it fits; five tries, so that a closed input cannot loop forever.
-ask_password() {
-  tries=0
-  while :; do
-    password=$(ask_secret "Choose a password for n8n (12 characters or more, with a number and a capital letter)" "$given_password")
-    problem=$(password_fault "$password")
-    if [ -z "$problem" ]; then
-      interactive || return 0
-      [ "$(ask_secret "Type it once more" "")" != "$password" ] || return 0
-      problem="Those two did not match."
-    fi
-    interactive || fail "$problem"
-    tries=$((tries + 1))
-    [ "$tries" -lt 5 ] || fail "$problem"
-    say "$problem Try again." >&2
-  done
+  key=""
 }
 
-make_key=""
-asked=""
+# --- Remove ------------------------------------------------------------------------------------------------------------
+
+# The files this script and the installer put into the folder. Anything else there is the person's own and stays.
+own_files=".env .env.new compose.yml compose.yml.download compose.override.yml install.sh stack-helper stack-helper.mjs setup.log setup-answers setup-answers.new assistant-settings.json .status .err"
+
+# Takes this stack's target out of the stack helper's settings, with a job of dev-stack.mjs in the running app, or in a
+# container of its image when the stack is not running.
+drop_helper_entry() {
+  [ -f "$settings" ] || return 0
+  new=""
+  dropped=""
+  if jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ]; then
+    new=$(dc exec -T app node -e "$jobs" drop "$target" "$n8n" "$work" < "$settings" 2> /dev/null) && dropped=1
+  else
+    image=$(setting ZIFFR_IMAGE)
+    [ -n "$image" ] || image=$(sed -n 's|.*ZIFFR_IMAGE:-\([^}]*\)}.*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1)
+    image=${image:-ghcr.io/ziffr/ziffr:main}
+    jobs=$(docker run --rm --entrypoint cat "$image" /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ] \
+      && new=$(docker run --rm -i --entrypoint node "$image" -e "$jobs" drop "$target" "$n8n" "$work" < "$settings" 2> /dev/null) && dropped=1
+  fi
+  if [ -z "$dropped" ]; then
+    lines "  Could not edit the stack helper's settings. Take the target" "  \"$target\" out of this file yourself:" "    $(tilde "$settings")"
+  elif [ -n "$new" ]; then
+    (umask 077; printf '%s\n' "$new" > "$settings.new") && mv -f "$settings.new" "$settings"
+    done_line "Stack helper settings for this stack removed"
+  fi
+}
+remove_stack() {
+  [ -f "$dir/.env" ] && [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] && [ "$dir" != "$HOME" ] && [ "$dir" != / ] \
+    || { say "Nothing to remove: there is no developer stack in $(tilde "$dir")."; exit 0; }
+  interactive || fail "Removing deletes all data and needs a typed yes. Run it at a terminal."
+  lines "" "This deletes this developer stack and all its data: every" "number, every automation and every saved login. It cannot be" \
+    "undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings" ""
+  yes_no "Delete all of it?" || stopped
+  entries=""
+  if command -v claude > /dev/null 2>&1; then
+    case "$(claude_has ziffr-dev)" in *"$url/mcp"*) entries="$entries ziffr-dev" ;; esac
+    case "$(claude_has n8n-dev)" in *"$n8n_public/mcp-server/http"*) entries="$entries n8n-dev" ;; esac
+    case "$(claude_has ziffr-stack)" in *"$dir/stack-helper"*) entries="$entries ziffr-stack" ;; esac
+  fi
+  forget=""
+  if [ -n "$entries" ]; then
+    lines "" "Claude Code is connected to this stack:$entries."
+    if yes_no "Remove these from Claude Code too?"; then forget=1; fi
+  fi
+  lines ""
+  drop_helper_entry
+  if [ -f "$dir/compose.yml" ]; then
+    logged dc down -v --remove-orphans || die "Docker could not remove the stack." "Check that Docker is running, then run: sh dev-stack.sh remove"
+  fi
+  done_line "Containers and data removed"
+  if [ -n "$forget" ]; then
+    for name in $entries; do claude mcp remove --scope user "$name" > /dev/null 2>&1 || say "  Could not remove $name from Claude Code."; done
+    done_line "Removed from Claude Code"
+  elif [ -n "$entries" ]; then
+    say "  To remove them from Claude Code later:"
+    for name in $entries; do say "    claude mcp remove --scope user $name"; done
+  elif ! command -v claude > /dev/null 2>&1; then
+    lines "  If you added it to Claude Code, remove it there with:" "    claude mcp remove --scope user ziffr-dev" \
+      "    claude mcp remove --scope user n8n-dev" "    claude mcp remove --scope user ziffr-stack"
+  fi
+  # Kept when another target of the stack helper still saves its automations there.
+  grep -qF "\"$work\"" "$settings" 2> /dev/null || rm -rf "$work"
+  for f in $own_files; do rm -f "$dir/$f"; done
+  if rmdir "$dir" 2> /dev/null; then done_line "Folder removed"
+  else lines "  Files of your own are left in:" "    $(tilde "$dir")"; fi
+  lines "" "Removed."
+}
+
+# --- Start -------------------------------------------------------------------------------------------------------------
+
+new_install=""
+want_key=""
+want_claude=""
+[ ! -f "$dir/.env" ] || { [ "$command" = remove ] || phase=after; }
+work="$dir/automations"
 if [ -n "$domain" ] && [ -f "$dir/.env" ]; then
   [ "$(setting ZIFFR_DOMAIN)" = "$domain" ] && [ "$(setting ZIFFR_AUTOMATION_DOMAIN)" = "$automation_domain" ] \
     || fail "$dir is already set up for another place. Use another folder with ZIFFR_DIR."
 fi
 if [ "$command" = start ] && [ ! -f "$dir/.env" ]; then
+  new_install=1
   project=${COMPOSE_PROJECT_NAME:-ziffr-dev}
   if docker volume inspect "${project}_db" > /dev/null 2>&1 || docker volume inspect "${project}_automation-data" > /dev/null 2>&1; then
     fail "Docker still has data of an earlier '$project', but its settings are not in $dir. Run this with its folder (ZIFFR_DIR=...), or start a separate one (COMPOSE_PROJECT_NAME=another-name)."
   fi
   organisation=${ZIFFR_ORGANISATION_NAME:-Developer stack}
   case "$organisation" in *\'*) fail "The organisation's name cannot contain a single quote." ;; esac
-  email=$(ask "Your email address, to sign in to Ziffr and n8n: " "$email")
-  case "$email" in
-    *\'* | *\"* | *\\* | *[[:space:]]*) fail "That is not an email address." ;;
-    ?*@?*) ;;
-    *) fail "That is not an email address." ;;
-  esac
+  intro_head
+  intro
+  if interactive; then
+    yes_no "Do you want to set this up?" || stopped
+  fi
+  header 1 "A few questions"
+  ! interactive || lines "Type cancel at any question to stop. Nothing is installed yet." ""
+  ask_email
   ask_password
-  asked=1
-  if consent; then make_key=1; fi
+  if consent; then want_key=yes; else want_key=no; fi
+  if ask_claude; then want_claude=yes; else want_claude=no; fi
 
   smtp=""
   from=""
   if [ -n "$domain" ]; then
-    say "Ziffr needs a mail server to email sign-in links. Without one they stay on this server, where only you can read them."
-    smtp=$(ask_secret "Your mail server, like smtps://user:password@host:465 (press Enter to add it later)" "${ZIFFR_SMTP_URL:-}")
-    [ -z "$smtp" ] || from=$(ask "Who the emails come from (press Enter for Ziffr <ziffr@$domain>): " "${ZIFFR_MAIL_FROM:-Ziffr <ziffr@$domain>}")
+    lines "" "Ziffr needs a mail server to email sign-in links. Without one" "they stay on this server, where only you can read them."
+    if interactive; then
+      if yes_no "Add your mail server now?"; then
+        lines "Your mail server, like smtps://user:password@host:465"
+        while :; do
+          printf 'Type it, or cancel: '
+          read_hidden
+          case "$REPLY" in smtp://?* | smtps://?*) break ;; esac
+          say "It starts with smtp:// or smtps://."
+        done
+        smtp=$REPLY
+        lines "Who should the emails come from? For example:" "  Ziffr <ziffr@$domain>"
+        while :; do
+          printf 'Type it, or cancel: '
+          read_line
+          [ -z "$REPLY" ] || break
+        done
+        from=$REPLY
+      fi
+    else
+      smtp=${ZIFFR_SMTP_URL:-}
+      [ -z "$smtp" ] || from=${ZIFFR_MAIL_FROM:-Ziffr <ziffr@$domain>}
+    fi
     case "$smtp$from" in *\'*) fail "The mail settings cannot contain a single quote." ;; esac
-  else
+  fi
+fi
+if [ "$command" = start ] && [ -z "$new_install" ]; then
+  [ -f "$dir/.env" ] && [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] || fail "$dir holds a different Ziffr setup. Use another folder with ZIFFR_DIR."
+  intro_head
+  say "Carrying on where you left off."
+  header 1 "A few questions"
+  done_line "Questions answered"
+fi
+if [ "$command" != start ]; then
+  [ -f "$dir/.env" ] || { [ "$command" = remove ] && { say "Nothing to remove: there is no developer stack in $(tilde "$dir")."; exit 0; }; fail "Nothing is set up yet. Run: sh dev-stack.sh"; }
+  [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] || fail "$dir holds a different Ziffr setup. Use another folder with ZIFFR_DIR."
+fi
+
+if [ "$command" = start ]; then
+  phase=after
+  header 2 "Installing"
+  lines "The first time takes a few minutes. Nothing to do." ""
+  mkdir -p "$dir"
+  chmod 700 "$dir"
+  dir=$(cd "$dir" && pwd)
+  log="$dir/setup.log"
+  work="$dir/automations"
+fi
+(umask 077; : >> "$log")
+chmod 600 "$log"
+
+if [ -n "$new_install" ]; then
+  if [ -n "$source_checkout" ] && [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
+  else logged curl -fsSL "${ZIFFR_COMPOSE_URL:-$RELEASE_URL/compose.yml}" -o "$dir/compose.yml" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"; fi
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
+  [ -n "$image" ] || die "compose.yml names no n8n image." "Delete the folder's compose.yml, then run: sh dev-stack.sh"
+  hash=$(printf '%s' "$password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))" 2> "$dir/.err") \
+    || { log_errors; die "Your n8n account could not be prepared." "Check that Docker has disk space, then run: sh dev-stack.sh"; }
+  log_errors
+  if [ -z "$domain" ]; then
+    # The first port from $1 upwards that nothing listens on (curl ends with 7 when a connection is refused).
+    free_port() {
+      port=$1
+      while [ "$port" -lt $(($1 + 50)) ]; do
+        status=0
+        curl -s -m 1 -o /dev/null "http://127.0.0.1:$port" || status=$?
+        [ "$status" != 7 ] || { printf '%s' "$port"; return; }
+        port=$((port + 1))
+      done
+      printf '%s' "$1"
+    }
     http_port=${ZIFFR_HTTP_PORT:-$(free_port 8180)}
     https_port=${ZIFFR_HTTPS_PORT:-$(free_port 8543)}
     mail_port=${ZIFFR_MAIL_PORT:-$(free_port 8125)}
     automation_port=${ZIFFR_AUTOMATION_PORT:-$(free_port 5778)}
     hooks_port=${ZIFFR_AUTOMATION_HOOKS_PORT:-$(free_port $((automation_port + 2)))}
   fi
-
-  if [ -n "$source_checkout" ] && [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
-  else curl -fsSL "${ZIFFR_COMPOSE_URL:-$RELEASE_URL/compose.yml}" -o "$dir/compose.yml" || fail "Could not download the setup files. Check your connection and run this again."; fi
-  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
-  [ -n "$image" ] || fail "compose.yml names no n8n image."
-  hash=$(printf '%s' "$password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))") || fail "Could not set up your n8n account."
   # The redirect is inside the subshell: the file holds the password hash and must not be readable even for a moment.
   (
     umask 077
@@ -285,9 +682,13 @@ services:
       - "127.0.0.1:${ZIFFR_HTTP_PORT:-80}:80"
       - "127.0.0.1:${ZIFFR_HTTPS_PORT:-443}:443"
 YAML
+  if interactive; then
+    remember key "$want_key"
+    remember claude "$want_claude"
+    remember days "$key_days"
+  fi
 fi
-[ -f "$dir/.env" ] || fail "Nothing is set up yet. Run: sh dev-stack.sh"
-[ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] || fail "$dir holds a different Ziffr setup. Use another folder with ZIFFR_DIR."
+
 email=$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)
 # Given in this shell: kept, or the next start would open again what was closed.
 if [ "$command" = start ] && [ -n "$exposed" ]; then
@@ -311,74 +712,61 @@ else
   url="http://localhost:$(setting ZIFFR_HTTP_PORT)"
   n8n_public=$n8n
 fi
+mail_port=$(setting ZIFFR_MAIL_PORT)
+mail_url="http://localhost:${mail_port:-8025}"
+smtp_set=$(setting ZIFFR_SMTP_URL)
+
+if [ "$command" = remove ]; then
+  remove_stack
+  exit 0
+fi
 
 if [ "$command" = start ]; then
   installer="$here/install.sh"
   if [ -z "$source_checkout" ] || [ ! -f "$installer" ]; then
     installer="$dir/install.sh"
-    curl -fsSL "$RELEASE_URL/install.sh" -o "$installer" || fail "Could not download the setup files. Check your connection and run this again."
+    logged curl -fsSL "$RELEASE_URL/install.sh" -o "$installer" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
   fi
   compose_url=${ZIFFR_COMPOSE_URL:-}
   [ -n "$compose_url" ] || [ "$installer" != "$here/install.sh" ] || [ ! -f "$here/compose.yml" ] || compose_url="file://$here/compose.yml"
-  ZIFFR_NONINTERACTIVE=1 ZIFFR_DEV_STACK=1 ZIFFR_DIR="$dir" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer"
+  logged download || die "The images did not download." "Check your connection, then run: sh dev-stack.sh"
+  done_line "Downloaded"
+  logged env ZIFFR_NONINTERACTIVE=1 ZIFFR_DEV_STACK=1 ZIFFR_DIR="$dir" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer" \
+    || die "Ziffr did not start." "Check that Docker has enough memory and disk space, then run: sh dev-stack.sh"
+  done_line "Ziffr started"
+  done_line "n8n started"
 fi
 
 # The jobs of dev-stack.mjs, read once: `docker compose exec` would otherwise swallow the input meant for the job.
-jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null) || fail "Ziffr is not running, or it is older than this script."
+jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null 2> "$dir/.err") \
+  || { log_errors; die "Ziffr is not running, or it is older than this script." "Start it with: sh dev-stack.sh"; }
+log_errors
 
-if [ "$command" = flows ]; then
-  for folder in "$@"; do load_flows local "$folder" || fail "The flows of $folder could not be loaded."; done
+if [ "$command" = automations ]; then
+  for folder in "$@"; do
+    load_and_log local "$folder" || die "The automations in $folder could not be loaded." "Check that the folder has *.json files, then run this again."
+  done
   exit 0
 fi
 if [ "$command" = start ]; then
-  load_flows ziffr "" || say "Ziffr's ready-made flows could not be loaded. Run this again to retry."
-fi
-
-# The stack helper's settings with $1 (a new key or empty) and $2 (the Workspace id or empty), on standard output.
-merged() {
-  old=""
-  [ ! -f "$settings" ] || old=$(cat "$settings") || return 1
-  printf '%s\n%s' "$1" "$old" | dc exec -T app node -e "$jobs" merge "$target" "$n8n" "$url" "$2" "$work"
-}
-# Whether write_settings would work: asked before a key is made that would then have nowhere to go.
-can_write() {
-  mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" && [ ! -d "$settings" ] && merged check "" > /dev/null \
-    && (umask 077; : > "$settings.new") && rm -f "$settings.new"
-}
-write_settings() {
-  mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" || return 1
-  new=$(merged "$1" "$2") || return 1
-  (umask 077; printf '%s\n' "$new" > "$settings.new") && mv -f "$settings.new" "$settings" && chmod 600 "$settings"
-}
-
-by_hand() { say "You can make one yourself in n8n: $n8n_public, Settings, n8n API. Then put it into $settings"; }
-expired=""
-if has_key && key_dead; then expired=1; say "Your assistant's n8n key has ended or was deleted."; fi
-if [ -n "$expired" ] || ! has_key; then
-  # Asked again on a later run: the password chosen at install is typed once, to sign in to n8n.
-  if [ -z "$asked" ] && consent; then password=$(ask_secret "Your n8n password" "$given_password"); make_key=1; fi
-  if [ -n "$make_key" ]; then
-    if ! can_write; then
-      say "No key was made, because this file cannot be written: $settings"
-    elif ! key=$(printf '%s' "$password" | dc exec -T automation node -e "$jobs" key http://127.0.0.1:5678 "$email" "$key_days"); then
-      say "The key could not be made. To try again, run: sh dev-stack.sh finish"; by_hand
-    elif write_settings "$key" ""; then
-      say "Key created and saved in $settings. To delete it: n8n, Settings, n8n API."
-      say "Delete any older key there whose name starts with \"Ziffr stack helper\". Keep the newest one."
-    else
-      say "The key was made but could not be saved. Delete it at $n8n_public, Settings, n8n API (its name starts with \"Ziffr stack helper\")."
-    fi
-    key=""
+  if summary=$(load_and_log ziffr ""); then
+    counts=$(printf '%s' "$summary" | sed -n 's/^[^0-9]*\([0-9][0-9]*\) added[^0-9]*\([0-9][0-9]*\) already there.*/\1 \2/p')
+    added=${counts% *} there=${counts#* }
+    if [ -z "$counts" ]; then done_line "Ready-made automations are in n8n"
+    elif [ "$added" != 0 ]; then
+      done_line "$((added + there)) ready-made automations added to n8n"
+      lines "" "  They are examples, and none is running yet. To use one, open" \
+        "  it in n8n, connect it to your own system, then switch it on" \
+        "  with the Publish button. Until then it does nothing." ""
+    else done_line "$there ready-made automations in n8n"; fi
   else
-    say "No key made. To be asked again, run: sh dev-stack.sh finish"
+    lines "  The ready-made automations could not be loaded. Run" "  sh dev-stack.sh again to retry. The log:" "    $(tilde "$log")"
   fi
 fi
-password=""
-given_password=""
 
 # The stack helper, out of the image, so that nothing needs npm. It runs with this machine's Node, else in a container.
-dc --progress quiet cp app:/app/docker/stack-helper.mjs "$dir/stack-helper.mjs" > /dev/null
-image=$(dc images app --format json | sed -n 's/.*"Repository":"\([^"]*\)".*"Tag":"\([^"]*\)".*/\1:\2/p' | head -n 1)
+logged dc cp app:/app/docker/stack-helper.mjs "$dir/stack-helper.mjs" || die "The stack helper could not be copied." "Run: sh dev-stack.sh"
+image=$(dc images app --format json 2> /dev/null | sed -n 's/.*"Repository":"\([^"]*\)".*"Tag":"\([^"]*\)".*/\1:\2/p' | head -n 1)
 cat > "$dir/stack-helper" << SH
 #!/bin/sh
 # The stack helper of this developer stack (packages/stack-helper/README.md). Written by dev-stack.sh.
@@ -394,69 +782,166 @@ exec docker run --rm -i --network host -u "\$(id -u):\$(id -g)" -e ZIFFR_STACK_H
 SH
 chmod 700 "$dir/stack-helper"
 
-if [ "$command" = start ]; then
-  mail_port=$(setting ZIFFR_MAIL_PORT)
-  say ""
-  say "First, open Ziffr and claim it:"
-  say "  1. Open $url and sign in with $email. The emailed link works only in the browser where you entered the"
-  say "     address; in any other, type the 6-digit code from the same email instead."
-  [ -n "$(setting ZIFFR_SMTP_URL)" ] || say "     No mail server is set, so the email lands here: http://localhost:${mail_port:-8025}"
-  say "  2. Open $url/installation and enter the setup code: cd $dir && docker compose logs app | grep 'setup code'"
-  say "  3. Make your first Workspace."
-  say ""
-  if [ -n "$domain" ]; then
-    say "This server is open to the internet. Before you connect an assistant, sign in to $n8n_public and open"
-    say "Settings, Instance-level MCP. Set Allowed callback URLs to Only trusted URLs and add your assistant's"
-    say "(Claude Code: http://localhost/callback). Until then n8n accepts any address. Only approve a request you started."
-    say ""
-  fi
-  connect=no
-  if command -v claude > /dev/null 2>&1; then
-    say "Connect Claude Code to this Ziffr and n8n, for all your projects?"
-    say "You sign in to each before it gets access there. A key you made above works without signing in."
-    if interactive; then connect=$(ask "Type yes to connect, or press Enter to skip: " no)
-    else connect=${ZIFFR_DEV_ASSISTANT:-no}; fi
-  fi
-  if [ "$connect" = yes ]; then
-    claude mcp add --scope user --transport http ziffr-dev "$url/mcp" || say "Could not add ziffr-dev (it may be there already)."
-    claude mcp add --scope user --transport http n8n-dev "$n8n_public/mcp-server/http" || say "Could not add n8n-dev (it may be there already)."
-    claude mcp add --scope user ziffr-stack -- "$dir/stack-helper" mcp || say "Could not add ziffr-stack (it may be there already)."
-    say "Next, in Claude Code type /mcp and sign in to ziffr-dev and n8n-dev."
+# The key: asked for in step 1 of a first run; on a later run only what is missing, ended, or (finish) was skipped.
+expired=""
+if has_key && key_dead; then expired=1; lines "  Your assistant's n8n key has ended or was deleted."; fi
+if [ -z "$expired" ] && has_key; then
+  [ -n "$new_install" ] || key_line
+else
+  chosen=""
+  if interactive; then chosen=$(saved key); fi
+  if [ -n "$new_install" ]; then
+    [ "$want_key" != yes ] || make_key
+    [ "$want_key" = yes ] || skip_line "No key for your assistant. Later: sh dev-stack.sh finish"
+  elif [ -z "$expired" ] && [ "$command" = start ] && [ "$chosen" = no ]; then
+    skip_line "No key for your assistant. Later: sh dev-stack.sh finish"
   else
-    say "To connect an assistant later, add this to its settings. It asks you to sign in to Ziffr and n8n."
-    say "{\"mcpServers\":{\"ziffr-dev\":{\"type\":\"http\",\"url\":\"$url/mcp\"},\"n8n-dev\":{\"type\":\"http\",\"url\":\"$n8n_public/mcp-server/http\"},\"ziffr-stack\":{\"command\":\"$dir/stack-helper\",\"args\":[\"mcp\"]}}}"
-  fi
-  # Without a mail server the link lands in this machine's own inbox, which only whoever runs this can read.
-  if [ -z "$(setting ZIFFR_SMTP_URL)" ] && interactive; then
-    say ""
-    say "Enter $email at $url. The sign-in link will show up here (press Ctrl-C to skip)."
-    if link=$(dc exec -T app node -e "$jobs" link http://mail:8025 "$email" < /dev/null); then
-      say "Sign-in link: $link"
-    fi
+    if [ -z "$expired" ] && [ "$chosen" = yes ]; then
+      key_days=$(saved days)
+      want_key=yes
+    elif consent; then want_key=yes
+    else want_key=no; fi
+    ! interactive || { remember key "$want_key"; remember days "$key_days"; }
+    if [ "$want_key" = yes ]; then make_key
+    else skip_line "No key made. To be asked again: sh dev-stack.sh finish"; fi
   fi
 fi
+password=""
+given_password=""
 
-# The Workspace of the person who signed in with this address: a new stack has none until they made one.
-workspace() {
-  printf '%s\n' "select w.id from workspaces w join memberships m on m.workspace_id = w.id join profiles p on p.id = m.user_id join auth.users u on u.id = p.auth_user_id where lower(u.email) = lower(:'email') and w.practice_for is null and w.importing_at is null and w.closed_by_admin_at is null order by w.created_at limit 1;" \
+# Claude Code, when it was asked for. "finish" asks again where it was skipped.
+if [ -z "$new_install" ]; then
+  want_claude=""
+  if interactive; then want_claude=$(saved claude); else want_claude=${ZIFFR_DEV_ASSISTANT:-no}; fi
+  if [ "$want_claude" != yes ] && { [ "$command" = finish ] || [ -z "$want_claude" ]; }; then
+    if ask_claude; then want_claude=yes; else want_claude=no; fi
+    ! interactive || remember claude "$want_claude"
+  fi
+fi
+connected=""
+if [ "$want_claude" = yes ]; then
+  if ! command -v claude > /dev/null 2>&1; then
+    lines "  Claude Code was not found on this computer. The settings are" "  saved to a file instead."
+  elif connect_claude; then connected=1; done_line "Claude Code connected"
+  else lines "  Claude Code could not be connected. The settings are saved to" "  a file instead."; fi
+fi
+(umask 077; say "{\"mcpServers\":{\"ziffr-dev\":{\"type\":\"http\",\"url\":\"$url/mcp\"},\"n8n-dev\":{\"type\":\"http\",\"url\":\"$n8n_public/mcp-server/http\"},\"ziffr-stack\":{\"command\":\"$dir/stack-helper\",\"args\":[\"mcp\"]}}}" > "$dir/assistant-settings.json")
+done_line "Assistant settings for others, without a key, saved in:"
+say "    $(tilde "$dir/assistant-settings.json")"
+
+# --- Step 3: in the browser --------------------------------------------------------------------------------------------
+
+# Where the person is: "signed in|administrator|somebody is administrator|their first Workspace's id".
+progress() {
+  printf '%s\n' "select exists(select 1 from auth.users u where lower(u.email) = lower(:'email') and u.last_sign_in_at is not null), exists(select 1 from installation_admins a join profiles p on p.id = a.person_id join auth.users u on u.id = p.auth_user_id where lower(u.email) = lower(:'email')), exists(select 1 from installation_admins), coalesce((select w.id::text from workspaces w join memberships m on m.workspace_id = w.id join profiles p on p.id = m.user_id join auth.users u on u.id = p.auth_user_id where lower(u.email) = lower(:'email') and w.practice_for is null and w.importing_at is null and w.closed_by_admin_at is null order by w.created_at limit 1), '');" \
     | dc exec -T db psql -U postgres -d postgres -X -q -t -A -v "email=$email" 2> /dev/null | tr -d '\r' | head -n 1
 }
-if has_key; then
-  id=$(workspace || true)
-  if [ -z "$id" ] && interactive; then
-    say ""
-    say "Make your first Workspace at $url. Waiting for it (to stop, press Ctrl-C and later run: sh dev-stack.sh finish)."
-    tries=200
-    while [ -z "$id" ] && [ "$tries" -gt 0 ]; do sleep 3; tries=$((tries - 1)); id=$(workspace || true); done
+signed="" admin="" id="" anyadmin=""
+look() { # -> the variables above, ticking each step the first time it is seen
+  row=$(progress || true)
+  case "$row" in *"|"*"|"*"|"*) ;; *) return 0 ;; esac
+  anyadmin=${row#*|*|}; anyadmin=${anyadmin%%|*}
+  if [ -z "$signed" ] && [ "${row%%|*}" = t ]; then signed=1; done_line "Signed in"; fi
+  rest=${row#*|}
+  if [ -z "$admin" ] && [ "${rest%%|*}" = t ]; then admin=1; done_line "You are the administrator"; fi
+  if [ -z "$id" ] && [ -n "${row##*|}" ]; then id=${row##*|}; done_line "Your Workspace is there"; fi
+}
+# Somebody else being administrator also ends that part: there is nothing left for this person to type.
+finished() { [ -n "$signed" ] && [ -n "$id" ] && { [ -n "$admin" ] || [ "$anyadmin" = t ]; }; }
+
+setup_code() { dc logs --no-color app 2> /dev/null | sed -n 's/.*enter the setup code \([A-Z0-9][A-Z0-9-]*\).*/\1/p' | tail -n 1; }
+
+header 3 "Your turn, in the browser"
+look
+if finished; then :
+else
+  lines "A  Sign in to Ziffr" "" "   Open:     $url" "   Enter:    $email"
+  if [ -n "$smtp_set" ]; then say "   Get code: from the email Ziffr sends you"
+  else
+    say "   Get code: $mail_url"
+    if [ -n "$domain" ]; then say "             (on the server itself; no mail server is set)"
+    else say "             (your test mailbox; no real email is sent)"; fi
   fi
-  if [ -n "$id" ] && write_settings "" "$id"; then say "Your Workspace is connected."
-  else say "No Workspace yet. Once you have one, run: sh dev-stack.sh finish"; fi
+  if [ -z "$admin" ] && [ "$anyadmin" != t ]; then
+    code=""
+    ! interactive || code=$(setup_code)
+    lines "" "B  Become the administrator" "" \
+      "   Every Ziffr has an administrator. They look after its" \
+      "   settings in the administration area, such as sign-in, email" \
+      "   and who may use it. This step makes you that person. You" \
+      "   keep the same sign-in." "" "   Open: $url/installation"
+    if [ -n "$code" ]; then
+      lines "   Type: $code" "         (your setup code)" \
+        "   The code proves that you are the one who installed it."
+    else
+      lines "   Type your setup code. To read it:" "     cd $(tilde "$dir") && docker compose logs app | grep 'setup code'" \
+        "   The code proves that you are the one who installed it."
+    fi
+    code=""
+  fi
+  lines "" "C  Create your first Workspace" "" "   A Workspace is where your numbers, dashboards and people" "   belong together." ""
+  if interactive; then
+    opener=""
+    if [ "$(uname)" = Darwin ]; then command -v open > /dev/null 2>&1 && opener=open
+    else command -v xdg-open > /dev/null 2>&1 && opener=xdg-open; fi
+    if [ -n "$opener" ] && [ -z "$domain" ]; then
+      if yes_no "Open the first page now?"; then "$opener" "$url" > /dev/null 2>&1 || say "It did not open. Open the address above."; fi
+    fi
+    lines "" "This window continues by itself when you are done."
+    shown=""
+    tries=600
+    while ! finished && [ "$tries" -gt 0 ]; do
+      if [ -z "$signed" ]; then waiting="you to sign in"
+      elif [ -z "$admin" ] && [ "$anyadmin" != t ]; then waiting="you to become the administrator"
+      else waiting="your Workspace"; fi
+      [ "$waiting" = "$shown" ] || { say "  ... waiting for $waiting"; shown=$waiting; }
+      sleep 3
+      tries=$((tries - 1))
+      look
+    done
+    finished || lines "" "Still waiting. When you are done, run: sh dev-stack.sh finish"
+  fi
+fi
+if [ -n "$id" ] && has_key && write_settings "" "$id"; then say "  Your Workspace is connected."
+elif [ -z "$id" ]; then say "  No Workspace yet. Once you have one, run: sh dev-stack.sh finish"; fi
+
+# --- A server: n8n's trusted addresses, before any assistant signs in --------------------------------------------------
+
+assistant_step=4
+if [ -n "$domain" ]; then
+  assistant_step=5
+  header 4 "Protect n8n"
+  lines "This server is open to the internet, and n8n accepts any" "address until you limit it. Do this before you connect an" "assistant:" "" \
+    "1  Open: $n8n_public" "2  Go to Settings, Instance-level MCP" \
+    "3  Set Allowed callback URLs to Only trusted URLs" \
+    "4  Add your assistant's (Claude Code: http://localhost/callback)" "" \
+    "Only approve a request you started."
+  if interactive && [ "$(saved trusted)" != yes ]; then
+    lines ""
+    if yes_no "Is it set?"; then remember trusted yes; done_line "n8n accepts only trusted addresses"
+    else lines "  Set it before you connect an assistant. To be asked again:" "  sh dev-stack.sh finish"; fi
+  elif [ "$(saved trusted)" = yes ]; then done_line "n8n accepts only trusted addresses"; fi
 fi
 
-say ""
-say "Ziffr           $url"
-mail_port=$(setting ZIFFR_MAIL_PORT)
-say "Mail inbox      http://localhost:${mail_port:-8025}"
-say "n8n             $n8n_public"
-say "Installation    $url/installation  (claim it first, if you have not)"
-say "What is left    $url/installation/start"
+# --- The assistant -----------------------------------------------------------------------------------------------------
+
+header "$assistant_step" "Your assistant"
+if [ -n "$connected" ]; then
+  lines "1  Open Claude Code" "2  Type /mcp" "3  Sign in to \"ziffr-dev\" and \"n8n-dev\" and allow access"
+elif [ "$want_key" = yes ] || [ "$want_claude" = yes ] || [ -n "$(own_key)" ]; then
+  lines "Give your assistant the settings in this file, then sign in" "to \"ziffr-dev\" and \"n8n-dev\" and allow access:" "  $(tilde "$dir/assistant-settings.json")"
+else
+  skip_line "Skipped. To connect one later: sh dev-stack.sh finish"
+fi
+
+lines ""
+rule "$heavy"
+if finished; then say "$tick All set"; else say "Almost there. When you are done: sh dev-stack.sh finish"; fi
+lines "" "  Ziffr         $url" "  n8n           $n8n_public"
+[ -n "$smtp_set" ] || say "  Test mailbox  $mail_url"
+if [ -n "$connected" ]; then
+  lines "" "Try saying to Claude:" "  \"Which ready-made automations are there, and which one fits" "  our CRM?\""
+fi
+lines "" "Later:" "  sh dev-stack.sh          start again" "  sh dev-stack.sh finish   redo anything you skipped" \
+  "  sh dev-stack.sh remove   delete it all"
+rule "$heavy"

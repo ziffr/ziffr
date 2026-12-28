@@ -119,7 +119,7 @@ export default async function StartUpPage() {
               <p>{hooks ? "Ziffr knows the address but does not test whether it is reachable." : <>Only needed to receive webhooks from outside. Point a tunnel (ngrok or another) at the hooks port, {hooksPort}, set <code>ZIFFR_AUTOMATION_WEBHOOK_URL</code> to the tunnel&apos;s address and start the stack again. Never point it at Automation&apos;s editor.</>}</p>
             </Step>
             <Step title="Test call" state="Try it" done={null}>
-              <p>In Automation, make a workflow with a Webhook step, switch it on, and call its address:</p>
+              <p>In Automation, make an automation with a Webhook step, press Publish, and call its address:</p>
               <Copyable text={`curl -X POST ${(hooks || n8n).replace(/\/$/, "")}/webhook/YOUR-PATH`} what="the test call" />
               <p>Automation lists the run.</p>
             </Step>

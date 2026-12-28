@@ -11,7 +11,8 @@
 //   merge <name> <n8n url> <ziffr url> <workspace id> <folder>
 //                                            standard input: a line with the key (may be empty), then the helper's
 //                                            settings file (may be empty). Prints the new settings file.
-//   link <mailpit address> <email>           waits for the sign-in email and prints its link.
+//   drop <name> <n8n url> <folder>           standard input: the helper's settings file. Prints it without that target,
+//                                            only when the target is for this n8n; nothing otherwise.
 //   flows <folder> <id start> <origin>       in the Automation container: imports the folder's flows, switched off and
 //                                            open to MCP unless the file says not. A flow whose id is there already is
 //                                            left as it is. The origin (the folder on this machine, empty for Ziffr's
@@ -84,6 +85,18 @@
     return;
   }
 
+  if (job === "drop") {
+    const [name, n8nUrl, folder] = args;
+    let settings;
+    try { settings = JSON.parse(await input()); } catch { fail("The stack helper's settings file is not JSON."); }
+    // A target of this name for another n8n is somebody's own and stays.
+    if (settings.targets?.[name]?.n8nUrl !== n8nUrl) return;
+    delete settings.targets[name];
+    if (!Object.keys(settings.targets).length && settings.folder === folder) delete settings.folder;
+    process.stdout.write(JSON.stringify(settings, null, 2) + "\n");
+    return;
+  }
+
   if (job === "flows") {
     const [folder, start, origin = ""] = args;
     const fs = require("node:fs");
@@ -127,24 +140,8 @@
         fs.rmSync(own, { recursive: true, force: true });
       }
     }
-    return void process.stdout.write(`Ready-made flows: ${add.length} added (switched off), ${kept} already there.\n`);
+    return void process.stdout.write(`Ready-made automations: ${add.length} added (switched off), ${kept} already there.\n`);
   }
 
-  if (job === "link") {
-    const [mail, email] = args;
-    const wanted = email.toLowerCase();
-    const end = Date.now() + 10 * 60_000;
-    while (Date.now() < end) {
-      const list = await (await fetch(`${mail}/api/v1/messages?limit=20`)).json();
-      for (const m of list.messages ?? []) {
-        if (!(m.To ?? []).some((to) => to.Address.toLowerCase() === wanted)) continue;
-        const full = await (await fetch(`${mail}/api/v1/message/${encodeURIComponent(m.ID)}`)).json();
-        const link = /https?:\/\/[^\s<>"')\]]*(?:token|verify|confirm)[^\s<>"')\]]*/.exec(full.Text ?? "");
-        if (link) return void process.stdout.write(link[0]);
-      }
-      await new Promise((r) => setTimeout(r, 3000));
-    }
-    fail("No sign-in email arrived.");
-  }
   fail("Unknown job.");
 })().catch((e) => { process.stderr.write(`${e.message}\n`); process.exit(1); });
