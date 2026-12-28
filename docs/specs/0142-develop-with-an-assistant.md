@@ -15,6 +15,8 @@ Today an assistant can build much of the Ziffr side, but cannot create a Feed or
 3. **Move** the work: the Workspace to hosted Ziffr, or the Workspace and the automations to another self-hosted stack.
 4. **Choose the assistant.** Partners and customers use the assistant they like, the way they like. None is preferred or required.
 
+5. **Stay small.** The self-hosted stack uses as little memory, processor and disk as it can.
+
 Building by hand on the live server with the normal sign-in stays as it is.
 
 Not part of this spec: Promotion between Installations.
@@ -98,6 +100,18 @@ Names and ids differ between stacks. The developer's folder holds a **link file*
 
 On a move the helper proposes the links, asks only about what it cannot match, proposes the Feeds (section 2) and finishes with Ziffr's **Check my setup**.
 
+## 4. As small as it can be
+
+The stack today asks for about 1 GB of free memory without its optional parts (`docker/README.md`). This work must not grow it.
+
+- **No new service on the server.** The stack helper runs on the developer's machine, and only while it is used. n8n's MCP server is part of the n8n that already runs.
+- **Optional stays optional.** The automation tool and the PDF maker stay switched off unless chosen. A local model is never part of the stack.
+- **Measure first.** Idle and working memory, processor and download size are measured per service, with and without automations, on a clean machine.
+- **Then cut.** Go through the measurements: settings of the database and the app, what n8n loads and keeps (execution history above all), image sizes, and services that can start only when needed.
+- **Then hold the line.** The measured figures become the stated requirement and a budget that the self-install test checks, so a later change that exceeds it fails.
+
+Safety is not traded for size: nothing that protects data or keys is dropped to save memory.
+
 ## How we know it is done
 
 On two fresh self-hosted stacks, with an assistant and no shell on either server:
@@ -106,6 +120,7 @@ On two fresh self-hosted stacks, with an assistant and no shell on either server
 2. It is moved to the second; a value arrives there after one confirmation per Feed and the person's own sign-ins.
 3. A change to the automation and to a Metric is moved again. Both change in place, live settings and sign-ins stay, and the old automation can be put back.
 4. The Workspace part alone is moved to a Workspace on a hosted-style Installation.
+5. The stack's resource use is measured before and after, is no higher with this work, and the README states it with and without automations.
 
 ## Tickets
 
@@ -116,6 +131,8 @@ On two fresh self-hosted stacks, with an assistant and no shell on either server
 5. Stack helper: export, create, overwrite and put back automations; the link file.
 6. Moving a Workspace's definitions: the compare and apply flow, as a skill for the assistant.
 7. Guides: connecting, developing, moving; the guidance as MCP prompts and plain text; the runs with Claude, another vendor and a local model.
+
+8. Footprint: measure, cut, state the requirement and check it in the self-install test.
 
 ## Decided (owner, 2026-12-28)
 
