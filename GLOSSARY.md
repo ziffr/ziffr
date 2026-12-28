@@ -884,6 +884,10 @@ _Avoid_: Admin settings, system settings, global config
 An address of its own that whoever runs the server may give the Installation's panel (`ZIFFR_ADMIN_URL`), such as `https://admin.example.com`, so the network can restrict who reaches it. Where one is set, the panel answers only there, and that address serves only signing in and the panel. A server setting, never on a page. It adds to the check of the Installation Admin and never replaces it.
 _Avoid_: Admin domain, admin subdomain, back office
 
+**Sign-in Code**:
+The 6-digit number Ziffr makes for a sign-in email, next to its link, typed on the page where the email was asked for. It works once and for an hour; using the code or the link ends both.
+_Avoid_: OTP, PIN, one-time password (in words people read)
+
 **Second Factor**:
 A code from an authenticator app that an Installation Admin gives besides signing in, checked by the authentication service (TOTP). Where `ZIFFR_ADMIN_MFA=required` (always on Ziffr's hosted service) no page or action of the Installation's panel opens without one, and an admin who has none set up sees only the page that sets it up. Five wrong codes in ten minutes lock that admin's panel for fifteen minutes. Setting up the first one needs a sign-in from the last 15 minutes. It adds to the check of the Installation Admin and never replaces it.
 _Avoid_: 2FA, MFA (in screens), two-step login

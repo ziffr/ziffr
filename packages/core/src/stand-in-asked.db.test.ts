@@ -369,7 +369,8 @@ describe("what a request says, what waits, and what is retried (ticket #3652)", 
     const { w, mia, sara, tom, m, as } = await setup();
     const wf = await saveWorkflow(w.actor(mia, "member"), null, "Tell", { dueWorkingDays: 1, steps: [{ type: "escalate", daysAfter: 1, to: "owner" }, { type: "publish", lock: false }] });
     await w.patchMetric(m.id, { workflow_id: wf });
-    await setAway(as(sara), sara, day(-1), day(70));
+    // From before the 26th the run below counts as of, whatever day it is today.
+    await setAway(as(sara), sara, day(-40), day(70));
     const late = shiftPeriod(thisMonth(), "day", 25);
     const escalations = async () => (await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "escalation")).data!.length;
     const failing = vi.spyOn(deliveries, "deliverPrompt").mockRejectedValue(new Error("boom"));

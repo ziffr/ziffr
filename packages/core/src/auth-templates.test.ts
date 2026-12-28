@@ -3,7 +3,7 @@
 // layout or the words, run it with `-u`.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AUTH_ENDING, AUTH_WORDS, authMail } from "./auth-email";
+import { AUTH_CODE_LEAD, AUTH_ENDING, AUTH_WORDS, authMail } from "./auth-email";
 import { LAYOUT_MARK, WORDMARK_CID, ziffrEmailHtml } from "./branded-email";
 
 const LINK = "https://link.invalid/here";
@@ -15,6 +15,7 @@ const forAuth = (html: string) => html
   .replace(/height="48"/g, "")
   .replace(/height:48px;/g, "height:auto;");
 
+// No code in these: the Sign-in Code is made by Ziffr, so only an email Ziffr sends carries one.
 const linked = (lead: string, button: string) => authMail("a@example.org", "", lead, button, LINK).html;
 
 const templates = {
@@ -32,6 +33,13 @@ describe("Supabase Auth's email templates", () => {
     // The longer content id is replaced first: the other is its beginning.
     expect(forAuth(html)).toContain("/brand/ziffr-wordmark-dark.png\"");
     await expect(forAuth(html)).toMatchFileSnapshot(join(__dirname, "../../../supabase/templates", `${name}.html`));
+  });
+
+  it("carry no code beside the link", () => {
+    for (const name of ["magic_link", "confirmation", "recovery", "invite"] as const) {
+      expect(templates[name]).not.toContain("{{ .Token }}");
+      expect(templates[name]).not.toContain(AUTH_CODE_LEAD);
+    }
   });
 
   it("are all named in config.toml", async () => {

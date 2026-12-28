@@ -12,15 +12,15 @@ Your own pages are tabs under **Your settings** (open the menu with your name at
 
 1. Open your Ziffr. The page **Sign in to Ziffr** shows whenever you are not signed in.
 2. Type your address in **Work email** and choose **Send me a sign-in link**.
-3. The page says **Check your email**. Open the email and follow its link. Its subject is "Your sign-in link", or "Confirm your email address" the first time. You land on [Home](app:/).
+3. The page says **Check your email**. Open the email and follow its link. If the email carries a 6-digit code, you can instead type it into **Code from the email** and choose **Sign in with the code**. The code helps when you read your email on another device. Its subject is "Your sign-in link", or "Confirm your email address" the first time. You land on [Home](app:/).
 
-The link works once, for an hour; a used or broken link asks you to request a new one. After your first sign-in you [start or join a Workspace](25-workspace-settings.md#starting-a-workspace). If it does not arrive, look in your spam folder. **Use another address** starts again.
+The link and the code work once, for an hour: using one ends both. A used or broken link asks you to request a new one. After 5 wrong tries a code ends: use the link, or ask for a new email. After many tries in a day, only the link signs you in for a while. Type the code only on the page where you asked for it. After your first sign-in you [start or join a Workspace](25-workspace-settings.md#starting-a-workspace). If it does not arrive, look in your spam folder. **Use another address** starts again.
 
 Your Ziffr shows only the ways in that are set up for it:
 
 | On the page | What happens |
 | --- | --- |
-| **Work email**, then **Send me a sign-in link** | A link by email. No password |
+| **Work email**, then **Send me a sign-in link** | A link and a 6-digit code by email. No password |
 | **Continue with Google** (or with Microsoft, GitHub, LinkedIn) | You sign in with that account |
 | **Try the demo** | You look around a made-up company without an account, see [The demo](#the-demo) |
 
