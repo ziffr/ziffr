@@ -505,11 +505,11 @@ A workspace where a user drops one or more metrics and runs analyses on them. On
 _Avoid_: Workbench, lab
 
 **Developer tools**:
-A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: Design (the Playground), Packs (their own Pack Drafts), Test (checking a Pack file without writing anything, and the way to try it in a new Workspace) and Connect (the MCP Server and the public skills). It only shows or hides and grants nothing.
+A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: **Connect your assistant** (first: why to connect one, the MCP Server and the public skills), Design (the Playground), Packs (their own Pack Drafts; only where the person may have them) and Test (checking a Pack file without writing anything, and the way to try it in a new Workspace). It only shows or hides and grants nothing.
 _Avoid_: Developer mode, developer role
 
 **Playground**:
-The page under Analyze where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
+The page under **Developer → Design** where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
 _Avoid_: Editor, sandbox, studio
 
 **Analyze layout**:

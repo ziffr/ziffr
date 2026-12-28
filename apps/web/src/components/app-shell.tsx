@@ -531,8 +531,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         )}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
         <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
-        {/* Phones open on the Packs tab: the Design editor wants a larger screen. */}
-        {account?.developer && <li><MenuRow render={<Link href="/developer-tools/packs" />} icon={<Code2 aria-hidden />} active={isOn(path, "/developer-tools")}>Developer</MenuRow></li>}
+        {account?.developer && <li><MenuRow render={<Link href="/developer-tools" />} icon={<Code2 aria-hidden />} active={isOn(path, "/developer-tools")}>Developer</MenuRow></li>}
       </ul>
       {demoPages && (
         <>

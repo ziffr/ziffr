@@ -25,9 +25,9 @@ import { listKitFavourites } from "@ziffr/core/kit-favourites";
 export default async function PacksPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> }) {
   // Which view to open: only a word the screen knows opens anything but the first, and it shows nothing more.
   const view = (await searchParams)?.view;
-  // "My Starter Kits" is under Developer now; the old address of the view leads there.
-  if (view === "mine") redirect("/developer-tools/packs");
   const actor = await currentActor();
+  // "My Starter Kits" is under Developer now; the old address of the view leads there, where there are drafts to show.
+  if (view === "mine" && mayHavePackDrafts(actor) && !(await isDemo())) redirect("/developer-tools/packs");
   // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
   if (actor.role === "guest") redirect("/metrics");
   const [installed, demo, numberStyle, people, offers] = await Promise.all([listInstalledPacks(actor), isDemo(), numberStyleOf(actor.workspaceId), getProfileMap(), offeredItems(actor)]);

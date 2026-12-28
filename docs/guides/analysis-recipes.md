@@ -17,7 +17,7 @@ A recipe travels inside a **View Design**, the file that says how a widget is dr
 
 This adds growth of Revenue in the Northwind demo.
 
-1. Open the [Playground](https://app.ziffr.net/developer-tools).
+1. Open the [Playground](https://app.ziffr.net/developer-tools/design).
 2. In **Start from**, choose **Growth** under **Analysis Recipes**. You get a complete View Design with the recipe under `analysis`, and a drawing with Sample Data.
 3. Change the text if you like. Each mistake is listed with its line; the drawing keeps the last version that passed.
 4. Under **Drawn**, choose **My Metrics**, then **Revenue** under **Metric**. The widget shows Revenue, its growth and the average growth.

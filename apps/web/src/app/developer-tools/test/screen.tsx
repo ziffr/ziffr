@@ -13,8 +13,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 
-/** The Test tab. `drafts` are your own; `picked` is the one to start with. */
-export function TestScreen({ drafts, picked }: { drafts: { id: string; name: string; version: string }[]; picked: string }) {
+/** The Test tab. `drafts` are your own; `picked` is the one to start with; without `draftsOn` nothing speaks of drafts. */
+export function TestScreen({ drafts, picked, draftsOn }: { drafts: { id: string; name: string; version: string }[]; picked: string; draftsOn: boolean }) {
   const [draft, setDraft] = useState(drafts.some((d) => d.id === picked) ? picked : "");
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [result, setResult] = useState<PackFileCheck | null>(null);
@@ -75,7 +75,7 @@ export function TestScreen({ drafts, picked }: { drafts: { id: string; name: str
         <p>Add the kit to a new Workspace, the same way anyone would. It is a regular Workspace: it can send real messages to the people you ask, and it counts towards your plan. Delete it when you are done.</p>
         <ol className="list-decimal space-y-1 pl-5">
           <li>Make a new Workspace.</li>
-          <li>With the new Workspace open, go to Starter Kits and choose <b className="font-medium">Import from file</b>. For one of your drafts, download its file first under <Link href="/developer-tools/packs" className="underline underline-offset-2">Developer, Starter Kits</Link>.</li>
+          <li>With the new Workspace open, go to Starter Kits and choose <b className="font-medium">Import from file</b>.{draftsOn && <> For one of your drafts, download its file first under <Link href="/developer-tools/packs" className="underline underline-offset-2">Developer, Starter Kits</Link>.</>}</li>
         </ol>
         <div className="flex flex-wrap gap-2">
           <a href="/first-steps?another=1" className={buttonVariants({ variant: "outline", className: "h-11" })}>New Workspace</a>

@@ -12,7 +12,7 @@ vi.mock("@/app/canvas-actions", () => ({ saveToPool: vi.fn() }));
 import { RecipesSection } from "./recipes-section";
 import nextConfig from "../../../../next.config";
 
-const PLAYGROUND = "/developer-tools";
+const PLAYGROUND = "/developer-tools/design";
 
 describe("the Library's Analysis Recipes", () => {
   it("lists the built-in recipes for everyone, with the Playground link for Owners and Admins only", () => {

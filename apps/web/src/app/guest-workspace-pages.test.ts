@@ -26,6 +26,7 @@ const PAGES: [string, () => Promise<{ default: (props: never) => Promise<unknown
   ["/settings/starter-kits", () => import("./settings/starter-kits/page"), "/metrics"],
   ["/settings/library", () => import("./settings/library/page"), "/metrics"],
   ["/developer-tools", () => import("./developer-tools/page"), "/metrics"],
+  ["/developer-tools/design", () => import("./developer-tools/design/page"), "/metrics"],
 ];
 
 describe("Workspace pages for a Guest", () => {
