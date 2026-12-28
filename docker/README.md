@@ -14,7 +14,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/compose.yml -
 docker compose up -d
 ```
 
-3. Open http://localhost. Enter your address under **Work email** and click **Send me a sign-in link**.
+3. Open http://localhost. Enter your address under **Work email** and click **Email me a link**.
 4. Without a mail server, the link is in Mailpit at http://localhost:8025, which only this machine reaches. Click it.
 5. Under **Set up your Workspace**, enter a **Workspace name**, for example `Northwind`, and click **Create Workspace**. You are its Owner.
 

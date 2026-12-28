@@ -55,6 +55,8 @@ export function emailLogo(look: Pick<ThemeLook, "logo">, max = 150_000): { conte
 /** What an email says, besides the brand: its paragraphs (the plain text, blank lines between them), the stop link for
  * its footer, and a short line shown before it opens (the preheader). */
 export type EmailContent = { text: string;
+  /** A one-time code that stands on a paragraph of its own in the text: drawn large, bold and spaced. */
+  code?: string;
   /** A heading above the words. */
   heading?: string;
   /** One picture under the heading, at an http(s) address, never an attachment of the words' own. */
@@ -79,7 +81,7 @@ export type EmailContent = { text: string;
 const safeUrl = (u: string) => /^https?:\/\//i.test(u) ? u : "#";
 
 // Text becomes paragraphs; an address becomes a link that shows where it leads; a "> " line is a quote.
-function paragraphs(text: string, accent: string, rule: string): string {
+function paragraphs(text: string, accent: string, rule: string, code?: string): string {
   const link = (line: string) => line.split(/(<https?:\/\/[^\s<>"']+>|https?:\/\/[^\s<>"']+)/g).map((part, i) => {
     if (i % 2 === 0) return esc(part);
     const bracketed = part.startsWith("<");
@@ -88,6 +90,7 @@ function paragraphs(text: string, accent: string, rule: string): string {
     return `<a href="${esc(url)}" class="accent" style="color:${accent};text-decoration:underline;word-break:break-word;">${esc(shownTarget(url))}</a>${esc(rest)}`;
   }).join("");
   return text.replace(/\r\n?/g, "\n").trim().split(/\n{2,}/).filter(Boolean).map((block) => {
+    if (block === code) return `<p style="margin:0 0 20px;font-size:32px;line-height:1.3;font-weight:700;letter-spacing:6px;">${esc(block)}</p>`;
     const lines = block.split("\n");
     const quoted = lines.every((l) => l.startsWith(">"));
     const inner = lines.map((l) => link(quoted ? l.replace(/^>\s?/, "") : l)).join("<br>");
@@ -169,7 +172,7 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
       ${frame.nightCss ?? ""}
     }`}`;
   const { action } = content;
-  const prose = (text: string) => paragraphs(text, base.accent, base.rule);
+  const prose = (text: string) => paragraphs(text, base.accent, base.rule, content.code);
   // A button every mail app draws: the colour is the table cell's, and so is the padding for Outlook, which ignores a
   // link's own; a reader's dark mode changes the colours through the classes.
   const corners = `border-radius:${EMAIL_RADIUS.control}px`;

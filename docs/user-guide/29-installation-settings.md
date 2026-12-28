@@ -278,7 +278,7 @@ Whether Members and Owners can make their own drafts (**My Starter Kits**, see [
 
 ## Demo
 
-**Offer the demo** decides whether the sign-in page has **Try the demo**: **Offered on the login page** or **Not offered**. With Docker on a domain the server turns the demo off, and it shows as set on the server. On a laptop it is offered unless you choose otherwise. A demo-only Ziffr is set so on the server, and nobody signs in there.
+**Offer the demo** decides whether the sign-in page has **Or try the demo first**: **Offered on the login page** or **Not offered**. With Docker on a domain the server turns the demo off, and it shows as set on the server. On a laptop it is offered unless you choose otherwise. A demo-only Ziffr is set so on the server, and nobody signs in there.
 
 **Visitors may change the demo** (off by default) works only on a demo-only Ziffr. Visitors can then try everyday work: entering values, answering as demo people, approving, locking, dashboards, decks, Snapshots, Metrics, Questions, Tasks and sharing among demo people. Everyone sees it, and it starts fresh 15 minutes after a change (see [Getting started](02-getting-started.md#when-the-demo-lets-you-change-things)). Nothing is ever sent from the demo, and the Workspace's settings and people, Contacts, invitations, View Links, keys, Feeds, Webhooks and uploads stay refused. Switching it off closes changes at once. Set it in the server's settings file if you can: the clock for the 15-minute reset reads only its own environment (with Docker Compose use `compose.override.yml`), so a value saved only here keeps the nightly schedule. See [Running a public demo that visitors may change](../guides/self-hosting.md#running-a-public-demo-that-visitors-may-change).
 

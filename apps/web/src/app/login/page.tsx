@@ -1,7 +1,8 @@
 // The sign-in page (GLOSSARY: Installation, Trial Workspace): one form, the same words on every Installation (#759).
 // Hosted Ziffr draws it beside a panel of example screens (sign-in-panel.ts); everywhere else it is the plain column.
 // Where this Ziffr offers trials, one line says that a new address gets an account; elsewhere there is no sign-up
-// wording at all. The demo, where it is on, is one small link below the card (a button beside the panel).
+// wording at all. The demo, where it is on, is one small link. At the Admin Address the page is for the people who run
+// this Ziffr: no account, tips or demo words.
 import { redirect } from "next/navigation";
 import { demoOnly, isDemo, sessionUser } from "@/lib/auth";
 import { enabledProviders, PROVIDER_LABEL } from "@/lib/sign-in";
@@ -30,7 +31,7 @@ import { noteTipsDefault } from "@ziffr/core/tips-default-since";
 
 /** The way into the shared demo. A plain link, so a full page load: /demo sets the cookie in the middleware, and the
  * root layout's header must be drawn again for it (#14). */
-const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underline underline-offset-4 hover:no-underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center">Try the demo</a>;
+const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underline underline-offset-4 hover:no-underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center">Or try the demo first</a>;
 
 const PLAIN_LINK = "underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
@@ -76,35 +77,38 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const settings = await settingsInEffect();
   const offers = await whatThisZiffrOffers(settings);
   const siteKey = turnstileSiteKey(settings);
-  const tips = offers.trial && (await noteTipsDefault(settings));
+  // The Admin Address (spec 0066): no demo, no new accounts, and nothing said or noted about Tips.
+  const adminAddress = await atAdminAddress();
+  const trial = offers.trial && !adminAddress;
+  const tips = trial && (await noteTipsDefault(settings));
   // A sign-up link's Partner Code (hosted only) travels with the sign-in link, so it works in another browser too.
   const partner = cleanPartnerCode(sp.partner);
-  const noted = partner && (!sp.next || sp.next === "/") && (await installationIsHosted()) ? partner : null;
+  const noted = !adminAddress && partner && (!sp.next || sp.next === "/") && (await installationIsHosted()) ? partner : null;
   // The form stays when trials are full: whoever has one already still signs in to it.
-  const full = offers.trial ? !(await trialsOpen()) : false;
-  // The Admin Address (spec 0066) serves no demo, so it offers none.
-  const adminAddress = await atAdminAddress();
+  const full = trial ? !(await trialsOpen()) : false;
   const demoOffered = offers.demo && !adminAddress;
   const form = (
     <LoginForm above={<>
-      <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
+      <AuthHeading title={adminAddress ? "Admin sign-in" : "Sign in to Ziffr"}>
+        {adminAddress ? "For the people who run this Ziffr." : trial && !full ? "New here? The same link creates your account." : null}
+      </AuthHeading>
       {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
       {noted && <p className="mb-6 break-words rounded-[var(--radius-control)] border border-border p-3 text-sm">{partnerWords(noted)}</p>}
-      {/* Said before the address is given, also while trials are full: an invited person still comes this way. */}
-      {tips && <TipsNotice className="mb-6" />}
       {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
-    </>} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} codes={authHookSecrets().length > 0} />
+    </>}
+    // Said before anyone submits, also while trials are full: an invited person still comes this way.
+    below={tips ? <TipsNotice short /> : null} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} codes={authHookSecrets().length > 0} />
   );
   return (
     <>
     {announcements}
     {/* Whoever signed out leaves no answers of a Pack set-up behind (spec 0068). */}
     <ForgetSetUpAnswers />
-    {showSignInPanel({ demoOnly: false, demoVisit: await isDemo(), adminAddress }) ? (
-      <SignInSplit>
+    {adminAddress || showSignInPanel({ demoOnly: false, demoVisit: await isDemo(), adminAddress }) ? (
+      <SignInSplit admin={adminAddress}>
         {form}
         {/* A plain link for the same reason as DEMO_LINK. */}
-        {demoOffered && <a href="/demo" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-3 min-h-12 w-full")}>Try the demo</a>}
+        {demoOffered && <p className="mt-4 text-sm">{DEMO_LINK}</p>}
       </SignInSplit>
     ) : (
       <AuthShell below={demoOffered ? DEMO_LINK : undefined}>{form}</AuthShell>
