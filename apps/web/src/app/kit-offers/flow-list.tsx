@@ -15,6 +15,7 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
           <li key={f.file} className="space-y-1 rounded-md border border-border p-3 text-sm">
             <p className="break-words font-medium">{f.name} <span className="text-xs font-normal text-muted-foreground">{f.file}</span></p>
             <p className="break-words text-xs text-muted-foreground">Node types: {f.nodeTypes.join(", ")}</p>
+            <p className="break-words text-xs text-muted-foreground">Calls: {f.hosts.length ? f.hosts.join(", ") : "no web address written in the flow; its nodes may still send data through their own service"}{f.dynamicHosts ? ". Some addresses are filled in when it runs" : ""}</p>
             <p className="break-words text-xs text-muted-foreground">Reads from: {f.report.reads.join(", ") || "no address seen in the flow"}</p>
             <p className="break-words text-xs text-muted-foreground">Sends to: {f.report.sends.join(", ") || "no address seen in the flow"}</p>
             {f.report.needsPerson ? (

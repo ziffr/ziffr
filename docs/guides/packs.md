@@ -721,7 +721,8 @@ A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flo
 
 For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads from and where it sends to, by host or service, and what a person has to look at:
 
-- a send to an address that is neither what the flow reads from nor Ziffr, or one of several outside addresses
+- every send to anywhere but Ziffr, the flow's own source included. Only a plain `GET` or `HEAD` with nothing calculated, no sign-in and no body counts as reading
+- a service's sign-in used with an address that is not seen to be that service's, and an address named in a node that the lines do not cover
 - data that can be copied out by mail, chat message or file
 - code, a database query written in the flow, or access to environment variables or stored secrets
 - an answer to whoever calls the flow's web address

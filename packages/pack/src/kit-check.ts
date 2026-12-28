@@ -88,6 +88,12 @@ function checkFlow(file: string, text: string, add: Add) {
   flow.nodes.forEach((node, i) => {
     if (node && typeof node === "object" && "credentials" in node) add(file, "names a credential: remove “credentials”; logins go in on the customer's side.", `nodes[${i}].credentials`, line(`nodes[${i}].credentials`));
   });
+  // Everything below, and every reader of an accepted flow, takes a node's name and type as text.
+  const unnamed = flow.nodes.findIndex((node) => {
+    const { name, type } = (node ?? {}) as { name?: unknown; type?: unknown };
+    return typeof name !== "string" || typeof type !== "string";
+  });
+  if (unnamed >= 0) return add(file, "has a node without a written name and type.", `nodes[${unnamed}]`, line(`nodes[${unnamed}]`));
   flow.nodes.forEach((node, i) => {
     if (!node || typeof node !== "object") return;
     const n = node as { type?: unknown; webhookId?: unknown; parameters?: { path?: unknown; options?: { path?: unknown; webhookSuffix?: unknown }; webhookSuffix?: unknown } };

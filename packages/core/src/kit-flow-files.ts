@@ -36,6 +36,14 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
     const p = checked.problems[0];
     throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
   }
+  // A flow whose report cannot be made is refused here, not met by whoever is shown the offer.
+  for (const [file, text] of files) {
+    try {
+      flowReport(JSON.parse(text), file);
+    } catch {
+      throw new Error("A flow cannot be read for its report.");
+    }
+  }
   const stored = await Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
     // Kept as what would be installed, never as sent: fields that are left out of an install are left out of the download too.
     const kept = flowPayload(JSON.parse(sent), file);

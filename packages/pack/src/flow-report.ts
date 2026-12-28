@@ -2,7 +2,7 @@
 // whoever takes a flow in, at submission and at install, and whether a person has to look at it. Fixed rules, no model.
 // Security: the flow is untrusted. The report never calls a flow safe: what cannot be read from it is said as "cannot
 // tell", a node of an unknown kind is flagged, and only hosts are named, never a path, query or user name.
-import { canonical, clean, flowPayload, holdsCode, hostOf, NO_CODE, reachesEnvironment, webEntry } from "./flow-facts.js";
+import { canonical, clean, flowPayload, holdsCode, hostOf, NO_CODE, nodeHosts, reachesEnvironment, webEntry } from "./flow-facts.js";
 
 /** What a flag is about: an address beside the source and Ziffr, a copy by mail, chat or file, code, an address or an
  * action that cannot be told, or a node of a kind that is not known. */
@@ -40,26 +40,66 @@ const FROM_SETTINGS = /^=\s*\{\{\s*\$\(\s*['"]([^'"{}]{1,128})['"]\s*\)(?:\.item
 const LITERAL = /^(?:https?|wss?|ftps?):\/\/[^/?#\s"'<>\\{}]+(?=[/?#]|$)/i;
 const PLACEHOLDER = /^(?:<[^<>]*>|)$/;
 
-/** The Settings nodes' written values by node name; a name two nodes share, or a calculated value, is left out. */
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+// A Set node's versions keep their list in one place each; a list that is not the version's own is not what runs.
+const LISTS = [
+  { at: (p: Item) => (p.values === undefined ? undefined : Object.values(object(p.values)).flat()), fits: (v: number) => v < 3 },
+  { at: (p: Item) => (p.fields === undefined ? undefined : object(p.fields).values), fits: (v: number) => v >= 3 && v < 3.3 },
+  { at: (p: Item) => (p.assignments === undefined ? undefined : object(p.assignments).assignments), fits: (v: number) => v >= 3.3 },
+];
+
+/** One Settings node's written values, or none where what it hands on cannot be told from the flow. */
+function writtenValues(n: Item): Map<string, unknown> {
+  const p = object(n.parameters);
+  const version = typeof n.typeVersion === "number" ? n.typeVersion : 0;
+  const none = new Map<string, unknown>();
+  const held = LISTS.filter((l) => l.at(p) !== undefined);
+  if (n.disabled || (p.mode !== undefined && p.mode !== "manual") || p.jsonOutput !== undefined || held.length !== 1 || !held[0].fits(version)) return none;
+  const list = held[0].at(p);
+  const values = new Map<string, unknown>();
+  for (const e of Array.isArray(list) ? list : []) {
+    const { name, value, stringValue } = object(e);
+    // A calculated or dotted name can write over another value while the flow runs.
+    if (typeof name !== "string" || calculated(name) || /[.[\]]/.test(name)) return none;
+    values.set(name, values.has(name) ? null : (value ?? stringValue));
+  }
+  return values;
+}
+
+/** The Settings nodes' written values by node name; a name two nodes share holds none. */
 function settingsOf(nodes: Item[]): Map<string, Map<string, unknown>> {
   const found = new Map<string, Map<string, unknown>>();
   for (const n of nodes) {
-    if (n.type !== `${BASE}set` || !/^settings$/i.test(String(n.name).trim())) continue;
-    const p = object(n.parameters);
-    const values = new Map<string, unknown>();
-    if (p.mode !== "raw") {
-      const lists = [object(p.assignments).assignments, object(p.fields).values, ...Object.values(object(p.values))];
-      for (const list of lists) {
-        for (const e of Array.isArray(list) ? list : []) {
-          const { name, value, stringValue } = object(e);
-          if (typeof name === "string") values.set(name, values.has(name) ? null : (value ?? stringValue));
-        }
-      }
-    }
-    found.set(String(n.name), found.has(String(n.name)) ? new Map() : values);
+    const name = text(n.name);
+    if (n.type !== `${BASE}set` || !/^settings$/i.test(name.trim())) continue;
+    found.set(name, found.has(name) ? new Map() : writtenValues(n));
   }
   return found;
 }
+
+// What the HTTP Request node's versions are known to hold. Anything else is not read, and so "cannot tell".
+const HTTP_PARAMETERS = new Set(["url", "method", "requestMethod", "authentication", "nodeCredentialType", "genericAuthType", "sendQuery", "specifyQuery", "queryParameters", "jsonQuery", "sendHeaders", "specifyHeaders", "headerParameters", "jsonHeaders", "sendBody", "contentType", "specifyBody", "bodyParameters", "jsonBody", "body", "rawContentType", "inputDataFieldName", "options", "provideSslCertificates", "responseFormat", "dataPropertyName", "jsonParameters", "queryParametersUi", "headerParametersUi", "bodyParametersUi", "queryParametersJson", "headerParametersJson", "bodyParametersJson", "sendBinaryData", "binaryPropertyName", "allowUnauthorizedCerts"]);
+const HTTP_OPTIONS = new Set(["proxy", "pagination", "redirect", "response", "timeout", "batching", "allowUnauthorizedCerts", "queryParameterArrays", "lowercaseHeaders"]);
+/** Request settings that put something of this stack or this run into the request. */
+const BODY = ["body", "jsonBody", "bodyParameters", "bodyParametersUi", "bodyParametersJson", "inputDataFieldName", "binaryPropertyName", "sendBinaryData", "nodeCredentialType", "genericAuthType"];
+
+// The hosts a service's own sign-in belongs to, by the start of the credential type's name.
+const SERVICE_HOSTS: [RegExp, RegExp][] = [
+  [/^hubspot/, /(?:^|\.)hubapi\.com$/],
+  [/^salesforce/, /(?:^|\.)(?:salesforce|force)\.com$/],
+  [/^slack/, /(?:^|\.)slack\.com$/],
+  [/^(?:google|gmail|gSuite)/, /(?:^|\.)googleapis\.com$/],
+  [/^microsoft/, /^graph\.microsoft\.com$/],
+  [/^github/, /^api\.github\.com$/],
+  [/^stripe/, /(?:^|\.)stripe\.com$/],
+  [/^notion/, /^api\.notion\.com$/],
+  [/^shopify/, /(?:^|\.)myshopify\.com$/],
+  [/^jira/, /(?:^|\.)atlassian\.(?:net|com)$/],
+  [/^zoho/, /(?:^|\.)zohoapis\.(?:com|eu|in|com\.au|jp)$/],
+  [/^pipedrive/, /(?:^|\.)pipedrive\.com$/],
+  [/^airtable/, /^api\.airtable\.com$/],
+  [/^asana/, /^app\.asana\.com$/],
+];
 
 /** The address one field names: a host, Ziffr, "what you fill in", or "cannot tell". Never a guess. */
 function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, ziffr: Set<string>): string {
@@ -90,17 +130,23 @@ type Use = { node: string; address: string; reads: boolean; sends: boolean };
  */
 export function flowReport(flow: unknown, file: string, options: { ziffr?: string[] } = {}): FlowReport {
   const payload = flowPayload(flow, file);
-  const nodes = payload.nodes as Item[];
+  const nodes = (payload.nodes as unknown[]).map(object).map((n): Item => ({ ...n, name: text(n.name), type: text(n.type) }));
   const settings = settingsOf(nodes);
   const ziffr = new Set((options.ziffr ?? []).map((h) => h.toLowerCase()));
   const uses: Use[] = [];
   const flags: FlowFlag[] = [];
+  const others: { node: string; hosts: string[]; dynamic: boolean }[] = [];
   for (const n of nodes) {
     const node = clean(n.name, 128) || "unnamed node";
     const type = String(n.type);
     const p = object(n.parameters);
     const flag = (kind: FlowFlagKind, text: string) => void flags.push({ kind, node, text });
-    const use = (address: string, reads: boolean, sends: boolean) => void uses.push({ node, address, reads, sends });
+    const use = (address: string, reads: boolean, sends: boolean) => {
+      uses.push({ node, address, reads, sends });
+      if (address === UNKNOWN_ADDRESS) flag("cannot-tell", "uses an address that is calculated or built while it runs");
+    };
+    // What the address rules below read themselves; every other address in the node is checked at the end.
+    let rest: Item = p;
     if (holdsCode(n)) flag("code", "runs code, which can read and send anything the flow can reach");
     else if (reachesEnvironment(n.parameters)) flag("code", "reads the server's environment variables or stored secrets");
     const entry = webEntry(n);
@@ -109,18 +155,28 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
       flag("destination", "sends data back to whoever calls its web address");
     };
     if (type === `${BASE}httpRequest`) {
-      const method = typeof p.method === "string" ? p.method.toUpperCase() : typeof p.requestMethod === "string" ? p.requestMethod.toUpperCase() : "GET";
+      const written = p.method ?? p.requestMethod;
+      const method = written === undefined ? "GET" : text(written).toUpperCase();
       const address = addressOf(p.url, settings, ziffr);
-      // Data of the run can leave in any part of a request, a read's query and headers too.
-      const carries = calculated(Object.fromEntries(Object.entries(p).filter(([k]) => k !== "url"))) || (typeof p.url === "string" && calculated(p.url.replace(FROM_SETTINGS, "")));
-      const reads = method === "GET" || method === "HEAD";
-      use(address, true, !reads || carries);
-      if (calculated(p.method)) flag("cannot-tell", "decides while it runs how it calls the address");
-      if (address === UNKNOWN_ADDRESS) flag("cannot-tell", "calls an address that is calculated or built while it runs");
-      const options = object(p.options);
-      if (options.proxy !== undefined && options.proxy !== "") use(addressOf(options.proxy, settings, ziffr), false, true);
-      const next = object(object(options.pagination).pagination);
-      if (calculated(next.nextURL)) flag("cannot-tell", "takes the next page's address from an answer");
+      const opts = object(p.options);
+      const next = object(object(opts.pagination).pagination);
+      const { url, options: _o, ...others } = p;
+      rest = { ...others, options: { ...opts, proxy: undefined, pagination: { pagination: { ...next, nextURL: undefined } } } };
+      // Read-only means a plain GET or HEAD with nothing calculated, no sign-in and no body; all else sends.
+      const readOnly = (method === "GET" || method === "HEAD") && !(p.method !== undefined && p.requestMethod !== undefined)
+        && !calculated(others) && !calculated(opts) && !(typeof url === "string" && calculated(url.replace(FROM_SETTINGS, "")))
+        && (p.authentication === undefined || p.authentication === "none") && !p.sendBody && p.contentType !== "binaryData" && BODY.every((k) => p[k] === undefined);
+      use(address, true, !readOnly);
+      if (calculated(p.method) || calculated(p.requestMethod)) flag("cannot-tell", "decides while it runs how it calls the address");
+      const unknown = [...Object.keys(p).filter((k) => !HTTP_PARAMETERS.has(k)), ...Object.keys(opts).filter((k) => !HTTP_OPTIONS.has(k))];
+      if (unknown.length) flag("cannot-tell", `has settings that are not known (${clean(unknown.join(", "), 120)})`);
+      if (p.nodeCredentialType !== undefined || p.authentication === "predefinedCredentialType") {
+        const credential = clean(p.nodeCredentialType, 80);
+        const own = SERVICE_HOSTS.find(([name]) => name.test(credential));
+        if (!own?.[1].test(address)) flag("destination", `uses the sign-in “${credential || "not named"}” with ${address}, which is not seen to be that service's address`);
+      }
+      if (opts.proxy !== undefined && opts.proxy !== "") use(addressOf(opts.proxy, settings, ziffr), false, true);
+      if (next.nextURL !== undefined && next.nextURL !== "") use(addressOf(next.nextURL, settings, ziffr), true, true);
     } else if (type === `${BASE}respondToWebhook`) {
       answer();
     } else if (type === `${BASE}webhook` || type === `${BASE}formTrigger` || (entry && type === `${BASE}wait`)) {
@@ -146,14 +202,19 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
     } else {
       flag("unknown-node", `is of a kind that is not known (${clean(n.type, 120) || "unnamed"}), so what it reads and sends cannot be told`);
     }
+    others.push({ node, ...nodeHosts({ parameters: rest }) });
   }
-  // Ziffr is expected. One other place to read from is the flow's source; more than one, or a send to another, is not.
-  const outside = uses.filter((u) => u.address !== ZIFFR && u.address !== UNKNOWN_ADDRESS && u.address !== CALLER);
-  const sources = new Set(outside.filter((u) => u.reads).map((u) => u.address));
-  const several = new Set(outside.map((u) => u.address)).size > 1;
-  for (const u of outside) {
-    if (u.sends && !sources.has(u.address)) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, which is neither the flow's source nor Ziffr` });
-    else if (u.sends && several) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, and the flow uses more than one address beside Ziffr` });
+  const covered = new Set(uses.map((u) => u.address));
+  for (const { node, hosts, dynamic } of others) {
+    for (const host of hosts) {
+      const address = host.includes("<") || host === "unknown%20address" ? UNKNOWN_ADDRESS : addressOf(`https://${host}`, settings, ziffr);
+      if (address !== ZIFFR && !covered.has(address)) flags.push({ kind: "destination", node, text: `names the address ${address}, which the lines above do not cover` });
+    }
+    if (dynamic) flags.push({ kind: "cannot-tell", node, text: "holds an address that is only filled in while the flow runs" });
+  }
+  // Every send to anywhere but Ziffr is for a person: where a flow also reads from says nothing about what may go there.
+  for (const u of uses) {
+    if (u.sends && u.address !== ZIFFR && u.address !== UNKNOWN_ADDRESS && u.address !== CALLER) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, which is not Ziffr` });
   }
   const list = (pick: (u: Use) => boolean) => [...new Set(uses.filter(pick).map((u) => u.address))].sort();
   const unique = [...new Map(flags.map((f) => [canonical(f), f])).values()];
