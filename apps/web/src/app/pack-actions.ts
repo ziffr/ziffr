@@ -8,6 +8,7 @@ import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
 import { installSolution, previewSolutionFile, removeSolution, type SolutionChoices } from "@ziffr/core/solutions";
 import { deletePackDraft } from "@ziffr/core/pack-drafts";
+import { setKitFavourite } from "@ziffr/core/kit-favourites";
 import { checkPackDraftOnGithub, importPackDraftFromGithub } from "@ziffr/core/pack-draft-github";
 import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, uploadPackDraft } from "@ziffr/core/pack-draft-upload";
 import { findPacks, installFromMarketplace, installMarketplaceSolution, readMarketplacePack, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
@@ -17,6 +18,14 @@ import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest,
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
 import { readPackUpdate, readUninstall, takeNewVersion, uninstallPack, updatePackFile } from "@ziffr/core/pack-updates";
+
+/** Marks or unmarks one Starter Kit as the viewer's own Favourite (spec 0140); the core checks the id and who asks. */
+export async function favouriteStarterKit(id: string, favourite: boolean) {
+  return attempt(async () => {
+    await setKitFavourite(await currentActor(), String(id ?? ""), favourite === true);
+    revalidatePath("/settings/starter-kits");
+  });
+}
 
 /** Deletes one of the viewer's own Pack Drafts (spec 0073); the core refuses anyone else's. */
 export async function removePackDraft(id: string) {

@@ -1,12 +1,12 @@
 "use client";
-// A Marketplace Pack as a card or a row (spec 0072; GLOSSARY: Marketplace, Pack, New creator, Sample Data): both give
-// the name, one sentence and whether the Workspace has it; a community Pack also names its author. A card adds one
-// Metric's tile, drawn with Sample Data, which follows when the Installation has fetched and checked the Pack's file, and a Pack
-// without one has a plain card; a row adds the Business Function and draws nothing. The listing is not signed: all of
-// it is shown as text. The browser only names Packs and versions.
+// A Marketplace Starter Kit as a card (specs 0072 and 0140; GLOSSARY: Marketplace, Starter Kit, New creator, Sample
+// Data): name, one sentence, author, price, whether the Workspace has it, what it contains and works with, and one
+// Metric's tile drawn with Sample Data, which follows when the Installation has fetched and checked the file (a kit
+// without one has a plain card). The listing is not signed: all of it is shown as text. The browser only names kits and
+// versions.
 import { Component, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronRight } from "lucide-react";
-import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
+import { ArrowRight, Check } from "lucide-react";
+import type { KitAbout } from "@ziffr/core/kit-browse";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -17,6 +17,7 @@ import { unwrap } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { KitFacts } from "./browse";
 
 /** How many Packs one question names. Server actions run one at a time, so a press waits for at most one question. */
 const BATCH = 4;
@@ -139,12 +140,12 @@ function OpenButton({ name, pending, onOpen, className }: { name: string; pendin
 /** The mark on a card of a Pack the Workspace has. */
 export const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
 
-/** Who made a community Pack, and whether that creator is new; nothing for one of Ziffr's. */
-function Creator({ listing: l }: { listing: MarketplaceListing }) {
-  if (l.id.startsWith("ziffr/")) return null;
+/** Who made it: "From Ziffr", or the author by name, a partner said to be one, and whether the creator is new. */
+function Creator({ listing: l, kit }: { listing: MarketplaceListing; kit: KitAbout }) {
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-      <span>By {l.author}</span>
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <span>{kit.author === "ziffr" ? "From Ziffr" : `By ${l.author}`}</span>
+      {kit.author === "partner" && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">Partner</span>}
       {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">New creator</span>}
     </p>
   );
@@ -157,7 +158,13 @@ type ShownListing = {
 };
 
 /** One of the few Marketplace Packs shown as a card; the whole card opens it. */
-export function MarketplacePackCard({ listing: l, drawing, because, tile = 0, installed, pending, onOpen, viewer, numberStyle }: ShownListing & {
+export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, tile = 0, installed, pending, onOpen, viewer, numberStyle }: ShownListing & {
+  /** What the kit is filtered and labelled by. */
+  kit: KitAbout;
+  /** The short sentence this Ziffr ships for one of its own kits; a moderator's description comes first. */
+  line?: string;
+  /** The Favourite button. */
+  heart?: React.ReactNode;
   drawing: PackCardDrawing | null | undefined;
   /** Which widget of the drawing the picture is made from (`cardTiles`). */
   tile?: number;
@@ -166,51 +173,29 @@ export function MarketplacePackCard({ listing: l, drawing, because, tile = 0, in
   viewer: string; numberStyle: NumberStyle;
 }) {
   return (
-    <li className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
+    <li data-kit={drawingName(l)} className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
       <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} />
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <h3 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]"><OpenButton name={l.name} pending={pending} onOpen={onOpen} /></h3>
+          <h3 className="min-w-0 flex-1 text-base leading-snug font-medium [overflow-wrap:anywhere]"><OpenButton name={l.name} pending={pending} onOpen={onOpen} /></h3>
           <span className="ml-auto flex shrink-0 items-center gap-2 leading-snug">
             {installed && <InstalledMark />}
             {/* Says that there is more to see. Only a cue: the card's one button lies over it. */}
             <span aria-hidden className="flex items-center gap-0.5 text-xs leading-5.5 text-muted-foreground group-hover/card:text-foreground group-has-focus-visible/card:text-foreground">
               <span>Details</span> <ArrowRight className="size-3" />
             </span>
+            {heart}
           </span>
         </div>
-        <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? drawing?.line ?? l.summary}</p>
+        <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
         {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
-        {l.priceText && <p className="text-xs font-medium [overflow-wrap:anywhere]">{l.priceText}</p>}
-        <Creator listing={l} />
+        <KitFacts kit={kit} />
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 pt-1">
+          <Creator listing={l} kit={kit} />
+          <p className="ml-auto text-xs font-medium [overflow-wrap:anywhere]">{l.priceText ?? (kit.priced ? "Paid" : "Free")}</p>
+        </div>
       </div>
     </li>
   );
 }
 
-/** A Marketplace Pack as one line of a list; the whole row opens it. Wraps to a few lines where there is little room. */
-export function MarketplacePackRow({ listing: l, line, installed, pending, onOpen }: ShownListing & {
-  /** The short sentence this Ziffr ships for one of its own Packs, shown instead of the listing's longer summary; a
-   * moderator's description still comes first, as on a card. */
-  line?: string;
-}) {
-  const areas = (l.audience?.functions ?? []).map((f) => BUSINESS_FUNCTION_LABELS[f]).filter(Boolean).join(", ");
-  return (
-    <li className="relative flex min-h-11 min-w-0 items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted has-focus-visible:bg-muted">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 @2xl:flex-row @2xl:items-center @2xl:gap-4">
-        <div className="min-w-0 @2xl:w-52 @2xl:shrink-0">
-          <div className="flex flex-wrap items-center gap-x-2 text-base leading-snug [overflow-wrap:anywhere]">
-            <OpenButton name={l.name} pending={pending} onOpen={onOpen} className="h-auto min-w-0 shrink text-left whitespace-normal" />
-            {installed && <InstalledMark />}
-          </div>
-          {l.priceText && <p className="text-xs font-medium [overflow-wrap:anywhere]">{l.priceText}</p>}
-          <Creator listing={l} />
-        </div>
-        <p className="line-clamp-2 min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere] @2xl:line-clamp-1">{l.description ?? line ?? l.summary}</p>
-        {/* Kept as a column also when empty, so that the sentences end at the same place. */}
-        <span className={cn("text-xs text-muted-foreground @2xl:w-32 @2xl:shrink-0", !areas && "@max-2xl:hidden")}>{areas}</span>
-      </div>
-      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-    </li>
-  );
-}

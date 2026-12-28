@@ -14,10 +14,10 @@ vi.mock("@/components/fill-from-zapier", () => ({ FillFromZapier: () => null }))
 vi.mock("@/components/fill-from-n8n", () => ({ FillFromN8n: () => null }));
 vi.mock("./find", () => ({ FindPacks: () => <p>The Marketplace search</p> }));
 vi.mock("./marketplace", () => ({ MarketplaceUpdate: ({ version }: { version: string }) => <button>Version {version} on the Marketplace…</button> }));
-vi.mock("./included", () => ({ IncludedPacks: () => <p>Ziffr&rsquo;s own Packs</p>, IncludedUpdate: () => null }));
+vi.mock("./included", () => ({ IncludedPacks: () => <p>Ziffr&rsquo;s own Packs</p>, IncludedUpdate: () => null, place: () => 0 }));
 vi.mock("./export", () => ({ ExportPack: () => <button>Export as Pack…</button> }));
-const actions = vi.hoisted(() => ({ removePackDraft: vi.fn(), checkDraftStatuses: vi.fn(), checkDraftStatus: vi.fn(), readPack: vi.fn(), readSolutionFile: vi.fn(async () => null) }));
-vi.mock("@/app/pack-actions", () => ({ removePackDraft: actions.removePackDraft, readPack: actions.readPack, readSolutionFile: actions.readSolutionFile, installPack: vi.fn() }));
+const actions = vi.hoisted(() => ({ favouriteStarterKit: vi.fn(), removePackDraft: vi.fn(), checkDraftStatuses: vi.fn(), checkDraftStatus: vi.fn(), readPack: vi.fn(), readSolutionFile: vi.fn(async () => null) }));
+vi.mock("@/app/pack-actions", () => ({ favouriteStarterKit: actions.favouriteStarterKit, removePackDraft: actions.removePackDraft, readPack: actions.readPack, readSolutionFile: actions.readSolutionFile, installPack: vi.fn() }));
 vi.mock("@/app/pack-draft-actions", () => ({ checkDraftStatuses: actions.checkDraftStatuses, checkDraftStatus: actions.checkDraftStatus }));
 vi.mock("@/app/pack-guide-actions", () => ({}));
 vi.mock("@/app/pack-setup-actions", () => ({}));
@@ -31,7 +31,7 @@ import { PacksScreen } from "./screen";
 
 const pack: ShownPack = {
   id: 7, packId: "northwind/club", name: "Sports club", version: "1.5.0", author: "Northwind", license: "MIT", summary: "The club's numbers.",
-  listing: { homepage: "https://example.org/club" }, logo: null, signed: true, source: "marketplace", reviewed: false, help: "guide", people: null,
+  about: { author: "community", priced: false, worksWith: [], contains: ["metrics"] }, listing: { homepage: "https://example.org/club" }, logo: null, signed: true, source: "marketplace", reviewed: false, help: "guide", people: null,
   addable: [{ repeat: "team", name: "team" }], installedAt: "2026-11-01T10:00:00.000Z", installedBy: "Ada",
   added: [{ kind: "metric", name: "Members" }, { kind: "metric", name: "Fees" }, { kind: "dashboard", name: "Club board" }],
 } as unknown as ShownPack;
@@ -64,10 +64,10 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; window.history.replaceState(null, "", "/settings/starter-kits"); });
 
 describe("the views each person gets", () => {
-  it("opens Find a Starter Kit for an Owner, with Installed counted and what needs a look said", async () => {
+  it("opens All for an Owner, with Installed counted and what needs a look said", async () => {
     await show({ ...owner, drafts: [draft], marketplace: { reachable: true, packs: [], full: false, suggested: [] }, updates: [{ installId: 7, version: "1.6.0" }], withdrawn: [{ installId: 7, reason: "Broken." }] });
-    expect(tabs()).toEqual(["Find a Starter Kit", "Installed (1)", "My Starter Kits (1)"]);
-    expect(selected()).toBe("Find a Starter Kit");
+    expect(tabs()).toEqual(["All", "Installed (1)", "Made by us (1)"]);
+    expect(selected()).toBe("All");
     expect(host.textContent).toContain("The Marketplace search");
     expect(host.textContent).toContain("Sports club was withdrawn from the Marketplace: Broken.");
     expect(host.textContent).toContain("Sports club: version 1.6.0 is on the Marketplace.");
@@ -78,21 +78,34 @@ describe("the views each person gets", () => {
     expect(offered()).toContain("Version 1.6.0 on the Marketplace…");
   });
 
-  it("leaves My Starter Kits out where it is not switched on", async () => {
-    await show(owner);
-    expect(tabs()).toEqual(["Find a Starter Kit", "Installed (1)"]);
+  it("keeps a Member's Favourites of installed kits, saved on the server and taken back when refused", async () => {
+    actions.favouriteStarterKit.mockResolvedValueOnce({ ok: true });
+    await show({ ...member, favourites: [] });
+    expect(tabs()).toEqual(["Favourites", "Installed (1)"]);
+    expect(selected()).toBe("Installed (1)");
+    await press("Favourite: Sports club");
+    expect(actions.favouriteStarterKit).toHaveBeenLastCalledWith("northwind/club", true);
+    expect(control("Favourite: Sports club").getAttribute("aria-pressed")).toBe("true");
+    actions.favouriteStarterKit.mockResolvedValueOnce({ ok: false, error: "No." });
+    await press("Favourite: Sports club");
+    expect(control("Favourite: Sports club").getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("gives a Member with Starter Kit Drafts Installed and My Starter Kits, and never Find a Starter Kit", async () => {
+  it("leaves My Starter Kits out where it is not switched on", async () => {
+    await show(owner);
+    expect(tabs()).toEqual(["All", "Installed (1)"]);
+  });
+
+  it("gives a Member with Starter Kit Drafts Installed and My Starter Kits, and never All", async () => {
     await show({ ...member, drafts: [], view: "find" });
-    expect(tabs()).toEqual(["Installed (1)", "My Starter Kits (0)"]);
+    expect(tabs()).toEqual(["Installed (1)", "Made by us (0)"]);
     expect(selected()).toBe("Installed (1)");
     expect(host.textContent).not.toContain("The Marketplace search");
   });
 
   it("opens the view the address names", async () => {
     await show({ ...owner, drafts: [draft], view: "mine" });
-    expect(selected()).toBe("My Starter Kits (1)");
+    expect(selected()).toBe("Made by us (1)");
   });
 
   it.each([
