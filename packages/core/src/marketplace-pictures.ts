@@ -8,6 +8,7 @@
 // Workspace is sent: the request names the path alone.
 import { MARKETPLACE_CONTRACT, MARKETPLACE_PICTURE_PATTERN } from "@ziffr/pack/marketplace";
 import type { Actor } from "./actor";
+import { fetchBudget } from "./marketplace-budget";
 import { marketplaceConfig, marketplaceTransport } from "./marketplace";
 import { wasListedPicture } from "./marketplace-listed";
 import { assertManages } from "./packs";
@@ -44,11 +45,8 @@ type Kept = MarketplacePicture & { until: number };
 const kept = new Map<string, Kept>();
 const failed = new Map<string, number>();
 const underWay = new Map<string, Promise<Kept | null>>();
-const waiting: (() => void)[] = [];
-let running = 0;
+const budget = fetchBudget(MARKETPLACE_PICTURES);
 let bytes = 0;
-const freshHour = (from: number) => ({ from, fetches: 0, by: new Map<string, number>() });
-let hour = freshHour(0);
 
 /** Forgets every kept picture, failure and count; for tests. */
 export function forgetMarketplacePictures(): void {
@@ -56,7 +54,7 @@ export function forgetMarketplacePictures(): void {
   failed.clear();
   underWay.clear();
   bytes = 0;
-  hour = freshHour(0);
+  budget.reset();
 }
 
 function drop(name: string): void {
@@ -75,28 +73,6 @@ function keep(name: string, entry: Kept): void {
     if (bytes <= MARKETPLACE_PICTURES.bytes) break;
     drop(oldest);
   }
-}
-
-async function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  if (running < MARKETPLACE_PICTURES.atOnce) running++;
-  else await new Promise<void>((go) => waiting.push(go));
-  try {
-    return await work();
-  } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
-  }
-}
-
-function mayFetch(workspaceId: string): boolean {
-  const now = Date.now();
-  if (now - hour.from >= 60 * 60 * 1000) hour = freshHour(now);
-  const own = hour.by.get(workspaceId) ?? 0;
-  if (hour.fetches >= MARKETPLACE_PICTURES.fetchesAnHour || own >= MARKETPLACE_PICTURES.fetchesAWorkspace) return false;
-  hour.fetches++;
-  hour.by.set(workspaceId, own + 1);
-  return true;
 }
 
 async function fetched(name: string, url: URL, env: Record<string, string | undefined>): Promise<Kept | null> {
@@ -134,8 +110,8 @@ export async function marketplacePicture(actor: Actor, path: unknown): Promise<M
   if ((failed.get(name) ?? 0) > Date.now()) return null;
   let going = underWay.get(name);
   if (!going) {
-    if ((running >= MARKETPLACE_PICTURES.atOnce && waiting.length >= MARKETPLACE_PICTURES.waiting) || !mayFetch(actor.workspaceId)) return null;
-    going = inTurn(() => fetched(name, new URL(path, url), settings)).finally(() => underWay.delete(name));
+    if (budget.queueFull() || !budget.mayFetch(actor.workspaceId)) return null;
+    going = budget.inTurn(() => fetched(name, new URL(path, url), settings)).finally(() => underWay.delete(name));
     underWay.set(name, going);
   }
   return going;

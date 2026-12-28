@@ -20,13 +20,13 @@ import { useBoxSize } from "@/views/use-box-size";
 import { cn } from "@/lib/utils";
 
 /** Where this server serves a picture a listing names. */
-export const pictureUrl = (path: string) => `/api/marketplace/picture?path=${encodeURIComponent(path)}`;
+const pictureUrl = (path: string) => `/api/marketplace/picture?path=${encodeURIComponent(path)}`;
 
 /** The screenshot a card shows: the first that is not of a phone, else the first. */
 export const cardShot = (l: Pick<MarketplaceListing, "screenshots">) => l.screenshots?.find((s) => !s.phone) ?? l.screenshots?.[0];
 
 /** Where a kit's own page is; its name goes with it, so that the page finds it beyond the newest list. */
-export const kitPagePath = (l: Pick<MarketplaceListing, "id" | "name">) => `/settings/starter-kits/kit/${l.id}?q=${encodeURIComponent(l.name)}`;
+const kitPagePath = (l: Pick<MarketplaceListing, "id" | "name">) => `/settings/starter-kits/kit/${l.id}?q=${encodeURIComponent(l.name)}`;
 
 /** A picture that leaves its room to `fallback` when it cannot be shown. */
 export function ListedPicture({ path, alt, className, fallback = null }: { path?: string; alt: string; className?: string; fallback?: React.ReactNode }) {
