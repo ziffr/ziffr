@@ -1,5 +1,5 @@
 // The stack helper's own settings (spec 0142, ticket #3812; GLOSSARY: Automation): which stacks it knows, where their n8n
-// is and the key to it. They come from the environment the assistant was set up with, or from a settings file in the
+// is and the key to it, and which Ziffr Workspace they belong to. They come from the environment the assistant was set up with, or from a settings file in the
 // helper's home folder, and never from a tool argument: a tool call only names a target.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,15 +10,15 @@ import { safeBaseUrl } from "./net.js";
 /** A target's name, as tool calls and commands give it: it is also a folder and file name. */
 const TARGET_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-/** One stack: its n8n and the key to it, its Ziffr and an Access Key to it (to move definitions), or both. */
-export type Target = { name: string; n8nUrl?: string; n8nApiKey?: string; ziffrUrl?: string; ziffrApiKey?: string; webhookUrl?: string };
+/** One stack: its n8n and the key to it, its Ziffr with an Access Key (to move definitions) and Workspace (where Feeds are claimed), and behind a tunnel its webhook address. */
+export type Target = { name: string; n8nUrl?: string; n8nApiKey?: string; ziffrUrl?: string; ziffrApiKey?: string; workspaceId?: string; webhookUrl?: string };
 
 /** Everything the helper was told: its two folders and its targets. */
 export type Settings = { home: string; folder: string; targets: Map<string, Target> };
 
 const fileShape = z.object({
   folder: z.string().optional(),
-  targets: z.record(z.string().regex(TARGET_NAME), z.object({ n8nUrl: z.string().optional(), n8nApiKey: z.string().optional(), ziffrUrl: z.string().optional(), ziffrApiKey: z.string().optional(), webhookUrl: z.string().optional() }).strict()).optional(),
+  targets: z.record(z.string().regex(TARGET_NAME), z.object({ n8nUrl: z.string().optional(), n8nApiKey: z.string().optional(), ziffrUrl: z.string().optional(), ziffrApiKey: z.string().optional(), workspaceId: z.string().max(80).optional(), webhookUrl: z.string().optional() }).strict()).optional(),
 }).strict();
 
 /** Refuses a file that holds secrets and that other users of this machine may read (not checked on Windows). */
@@ -48,9 +48,9 @@ export function readSettings(env: Record<string, string | undefined> = process.e
   const home = resolve(env.ZIFFR_STACK_HELPER_HOME || join(homedir(), ".ziffr-stack-helper"));
   const file = readSettingsFile(join(home, "settings.json"));
   const raw = new Map<string, Omit<Target, "name">>(Object.entries(file.targets ?? {}));
-  const fields = { N8N_URL: "n8nUrl", N8N_API_KEY: "n8nApiKey", ZIFFR_URL: "ziffrUrl", ZIFFR_API_KEY: "ziffrApiKey", WEBHOOK_URL: "webhookUrl" } as const;
+  const fields = { N8N_URL: "n8nUrl", N8N_API_KEY: "n8nApiKey", ZIFFR_URL: "ziffrUrl", ZIFFR_API_KEY: "ziffrApiKey", WORKSPACE_ID: "workspaceId", WEBHOOK_URL: "webhookUrl" } as const;
   for (const [key, value] of Object.entries(env)) {
-    const match = /^ZIFFR_STACK_(?!HELPER_)([A-Z0-9_]+?)_(N8N_URL|N8N_API_KEY|ZIFFR_URL|ZIFFR_API_KEY|WEBHOOK_URL)$/.exec(key);
+    const match = /^ZIFFR_STACK_(?!HELPER_)([A-Z0-9_]+?)_(N8N_URL|N8N_API_KEY|ZIFFR_URL|ZIFFR_API_KEY|WORKSPACE_ID|WEBHOOK_URL)$/.exec(key);
     if (!match || !value) continue;
     const name = match[1]!.toLowerCase().replaceAll("_", "-");
     raw.set(name, { ...raw.get(name), [fields[match[2] as keyof typeof fields]]: value });
@@ -66,6 +66,7 @@ export function readSettings(env: Record<string, string | undefined> = process.e
       ...(n8n ? { n8nUrl: safeBaseUrl(t.n8nUrl!), n8nApiKey: t.n8nApiKey! } : {}),
       ...(t.ziffrUrl ? { ziffrUrl: safeBaseUrl(t.ziffrUrl) } : {}),
       ...(t.ziffrApiKey ? { ziffrApiKey: t.ziffrApiKey } : {}),
+      ...(t.workspaceId ? { workspaceId: t.workspaceId.trim().toLowerCase() } : {}),
       ...(t.webhookUrl ? { webhookUrl: safeBaseUrl(t.webhookUrl) } : {}),
     });
   }
