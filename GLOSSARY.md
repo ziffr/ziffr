@@ -1221,6 +1221,14 @@ _Avoid_: Workflow engine, n8n (as the name of the Ziffr service)
 An importable file for an automation tool such as n8n or Make that joins Ziffr to another system, in one direction or the other: out, from a Webhook to Microsoft To Do, Google Tasks, Slack, Asana or Todoist; or in, from a system such as Google Sheets, Stripe or HubSpot through a Feed, to fill Metrics. It lives in the repository; Ziffr never runs it or holds the other system's credentials. A person may download one from Ziffr with their Ziffr's address and their Metrics already in it, and with a new Feed Key when they ask for one (on by default): whoever has that file can send values until the key is revoked.
 _Avoid_: Recipe (that is an Analysis Recipe), plugin, integration, flow
 
+**Stack Helper**:
+The small program on a developer's own machine (`@ziffr/stack-helper`) that moves an automation from one n8n to another and creates its credentials, run by an assistant or by commands. It holds the stacks' n8n keys; Ziffr never sees them. It keeps what belongs to the target: Settings values, credentials, schedule, on or off.
+_Avoid_: Agent, sync tool, deployer
+
+**Link File**:
+The Stack Helper's file for one target that says which development Metric and automation is which there. It holds no key, value or sign-in, and may be kept in a repository.
+_Avoid_: Mapping file, state file
+
 **Workspace Key**:
 The key a Workspace's sensitive data is encrypted with in the database: its values, the words people write and its Contacts' details. Each Workspace has its own, kept only wrapped by the Installation's key, and deleting the Workspace destroys it, so what is left of the Workspace can no longer be read. It is not end-to-end encryption: the Installation reads the data to check, combine and send it. The demo has none. Data written before a Workspace had a key is sealed by a job, which Installation Admins can follow on the Installation Settings page: they see how far it is and which key versions each Workspace has, never a key. An Installation Admin can change a Workspace's key, after an incident or when an Owner asks: a new key version takes over, and the old one is destroyed once nothing is sealed under it.
 _Avoid_: Tenant key, encryption key, data key, customer key

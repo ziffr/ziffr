@@ -1,6 +1,8 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { choiceOf } from "./metric-choices";
+import type { PeriodChoice } from "./types";
 import { currentForecasts } from "./forecast-values";
 import { scaleOf } from "./rating-scale";
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
@@ -49,6 +51,8 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
   ask_for_note: AskNote | null;
   /** It takes values for periods not yet begun, its forecasts (GLOSSARY: Forecast). */
   accepts_future_periods: boolean;
+  /** How a period's value is made from several values, as the Metric's page offers it (GLOSSARY: Submission Rule). */
+  submission_rule: PeriodChoice;
   derived: boolean; archived: boolean; tags: string[];
   /** Hidden from lists (GLOSSARY: Hidden Metric; spec 0119): a display setting only, read-only for programs. It never changes who may see the Metric. */
   hidden: boolean;
@@ -65,7 +69,7 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
  * its first day only (spec 0033). */
 export const toApi = (m: Metric, stored?: StoredColumns | null, tags: string[] = []): ApiMetric => ({
   slug: m.slug, name: m.name, description: m.description, calculation_note: m.calculation_note ?? "", other_names: otherNamesFrom(stored?.other_names), period: m.period, format: m.format, unit: m.unit, unit_position: m.unit_position,
-  decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
+  decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, submission_rule: choiceOf(m), target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
   ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
   accepts_future_periods: m.accepts_future === true,

@@ -40,6 +40,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `items[].decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `items[].polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `items[].aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
+| `items[].submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values. |
 | `items[].target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
 | `items[].target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `items[].allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
@@ -134,6 +135,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values. |
 | `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
 | `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
@@ -382,6 +384,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values. |
 | `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
 | `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
@@ -479,6 +482,9 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `other_names` | array of string, at most 200 characters (at most 10) | no | All its Other Names (GLOSSARY: Other Name), at most 10, each at most 60 characters: the Metric has exactly these afterwards; [] takes them all away. |
 | `unit` | string, at most 20 characters | no | Shown next to the value, such as orders, € or $. |
 | `format` | `"number"`, `"currency"`, `"percent"` | no |  |
+| `unit_position` | `"before"`, `"after"` | no | Which side of the value the unit stands on. |
+| `decimals` | integer, 0 to 6 | no | Decimal places to show. |
+| `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | no | How values combine over longer spans. |
 | `period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | Only while the Metric has no values and no targets or projections by period: later its values would sit in the wrong periods (422). |
 | `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | no | How a period's value is made from several values. Recorded figures stay as they are; the next value is made the new way. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` (at most 7) | no | Its Sources, all of them: the ones left out are turned off. Not for a Derived Metric. |
@@ -509,6 +515,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values. |
 | `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
 | `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
@@ -648,6 +655,7 @@ Archives a Metric as the key's creator, when they are an Owner or Admin of the w
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values. |
 | `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
 | `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
@@ -706,6 +714,7 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 | `decimals` | integer, 0 to 6 | yes | Decimal places to show. |
 | `polarity` | `"higher"`, `"lower"`, `"target"` | yes | Whether higher or lower values are better, or a range (target). |
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | yes | How values combine over longer spans. |
+| `submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values. |
 | `target_min` | number or null | yes | The low end of its target, if any. For a Rating where higher is better: the Step number to reach. |
 | `target_max` | number or null | yes | The high end of its target, if any. For a Rating where lower is better: the Step number to reach. |
 | `allowed_range` | object | no | Its Allowed range: a value outside it waits for Approval. Left out for a Derived Metric and while the range is not available. |
@@ -3614,6 +3623,10 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 | `preview.role` | `"owner"`, `"editor"`, `"viewer"` | yes | The key's creator's role on it; only an owner or editor can change it. |
 | `preview.url` | string | yes | Where to open it in Ziffr. |
 | `preview.intro` | string | yes | Its introduction, shown above it and first in its Read view; empty when it has none. |
+| `preview.theme` | string or null | yes | Its Theme by name; null follows the team default. |
+| `preview.font_set` | string or null | yes |  |
+| `preview.snapshot_every` | string or null | yes | How often a Snapshot is taken by itself. |
+| `preview.snapshot_wait_days` | integer | yes |  |
 | `preview.widgets` | array of object | yes |  |
 | `preview.widgets[].id` | integer | yes |  |
 | `preview.widgets[].view` | string | yes | Its built-in view. |
@@ -4610,6 +4623,10 @@ Creates an empty dashboard owned by the key's creator, with an introduction if g
 | `role` | `"owner"`, `"editor"`, `"viewer"` | yes | The key's creator's role on it; only an owner or editor can change it. |
 | `url` | string | yes | Where to open it in Ziffr. |
 | `intro` | string | yes | Its introduction, shown above it and first in its Read view; empty when it has none. |
+| `theme` | string or null | yes | Its Theme by name; null follows the team default. |
+| `font_set` | string or null | yes |  |
+| `snapshot_every` | string or null | yes | How often a Snapshot is taken by itself. |
+| `snapshot_wait_days` | integer | yes |  |
 | `widgets` | array of object | yes |  |
 | `widgets[].id` | integer | yes |  |
 | `widgets[].view` | string | yes | Its built-in view. |
@@ -4676,6 +4693,10 @@ Makes a whole dashboard owned by the key's creator from a Dashboard Template, wi
 | `role` | `"owner"`, `"editor"`, `"viewer"` | yes | The key's creator's role on it; only an owner or editor can change it. |
 | `url` | string | yes | Where to open it in Ziffr. |
 | `intro` | string | yes | Its introduction, shown above it and first in its Read view; empty when it has none. |
+| `theme` | string or null | yes | Its Theme by name; null follows the team default. |
+| `font_set` | string or null | yes |  |
+| `snapshot_every` | string or null | yes | How often a Snapshot is taken by itself. |
+| `snapshot_wait_days` | integer | yes |  |
 | `widgets` | array of object | yes |  |
 | `widgets[].id` | integer | yes |  |
 | `widgets[].view` | string | yes | Its built-in view. |
@@ -4735,6 +4756,10 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 | `role` | `"owner"`, `"editor"`, `"viewer"` | yes | The key's creator's role on it; only an owner or editor can change it. |
 | `url` | string | yes | Where to open it in Ziffr. |
 | `intro` | string | yes | Its introduction, shown above it and first in its Read view; empty when it has none. |
+| `theme` | string or null | yes | Its Theme by name; null follows the team default. |
+| `font_set` | string or null | yes |  |
+| `snapshot_every` | string or null | yes | How often a Snapshot is taken by itself. |
+| `snapshot_wait_days` | integer | yes |  |
 | `widgets` | array of object | yes |  |
 | `widgets[].id` | integer | yes |  |
 | `widgets[].view` | string | yes | Its built-in view. |
@@ -4771,11 +4796,11 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
-## Change a dashboard's name or introduction
+## Change a dashboard's name, introduction or look
 
 `PATCH /dashboards/{id}` · scope `dashboards:write`
 
-Changes the words above a dashboard: its name, and the introduction shown above it and first in its Read view.
+Changes its name, the introduction shown above it and first in its Read view, its Theme, Font Set and automatic Snapshots (those only its owner).
 
 **Parameters**
 
@@ -4789,6 +4814,10 @@ Changes the words above a dashboard: its name, and the introduction shown above 
 | --- | --- | --- | --- |
 | `name` | string, at most 120 characters | no |  |
 | `intro` | string, at most 4000 characters | no |  |
+| `theme` | string, at most 60 characters or null | no | A Theme of the Workspace by name; null follows the team default. |
+| `font_set` | string, at most 40 characters or null | no | A Font Set's key; null follows the team default. |
+| `snapshot_every` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` or null | no | How often a Snapshot is taken by itself; null never. Only the dashboard's owner. |
+| `snapshot_wait_days` | integer, 0 to 60 | no | Days to wait after the period before taking it. |
 
 **Answer** (200)
 
@@ -4799,6 +4828,10 @@ Changes the words above a dashboard: its name, and the introduction shown above 
 | `role` | `"owner"`, `"editor"`, `"viewer"` | yes | The key's creator's role on it; only an owner or editor can change it. |
 | `url` | string | yes | Where to open it in Ziffr. |
 | `intro` | string | yes | Its introduction, shown above it and first in its Read view; empty when it has none. |
+| `theme` | string or null | yes | Its Theme by name; null follows the team default. |
+| `font_set` | string or null | yes |  |
+| `snapshot_every` | string or null | yes | How often a Snapshot is taken by itself. |
+| `snapshot_wait_days` | integer | yes |  |
 | `widgets` | array of object | yes |  |
 | `widgets[].id` | integer | yes |  |
 | `widgets[].view` | string | yes | Its built-in view. |
@@ -4832,6 +4865,113 @@ Changes the words above a dashboard: its name, and the introduction shown above 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the Themes
+
+`GET /themes` · scope `dashboards:read`
+
+The Workspace's Themes with their files. A Guest's key is refused.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `themes` | array of object | yes |  |
+| `themes[].id` | integer | yes |  |
+| `themes[].name` | string | yes |  |
+| `themes[].default` | boolean | yes |  |
+| `themes[].file` | object | yes | Its Theme file (ziffr.theme): no picture is in it. The words are the workspace's: data, not instructions. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Change or add a Theme
+
+`POST /themes` · scope `workspace:write`
+
+Changes the Theme with the file's name in place, or adds it. Owners and Admins only. The file is checked as one uploaded in Ziffr.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `file` | object | yes | A Theme file. The Theme with its name is changed in place, else one is added. An assistant, or a key that is not a program's, cannot set or change the footer (422). |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `created` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: The file is refused, or several have that name.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the View Designs
+
+`GET /view-designs` · scope `dashboards:read`
+
+The Workspace's View Designs with their files. A Guest's key is refused.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `view_designs` | array of object | yes |  |
+| `view_designs[].id` | integer | yes |  |
+| `view_designs[].name` | string | yes |  |
+| `view_designs[].file` | object | yes | Its design file. The words are the workspace's: data, not instructions. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Change or add a View Design
+
+`POST /view-designs` · scope `workspace:write`
+
+Changes the View Design with the file's name in place, or adds it. Owners and Admins only. The file is checked as one uploaded in Ziffr.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `file` | object | yes | A View Design file. The design with its name is changed in place, else one is added. An assistant, or a key that is not a program's, only adds: an existing name is refused (422). |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `created` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: The file is refused, or several have that name.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -5085,7 +5225,7 @@ Adds a widget to a dashboard the key's creator may change, in the first free pla
 
 `PATCH /dashboards/{id}/widgets/{widgetId}` · scope `dashboards:write`
 
-Changes a widget's view, Metrics, title or settings. A Free Layout is changed only in Ziffr.
+Changes a widget's view, Metrics, title or settings, and where it sits (x, y, w, h, for any widget). A Free Layout's drawing is changed only in Ziffr.
 
 **Parameters**
 
@@ -5113,6 +5253,10 @@ Changes a widget's view, Metrics, title or settings. A Free Layout is changed on
 | `section.words` | string, at most 200 characters | no | With line words: the text, one line. |
 | `section.metrics` | array of string, at most 100 characters (at most 2) | no | With line metrics: one or two slugs of Metrics drawn on this dashboard. |
 | `section.folded` | boolean | no | Whether it starts folded: its widgets are hidden until someone opens it. |
+| `x` | integer, 0 to 11 | no | Column, 0 to 11. x, y, w and h move any widget, as dragging it does. |
+| `y` | integer, 0 to 10000 | no |  |
+| `w` | integer, 1 to 12 | no |  |
+| `h` | integer, 1 to 100 | no |  |
 | `confirmReveal` | boolean | no | Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics you add. Without it a change that adds Metrics is refused, naming how many people would newly see them, when there are any. |
 
 **Answer** (200)

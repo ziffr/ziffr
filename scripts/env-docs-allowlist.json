@@ -62,5 +62,10 @@
   "ZIFFR_TIMING_ORDINARY": "Dev only: how many ordinary Metrics that timing test seeds.",
   "ZIFFR_TIMING_RUNS": "Dev only: how many runs that timing test takes the median of.",
   "ZIFFR_TIMING_WEEKS": "Dev only: how many weeks of values that timing test seeds for each Metric.",
-  "ZIFFR_TRIAL_LIMIT_OTHER": "Test only: an example of a name that is not a Trial Limit."
+  "ZIFFR_TRIAL_LIMIT_OTHER": "Test only: an example of a name that is not a Trial Limit.",
+  "ZIFFR_STACK_LIVE_N8N_API_KEY": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern).",
+  "ZIFFR_STACK_LIVE_N8N_URL": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern).",
+  "ZIFFR_STACK_MY_LIVE_N8N_API_KEY": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern).",
+  "ZIFFR_STACK_MY_LIVE_N8N_URL": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern).",
+  "ZIFFR_STACK_OTHER_N8N_URL": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern)."
 }

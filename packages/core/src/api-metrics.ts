@@ -6,6 +6,8 @@
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
+import { AGGREGATIONS } from "./metric-choices";
+import { UNIT_POSITIONS } from "./units";
 import { PERIOD_CHOICES } from "./metric-choices";
 import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
@@ -353,6 +355,12 @@ export type ApiMetricPatch = {
   other_names?: string[];
   unit?: string;
   format?: "number" | "currency" | "percent";
+  /** Which side of the value the unit stands on. */
+  unit_position?: "before" | "after";
+  /** Digits after the point, 0 to 6. */
+  decimals?: number;
+  /** How periods add up (GLOSSARY: Aggregation). */
+  aggregation?: "sum" | "average" | "last" | "none";
   /** Only while the Metric has no values and no targets or projections by period (the core says so otherwise). */
   period?: "day" | "week" | "month" | "quarter" | "year";
   submission_rule?: PeriodChoice;
@@ -417,6 +425,9 @@ function assertPatchWords(p: ApiMetricPatch): void {
   word(p.submission_rule, RULE_WORDS, "The submission rule");
   word(p.polarity, POLARITY_WORDS, "The polarity");
   word(p.ask_for_note, [...ASK_NOTE], "ask_for_note");
+  word(p.unit_position, [...UNIT_POSITIONS], "unit_position");
+  word(p.aggregation, AGGREGATIONS, "The aggregation");
+  if (p.decimals !== undefined && !(Number.isInteger(p.decimals) && p.decimals >= 0 && p.decimals <= 6)) throw new MetricChangeRefused("Decimals must be a whole number from 0 to 6.");
 }
 
 /** The Metric a key with metrics:edit is about to change, and its creator as a person's Actor. A Metric that is
@@ -453,11 +464,11 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   if (lo !== null && hi !== null && lo > hi) throw new MetricChangeRefused("The lower target is above the upper one.");
   for (const v of [p.target_min, p.target_max]) if (v !== undefined && v !== null && !inRange(v)) throw new MetricChangeRefused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
   const range = rangeAsked(p);
-  // Only these parts, whatever else the patch holds: never the unit's side, the decimals or the Aggregation.
+  // Only these parts, whatever else the patch holds.
   // Other Names are untrusted words: checked before the first change.
   assertOtherNames(p.other_names, p.name ?? metric.name);
   const details = {
-    name: p.name, description: p.description, calculationNote: p.calculation_note, otherNames: p.other_names, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
+    name: p.name, description: p.description, calculationNote: p.calculation_note, otherNames: p.other_names, unit: p.unit, unitPosition: p.unit_position, decimals: p.decimals, aggregation: p.aggregation, format: p.format, period: p.period, submissionRule: p.submission_rule,
     polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note, acceptsFuture: p.accepts_future_periods, ...range,
   };
   const named = p.sources === undefined ? undefined : sourcesFrom(p.sources);
@@ -478,7 +489,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     await updateMetricDetails(creator, metric.id as number, details).catch(refusedWithReason);
     // A key's change of what a Metric is called or says is read by other people and their assistants: the Audit Log names
     // the key and the fields (never the words, which are sealed).
-    const fields = (["name", "description", "calculation_note", "other_names", "unit", "format", "period", "submission_rule", "ask_for_note", "accepts_future_periods"] as const).filter((f) => p[f] !== undefined);
+    const fields = (["name", "description", "calculation_note", "other_names", "unit", "unit_position", "format", "decimals", "aggregation", "period", "submission_rule", "ask_for_note", "accepts_future_periods"] as const).filter((f) => p[f] !== undefined);
     if (actor.key) await auditDetailsChanged(creator, metric, fields);
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });

@@ -16,7 +16,8 @@ export type WorkspaceDesign = { id: number; name: string; body: ViewDesign; adde
 /** At most this many designs in a Workspace, so the list stays one people can choose from. */
 export const MAX_WORKSPACE_DESIGNS = 100;
 
-// A person, not a program: Access Keys and Feeds have no say over the Workspace's designs.
+// Takes a person's Actor, never a key itself. Programs reach these only through api-appearance.ts, as the key's creator
+// and with the scope workspace:write (spec 0142).
 function assertPerson(actor: Actor) {
   if ((actor as { key?: unknown }).key) throw new Forbidden();
 }
@@ -67,6 +68,20 @@ export async function addViewDesign(actor: Actor, text: string): Promise<AddResu
   if (error || !data) throw new Error("The View Design could not be added.");
   await audit(actor, { kind: "view_design.added", object: { type: "view_design", id: Number(data.id), name: res.design.name } });
   return { ok: true, id: Number(data.id) };
+}
+
+/** Replaces a View Design of the Workspace in place, from the text of its file (Owners and Admins; audited). Widgets drawn with it keep their copy, as when it is removed. */
+export async function changeViewDesign(actor: Actor, id: number, text: string): Promise<AddResult> {
+  assertManages(actor);
+  if (!Number.isInteger(id)) throw new Forbidden();
+  const res = checkViewDesign(typeof text === "string" ? text : "");
+  if (!res.ok) return res;
+  if (res.design.analysis) await (await import("./analyses-save")).assertRecipesAllowed(actor);
+  const { data, error } = await db().from("view_designs").update({ name: res.design.name, body: res.design }).eq("id", id).eq("workspace_id", actor.workspaceId).select("id");
+  if (error) throw new Error("The View Design could not be changed.");
+  if (!data?.length) throw new Forbidden();
+  await audit(actor, { kind: "view_design.changed", object: { type: "view_design", id, name: res.design.name } });
+  return { ok: true, id };
 }
 
 /** Removes a View Design from the Workspace (Owners and Admins; audited). Widgets drawn with it keep their copy. */
