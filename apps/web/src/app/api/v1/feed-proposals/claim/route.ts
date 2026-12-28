@@ -10,7 +10,7 @@ import { ClaimFeedProposal } from "../../schemas";
 export const dynamic = "force-dynamic";
 
 /** Claims a confirmed proposal. */
-export async function POST(req: Request): Promise<Response> {
+export const POST = async (req: Request): Promise<Response> => {
   const failed = () => apiError("unprocessable", new FeedClaimRefused().message);
   try {
     if (req.headers.has("authorization")) return failed();
@@ -23,4 +23,4 @@ export async function POST(req: Request): Promise<Response> {
     console.error("A Feed claim could not be answered:", e instanceof Error ? e.name : "unknown");
     return failed();
   }
-}
+};
