@@ -10,7 +10,7 @@ import { safeBaseUrl } from "./net.js";
 /** A target's name, as tool calls and commands give it: it is also a folder and file name. */
 const TARGET_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-/** One stack: its n8n, the key to it, and its Ziffr (used when Feeds are claimed, a later ticket). */
+/** One stack: its n8n, the key to it, and its Ziffr (where Feeds are claimed). */
 export type Target = { name: string; n8nUrl: string; n8nApiKey: string; ziffrUrl?: string };
 
 /** Everything the helper was told: its two folders and its targets. */

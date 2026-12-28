@@ -421,7 +421,7 @@ It gets, once:
 
 The workflow holds no key. The helper creates the one n8n credential from `credential`, limited to `allowedDomain` where n8n supports it, and imports the workflow.
 
-**What a helper must do.** Take Ziffr's and n8n's addresses from its own settings, never from the assistant. Use HTTPS, or localhost. Follow no redirects. Never put the code, the verifier or the key into a tool result, an error or a log.
+**What a helper must do.** Take Ziffr's and n8n's addresses from its own settings, never from the assistant. Use HTTPS, or localhost. Follow no redirects. Never put the code, the verifier or the key into a tool result, an error or a log. The [Stack Helper](../../packages/stack-helper/README.md#set-up-a-feed) does these steps for n8n.
 
 A proposal ends after 7 days; a person has at most 10 open and makes at most 30 a day; a proposal names at most 50 Metrics. A code works once, for 10 minutes, and **New code** cancels the one before. Claims are limited per network address and per Installation. Every refused claim gets the same answer. If the answer is lost after a claim, revoke the key, then ask for a new code on the same proposal. The Audit Log records proposed, confirmed, declined, new code, claimed, failed claim and key created, and the person gets a notice when the key was fetched.
 
