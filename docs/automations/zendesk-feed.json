@@ -596,6 +596,90 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "zendesk-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "06c62e2b-6c59-5511-b08b-8c0b81adf697",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "018d151e-1c15-5db4-85f0-8767bf71a9c1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr change call"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "f6f8fe28-4f69-582a-853a-725237a57f97",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "f9c8a1f2-1d89-57f5-b5f9-44c38e4bf6db",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "2d443702-591a-540b-815e-aa8942fccedb"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "3882b270-4015-5988-ba00-65889f66da62",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day at 9 is on.\nWhen something changes: switch on Something changed, switch off Every day at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nIn Zendesk Admin Center: Apps and integrations > Webhooks: a webhook for this address with the authentication type API key, header name Authorization; then a trigger on tickets that uses it.\n\nMake the credential \"Ziffr change call\" (Header Auth): Name Authorization, Value Bearer and a long random word of yours. Send that same header from the source.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right login does nothing. Many calls within a minute end in one read.\n\nThese figures are filled for periods that have ended, so a call brings no number earlier than its period ends.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "6c67b55f-f9de-5f22-8f1c-e819e8229d50",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1300,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "b9c9b30c-9e58-5834-9633-02b8785a5e94",
       "name": "When clicking ‘Execute workflow’",
@@ -766,6 +850,50 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

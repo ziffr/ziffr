@@ -7,3 +7,6 @@ export const AUTOMATION_URL: string | null = process.env.ZIFFR_AUTOMATION_URL ||
 
 /** The Ziffr address written into a downloaded n8n workflow: the one the bundled Automation can reach, else the site's own. */
 export const N8N_REACHES_ZIFFR: string = process.env.ZIFFR_AUTOMATION_ZIFFR_URL || SITE_URL;
+
+/** The public base address of the bundled Automation's webhooks (a domain, or a tunnel or proxy of the operator's), or "" when unknown. */
+export const AUTOMATION_WEBHOOK_URL: string = process.env.ZIFFR_AUTOMATION_WEBHOOK_URL || "";

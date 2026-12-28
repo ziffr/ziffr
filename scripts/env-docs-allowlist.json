@@ -1,6 +1,7 @@
 {
   "ZIFFR_AUTOMATION_DATA_DIR": "Tests only: where docker/init.mjs looks for the bundled Automation's database.",
   "ZIFFR_AUTOMATION_DIR": "Tests only: where docker/init.mjs writes the bundled Automation's settings.",
+  "ZIFFR_AUTOMATION_WEBHOOK_URL": "Set by the operator for a tunnel or own proxy (docker/README.md); docker/init.mjs hands the app the public address it worked out.",
   "ZIFFR_AUTOMATION_URL": "Set by docker/init.mjs for the app when the self-install's Automation is on; not set by an operator.",
   "ZIFFR_AUTOMATION_ZIFFR_URL": "Set by docker/init.mjs for the app: the address the bundled Automation reaches Ziffr at; not set by an operator.",
   "ZIFFR_PROXY_SITES_DIR": "Tests only: where docker/init.mjs writes the proxy's extra sites.",

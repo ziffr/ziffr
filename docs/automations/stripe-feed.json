@@ -603,6 +603,125 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stripe-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "321b2318-3cf9-53dc-99b9-7605d63bd522",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1100,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "ce68d3e1-07eb-5b31-8ed4-b025e2a120be"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4a50fb65-2871-5deb-bce4-436a09be6c07",
+              "name": "signingSecret",
+              "value": "REPLACE-WITH-THE-SIGNING-SECRET",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "id": "a920405d-8009-52c6-b805-a60ae5f61a4e",
+      "name": "Webhook settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -880,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Is this call really from Stripe? The signature is over the raw body, compared in constant time. Anything else is\n// dropped: this node returns nothing, so no later node runs. Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.\nconst crypto = require('crypto');\nconst input = $input.first().json;\nconst headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst secret = String(input.signingSecret || '').trim();\nif (!secret || secret.startsWith('REPLACE')) return [];\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (raw.length === 0 || raw.length > 1000000) return [];\nconst m = Object.fromEntries(String(headers['stripe-signature'] || '').split(',').filter((p) => p.startsWith('t=')).map((p) => ['t', p.slice(2)]));\nconst given = String(headers['stripe-signature'] || '').split(',').filter((p) => p.startsWith('v1=')).map((p) => p.slice(3));\nif (!/^\\d{1,12}$/.test(m.t || '') || Math.abs(Date.now() / 1000 - Number(m.t)) > 300) return [];\nconst expected = crypto.createHmac('sha256', secret).update(Buffer.concat([Buffer.from(m.t + '.'), raw])).digest('hex');\nconst ok = given.some((v) => v.length === expected.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(expected)));\nreturn ok ? [{ json: {} }] : [];\n"
+      },
+      "id": "719db39f-34d1-54c2-a549-8878ce3cde77",
+      "name": "Check the signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "024805ca-89f7-5df2-b990-b43e4b19dc6c",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "4323240a-405c-5eff-a5cc-0a1c52ef3c8e",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "894b5f83-b389-5734-8539-2a6090b0bb0a"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "1e15e8e3-a382-5835-b6f8-0f6fb348c337",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only On the 1st at 9 is on.\nWhen something changes: switch on Something changed, switch off On the 1st at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nIn Stripe: Developers > Webhooks > add an endpoint with this address and the events that change your numbers (such as customer.subscription.updated and invoice.paid). Copy its signing secret (whsec_...) into Webhook settings: signingSecret.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right signature does nothing. Many calls within a minute end in one read.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "30857e39-9be9-5d78-8c4e-6eeee748086d",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1740,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "d9ff53fa-f522-5e53-a2b5-d704a30c4b04",
       "name": "When clicking ‘Execute workflow’",
@@ -762,6 +881,72 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "Webhook settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook settings": {
+      "main": [
+        [
+          {
+            "node": "Check the signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the signature": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

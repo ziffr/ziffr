@@ -526,6 +526,90 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "excel-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "58c7fdd0-b34a-5c88-9c22-593bd87e0650",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "c5bc962a-ebeb-5849-9598-a235179ff6c4",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr change call"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "b52f45f3-e157-56f6-a5d8-cb2032998757",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "46a4d968-4b72-507c-945c-4db652ad95b8",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "c7ae4f61-cf93-5e9f-9cc1-ce2e82e08e77"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "c416496a-e029-54b8-85fa-98f34d75f0e5",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day at 9 is on.\nWhen something changes: switch on Something changed, switch off Every day at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nIn Power Automate: a flow that starts on a change of the workbook (OneDrive or SharePoint, When a file is modified) with an HTTP action (a premium action): POST to the address, header Authorization. Excel itself cannot call an address.\n\nMake the credential \"Ziffr change call\" (Header Auth): Name Authorization, Value Bearer and a long random word of yours. Send that same header from the source.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right login does nothing. Many calls within a minute end in one read.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "ddbe6f6b-4eed-5bd0-b6c9-5da70f0c29f4",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1300,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "c65a2924-edf3-50b7-8f14-a1c0d4f6d0ef",
       "name": "When clicking ‘Execute workflow’",
@@ -674,6 +758,50 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

@@ -581,6 +581,90 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "servicenow-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "2b622783-fc00-5206-9cc6-ede7358c7539",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "c0c1ebe7-ac1b-5bbe-8f7f-b2bc5b74f177",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr change call"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "1132d1c7-7484-5734-9f1c-312bf95fcb09",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "2bb026a8-f9e1-5fa0-83d1-fbcf24b26fe6",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "9654805a-b72b-5a91-a1b2-7cd00529c920"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "4b46397d-6dfe-5015-a1bd-2f27b58b480c",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day at 9 is on.\nWhen something changes: switch on Something changed, switch off Every day at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nIn ServiceNow: a Business Rule (after, async) on the tables you count, that sends an outbound REST message to this address with the header Authorization.\n\nMake the credential \"Ziffr change call\" (Header Auth): Name Authorization, Value Bearer and a long random word of yours. Send that same header from the source.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right login does nothing. Many calls within a minute end in one read.\n\nThese figures are filled for periods that have ended, so a call brings no number earlier than its period ends.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "91aeb31a-ec2c-51fa-8fd5-b1f2be4c2ce1",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1300,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "80f93cb5-9f87-599a-911d-2fd2b0cd56a5",
       "name": "When clicking ‘Execute workflow’",
@@ -751,6 +835,50 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

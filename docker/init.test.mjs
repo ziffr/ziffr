@@ -84,7 +84,10 @@ test("with a domain the editor is public only once an owner account is set", () 
   withInit(base, ({ result, read, again }) => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, /can claim it/);
-    assert.doesNotMatch(read("automation.caddy"), /automation\.ziffr\.example\.com \{/);
+    // Webhooks and forms are served publicly before there is an owner account; the editor, API, MCP and owner set-up are not.
+    const closed = read("automation.caddy");
+    assert.match(closed, /https:\/\/automation\.ziffr\.example\.com \{\n\t@hooks path \/webhook\/\* \/webhook-waiting\/\* \/form\/\* \/form-waiting\/\*\n\thandle @hooks \{\n\t\treverse_proxy automation:5678\n\t\}\n\thandle \{\n\t\trespond 404/);
+    assert.doesNotMatch(closed, /https:\/\/automation\.ziffr\.example\.com \{\n\trespond \/rest/);
     assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_URL"), "http://localhost:5678");
     assert.equal(read("ca-needed"), null);
 
@@ -208,5 +211,18 @@ test("a password for the Automation owner in the settings stops the start: only 
       assert.doesNotMatch(result.stderr, /a-long-password/);
       assert.equal(read("app.env"), null);
     });
+  }
+});
+
+test("the hooks-only port and the public webhook address: what a tunnel or own proxy uses", () => {
+  withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_WEBHOOK_URL: "https://hooks.example.org/" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(read("automation.caddy"), /\nhttp:\/\/:8678 \{\n\t@hooks path/);
+    assert.equal(value(read("automation.env"), "WEBHOOK_URL"), "https://hooks.example.org/");
+    assert.equal(value(read("automation.env"), "N8N_EDITOR_BASE_URL"), "http://localhost:5678");
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "https://hooks.example.org");
+  });
+  for (const bad of ["http://hooks.example.org", "https://user:pw@hooks.example.org", "https://hooks.example.org/path"]) {
+    withInit({ COMPOSE_PROFILES: "automation", ZIFFR_AUTOMATION_WEBHOOK_URL: bad }, ({ result }) => assert.notEqual(result.status, 0, bad));
   }
 });

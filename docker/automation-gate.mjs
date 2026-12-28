@@ -11,4 +11,11 @@ for (const port of new Set([443, Number(process.env.ZIFFR_HTTPS_PORT || 443)])) 
     to.on("error", () => from.destroy());
   }).listen(port);
 }
+// The hooks-only port for a tunnel or own proxy (compose.yml publishes it on 127.0.0.1): the proxy's site on it serves webhooks and forms.
+createServer((from) => {
+  const to = connect(8678, "proxy");
+  from.pipe(to).pipe(from);
+  from.on("error", () => to.destroy());
+  to.on("error", () => from.destroy());
+}).listen(8678);
 process.on("SIGTERM", () => process.exit(0));

@@ -173,7 +173,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
 const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
 // Of Automation the app gets only what is worked out for it above, never its owner's password hash.
-for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_WEBHOOK_URL", "_HOOKS_PORT", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -328,6 +328,9 @@ function envFile(values) {
  * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account: one
  * set here, or one that already exists (ZIFFR_AUTOMATION_OWNER=exists, checked in Automation's database).
  * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public.
+ * With a domain, webhooks and forms are public in every case (a source system has to reach them); only the editor waits
+ * for the owner account. A tunnel or an own reverse proxy goes to the hooks-only port, and ZIFFR_AUTOMATION_WEBHOOK_URL
+ * names the address it is reached at.
  */
 function automationSettings() {
   // Automation may call any address and send anything: the opposite of an Installation that must send nothing.
@@ -350,7 +353,7 @@ function automationSettings() {
   }
   const owner = (env.ZIFFR_AUTOMATION_OWNER ?? "").trim().toLowerCase();
   if (owner && owner !== "exists") fail('ZIFFR_AUTOMATION_OWNER can only be "exists" (Automation already has its owner account), or be left out.');
-  const editorUrl = editorAddress();
+  const editorUrl = originOf("ZIFFR_AUTOMATION_EDITOR_URL");
   const editorOpen = Boolean(domain && (hash || owner) && exposed === "all");
   // Refusing here also keeps n8n from starting (compose.yml: it waits for init), so a site the proxy still serves from
   // an earlier start never leads to a fresh, unclaimed one.
@@ -361,17 +364,29 @@ function automationSettings() {
         "ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH), then set it again.",
     );
   }
-  const hooksOnly = Boolean(domain && exposed === "hooks");
-  if (domain && !editorOpen && !hooksOnly) {
+  // Whatever is not the editor stays closed until there is an owner account, but the webhooks do not wait for it.
+  const hooksOnly = Boolean(domain && !editorOpen);
+  if (hooksOnly && exposed !== "hooks") {
     console.warn(
-      `Ziffr: WARNING: Automation is not opened at https://${host}: the first visitor of a fresh one can claim it. Set ` +
-        "ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH, or ZIFFR_AUTOMATION_OWNER=exists if it has " +
-        `its owner account already (docker/README.md, "Automation"). Until then this machine reaches it at http://localhost:${port}.`,
+      `Ziffr: NOTE: only Automation's webhooks and forms are opened at https://${host}: the editor is not, because the first visitor of a ` +
+        "fresh one can claim it. Set ZIFFR_AUTOMATION_OWNER_EMAIL and ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH, or ZIFFR_AUTOMATION_OWNER=exists " +
+        `if it has its owner account already (docker/README.md, "Automation"). Until then this machine reaches the editor at http://localhost:${port}.`,
     );
   }
   const withPort = httpsPort === "443" ? "" : `:${httpsPort}`;
   // What Ziffr sends to and what a person copies from a webhook; without a domain this name exists inside the stack only.
-  const hooks = `https://${host}${domain ? withPort : ""}`;
+  // ZIFFR_AUTOMATION_WEBHOOK_URL says it is another one (a tunnel or proxy of your own in front of the hooks-only port).
+  const given_hooks = originOf("ZIFFR_AUTOMATION_WEBHOOK_URL", { httpsOnly: true });
+  const hooks = given_hooks || `https://${host}${domain ? withPort : ""}`;
+  const hooksPort = env.ZIFFR_AUTOMATION_HOOKS_PORT || "5680";
+  if (!/^\d{1,5}$/.test(hooksPort)) fail("ZIFFR_AUTOMATION_HOOKS_PORT must be a port number.");
+  // Where a source system calls from outside, when such an address exists; "" without a domain or a tunnel.
+  const publicHooks = given_hooks || (domain ? hooks : "");
+  console.log(
+    publicHooks
+      ? `Ziffr: Automation's webhooks are reached at ${publicHooks}/webhook/<path> (paste that into the source system).`
+      : `Ziffr: Automation's webhooks have no public address. A tunnel or proxy of your own goes to http://127.0.0.1:${hooksPort} (webhooks and forms only); set ZIFFR_AUTOMATION_WEBHOOK_URL to its https address.`,
+  );
   const url = editorUrl || (editorOpen ? `https://${host}${withPort}` : `http://localhost:${port}`);
   const own = /(^|\.)(localhost|local|internal|home\.arpa)$/;
   const ownAuthority = own.test(host) || own.test(domain);
@@ -382,7 +397,8 @@ function automationSettings() {
     `${address} {\n\t@hooks path /webhook/* /webhook-waiting/* /form/* /form-waiting/*\n\thandle @hooks {\n\t\treverse_proxy automation:5678\n\t}\n\thandle {\n\t\trespond 404\n\t}\n}`;
   // Port 8443 is published nowhere: the sites on it are for the stack's own networks. The first is the way Ziffr's
   // Webhooks take, so it opens no more than they need.
-  const sites = [hooksSite(`https://${host}:8443`)];
+  // http://:8678 is published on this machine only (compose.yml `automation-gate`): the way for a tunnel or own proxy, never the editor.
+  const sites = [hooksSite(`https://${host}:8443`), hooksSite("http://:8678")];
   // The owner account is never claimed from outside, also not after `n8n user-management:reset`: only on this machine,
   // through n8n's own port. Caddy compares paths without regard to case, decoded and with slashes merged.
   if (editorOpen) sites.push(`https://${host} {\n\trespond /rest/owner/setup* 404\n\treverse_proxy automation:5678\n}`);
@@ -402,6 +418,8 @@ function automationSettings() {
     sites: sites.join("\n") + "\n",
     app: {
       ZIFFR_AUTOMATION_URL: url,
+      // The base of the webhook addresses a source system can call, written into what is downloaded; "" when there is none.
+      ZIFFR_AUTOMATION_WEBHOOK_URL: publicHooks,
       // Where Automation reaches Ziffr: written into what is downloaded for it, nothing else.
       ZIFFR_AUTOMATION_ZIFFR_URL: domain ? `https://${domain}${withPort}` : "https://ziffr.internal:8443",
       ZIFFR_WEBHOOK_PRIVATE_HOSTS: [...new Set([...operators, host])].join(","),
@@ -412,6 +430,8 @@ function automationSettings() {
       WEBHOOK_URL: `${hooks}/`,
       N8N_EDITOR_BASE_URL: url,
       N8N_PROXY_HOPS: "1",
+      // The Feed templates check a signature (Stripe, Shopify, Airtable, Attio) with this one built-in module.
+      NODE_FUNCTION_ALLOW_BUILTIN: "crypto",
       N8N_SECURE_COOKIE: editorOpen || url.startsWith("https:") ? "true" : "false",
       // Nothing is reported to n8n or fetched from it on its own.
       N8N_DIAGNOSTICS_ENABLED: "false",
@@ -432,14 +452,14 @@ function automationSettings() {
   };
 }
 
-/** ZIFFR_AUTOMATION_EDITOR_URL as an origin ("" while unset): where people open the editor, when that is another way. */
-function editorAddress() {
-  const given = (env.ZIFFR_AUTOMATION_EDITOR_URL ?? "").trim();
+/** An address setting of Automation as an origin ("" while unset): no credentials, path, query or fragment, which would end up in links. */
+function originOf(name, { httpsOnly = false } = {}) {
+  const given = (env[name] ?? "").trim();
   if (!given) return "";
-  // Only the origin: no credentials, path, query or fragment, which would end up in links and in what n8n hands out.
-  if (/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(given) && URL.canParse(given)) return new URL(given).origin;
+  const shape = httpsOnly ? /^https:\/\/[^/?#@\\\s]+\/?$/i : /^https?:\/\/[^/?#@\\\s]+\/?$/i;
+  if (shape.test(given) && URL.canParse(given)) return new URL(given).origin;
   // The value is not echoed: it may hold a password.
-  fail("ZIFFR_AUTOMATION_EDITOR_URL must be an http or https address such as https://automation.internal.example:8443, without user name, password or path.");
+  fail(`${name} must be ${httpsOnly ? "an https" : "an http or https"} address such as https://automation.internal.example:8443, without user name, password or path.`);
 }
 
 /**
