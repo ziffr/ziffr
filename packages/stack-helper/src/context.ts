@@ -6,7 +6,7 @@ import { n8n, type CredentialRef, type LiveWorkflow, type N8n } from "./n8n.js";
 import { target, type Settings } from "./settings.js";
 
 /** A yes the person has to give before something is changed: `code` stands for exactly what was shown. */
-export type Question = { kind: "changedByHand" | "besideKept" | "putBack" | "attach" | "delete"; code: string; text: string; lines: string[] };
+export type Question = { kind: "changedByHand" | "besideKept" | "putBack" | "attach" | "delete" | "definitions"; code: string; text: string; lines: string[] };
 
 /** Asks the person directly, where the way in can (the command line, or an assistant that shows the helper's questions). */
 type Ask = (question: Question) => Promise<boolean>;

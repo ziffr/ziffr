@@ -359,6 +359,7 @@ Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Clau
 | Start tracking | `start_tracking` | Create metrics; Change metrics to name submitters |
 | Set targets | `set_targets` | Change metrics |
 | Share these numbers with... | `share_numbers` | none (a Share Proposal) |
+| Move my definitions to another Ziffr | `move_definitions` | Create metrics, Change metrics (on the live one) |
 | Alert me | `alert_me` | Manage alerts, Read metrics |
 
 Starters only plan and wait for your yes before changing anything, except **Record values**. You can also just ask, and the assistant fetches a Starter itself. In Claude Code each word after a command is one answer, so for longer input start without it.

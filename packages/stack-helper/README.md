@@ -144,6 +144,17 @@ A secret is never an argument and never appears in an answer. At a terminal, `cr
 
 `credential use`, to give a node a credential, and `credential delete` ask first. A credential that needs an OAuth sign-in is finished in n8n: that click is yours.
 
+## Move definitions from your development Ziffr to the live one
+
+Give each target a `ziffrApiKey` (or `ZIFFR_STACK_<NAME>_ZIFFR_API_KEY`), a program's Access Key of that Workspace: it reads on the development side, and on the live side also creates and changes Metrics, Workflows and dashboards (Themes and View Designs need an Owner's or Admin's key with `workspace:write`).
+
+```sh skip="needs two real Ziffr Workspaces; src/definitions.test.ts covers the actions"
+ziffr-stack-helper compare dev live
+ziffr-stack-helper apply-definitions dev live --new costs
+```
+
+`compare` writes nothing. `apply-definitions` shows old and new of every change and asks first; an assistant cannot answer that question for you. `--new <slug>` says an unclear Metric is a new one. The MCP tools are `compare_definitions` and `apply_definitions`. What is and is not moved: [Moving definitions](../../docs/guides/moving-definitions.md).
+
 ## The link file
 
 `links/<target>.json` in the work folder says which Metric on your development stack is which on the target (`link-metric`), which automation belongs to which, and each Feed's Metrics, figures, schedule and template. It holds no key, value or sign-in, so you can keep it in your repository. `links <target>` shows it.

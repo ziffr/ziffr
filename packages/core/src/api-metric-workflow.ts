@@ -9,7 +9,7 @@ import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
 import { periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
-import { WorkflowRefused } from "./workflows";
+import { WorkflowRefused, hasPeopleStep, loosening } from "./workflows";
 import { dueDate, workingPeriod } from "./workflow-rules";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { askingHour, nextAskingRun } from "./asking-schedule";
@@ -36,8 +36,6 @@ export type ApiNextAsked = { day: string; hour: number; time_zone: string };
 
 /** What a Workflow reference names: its id (a number) or its exact name (not case sensitive). */
 export type WorkflowRef = number | string;
-
-const hasPeopleStep = (c: WorkflowConfig) => (c?.steps ?? []).some((s) => s.type === "approve" || s.type === "tell");
 
 /** The creator's own Workflow a program named, by id or exact name; nobody else's, as for the Workflow endpoints. */
 async function ownWorkflow(creator: Actor, ref: WorkflowRef): Promise<{ id: number; name: string; config: WorkflowConfig }> {
@@ -69,19 +67,52 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   // A yes in chat (spec 0138) never starts or ends Approvals or telling: the list there cannot show what that does.
   const people = !opts.noPeopleSteps && (await mayChoosePeople(actor));
   let target: number | null = null;
+  let next: WorkflowConfig | null = null;
   if (ref !== null) {
     const w = await ownWorkflow(creator, ref);
-    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its new Workflow has an Approve or Tell step, which decides who sees its values. Do it in Ziffr." : "This key cannot put a Metric into a Workflow that has an Approve or Tell step: that decides who sees its values. Do it in Ziffr.");
+    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its new Workflow has an Approve, Tell, checklist or Send Snapshot step, which decides who sees its values. Do it in Ziffr." : "This key cannot put a Metric into a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who sees its values. Do it in Ziffr.");
     target = w.id;
+    next = w.config;
   }
-  // Leaving such a Workflow (for none or another) would drop its Approvals, so it is the same decision.
+  // Leaving such a Workflow (for none or another) would drop its Approvals or its lock, so it is the same decision.
   const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", creator.workspaceId).maybeSingle();
   const current = (row?.workflow_id as number | null | undefined) ?? null;
   if (current !== null && current !== target && !people) {
     const w = await openWorkflowRow(creator.workspaceId, (await db().from("workflows").select("id, config").eq("id", current).eq("workspace_id", creator.workspaceId).maybeSingle()).data);
-    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its Workflow has an Approve or Tell step, so leaving it would drop its Approvals. Do it in Ziffr." : "This key cannot take a Metric out of a Workflow that has an Approve or Tell step: that would drop its Approvals. Do it in Ziffr.");
+    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its Workflow has an Approve, Tell, checklist or Send Snapshot step, so leaving it would drop its Approvals. Do it in Ziffr." : "This key cannot take a Metric out of a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that would drop its Approvals. Do it in Ziffr.");
+    const why = w && loosening(w.config as WorkflowConfig, next);
+    if (why) throw new WorkflowChoiceRefused(why);
   }
   return { id: target, from: current };
+}
+
+/** Whether the Metric's Workflow holds back Unusual Values by its Target; one that cannot be read counts as one that does. */
+async function holdsByTarget(ws: string, metricId: number): Promise<boolean> {
+  const { data: row, error } = await db().from("metrics").select("workflow_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  if (error) return true;
+  if (!row?.workflow_id) return false;
+  const w = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", row.workflow_id).eq("workspace_id", ws).maybeSingle()).data);
+  if (!w) return true;
+  const steps = (w.config as WorkflowConfig | undefined)?.steps ?? [];
+  return steps.some((x) => x.type === "approve" && x.values !== "every") && steps.some((x) => x.type === "check" && x.outsideTarget);
+}
+
+/** A Target's bounds for one period, or the Target Range itself. */
+type Bounds = { min: number | null; max: number | null };
+
+/** Whether `next` lets a value through that `was` holds back. */
+const looserBounds = ({ was, next }: { was: Bounds; next: Bounds }) =>
+  (was.min !== null && (next.min === null || next.min < was.min)) || (was.max !== null && (next.max === null || next.max > was.max));
+
+/** Why this change of what a Metric's values are judged against is refused, or null: where its Workflow holds back
+ * values outside the Target, only someone who may choose who approves widens or removes it, or turns its Polarity to or
+ * from "lower is better" (which changes the bound a Target Series sets). `noPeopleSteps` (a yes in chat) never may. */
+export async function targetLoosening(actor: Actor | KeyActor, metric: Pick<Metric, "id" | "polarity">, change: { bounds?: { was: Bounds; next: Bounds }[]; polarity?: unknown }, opts: { noPeopleSteps?: boolean } = {}): Promise<string | null> {
+  const flips = typeof change.polarity === "string" && (change.polarity === "lower") !== (metric.polarity === "lower");
+  if (!flips && !change.bounds?.some(looserBounds)) return null;
+  if (!opts.noPeopleSteps && (await mayChoosePeople(actor))) return null;
+  if (!(await holdsByTarget(actor.workspaceId, metric.id as number))) return null;
+  return "This Metric's Workflow holds back values outside the target, so the target cannot be widened or removed here, nor its direction turned; do it in Ziffr.";
 }
 
 /** The first period, from the last one that ended, whose Due Date is today or later and that a Schedule would list

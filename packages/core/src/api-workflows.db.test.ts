@@ -11,7 +11,8 @@ import { db } from "./db";
 import { mailHostResolver } from "./mail-hosts";
 import { createWebhook } from "./webhooks";
 import { workspace } from "./test/db-fixtures";
-import { saveWorkflow } from "./workflows";
+import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { setUnusualValueCheckWithKey, updateMetricWithKey } from "./api-metrics";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -66,7 +67,9 @@ describe("making, reading, changing and deleting a Workflow with a key", () => {
     await expect(updateWorkflowWithKey(anns, made.id, { name: "Mine now" })).rejects.toBeInstanceOf(Forbidden);
     await expect(deleteWorkflowWithKey(anns, made.id)).rejects.toBeInstanceOf(Forbidden);
     expect((await db().from("workflows").select("name").eq("id", made.id).single()).data?.name).toBe("Weekly close");
-    await deleteWorkflowWithKey(key, made.id);
+    // It locks when publishing, so only a key that may loosen that deletes it.
+    await expect(deleteWorkflowWithKey(key, made.id)).rejects.toThrow(/lock when publishing/);
+    await deleteWorkflowWithKey(await keyOf(w, sara, "owner", PEOPLE), made.id);
     expect((await db().from("workflows").select("id").eq("id", made.id)).data).toEqual([]);
   });
 
@@ -183,7 +186,27 @@ describe("who approves and who is told", () => {
     // An Approve step that holds back only Unusual Values holds nothing without its check: that step stays.
     const unusual = await createWorkflowWithKey(programs, { name: "Unusual", steps: [check, { ...asked, values: "unusual" }, { type: "publish", lock: false }] });
     await expect(updateWorkflowWithKey(plain, unusual.id, { steps: [{ ...asked, values: "unusual" }, { type: "publish", lock: false }] })).rejects.toThrow(/check step stays/);
-    expect((await updateWorkflowWithKey(plain, unusual.id, { steps: [{ ...check, change_pct: 50 }, { ...asked, values: "unusual" }, { type: "publish", lock: false }] })).steps[0]).toMatchObject({ change_pct: 50 });
+    await expect(updateWorkflowWithKey(plain, unusual.id, { steps: [{ ...check, change_pct: 50 }, { ...asked, values: "unusual" }, { type: "publish", lock: false }] })).rejects.toThrow(/check step stays/);
+    // Nor is the lock turned off, or the publish step that carries it dropped.
+    await updateWorkflowWithKey(plain, unusual.id, { steps: [check, { ...asked, values: "unusual" }, { type: "publish", lock: true }] });
+    for (const steps of [[check, { ...asked, values: "unusual" as const }, { type: "publish" as const, lock: false }], [check, { ...asked, values: "unusual" as const }]]) await expect(updateWorkflowWithKey(plain, unusual.id, { steps })).rejects.toThrow(/lock when publishing/);
+    // The sibling ways in: changing only the check, and deleting a Workflow that locks.
+    const metric = await w.metric(sara);
+    await setMetricWorkflow(w.actor(sara, "owner"), metric.id, unusual.id);
+    const editing = await keyOf(w, sara, "owner", [...WRITE, "metrics:edit"]);
+    await expect(setUnusualValueCheckWithKey(editing, metric.slug, { change_pct: 500 })).rejects.toThrow(/check step stays/);
+    const trusted = await keyOf(w, sara, "owner", [...PEOPLE, "metrics:edit"]);
+    expect((await setUnusualValueCheckWithKey(trusted, metric.slug, { change_pct: 500 })).check?.change_pct).toBe(500);
+    const locked = await createWorkflowWithKey(plain, { name: "Locked", steps: [{ type: "publish", lock: true }] });
+    await expect(deleteWorkflowWithKey(plain, locked.id)).rejects.toThrow(/lock when publishing/);
+    // Nor does a Metric leave the lock, for none or for a Workflow without it.
+    const held = await createWorkflowWithKey(plain, { name: "Held", steps: [{ type: "publish", lock: true }] });
+    const open = await createWorkflowWithKey(plain, { name: "Open" });
+    await setMetricWorkflow(w.actor(sara, "owner"), metric.id, held.id);
+    for (const workflow of [null, open.id]) await expect(updateMetricWithKey(editing, metric.slug, { workflow })).rejects.toThrow(/lock when publishing/);
+    await updateMetricWithKey(editing, metric.slug, { workflow: locked.id });
+    await updateMetricWithKey(trusted, metric.slug, { workflow: null });
+    await deleteWorkflowWithKey(programs, locked.id);
     // Parts left out change nothing of them; and deleting one that holds an Approval gate needs the scope too.
     expect((await updateWorkflowWithKey(plain, made.id, { name: "Renamed" })).steps).toEqual(changed.steps);
     await expect(deleteWorkflowWithKey(plain, made.id)).rejects.toThrow(/cannot delete a Workflow that has an Approve/);
