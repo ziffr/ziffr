@@ -725,7 +725,6 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewShareProposal` (share-proposals.ts): the confirm page shows what the recipient would see, to the person only (ticket #538)
 - `confirmShareProposal` (share-proposals.ts): never through a key, by design: only the person confirms a Share Proposal, signed in (ticket #538)
 - `declineShareProposal` (share-proposals.ts): never through a key, by design: only the person decides a Share Proposal, signed in (ticket #538)
-- `openFeedProposals` (feed-proposals.ts): the Actions page; a key reads one proposal's status with `feedProposalStatus`, never the list
 - `viewFeedProposal` (feed-proposals.ts): the confirm page, for the proposer only
 - `confirmFeedProposal` (feed-proposals.ts): never through a key, by design: only the person confirms, signed in (ticket #3810)
 - `newFeedProposalCode` (feed-proposals.ts): never through a key, by design (ticket #3810)
