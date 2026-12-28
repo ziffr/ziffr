@@ -2,6 +2,7 @@
 // try stands, what is still missing, what will happen and one button. The page itself hands nothing over: the button
 // opens a tab of its own, with no way back to this one, which hands the file to the Marketplace.
 import Link from "next/link";
+import { readPackDraftClassification } from "@ziffr/core/pack-draft-classification";
 import { PACK_PUBLISH_OFF, packPublishing } from "@ziffr/core/pack-draft-publish";
 import { previewPackDraft } from "@ziffr/core/pack-draft-steps";
 import { listPackDrafts } from "@ziffr/core/pack-drafts";
@@ -13,27 +14,30 @@ import { publishButton } from "../../../publish-words";
 import { ToFinish } from "../../../to-finish";
 import { WhereItStands } from "../../../where-it-stands";
 import { draftViewer, DraftFrame, DraftRefused, readOrSay } from "../frame";
+import { Classification } from "./classification";
 
 export default async function PackDraftPublishPage({ params }: { params: Promise<{ id: string }> }) {
   const { id, actor } = await draftViewer(params);
   const { read: draft, says } = await readOrSay(previewPackDraft(actor, id));
   if (!draft) return <DraftRefused says={says!} />;
-  const [publishing, drafts] = await Promise.all([packPublishing(actor), listPackDrafts(actor)]);
+  const [publishing, drafts, forWhom] = await Promise.all([packPublishing(actor), listPackDrafts(actor), readPackDraftClassification(actor, id)]);
   const status = drafts.find((d) => d.id === draft.id)?.publish ?? null;
   const on = publishing === "on";
   const missing = draft.problems.length > 0;
   const heading = !on
-    ? { todo: "Download your Starter Kit and upload it on the Marketplace", next: "Next: My Starter Kits, where Download JSON saves the file." }
+    ? { todo: "Download your Starter Kit and upload it on the Marketplace", next: "Next: Made by us, where Download JSON saves the file." }
     : missing ? { todo: "Finish what is missing, then publish", next: "Next, once the list is empty: a new tab with one button, which opens the Marketplace window." }
       : STEP_SAYS[5];
   return (
     <DraftFrame id={draft.id} name={draft.name || "Starter Kit Draft"} step={5} says={heading}>
       <div className="layout-reading space-y-4 text-sm [overflow-wrap:anywhere]">
         <WhereItStands id={draft.id} status={status} ask={on} />
+        {/* Keyed by the draft's state, so a save elsewhere shows after a refresh. */}
+        <Classification key={forWhom.updatedAt} id={draft.id} read={forWhom} />
         {!on ? (
           <>
             <p>{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
-            <Link href="/settings/starter-kits" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
+            <Link href="/settings/starter-kits?view=mine" className={cn(buttonVariants(), LONG_BUTTON)}>Go to Made by us to download the file</Link>
           </>
         ) : (
           <>

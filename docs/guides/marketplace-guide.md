@@ -38,7 +38,7 @@ The preview of each Starter Kit lists every item, shows Sample Data and says [wh
 
 Owners and Admins add Starter Kits. Members see the installed ones. Guests do not have the page.
 
-1. Open **Starter Kits** in the sidebar's **Workspace** group, and the **Find a Starter Kit** tab.
+1. Open **Starter Kits** in the sidebar's **Workspace** group, and the **All** tab.
 2. With the Marketplace connection on, you can [search and filter](../user-guide/23-starter-kits.md#search-filters-and-tags) by Business Function, industry, company size, kind of customer and tag.
 3. Open a Starter Kit, or **What's inside** on its card, and read the preview.
 4. Choose **Use this Starter Kit** and answer the questions. One with nothing to set up has **Add to my Workspace** instead.

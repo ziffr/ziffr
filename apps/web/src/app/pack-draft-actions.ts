@@ -7,6 +7,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, retakePackDraftItem, type PackDraftPick } from "@ziffr/core/pack-draft-items";
 import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
+import { savePackDraftClassification } from "@ziffr/core/pack-draft-classification";
 import { savePackDraftMadeFor } from "@ziffr/core/pack-draft-made-for";
 import { keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
 import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
@@ -64,6 +65,14 @@ export async function saveDraftAbout(id: string, input: PackDraftAboutInput) {
     const done = await savePackDraftAbout(await currentActor(), String(id ?? ""), input);
     if (done.saved) revalidatePath("/settings/starter-kits", "layout");
     return done;
+  });
+}
+
+/** Saves "Whom it is for" into one of the viewer's drafts; the core checks every value. */
+export async function saveDraftClassification(id: string, input: unknown) {
+  return attempt(async () => {
+    await savePackDraftClassification(await currentActor(), String(id ?? ""), input);
+    revalidatePath("/settings/starter-kits", "layout");
   });
 }
 

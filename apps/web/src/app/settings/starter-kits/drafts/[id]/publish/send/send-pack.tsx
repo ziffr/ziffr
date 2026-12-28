@@ -141,7 +141,7 @@ export function SendPack({ id }: { id: string }) {
     return (
       <div className="max-w-2xl space-y-3 text-sm">
         <p>This Ziffr is reached over plain http, so it cannot hand a Starter Kit to the Marketplace. Download the draft’s file from My Starter Kits and upload it on the Marketplace.</p>
-        <Link href="/settings/starter-kits" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
+        <Link href="/settings/starter-kits?view=mine" className={cn(buttonVariants(), LONG_BUTTON)}>Go to Made by us to download the file</Link>
       </div>
     );
   }
@@ -156,7 +156,7 @@ export function SendPack({ id }: { id: string }) {
             <h3 className="font-medium">{says.title}</h3>
             {says.text && <p>{says.text}</p>}
             {status && WITH_DETAILS.includes(status.state) && <PublishDetails status={status} />}
-            {unasked && <p>Ziffr could not ask the Marketplace where it stands: {unasked} My Starter Kits shows it later.</p>}
+            {unasked && <p>Ziffr could not ask the Marketplace where it stands: {unasked} Made by us shows it later.</p>}
           </div>
         )}
       </div>

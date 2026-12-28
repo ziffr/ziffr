@@ -19,7 +19,6 @@ import { listIncludedPackCards } from "@ziffr/core/included-pack-cards";
 import { PacksScreen } from "./screen";
 import { KitTerms } from "./kit-terms";
 import { ImportFromFile } from "./import-file";
-import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 import { listKitFavourites } from "@ziffr/core/kit-favourites";
@@ -59,9 +58,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   // The viewer's own Favourites, pack ids only; the demo, shared by everyone looking, has none.
   const favourites = demo ? null : await listKitFavourites(actor);
   return (
-    <ListPage title="Starter Kits" sub="Ready-made for your kind of work."
+    <ListPage wide title="Starter Kits" sub="Ready-made for your kind of work."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
-      <DesktopOnly path="/settings/starter-kits" />
       {!demo && <KitTerms actor={actor} manages={manages} />}
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.
