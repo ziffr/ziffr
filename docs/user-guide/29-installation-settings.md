@@ -14,7 +14,7 @@ A new Ziffr has no Installation Admin. Until it has one, it writes a **setup cod
 1. Sign in to Ziffr.
 2. Open `/installation`, for example `https://ziffr.example.com/installation`.
 3. Copy the setup code from the server log. With Docker, `docker compose logs app` shows it. If it has left the log, opening the page writes a new one.
-4. Enter it and choose **Claim**.
+4. Enter it and choose **Claim**. Above the button, **Connect to the Marketplace** is switched on; it says what the server sends ([Marketplace](#marketplace)). Switch it off and no message is sent.
 
 The code works once. After it, the page answers "not found" to everyone who is not an Installation Admin. After five wrong codes in an hour, wait an hour.
 
@@ -266,14 +266,18 @@ The small switches below are on the same page.
 
 ## Marketplace
 
-The **Marketplace** lists Starter Kits others made. It is off unless you turn it on; without it, Owners and Admins install Starter Kits from a file.
+The **Marketplace** lists Starter Kits others made. A server is connected to it unless you switch that off; without it, Owners and Admins get the Starter Kits that come with Ziffr or install one from a file.
 
-1. Under **Connection**, type `on`.
+1. Under **Connection**, choose **On** or **Off**.
 2. Leave **Marketplace address** empty for Ziffr's own, and save.
+
+The switch at set-up is the same setting. An Installation that was running before the connection became the default sees one notice on this page until it is closed. To stay disconnected, set `ZIFFR_MARKETPLACE=off` before you upgrade.
+
+**Installation ID and the daily message.** While the connection is on and the Installation is in use, the server sends the Marketplace one message a day with two things: the Installation ID (a random ID made once) and the Ziffr version. It holds no name, address, person, Workspace or count, and it is how Ziffr's maker learns how many Installations there are. A demo and a test run send none. **What the Marketplace connection sends** on this page shows the ID, the last message sent, the last answer and the last failure. Switching the connection off stops it at once.
 
 "Working" means it is on and the address is accepted. An address starts with `https://`, has no user or `?` part and is never inside the server's network unless `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`. With a licence for paid Starter Kits, the Marketplace page lists them under **Starter Kits** with a count.
 
-Only the server asks the Marketplace: for lists, a Starter Kit's file and, daily, newer versions. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
+Only the server asks the Marketplace: for lists, a Starter Kit's file, daily newer versions and the daily message. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
 
 **Anonymous counts** (on unless you set it to off) decides whether the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's publisher and name and which of the three, with no person, Workspace, server identity or Ziffr version. Nothing is sent from the demo or a Practice Workspace, or while the connection is off. See [what the counts are](23-starter-kits.md#anonymous-counts). Every file must carry the Marketplace's signature and passes every check before anyone sees it.
 

@@ -954,8 +954,8 @@ A signed file that tells one Installation which Catalogue Entries it has and unt
 _Avoid_: Subscription, key, serial
 
 **Installation ID**:
-A random identifier an Installation makes once, so a License can name it. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it.
-_Avoid_: Customer ID, license key
+A random identifier an Installation makes once, so a License can name it and so the daily message to the Marketplace can count Installations. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it. While the Marketplace connection is on, the server sends it there once a day with the Ziffr version, and nothing else.
+_Avoid_: Customer ID, license key, Device ID, tracking ID
 
 **Workspace Allowance**:
 The most Workspaces an Organisation (on a self-hosted Installation: the Installation) may hold. Not a Workspace Limit, which counts Metrics. Lowering it never removes a Workspace; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.

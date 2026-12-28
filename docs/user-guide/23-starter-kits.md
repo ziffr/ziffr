@@ -117,7 +117,7 @@ It fills the Metrics your set-ups made, a few at a time, and says how far it is.
 
 ## Ziffr's own Starter Kits
 
-While the Marketplace connection is off, **All** lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
+While the Marketplace connection is off, **All** says so and what it would add (an Installation Admin finds a link to the switch there), and lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
 
 1. Look at a card: its name, one sentence, a small picture of its first dashboard and first slide, some of its Metrics (not on a phone) and how many Metrics, dashboards, decks and Workflows it brings.
 2. Open **What's inside** for the full description, the other counts, the version and whether only an Owner can install it.
@@ -143,7 +143,7 @@ When a newer Ziffr brings a newer version of a Starter Kit you installed, it sho
 
 ## From the Marketplace
 
-When an Installation Admin turned on the Marketplace connection, **All** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.
+While the Marketplace connection is on, which it is unless an Installation Admin or the server [switched it off](29-installation-settings.md#marketplace), **All** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.
 
 For a partner's Starter Kit you see the tick **Send my name and email address to …** as you add it, so the partner can contact you. It is not ticked for you. A free Starter Kit is added either way. A priced one is added only with the tick, and so is an update that puts a price on a free one. Only your name, email address, which Starter Kit and, for a priced one, the day the trial ends are sent. A Practice Workspace and a Showcase send nothing, so the tick is not there and a priced Starter Kit is added without it. A file you upload and a Kit Offer do not ask. A Starter Kit of several Workspaces shows who published it, whether a moderator looked at it and a link to report it, as a single one does.
 
