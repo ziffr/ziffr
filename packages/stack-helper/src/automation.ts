@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { redact, redactText, REMOVED } from "./redact.js";
 
 /** A node's credential: its type maps to a name and, on a live stack, an id. */
-export type Credentials = Record<string, { id?: string; name: string }>;
+type Credentials = Record<string, { id?: string; name: string }>;
 /** A node of an n8n workflow; fields the helper does not know are kept as they are. */
 export type Node = { id?: string; name: string; type: string; typeVersion?: number; position?: number[]; parameters?: Record<string, unknown>; credentials?: Credentials; disabled?: boolean; webhookId?: string; [key: string]: unknown };
 /** The parts of an n8n workflow that the helper moves. */
@@ -29,9 +29,9 @@ const SETTINGS_KEYS = [...KEPT_SETTINGS, "executionOrder", "saveExecutionProgres
 const NODE_KEYS = ["id", "name", "type", "typeVersion", "position", "parameters", "credentials", "disabled", "webhookId", "notes", "notesInFlow", "executeOnce", "alwaysOutputData", "retryOnFail", "maxTries", "waitBetweenTries", "onError", "continueOnFail"];
 
 /** The node whose values belong to the stack it runs on: the Set node named "Settings". */
-export const isSettings = (n: Node) => n.type === "n8n-nodes-base.set" && /^settings$/i.test(n.name.trim());
+const isSettings = (n: Node) => n.type === "n8n-nodes-base.set" && /^settings$/i.test(n.name.trim());
 /** A node that says when an automation runs. */
-export const isSchedule = (n: Node) => n.type === "n8n-nodes-base.scheduleTrigger" || n.type === "n8n-nodes-base.cron";
+const isSchedule = (n: Node) => n.type === "n8n-nodes-base.scheduleTrigger" || n.type === "n8n-nodes-base.cron";
 
 type Assignment = { name: string; value: unknown };
 const assignments = (n: Node) => (n.parameters?.assignments as { assignments?: Assignment[] } | undefined)?.assignments ?? [];
@@ -69,7 +69,7 @@ export function exportAutomation(live: Workflow, key: string): ExportFile {
 }
 
 /** Which live node a node of the file is: the same id and type, else the same name and type. Each live node once. */
-export function matchNodes(incoming: Node[], live: Node[]): Map<Node, Node> {
+function matchNodes(incoming: Node[], live: Node[]): Map<Node, Node> {
   const matched = new Map<Node, Node>();
   const taken = new Set<Node>();
   for (const same of [(a: Node, b: Node) => a.id !== undefined && a.id === b.id, (a: Node, b: Node) => a.name === b.name]) {

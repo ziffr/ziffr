@@ -8,7 +8,7 @@ import { z } from "zod";
 import { safeBaseUrl } from "./net.js";
 
 /** A target's name, as tool calls and commands give it: it is also a folder and file name. */
-export const TARGET_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const TARGET_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** One stack: its n8n, the key to it, and its Ziffr (used when Feeds are claimed, a later ticket). */
 export type Target = { name: string; n8nUrl: string; n8nApiKey: string; ziffrUrl?: string };

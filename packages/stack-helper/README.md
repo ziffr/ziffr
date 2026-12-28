@@ -72,7 +72,9 @@ ziffr-stack-helper apply live automations/monthly-figures.json
 If a new node needs a credential, the automation is switched off and the node is named. The helper asks first:
 
 - when the automation on the target was changed by hand since the helper wrote it (it shows the difference), and
-- separately, when a credential it keeps would now be sent to another host.
+- separately, when a credential or setting it keeps would now be sent somewhere else.
+
+An address counts as known only when its host is written out, after a plain `Settings` value or one with its trailing slashes trimmed (`.replace(/\/+$/, '')`) is put in. Code nodes, other expressions and more than one `Settings` node are never guessed: the helper asks.
 
 With a terminal it asks there. An assistant that can show a question of its own asks you itself; otherwise the answer comes back with a code, and the same call with `--yes <code>` goes ahead.
 
