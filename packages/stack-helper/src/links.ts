@@ -11,7 +11,7 @@ const words = z.string().trim().min(1).max(200);
 /** An automation's key: the id of the development automation, or `template:` and the file's name. */
 export const AUTOMATION_KEY = /^(template:)?[A-Za-z0-9_-]{1,100}$/;
 
-/** A Feed as it should be on the target. Claiming it is ticket #3811. */
+/** A Feed as it should be on the target. Claiming one (feeds.ts) adds its name and template. */
 export const feedLink = z.object({
   name: words,
   metrics: z.array(z.object({ slug, figure: words }).strict()).max(50),

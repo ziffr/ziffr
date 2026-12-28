@@ -8,6 +8,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import * as automations from "./automations.js";
 import type { Context, Question } from "./context.js";
 import * as credentials from "./credentials.js";
+import { feedClaims } from "./feeds.js";
 import { createServer } from "./server.js";
 import { readSettings } from "./settings.js";
 
@@ -25,6 +26,7 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   link <target> <key> <automation>                     say which one on the target a key is
   links <target>                                       the link file
   link-metric <target> <from-slug> <to-slug>           record which Metric is which
+  feed connect <target>                                set up a Feed you confirm in Ziffr (at a terminal)
   webhooks <target> <automation>                       the addresses that start it
   credential list <target>
   credential fields <target> <type>
@@ -34,11 +36,16 @@ const HELP = `ziffr-stack-helper: move automations between stacks
 
   --yes <code>   for a person: answer a question shown earlier with yes (without a terminal)`;
 
-/** One line typed at the terminal; `hidden` shows nothing of it. */
-function prompt(label: string, hidden = false): Promise<string> {
+/** One line typed at the terminal; `hidden` shows nothing of it, `signal` stops waiting for it. */
+function prompt(label: string, hidden = false, signal?: AbortSignal): Promise<string> {
   const lines = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
   return new Promise((done) => {
-    lines.question(label, (answer) => {
+    signal?.addEventListener("abort", () => {
+      lines.close();
+      process.stdout.write("\n");
+      done("");
+    }, { once: true });
+    lines.question(label, { ...(signal ? { signal } : {}) }, (answer) => {
       lines.close();
       if (hidden) process.stdout.write("\n");
       done(answer.trim());
@@ -60,11 +67,29 @@ async function typedSecrets(ctx: Context, target: string): Promise<credentials.S
   return credentials.secretsShape.parse({ type, data, ...(hosts.length ? { allowedHosts: hosts } : {}) });
 }
 
+/** The whole claim in one run, so the verifier is never written anywhere. */
+async function connectFeed(ctx: Context, target: string) {
+  if (!process.stdin.isTTY) throw new Error("Claiming a Feed needs a terminal: the person runs this themselves.");
+  const claims = feedClaims();
+  try {
+    const prepared = await claims.prepare(ctx, target);
+    console.log(`Propose the Feed in Ziffr (your assistant's propose_feed tool, or POST /api/v1/feed-proposals) with\n  code_challenge ${String(prepared.codeChallenge)}\n  return_port ${String(prepared.returnPort)}`);
+    const proposal = Number(await prompt("Proposal number (the end of the address Ziffr answers with): "));
+    for (let tries = 0; ; tries++) {
+      const answer = await claims.claim(ctx, target, proposal, { waitMs: 10 * 60_000, note: (text) => console.log(text), typed: (signal) => prompt("Confirm in the browser. If it does not come back by itself, type the code here: ", false, signal) });
+      if (!answer.again || tries >= 4) return answer;
+      console.log(answer.message);
+    }
+  } finally {
+    claims.close();
+  }
+}
+
 type Flags = { file?: string; version?: string; "secrets-file"?: string; yes?: string[] };
 type Command = (ctx: Context, arg: (i: number) => string, flags: Flags) => unknown;
 
 const COMMANDS: Record<string, Command> = {
-  targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl })),
+  targets: (ctx) => [...ctx.settings.targets.values()].map((t) => ({ name: t.name, n8nUrl: t.n8nUrl, ziffrUrl: t.ziffrUrl, workspaceId: t.workspaceId })),
   list: (ctx, arg) => automations.listAutomations(ctx, arg(0)),
   export: (ctx, arg, flags) => automations.exportToFile(ctx, arg(0), arg(1), flags.file),
   kit: (ctx, arg) => automations.exportToKit(ctx, arg(0), arg(1)),
@@ -75,6 +100,7 @@ const COMMANDS: Record<string, Command> = {
   link: (ctx, arg) => automations.linkAutomation(ctx, arg(0), arg(1), arg(2)),
   links: (ctx, arg) => automations.getLinks(ctx, arg(0)),
   "link-metric": (ctx, arg) => automations.setLinks(ctx, arg(0), { metrics: [{ from: arg(1), to: arg(2) }] }),
+  "feed connect": (ctx, arg) => connectFeed(ctx, arg(0)),
   webhooks: (ctx, arg) => automations.webhookAddresses(ctx, arg(0), arg(1)),
   "credential list": (ctx, arg) => credentials.listCredentials(ctx, arg(0)),
   "credential fields": (ctx, arg) => credentials.credentialFields(ctx, arg(0), arg(1)),
@@ -93,7 +119,7 @@ function context(flags: Flags): Context {
 }
 
 async function run(words: string[], flags: Flags): Promise<unknown> {
-  const name = words[0] === "credential" ? words.slice(0, 2).join(" ") : words[0]!;
+  const name = words[0] === "credential" || words[0] === "feed" ? words.slice(0, 2).join(" ") : words[0]!;
   const rest = words.slice(name.split(" ").length);
   const command = COMMANDS[name];
   if (!command) throw new Error(`Unknown command.\n\n${HELP}`);

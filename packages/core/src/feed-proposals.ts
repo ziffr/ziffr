@@ -458,6 +458,8 @@ export type FeedClaim = {
   credential: { name: string; type: "httpHeaderAuth"; header: "Authorization"; value: string; allowedDomain: string };
   key: { secret: string; expiresOn: string };
   feed: { id: string; name: string };
+  /** The Workspace the key writes to: the helper installs only the one its settings name. */
+  workspace: { id: string; name: string };
 };
 
 /**
@@ -522,7 +524,8 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
   const confirmed = [...(row.feed_writes ?? [])].map(Number).sort((a, b) => a - b);
   if (String(await writtenBy(actor.workspaceId, feedId)) !== String(confirmed)) throw new Refused("The Feed’s Metrics changed since you confirmed.");
   const made = await automationTemplateFor(actor, siteUrl, { template: row.template, tool: "n8n", metrics: row.items.map((i) => i.metricId), feed: { id: feedId }, makeKey: false, figures: checked.figures, sheet: row.sheet ?? undefined });
-  const trial = (await db().from("workspaces").select("trial_ends_at").eq("id", actor.workspaceId).single().throwOnError()).data.trial_ends_at;
+  const workspace = (await db().from("workspaces").select("name, trial_ends_at").eq("id", actor.workspaceId).single().throwOnError()).data;
+  const trial = workspace.trial_ends_at;
   const expiresOn = trial && String(trial).slice(0, 10) < row.key_expires_on ? String(trial).slice(0, 10) : row.key_expires_on;
   const { id: keyId, secret } = await createFeedKey(actor, feedId, { name: `n8n: ${checked.template.label}`.slice(0, 80), expiresOn });
   const saved = await db().from("feed_proposals").update({ feed_key_id: keyId }).eq("id", row.id);
@@ -536,17 +539,17 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
     credential: { name: made.credential!, type: "httpHeaderAuth", header: "Authorization", value: `Bearer ${secret}`, allowedDomain: new URL(siteUrl).host },
     key: { secret, expiresOn },
     feed: made.feed,
+    workspace: { id: actor.workspaceId, name: String(workspace.name) },
   };
 }
 
 /** Tells the confirmer that the key was fetched. A notice that cannot go out changes nothing. */
 async function tellClaimed(row: Row, claim: FeedClaim): Promise<void> {
   try {
-    const { data: w } = await db().from("workspaces").select("name").eq("id", row.workspace_id).maybeSingle();
     await deliverEmailNotice(row.workspace_id, {
       recipientId: row.proposer_id,
       subject: `A program has fetched the key of the Feed “${mailName(claim.feed.name)}”`,
-      text: `The key of the Feed “${mailName(claim.feed.name)}” in ${mailName(String(w?.name ?? "Ziffr"))} was made and fetched by a program on your machine, after you confirmed it. From now on that program can write values to the Feed’s Metrics. If this was not you, or you did not expect it, revoke the key under Connections, Coming in, Feeds.`,
+      text: `The key of the Feed “${mailName(claim.feed.name)}” in ${mailName(claim.workspace.name)} was made and fetched by a program on your machine, after you confirmed it. From now on that program can write values to the Feed’s Metrics. If this was not you, or you did not expect it, revoke the key under Connections, Coming in, Feeds.`,
       link: "/connectors/coming-in/feeds",
       ref: `feed-claim:${row.id}`,
       queue: true,

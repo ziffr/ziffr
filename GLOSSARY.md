@@ -1250,7 +1250,7 @@ An importable file for an automation tool such as n8n or Make that joins Ziffr t
 _Avoid_: Recipe (that is an Analysis Recipe), plugin, integration, flow
 
 **Stack Helper**:
-The small program on a developer's own machine (`@ziffr/stack-helper`) that moves an automation from one n8n to another and creates its credentials, run by an assistant or by commands. It holds the stacks' n8n keys; Ziffr never sees them. It keeps what belongs to the target: Settings values, credentials, schedule, on or off.
+The small program on a developer's own machine (`@ziffr/stack-helper`) that moves an automation from one n8n to another creates its credentials and sets up a Feed a person confirmed in Ziffr, run by an assistant or by commands. It holds the stacks' n8n keys; Ziffr never sees them. It keeps what belongs to the target: Settings values, credentials, schedule, on or off.
 _Avoid_: Agent, sync tool, deployer
 
 **Link File**:
