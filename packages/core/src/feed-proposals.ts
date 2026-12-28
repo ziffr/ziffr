@@ -14,7 +14,7 @@ import { deliverEmailNotice } from "./deliveries";
 import { isInstallationAdmin } from "./installation-admins";
 import { adminMfaSetting, type Assurance } from "./admin-second-factor-rules";
 import {
-  assertSiteAddress, automationTemplateFor, checkedFigures, checkedMetrics, DOWNLOAD_METRICS_MAX, feedTemplates,
+  assertSiteAddress, automationTemplateFor, checkedFigures, checkedMetrics, feedTemplates,
 } from "./feed-template-download";
 import { checkedSheet, type TemplateSheet } from "./feed-template-slots";
 import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
@@ -26,6 +26,9 @@ import { getMetrics } from "./workspace-data";
 import { openNames } from "./sealed-columns";
 import { personBlockedIn } from "./user-block";
 import { trialLimitsNow } from "./trial-limits-in-effect";
+
+/** At most this many Metrics in one Feed proposal: less than a download takes, as the table `feed_proposals` holds no more. */
+const PROPOSAL_METRICS_MAX = 50;
 
 /** The scope a connection needs to propose a Feed. */
 export const FEED_PROPOSE_SCOPE = "feeds:propose" as const;
@@ -220,7 +223,7 @@ export async function proposeFeed(actor: KeyActor, input: FeedProposalInput, sit
   const name = feedId === null && typeof feed?.name === "string" ? feed.name.trim().replace(/\s+/g, " ").slice(0, 80) : null;
   if (!feedId && !name) throw new Refused("Pick a Feed, or name a new one.");
   const asked = Array.isArray(input.metrics) ? input.metrics : [];
-  if (!asked.length || asked.length > DOWNLOAD_METRICS_MAX) throw new Refused(`Pick 1 to ${DOWNLOAD_METRICS_MAX} Metrics.`);
+  if (!asked.length || asked.length > PROPOSAL_METRICS_MAX) throw new Refused(`Pick 1 to ${PROPOSAL_METRICS_MAX} Metrics.`);
   const ids = await metricIds(person, asked.map((a) => String(a?.metric)));
   const items = ids.map((metricId, i) => ({ metricId, figure: typeof asked[i].figure === "string" && asked[i].figure ? (asked[i].figure as string).slice(0, 80) : null }));
   if (typeof input.codeChallenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(input.codeChallenge)) throw new Refused("Send a code_challenge: the S256 of the verifier, 43 characters.");

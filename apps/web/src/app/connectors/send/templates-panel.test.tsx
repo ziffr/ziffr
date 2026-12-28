@@ -13,6 +13,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 describe("downloadBlocker", () => {
   it("names what is missing", () => {
     expect(downloadBlocker({ ticked: 0, feed: "f", newName: "" })).toBe("Tick at least one Metric.");
+    expect(downloadBlocker({ ticked: 201, feed: "f", newName: "" })).toBe("One download takes 200 Metrics: untick 1.");
     expect(downloadBlocker({ ticked: 1, feed: "", newName: "  " })).toBe("Name the new Feed.");
     expect(downloadBlocker({ ticked: 1, feed: "", newName: "HR" })).toBeNull();
     expect(downloadBlocker({ ticked: 1, feed: "f", newName: "" })).toBeNull();

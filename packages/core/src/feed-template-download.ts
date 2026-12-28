@@ -131,7 +131,7 @@ export function startHereText(credential: string, keyInFile = false): string {
 }
 
 /** The most Metrics one download names. */
-export const DOWNLOAD_METRICS_MAX = 50;
+export const DOWNLOAD_METRICS_MAX = 200;
 
 /** The templates a person may pick, from the list this repository ships. */
 export function feedTemplates(): FeedTemplateInfo[] {
