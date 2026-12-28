@@ -6,7 +6,7 @@ It is an [Automation Template](../../GLOSSARY.md): a file you import into your o
 
 <!-- tried:start n8n/google-sheets (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
-Not yet tried against a real account. It is tested against recorded answers only.
+An earlier version was tried on 2026-12-28 against a Google Sheets test account, through n8n into a test Ziffr (next.ziffr.net). This version has not been. The whole flow ran: it read from the source and sent to Ziffr.
 
 <!-- tried:end -->
 
