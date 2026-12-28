@@ -76,3 +76,20 @@ describe("the prepared file", () => {
     expect(checkPack(file).ok).toBe(true);
   });
 });
+
+describe("What's New on a Hand-over", () => {
+  const published = { id: "ada/kit", version: "1.0.0", parts: [] as string[] };
+  const draft = { ...doc("finance"), ziffr: ">=0.12" } as Doc;
+  it("goes into an update on one line and sets the minimum", () => {
+    const { file } = preparedPackFile(draft, published, "  Two more\n numbers. ");
+    expect(JSON.parse(file)).toMatchObject({ whatsNew: "Two more numbers.", ziffr: ">=0.56" });
+  });
+  it("is never taken from the draft's file, nor sent with a first version", () => {
+    const old = { ...draft, whatsNew: "Old words." } as Doc;
+    expect(JSON.parse(preparedPackFile(old, published).file).whatsNew).toBeUndefined();
+    expect(JSON.parse(preparedPackFile(draft, undefined, "Hello.").file).whatsNew).toBeUndefined();
+  });
+  it("refuses an address, markup and too many characters", () => {
+    for (const bad of ["See www.example.com", "<b>new</b>", "a".repeat(501)]) expect(() => preparedPackFile(draft, published, bad)).toThrow(/What’s new/);
+  });
+});

@@ -131,6 +131,8 @@ export type UpdatePlan = {
   terms?: ShownTerms;
  
   from: string; to: string; name: string;
+  /** What the publisher says is new in this version (GLOSSARY: What's New): untrusted words, shown as plain text. */
+  whatsNew?: string;
   /** A new major version "may change how things look or work". */
   major: boolean;
   items: UpdateItem[];
@@ -272,7 +274,7 @@ async function planUpdate(actor: Actor, installId: number, text: string) {
   const terms = await shownTerms(actor.workspaceId, pack);
   const held = (install.manifest as { kit_terms?: { price_text?: string; price_description?: string; days?: number } }).kit_terms;
   const changed = terms && (held?.price_text !== terms.price || held?.price_description !== terms.priceDescription || held?.days !== terms.trialDays);
-  const plan: UpdatePlan = { ...(changed ? { terms } : {}), ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
+  const plan: UpdatePlan = { ...(changed ? { terms } : {}), ...(looksLeftOut.length ? { looksLeftOut } : {}), from: install.version, to: pack.version, name: pack.name, ...(pack.whatsNew ? { whatsNew: pack.whatsNew } : {}), author: pack.author.name, major: pack.version.split(".")[0] !== install.version.split(".")[0], items, ...(leftOut.length ? { leftOut } : {}), assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), logo, blocked };
   const holdsLooks = Boolean(pack.contents.looks?.length) || copies.some((c) => c.table === "looks");
   return { ok: true as const, plan, ops, pack, holdsLooks, stored: next, // A held-back key stays in item_keys while it was installed, even when its copy was deleted on purpose: dropped, it would come back as "new" when Recipes are on again.
     keptKeys: [...leftOutKeys, ...failing].filter((k) => wasInstalled.has(k) && !nextKeys.has(k)) };
