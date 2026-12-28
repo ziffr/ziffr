@@ -114,6 +114,7 @@ const OUTSIDE: readonly string[] = [
   "auth-actions:endMyTrial",
   "auth-actions:sendSignInLink",
   "auth-actions:signInAsInvited",
+  "auth-actions:verifySignInCode",
   "auth-actions:signInAgainForExport",
   "auth-actions:signInAgainForMyData",
   "auth-actions:signInAgainForSecondFactor",
@@ -303,6 +304,10 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:installSolutionFile",
     "pack-actions:removeSolutionAction",
     "pack-actions:readPack",
+    // Developer tools: a setting on a profile, and a test install in one's own Practice Workspace.
+    "settings-actions:setDeveloperTools",
+    "developer-actions:testStarterKit",
+    "developer-actions:removeStarterKitTestCopy",
     "pack-actions:readUninstallPlan",
     "pack-actions:readUpdate",
     "pack-actions:comparePackDraftFile",

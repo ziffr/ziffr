@@ -22,7 +22,7 @@ Where the sidebar does not list it for you (a Member while My Starter Kits is of
 | **All** | Owners and Admins. It opens first. | Every Starter Kit: [from the Marketplace](#from-the-marketplace), or [Ziffr's own](#ziffrs-own-starter-kits) while the Marketplace connection is off. **Import from file** is at the top right (under the title on a phone). A line names each installed Starter Kit that was withdrawn or has a newer version, with **See Installed**. |
 | **Favourites** | Everyone but Guests; not in the demo. | The Starter Kits you marked with the heart. |
 | **Installed** | Everyone but Guests. The number says how many there are. | [The installed Starter Kits](#the-installed-starter-kits), new versions offered and, where My Starter Kits is off, [Export as Starter Kit](#export-as-starter-kit). |
-| **Made by us** | Owners, Admins and Members, where [My Starter Kits](#my-starter-kits) is switched on. | Your own Starter Kit Drafts, and the installed Starter Kits you published. |
+| **Made by us** | Owners, Admins and Members, where [My Starter Kits](#my-starter-kits) is switched on. | The installed Starter Kits you published, and a way to your Starter Kit Drafts (**My Starter Kits**, under **Developer → Starter Kits**). |
 
 Someone with only one view sees its content without a choice of views.
 
@@ -375,13 +375,13 @@ Unchanged, unused items are removed. Items you changed and Themes in use stay, n
 
 ## My Starter Kits
 
-**My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then the **Made by us** tab of the Starter Kits page for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
+**My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then under **Developer → Starter Kits** for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number; **My Starter Kits** under the **Made by us** tab of the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, you can also try a draft in your Nordwind Workspace under **Developer → Test**. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
 
 Each row shows its name, version and [where it stands](#publish), and one main button: **Continue**, **Update** (once a version is published) or **Finish publishing** (while the Marketplace waits for you). **More** (⋯) holds the rest, and **Create a Starter Kit** and **Import** are at the top. Open a draft from its row (**Workspace → Starter Kits → draft name**). **Delete** removes a draft for good and changes nothing else. Your drafts are deleted if you are removed from the Workspace.
 
 ## Create a Starter Kit
 
-1. Under **Made by us**, choose **Create a Starter Kit**.
+1. Under **Developer → Starter Kits**, choose **Create a Starter Kit**.
 2. In **What's in it**, tick things in the tabs **Dashboards**, **Decks**, **Workflows**, **Widgets**, **Themes** and **Metrics**. One thing is enough.
 3. Give it a name and choose **Save the draft**, then **Open the draft**. Ziffr asks for no id or version and never fills in your name. You need not save anything as a template first.
 
@@ -435,7 +435,7 @@ Keep both windows open until the Ziffr tab says **Published**, **Held for a pers
 
 **Id and version** are set for you. The draft takes your publisher name once it is live; until then its id begins `unpublished/`. The first version is 1.0.0; then the first number goes up when something was removed, the second when something was added, the last for other changes. Removed means a Metric, template, design, Theme, Position or list.
 
-**Made by us** shows where each draft stands; **Check status** under **More** asks again (**Check again** on the Publish step).
+**Developer → Starter Kits** shows where each draft stands; **Check status** under **More** asks again (**Check again** on the Publish step).
 
 | It says | What it means |
 | --- | --- |

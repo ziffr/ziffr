@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
 import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce, chosenHomeIdOnce } from "@/lib/request-reads";
+import { myDeveloperTools } from "@ziffr/core/profile";
 import { currentActor, currentWorkspaceId, myWorkspaces, practiceBeingMade, viewerId, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser, SHOWCASE_COOKIE, showcaseVisit } from "@/lib/auth";
 import { showcaseLine, showcaseName, showcasePeople } from "@ziffr/core/showcase-visit";
@@ -240,7 +241,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
   const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.stage ? { stage: w.stage } : {}), ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
-  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, serverSection, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
+  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, serverSection, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", developer: role !== "guest" && (await myDeveloperTools(actor)), demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;
   // And pins and Home are the visit's own, kept in its browser: it is told the dashboards the person viewed as may open (id and name only).

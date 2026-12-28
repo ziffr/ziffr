@@ -212,11 +212,16 @@
     "n8n/salesforce-forecast": {
       "steps": [
         "In Salesforce use a **user of its own** for this that may **read all opportunities** (View All on Opportunity, and read on the fields Amount, Close Date, Stage and Owner) and may change nothing. The totals hold only what that user can see: one who sees only some opportunities gives sums that are too low.",
-        "Make a connected app (or external client app) for n8n, and in n8n a **Salesforce OAuth2 API** credential signed in as that user. n8n asks for full access in that credential; the user's permissions are what keeps it to reading.",
+        "In Salesforce open **Setup**, **App Manager**, **New External Client App**. Give it a name and a contact email, and tick **Enable OAuth**. (New connected apps can no longer be made.)",
+        "For the **Callback URL**, open a new **Salesforce OAuth2 API** credential in n8n, copy its **OAuth Redirect URL** and paste it in Salesforce (it differs from one n8n to another).",
+        "Choose the **OAuth scopes** **Full access (full)** and **Perform requests at any time (refresh_token, offline_access)**. n8n asks for full access; the user's permissions are what keeps it to reading.",
+        "Under the flow settings tick **Enable Authorization Code and Credentials Flow**. Keep ticked **Require Secret for Web Server Flow**, **Require Secret for Refresh Token Flow** and **Require PKCE**.",
+        "Press **Consumer Key and Secret**. It opens a new tab (allow pop-ups) and Salesforce emails you a verification code. In the n8n credential, the Key is the **Client ID** and the Secret is the **Client Secret**.",
+        "In the credential, **Environment Type** is **Production** (also for a Developer Edition org); take **Sandbox** only for a sandbox of a company org. Press **Connect my account** and sign in as the user of step 1. A new app can take about 10 minutes to work. If pressing Connect only shows \"Credential saved\" and nothing else happens, an earlier sign-in window is probably still open (or pop-ups are blocked): close it, or quit the browser, and press Connect again.",
         "@crmZiffrPart",
         "@feedKey",
         "@import",
-        "Open the **Settings** node: your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.",
+        "Open the **Settings** node: your Salesforce address (`instanceUrl`: your My Domain address, such as `https://yourcompany.my.salesforce.com`, shown under **Setup**, **My Domain**, not the `lightning.force.com` one; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.",
         "@crmFigures For a salesperson's own Metric for **Closed this quarter** use `closed-qtd:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.",
         "Choose the Salesforce credential in **Read totals**.",
         "@headerAuth",
@@ -225,7 +230,8 @@
       ],
       "watch": [
         "@crm",
-        "Totals that are too low usually mean the Salesforce user cannot see every opportunity."
+        "Totals that are too low usually mean the Salesforce user cannot see every opportunity.",
+        "Salesforce ends a refresh token that is not used for 30 days: connect the credential again if n8n asks."
       ]
     },
     "n8n/pipedrive-forecast": {

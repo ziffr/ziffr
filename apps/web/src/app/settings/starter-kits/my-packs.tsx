@@ -1,5 +1,5 @@
 "use client";
-// "My Packs" on the Packs page (specs 0072 and 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its
+// "My Starter Kits" under Developer, Packs (specs 0072 and 0073; GLOSSARY: Pack Draft): the viewer's own Pack Drafts, each with its
 // name, version and state (asked of the Marketplace when the list is opened) and one main action: Continue, Update or
 // Finish publishing. Download JSON, Upload changed JSON, Check GitHub for changes, Check status and Delete sit under the
 // row's menu; Create a Pack and Import make a new one. The list gets names, versions and ids of the viewer's drafts
@@ -84,6 +84,7 @@ function DraftRow({ draft: d, publishing, pending, onCheck, onDelete }: { draft:
       </div>
       <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
         {waits ? <Link href={stepPath(d.id, 5)} aria-label={`Finish publishing ${name}`} className={buttonVariants({ className: "h-auto min-h-11 whitespace-normal text-center" })}>Finish publishing</Link> : openLink("outline")}
+        <Link href={`/developer-tools/test?draft=${d.id}`} aria-label={`Test ${name}`} className={buttonVariants({ variant: "outline", className: "h-11" })}>Test</Link>
         {menu.button}
       </div>
       <DraftFile id={d.id} name={name} fromGithub={d.fromGithub} disabled={pending} menu={menu.panel}>

@@ -95,6 +95,11 @@ services:
       GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI: "pg-functions://postgres/public/second_factor_verification_hook"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_MAILER_OTP_EXP: "3600"
+      # The sign-in service's own one-time code, which Ziffr does not show: the code in the email is made by Ziffr.
+      GOTRUE_MAILER_OTP_LENGTH: "10"
+      # The proxy names the client in this header, for Auth's own limits.
+      GOTRUE_RATE_LIMIT_HEADER: X-Ziffr-Client
+      GOTRUE_RATE_LIMIT_VERIFY: "600"
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
@@ -332,7 +337,7 @@ services:
     # Compose does not start a service again when the text of its config changes, but it does when a label does: so `up -d`
     # brings in an edited Caddyfile and page processes switched on or off. docker/proxy-config.test.mjs keeps the hash true.
     labels:
-      net.ziffr.caddyfile: "49c0d7cb5053-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}-${ZIFFR_HTTPS_PORT:-443}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}-${ZIFFR_AUTOMATION_OWNER:-}-${ZIFFR_AUTOMATION_EDITOR_URL:-}-518047749193"
+      net.ziffr.caddyfile: "356c87e34ba4-${ZIFFR_PAGE_PROCESSES:-0}-${COMPOSE_PROFILES:-}-${ZIFFR_DOMAIN:-}-${ZIFFR_AUTOMATION_DOMAIN:-}-${ZIFFR_AUTOMATION_PUBLIC:-}-${ZIFFR_HTTPS_PORT:-443}${ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH:+-owner}-${ZIFFR_AUTOMATION_OWNER:-}-${ZIFFR_AUTOMATION_EDITOR_URL:-}-518047749193"
     volumes: ["caddy-data:/data", "caddy-config:/config", "proxy-sites:/ziffr-proxy:ro"]
     restart: unless-stopped
 
@@ -365,7 +370,7 @@ configs:
       (ziffr) {
       	encode zstd gzip
       	# Of Auth, only what a browser must reach: the link in a sign-in email, and a provider's way in and back, and
-      	# only as a browser reaches them (GET), so codes cannot be tried by POST. Everything else of Auth, and
+      	# only as a browser reaches them (GET). Everything else of Auth, and
       	# PostgREST, answer only the app, on the address below.
       	@auth {
       		path /auth/v1/verify /auth/v1/authorize /auth/v1/callback
@@ -373,7 +378,9 @@ configs:
       	}
       	handle @auth {
       		uri strip_prefix /auth/v1
-      		reverse_proxy auth:9999
+      		reverse_proxy auth:9999 {
+      			header_up X-Ziffr-Client {client_ip}
+      		}
       	}
       	handle /auth/v1/* {
       		respond 404

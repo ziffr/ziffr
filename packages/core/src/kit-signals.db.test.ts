@@ -6,9 +6,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { Forbidden } from "./actor";
 import { setKitFavourite } from "./kit-favourites";
 import { signalKit } from "./kit-signals";
-import { installIncludedPack } from "./included-packs";
+import { bundledPacks, installIncludedPack } from "./included-packs";
 import { kitComments, marketplaceTransport, searchMarketplace } from "./marketplace";
 import { forgetListed } from "./marketplace-listed";
+import { testPack } from "./pack-test";
+import { practiceWorkspaceStatus } from "./practice-workspace";
+import { db } from "./db";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { workspace } from "./test/db-fixtures";
 
@@ -109,6 +112,20 @@ describe("Signals", () => {
     await installIncludedPack(w.actor(ann), "ziffr/finance", { assistantTexts: true });
     await vi.waitFor(() => expect(signals()).toContain(said("ziffr/finance", "installed")));
   });
+
+  it("counts no install for a test copy, made under Developer in the Practice Workspace", async () => {
+    const w = await ws(); const ann = await w.person("member", { signIn: true });
+    // Goes before the Workspace, so that the person's Practice Workspace does not outlive the test.
+    cleanups.unshift(async () => {
+      const own = await practiceWorkspaceStatus(ann);
+      if (own) await db().rpc("delete_practice_workspace", { p_workspace: own.id, p_person: ann });
+    });
+    const res = await testPack(w.actor(ann, "member"), bundledPacks().get("ziffr/finance")!.text);
+    expect(res.problems).toEqual([]);
+    expect(res.copy).not.toBeNull();
+    await quiet();
+    expect(signals()).toEqual([]);
+  }, 180_000);
 });
 
 const comment = (over: object = {}) => ({ id: 1, name: "@ann", byAuthor: false, at: "2026-12-01T10:00:00Z", text: "Good.\nThanks \u202egnp.exe\u0007", ...over });

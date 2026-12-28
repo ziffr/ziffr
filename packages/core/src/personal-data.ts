@@ -357,7 +357,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
 export async function assertOwnAccount(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }, tooOld: () => Error = () => new DataSignInTooOld()): Promise<{ personId: string; who: Row; now: Date }> {
   const personId = String(me?.personId ?? "");
   if (!personId || personId.length > 64 || (me as { key?: unknown }).key || (me as { viaKey?: unknown }).viaKey) throw new Forbidden("Only you can download your data.");
-  const { data: who, error } = await db().from("profiles").select("name, email, phone, slack_handle, color, appearance, auth_user_id, made_up_in, erased_at").eq("id", personId).maybeSingle();
+  const { data: who, error } = await db().from("profiles").select("name, email, phone, slack_handle, color, appearance, developer_tools, auth_user_id, made_up_in, erased_at").eq("id", personId).maybeSingle();
   if (error) throw new Error(FAILED);
   const { data: demo, error: unread } = await db().from("memberships").select("user_id").eq("user_id", personId).eq("workspace_id", DEMO_WORKSPACE_ID).maybeSingle();
   if (unread) throw new Error(FAILED);
@@ -414,7 +414,7 @@ export async function downloadMyData(me: Myself, options: { sessionStartedAt: Da
       notIncluded: NOT_INCLUDED,
     },
     you: {
-      name: who.name, email: who.email, phone: who.phone, slackHandle: who.slack_handle, colour: who.color, appearance: who.appearance,
+      name: who.name, email: who.email, phone: who.phone, slackHandle: who.slack_handle, colour: who.color, appearance: who.appearance, developerTools: who.developer_tools === true,
       signIn: user ? { email: user.email, created: user.created_at, lastSignIn: user.last_sign_in_at, ways: user.app_metadata?.providers ?? [] } : null,
       // Their account-wide Delivery Preferences (no Workspace); the Workspace ones are listed under each Workspace.
       whereMessagesGoEverywhere: (await rows(budget, "preferences", () => db().from("delivery_preferences").select("kind, connector, position").eq("user_id", personId).is("workspace_id", null), "position")).map((r) => ({ for: r.kind, channel: r.connector, order: r.position })),

@@ -18,7 +18,7 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/connectors/who-gets-what", "Connections", "Connecting other tools means copying addresses, keys and settings between them."),
   screen("/settings/starter-kits/new", "Create a Starter Kit", "A Starter Kit is picked from many dashboards, decks and Metrics, which needs room."),
   screen(`/settings/starter-kits/drafts/${UUID}(/(about|questions|preview|publish(/send)?))?`, "a Starter Kit Draft", "A Starter Kit is put together from many things, which needs room."),
-  screen("/settings/library/playground", "the Playground", "A View Design is written beside its drawing, which needs room."),
+  screen("/developer-tools", "the Playground", "A View Design is written beside its drawing, which needs room."),
   screen("/installation(/((users|workspaces)(/[^/?#]+(/delete)?)?|health|feature-access|announcements|audit|connections|messaging-limits|trials|usage|feedback|deletions|security/(administrators|second-factor|keys|practice)))?", "the Installation settings", "They are long, with addresses and keys to copy in."),
   screen("/paste-values", "Paste values", "Pasting values copies cells from a spreadsheet, which is done on a computer."),
   screen("/metrics/new/from-file", "Create Metrics from a file", "Creating many Metrics from a Metric File is done on a computer, where you can prepare the file."),

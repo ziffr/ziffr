@@ -9,7 +9,7 @@ Here you start your own Workspace, send your first number and find your way arou
 
 1. On the sign-in page, enter your work email.
 2. Ziffr emails you a sign-in link. The page says **Check your email** and shows the address. **Use another address** takes you back.
-3. Open the link. A new person lands on [First Steps](#first-steps).
+3. Open the link, or type the 6-digit code on that page if the email carries one. A new person lands on [First Steps](#first-steps).
 4. Type a **Workspace name**, such as your name, your team or your company. For example: Northwind.
 5. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
 6. Choose **Create Workspace**. You are its Owner and can invite others later.
@@ -344,6 +344,8 @@ After you sign in on a phone, a short hint titled **Add Ziffr to your home scree
 ## Screens made for a larger screen
 
 A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connections, Starter Kits, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it. From 640 pixels wide, such as on a laptop, the note is not shown.
+
+**Developer tools.** In your [profile](app:/settings/profile) you can tick **Developer tools**. **Developer** then appears above your name in the menu (on a phone, under **More**), with the pages for changing how widgets look, building Starter Kits, testing them in your Nordwind Workspace and connecting Claude. It only shows or hides these pages and changes nobody's rights. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).
 
 The note offers up to two things:
 

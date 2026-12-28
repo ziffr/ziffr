@@ -57,6 +57,11 @@ if [ -n "$link" ]; then
   check "the link leads back to the app (${to%%[#?]*})" "true" "$back"
 fi
 
+# The sign-in service answers 429 to a burst of verifications from one client.
+limited=false
+for _ in $(seq 1 120); do [ "$(status "$SITE/auth/v1/verify")" = "429" ] && limited=true && break; done
+check "a burst of verifications is limited" "true" "$limited"
+
 # While the app is down (an update), the API answers 503 with Retry-After and Ziffr's error shape, then recovers.
 $COMPOSE stop app > /dev/null 2>&1 || failures=$((failures + 1))
 check "API answers 503 while the app is stopped" "503" "$(status "$SITE/api/v1/")"

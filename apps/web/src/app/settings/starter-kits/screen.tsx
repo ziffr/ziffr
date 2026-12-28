@@ -2,9 +2,12 @@
 // The Starter Kits page (specs 0030, 0072 and 0140, GLOSSARY: Starter Kit, Favourite Starter Kit, Preview, Sample
 // Data): its tabs All, Favourites, Installed and Made by us. Owners and Admins find kits under All (the Marketplace, or
 // Ziffr's own while the connection is off; adding one from a file is the page header's button, import-file.tsx);
-// whoever has Starter Kit Drafts has them under Made by us; everyone else sees the installed ones. What a tab holds is
-// decided by what the page was given: nothing here decides who may see or do something.
-import { Button } from "@/components/ui/button";
+// whoever has Starter Kit Drafts sees under Made by us the installed kits they published and the way to their drafts
+// (Developer, Starter Kits); everyone else sees the installed ones. What a tab holds is decided by what the page was
+// given: nothing here decides who may see or do something.
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { toast } from "sonner";
 import { filterKits, inTab, sortKits, withOfferedSystems, type KitFilter, type KitSort } from "@ziffr/core/kit-browse";
@@ -19,7 +22,6 @@ import { IncludedPacks, place } from "./included";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { ExportOptions } from "@ziffr/core/pack-export";
 import { ExportPack } from "./export";
-import { MyPacks } from "./my-packs";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import type { PackCard } from "@ziffr/core/pack-after-card";
 import { InstalledRow, type ShownPack } from "./installed";
@@ -29,7 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { IncludedPackCard } from "@ziffr/core/included-pack-cards";
 
 /** The views of the page, by the word the address names them with. */
-export type PacksView = "find" | "favourites" | "installed" | "mine";
+export type PacksView = "find" | "favourites" | "installed" | "made";
 
 const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
 
@@ -37,7 +39,6 @@ type Props = {
   /** Kit Solutions installed from or into this Workspace, for Owners and Admins. */ solutions?: InstalledSolution[];
   installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null;
   /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null;
-  /** Whether the Marketplace may be asked about those drafts. */ publishing?: boolean;
   authorName?: string; offers?: OfferedItem[]; included?: IncludedPackCard[];
   /** The Marketplace's newest list; null while the connection is off. */ marketplace?: FoundPacks | null;
   updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[];
@@ -49,8 +50,8 @@ type Props = {
 };
 
 /** The Starter Kits page's views, with what the page found the viewer may see. */
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, publishing = false, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [], favourites = null }: Props) {
-  const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["mine" as const] : [])];
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [], favourites = null }: Props) {
+  const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["made" as const] : [])];
   // Owners and Admins start at All; everyone else at what is installed.
   const firstView: PacksView = manages ? "find" : "installed";
   const [asked, setAsked] = useState(view);
@@ -153,7 +154,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
         {manages && <TabsTrigger value="find" className={TAB}>All</TabsTrigger>}
         {favourites && <TabsTrigger value="favourites" className={TAB}>Favourites</TabsTrigger>}
         <TabsTrigger value="installed" className={TAB}>Installed ({installed.length + solutions.length})</TabsTrigger>
-        {drafts && <TabsTrigger value="mine" className={TAB}>Made by us ({drafts.length})</TabsTrigger>}
+        {drafts && <TabsTrigger value="made" className={TAB}>Made by us</TabsTrigger>}
       </TabsList>
       {manages && (
         // Kept while another view is open, so that a search is still there on the way back.
@@ -174,9 +175,11 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
       {favourites && <TabsContent value="favourites">{favouritesView}</TabsContent>}
       <TabsContent value="installed">{installedView}</TabsContent>
       {drafts && (
-        <TabsContent value="mine" className="space-y-8">
-          <MyPacks drafts={drafts} publishing={publishing} />
-          {made.length > 0 && <KitLayout kits={made} browsing={browsing}>{rows(sortKits(filterKits(made, filter), sort), "Made by us and installed")}</KitLayout>}
+        <TabsContent value="made" className="space-y-8">
+          {/* Drafts are made and published under Developer; here are the ones that became installed kits. */}
+          <Link href="/developer-tools/packs" className={cn(buttonVariants({ variant: "outline" }), "h-11")}>My Starter Kits ({drafts.length})</Link>
+          {made.length > 0 ? <KitLayout kits={made} browsing={browsing}>{rows(sortKits(filterKits(made, filter), sort), "Made by us and installed")}</KitLayout>
+            : <p className="text-sm text-muted-foreground">No Starter Kit you published is installed here yet.</p>}
         </TabsContent>
       )}
     </Tabs>

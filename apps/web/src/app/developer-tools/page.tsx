@@ -1,12 +1,11 @@
-// The Playground in the Library (Workspace settings) (spec 0024; GLOSSARY: Playground, View Design): paste or upload a View Design and see it
+// Developer, Design: the Playground (spec 0024; GLOSSARY: Developer tools, Playground, View Design): paste or upload a View Design and see it
 // drawn at once, with Sample Data or with Metrics the person sees. The page sends the visible Metrics without series;
 // a Metric picked for a Slot fetches its own series through the core, so nothing arrives the person may not see.
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { getCanvasData } from "@/lib/access";
-import { PageHeader } from "@/components/page-header";
+import { DeveloperHeader } from "./header";
 import { ViewDesignGuideLink } from "@/components/view-design-guide-link";
 import { PlaygroundScreen } from "./screen";
 import { DesktopOnly } from "@/components/desktop-only";
@@ -19,10 +18,9 @@ export default async function PlaygroundPage() {
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
   return (
     <>
-      <PageHeader title="Playground" sub="Paste or upload a View Design and see it drawn as you type, with Sample Data or your own Metrics. Every mistake is named with its line.">
-        <div className="flex flex-wrap gap-4"><Link href="/settings/library" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Back to the Library</Link><ViewDesignGuideLink /></div>
-      </PageHeader>
-      <DesktopOnly path="/settings/library/playground" />
+      <DeveloperHeader at="design"><ViewDesignGuideLink /></DeveloperHeader>
+      <p className="mb-4 text-sm text-muted-foreground">Paste or upload a View Design and see it drawn as you type, with Sample Data or your own Metrics. Every mistake is named with its line.</p>
+      <DesktopOnly path="/developer-tools" />
       <PlaygroundScreen data={data} manages={manages} />
     </>
   );

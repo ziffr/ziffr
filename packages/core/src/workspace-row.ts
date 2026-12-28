@@ -52,6 +52,6 @@ export const membershipOf = memoised("membership", async (workspaceId: string, p
 
 /** One person's own display choices (null when there is no such person). Only their own row is asked for. */
 export const profileSettingsOf = memoised("profile", async (personId: string): Promise<Row | null> => {
-  const { data } = await db().from("profiles").select("appearance").eq("id", personId).maybeSingle();
+  const { data } = await db().from("profiles").select("appearance, developer_tools").eq("id", personId).maybeSingle();
   return (data as Row | null) ?? null;
 });

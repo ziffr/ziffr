@@ -504,6 +504,10 @@ _Avoid_: Favorite, bookmark, starred
 A workspace where a user drops one or more metrics and runs analyses on them. One of them is marked as **the one to explain**: the Metric that Drivers, What moves B?, What does B need?, What if A changes? and Did it work? are about, kept with the canvas and independent of the order of the Metrics; the others are compared with it. The answer of a Method appears under the canvas with a chart above its Takeaway: the numbers of the Takeaway drawn (the values over time, the fit, the delays, the rows), so the words and the picture never disagree; a Method that has nothing honest to draw shows no chart. Not a Target Range: that word is only for the range a Metric aims for.
 _Avoid_: Workbench, lab
 
+**Developer tools**:
+A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: Design (the Playground), Packs (their own Pack Drafts), Test (a Pack in their own Practice Workspace, removable again) and Connect (the MCP Server and the public skills). It only shows or hides and grants nothing.
+_Avoid_: Developer mode, developer role
+
 **Playground**:
 The page under Analyze where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
 _Avoid_: Editor, sandbox, studio
@@ -879,6 +883,10 @@ _Avoid_: Admin settings, system settings, global config
 **Admin Address**:
 An address of its own that whoever runs the server may give the Installation's panel (`ZIFFR_ADMIN_URL`), such as `https://admin.example.com`, so the network can restrict who reaches it. Where one is set, the panel answers only there, and that address serves only signing in and the panel. A server setting, never on a page. It adds to the check of the Installation Admin and never replaces it.
 _Avoid_: Admin domain, admin subdomain, back office
+
+**Sign-in Code**:
+The 6-digit number Ziffr makes for a sign-in email, next to its link, typed on the page where the email was asked for. It works once and for an hour; using the code or the link ends both.
+_Avoid_: OTP, PIN, one-time password (in words people read)
 
 **Second Factor**:
 A code from an authenticator app that an Installation Admin gives besides signing in, checked by the authentication service (TOTP). Where `ZIFFR_ADMIN_MFA=required` (always on Ziffr's hosted service) no page or action of the Installation's panel opens without one, and an admin who has none set up sees only the page that sets it up. Five wrong codes in ten minutes lock that admin's panel for fifteen minutes. Setting up the first one needs a sign-in from the last 15 minutes. It adds to the check of the Installation Admin and never replaces it.

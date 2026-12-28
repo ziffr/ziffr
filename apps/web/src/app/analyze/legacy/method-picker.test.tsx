@@ -8,7 +8,7 @@ vi.mock("@/app/picker-actions", () => ({ pickerList: async () => ({ canvas: [], 
 vi.mock("@/app/canvas-actions", () => ({ saveToPool: vi.fn() }));
 import { MethodPicker } from "./method-picker";
 
-const PLAYGROUND = "/settings/library/playground";
+const PLAYGROUND = "/developer-tools";
 
 describe("Pick a question", () => {
   it("ends with 'Write your own method' for Owners and Admins, and shows nothing of the kind to others", () => {

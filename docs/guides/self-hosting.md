@@ -103,8 +103,8 @@ In the Supabase dashboard, under "Authentication":
 
 1. Set "Site URL" to where Ziffr is reached, the same as `ZIFFR_SITE_URL`, such as `https://ziffr.example.com`.
 2. Under "Redirect URLs", add `https://ziffr.example.com/auth/callback`.
-3. Turn "Email confirmations" on. Ziffr counts an address as a person's only when a sign-in proved it.
-4. Send sign-in emails through Ziffr (recommended). Under "Hooks", add a "Send Email" hook of type HTTPS with the address `https://ziffr.example.com/api/auth/send-email`, let Supabase make its secret, and set that secret (`v1,whsec_…`) as `ZIFFR_AUTH_HOOK_SECRET` where Ziffr runs. Ziffr then sends sign-in links with its own mail server, also one saved on the [Installation settings](#installation-settings) page. Without the hook, set your own SMTP server in Supabase: its built-in sender is meant for trying things out and sends only a few emails an hour.
+3. Turn "Email confirmations" on. Ziffr counts an address as a person's only when a sign-in proved it. Under "Providers, Email", set "Email OTP length" to 10 and "Email OTP expiration" to 3600 seconds.
+4. Send sign-in emails through Ziffr (recommended). Under "Hooks", add a "Send Email" hook of type HTTPS with the address `https://ziffr.example.com/api/auth/send-email`, let Supabase make its secret, and set that secret (`v1,whsec_…`) as `ZIFFR_AUTH_HOOK_SECRET` where Ziffr runs. Ziffr then sends sign-in links with its own mail server, also one saved on the [Installation settings](#installation-settings) page. With the hook the email also carries a 6-digit sign-in code, made by Ziffr; without it there is only the link. Without the hook, set your own SMTP server in Supabase: its built-in sender is meant for trying things out and sends only a few emails an hour.
 5. Optional: add "Providers" (Google, Microsoft (azure), GitHub or LinkedIn), each with its client id and secret, and list the ones you set up in `ZIFFR_AUTH_PROVIDERS`, comma separated.
 
 Then, under "Project Settings, API", keep "Max Rows" at 1000 or more (1000 is the default). Ziffr reads long lists 1000 rows at a time; with a lower limit, a list ends early.
@@ -698,7 +698,7 @@ Make the key once and keep it with your other secrets. Changing it only starts e
 openssl rand -hex 32
 ```
 
-**Behind Nginx Proxy Manager, Traefik or another proxy** in front of Caddy, set `ZIFFR_PROXY_HOPS=2` and tell Caddy to trust that proxy (`trusted_proxies`), or Caddy replaces the client address with your proxy's and every visitor looks like one address. The steps are in the [Docker guide](../../docker/README.md#behind-a-reverse-proxy-you-already-run). Do not trust a wider range than your proxy: whoever it covers can claim any address and so dodge the limits.
+**Behind Nginx Proxy Manager, Traefik or another proxy** in front of Caddy, set `ZIFFR_PROXY_HOPS=2` and tell Caddy to trust that proxy (`trusted_proxies`, with `trusted_proxies_strict`), or Caddy replaces the client address with your proxy's and every visitor looks like one address. The steps are in the [Docker guide](../../docker/README.md#behind-a-reverse-proxy-you-already-run). Do not trust a wider range than your proxy: whoever it covers can claim any address and so dodge the limits.
 
 ### The clock
 

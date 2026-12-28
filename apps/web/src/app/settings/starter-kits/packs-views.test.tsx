@@ -25,6 +25,7 @@ vi.mock("@/app/use-pack/actions", () => ({}));
 import { stepPath } from "./draft-steps";
 import { ImportFromFile } from "./import-file";
 import type { ShownPack } from "./installed";
+import { MyPacks } from "./my-packs";
 import { PacksScreen } from "./screen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,6 +47,8 @@ const show = async (props: Partial<Parameters<typeof PacksScreen>[0]> & typeof o
   await act(async () => root.render(<PacksScreen installed={[pack]} viewer="me" numberStyle="1,234.5" {...props} />));
   await tick();
 };
+const mine = async (drafts: PackDraftSummary[], publishing = false) => { await act(async () => root.render(<MyPacks drafts={drafts} publishing={publishing} />)); await tick(); };
+const draftsLink = () => host.querySelector('a[href="/developer-tools/packs"]')?.textContent;
 const tabs = () => [...host.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
 const selected = () => host.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
 /** What is on the page and not hidden: buttons and links, by their words or their name. */
@@ -66,7 +69,7 @@ afterEach(async () => { await act(async () => root.unmount()); document.body.inn
 describe("the views each person gets", () => {
   it("opens All for an Owner, with Installed counted and what needs a look said", async () => {
     await show({ ...owner, drafts: [draft], marketplace: { reachable: true, packs: [], full: false, suggested: [] }, updates: [{ installId: 7, version: "1.6.0" }], withdrawn: [{ installId: 7, reason: "Broken." }] });
-    expect(tabs()).toEqual(["All", "Installed (1)", "Made by us (1)"]);
+    expect(tabs()).toEqual(["All", "Installed (1)", "Made by us"]);
     expect(selected()).toBe("All");
     expect(host.textContent).toContain("The Marketplace search");
     expect(host.textContent).toContain("Sports club was withdrawn from the Marketplace: Broken.");
@@ -98,14 +101,15 @@ describe("the views each person gets", () => {
 
   it("gives a Member with Starter Kit Drafts Installed and My Starter Kits, and never All", async () => {
     await show({ ...member, drafts: [], view: "find" });
-    expect(tabs()).toEqual(["Installed (1)", "Made by us (0)"]);
+    expect(tabs()).toEqual(["Installed (1)", "Made by us"]);
     expect(selected()).toBe("Installed (1)");
     expect(host.textContent).not.toContain("The Marketplace search");
   });
 
-  it("opens the view the address names", async () => {
-    await show({ ...owner, drafts: [draft], view: "mine" });
-    expect(selected()).toBe("Made by us (1)");
+  it("opens the view the address names, with the way to the drafts under Developer", async () => {
+    await show({ ...owner, drafts: [draft], view: "made" });
+    expect(selected()).toBe("Made by us");
+    expect(draftsLink()).toBe("My Starter Kits (1)");
   });
 
   it.each([
@@ -157,13 +161,13 @@ describe("an installed Starter Kit's row", () => {
 
 describe("My Starter Kits", () => {
   it("finishes publishing as the main action and keeps the rest under the menu", async () => {
-    await show({ ...member, drafts: [draft], publishing: true, view: "mine" });
+    await mine([draft], true);
     const row = host.querySelector('section[aria-label="My Starter Kits"] li')!;
     expect(row.textContent).toContain("Waiting for you");
-    expect(offered(row)).toEqual(["Finish publishing Bakery", "More for Bakery"]);
+    expect(offered(row)).toEqual(["Finish publishing Bakery", "Test Bakery", "More for Bakery"]);
     expect(control("Finish publishing Bakery").getAttribute("href")).toBe(stepPath("d1", 5));
     await press("More for Bakery");
-    expect(offered(row).slice(2)).toEqual(["Download JSON of Bakery", "Upload changed JSON for Bakery", "Check GitHub for changes to Bakery", "Continue Bakery", "Check the status of Bakery", "Delete Bakery"]);
+    expect(offered(row).slice(3)).toEqual(["Download JSON of Bakery", "Upload changed JSON for Bakery", "Check GitHub for changes to Bakery", "Continue Bakery", "Check the status of Bakery", "Delete Bakery"]);
     await press("Delete Bakery");
     expect(actions.removePackDraft).not.toHaveBeenCalled();
     await press("Delete draft");
@@ -172,7 +176,7 @@ describe("My Starter Kits", () => {
   });
 
   it("updates a published draft, and offers Create a Starter Kit and Import together", async () => {
-    await show({ ...member, drafts: [{ ...draft, published: true, publish: null, fromGithub: false }], view: "mine" });
+    await mine([{ ...draft, published: true, publish: null, fromGithub: false }]);
     expect(offered()).toEqual(expect.arrayContaining(["Import", "Create a Starter Kit", "Update Bakery", "More for Bakery"]));
     expect(offered()).not.toContain("From a JSON file");
     await press("Import");

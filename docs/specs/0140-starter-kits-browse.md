@@ -4,7 +4,7 @@ Status: approved by the owner. Built in three steps: data and rules (this reposi
 
 ## The page
 
-- Tabs: All, Favourites (new), Installed, Made by us.
+- Tabs: All, Favourites (new), Installed, Made by us. Made by us shows the installed Starter Kits the person published and leads to their drafts, which live under Developer, Starter Kits.
 - A filter column, always visible on a desktop and folded behind a **Filter** button on a phone, with checkboxes and counts: Created by (From Ziffr, Partner, Community), Business function, Contains, Works with, Price (Free, Paid), Industry, Company size, Kind of customer.
 - Only values that match at least one kit. Several values in a group mean either; groups combine. Filters are strict: a kit that names another value, or none, does not match.
 - A group longer than five shows the first five and a **More (n)** control.

@@ -25,7 +25,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
   const on = publishing === "on";
   const missing = draft.problems.length > 0;
   const heading = !on
-    ? { todo: "Download your Starter Kit and upload it on the Marketplace", next: "Next: Made by us, where Download JSON saves the file." }
+    ? { todo: "Download your Starter Kit and upload it on the Marketplace", next: "Next: My Starter Kits, where Download JSON saves the file." }
     : missing ? { todo: "Finish what is missing, then publish", next: "Next, once the list is empty: a new tab with one button, which opens the Marketplace window." }
       : STEP_SAYS[5];
   return (
@@ -38,7 +38,7 @@ export default async function PackDraftPublishPage({ params }: { params: Promise
         {!on ? (
           <>
             <p>{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out. Publish from a Workspace of your own, or download the file and upload it on the Marketplace." : PACK_PUBLISH_OFF}</p>
-            <Link href="/settings/starter-kits?view=mine" className={cn(buttonVariants(), LONG_BUTTON)}>Go to Made by us to download the file</Link>
+            <Link href="/developer-tools/packs" className={cn(buttonVariants(), LONG_BUTTON)}>Go to My Starter Kits to download the file</Link>
           </>
         ) : (
           <>

@@ -10,7 +10,8 @@ import { mailboxKey } from "./mail";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { openNames, openRows, sealedPatch, UNREADABLE_NAME } from "./sealed-columns";
 import { ServerFault } from "./server-fault";
-import { signInAddressKey } from "./sign-in-limits";
+import { signInCodeKey } from "./sign-in-codes";
+import { codeTryKey, signInAddressKey } from "./sign-in-limits";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 const FAILED = "Ziffr could not finish deleting your account. Try again.";
@@ -107,6 +108,13 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   const mailbox = address ? mailboxKey(address) : null;
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
   const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
+  if (address) {
+    // The code and the tries counted on codes, which the function below does not know. Before it: afterwards the
+    // address is gone, and a repeated run could no longer find them.
+    const { error: codes } = await db().from("sign_in_codes").delete().eq("address_key", signInCodeKey(address));
+    const { error: tries } = await db().from("sign_in_requests").delete().eq("address_key", codeTryKey(address));
+    if (codes || tries) throw new ServerFault(FAILED);
+  }
   await opts?.stillMine?.(); // the lease once more, right before the erasing call (the scan above may have been long)
   const { data, error } = await db().rpc(opts?.onlyNewIn ? "erase_new_account" : "erase_person", {
     ...(opts?.onlyNewIn ? { p_session: opts.onlyNewIn } : {}),

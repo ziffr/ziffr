@@ -1,8 +1,9 @@
 "use server";
-// Signing in and out (ADR 0003): an email link, or one of the providers that are set up.
+// Signing in and out (ADR 0003): an email with a link and a Sign-in Code, or one of the providers that are set up.
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { claimSignInLink, networkAddress } from "@ziffr/core/sign-in-limits";
+import { claimSignInCodeTry, claimSignInLink, networkAddress } from "@ziffr/core/sign-in-limits";
+import { takeSignInCode } from "@ziffr/core/sign-in-codes";
 import { neverRouted } from "@ziffr/core/practice";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { forBrowser } from "@/lib/auth-settings";
@@ -17,6 +18,7 @@ import { endTrialNow as coreEndTrialNow } from "@ziffr/core/trial-end";
 import { safeNext, enabledProviders, type Provider } from "@/lib/sign-in";
 import { signInBase } from "@/lib/sign-in-base";
 import { turnstilePassed } from "@/lib/turnstile";
+import { finishSignIn } from "@/lib/finish-sign-in";
 import { attempt, forPeople } from "@/lib/action-result";
 import { UNEXPECTED } from "@/lib/action-error";
 
@@ -24,6 +26,8 @@ const TOO_MANY = "Too many links asked for. Wait a minute and try again.";
 const DEMO_ONLY = "Signing in is off here: this Ziffr is a public demo.";
 const SHOWCASE_ONLY_SIGN_IN = "Signing in by email or with a provider is off here: this Ziffr holds Showcases only. Use the link you were given.";
 const BOT_CHECK = "The check against bots did not pass. Try it again.";
+const WRONG_CODE = "That code did not work. Check it, or ask for a new email.";
+const TOO_MANY_TRIES = "Too many tries. Use the link in the email, or try again later.";
 
 // Both return what went wrong instead of throwing it: a production build replaces a thrown message with a generic
 // one ("An error occurred in the Server Components render"), and the person would never learn why.
@@ -49,6 +53,32 @@ export async function sendSignInLink(email: string, next?: string, check?: strin
     options: { emailRedirectTo: `${signInBase(await headers())}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
   });
   if (error) return { error: error.status === 429 ? TOO_MANY : "The link could not be sent. Try again." };
+}
+
+/** Signs in with the Sign-in Code from the email; the link of that email is used up with it. One answer for a wrong,
+ * used or old code and for an address without an account. No check against bots here, as with the link: it was passed
+ * when the email was asked for, and tries are counted. The code is never logged. */
+export async function verifySignInCode(email: string, code: string, next?: string): Promise<{ error: string } | { to: string }> {
+  if (demoOnly()) return { error: DEMO_ONLY };
+  if (showcaseOnly()) return { error: SHOWCASE_ONLY_SIGN_IN };
+  const address = String(email ?? "").trim().toLowerCase().slice(0, 254);
+  const token = String(code ?? "").slice(0, 20).replace(/\s/g, "");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || !/^\d{6}$/.test(token)) return { error: WRONG_CODE };
+  const head = await headers();
+  if (!(await claimSignInCodeTry(address, networkAddress(head)))) return { error: TOO_MANY_TRIES };
+  const auth = (await authClient()).auth;
+  // The code is Ziffr's own; what it stands for is the token of the link in the same email, taken once.
+  const taken = await takeSignInCode(address, token);
+  if (!taken) return { error: WRONG_CODE };
+  const { data, error } = await auth.verifyOtp({ token_hash: taken.tokenHash, type: taken.type });
+  if (error || !data.session) return { error: error?.status === 429 ? TOO_MANY_TRIES : WRONG_CODE };
+  if (!(await finishSignIn(head, data.session.access_token, data.user))) {
+    await auth.signOut().catch(() => {});
+    return { error: "Signing in did not work. Ask for a new email." };
+  }
+  // Signing in ends a demo visit.
+  (await cookies()).delete(DEMO_COOKIE);
+  return { to: safeNext(next) };
 }
 
 /** Starts signing in with a provider; only providers that are set up are accepted. */

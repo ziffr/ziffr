@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { LoginForm } from "./form";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { trialsOpen } from "@ziffr/core/trials";
+import { authHookSecrets } from "@ziffr/core/auth-email";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { cleanPartnerCode } from "@ziffr/core/partner-code-shape";
 import { installationIsHosted } from "@ziffr/core/organisations";
@@ -92,7 +93,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {/* Said before the address is given, also while trials are full: an invited person still comes this way. */}
       {tips && <TipsNotice className="mb-6" />}
       {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
-    </>} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
+    </>} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} codes={authHookSecrets().length > 0} />
   );
   return (
     <>

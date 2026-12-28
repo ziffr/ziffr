@@ -277,7 +277,7 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     const r = await go([month("won-month", "closed"), quarter("won-quarter", "closed"), month("won-ana", `closed:owner=${ana}`), quarter("pipe-quarter", "pipeline"), month("commit-month", "commit")]);
     expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "won|2026-07-01|2026-09-30", "won|2026-09-01|2026-09-30"]);
     expect(r.items.map((i) => [i.metric, i.period, i.value])).toEqual([
-      ["won-month", "2026-09-01", 1150.25], ["won-quarter", "2026-07-01", 1150.25], ["won-ana", "2026-09-01", 150.25], ["pipe-quarter", "2026-07-01", 925], ["commit-month", "2026-09-01", 1350.25],
+      ["won-month", "2026-09-01", 1150.25], ["won-quarter", "2026-07-01", 1150.25], ["won-ana", "2026-09-01", 150.25], ["pipe-quarter", "2026-07-01", 900], ["commit-month", "2026-09-01", 1350.25],
     ]);
     expect(JSON.stringify(r.sent)).not.toMatch(/SECRET|005000000000/);
   });
@@ -285,9 +285,14 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     const r = await go([month("c", "commit"), month("b", "bestcase"), month("c-ana", `commit:owner=${ana}`), month("b-ben", `bestcase:owner=${BEN.toLowerCase()}`), month("p-ben", `pipeline:owner=${BEN.toLowerCase()}`)]);
     expect(by(r)).toEqual({ c: 1350.25, b: 1650.25, "c-ana": 350.25, "b-ben": 1300, "p-ben": 700 });
   });
+  it("leaves opportunities in the forecast category Omitted out of the pipeline, and counts an owner or team with only those as a true 0", async () => {
+    const only = { done: true, records: [total(ANA, 25, { ForecastCategory: "Omitted" })] };
+    const metrics = [month("p", "pipeline"), month("p-qtd", "pipeline-qtd"), month("p-ana", `pipeline:owner=${ana}`)];
+    expect(by(await go(metrics, { answer: () => only }))).toEqual({ p: 0, "p-qtd": 0, "p-ana": 0 });
+  });
   it("files the open pipeline of an ended period with a note that says it is approximate once the closing days are over, and none inside them", async () => {
     const late = (await go([month("p", "pipeline")])).items[0];
-    expect(late).toMatchObject({ metric: "p", period: "2026-09-01", value: 925 });
+    expect(late).toMatchObject({ metric: "p", period: "2026-09-01", value: 900 });
     expect(late.note).toMatch(/pproximate/);
     expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
     // Closed opportunities are read for the ended period itself, so they are exact whenever they are read.
@@ -304,11 +309,11 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     const r = await go([month("closed-team"), month("pipe-team"), month("commit-team"), month("closed-ana"), month("other")], {
       settings: { closedMetric: "closed-team", pipelineMetric: "pipe-team", commitMetric: "commit-team" }, owners: [{ owner: ANA, closed: "closed-ana" }],
     });
-    expect(by(r)).toEqual({ "closed-team": 1150.25, "pipe-team": 925, "commit-team": 1350.25, "closed-ana": 150.25 });
+    expect(by(r)).toEqual({ "closed-team": 1150.25, "pipe-team": 900, "commit-team": 1350.25, "closed-ana": 150.25 });
     expect(r.picked.skipped.map((s) => s.metric)).toEqual(["other"]);
     await expect(go([month("a")], { settings: { closedMetric: "Not A Slug" } })).rejects.toThrow(/closedMetric/);
     // A figure the Feed names wins over the Settings.
-    expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 925 });
+    expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 900 });
   });
   it("never matches an owner by the start of a 15-character id: two ids that differ only in case stay two, and a text that fits both sends nothing", async () => {
     const A = "005AbcdefghijkLIAQ", B = "005abcdefghijklAAA";
@@ -350,7 +355,7 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     });
     expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "open|2026-09-30", "won|2026-07-01|2026-09-30"]);
     expect(r.questions.find((q) => q.key === "open|2026-09-30")!.query).toContain("WHERE IsClosed = false AND CloseDate <= 2026-09-30 GROUP BY OwnerId, ForecastCategory");
-    expect(by(r)).toEqual({ pipe: 925, "pipe-qtd": 7, "commit-qtd": 1157.25 });
+    expect(by(r)).toEqual({ pipe: 900, "pipe-qtd": 7, "commit-qtd": 1157.25 });
   });
 });
 
