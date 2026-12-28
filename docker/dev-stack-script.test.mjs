@@ -195,3 +195,28 @@ test("Ziffr's automations load on every start, and a folder of your own on reque
     s.done();
   }
 });
+
+test("at a terminal the password is typed twice and asked again until it fits, and is never printed", () => {
+  const fns = readFileSync(here("dev-stack.sh"), "utf8").match(/^password_fault\(\) \{[\s\S]*?^ask_password\(\) \{[\s\S]*?^\}$/m)[0];
+  const root = mkdtempSync(join(tmpdir(), "ziffr-dev-password-"));
+  // Stand-ins: a terminal that types one line of the file "typed" per question.
+  const run = (typed) => {
+    writeFileSync(join(root, "typed"), typed.map((l) => `${l}\n`).join(""));
+    rmSync(join(root, "n"), { force: true });
+    const script = `set -eu
+      say() { printf '%s\\n' "$*"; }; fail() { say "$*" >&2; exit 1; }; interactive() { :; }
+      ask_secret() { echo >> "${root}/n"; sed -n "$(wc -l < "${root}/n" | tr -d ' ')p" "${root}/typed"; }
+      ${fns}
+      given_password=""; ask_password; [ "$password" = Good-password-1 ]`;
+    return spawnSync("sh", ["-c", script], { encoding: "utf8" });
+  };
+  try {
+    const r = run(["short", "Good-password-1", "Good-password-2", "Good-password-1", "Good-password-1"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /12 characters or more\. Try again\.\nThe two passwords differ\. Try again\./);
+    assert.doesNotMatch(r.stdout + r.stderr, /Good-password/);
+    assert.equal(run([]).status, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -234,8 +234,9 @@ fi
 url=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_SITE_URL"' 2> /dev/null || true)
 say ""
 say "Ziffr is running at ${url:-http://localhost}."
-say "Sign in with your email address; the first workspace you create is yours."
-if ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
+# dev-stack.sh gives its own steps, in one order.
+[ -n "${ZIFFR_DEV_STACK:-}" ] || say "Sign in with your email address; the first workspace you create is yours."
+if! grep -q '^ZIFFR_SMTP_URL=.' .env; then
   # Asked of Compose: ZIFFR_MAIL_PORT may come from the settings file or from the shell.
   mail=$(docker compose port mail 8025 2> /dev/null || true)
   mail=${mail##*:}
@@ -252,7 +253,7 @@ if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
     say "Its webhooks have no public address yet. See \"Reaching the webhooks\" in docker/README.md."
   fi
   if grep -q '^ZIFFR_AUTOMATION_OWNER_EMAIL=.' .env; then
-    say "First step: sign in there with the owner's email address and password."
+    [ -n "${ZIFFR_DEV_STACK:-}" ] || say "First step: sign in there with the owner's email address and password."
   else
     say "First step: open it on this machine (from elsewhere over an SSH tunnel) and create the owner account."
   fi

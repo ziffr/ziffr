@@ -62,7 +62,7 @@ Old links such as `/installation#mail` still work. With the phone block on, a ph
 
 ### Start-up
 
-A checklist for the first days: Automation and its owner account, the two MCP servers, the n8n API key (with a link to where you make it; Ziffr never takes or stores it), connecting your assistant and the stack helper, your Workspace id with a copy button, the webhook address, the tunnel or domain, and a test call. Each step shows whether it is done where Ziffr can know that. No secret is shown. It lists only Workspaces you belong to.
+A checklist for the first days: Automation and its owner account, the two MCP servers, the n8n API key (with a link to where you make it; Ziffr never takes or stores it), connecting your assistant and the stack helper (with the command that adds the stack helper; a settings file the developer installer wrote is left as it is), your Workspace id with a copy button, the webhook address, the tunnel or domain, and a test call. Each step shows whether it is done where Ziffr can know that. No secret is shown. It lists only Workspaces you belong to.
 
 ### Settings set on the server
 

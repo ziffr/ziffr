@@ -141,11 +141,31 @@ consent() {
   } >&2
   [ "$(ask "Create that key? Type yes: " "${ZIFFR_DEV_API_KEY:-no}")" = yes ]
 }
+password_fault() { # password -> what is wrong with it, nothing when it is fine
+  if [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -lt 12 ]; then printf 'The password needs 12 characters or more.'
+  else
+    case "$1" in
+      *[0-9]*) case "$1" in *[A-Z]*) ;; *) printf 'The password needs a capital letter.' ;; esac ;;
+      *) printf 'The password needs a number.' ;;
+    esac
+  fi
+}
+# At a terminal it is typed twice and asked again until it fits; five tries, so that a closed input cannot loop forever.
 ask_password() {
-  password=$(ask_secret "Password for Automation's owner (12 characters or more, with a number and a capital)" "$given_password")
-  [ "$(printf '%s' "$password" | wc -m | tr -d ' ')" -ge 12 ] || fail "The password needs 12 characters or more."
-  case "$password" in *[0-9]*) ;; *) fail "The password needs a number." ;; esac
-  case "$password" in *[A-Z]*) ;; *) fail "The password needs a capital letter." ;; esac
+  tries=0
+  while :; do
+    password=$(ask_secret "Password for Automation's owner (12 characters or more, with a number and a capital)" "$given_password")
+    problem=$(password_fault "$password")
+    if [ -z "$problem" ]; then
+      interactive || return 0
+      [ "$(ask_secret "The same password again" "")" != "$password" ] || return 0
+      problem="The two passwords differ."
+    fi
+    interactive || fail "$problem"
+    tries=$((tries + 1))
+    [ "$tries" -lt 5 ] || fail "$problem"
+    say "$problem Try again." >&2
+  done
 }
 
 make_key=""
@@ -323,7 +343,7 @@ password=""
 given_password=""
 
 # The stack helper, out of the image, so that nothing needs npm. It runs with this machine's Node, else in a container.
-dc cp app:/app/docker/stack-helper.mjs "$dir/stack-helper.mjs" > /dev/null
+dc --progress quiet cp app:/app/docker/stack-helper.mjs "$dir/stack-helper.mjs" > /dev/null
 image=$(dc images app --format json | sed -n 's/.*"Repository":"\([^"]*\)".*"Tag":"\([^"]*\)".*/\1:\2/p' | head -n 1)
 cat > "$dir/stack-helper" << SH
 #!/bin/sh
@@ -341,6 +361,14 @@ SH
 chmod 700 "$dir/stack-helper"
 
 if [ "$command" = start ]; then
+  mail_port=$(setting ZIFFR_MAIL_PORT)
+  say ""
+  say "First, open Ziffr and claim it:"
+  say "  1. Open $url and sign in with $email. The emailed link works only in the browser where you entered the"
+  say "     address; in any other, type the 6-digit code from the same email instead."
+  [ -n "$(setting ZIFFR_SMTP_URL)" ] || say "     No mail server is set, so the email lands here: http://localhost:${mail_port:-8025}"
+  say "  2. Open $url/installation and enter the setup code: cd $dir && docker compose logs app | grep 'setup code'"
+  say "  3. Make your first Workspace."
   say ""
   if [ -n "$domain" ]; then
     say "This server is public. Before you connect an assistant: sign in to $n8n_public, Settings, Instance-level MCP,"
@@ -361,7 +389,7 @@ if [ "$command" = start ]; then
   # Without a mail server the link lands in this machine's own inbox, which only whoever runs this can read.
   if [ -z "$(setting ZIFFR_SMTP_URL)" ] && interactive; then
     say ""
-    say "Open $url, enter $email, and wait here for the sign-in link (Ctrl-C to skip)."
+    say "Enter $email at $url, then wait here for the sign-in link (Ctrl-C to skip)."
     if link=$(dc exec -T app node -e "$jobs" link http://mail:8025 "$email" < /dev/null); then
       say "Sign-in link: $link"
     fi

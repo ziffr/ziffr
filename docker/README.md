@@ -43,7 +43,7 @@ curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh
 
 From a clone of the repository: `ZIFFR_IMAGE=ziffr:local sh docker/dev-stack.sh`, after building that image (see [Building the image yourself](#building-the-image-yourself)).
 
-It asks for your email address and a password for Automation's owner. The password is not stored: only its hash goes into the settings file. It then asks whether to make an n8n API key for the [stack helper](https://www.npmjs.com/package/@ziffr/stack-helper). That key is full control of your Automation; it ends after 30 days and is written only to `~/.ziffr-stack-helper/settings.json`, readable by you alone. Say no and it tells you how to make one yourself:
+It asks for your email address and, twice, a password for Automation's owner. The password is not stored: only its hash goes into the settings file. It then asks whether to make an n8n API key for the [stack helper](https://www.npmjs.com/package/@ziffr/stack-helper). That key is full control of your Automation; it ends after 30 days and is written only to `~/.ziffr-stack-helper/settings.json`, readable by you alone. Say no and it tells you how to make one yourself:
 
 ```json
 { "targets": { "dev": { "n8nUrl": "http://localhost:5778", "n8nApiKey": "...", "ziffrUrl": "http://localhost:8180", "workspaceId": "..." } } }
@@ -55,7 +55,7 @@ On a server of your own, give two host names that point at it, with ports 80 and
 
 The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing is installed from npm. If Claude Code is there, the script offers to add both MCP servers and the helper to it; otherwise it prints what to configure. Allowing your assistant in (the consent screens), signing in to your source systems and a tunnel stay yours.
 
-It waits for your sign-in link and your first Workspace. If you stopped it before, run `sh dev-stack.sh finish`. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
+First open Ziffr, sign in and claim the Installation at `/installation` with the setup code from the server log (the script prints the command). The emailed sign-in link works only in the browser where you entered your address; elsewhere, type the code from the same email. The script waits for your sign-in link and your first Workspace. If you stopped it before, run `sh dev-stack.sh finish`. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
 
 ## What runs
 
