@@ -129,9 +129,8 @@ On two fresh self-hosted stacks, with an assistant and no shell on either server
 3. Feed proposal, confirm screen and claim code (core, API, MCP, app). Security review.
 4. Stack helper: import a template, claim a Feed, create credentials.
 5. Stack helper: export, create, overwrite and put back automations; the link file.
-6. Moving a Workspace's definitions: the compare and apply flow, as a skill for the assistant.
+6. Moving a Workspace's definitions: the compare and apply flow, as an MCP prompt and plain text any assistant can follow.
 7. Guides: connecting, developing, moving; the guidance as MCP prompts and plain text; the runs with Claude, another vendor and a local model.
-
 8. Footprint: measure, cut, state the requirement and check it in the self-install test.
 
 ## Decided (owner, 2026-12-28)
