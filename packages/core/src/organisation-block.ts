@@ -2,6 +2,7 @@
 // Admin alone, at once and reversibly: it never touches the account, a sign-in, another Organisation or what the person made. The
 // answer every way of acting asks is `personBlockedIn` (user-block.ts); this file only sets and lifts the block, tells the people it
 // concerns, and writes the Workspaces' Audit Logs and the Organisation Log. Nothing here reads a Metric, a value or a name of one.
+import { endFeedProposals } from "./feed-proposal-end";
 import { mailName } from "./mail-links";
 import { Refused } from "./actor";
 import { recordAudit } from "./audit-log";
@@ -85,6 +86,7 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   if (result === "none") throw new Refused("This person does not work in the Organisation.");
   if (result.startsWith("last:")) throw new Refused(`${result.slice(5)} would be left without an Owner who is not blocked. Make another Owner there first.`);
   if (result !== "blocked") throw new Error("The block could not be saved.");
+  await endFeedProposals({ personId, workspaceIds: places.map((p) => p.workspaceId) }, "blocked");
   const [by, person, org] = await Promise.all([mailFacts(admin.personId), personFacts(personId), mailOrganisationName(admin.organisationId)]);
   // The record keeps the name as it is; the emails below carry it cleaned.
   const they = { name: mailName(person.name), email: person.email };

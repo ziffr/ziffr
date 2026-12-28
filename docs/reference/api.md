@@ -3576,6 +3576,155 @@ Compares the key's Workspace with another one the same Assistant Connection reac
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## List the templates a Feed Proposal can name
+
+`GET /feed-proposals/templates` · scope `feeds:propose`
+
+The n8n templates a proposal can name, with the figures each gives. Owners and Admins only; needs feeds:propose.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | string | yes |  |
+| `items[].label` | string | yes |  |
+| `items[].reads` | any | yes |  |
+| `items[].needs` | any | yes |  |
+| `items[].period` | any | yes |  |
+| `items[].sheet` | any | yes |  |
+| `items[].figures` | array of object | yes |  |
+| `items[].figures[].setting` | string | yes |  |
+| `items[].figures[].label` | string | yes |  |
+| `items[].figures[].period` | any | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Propose a Feed for the person to confirm
+
+`POST /feed-proposals` · scope `feeds:propose`
+
+For the stack helper or an assistant: proposes a new Feed (or an existing one by id), up to 50 Metrics with the figure each takes, a template and a schedule. It makes nothing and no key. `codeChallenge` is BASE64URL(SHA-256(verifier)) of a secret the caller keeps; `returnPort` is the port on 127.0.0.1 the confirm page returns the one-time code to. The person who proposed it confirms on the page at `url`, signed in; no key and no confirm_proposal can. At most 10 proposals wait at once and 30 a day; a proposal runs out after 7 days. Owners and Admins only; needs feeds:propose.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `feed` | object or object | yes | A new Feed by name, or an existing one by id. |
+| `metrics` | array of object (at most 50) | yes |  |
+| `metrics[].metric` | string, at most 200 characters | yes | The Metric's slug. |
+| `metrics[].figure` | string, at most 100 characters or null | no | The template figure it takes. |
+| `template` | string, at most 100 characters | yes | A template id, from GET /feed-proposals/templates. |
+| `sheet` | object or null | no | Where the sheet a template reads is. |
+| `schedule` | object or null | no | When the Feed is expected to send, in the form of a Feed's schedule. |
+| `timeZone` | string, at most 100 characters or null | no | The schedule's time zone, an IANA name. |
+| `codeChallenge` | string, at most 64 characters | yes | BASE64URL(SHA-256(verifier)), 43 characters. |
+| `returnPort` | integer, 1024 to 65535 or null | no | The helper's port on 127.0.0.1. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | number | yes |  |
+| `status` | `"open"`, `"confirmed"`, `"declined"`, `"claimed"`, `"expired"` | yes |  |
+| `feed` | string | yes |  |
+| `url` | string | yes | The page where the person confirms. |
+| `expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: A Metric, figure, template or schedule that cannot be used, the demo, a limit reached; the message says which.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Read where a Feed Proposal stands
+
+`GET /feed-proposals/{id}` · scope `feeds:propose`
+
+The status of a proposal made through this key. It never holds the code or a key. Needs feeds:propose.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | number | yes |  |
+| `status` | `"open"`, `"confirmed"`, `"declined"`, `"claimed"`, `"expired"` | yes |  |
+| `feed` | string | yes |  |
+| `url` | string | yes | The page where the person confirms. |
+| `expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. No proposal of this key has that id.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Claim a confirmed Feed Proposal
+
+`POST /feed-proposals/claim` · scope `none`
+
+Exchanges the one-time code and the verifier for a template without any key in it and, separately, a new Feed Key for one n8n credential. Send no Authorization header: an Access Key or assistant token is refused. The code works once, for 10 minutes; five wrong tries drop it; claims are limited per address. Every failure answers 422 with the same words. If the answer is lost, revoke that Feed Key and confirm again. See the stack helper contract in the developer guide.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `proposal` | integer | yes |  |
+| `code` | string, at most 64 characters | yes |  |
+| `codeVerifier` | string, at most 128 characters | yes |  |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `template` | object | yes |  |
+| `template.tool` | string | yes |  |
+| `template.fileName` | string | yes |  |
+| `template.workflow` | string | yes | The n8n workflow as JSON text, without any key. |
+| `template.startSheet` | string or null | yes |  |
+| `credential` | object | yes | The one n8n credential that holds the key. |
+| `credential.name` | string | yes |  |
+| `credential.type` | string | yes |  |
+| `credential.header` | string | yes |  |
+| `credential.value` | string | yes |  |
+| `credential.allowedDomain` | string | yes |  |
+| `key` | object | yes |  |
+| `key.secret` | string | yes |  |
+| `key.expiresOn` | string | yes |  |
+| `feed` | object | yes |  |
+| `feed.id` | string | yes |  |
+| `feed.name` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: Any failure; the same words for every one.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Propose a share for the person to confirm
 
 `POST /share-proposals` · scope `shares:propose`

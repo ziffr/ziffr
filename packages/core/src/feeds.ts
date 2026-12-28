@@ -278,11 +278,17 @@ export async function feedFiguresOfMetric(actor: Actor, metricId: number): Promi
   return Object.fromEntries((data ?? []).map((r) => [r.feed_id as string, r.figure as string]));
 }
 
+/** Keys are a person's to make and end: nothing acting for a key's creator does it. */
+function assertOwnSignIn(actor: Actor): void {
+  if ((actor as { viaKey?: boolean }).viaKey) throw new Forbidden();
+}
+
 /** Creates a Feed Key (Owners and Admins), working through the end of a day within a year. It acts for the Feed, not
  * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. */
 export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }): Promise<{ id: number; secret: string }> {
   await assertNotMadeUp(actor, "make a Feed Key");
   assertManagesFeeds(actor);
+  assertOwnSignIn(actor);
   await assertKeysAllowed(actor.workspaceId);
   const feed = await liveFeed(actor.workspaceId, feedId);
   const { data: kind, error } = await db().from("feeds").select("keyless").eq("workspace_id", actor.workspaceId).eq("person_id", feed.person_id).single();
@@ -300,6 +306,7 @@ export async function createFeedKey(actor: Actor, feedId: string, input: { name:
 /** Revokes a Feed Key (Owners and Admins); it stops at once. */
 export async function revokeFeedKey(actor: Actor, keyId: number): Promise<void> {
   assertManagesFeeds(actor);
+  assertOwnSignIn(actor);
   const { data } = await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", Number(keyId)).eq("workspace_id", actor.workspaceId).not("feed_id", "is", null).is("revoked_at", null).select("id, name, feed_id");
   if (!data?.length) throw new Forbidden();
   const { data: feed } = await db().from("feeds").select("name").eq("person_id", data[0].feed_id).maybeSingle();
