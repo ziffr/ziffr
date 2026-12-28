@@ -3,6 +3,8 @@
 // sentence, its first dashboard drawn with Sample Data (without one, its deck's first slides), "Use this Starter Kit", what
 // happens and what the person needs. For a Pack not installed yet it is the Pack's Preview as the Packs page shows it,
 // with the button in Install's place. A Pack with nothing to ask about is added from here, its Hierarchies made with it. The drawing holds made-up numbers only, never the Workspace's.
+import type { LimitHelp } from "@ziffr/core/limit-words";
+import { LimitWay } from "@/components/limit-way";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ScreenHeading } from "@/app/first-steps/parts";
@@ -104,6 +106,8 @@ type Props = Look & {
   /** The key of the dashboard drawn, so the list below does not draw it again. */
   drawn?: string;
   blocked: string | null;
+  /** Set where `blocked` is a limit. */
+  limitHelp?: LimitHelp;
   /** What an earlier try made, which is kept. */
   unfinished: string[] | null;
   onUse: () => void;
@@ -122,7 +126,7 @@ type Props = Look & {
 const EXIT = "inline-flex min-h-11 items-center justify-center text-sm underline underline-offset-4 sm:min-h-9";
 
 /** The Preview, with "Use this Starter Kit". */
-export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle, blocked, unfinished, onUse, hierarchies, setUp, add, exit, button }: Props) {
+export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle, blocked, limitHelp, unfinished, onUse, hierarchies, setUp, add, exit, button }: Props) {
   const drawingNode = drawing && <PackDrawing drawing={drawing} viewer={viewer} numberStyle={numberStyle} />;
   const makes = Boolean(hierarchies?.missing && !hierarchies.refusal);
   const named = hierarchies && `the ${hierarchies.names.length === 1 ? "Hierarchy" : "Hierarchies"} ${hierarchies.names.map((n) => `“${n}”`).join(", ")}`;
@@ -134,6 +138,7 @@ export function PreviewScreen({ step, view, drawing, drawn, viewer, numberStyle,
       {button && <p className={NOTE}>No program and no key needed: <a href="/settings/usage" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{button}</a> on the Usage page does all of this in one step.</p>}
       {unfinished && !blocked && <p className={NOTE}>You started this before. Made so far: {namesWords(unfinished)}. To finish it, name the same people as before; only what is missing is made.</p>}
       {blocked && <p role="alert" className={NOTE}>{blocked}</p>}
+      {blocked && limitHelp && <LimitWay help={limitHelp} />}
       {!step.setsUp && !blocked && <p className={NOTE}>{nothing}</p>}
       {step.setsUp && makes && !blocked && <p className={NOTE}>It brings {named}. Setting it up makes {hierarchies!.names.length === 1 ? "it" : "them"}, and you own every Item.</p>}
       {!blocked && hierarchies?.refusal && <p className={NOTE}>It brings {named}, left out here. {hierarchies.refusal}</p>}

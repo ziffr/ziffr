@@ -219,6 +219,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own
 - `roomFor` (pack-setup-install.ts): Packs
 - `roomNow` (pack-setup-install.ts): Packs
+- `limitHelp` (limit-help.ts): who can change a limit, said on the Starter Kit screens; a program reads the refusal in words
+- `recipesLeftOutWords` (pack-recipes-left-out.ts): Packs
+- `poolShort` (pack-setup-install.ts): Packs
 - `setUpFromPack` (pack-setup.ts): Packs
 - `tagMetricFromEntry` (pack-tags.ts): Packs
 - `tagsLeftOffEntry` (pack-tags.ts): Packs
