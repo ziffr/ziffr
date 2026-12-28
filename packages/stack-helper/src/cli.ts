@@ -30,7 +30,7 @@ const HELP = `ziffr-stack-helper: move automations between stacks
   credential use <target> <automation> <node> <credential>
   credential delete <target> <credential>
 
-  --yes <code>   answer a question shown earlier with yes (without a terminal)`;
+  --yes <code>   for a person: answer a question shown earlier with yes (without a terminal)`;
 
 /** One line typed at the terminal; `hidden` shows nothing of it. */
 function prompt(label: string, hidden = false): Promise<string> {
@@ -85,7 +85,7 @@ const COMMANDS: Record<string, Command> = {
 /** At a terminal the helper asks itself; elsewhere the question comes back with its code for `--yes`. */
 function context(flags: Flags): Context {
   const ask = async (q: Question) => flags.yes?.includes(q.code) || /^y(es)?$/i.test(await prompt(`${[q.text, ...q.lines].join("\n  ")}\nType y to say yes: `));
-  return { settings: readSettings(), ...(flags.yes ? { yes: flags.yes } : {}), ...(process.stdin.isTTY ? { ask } : {}) };
+  return { settings: readSettings(), byCode: true, ...(flags.yes ? { yes: flags.yes } : {}), ...(process.stdin.isTTY ? { ask } : {}) };
 }
 
 async function run(words: string[], flags: Flags): Promise<unknown> {

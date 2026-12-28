@@ -19,7 +19,7 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
   const stamp = Date.now();
   const folder = mkdtempSync(join(tmpdir(), "stack-helper-n8n-"));
   const settings = readSettings({ ZIFFR_STACK_HELPER_HOME: join(folder, "home"), ZIFFR_STACK_HELPER_FOLDER: folder, ZIFFR_STACK_LIVE_N8N_URL: url, ZIFFR_STACK_LIVE_N8N_API_KEY: key });
-  const ctx: Context = { settings };
+  const ctx: Context = { settings, byCode: true };
   const api = () => n8n(settings.targets.get("live")!);
   const name = `helper test ${stamp}`;
   const trigger = { id: "t", name: "Every day", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 0], parameters: { rule: { interval: [{ field: "days", triggerAtHour: 9 }] } } };
@@ -103,7 +103,11 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
     expect(done).toMatchObject({ done: true, on: false, needCredentials: [{ node: "Also send", type: "httpHeaderAuth" }] });
     expect((await api().workflow(id)).active).toBe(false);
     expect((await listSaved(ctx, "live", id)).versions.length).toBeGreaterThan(2);
-    const back = await putBack(ctx, "live", id);
+    const askedBack = await putBack(ctx, "live", id);
+    expect(askedBack.done).toBe(false);
+    expect(askedBack.needsYes?.[0]?.lines[0]).toContain("will be switched on");
+    expect((await api().workflow(id)).active).toBe(false);
+    const back = await putBack({ ...ctx, yes: [askedBack.needsYes![0]!.code] }, "live", id);
     expect(back).toMatchObject({ done: true, on: true });
     expect((await api().workflow(id)).nodes).toHaveLength(3);
   });
@@ -125,8 +129,11 @@ describe.skipIf(!url || !key)("against a real n8n", () => {
     await Promise.all([server.connect(a), client.connect(b)]);
     const listed = (await client.listTools()).tools.map((t) => t.name);
     expect(listed).toContain("apply_automation");
-    const result = await client.callTool({ name: "delete_credential", arguments: { target: "live", credential } });
-    expect(JSON.stringify(result)).toContain("needsYes");
+    expect(JSON.stringify((await client.listTools()).tools.map((t) => t.inputSchema))).not.toContain('"yes"');
+    const result = await client.callTool({ name: "delete_credential", arguments: { target: "live", credential, yes: [asked.needsYes![0]!.code] } });
+    expect(JSON.stringify(result)).toContain("ziffr-stack-helper credential delete live");
+    expect(JSON.stringify(result)).not.toContain(asked.needsYes![0]!.code);
+    expect((await api().credentials()).map((c) => c.id)).toContain(credential);
     await client.close();
     const done = await deleteCredential({ ...ctx, yes: [asked.needsYes![0]!.code] }, "live", credential);
     expect(done.done).toBe(true);

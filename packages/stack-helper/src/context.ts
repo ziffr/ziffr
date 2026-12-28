@@ -6,26 +6,31 @@ import { n8n, type CredentialRef, type LiveWorkflow, type N8n } from "./n8n.js";
 import { target, type Settings } from "./settings.js";
 
 /** A yes the person has to give before something is changed: `code` stands for exactly what was shown. */
-export type Question = { kind: "changedByHand" | "besideKept" | "attach" | "delete"; code: string; text: string; lines: string[] };
+export type Question = { kind: "changedByHand" | "besideKept" | "putBack" | "attach" | "delete"; code: string; text: string; lines: string[] };
 
 /** Asks the person directly, where the way in can (the command line, or an assistant that shows the helper's questions). */
 type Ask = (question: Question) => Promise<boolean>;
 
-/** What a call carries besides its arguments: the helper's settings and how a yes is got (`yes`: codes already given). */
-export type Context = { settings: Settings; yes?: string[]; ask?: Ask };
+/** What a call carries besides its arguments: the helper's settings and how a yes is got. `ask` puts the question to the
+ * person. Codes (`yes`) count only with `byCode`, which the command line alone sets; else a question is refused, with the
+ * command in `terminal` for the person to run. */
+export type Context = { settings: Settings; byCode?: boolean; yes?: string[]; ask?: Ask; terminal?: string };
 
 /** What an action answers. `needsYes` means nothing was changed. */
 export type Answer = { done: boolean; message: string; needsYes?: Question[]; [key: string]: unknown };
 
 /** The questions not answered yet: asked directly when the way in can, else handed back with their codes. */
 export async function unanswered(ctx: Context, questions: Question[]): Promise<Answer | undefined> {
-  const open = questions.filter((q) => !ctx.yes?.includes(q.code));
+  const open = questions.filter((q) => !(ctx.byCode && ctx.yes?.includes(q.code)));
   if (ctx.ask) {
     for (const q of open) if (!(await ctx.ask(q))) return { done: false, message: "You said no. Nothing was changed." };
     return undefined;
   }
   if (!open.length) return undefined;
-  return { done: false, message: "Nothing was changed. Show the person every question below, word for word. Only when they say yes to one, call again and add its code to `yes`.", needsYes: open };
+  if (!ctx.byCode) {
+    return { done: false, message: "Nothing was changed. This needs the person's own yes, and this assistant cannot ask them. Ask the person to run the command in `terminal` themselves, in a terminal, with the helper's settings. Do not run it for them.", ...(ctx.terminal ? { terminal: ctx.terminal } : {}) };
+  }
+  return { done: false, message: "Nothing was changed. Show the person every question below, word for word. Only when they say yes to one, run the command again with `--yes` and its code.", needsYes: open };
 }
 
 // Control, soft hyphen, zero-width and direction characters: they can hide or reorder what a person reads before a yes.

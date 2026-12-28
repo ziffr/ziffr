@@ -1,7 +1,7 @@
 // The pure rules of moving an automation (spec 0142, ticket #3812; GLOSSARY: Automation): what an export holds, what an
 // overwrite keeps of the live one, what counts as changed by hand, what differs, and where a node sends its data.
 import { createHash } from "node:crypto";
-import { redact, redactText, REMOVED } from "./redact.js";
+import { redact, REMOVED, shownValue } from "./redact.js";
 
 /** A node's credential: its type maps to a name and, on a live stack, an id. */
 type Credentials = Record<string, { id?: string; name: string }>;
@@ -25,6 +25,8 @@ export type ExportFile = Workflow & {
 };
 
 const KEPT_SETTINGS = ["errorWorkflow", "timezone", "callerIds", "callerPolicy"];
+// These name other automations of one stack and say who may call: only the target's own count.
+const STACK_SETTINGS = ["errorWorkflow", "callerIds", "callerPolicy"];
 const SETTINGS_KEYS = [...KEPT_SETTINGS, "executionOrder", "saveExecutionProgress", "saveManualExecutions", "saveDataErrorExecution", "saveDataSuccessExecution", "executionTimeout", "timeSavedPerExecution", "availableInMCP"];
 const NODE_KEYS = ["id", "name", "type", "typeVersion", "position", "parameters", "credentials", "disabled", "webhookId", "notes", "notesInFlow", "executeOnce", "alwaysOutputData", "retryOnFail", "maxTries", "waitBetweenTries", "onError", "continueOnFail"];
 
@@ -37,6 +39,7 @@ type Assignment = { name: string; value: unknown };
 const assignments = (n: Node) => (n.parameters?.assignments as { assignments?: Assignment[] } | undefined)?.assignments ?? [];
 
 const pick = (object: Record<string, unknown>, keys: string[]) => Object.fromEntries(Object.entries(object).filter(([k]) => keys.includes(k)));
+const omit = (object: Record<string, unknown>, keys: string[]) => Object.fromEntries(Object.entries(object).filter(([k]) => !keys.includes(k)));
 
 /** The body n8n's API takes to create or update a workflow: it refuses any other field. */
 export function apiBody(w: Workflow) {
@@ -175,8 +178,10 @@ export function plan(incoming: Workflow, live: Workflow | undefined): Plan {
     if (before && (node.credentials || kept.length)) result.keepsSecret.push({ node, before });
     return node;
   });
-  if (live) {
-    result.body.settings = { ...incoming.settings, ...pick(live.settings ?? {}, KEPT_SETTINGS) };
+  if (!live) result.body.settings = omit(incoming.settings ?? {}, STACK_SETTINGS);
+  else {
+    // What is kept comes from the target alone: a setting it does not have is not filled in by the file.
+    result.body.settings = { ...omit(incoming.settings ?? {}, KEPT_SETTINGS), ...pick(live.settings ?? {}, KEPT_SETTINGS) };
     const stays = new Set(matched.values());
     for (const node of live.nodes) if (!stays.has(node)) result.notes.push(`The node "${node.name}" of the target is not in the new version and goes.`);
   }
@@ -206,62 +211,98 @@ function replaceable(w: Workflow) {
 /** The fingerprint the link file keeps of what the helper wrote, to tell a change by hand. */
 export const fingerprint = (w: Workflow) => hash(replaceable(w));
 
-/** The differences between what is on the target and what would replace it, secrets hidden, at most 40 lines. */
-export function differences(live: Workflow, next: Workflow): string[] {
+const isGroup = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && Object.keys(v).length > 0;
+
+/** Every place where two values differ, one line each, found on the raw values and masked only for showing. */
+function changes(before: unknown, after: unknown, root: string): string[] {
   const lines: string[] = [];
-  const show = (v: unknown) => (v === undefined ? "(none)" : JSON.stringify(v, (_, x: unknown) => (typeof x === "string" ? redactText(x) : x)).slice(0, 120));
-  const walk = (a: unknown, b: unknown, path: string) => {
-    if (hash(a ?? null) === hash(b ?? null)) return;
-    if (a && b && typeof a === "object" && typeof b === "object") {
-      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`);
-    } else lines.push(`${path}: ${show(a)} -> ${show(b)}`);
+  // A header or assignment is a pair of `name` and `value`: the name says what the value is.
+  const nameOf = (side: unknown, key: string, outer: string) => {
+    const pair = (side as { name?: unknown } | undefined)?.name;
+    return Array.isArray(side) ? outer : key === "value" && typeof pair === "string" ? pair : key;
   };
-  const clean = (w: Workflow) => {
-    const r = replaceable(w);
-    return redact({ ...r, nodes: Object.fromEntries(r.nodes.map((n) => [n.name, n])) }).value;
+  const walk = (a: unknown, b: unknown, path: string, nameA: string, nameB: string) => {
+    if (a !== undefined && b !== undefined && hash(a) === hash(b)) return;
+    const step = (x: unknown, y: unknown) => {
+      for (const k of new Set([...Object.keys(x ?? {}), ...Object.keys(y ?? {})])) {
+        const next = Array.isArray(x ?? y) ? `${path}[${k}]` : path ? `${path}.${k}` : k;
+        const name = (side: unknown, outer: string) => (Array.isArray(side) ? outer : nameOf(side, k, outer));
+        walk((x as Record<string, unknown> | undefined)?.[k], (y as Record<string, unknown> | undefined)?.[k], next, name(x, nameA), name(y, nameB));
+      }
+    };
+    if (isGroup(a) && (isGroup(b) || b === undefined)) return step(a, b);
+    if (isGroup(b) && a === undefined) return step(a, b);
+    if (isGroup(a) || isGroup(b)) {
+      lines.push(`${path}: ${isGroup(a) ? "(a group)" : shownValue(nameA, a)} -> ${isGroup(b) ? "(a group)" : shownValue(nameB, b)}`);
+      return isGroup(a) ? step(a, undefined) : step(undefined, b);
+    }
+    const [was, now] = [shownValue(nameA, a), shownValue(nameB, b)];
+    lines.push(`${path}: ${was} -> ${now}${was === now ? " (it changed where it is not shown)" : ""}`);
   };
-  const [a, b] = [clean(live), clean(next)];
-  for (const k of Object.keys(a) as (keyof typeof a)[]) walk(a[k], b[k], k);
-  if (!lines.length && fingerprint(live) !== fingerprint(next)) lines.push("A hidden value changed.");
-  return lines.length > 40 ? [...lines.slice(0, 40), `and ${lines.length - 40} more`] : lines;
+  walk(before, after, root, root, root);
+  return lines;
 }
 
-// The only nodes that may be added or changed beside something kept without a yes: they run no code and address nobody.
-// With an expression anywhere in them they are not exempt either.
+const byName = (nodes: Node[], value: (n: Node) => unknown) => {
+  const out: Record<string, unknown> = {};
+  for (const [i, n] of nodes.entries()) out[n.name in out ? `${n.name} (${i})` : n.name] = value(n);
+  return out;
+};
+
+/** A node's parameters for a question, one line each. */
+export const parameterLines = (n: Node) => changes(undefined, n.parameters ?? {}, n.name).map((line) => line.replace(": (none) -> ", ": "));
+
+/** The differences between what is on the target and what would replace it, secrets hidden. */
+export function differences(live: Workflow, next: Workflow): string[] {
+  const view = (w: Workflow) => {
+    const r = replaceable(w);
+    return { ...r, nodes: byName(r.nodes as Node[], (n) => n) };
+  };
+  const lines = changes(view(live), view(next), "");
+  if (!lines.length && fingerprint(live) !== fingerprint(next)) lines.push("A hidden value changed.");
+  return lines;
+}
+
+/** Everything putting a saved version back would change, with what an overwrite keeps: on or off, credentials by name,
+ * Settings values, schedule and workflow settings. The first line always says whether it will be on. */
+export function putBackChanges(live: Workflow & { active: boolean }, saved: Workflow & { active: boolean }): string[] {
+  const onOff = (on: boolean) => (on ? "on" : "off");
+  const first = live.active === saved.active ? `It stays ${onOff(live.active)}.` : `It is ${onOff(live.active)} now and will be switched ${onOff(saved.active)}.`;
+  const view = (w: Workflow) => ({
+    name: w.name,
+    "workflow settings": pick(w.settings ?? {}, SETTINGS_KEYS),
+    nodes: byName(w.nodes, (n) => ({
+      ...omit(pick(n, NODE_KEYS), ["id", "name", "position", "credentials"]),
+      ...(n.credentials ? { credentials: Object.fromEntries(Object.entries(n.credentials).map(([type, c]) => [type, `${c.name}${c.id ? ` (id ${c.id})` : ""}`])) } : {}),
+    })),
+    connections: w.connections,
+  });
+  return [first, ...changes(view(live), view(saved), "")];
+}
+
+// The only nodes that may be added beside something kept without a yes, and only unwired: they run no code and address
+// nobody. With an expression anywhere in them they are not exempt either.
 const LOCAL_ONLY = new Set(["n8n-nodes-base.noOp", "n8n-nodes-base.manualTrigger", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.limit"]);
 const STICKY = "n8n-nodes-base.stickyNote";
 
 const runs = (v: unknown): boolean =>
   typeof v === "string" ? v.startsWith("=") || v.includes("{{") : v !== null && typeof v === "object" && Object.values(v).some(runs);
-const localOnly = (n: Node | undefined) => n === undefined || (LOCAL_ONLY.has(n.type) && !runs(n.parameters ?? {}));
+const localOnly = (n: Node) => LOCAL_ONLY.has(n.type) && !runs(n.parameters ?? {});
+
+/** Whether any connection starts or ends at the node. */
+function wired(name: string, connections: Record<string, unknown>): boolean {
+  const names = (v: unknown): boolean => v !== null && typeof v === "object" && ((v as { node?: unknown }).node === name || Object.values(v).some(names));
+  return Object.hasOwn(connections, name) || names(connections);
+}
 
 /** What a node does: everything but where it is drawn, its notes and its ids. */
 const IGNORED = new Set(["id", "position", "notes", "notesInFlow", "webhookId"]);
 const work = (n: Node) => ({ parameters: {}, ...Object.fromEntries(Object.entries(pick(n, NODE_KEYS)).filter(([k, v]) => !IGNORED.has(k) && v !== false && v !== undefined)) });
 
-/** A node's parameters on their way into a question: secrets hidden, long ones cut and said to be. */
-export function shown(value: unknown): string {
-  if (value === undefined) return "(none)";
-  const text = JSON.stringify(value, (_, x: unknown) => (typeof x === "string" ? redactText(x) : x));
-  return text.length > 300 ? `${text.slice(0, 300)}... (cut, ${text.length} characters)` : text;
-}
-
-/** The changed places between two values, secrets hidden. */
-function changedPlaces(before: unknown, after: unknown): string[] {
-  const lines: string[] = [];
-  const walk = (a: unknown, b: unknown, path: string) => {
-    if (hash(a ?? null) === hash(b ?? null)) return;
-    if (a && b && typeof a === "object" && typeof b === "object") {
-      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], path ? `${path}.${k}` : k);
-    } else lines.push(`${path}: ${shown(a)} -> ${shown(b)}`);
-  };
-  walk(redact(before).value, redact(after).value, "");
-  return lines.length ? lines : ["A hidden value changed."];
-}
-
-/** What needs a yes because the target keeps a sign-in or a Settings value: any new, changed or removed node that is not
- * local only, and any change to how nodes are connected. Nothing here reads addresses: what a node does with what is kept
- * cannot be told from its parameters, so every difference is asked. Empty when nothing is kept or nothing differs. */
+/** What needs a yes because the target keeps a sign-in or a Settings value: any change to a node that is there, any
+ * removed node, any new node that is wired or not local only, and any change to the connections, the workflow settings or
+ * the name. Nothing here reads addresses: what a node does with what is kept cannot be told from its parameters, so every
+ * difference is asked. Empty when nothing is kept or nothing differs. */
 export function changesBesideKept(p: Plan, live: Workflow): string[] {
   if (!p.keepsValues && !p.keepsSecret.length) return [];
   const nodesOf = (w: Workflow) => w.nodes.filter((n) => n.type !== STICKY);
@@ -277,13 +318,14 @@ export function changesBesideKept(p: Plan, live: Workflow): string[] {
   if (after.size !== now.length) note("(two nodes share a name)");
   for (const node of now) {
     const old = before.get(node.name);
-    if ((old && hash(work(old)) === hash(work(node))) || (localOnly(old) && localOnly(node))) continue;
-    if (!old) note(node.name, `${node.name} is new (${node.type}): ${shown(redact(node.parameters ?? {}).value)}`);
-    else note(node.name, ...changedPlaces(work(old), work(node)).map((l) => `${node.name}: ${l}`));
+    if (old ? hash(work(old)) === hash(work(node)) : localOnly(node) && !wired(node.name, p.body.connections)) continue;
+    if (!old) note(node.name, `${node.name} is new (${node.type})`, ...changes(undefined, node.parameters ?? {}, node.name));
+    else note(node.name, ...changes(work(old), work(node), node.name));
   }
-  for (const node of was) if (!after.has(node.name) && !localOnly(node)) note(node.name, `${node.name} is removed (${node.type})`);
-  if (hash(live.connections) !== hash(p.body.connections)) note("(connections)", ...changedPlaces(live.connections, p.body.connections).map((l) => `Connections: ${l}`));
-  if (!names.length) return [];
-  const head = `Nodes concerned: ${names.join(", ")}`;
-  return [head, ...(details.length > 40 ? [...details.slice(0, 40), `and ${details.length - 40} more`] : details)];
+  for (const node of was) if (!after.has(node.name)) note(node.name, `${node.name} is removed (${node.type})`);
+  if (hash(live.connections) !== hash(p.body.connections)) note("(connections)", ...changes(live.connections, p.body.connections, "Connections"));
+  const settings = (w: Workflow) => pick(w.settings ?? {}, SETTINGS_KEYS);
+  if (hash(settings(live)) !== hash(settings(p.body))) note("(workflow settings)", ...changes(settings(live), settings(p.body), "Workflow settings"));
+  if (live.name !== p.body.name) note("(name)", ...changes(live.name, p.body.name, "Name"));
+  return names.length ? [`Nodes concerned: ${names.join(", ")}`, ...details] : [];
 }

@@ -3,10 +3,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { fingerprint, isSettings, neededCredentials, shown } from "./automation.js";
+import { fingerprint, hash, isSettings, neededCredentials, parameterLines } from "./automation.js";
 import { overwrite, remember } from "./automations.js";
 import { find, findCredential, question, stack, unanswered, type Answer, type Context } from "./context.js";
-import { redact } from "./redact.js";
 import { readJson, saveVersion } from "./files.js";
 import { readLinks } from "./links.js";
 import { assertId } from "./n8n.js";
@@ -86,8 +85,8 @@ export async function useCredential(ctx: Context, on: string, automation: string
   if (!chosen) throw new Error(`No node of that name. Nodes: ${live.nodes.map((n) => n.name).join(", ").slice(0, 500)}`);
   const needs = neededCredentials(chosen);
   if (needs.length && !needs.includes(found.type)) throw new Error(`This node takes ${needs.join(" or ")}, not ${found.type}.`);
-  const sends = [`Node type: ${chosen.type}`, `Its parameters: ${shown(redact(chosen.parameters ?? {}).value)}`, ...live.nodes.filter(isSettings).map((n) => `${n.name}: ${shown(redact(n.parameters ?? {}).value)}`)];
-  const open = await unanswered(ctx, [question("attach", `Let "${chosen.name}" of "${live.name}" on "${on}" use the credential "${found.name}"?`, sends, [on, live.id, fingerprint(live), chosen.name, found.id, sends])]);
+  const sends = [`Node type: ${chosen.type}`, ...parameterLines(chosen), ...live.nodes.filter(isSettings).flatMap(parameterLines)];
+  const open = await unanswered(ctx, [question("attach", `Let "${chosen.name}" of "${live.name}" on "${on}" use the credential "${found.name}"?`, sends, [on, live.id, fingerprint(live), hash(live.nodes), chosen.name, found.id, sends])]);
   if (open) return open;
   const links = readLinks(ctx.settings.folder, on);
   const link = links.automations.find((a) => a.id === live.id);

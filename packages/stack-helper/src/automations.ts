@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
-import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, plan, type ExportFile, type Plan, type Workflow } from "./automation.js";
+import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, plan, putBackChanges, type ExportFile, type Plan, type Workflow } from "./automation.js";
 import { find, question, stack, unanswered, type Answer, type Context, type Question } from "./context.js";
 import { inFolder, readJson, savedVersions, saveVersion, writeJson } from "./files.js";
 import { AUTOMATION_KEY, readLinks, writeLinks, type Links } from "./links.js";
@@ -153,10 +153,11 @@ export async function putBack(ctx: Context, on: string, automation: string, vers
   const before = readJson(join(ctx.settings.home, "backups", on, live.id, `${chosen}.json`)) as LiveWorkflow;
   const links = readLinks(ctx.settings.folder, on);
   const link = links.automations.find((a) => a.id === live.id);
-  if (link?.written !== fingerprint(live) && fingerprint(live) !== fingerprint(before)) {
-    const open = await unanswered(ctx, [question("changedByHand", `"${live.name}" on "${on}" was changed by hand since the helper wrote it. Put the saved version of ${chosen} back anyway?`, differences(live, before), [on, live.id, chosen, fingerprint(live)])]);
-    if (open) return open;
-  }
+  const byHand = link?.written === fingerprint(live) ? "" : " It was changed by hand since the helper wrote it, or the helper did not write it.";
+  // The code stands for both versions whole, on or off included.
+  const about = [on, live.id, chosen, hash([apiBody(live), live.active]), hash([apiBody(before), before.active])];
+  const open = await unanswered(ctx, [question("putBack", `Put the saved version of ${chosen} back on "${live.name}" on "${on}"?${byHand} These would change (on the target -> saved):`, putBackChanges(live, before), about)]);
+  if (open) return open;
   const saved = saveVersion(ctx.settings.home, on, live.id, live);
   const { written, problem } = await overwrite(api, live, before, before.active);
   if (link) remember(ctx, links, link.key, written);

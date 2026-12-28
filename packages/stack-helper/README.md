@@ -72,11 +72,15 @@ ziffr-stack-helper apply live automations/monthly-figures.json
 If a new node needs a credential, the automation is switched off and the node is named. The helper asks first:
 
 - when the automation on the target was changed by hand since the helper wrote it (it shows the difference), and
-- separately, when the target keeps a credential or a Settings value and the new version works differently: any node added, removed or changed, or wired differently. The kept sign-in could end up somewhere else, and the helper does not try to guess from the parameters whether it would.
+- separately, when the target keeps a credential or a Settings value and the new version works differently: any node removed or changed, any node added, a different wiring, name or workflow setting. The kept sign-in could end up somewhere else, and the helper does not try to guess from the parameters whether it would.
 
-Only moving nodes, notes, and adding or changing a few node types that run no code and address nobody (No Operation, Manual Trigger, Schedule Trigger, Limit, without expressions) go through without that yes, as long as the wiring is the same. Expect to be asked after most real changes: read the node names and the old and new values.
+Only moving nodes, notes, and adding a node that is connected to nothing and is of a type that runs no code and addresses nobody (No Operation, Manual Trigger, Schedule Trigger, Limit, without expressions) go through without that yes. Expect to be asked after most real changes: read the node names and the old and new values. A question always shows the host an address goes to; user names, passwords, query values and keys are hidden, and it says so.
 
-With a terminal it asks there. An assistant that can show a question of its own asks you itself; otherwise the answer comes back with a code, and the same call with `--yes <code>` goes ahead.
+The error workflow and the settings for who may call an automation are always the target's own.
+
+With a terminal the helper asks there. An assistant that can show a question of its own asks you itself. One that cannot changes nothing and gives you the command to run in a terminal.
+
+Without a terminal, a command answers with the question and a code, and `--yes <code>` goes ahead. That is for a person, such as in your own script. An assistant that can run commands on your machine could use it too, and nothing in the helper can stop that: do not let an assistant run these commands unattended.
 
 **Put it back.** The version on the target is saved before every overwrite, in the helper's home folder (`backups/`, which may hold secrets typed into nodes, so only you can read it).
 
@@ -84,6 +88,8 @@ With a terminal it asks there. An assistant that can show a question of its own 
 ziffr-stack-helper versions live "Monthly figures"
 ziffr-stack-helper put-back live "Monthly figures"        # the newest; --version names another
 ```
+
+Putting back always asks first, and lists what changes, including whether the automation will be switched on.
 
 **Already there under your own hand?** Say which one it is, so it is changed and not copied: `link <target> <key> <automation>`, with the key from the export file (`template:<file name>` for a template). When a name is already taken, the helper asks you to say, it does not guess.
 
