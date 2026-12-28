@@ -955,6 +955,23 @@ export const AddWidget = z.object({
   confirmReveal: z.boolean().optional().describe("Send true to confirm that everyone the dashboard is shown to, its owner included, may see the Metrics. Without it the request is refused, naming how many people would newly see them, when there are any."),
 }).strict().refine((b) => (b.view === "section" ? b.template === undefined : (b.template === undefined) !== (b.metrics === undefined)), { message: "Send `view` and `metrics`, or `template` and `fills`; a Section needs neither." });
 
+/** A widget's settings as read. */
+export const ApiWidgetSettings = z.object({ id: z.number().int(), view: z.string(), title: z.string().nullable(), design: z.string().optional(), settings: z.record(z.string(), z.unknown()), leftOut: z.array(z.string()) });
+
+/** POST /dashboards/{id}/widget-settings takes this. */
+export const PutWidgetSettings = z.object({
+  widget: z.number().int().positive().optional().describe("The widget to change. Leave out to add one."),
+  view: z.string().max(40).optional(),
+  metrics: z.array(z.string().max(200)).max(50).optional(),
+  title: z.string().max(200).nullable().optional(),
+  design: z.string().max(120).optional().describe("With view design: the View Design's name."),
+  settings: z.record(z.string(), z.unknown()).optional().describe("Only settings that hold no Metric id; null removes one."),
+  confirmReveal: z.boolean().optional().describe("As on POST /dashboards/{id}/widgets."),
+}).strict();
+
+/** GET /dashboards/{id}/widget-settings takes this. */
+export const widgetSettingsQuery = z.object({ widget: z.string().describe("The widget's id.") });
+
 /** PATCH /dashboards/{id}/widgets/{widgetId} takes this. */
 export const UpdateWidget = z.object({
   view: KeyView.optional(),

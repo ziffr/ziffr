@@ -38,6 +38,7 @@ import * as dashboardSnapshots from "@/app/api/v1/dashboards/[id]/snapshots/rout
 import * as snapshot from "@/app/api/v1/snapshots/[id]/route";
 import * as widgets from "@/app/api/v1/dashboards/[id]/widgets/route";
 import * as widget from "@/app/api/v1/dashboards/[id]/widgets/[widgetId]/route";
+import * as widgetSettings from "@/app/api/v1/dashboards/[id]/widget-settings/route";
 import * as fromTemplate from "@/app/api/v1/dashboards/from-template/route";
 import * as feeds from "@/app/api/v1/feeds/route";
 import * as feed1 from "@/app/api/v1/feeds/[id]/route";
@@ -123,6 +124,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["dashboards/[id]/snapshots", dashboardSnapshots],
   ["dashboards/[id]/widgets", widgets],
   ["dashboards/[id]/widgets/[widgetId]", widget],
+  ["dashboards/[id]/widget-settings", widgetSettings],
   ["decks", decks],
   ["decks/[id]", deck],
   ["decks/[id]/file", deckFile],

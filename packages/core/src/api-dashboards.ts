@@ -84,7 +84,7 @@ const pathOf = (d: { id: number }) => `/dashboards/${d.id}`;
 const isFinding = (w: Pick<Widget, "template">) => TEMPLATES[w.template]?.kind === "story";
 
 /** Runs a change as the key's creator, with every Version it records naming the key. */
-async function asKey<T>(actor: KeyActor, fn: (creator: Actor) => Promise<T>): Promise<T> {
+export async function asKey<T>(actor: KeyActor, fn: (creator: Actor) => Promise<T>): Promise<T> {
   assertScope(actor, "dashboards:write");
   // Changes check only the role on one dashboard, and a Guest can be an Editor there: a key builds only while its
   // creator's role may create, as the scope promises.
@@ -95,7 +95,7 @@ async function asKey<T>(actor: KeyActor, fn: (creator: Actor) => Promise<T>): Pr
 }
 
 /** The Metrics the creator sees, by slug and by id. */
-async function seenMetrics(actor: Pick<Actor, "workspaceId" | "personId">) {
+export async function seenMetrics(actor: Pick<Actor, "workspaceId" | "personId">) {
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const visible = metrics.filter((m) => seen.has(m.id));
@@ -103,7 +103,7 @@ async function seenMetrics(actor: Pick<Actor, "workspaceId" | "personId">) {
 }
 
 /** Ids for slugs the creator sees; any other slug is unusable, with the same words whether it exists or not. */
-function idsFor(bySlug: Map<string, Metric>, slugs: unknown): number[] {
+export function idsFor(bySlug: Map<string, Metric>, slugs: unknown): number[] {
   const list = Array.isArray(slugs) ? slugs.slice(0, 50).map(String) : [];
   return list.map((s) => {
     const m = bySlug.get(s);
@@ -113,7 +113,7 @@ function idsFor(bySlug: Map<string, Metric>, slugs: unknown): number[] {
 }
 
 /** The dashboard with the creator's role on it, or Forbidden (404) when they do not see it. */
-async function visible(actor: Pick<Actor, "workspaceId" | "personId">, id: number) {
+export async function visible(actor: Pick<Actor, "workspaceId" | "personId">, id: number) {
   if (!Number.isInteger(id)) throw new Forbidden();
   const d = (await visibleDashboards(actor.workspaceId, actor.personId)).find((x) => x.id === id);
   if (!d) throw new Forbidden();
@@ -121,7 +121,7 @@ async function visible(actor: Pick<Actor, "workspaceId" | "personId">, id: numbe
 }
 
 /** A widget of this dashboard, or Forbidden. */
-async function widgetOn(actor: Pick<Actor, "workspaceId">, dashboardId: number, widgetId: number): Promise<Widget> {
+export async function widgetOn(actor: Pick<Actor, "workspaceId">, dashboardId: number, widgetId: number): Promise<Widget> {
   if (!Number.isInteger(widgetId)) throw new Forbidden();
   const { data } = await db().from("widgets").select("*").eq("id", widgetId).eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) throw new Forbidden();

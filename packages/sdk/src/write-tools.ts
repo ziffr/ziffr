@@ -264,6 +264,7 @@ export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException
   update_workspace_settings: never("access_or_settings", settings),
   save_theme: never("access_or_settings", settings),
   save_view_design: never("access_or_settings", settings),
+  save_widget_settings: never("access_or_settings", "Never in chat: it sets a widget's full settings, which is developer work; widgets are set up on screen."),
   save_template_file: never("access_or_settings", "Never in chat: it moves a whole template file between Ziffrs, which is developer work; templates are saved on screen."),
   delete_workflow: never("destructive", deletes),
   delete_alert: never("destructive", deletes),

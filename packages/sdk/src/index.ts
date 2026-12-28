@@ -1118,6 +1118,12 @@ export class Ziffr {
 
   /** The Workspace's Themes: read with dashboards:read, written with workspace:write (an Owner's or Admin's key). */
   /** Templates as their files, to move them to another Ziffr. `family` is "dashboards" (Dashboard, Widget and Deck Templates) or "workflows". */
+  widgetSettings = {
+    get: async (dashboard: number, widget: number): Promise<Record<string, unknown>> => (await this.request<Record<string, unknown>>("GET", `/dashboards/${encodeURIComponent(dashboard)}/widget-settings`, { widget })).body,
+    /** Adds a widget with its settings, or changes the one named in `widget`. */
+    save: async (dashboard: number, input: Record<string, unknown>): Promise<Record<string, unknown>> => (await this.request<Record<string, unknown>>("POST", `/dashboards/${encodeURIComponent(dashboard)}/widget-settings`, undefined, input)).body,
+  };
+
   templateFiles = {
     all: async (family: TemplateFamily): Promise<TemplateFileEntry[]> => (await this.request<{ items: TemplateFileEntry[] }>("GET", templatePath(family))).body.items,
     get: async (family: TemplateFamily, id: number): Promise<TemplateFile> => (await this.request<TemplateFile>("GET", `${templatePath(family)}/${encodeURIComponent(id)}`)).body,

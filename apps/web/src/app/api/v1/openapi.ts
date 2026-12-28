@@ -776,6 +776,16 @@ const ENDPOINTS: Endpoint[] = [
     description: "One dashboard with its introduction and its widgets (Findings with their words, note widgets with their text) in reading order. Metrics are named by slug; values are read per Metric.",
   },
   {
+    method: "get", path: "/dashboards/{id}/widget-settings", scope: "dashboards:read", query: S.widgetSettingsQuery, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
+    summary: "Read a widget's settings", description: "One widget's view and the settings that hold no Metric id, to set up the same widget elsewhere. `leftOut` names what is set only in Ziffr.",
+    errors: [{ status: 404, description: "No such dashboard or widget." }, { status: 422, description: "The widget shows a Metric the key's creator does not see." }],
+  },
+  {
+    method: "post", path: "/dashboards/{id}/widget-settings", scope: "dashboards:write", body: S.PutWidgetSettings, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
+    summary: "Add a widget with settings, or change one", description: "Adds a widget, also a Note, story or View Design widget, or changes the one named in `widget`, with the same checks as the screens; the dashboard keeps its earlier Version. An assistant writes no words on a dashboard that is shown outside (a View Link or Snapshots).",
+    errors: [{ status: 403, description: "The key's creator may not change the dashboard." }, { status: 422, description: "A view or setting a key may not set, or a Metric the creator does not see." }],
+  },
+  {
     method: "get", path: "/templates/files", scope: "dashboards:read", ok: { status: 200, name: "TemplateFileList", schema: S.ApiTemplateFileList },
     summary: "List the Dashboard, Widget and Deck Templates with a file", description: "The team's own Dashboard, Widget and Deck Templates, by id, to read one as its template file. A Guest's key is refused.",
     errors: [{ status: 403, description: "The key's creator is a Guest." }],

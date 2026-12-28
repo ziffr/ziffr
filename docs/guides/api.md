@@ -58,6 +58,10 @@ Ending the hold on what goes out takes two calls. The first, `{"holds_what_goes_
 
 Only in the app: letting assistants act after a yes, anything about Ask Ziffr (on or off, its key, its limits), deleting the Workspace, renaming the Organisation, and applying a Retention to Metrics that exist.
 
+## Widget settings
+
+`GET /dashboards/{id}/widget-settings?widget=` reads one widget's view and settings; `POST` to the same path adds a widget (also a Note, story or View Design widget) or changes the one named in `widget`, with the screen's checks. Metrics are named by slug and a View Design by name. Only settings that hold no Metric id travel; `leftOut` names the others. An assistant writes no words on a dashboard shown outside through a View Link or Snapshots.
+
 ## Submitting values
 
 Northwind records its monthly **Orders**, split by channel.

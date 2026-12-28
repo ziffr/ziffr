@@ -925,6 +925,24 @@ function registerTemplateFiles(server: McpServer, ziffr: Ziffr): void {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ family, id }) => guarded(async () => answer({ ...(await ziffr.templateFiles.get(family, id)) })));
 
+  server.registerTool("get_widget_settings", {
+    title: "Read a widget's settings",
+    description: "Reads one dashboard widget's settings, to set up the same widget elsewhere. `leftOut` names what is set only in Ziffr.",
+    inputSchema: { dashboard: z.number().int().positive(), widget: z.number().int().positive() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, ({ dashboard, widget }) => guarded(async () => answer({ ...(await ziffr.widgetSettings.get(dashboard, widget)) })));
+
+  server.registerTool("save_widget_settings", {
+    title: "Add a widget with settings, or change one",
+    description: "Adds a widget (also a Note, story or View Design widget) with its settings, or changes the one named in `widget` (the dashboard keeps its earlier Version). On a dashboard shown outside Ziffr no words are written. Only when the user asks, after they confirmed what changes.",
+    inputSchema: {
+      dashboard: z.number().int().positive(), widget: z.number().int().positive().optional(), view: z.string().max(40).optional(),
+      metrics: z.array(z.string().max(200)).max(50).optional(), title: z.string().max(200).nullable().optional(), design: z.string().max(120).optional(),
+      settings: z.record(z.string(), z.unknown()).optional(), confirmReveal: z.boolean().optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  }, ({ dashboard, ...input }) => guarded(async () => answer({ ...(await ziffr.widgetSettings.save(dashboard, input)) })));
+
   server.registerTool("save_template_file", {
     title: "Add or change a Template from a file",
     description: "Adds a Dashboard, Widget, Deck or Workflow Template from a template file as get_template_file answers one, or changes the user's own of the same kind and name (its earlier state stays in its Version history). The team sees it. Another person's Template is never changed. Only when the user asks, after they confirmed what changes.",
