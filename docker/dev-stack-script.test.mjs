@@ -21,7 +21,8 @@ case "$*" in
   "run "*) cat > /dev/null; printf 'hash' ;;
   *"cat /app/docker/dev-stack.mjs") cat "$JOBS" ;;
   *"exec -T app node -e "*) shift 6; job=$1; shift; exec "$NODE" -e "$job" "$@" ;;
-  *"exec -T automation node -e "*) cat > /dev/null; echo key >> "$LOG"; [ -z "\${BLOCK:-}" ] || mkdir -p "$BLOCK"; printf 'kkkkkkkkkkkkkkkkkkkkkkkk' ;;
+  *" check http://127.0.0.1:5678 dev") cat > /dev/null; printf '%s' "\${DEAD:-}" ;;
+  *"exec -T automation node -e "*) for days; do :; done; echo "days $days" >> "$LOG"; cat > /dev/null; echo key >> "$LOG"; [ -z "\${BLOCK:-}" ] || mkdir -p "$BLOCK"; printf 'kkkkkkkkkkkkkkkkkkkkkkkk' ;;
 esac
 `;
 const CURL = `#!/bin/sh
@@ -106,6 +107,28 @@ test("no key is made when the settings could not take it", () => {
   }
 });
 
+test("a key that n8n turns away is replaced on the next run, a working one is kept", () => {
+  const s = stack();
+  const keys = () => s.logged().split("\n").filter((l) => l === "key").length;
+  try {
+    const first = s.run();
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(s.logged(), /^days 90$/m);
+    assert.equal(s.run().status, 0);
+    assert.equal(keys(), 1);
+    const skipped = s.run({ DEAD: "dead", ZIFFR_DEV_API_KEY: "" });
+    assert.match(skipped.stdout, /has ended or was deleted[\s\S]*No key made/);
+    assert.equal(keys(), 1);
+    const again = s.run({ DEAD: "dead", ZIFFR_DEV_API_KEY_DAYS: "never" });
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(keys(), 2);
+    assert.match(s.logged(), /^days never$/m);
+    assert.match(s.run({ ZIFFR_DEV_API_KEY_DAYS: "7" }).stderr, /30, 90, 365 or never/);
+  } finally {
+    s.done();
+  }
+});
+
 test("a key that was made but not written is named, with where to delete it", () => {
   const s = stack();
   try {
@@ -113,7 +136,7 @@ test("a key that was made but not written is named, with where to delete it", ()
     const r = s.run({ BLOCK: join(s.helper, "settings.json.new") });
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.logged(), /^key$/m);
-    assert.match(r.stdout, /delete it at http:\/\/localhost:5778, Settings, n8n API/);
+    assert.match(r.stdout, /Delete it at http:\/\/localhost:5778, Settings, n8n API/);
     assert.doesNotMatch(r.stdout + r.stderr, /kkkkkkkk/);
   } finally {
     s.done();
@@ -213,7 +236,7 @@ test("at a terminal the password is typed twice and asked again until it fits, a
   try {
     const r = run(["short", "Good-password-1", "Good-password-2", "Good-password-1", "Good-password-1"]);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stderr, /12 characters or more\. Try again\.\nThe two passwords differ\. Try again\./);
+    assert.match(r.stderr, /12 characters or more\. Try again\.\nThose two did not match\. Try again\./);
     assert.doesNotMatch(r.stdout + r.stderr, /Good-password/);
     assert.equal(run([]).status, 1);
   } finally {

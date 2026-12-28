@@ -72,7 +72,7 @@ export default async function StartUpPage() {
         </Step>
         {n8n && (
           <Step title="n8n API key" state="Ziffr cannot see this" done={null}>
-            <p>The stack helper needs one. The developer installer makes it after you agree; otherwise make it yourself. It is full control of your Automation, so give it an end date. Ziffr never takes or stores it.</p>
+            <p>The stack helper needs one. The developer installer makes it after you agree and asks how long it should work; otherwise make it yourself. It is full control of your Automation, so give it an end date. Ziffr never takes or stores it.</p>
             <p><a className={link} href={`${n8n}/settings/api`}>Make a key in Automation</a></p>
           </Step>
         )}

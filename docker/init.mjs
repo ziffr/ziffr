@@ -459,6 +459,8 @@ function automationSettings() {
     sites: sites.join("\n") + "\n",
     app: {
       ZIFFR_AUTOMATION_URL: url,
+      // The developer stack's port for webhooks on this machine, which the Start-up page names. No secret.
+      ZIFFR_AUTOMATION_HOOKS_PORT: hooksPort,
       // For the Start-up page (ticket #3821): whether there is an owner account and whether n8n's MCP server is on. No secret.
       ...(hash || owner === "exists" ? { ZIFFR_STARTUP_N8N_ACCOUNT: "1" } : {}),
       ...(mcp === "on" ? { ZIFFR_STARTUP_N8N_MCP: "1" } : {}),

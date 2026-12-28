@@ -36,7 +36,7 @@ test("a key is made with an end date and only workflow and credential scopes", a
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    const r = await run(["key", base, "a@example.com"], "Secret-password-1", { ZIFFR_N8N_VERSION: "3.7.6" });
+    const r = await run(["key", base, "a@example.com", "30"], "Secret-password-1", { ZIFFR_N8N_VERSION: "3.7.6" });
     assert.equal(r.status, 0, r.err);
     assert.equal(r.out, "k".repeat(30));
     assert.deepEqual(seen[2].body.scopes, ["workflow:read", "credential:create"]);
@@ -44,7 +44,10 @@ test("a key is made with an end date and only workflow and credential scopes", a
     const days = (seen[2].body.expiresAt - Date.now() / 1000) / 86400;
     assert.ok(days > 29 && days <= 30);
     assert.doesNotMatch(r.err, /Secret-password/);
-    const other = await run(["key", base, "a@example.com"], "x", { ZIFFR_N8N_VERSION: "3.8.0" });
+    const forever = await run(["key", base, "a@example.com", "never"], "x", { ZIFFR_N8N_VERSION: "3.7.6" });
+    assert.equal(forever.status, 0, forever.err);
+    assert.equal(seen.at(-1).body.expiresAt, null);
+    const other = await run(["key", base, "a@example.com", "30"], "x", { ZIFFR_N8N_VERSION: "3.8.0" });
     assert.equal(other.status, 1);
     assert.match(other.err, /3\.7\.6 only/);
   } finally {
