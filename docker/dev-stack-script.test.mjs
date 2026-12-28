@@ -2,7 +2,7 @@
 // and curl.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -16,7 +16,7 @@ case "$*" in
   info) ;;
   "volume "*) [ -n "\${VOLUMES:-}" ] ;;
   *"exec -T app tar "*) ;;
-  *"exec -T automation sh -c rm "*) cat > /dev/null ;;
+  *"exec -T automation sh -c rm "*) tar -tf - >> "$LOG" 2> /dev/null || true ;;
   *"exec -T automation sh -c . "*) while [ "$1" != flows ]; do shift; done; echo "flows $3" >> "$LOG" ;;
   "run "*) cat > /dev/null; printf 'hash' ;;
   *"cat /app/docker/dev-stack.mjs") cat "$JOBS" ;;
@@ -164,7 +164,13 @@ test("Ziffr's automations load on every start, and a folder of your own on reque
   try {
     assert.equal(s.run().status, 0);
     assert.match(s.logged(), /^flows ziffr$/m);
-    assert.equal(s.run({}, ["flows", s.dir]).status, 0);
+    const own = join(s.dir, "own");
+    mkdirSync(join(own, "deeper.json"), { recursive: true });
+    writeFileSync(join(own, "mine.json"), "{}");
+    symlinkSync(join(s.dir, ".env"), join(own, "linked.json"));
+    assert.equal(s.run({}, ["flows", own]).status, 0);
+    assert.match(s.logged(), /^\.\/mine\.json$/m);
+    assert.doesNotMatch(s.logged(), /linked|deeper/);
     assert.match(s.logged(), /^flows local$/m);
     assert.match(s.run({}, ["flows", join(s.dir, "none")]).stderr, /is not a folder/);
   } finally {

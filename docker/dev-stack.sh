@@ -107,10 +107,20 @@ free_port() {
   done
   printf '%s' "$1"
 }
+# A tar of the folder's own *.json files: regular ones at its top only, so a link never carries another file along.
+pack_flows() (
+  cd "$1" || exit 1
+  set --
+  for f in *.json; do
+    if [ -f "$f" ] && [ ! -L "$f" ]; then set -- "$@" "./$f"; fi
+  done
+  [ $# -gt 0 ] || { say "No flows (*.json files) in this folder." >&2; exit 1; }
+  COPYFILE_DISABLE=1 tar -cf - "$@"
+)
 # Loads the flows of folder $2 on this machine (empty: Ziffr's own, out of the app image) into Automation; $1 starts the
 # id of a flow that brings none. Flows already there are left alone (the "flows" job of dev-stack.mjs).
 load_flows() {
-  { if [ -n "$2" ]; then COPYFILE_DISABLE=1 tar -C "$2" -cf - .; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
+  { if [ -n "$2" ]; then pack_flows "$2"; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
     | dc exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' || return 1
   dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" < /dev/null
 }

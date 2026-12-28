@@ -68,7 +68,8 @@
     const add = [];
     let kept = 0;
     for (const name of fs.readdirSync(folder).sort()) {
-      if (name.startsWith(".") || !name.endsWith(".json")) continue;
+      // Regular files only: a link in a folder must not make this read what lies elsewhere.
+      if (name.startsWith(".") || !name.endsWith(".json") || !fs.lstatSync(file(folder, name)).isFile()) continue;
       let flow;
       try { flow = JSON.parse(fs.readFileSync(file(folder, name), "utf8")); } catch { fail(`${name} is not JSON.`); }
       // Other JSON lies beside the templates (the list of Feed templates): a flow has nodes and their connections.
@@ -80,9 +81,15 @@
       add.push({ ...flow, id, name: flow.name || name.slice(0, -5), active: false, settings: { ...flow.settings, availableInMCP: true } });
     }
     if (add.length) {
-      const bundle = file(folder, ".import");
-      fs.writeFileSync(bundle, JSON.stringify(add));
-      n8n("import:workflow", `--input=${bundle}`);
+      // A folder of its own, outside the loaded one: nothing that lay there can receive the write.
+      const own = fs.mkdtempSync(file(require("node:os").tmpdir(), "ziffr-import-"));
+      const bundle = file(own, "flows.json");
+      try {
+        fs.writeFileSync(bundle, JSON.stringify(add), { flag: "wx" });
+        n8n("import:workflow", `--input=${bundle}`);
+      } finally {
+        fs.rmSync(own, { recursive: true, force: true });
+      }
     }
     return void process.stdout.write(`Automations: ${add.length} added, switched off; ${kept} already there, left as they are.\n`);
   }
