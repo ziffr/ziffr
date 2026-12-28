@@ -37,7 +37,7 @@ export async function unanswered(ctx: Context, questions: Question[]): Promise<A
 const UNSEEN = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]", "g");
 
 /** One line as a person can trust it: nothing unseen in it, and no line breaks of its own. */
-const visible = (text: string) => text.replace(/[\t\n\r]+/g, " ").replace(UNSEEN, "");
+export const visible = (text: string) => text.replace(/[\t\n\r]+/g, " ").replace(UNSEEN, "");
 
 /** A question whose code is made of everything it is about, so a yes does not carry over to something else. */
 export const question = (kind: Question["kind"], text: string, lines: string[], about: unknown): Question => ({ kind, text: visible(text), lines: lines.map(visible), code: hash([kind, about]).slice(0, 12) });
