@@ -184,6 +184,12 @@ if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   flows=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_URL"' 2> /dev/null || true)
   say ""
   say "Automation (it runs on n8n, under n8n's licence) is at ${flows:-http://localhost:5678}."
+  hooks=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_WEBHOOK_URL"' 2> /dev/null || true)
+  if [ -n "$hooks" ]; then
+    say "A source system that reports changes calls ${hooks}/webhook/... (the path is in the template)."
+  else
+    say "Its webhooks have no public address yet. See \"Reaching the webhooks\" in docker/README.md."
+  fi
   if grep -q '^ZIFFR_AUTOMATION_OWNER_EMAIL=.' .env; then
     say "First step: sign in there with the owner's email address and password."
   else

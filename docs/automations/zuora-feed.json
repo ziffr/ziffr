@@ -729,6 +729,90 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "zuora-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "e3eac76c-da9d-5339-8749-95033c53f12a",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "78dc9dbe-610d-5fe6-bea9-21f35867872f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr change call"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "de2bd41f-5d29-5c0a-8347-8ef19dc89479",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "de7e1033-814c-5159-9163-be48468e0d3e",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "6f1ca571-f6ce-582c-bc3c-64ea7cdfcd1b"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "d8e5adde-d9e4-55c4-8190-4cef131c6dfe",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day at 9 is on.\nWhen something changes: switch on Something changed, switch off Every day at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nIn Zuora: a callout notification for the events you count, to this address, with a custom header Authorization.\n\nMake the credential \"Ziffr change call\" (Header Auth): Name Authorization, Value: Bearer, a space and a long random word of yours. Send that same header from the source.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right login does nothing. Many calls within a minute end in one read.\n\nThese figures are filled for periods that have ended, so a call brings no number earlier than its period ends.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "ee7a9fa7-6db5-5b80-960a-82cee58770d0",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1300,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "bab7e1b0-09cc-5d40-b834-99b6db63693e",
       "name": "When clicking ‘Execute workflow’",
@@ -961,6 +1045,50 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

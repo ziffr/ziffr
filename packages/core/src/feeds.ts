@@ -65,6 +65,8 @@ export type FeedInfo = {
   last_call_outcome: FeedCallOutcome | null;
   /** Ziffr fills this Feed itself: it takes no key, makes no calls and runs no automation. */
   keyless: boolean;
+  /** Where a source calls when something changed: the webhook of the file last made for this Feed; null when Ziffr knows no public webhook address or made no such file. */
+  change_address: string | null;
   /** Values recorded and refused in the last 24 hours. */
   recorded_today: number;
   refused_today: number;
@@ -162,13 +164,17 @@ export async function deleteFeed(actor: Actor, feedId: string): Promise<void> {
   await audit(actor, { kind: "feed.deleted", object: { type: "feed", id: feed.person_id, name: feed.name } });
 }
 
+/** The address of a webhook on the Installation's public webhook base, or null without both. */
+export const webhookAddress = (base: string, path: unknown): string | null =>
+  base && typeof path === "string" && path ? `${base.replace(/\/+$/, "")}/webhook/${path}` : null;
+
 /** The workspace's Feeds with their keys, Metrics and health (Owners and Admins). Metric names only for the Metrics a
  * Feed submits to; an Owner or Admin sees those names here because they decide what the Feed may write to. */
-export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
+export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise<FeedInfo[]> {
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
   const zone = (await workspaceClock(actor)).timeZone;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone, keyless").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone, keyless, change_path").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -191,6 +197,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,
       last_call_outcome: f.last_call_outcome === "unchanged" || f.last_call_outcome === "changed" || f.last_call_outcome === "refused" ? f.last_call_outcome : null,
       keyless: f.keyless === true,
+      change_address: webhookAddress(webhookBase, f.change_path),
       recorded_today: recorded,
       refused_today: outcomes.length - recorded,
     };

@@ -18,7 +18,7 @@ const { Feeds, feedProblems, shownFeeds, activeKeys } = await import("./feeds");
 const feed = (id: string, name: string, over: Partial<FeedInfo> = {}): FeedInfo => ({
   id, name, created_at: "2026-01-01", wins_over_people: true, schedule: { schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "UTC", isDefault: true },
   keys: [{ id: 1, name: "Main key", prefix: "abc", expires_on: "2999-01-01", revoked: false, last_used_at: null }], metrics: [{ id: 1, name: "Revenue" }],
-  last_call: "2026-12-01T06:00:00Z", last_call_outcome: "changed", recorded_today: 2, refused_today: 0, keyless: false, ...over,
+  last_call: "2026-12-01T06:00:00Z", last_call_outcome: "changed", recorded_today: 2, refused_today: 0, keyless: false, change_address: null, ...over,
 });
 const CRM = feed("feed-a", "CRM", { last_call: "2026-12-20T06:00:00Z" });
 const BILLING = feed("feed-b", "Billing", { keys: [], metrics: [], last_call: null, last_call_outcome: null, refused_today: 3 });

@@ -10,7 +10,7 @@
       "needs": "A Google account that can read the sheet.",
       "rows": true,
       "usesFeedSchedule": true,
-      "hash": "e71dd48a0ff2",
+      "hash": "73e3dab792a5",
       "tried": null
     },
     {
@@ -23,7 +23,7 @@
       "needs": "A Microsoft account that can read the workbook, and an app registration for n8n.",
       "rows": true,
       "usesFeedSchedule": true,
-      "hash": "a13fbcab76f7",
+      "hash": "3c04d8facd96",
       "tried": null
     },
     {
@@ -35,7 +35,7 @@
       "reads": "The rows of one Notion database: a property metric (the Metric's slug), a property value (a number), and optionally a property period (a date property holding the period's first day).",
       "needs": "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential.",
       "usesFeedSchedule": true,
-      "hash": "13af5abf3e5b",
+      "hash": "c584484ffa9e",
       "tried": null
     },
     {
@@ -46,7 +46,7 @@
       "guide": "stripe-feed.md",
       "reads": "Your subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
       "needs": "A Stripe restricted key that can read subscriptions and nothing else.",
-      "hash": "203f772c1d3d",
+      "hash": "c062daff8b49",
       "tried": null
     },
     {
@@ -57,7 +57,7 @@
       "guide": "shopify-feed.md",
       "reads": "Your shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.",
       "needs": "A Shopify custom app with the read_reports and read_customers scopes, its Admin API access token kept in an n8n credential, on a plan whose Admin API answers ShopifyQL.",
-      "hash": "50af5d66b84b",
+      "hash": "d438b92d9afa",
       "tried": null
     },
     {
@@ -68,7 +68,7 @@
       "guide": "hubspot-feed.md",
       "reads": "Two counts, read only: deals won and new contacts, for the month that has just ended.",
       "needs": "A HubSpot private app token with read access to deals and contacts.",
-      "hash": "a0c9bbbcb459",
+      "hash": "316871ef6022",
       "tried": null
     },
     {
@@ -79,7 +79,7 @@
       "guide": "bigquery-feed.md",
       "reads": "The rows of a query you write in BigQuery, read only: each row has a metric (the Metric's slug), a value and the period's first day. Runs once a month, for the month that has just ended.",
       "needs": "A Google Cloud project and a service account (or login) that may run queries and read the tables the query names, and nothing more.",
-      "hash": "d6662b7b0a07",
+      "hash": "f42c2461fb34",
       "tried": null
     },
     {
@@ -90,7 +90,7 @@
       "guide": "snowflake-feed.md",
       "reads": "The rows of a query you write in Snowflake, read only: each row has a metric (the Metric's slug), a value and the period's first day. Runs once a month, for the month that has just ended.",
       "needs": "A Snowflake user with a role that may run queries on a warehouse and read the tables the query names, and nothing more.",
-      "hash": "58a157d5d8ff",
+      "hash": "281fb9e75c68",
       "tried": null
     },
     {
@@ -120,7 +120,7 @@
       "reads": "Deal amounts, read only: deals won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A HubSpot service key or private app token that can read deals and nothing else.",
       "usesFeedSchedule": true,
-      "hash": "c7837b3b95ed",
+      "hash": "379a8299286f",
       "tried": null
     },
     {
@@ -132,7 +132,7 @@
       "reads": "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline (without those in the forecast category Omitted), and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Salesforce user that may read all opportunities and change nothing, and an External Client App for n8n.",
       "usesFeedSchedule": true,
-      "hash": "4e47af2acd75",
+      "hash": "ae3bcd432c79",
       "tried": null
     },
     {
@@ -144,7 +144,7 @@
       "reads": "Deal values, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Pipedrive has no forecast category, so no commit or best case.",
       "needs": "The API token of a Pipedrive user who sees all deals. Pipedrive cannot limit a token to reading; the workflow only reads.",
       "usesFeedSchedule": true,
-      "hash": "bdcce0f5a972",
+      "hash": "12061eea687b",
       "tried": null
     },
     {
@@ -168,7 +168,7 @@
       "reads": "Deal totals, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
       "needs": "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ).",
       "usesFeedSchedule": true,
-      "hash": "5ea9d10f8db5",
+      "hash": "2bad624abd52",
       "tried": {
         "on": "2026-12-22",
         "against": "Zoho CRM, EU data centre, API v7 (COQL)",
@@ -186,7 +186,7 @@
       "reads": "Service desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A ServiceNow user of its own that may read incidents, requested items, changes and task SLAs and change nothing, with its time zone set to GMT, and an OAuth client credentials registration for it.",
       "usesFeedSchedule": true,
-      "hash": "99fe31644a68",
+      "hash": "c5179d640ce0",
       "tried": null
     },
     {
@@ -198,7 +198,7 @@
       "reads": "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, and tickets rated good and bad, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
       "usesFeedSchedule": true,
-      "hash": "dac42f1c0963",
+      "hash": "07791499b175",
       "tried": null
     },
     {
@@ -210,7 +210,7 @@
       "reads": "Finance numbers, read only: revenue, expenses, sales orders and their value, open and overdue receivables, open payables, cash in bank and new customers, for the whole account or one subsidiary, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A NetSuite integration record with the client credentials grant, mapped with a certificate to a user and a role that may only view these records.",
       "usesFeedSchedule": true,
-      "hash": "0d4452f8c07c",
+      "hash": "3594b18a5dcb",
       "tried": null
     },
     {
@@ -222,7 +222,7 @@
       "reads": "Subscription numbers, read only: MRR, active, new and cancelled subscriptions, amount invoiced, payments collected and overdue receivables, for all currencies or one, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Zuora user of its own that may run Data Query and change nothing, and an OAuth client for it.",
       "usesFeedSchedule": true,
-      "hash": "dc4e1e743ecf",
+      "hash": "4ded86d0e052",
       "tried": null
     },
     {
@@ -234,7 +234,7 @@
       "reads": "The answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.",
       "needs": "A Google account that can read the form's response sheet, and a Google Sheets credential in n8n.",
       "usesFeedSchedule": true,
-      "hash": "39c2eb5008c8",
+      "hash": "621263de2e9f",
       "tried": null
     },
     {
@@ -246,7 +246,7 @@
       "reads": "Whatever you put in: read your own system with its n8n node and hand over plain rows, a metric (the Metric's slug), a value and, if you like, the period's first day. Everything on the Ziffr side is done for you.",
       "needs": "An n8n node or credential that can read your system, read only.",
       "usesFeedSchedule": true,
-      "hash": "27ff5b63cada",
+      "hash": "bfe21ad9fd0e",
       "tried": null
     }
   ],

@@ -42,7 +42,7 @@ Either a file `settings.json` in `~/.ziffr-stack-helper/`, readable by you alone
 }
 ```
 
-or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` and `ZIFFR_STACK_<NAME>_ZIFFR_URL`. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
+or environment variables, which win: `ZIFFR_STACK_<NAME>_N8N_URL`, `ZIFFR_STACK_<NAME>_N8N_API_KEY` and `ZIFFR_STACK_<NAME>_ZIFFR_URL`. A target whose webhooks are reached at another address than n8n itself (a tunnel or your own proxy) also takes `webhookUrl` (`ZIFFR_STACK_<NAME>_WEBHOOK_URL`); `webhooks <target> <automation>` (MCP: `webhook_addresses`) then shows the full address to enter in the source system. An overwrite keeps the target's webhook address, switch and secrets. `ZIFFR_STACK_HELPER_HOME` moves the helper's home folder and `ZIFFR_STACK_HELPER_FOLDER` sets the work folder (otherwise the folder it is started in). Automation files and link files are written only inside the work folder.
 
 ## Connect your assistant
 

@@ -551,6 +551,125 @@
       ]
     },
     {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shopify-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "aa98e201-09ab-55f6-91dd-192cc3f75a12",
+      "name": "Something changed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1100,
+        1100
+      ],
+      "disabled": true,
+      "webhookId": "ad8def1c-d47d-5ceb-8a01-977204b67b5d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "666f8930-1adb-5f3f-be05-dd38b2e62ef2",
+              "name": "signingSecret",
+              "value": "REPLACE-WITH-THE-SIGNING-SECRET",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "id": "6861d151-a81c-5ed5-976c-51edc8dedbe3",
+      "name": "Webhook settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -880,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Is this call really from Shopify? The signature is over the raw body, compared in constant time. Anything else is\n// dropped: this node returns nothing, so no later node runs. Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.\nconst crypto = require('crypto');\nconst input = $input.first().json;\nconst headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst secret = String(input.signingSecret || '').trim();\nif (!secret || secret.startsWith('REPLACE')) return [];\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (raw.length === 0 || raw.length > 1000000) return [];\nconst expected = Buffer.from(crypto.createHmac('sha256', secret).update(raw).digest('base64'));\nconst given = Buffer.from(String(headers['x-shopify-hmac-sha256'] || ''));\nconst ok = given.length === expected.length && crypto.timingSafeEqual(given, expected);\nreturn ok ? [{ json: {} }] : [];\n"
+      },
+      "id": "93892f4c-4304-57ff-bf66-ab4e1021dd5d",
+      "name": "Check the signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "b9dbb07f-5290-562d-9700-0b476580f6e1",
+      "name": "One read a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "463a1c78-1f94-5fce-8ccc-8c1ed54c084f",
+      "name": "Wait for the rest",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        1100
+      ],
+      "webhookId": "13d0f7cf-7721-5b7a-a0ac-c16d1ab0c79a"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The call only says that something changed. Nothing it sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "a3572e6b-3bcc-5d07-bbf9-7a9c055f5bb6",
+      "name": "Forget the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only On the 1st at 9 is on.\nWhen something changes: switch on Something changed, switch off On the 1st at 9.\nBoth: both on; the schedule catches anything a call missed.\n\nCreate webhooks (such as orders/create and orders/updated) for this address with the Admin API of your app, and put the app's client secret into Webhook settings: signingSecret. Shopify signs every call with it. Webhooks made in the Shopify admin use the secret shown there instead.\n\nReplace the path of Something changed with a long random word; its Production URL is the address the source calls. A call without the right signature does nothing. Many calls within a minute end in one read.\n\nIf you move this workflow to another n8n, keep that one's path and secret and change the address in the source. Not tried on a real account of this source.",
+        "width": 600,
+        "height": 620
+      },
+      "id": "a64ee6f2-ee16-52b6-9b9f-e516ebca2b8d",
+      "name": "Note How it updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1740,
+        980
+      ]
+    },
+    {
       "parameters": {},
       "id": "78791fe0-7c16-5faa-9969-e8c881191707",
       "name": "When clicking ‘Execute workflow’",
@@ -710,6 +829,72 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Something changed": {
+      "main": [
+        [
+          {
+            "node": "Webhook settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook settings": {
+      "main": [
+        [
+          {
+            "node": "Check the signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the signature": {
+      "main": [
+        [
+          {
+            "node": "One read a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One read a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for the rest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the rest": {
+      "main": [
+        [
+          {
+            "node": "Forget the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forget the call": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

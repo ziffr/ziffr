@@ -17,6 +17,16 @@ export async function listAutomations(ctx: Context, name: string) {
   return (await stack(ctx, name).workflows()).filter((w) => !w.isArchived).map((w) => ({ id: w.id, name: w.name, on: w.active }));
 }
 
+/** The addresses other systems call to start an automation of a target: the public webhook base where one is set. */
+export async function webhookAddresses(ctx: Context, name: string, automation: string) {
+  const to = target(ctx.settings, name);
+  const live = await find(stack(ctx, name), automation);
+  const base = (to.webhookUrl ?? to.n8nUrl).replace(/\/+$/, "");
+  return live.nodes
+    .filter((n) => n.type === "n8n-nodes-base.webhook" && typeof n.parameters?.path === "string")
+    .map((n) => ({ node: n.name, on: live.active && n.disabled !== true, address: `${base}/webhook/${String(n.parameters?.path).replace(/^\/+/, "")}` }));
+}
+
 const fileName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "automation";
 
 /** Exports a development automation to a file in the work folder. */
