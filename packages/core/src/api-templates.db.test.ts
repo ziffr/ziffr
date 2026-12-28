@@ -5,6 +5,7 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
 import { getTemplateFileWithKey, listTemplateFilesWithKey, saveTemplateFileWithKey } from "./api-templates";
 import { placeWidget } from "./dashboards";
+import { addViewDesign } from "./view-designs";
 import { db } from "./db";
 import { offeredIdsOf, OFFERS_STAY_MESSAGE } from "./template-offered";
 import { saveTemplate } from "./templates";
@@ -77,6 +78,26 @@ describe("Templates through a key", () => {
       await expect(saveTemplateFileWithKey(k, "dashboards", bad)).rejects.toBeInstanceOf(Refused);
     }
     expect(await listTemplateFilesWithKey(k, "dashboards")).toEqual([]);
+  });
+});
+
+describe("a View Design inside a template file", () => {
+  const design = { format: "ziffr.view/1", name: "Plain number", kind: "metric", slots: [{ label: "Metric", metrics: "one" }], size: { w: 4, h: 4 }, parts: [{ mark: "text", content: ["Hello"] }] };
+  const withDesign = (d: unknown) => ({ ...widget, widget: { view: "design", slots: [0], w: 4, h: 4, settings: { design: d } } });
+
+  it("is accepted from a Member only when the Workspace or the replaced Template has it", async () => {
+    const { w, owner, member, key } = await setup();
+    const scopes: Scope[] = ["dashboards:read", "dashboards:write"];
+    const m = await key(member, "member", scopes);
+    await expect(saveTemplateFileWithKey(m, "dashboards", withDesign(design))).rejects.toBeInstanceOf(Forbidden);
+    const full = await key(owner, "owner", [...scopes, "workspace:write"]);
+    await expect(saveTemplateFileWithKey(await key(owner, "owner", scopes), "dashboards", withDesign(design))).rejects.toBeInstanceOf(Forbidden);
+    await saveTemplateFileWithKey(full, "dashboards", withDesign(design));
+    expect((await auditRowsOf(w.id, "template.design_added")).length).toBe(1);
+    // The same design again, in the Owner's own Template, needs no more than writing does.
+    expect(await saveTemplateFileWithKey(await key(owner, "owner", scopes), "dashboards", withDesign(design))).toMatchObject({ created: false });
+    await addViewDesign(w.actor(owner, "owner"), JSON.stringify(design));
+    expect(await saveTemplateFileWithKey(m, "dashboards", withDesign(design))).toMatchObject({ created: true });
   });
 });
 

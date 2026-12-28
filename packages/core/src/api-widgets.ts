@@ -2,28 +2,41 @@
 // Access Key). Reads and writes the settings that hold no Metric ids, so a Widget built in one Ziffr can be set up the
 // same way in another. Every write goes through the functions the screen uses (placeWidget, updateWidget), so the
 // same checks apply, and records a Version of the dashboard. An assistant does not write words onto a dashboard that
-// is shown outside (a View Link, automatic Snapshots, a mailed Snapshot).
+// is shown outside (assertMayWriteWords).
 import { assertScope, creatorOf, type Actor, type KeyActor } from "./actor";
-import { asKey, idsFor, KEY_VIEWS, seenMetrics, Unusable, visible, widgetOn } from "./api-dashboards";
+import { COMPARE_LABEL } from "./compare";
+import { isDisplayPeriod } from "./display-periods";
+import { SLOPE_CHOICES } from "./view-design";
+import { asKey, assertMayWriteWords, idsFor, KEY_VIEWS, seenMetrics, Unusable, visible, widgetOn } from "./api-dashboards";
 import { placeWidget, updateWidget } from "./dashboards";
-import { db } from "./db";
 import { widgetForReader } from "./section-rules";
 import { listViewDesigns } from "./view-designs";
 import { widgetMetricIds } from "./widget-metrics";
-import { workspaceToday } from "./workspace-clock";
 import { TEMPLATES } from "./widget-templates";
 import type { TemplateId, Widget, WidgetSettings } from "./types";
 
 /** Views this writes: what a key may place otherwise, and Note, story and View Design widgets. */
 export const SETTINGS_VIEWS: TemplateId[] = [...KEY_VIEWS.filter((v) => v !== "section"), "note", "story", "design"];
 
-type Kind = "text" | "flag" | "count" | "choice";
+type Kind = "text" | "flag" | "count" | "choice" | "period" | "compare";
 /** The settings that travel: none of them names a Metric by id or holds a drawing. */
 const KEYS: Record<string, Kind> = {
-  window: "count", rows: "count", showTarget: "flag", showForecast: "flag", showNotes: "flag", slope: "flag", fullPeriods: "flag", noteHighlight: "flag", compareTarget: "flag",
-  display: "choice", scaleAs: "choice", numberLook: "choice", period: "choice", compare: "choice",
+  window: "count", rows: "count", showTarget: "flag", showForecast: "flag", fullPeriods: "flag", noteHighlight: "flag", compareTarget: "flag",
+  display: "choice", scaleAs: "choice", numberLook: "choice", showNotes: "choice", slope: "choice", period: "period", compare: "compare",
   highlight: "text", kicker: "text", headline: "text", subline: "text", footnote: "text", source: "text", note: "text",
 };
+
+/** The words each choice takes, as the views read them. */
+const CHOICES: Record<string, (v: string) => boolean> = {
+  display: isDisplayPeriod,
+  scaleAs: (v) => v === "bar" || v === "gauge",
+  numberLook: (v) => v === "calm",
+  showNotes: (v) => v === "chart" || v === "off",
+  slope: (v) => (SLOPE_CHOICES as readonly string[]).includes(v),
+};
+
+/** A period of a Breakdown: the day it starts on, or empty for the latest one. */
+const isPeriodStart = (v: string) => v === "" || (/^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.startsWith(v) === true);
 
 /** What a key sets: a null value removes a setting. `design` is a View Design's name, for the view "design". */
 export type WidgetSettingsInput = { widget?: number; view?: string; metrics?: string[]; title?: string | null; design?: string; settings?: Record<string, unknown>; confirmReveal?: boolean };
@@ -39,29 +52,11 @@ function checked(sent: Record<string, unknown>): Record<string, unknown> {
     if (v === null) continue;
     const ok = kind === "flag" ? typeof v === "boolean"
       : kind === "count" ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 120
-      : typeof v === "string" && v.length <= (kind === "choice" ? 40 : k === "note" ? 4000 : 500);
+      : kind === "compare" ? Array.isArray(v) && v.length <= 10 && v.every((c) => typeof c === "string" && Object.hasOwn(COMPARE_LABEL, c))
+      : typeof v === "string" && (kind === "choice" ? CHOICES[k](v) : kind === "period" ? isPeriodStart(v) : v.length <= (k === "note" ? 4000 : 500));
     if (!ok) throw new Unusable(`The setting “${k}” has a value it cannot take.`);
   }
   return sent;
-}
-
-/** Whether what is written on this dashboard reaches people outside Ziffr. */
-async function shownOutside(ws: string, dashboardId: number): Promise<boolean> {
-  // A day of margin: a link is counted as live a little longer rather than too short.
-  const today = await workspaceToday(ws, new Date(Date.now() - 86400000));
-  const [links, board, mail] = await Promise.all([
-    db().from("view_links").select("id", { count: "exact", head: true }).eq("object_type", "dashboard").eq("object_id", dashboardId).is("revoked_at", null).gte("expires_at", today),
-    db().from("dashboards").select("snapshot_every").eq("id", dashboardId).eq("workspace_id", ws).maybeSingle(),
-    db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("snapshot_dashboard_id", dashboardId),
-  ]);
-  if (links.error || board.error || mail.error) throw new Error("The dashboard could not be checked.");
-  return Boolean(links.count || board.data?.snapshot_every || mail.count);
-}
-
-/** Whether the call is an assistant's: said to be one, or a key that is not a program's (an unreadable row counts). */
-async function isAssistants(actor: KeyActor, assistant: boolean | undefined): Promise<boolean> {
-  const { data } = await db().from("access_keys").select("kind").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
-  return Boolean(assistant) || data?.kind !== "program";
 }
 
 const read = (w: Widget): ApiWidgetSettings => {
@@ -101,9 +96,7 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
     const sent = checked(input.settings ?? {});
     // A View Design carries words of its own, so placing or changing one counts as writing them.
     const words = input.design !== undefined || (view === "design" && cur?.template !== "design") || Boolean(input.title) || Object.entries(sent).some(([k, v]) => KEYS[k] === "text" && v);
-    if (words && (await isAssistants(actor, call.assistant)) && (await shownOutside(creator.workspaceId, d.id))) {
-      throw new Unusable("This dashboard is shown outside Ziffr (a View Link or Snapshots), so an assistant does not write words on it. Write them in Ziffr.");
-    }
+    await assertMayWriteWords(actor, d.id, words, call);
     let design: WidgetSettings["design"];
     if (input.design !== undefined) {
       if (view !== "design") throw new Unusable("“design” is only for the view “design”.");

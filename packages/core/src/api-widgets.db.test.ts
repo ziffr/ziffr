@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
-import { Unusable } from "./api-dashboards";
+import { addFindingWithKey, addWidgetWithKey, Unusable, updateFindingWithKey, updateWidgetWithKey } from "./api-dashboards";
 import { getWidgetSettingsWithKey, saveWidgetSettingsWithKey } from "./api-widgets";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
@@ -55,6 +55,34 @@ describe("a widget's settings through a key", () => {
     for (const input of [{ view: "design", design: "Any" }, { view: "design" }]) {
       await expect(saveWidgetSettingsWithKey(k, board, input, { assistant: true })).rejects.toThrow("shown outside");
     }
+  });
+
+  it("takes each setting only in the words the views read", async () => {
+    const { w, owner, board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const metric = await w.metric(owner, { name: "Revenue" });
+    const settings = { compare: ["prev", "yoy"], showNotes: "chart", slope: "metrics", period: "2026-05-01", note: "x" };
+    expect((await saveWidgetSettingsWithKey(k, board, { view: "number", metrics: [metric.slug], settings })).settings).toMatchObject(settings);
+    for (const bad of [{ compare: "yoy" }, { compare: ["nope"] }, { period: "May" }, { period: "2026-02-31" }, { showNotes: true }, { slope: true }, { scaleAs: "pie" }]) {
+      await expect(saveWidgetSettingsWithKey(k, board, { view: "number", metrics: [metric.slug], settings: bad })).rejects.toBeInstanceOf(Unusable);
+    }
+  });
+
+  it("guards the other ways of writing words the same way", async () => {
+    const { w, owner, board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const metric = await w.metric(owner, { name: "Revenue" });
+    const plain = await addWidgetWithKey(k, board, { metrics: [metric.slug] });
+    const finding = await addFindingWithKey(k, board, { metric: metric.slug });
+    await db().from("dashboards").update({ snapshot_every: "month" }).eq("id", board).throwOnError();
+    const call = { assistant: true };
+    for (const attempt of [
+      () => addWidgetWithKey(k, board, { metrics: [metric.slug], title: "Hi" }, call),
+      () => addWidgetWithKey(k, board, { template: 1, fills: [[metric.slug]] }, call),
+      () => updateWidgetWithKey(k, board, plain.id, { title: "Hi" }, call),
+      () => addFindingWithKey(k, board, { metric: metric.slug, headline: "Hi" }, call),
+      () => updateFindingWithKey(k, board, finding.id, { headline: "Hi" }, call),
+    ]) await expect(attempt()).rejects.toThrow("shown outside");
   });
 
   it("neither reads nor changes a widget over a number the key may not read", async () => {

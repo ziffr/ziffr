@@ -20,6 +20,7 @@ import { withVersionNote } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { TEMPLATES } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
+import { workspaceToday } from "./workspace-clock";
 import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
 
 /** How a dashboard looks and takes its Snapshots: its Theme (by name, the way it is matched across installations) and Font Set, null for the team default, and how often a Snapshot is taken by itself (null: never). */
@@ -92,6 +93,35 @@ export async function asKey<T>(actor: KeyActor, fn: (creator: Actor) => Promise<
   const { data } = await db().from("access_keys").select("name").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
   const name = (data?.name as string | undefined) ?? null;
   return withVersionNote(name ? `Changed through the API (key “${name}”)` : "Changed through the API", () => fn(creatorOf(actor)));
+}
+
+/** Whether what is written on this dashboard reaches people outside Ziffr. */
+async function shownOutside(ws: string, dashboardId: number): Promise<boolean> {
+  // A day of margin: a link is counted as live a little longer rather than too short.
+  const today = await workspaceToday(ws, new Date(Date.now() - 86400000));
+  const [links, board, mail] = await Promise.all([
+    db().from("view_links").select("id", { count: "exact", head: true }).eq("object_type", "dashboard").eq("object_id", dashboardId).is("revoked_at", null).gte("expires_at", today),
+    db().from("dashboards").select("snapshot_every").eq("id", dashboardId).eq("workspace_id", ws).maybeSingle(),
+    db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("snapshot_dashboard_id", dashboardId),
+  ]);
+  if (links.error || board.error || mail.error) throw new Error("The dashboard could not be checked.");
+  return Boolean(links.count || board.data?.snapshot_every || mail.count);
+}
+
+/** Whether the call is an assistant's: said to be one, or a key that is not a program's (an unreadable row counts). */
+async function isAssistants(actor: KeyActor, assistant: boolean | undefined): Promise<boolean> {
+  const { data } = await db().from("access_keys").select("kind").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  return Boolean(assistant) || data?.kind !== "program";
+}
+
+/** What a call says about who makes it. */
+export type KeyCall = { assistant?: boolean };
+
+/** The one guard for words: an assistant does not write them onto a dashboard that is shown outside (a View Link,
+ * automatic Snapshots, a mailed Snapshot). Call it wherever a key's call would put words on a dashboard. */
+export async function assertMayWriteWords(actor: KeyActor, dashboardId: number, words: boolean, call: KeyCall): Promise<void> {
+  if (!words || !(await isAssistants(actor, call.assistant)) || !(await shownOutside(actor.workspaceId, dashboardId))) return;
+  throw new Unusable("This dashboard is shown outside Ziffr (a View Link or Snapshots), so an assistant does not write words on it. Write them in Ziffr.");
 }
 
 /** The Metrics the creator sees, by slug and by id. */
@@ -301,10 +331,12 @@ export type KeyWidgetInput = { view?: TemplateId; template?: number; metrics?: s
 
 /** Adds a widget to a dashboard the creator may change, in the first free place (scope dashboards:write). Answers
  * the widget as programs see it. */
-export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, input: KeyWidgetInput): Promise<ApiWidget> {
+export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, input: KeyWidgetInput, call: KeyCall = {}): Promise<ApiWidget> {
   const widgetId = await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     const { bySlug } = await seenMetrics(creator);
+    // A Widget Template may carry a title, words or a View Design of its own, so placing one counts as writing.
+    await assertMayWriteWords(actor, d.id, input.template !== undefined || Boolean(input.title) || Boolean(input.section?.words), call);
     if (input.template !== undefined) {
       const { data } = await db().from("team_templates").select("id, kind, slots").eq("id", Number(input.template)).eq("workspace_id", creator.workspaceId).maybeSingle();
       const t = data as Pick<WidgetTemplate, "id" | "kind" | "slots"> | null;
@@ -329,7 +361,7 @@ export async function addWidgetWithKey(actor: KeyActor, dashboardId: number, inp
 
 /** Changes a widget's view, Metrics, title or allowed settings (scope dashboards:write). A Free Layout and a composed
  * Finding are refused: the first is a drawing, the second's words are changed with updateFindingWithKey. */
-export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, widgetId: number, input: Omit<KeyWidgetInput, "template" | "fills"> & { x?: number; y?: number; w?: number; h?: number }): Promise<ApiWidget> {
+export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, widgetId: number, input: Omit<KeyWidgetInput, "template" | "fills"> & { x?: number; y?: number; w?: number; h?: number }, call: KeyCall = {}): Promise<ApiWidget> {
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     const cur = await widgetOn(creator, d.id, Number(widgetId));
@@ -339,6 +371,7 @@ export async function updateWidgetWithKey(actor: KeyActor, dashboardId: number, 
     if (moves && [input.view, input.metrics, input.settings, input.title, input.section].every((v) => v === undefined)) return move();
     if (!KEY_VIEWS.includes(cur.template)) throw new Unusable(isFinding(cur) ? "Change a Finding's words with PATCH /dashboards/{id}/findings/{findingId}." : "This widget can only be changed in Ziffr.");
     if (input.view !== undefined && !KEY_VIEWS.includes(input.view)) throw new Unusable(`A key may use these views: ${KEY_VIEWS.join(", ")}.`);
+    await assertMayWriteWords(actor, d.id, Boolean(input.title) || Boolean(input.section?.words), call);
     const { bySlug } = await seenMetrics(creator);
     if (cur.template === "section" || input.view === "section") {
       if (cur.template !== "section" || (input.view && input.view !== "section")) throw new Unusable("A Section stays a Section. Add another widget instead.");
@@ -403,11 +436,12 @@ export async function updateDashboardWithKey(actor: KeyActor, dashboardId: numbe
 
 /** Adds a Finding about one Metric below everything on a dashboard, full width, with its words (scope
  * dashboards:write). Words a program writes are a draft: the dashboard's owner finishes them in Ziffr. */
-export async function addFindingWithKey(actor: KeyActor, dashboardId: number, input: FindingWords & { metric: string }): Promise<ApiWidget> {
+export async function addFindingWithKey(actor: KeyActor, dashboardId: number, input: FindingWords & { metric: string }, call: KeyCall = {}): Promise<ApiWidget> {
   const widgetId = await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     const { bySlug } = await seenMetrics(creator);
     const [metricId] = idsFor(bySlug, [input.metric]);
+    await assertMayWriteWords(actor, d.id, Object.values(cleanWords(input)).some(Boolean), call);
     // Last in reading order, so a dashboard read top to bottom tells it in the order it was written.
     const { data: placed } = await db().from("widgets").select("y, h").eq("dashboard_id", d.id).eq("workspace_id", creator.workspaceId);
     const y = Math.max(0, ...(placed ?? []).map((w) => Number(w.y) + Number(w.h)));
@@ -420,12 +454,13 @@ export async function addFindingWithKey(actor: KeyActor, dashboardId: number, in
 }
 
 /** Changes a Finding's words (scope dashboards:write). Only a Finding: other widgets have no words. */
-export async function updateFindingWithKey(actor: KeyActor, dashboardId: number, findingId: number, input: FindingWords): Promise<ApiWidget> {
+export async function updateFindingWithKey(actor: KeyActor, dashboardId: number, findingId: number, input: FindingWords, call: KeyCall = {}): Promise<ApiWidget> {
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     const cur = await widgetOn(creator, d.id, Number(findingId));
     if (!isFinding(cur)) throw new Unusable("Only a Finding has words; change a widget's title with PATCH /dashboards/{id}/widgets/{widgetId}.");
     const words = cleanWords(input);
+    await assertMayWriteWords(actor, d.id, Object.values(words).some(Boolean), call);
     if (Object.keys(words).length) await updateWidget(creator, cur.id, { settings: { ...cur.settings, ...words } });
   });
   return (await asSeen(actor, Number(dashboardId))).widgets.find((w) => w.id === Number(findingId))!;
@@ -464,8 +499,8 @@ export async function admitBuild(actor: KeyActor, what: "create" | "change"): Pr
   let q = db().from("access_log").select("at", { count: "exact" }).eq("key_id", Number(actor.key.id)).gt("at", since).gte("status", 200).lt("status", 300);
   q = what === "create"
     ? q.eq("method", "POST").in("route", ["/api/v1/dashboards", "/api/v1/dashboards/from-template"])
-    // Widgets and Findings changed, and a dashboard's name or introduction (PATCH /dashboards/{id}).
-    : q.in("method", ["POST", "PATCH", "DELETE"]).or("route.like./api/v1/dashboards/%/widgets%,route.like./api/v1/dashboards/%/widget-settings,route.like./api/v1/dashboards/%/findings%,and(method.eq.PATCH,route.like./api/v1/dashboards/%)");
+    // Widgets, Findings and Template files written, and a dashboard's name or introduction (PATCH /dashboards/{id}).
+    : q.in("method", ["POST", "PATCH", "DELETE"]).or("route.eq./api/v1/templates/files,route.eq./api/v1/workflow-templates/files,route.like./api/v1/dashboards/%/widgets%,route.like./api/v1/dashboards/%/widget-settings,route.like./api/v1/dashboards/%/findings%,and(method.eq.PATCH,route.like./api/v1/dashboards/%)");
   const { data, count } = await q.order("at", { ascending: true }).limit(1);
   const max = what === "create" ? DASHBOARDS_PER_DAY : CHANGES_PER_DAY;
   if ((count ?? 0) < max) return { ok: true };

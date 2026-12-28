@@ -104,6 +104,7 @@ export const AUDIT_KINDS = {
   "view_design.removed": "removed the View Design",
   "template.added": "added the Template",
   "template.changed": "changed the Template",
+  "template.design_added": "brought a new View Design in with the Template",
   "theme.added": "added the standard Theme",
   "theme.imported": "imported the Theme",
   "theme.changed": "changed the Theme",

@@ -56,7 +56,8 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
   const r = resolve(metric.slug);
   // The latest value of each period, oldest first: the latest period is the last one whatever order the points came in.
   const pts = latestOfEach(r?.points ?? []).filter((p) => !opts.asOf || p.period <= opts.asOf);
-  const keys = opts.keys ?? comparisonsFor(metric.period);
+  // A stored setting that is no list, or names no known Comparison, must not break drawing.
+  const keys = Array.isArray(opts.keys) ? opts.keys.filter((k) => Object.hasOwn(COMPARE_LABEL, k)) : comparisonsFor(metric.period);
   const last = pts[pts.length - 1];
   if (!last) return keys.map((key) => ({ key, label: COMPARE_LABEL[key], available: false, reason: "No values yet" }));
   const P = metric.period;
