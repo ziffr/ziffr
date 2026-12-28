@@ -1,10 +1,16 @@
 // The Marketplace connection against the database (spec 0070): the daily message goes only while the connection is on
 // and the Installation in use, holds two fields, once a day, and never fails the job.
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
-import { marketplaceTransport } from "./marketplace";
+import { checkMarketplaceVersions, marketplaceHandOverAddress, marketplaceOn, marketplaceTransport } from "./marketplace";
 import { sendInstallationMessage } from "./marketplace-connection";
 import { forgetStoredSettings } from "./settings-in-effect";
+
+const broken = vi.hoisted(() => ({ read: false }));
+vi.mock("./settings-in-effect", async (original) => {
+  const real = await original<typeof import("./settings-in-effect")>();
+  return { ...real, settingsInEffectStrict: () => (broken.read ? Promise.reject(new Error("database down")) : real.settingsInEffectStrict()) };
+});
 
 const real = marketplaceTransport.request;
 const env = { ...process.env };
@@ -67,5 +73,24 @@ describe("the daily message", () => {
     await db().from("marketplace_connection").update({ setup_finished_at: null }).eq("singleton", true);
     expect(await sendInstallationMessage()).toBe(false);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("when the stored settings cannot be read", () => {
+  it("counts as off, so an owner's off holds", async () => {
+    delete process.env.ZIFFR_MARKETPLACE;
+    const before = process.env.ZIFFR_MARKETPLACE_DEFAULT;
+    delete process.env.ZIFFR_MARKETPLACE_DEFAULT;
+    broken.read = true;
+    try {
+      expect(await marketplaceOn()).toBe(false);
+      expect(await marketplaceHandOverAddress()).toBeNull();
+      await checkMarketplaceVersions(true);
+      expect(await sendInstallationMessage()).toBe(false);
+      expect(sent).toHaveLength(0);
+    } finally {
+      broken.read = false;
+      process.env.ZIFFR_MARKETPLACE_DEFAULT = before;
+    }
   });
 });

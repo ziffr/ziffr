@@ -1,6 +1,7 @@
 // The Marketplace connection (spec 0030, GLOSSARY: Marketplace, Pack, Installation Settings): Ziffr's server, never a
 // browser, asks the Marketplace for lists of Packs, a Pack's page, a version's file, and which installed Packs have
-// newer versions. Off unless an Installation Admin turns it on (ZIFFR_MARKETPLACE).
+// newer versions. On unless an Installation Admin or the server
+// switches it off (ZIFFR_MARKETPLACE).
 // Security: what goes out is only what is asked for (a search's words and the filters and Pack Tag a person chose, a
 // Pack's id and version), the Installation's list of installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. After an install
 // or a favourite one anonymous Signal goes out too (kit-signals.ts, spec 0141), and a Starter Kit's Comments are read
@@ -23,7 +24,7 @@ import { TOPICS } from "./first-steps-screens";
 import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { settingsInEffect } from "./settings-in-effect";
+import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
 import { checkPack, checkSolutionOrPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
 import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead, type LooksReport } from "./packs";
@@ -116,9 +117,19 @@ export class MarketplaceUnavailable extends Error {
   }
 }
 
+/** The settings the connection is decided by. When the stored ones cannot be read, an Admin's "off" is unknown, so the
+ * connection counts as off rather than falling back to the default, which is on. */
+export async function marketplaceSettings(): Promise<Record<string, string | undefined>> {
+  try {
+    return await settingsInEffectStrict();
+  } catch {
+    return { ...process.env, ZIFFR_MARKETPLACE: "off" };
+  }
+}
+
 /** The connection in effect, or MarketplaceUnavailable when it is off or its address is refused. */
 async function connection(): Promise<{ url: URL; env: Record<string, string | undefined> }> {
-  const env = await settingsInEffect();
+  const env = await marketplaceSettings();
   const c = marketplaceConfig(env);
   if (!c.on) throw new MarketplaceUnavailable(MARKETPLACE_OFF_WORDS);
   if (!c.url) throw new MarketplaceUnavailable(`The Marketplace connection is not set up: ${c.problem}`);
@@ -207,7 +218,7 @@ const installable = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0" ||
 /** Where a Pack's hand-over form is posted (spec 0073), or null while the connection is off or its address refused. The
  * person's browser posts it, never this server. */
 export async function marketplaceHandOverAddress(): Promise<URL | null> {
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   return c.on && c.url ? new URL(HAND_OVER_PATH, c.url) : null;
 }
 
@@ -502,7 +513,7 @@ const reportAddress = (base: URL, packId: string, version: string): string | nul
  * (not Guests or keys), and only while the connection is on. Nothing is asked of the Marketplace. */
 export async function marketplaceReportLinks(actor: Actor): Promise<{ installId: number; address: string }[]> {
   if ((actor as { key?: unknown }).key || actor.role === "guest") return [];
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   if (!c.on || !c.url || (await heldBack(actor.workspaceId, "marketplace_report"))) return [];
   const { data } = await db().from("pack_installs").select("id, pack_id, version").eq("workspace_id", actor.workspaceId).eq("source", "marketplace");
   return (data ?? []).flatMap((i) => {
@@ -628,7 +639,7 @@ export async function updateFromMarketplace(actor: Actor, installId: number, ver
  * person asking is in it (`askedIn`): nothing goes out on its behalf unasked (spec 0063). Keeps the answer for every
  * Workspace to read. */
 export async function checkMarketplaceVersions(force = false, askedIn?: string): Promise<void> {
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   if (!c.on || !c.url) return;
   const [{ data }, { data: practice, error }] = await Promise.all([
     db().from("pack_installs").select("pack_id, version, workspace_id").in("source", ASKED),
@@ -768,7 +779,7 @@ export async function marketplaceUpdates(actor: Actor): Promise<{ installId: num
 
 /** Whether the Marketplace connection is on and set up, for the Packs page. */
 export async function marketplaceOn(): Promise<boolean> {
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   return c.on && !!c.url;
 }
 

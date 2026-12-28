@@ -8,9 +8,9 @@ import { MARKETPLACE_CONTRACT, MARKETPLACE_INSTALLATIONS_PATH } from "@ziffr/pac
 import { db } from "./db";
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
 import { installationId } from "./license";
-import { marketplaceConfig, marketplaceTransport } from "./marketplace";
+import { marketplaceSettings, marketplaceConfig, marketplaceTransport } from "./marketplace";
 import { noteMarketplaceAnswer } from "./marketplace-state";
-import { forgetStoredSettings, settingSources, settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
+import { forgetStoredSettings, settingSources, settingsInEffectStrict } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { ZIFFR_VERSION } from "./ziffr-version";
 
@@ -103,7 +103,7 @@ export async function marketplaceSwitchFixed(): Promise<boolean> {
 /** The connection's state, for Installation Admins only. */
 export async function marketplaceConnectionView(actor: InstallationActor): Promise<MarketplaceConnectionView> {
   await assertInstallationAdmin(actor);
-  const [settings, state, fixed, id] = await Promise.all([settingsInEffect(), row(), marketplaceSwitchFixed(), installationId()]);
+  const [settings, state, fixed, id] = await Promise.all([marketplaceSettings(), row(), marketplaceSwitchFixed(), installationId()]);
   const { on, problem } = marketplaceConfig(settings);
   return {
     on, fixed, problem, noticeDue: !state.notice_seen_at, installationId: id,
@@ -139,12 +139,7 @@ export async function setMarketplaceConnection(actor: InstallationActor, connect
 
 /** The line the server's log gets at start while the connection is on, or null. */
 export async function marketplaceStartLine(): Promise<string | null> {
-  let settings: Record<string, string | undefined> = process.env;
-  try {
-    settings = await settingsInEffect();
-  } catch {
-    // The database may not be up yet: the server's own settings decide the line.
-  }
+  const settings = await marketplaceSettings();
   return marketplaceConfig(settings).on && settings.ZIFFR_DEMO_ONLY !== "1"
     ? "The Marketplace connection is on: Starter Kits are fetched from it, and once a day a random number for this server and the Ziffr version are sent. Set ZIFFR_MARKETPLACE=off to turn it off."
     : null;
