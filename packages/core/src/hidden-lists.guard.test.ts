@@ -21,7 +21,7 @@ const CORE: [file: string, fn: string, call: RegExp][] = [
 const PICKERS = [
   "apps/web/src/components/add-widget.tsx", "apps/web/src/components/pool.tsx", "apps/web/src/components/view-cards.tsx",
   "apps/web/src/components/dashboard-add.tsx", "apps/web/src/components/slot-dialog.tsx", "apps/web/src/app/dashboards/metric-set.tsx",
-  "apps/web/src/app/dashboards/screen.tsx", "apps/web/src/app/gallery/screen.tsx", "apps/web/src/app/developer-tools/screen.tsx",
+  "apps/web/src/app/dashboards/screen.tsx", "apps/web/src/app/gallery/screen.tsx", "apps/web/src/app/developer-tools/design/screen.tsx",
 ];
 
 describe("every list of Metrics people choose from leaves out hidden Metrics", () => {

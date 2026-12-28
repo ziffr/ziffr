@@ -18,7 +18,7 @@ export function RecipesSection({ writes }: { writes: boolean }) {
           </li>
         ))}
       </ul>
-      {writes && <p className="text-sm"><PhoneAwareLink plain href="/developer-tools" className="text-primary underline-offset-4 hover:underline">Open the Playground</PhoneAwareLink> <span className="text-muted-foreground">to write a View Design or an Analysis Recipe and add it to the Workspace.</span></p>}
+      {writes && <p className="text-sm"><PhoneAwareLink plain href="/developer-tools/design" className="text-primary underline-offset-4 hover:underline">Open the Playground</PhoneAwareLink> <span className="text-muted-foreground">to write a View Design or an Analysis Recipe and add it to the Workspace.</span></p>}
     </section>
   );
 }
