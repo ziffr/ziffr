@@ -251,3 +251,11 @@ describe("a webhook on the target (ticket #3820)", () => {
     expect(plan(flow(hook("dev-path", true)), undefined).notes.join(" ")).toContain("enter the target's address");
   });
 });
+
+describe("an overwrite (ticket #3820)", () => {
+  it("never replaces a filled-in value with the file's placeholder", () => {
+    const withSecret = (value: string) => workflow([settingsNode("https://live.example.com", [{ name: "signingSecret", value }])]);
+    expect(JSON.stringify(plan(withSecret("REPLACE-WITH-THE-SIGNING-SECRET"), withSecret("whsec-live")).body)).toContain("whsec-live");
+    expect(JSON.stringify(plan(withSecret("REPLACE-WITH-THE-SIGNING-SECRET"), undefined).body)).toContain("REPLACE-WITH-THE-SIGNING-SECRET");
+  });
+});
