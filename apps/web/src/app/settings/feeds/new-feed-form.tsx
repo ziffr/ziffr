@@ -31,6 +31,9 @@ import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/temp
 export type FeedKind = "tool" | "program";
 type TemplateInfo = { id: string; label: string; reads: string; sheet?: boolean };
 
+/** The most Metrics a Feed takes at once: FEED_SETUP_METRICS_MAX in the core, which a browser file cannot import (a template download takes as many). */
+const MOST = 200;
+
 const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6]] as const;
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
@@ -134,7 +137,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [steps, setSteps] = useState<{ automationUrl?: string | null; changeAddress?: string | null; next: TemplateSteps; mail: StepsFor } | null>(null);
   const ids = Object.keys(ticked).map(Number);
   const schedule = scheduleOf(sched);
-  const blocker = !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
+  const blocker = ids.length > MOST ? `A Feed takes ${MOST} Metrics at once: untick ${ids.length - MOST}.` : !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
   const submit = () => start(async () => {
     try {
       const made = unwrap(await createFeedWithSetup({
@@ -238,13 +241,12 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
           <legend className="mb-1 font-medium">Metrics it may fill (who submits)</legend>
           {metrics.length === 0 ? <p className="text-muted-foreground">You have no Metric to add yet. You can add the Feed to Metrics later under each Metric’s Settings.</p> : (
             <>
-            {/* The most a Feed takes at once (FEED_SETUP_METRICS_MAX; a template download takes as many). */}
-            <TickAll items={metrics} ticked={ids} find={find} onFind={setFind} findLabel="Find a Metric" max={50} onChange={(next) => setTicked((t) => Object.fromEntries(next.map((id) => [id, t[id] ?? ""])))} />
+            <TickAll items={metrics} ticked={ids} find={find} onFind={setFind} findLabel="Find a Metric" max={MOST} onChange={(next) => setTicked((t) => Object.fromEntries(next.map((id) => [id, t[id] ?? ""])))} />
             {kind === "program" && (
               <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-expanded={advanced} onClick={() => setAdvanced((v) => !v)}>Advanced: figures</Button>
             )}
             {showFigures && <p id="new-feed-figure-help" className="text-muted-foreground">A figure is what the number is called in your other system, such as closed. CRM and similar templates skip a Metric left empty; others need none.</p>}
-            {ids.length >= 50 && metrics.length > 50 && <p className="text-muted-foreground">Add the rest afterwards under each Metric’s Settings.</p>}
+            {ids.length >= MOST && metrics.length > MOST && <p className="text-muted-foreground">Add the rest afterwards under each Metric’s Settings.</p>}
             <ul className="space-y-1">
               {matching(metrics, find).map((m) => {
                 const on = m.id in ticked;

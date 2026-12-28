@@ -39,6 +39,7 @@ const TOOLS: { id: Tool; label: string }[] = [{ id: "n8n", label: "n8n" }, { id:
 /** Why a download cannot start yet, in plain words, or null when it can: no mute disabled button. */
 export function downloadBlocker({ ticked, feed, newName }: { ticked: number; feed: string; newName: string }): string | null {
   if (ticked === 0) return "Tick at least one Metric.";
+  if (ticked > 200) return `One download takes 200 Metrics: untick ${ticked - 200}.`;
   if (!feed && !newName.trim()) return "Name the new Feed.";
   return null;
 }
@@ -141,7 +142,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
           <legend className="mb-1 text-xs font-medium">Metrics</legend>
           {metrics.length === 0 && <p className="text-muted-foreground">You have no Metric yet to send values to. <Link href="/metrics/new" className={buttonVariants({ variant: "link", size: "sm" })}>Create one</Link>, then download.</p>}
           {/* The most one download takes (DOWNLOAD_METRICS_MAX). */}
-          <TickAll items={metrics} ticked={ids} onChange={setTicked} find={find} onFind={setFind} findLabel="Find a Metric" max={50} />
+          <TickAll items={metrics} ticked={ids} onChange={setTicked} find={find} onFind={setFind} findLabel="Find a Metric" max={200} />
           <ul className="space-y-1">
             {matching(metrics, find).map((m) => (
               <li key={m.id}><label className="flex min-h-11 items-center gap-2"><Checkbox checked={ids.includes(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} /> <span className="min-w-0 break-words">{m.name}</span></label></li>
