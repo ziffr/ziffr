@@ -2,14 +2,16 @@
 // Workflow Template, Workspace Limit): Metrics through createMetric within the Workspace Limit, Derived Metrics after
 // their inputs, a dashboard with its Slots filled, a Workflow with its people picked; only Owners and Admins, only
 // with an install of their own Workspace, and nothing made when anything asked for is refused.
+import { startOptions } from "./pack-start";
+import { setCloudOrganisationPool } from "./organisation-pool";
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { createFeed, deleteFeed } from "./feeds";
 import { installPackFile } from "./packs";
 import { packSetupOptions, setUpFromPack } from "./pack-setup";
 import { repoFile } from "./test/repo-file";
-import { opened, workspace } from "./test/db-fixtures";
+import { opened, workspace, hostedInstallation, organisationIdOf } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -176,7 +178,10 @@ describe("the Workspace Limit", () => {
     expect(await count("metrics", w.id)).toBe(1);
     expect(await asked(room!.allowed)).toBeNull();
     // Counts only: no name, no value, no person.
-    expect(Object.keys(room!).sort()).toEqual(["allowed", "count", "graceDays", "label", "left", "limit"]);
+    expect(Object.keys(room!).sort()).toEqual(["allowed", "count", "facts", "graceDays", "help", "label", "left", "limit"]);
+    // Without Ziffr Cloud there is nothing to sell, and no name is given.
+    expect(room!.help).toEqual({ seePlans: false, ask: "Ask whoever runs this Ziffr to raise the limit." });
+    expect(room!.facts).toEqual({ planName: null, workspace: { max: 3, count: 1 }, pool: null });
   });
 
   it("holds a trial to its 25 Metrics", async () => {
@@ -260,5 +265,52 @@ describe("a Feed as the Submitter", () => {
     await expect(setUpFromPack(w.actor(ben, "member"), install, { metrics: ["signups"], feed })).rejects.toThrow();
     await expect(packSetupOptions(w.actor(ben, "member"), install)).rejects.toThrow();
     expect(await count("metrics", w.id)).toBe(0);
+  });
+});
+
+describe("the Organisation's Metric Pool in the set-up", () => {
+  it("shows its usage to an Organisation Admin, and tells any other Owner or Admin nothing of it, and no size that fits", async () => {
+    const unhost = await hostedInstallation();
+    const { w, sara, install } = await withPack("online-shop");
+    cleanups.push(unhost); // after the Workspace's own cleanup: the setting stays while its Organisation exists
+    const org = await organisationIdOf(w.id);
+    const ada = await w.person("admin");
+    await w.metric(sara, { name: "Already here" });
+    await w.metric(sara, { name: "Another" });
+    await setCloudOrganisationPool({ keyId: "test" } as never, org, 3);
+
+    // An ordinary Admin of the Workspace: nothing of the Pool's usage is in what goes to the browser.
+    const theirs = await packSetupOptions(w.actor(ada, "admin"), install);
+    expect(theirs.room).toBeNull();
+    expect(theirs.refusal).toBeNull();
+    // Writing nothing tells them no size that fits: with room for 1, a kit of several is not refused here.
+    const otto = await w.person("owner");
+    const kit = { included: "ziffr/sales-forecast" } as const;
+    const open = await startOptions(w.actor(otto), kit);
+    expect(open.blocked).toBeNull();
+    expect(open.room.metrics).toBeNull();
+    expect((await packSetupOptions(w.actor(ada, "admin"), install)).refusal).toBeNull();
+    // Making them is what the Pool refuses, with its size only.
+    await expect(setUpFromPack(w.actor(ada, "admin"), install, { metrics: ["orders", "revenue"] })).rejects.toThrow(/used all 3 Metrics/);
+
+    // Billing at the Organisation: a Billing Owner who is not an Admin reads no numbers, an Admin does.
+    await db().from("organisation_admins").upsert({ organisation_id: org, person_id: sara }, { onConflict: "organisation_id,person_id" });
+    vi.stubEnv("ZIFFR_BILLING_AT_ORGANISATION", "true");
+    await db().from("organisation_billing").upsert({ organisation_id: org, billing_owner_id: otto }).throwOnError();
+    expect((await db().rpc("organisation_effective_billing_owner", { p_org: org })).data).toBe(otto);
+    await db().from("metrics").delete().eq("workspace_id", w.id);
+    await w.metric(sara, { name: "One" });
+    await w.metric(sara, { name: "Two" });
+    expect((await packSetupOptions(w.actor(otto), install)).room).toBeNull();
+    const mine = await packSetupOptions(w.actor(sara), install);
+    expect(mine.room!.facts.pool).toEqual({ max: 3, left: 1 });
+    expect(mine.room!.allowed).toBe(1);
+
+    // Completely full, the preview says so before any question.
+    await w.metric(sara, { name: "Three" });
+    const full = await startOptions(w.actor(otto), kit);
+    expect(full.blocked).toMatch(/^Your Organisation holds 3 Metrics in all its Workspaces and has no room for this Starter Kit\. It needs \d+\.$/);
+    expect(full.limitHelp).toBeDefined();
+    vi.unstubAllEnvs();
   });
 });

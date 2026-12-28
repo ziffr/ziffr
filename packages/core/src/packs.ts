@@ -34,7 +34,7 @@ import { cleanLogo, logoRatio, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
 import { packOtherNames } from "./pack-other-names";
 import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
-import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
+import { recipesLeftOutWords, withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
 import { madeUpPackId } from "./practice-relations";
@@ -60,6 +60,8 @@ export type PackPreviewItem =
 export type PackPreview = {
   /** Why the Pack\'s Hierarchies cannot be set up here, or null when they can; absent when it brings none. */
   hierarchiesNote?: string | null;
+  /** Why its Analysis Recipes, and what draws them, would be left out here; absent where they are included. */
+  recipesNote?: string | null;
   manifest: Omit<Pack, "contents" | "partner_links"> & { partner_links?: (Omit<PackPartnerLink, "url"> & { url?: string })[] };
   items: PackPreviewItem[];
   /** What the Pack brings and where its numbers come from (comes-from.ts), worked out from the checked file. */
@@ -339,7 +341,8 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
   const terms = await shownTerms(actor.workspaceId, pack);
   return { ...(terms ? { terms } : {}), manifest: browserManifestOf(pack), items, overview: keptOverview(pack), sample: { pack: madeUpPackId(pack.id, origin.signed), metrics: sampleEntries(pack, stored) }, people, logo: safeLogo(pack), unsigned: !origin.signed, source: origin.source, reviewed: origin.reviewed === true, assistantTexts: res.assistantTexts.map(({ path, text: t }) => ({ path, text: t })), blocked: await blockedFor(actor, pack),
     // Said before installing: the Hierarchies stay out where the Workspace cannot have them; the rest installs.
-    ...(pack.hierarchies?.length ? { hierarchiesNote: (hierarchyKit() ? await hierarchyKit()!.refusal(actor) : NO_HIERARCHIES) } : {}) };
+    ...(pack.hierarchies?.length ? { hierarchiesNote: (hierarchyKit() ? await hierarchyKit()!.refusal(actor) : NO_HIERARCHIES) } : {}),
+    ...(pack.contents.analyses?.length && (await recipesLeftOutWords(actor)) ? { recipesNote: await recipesLeftOutWords(actor) } : {}) };
 }
 
 /** Why a look that does not fit is left out. */

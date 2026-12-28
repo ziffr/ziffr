@@ -36,7 +36,9 @@ import { listed } from "./pack-places";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { setUpFromPack, setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
-import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
+import { limitHelp } from "./limit-help";
+import type { LimitHelp } from "./limit-words";
+import { assertSetsUp, installedForSetup, poolShort, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
 import { claimGuidedRecord, dropIdleGuided, heldKey, setupStates, stillMade, type GuidedRecord, type MadeThing, type SetupState } from "./pack-setup-record";
 import { entryTotal, isComputed } from "./pack-setup-totals";
 import type { PackSampleEntry } from "./pack-sample";
@@ -85,6 +87,8 @@ export type PackStartOptions = {
   unfinished: { made: string[] } | null;
   /** Why it cannot be set up here, in words, or null. */
   blocked: string | null;
+  /** Set where `blocked` is a limit: the way out of it. */
+  limitHelp?: LimitHelp;
   /** Whether "Set up and ask" may be offered: false in a Practice Workspace and in a Trial Workspace whose invitations are
    * still locked (spec 0080), where the steps stay as they were. */
   asksAtOnce: boolean;
@@ -250,12 +254,13 @@ export async function roomOf(actor: Actor, made: number): Promise<StartRoom> {
   const ws = actor.workspaceId;
   const [room, ends, practice] = await Promise.all([roomNow(actor, START_METRICS_MAX), trialEndsAt(ws), isPracticeWorkspace(ws)]);
   const metrics = room ? room.allowed + made : null;
-  if (!ends) return { metrics, trial: null, practice };
+  const limit = room ? { limit: { facts: room.facts, help: room.help } } : {};
+  if (!ends) return { metrics, trial: null, practice, ...limit };
   const [limits, { data: taken, error }, { count, error: unread }] = await Promise.all([
     trialLimitsInEffect(), db().rpc("trial_people", { p_workspace: ws }), db().from("memberships").select("user_id", { count: "exact", head: true }).eq("workspace_id", ws),
   ]);
   if (error || unread) throw new Error("The trial's places could not be counted.");
-  return { metrics, practice, trial: { metricCap: limits.metrics, places: Math.max(0, limits.people - Number(taken)), others: Math.max(0, (count ?? 0) - 1) } };
+  return { metrics, practice, ...limit, trial: { metricCap: limits.metrics, places: Math.max(0, limits.people - Number(taken)), others: Math.max(0, (count ?? 0) - 1) } };
 }
 
 /** Why nothing can be added here: a trial that has ended. */
@@ -328,6 +333,10 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
   const earlier = hierarchies && preview.step === "preview" && !preview.setsUp && stands.blocked === SET_UP ? null : stands.blocked;
   const me = people.get(actor.personId);
   if (!me) throw new Forbidden();
+  // Whoever may not count the Metric Pool has none of it in `room`, so the core says here when it is completely full.
+  const unmade = source.declarations.metrics.length - made.filter((m) => m.kind === "metric").length;
+  const short = !source.blocked && !earlier && !over && preview.step === "preview" && !preview.blocked && preview.setsUp && unmade > 0 ? await poolShort(actor, unmade) : null;
+  const tooSmall = preview.step === "preview" && preview.blocked && room.limit ? room.limit.help : short ? await limitHelp(actor) : null;
   return {
     pack: { ...source.pack, installId: source.installId },
     declarations: source.declarations, room,
@@ -340,7 +349,8 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     ...(source.terms ? { terms: source.terms } : {}),
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
-    blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked : null),
+    blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked ?? short : null),
+    ...(!source.blocked && !earlier && !over && tooSmall ? { limitHelp: tooSmall } : {}),
     asksAtOnce: await askingOpen(actor),
   };
 }

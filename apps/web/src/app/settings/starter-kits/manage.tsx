@@ -101,6 +101,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
                 ))}
               </TableBody>
             </Table>
+            {plan.leftOut && <p className="text-sm">Left out here: {plan.leftOut.join(", ")}. {plan.leftOutWhy}</p>}
             {!plan.blocked && plan.terms && <PartnerPrice terms={plan.terms} checked={okTerms} onChange={setOkTerms} />}
             {plan.blocked ? <p role="alert" className="text-sm font-medium">{plan.blocked}</p> : (
               <div className="space-y-2 text-sm">
