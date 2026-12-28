@@ -13,6 +13,7 @@ Today an assistant can build much of the Ziffr side, but cannot create a Feed or
 1. **Develop** on one's own stack by talking to an assistant. Nothing a developer can do in n8n is out of reach.
 2. **Test and sign off** on that stack: Promotion between its Workspaces (spec 0136), with automations connected to Metrics so the whole way of a number is proven.
 3. **Move** the work: the Workspace to hosted Ziffr, or the Workspace and the automations to another self-hosted stack.
+4. **Choose the assistant.** Partners and customers use the assistant they like, the way they like. None is preferred or required.
 
 Building by hand on the live server with the normal sign-in stays as it is.
 
@@ -34,17 +35,21 @@ Not part of this spec: Promotion between Installations.
 
 **What this gives away, said in the guide:** the n8n API key is full control of that n8n, including running automations that use its stored sign-ins. The guide recommends an end date and says how to revoke it. n8n's MCP server only reaches automations marked for it.
 
-### Which assistants
+### Open to any assistant (a requirement, not a hope)
 
-Any client that speaks MCP. The stack helper must not depend on one vendor.
+- **Open standards only.** Everything is reachable through MCP or a documented HTTP API. No step needs a feature of one vendor.
+- **Guidance travels with the servers.** What an assistant should know (how to build a Feed, how to move work) is offered as MCP prompts and plain text files, the same for all. A package for one vendor, such as a Claude skill, may wrap that text but never holds anything extra.
+- **The stack helper also works by hand.** Each of its actions is a command too, so a developer can script it or use no assistant at all.
+- **Our words stay neutral.** Screens and guides say "your assistant"; named products appear only as examples with what was tried.
+- **Tried, not assumed.** Before release the whole way is run with at least: one Claude client, one assistant of another vendor, and one local model. The guide says which worked, which did not, and on what date.
 
 | Assistant | Expectation |
 | --- | --- |
-| Claude Code | needs a paid Claude plan or API credit |
-| Claude Desktop, free account | local MCP servers work; usage limits apply |
+| Claude Code, or another paid coding agent | needs that vendor's plan or API credit |
+| A free chat client that runs local MCP servers | works within its limits |
 | A local model with an MCP client | can connect; quality with long, multi-step work is untested |
 
-Ticket 7 tries each and the guide says what really worked.
+A weaker model may get a step wrong. The safeguards therefore sit in Ziffr and the stack helper (confirmations, shown differences, put back), never in the assistant's instructions alone.
 
 ## 2. A Feed, confirmed once
 
@@ -110,11 +115,15 @@ On two fresh self-hosted stacks, with an assistant and no shell on either server
 4. Stack helper: import a template, claim a Feed, create credentials.
 5. Stack helper: export, create, overwrite and put back automations; the link file.
 6. Moving a Workspace's definitions: the compare and apply flow, as a skill for the assistant.
-7. Guides: connecting, developing, moving; try the three kinds of assistant.
+7. Guides: connecting, developing, moving; the guidance as MCP prompts and plain text; the runs with Claude, another vendor and a local model.
 
-## Open questions
+## Decided (owner, 2026-12-28)
 
-1. **Stack helper:** our own small one (proposed: it is what keeps keys out of the chat and keeps live settings on overwrite), or an existing community n8n MCP server plus instructions?
-2. **First move to hosted Ziffr with history:** the Workspace Export needs an operator there. Is definitions-only enough for now (proposed)?
-3. **Plans:** is the assistant-driven move free (proposed: yes, it only uses what the person may already do)?
-4. **n8n's license:** partners developing for customers on their own n8n needs checking with n8n before the guide says so.
+1. The stack helper is **our own**, so keys stay out of the chat and live settings survive an overwrite.
+2. Into hosted Ziffr, moving **definitions only** is enough for now. History still goes by Workspace Export and an operator.
+3. Moving with an assistant is **free**: it only uses what the person may already do.
+4. The assistant is the **person's choice**.
+
+## Open
+
+- **n8n's license:** whether partners may develop for customers on their own n8n is asked of n8n before the guide says so.
