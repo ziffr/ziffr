@@ -39,6 +39,7 @@ export const ROUTE_TIERS = {
   "/actions/[id]": "phone-first",
   "/actions/deck/[id]": "phone-first",
   "/actions/share/[id]": "phone-first",
+  "/actions/feed/[id]": "phone-first",
   // Getting in.
   "/login": "phone-first",
   "/showcase": "phone-first",
@@ -210,6 +211,7 @@ export const ROUTE_LAYOUTS = {
   "/actions/[id]": "reading",
   "/actions/deck/[id]": "reading",
   "/actions/share/[id]": "reading",
+  "/actions/feed/[id]": "reading",
   "/login": "public",
   "/showcase": "public",
   "/showcase/partner": "public",

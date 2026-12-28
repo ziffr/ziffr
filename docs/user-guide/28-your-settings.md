@@ -306,6 +306,8 @@ Owners can also end it under Connections, Going out, Access Keys. A Trial Worksp
 
 For Claude Code and Claude Desktop with an Access Key instead, the page shows the exact command and settings.
 
+**Propose Feeds.** Owners and Admins can also tick **Propose Feeds**, which **Select all** leaves out. The assistant only proposes; see [Feeds your assistant proposes](27-connections-and-data.md#feeds-your-assistant-proposes).
+
 ### Several Workspaces in one assistant
 
 One connection reaches several Workspaces; you do not add it again for each. Say which one you mean: "How many orders in Sales?". Without a name it reads the **Default** (**Make default** moves it). Anything it changes needs the Workspace named, or Ziffr refuses. Check the name in each answer.

@@ -1,6 +1,7 @@
 // What happens after the yes (spec 0134, section 8; GLOSSARY: Assistant Proposal): releasing what was held, stopping and undoing it,
 // the person's list of it and "This was not me". Undoing only ever narrows access. Security: an assistant reaches only what its own
 // connection did; the signed-in person reaches only their own rows.
+import { endFeedProposals } from "./feed-proposal-end";
 import { AFTER_YES_SCOPES, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { actorOfKey, KEY_ROW } from "./access-keys";
 import { auditedAsActor, recordAudit } from "./audit-log";
@@ -324,6 +325,8 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   const ids = [...new Set([row.access_key_id, ...(keys ?? []).map((k) => k.id as number)])];
   // What that connection left waiting for a confirmation in Ziffr goes too (a Share Proposal, which only narrows access).
   const dropped = await db().from("share_proposals").update({ status: "declined", decided_at: new Date().toISOString() }).eq("proposer_id", actor.personId).in("access_key_id", ids).eq("status", "open");
+  // Its Feed Proposals too, and a code not yet claimed stops working.
+  const feeds = await endFeedProposals({ personId: actor.personId, accessKeyIds: ids }, "connection removed").then(() => ({ error: null }), (error: unknown) => ({ error }));
   const mails = await db().from("deck_mails").update({ status: "declined", decided_at: new Date().toISOString() }).eq("sender_id", actor.personId).in("access_key_id", ids).eq("status", "open");
   const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "open");
   // Figures and Tasks still waiting for an invitation go too, however long ago it was made.
@@ -338,7 +341,7 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [], kept: [] };
   if ((running.data ?? []).some((r) => r.kind === "workspace")) counts.kept.push(WORKSPACE_BEING_MADE);
   // What still waits or stays open is counted, and does not keep the rest from being taken back.
-  counts.failed = [dropped, mails, expired, later].filter((q) => q.error).length;
+  counts.failed = [dropped, feeds, mails, expired, later].filter((q) => q.error).length;
   for (const r of (rows ?? []) as Row[]) {
     if (waiting.has(r.id)) continue;
     // One that cannot be taken back does not keep the others from being taken back.
