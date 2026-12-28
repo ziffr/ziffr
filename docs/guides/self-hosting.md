@@ -7,6 +7,29 @@ There are two ways. Both end with the same [checklist](#before-you-invite-anyone
 - **[With Docker](#with-docker)** (start here): one file, two commands, everything inside. Settings, upgrades and backups are in [docker/README.md](../../docker/README.md).
 - **[With your own Supabase project](#with-your-own-supabase-project)**: if you already run Supabase or want a hosted one, with the app on a Node server of your choice.
 
+## Developer stack or compose install?
+
+To only look, install nothing: use [the demo](https://demo.ziffr.net) or the trial on [app.ziffr.net](https://app.ziffr.net). To build something that works with Ziffr, the developer stack is one command and needs Docker with Compose 2.24 or newer, `curl` and about 2 GB of free memory:
+
+```sh skip="sets up a developer stack with Docker"
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh
+```
+
+To keep your organisation's numbers, use the compose install, [below](#with-docker). What differs ([A developer stack](../../docker/README.md#a-developer-stack) has the details):
+
+| | Developer stack | Compose install |
+| --- | --- | --- |
+| For | Building something that works with Ziffr | Keeping your organisation's numbers |
+| Code | The newest release, not yours | The newest release, not yours |
+| Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
+| Automation (runs on n8n) | Included, with Ziffr's ready-made automations loaded and switched off | Optional, off unless you switch it on |
+| Mail | A built-in test inbox. On a server it asks for your mail server | Your mail server. Without one, a test inbox |
+| Your AI assistant | The script offers to connect it | You [connect it yourself](../../docker/README.md#let-your-assistant-build-automations) |
+| Webhooks from the internet | Only on a server with host names. No tunnel | With a domain. Without one, an optional [ngrok tunnel](../../docker/README.md#a-tunnel-with-ngrok) to Automation |
+| Example data | Your Workspace starts empty. At `localhost` the demo is offered too | Your Workspace starts empty. At `localhost` the demo is offered too |
+
+Neither needs a clone of the repository. To change Ziffr's own code you do: see [CONTRIBUTING.md](../../CONTRIBUTING.md#running-it).
+
 ## The license
 
 Ziffr is under the [Business Source License 1.1](../../LICENSE), which makes the code source-available, not open source. In short:

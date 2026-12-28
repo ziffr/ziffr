@@ -36,43 +36,77 @@ The screenshots show the demo's made-up online shop.
 
 ## Try it
 
-**The demo.** Try it at **[demo.ziffr.net](https://demo.ziffr.net)**, nothing to install. "Try the demo" opens a made-up 15-person online shop, without an account; everyone shares it, and what visitors change is gone within 15 minutes. Its data is generated relative to today, so last month's cost spike stays last month. Switch between its people with "Viewing as". The guided tour on Home walks through looking at a dashboard, seeing what others see, analysing, opening a deck, capturing a value and defining a Metric. For a Workspace of your own, [hosted Ziffr](https://app.ziffr.net) has a 14-day trial.
+Three ways in. Only [changing Ziffr itself](#contributing) needs a clone of this repository.
 
-**Locally.** Needs Node 22, pnpm 10 (`corepack enable` sets up the version this repository names), Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`brew install supabase/tap/supabase` on macOS; CI uses 2.116).
+### Look
 
-```sh skip="starts the whole development setup"
-pnpm install
-cp .env.example .env.local   # then fill in SUPABASE_SERVICE_ROLE_KEY from `supabase status -o env`
-pnpm prototype               # local Supabase (ports 554xx) and the app on http://localhost:3000
-pnpm prototype:reset         # wipe the local database and re-seed the demo
-pnpm prototype:stop          # stop local Supabase
-```
-
-Local Supabase also runs Mailpit at http://127.0.0.1:55424, where every email Ziffr sends lands when `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425` and `ZIFFR_MAIL_FROM` are set.
+**[demo.ziffr.net](https://demo.ziffr.net)**, nothing to install. "Try the demo" opens a made-up 15-person online shop, without an account; everyone shares it, and what visitors change is gone within 15 minutes. Its data is generated relative to today, so last month's cost spike stays last month. Switch between its people with "Viewing as". The guided tour on Home walks through looking at a dashboard, seeing what others see, analysing, opening a deck, capturing a value and defining a Metric. For a Workspace of your own, [hosted Ziffr](https://app.ziffr.net) has a 14-day trial.
 
 **The user guide.** [docs/user-guide](docs/user-guide/01-what-ziffr-is.md) explains Ziffr without technical words: what it is, its ideas, how it is built and connected, templates, getting started, how numbers are kept, the screens one by one, and a glossary taken from GLOSSARY.md. The app shows it at `/guide`.
 
-**On your own servers.** Ziffr is source-available, and you can run it yourself with Docker:
+### Build for Ziffr
+
+The developer stack is Ziffr, Automation and a mail inbox on your own machine, for building automations, Feeds, Packs or programs against Ziffr. One command:
+
+```sh skip="sets up a developer stack with Docker"
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh
+```
+
+You need Docker with Compose 2.24 or newer, `curl`, and about 2 GB of free memory. No Node and no clone. It asks a few questions and leads you to the first sign-in. More: [A developer stack](docker/README.md#a-developer-stack).
+
+### Run it for real
 
 ```sh skip="installs Ziffr with Docker"
 curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/compose.yml -o compose.yml
 docker compose up -d                       # http://localhost; set ZIFFR_DOMAIN in .env for https on your domain
 ```
 
-[docker/README.md](docker/README.md) has the settings, upgrades and backups. [Running Ziffr yourself](docs/guides/self-hosting.md) also covers running it against your own Supabase project, with a checklist for production.
+You need Docker with Compose 2.24 or newer and about 1 GB of free memory, about 2 GB with Automation. [docker/README.md](docker/README.md) has the settings, upgrades and backups. [Running Ziffr yourself](docs/guides/self-hosting.md) also covers running it against your own Supabase project, with a checklist for production.
+
+### Developer stack or compose install?
+
+| | Developer stack | Compose install |
+| --- | --- | --- |
+| For | Building something that works with Ziffr | Keeping your organisation's numbers |
+| Code | The newest release, not yours | The newest release, not yours |
+| Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
+| Automation (runs on n8n) | Included, with Ziffr's ready-made automations loaded and switched off | Optional, off unless you switch it on |
+| Mail | A built-in test inbox. On a server it asks for your mail server | Your mail server. Without one, a test inbox |
+| Your AI assistant | The script offers to connect it | You [connect it yourself](docker/README.md#let-your-assistant-build-automations) |
+| Webhooks from the internet | Only on a server with host names. No tunnel | With a domain. Without one, an optional [ngrok tunnel](docker/README.md#a-tunnel-with-ngrok) to Automation |
+| Example data | Your Workspace starts empty. At `localhost` the demo is offered too | Your Workspace starts empty. At `localhost` the demo is offered too |
 
 ## Not there yet
 
 - [WhatsApp](docs/guides/whatsapp.md) is a preview that whoever runs Ziffr switches on, and it has not yet been tried with a real Meta account.
 
-## Working on Ziffr
+## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) are the standards; [GLOSSARY.md](GLOSSARY.md) is the vocabulary. Bigger changes start as a spec in [docs/specs](docs/specs/README.md); hard-to-reverse decisions are in [docs/adr](docs/adr). How Ziffr is secured: [docs/security/threat-model.md](docs/security/threat-model.md).
+To change Ziffr itself you need a clone and:
+
+- Node 22 or newer.
+- pnpm 10, which `corepack enable` provides (on Node 25 and newer, run `npm install -g corepack` first).
+- Docker, running.
+- The Supabase CLI, version 2.116.0. `pnpm install` brings it (`pnpm exec supabase` runs it).
+
+```sh skip="starts the whole development setup"
+git clone https://github.com/ziffr/ziffr.git && cd ziffr
+pnpm install
+pnpm prototype          # local Supabase (ports 554xx) and your code on http://localhost:3000
+pnpm prototype:reset    # wipe the local database and re-seed the demo
+pnpm prototype:stop     # stop local Supabase
+```
+
+To have Ziffr's own mail land in the local test inbox at http://127.0.0.1:55424, copy `.env.example` to `.env.local` and set `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425` and `ZIFFR_MAIL_FROM`.
+
+Before you push:
 
 ```sh skip="runs CI's checks"
-pnpm typecheck && pnpm lint && pnpm test   # the main checks; CI runs more
-pnpm --filter @ziffr/core test:db          # the core against the local database
+pnpm typecheck && pnpm lint && pnpm test
+pnpm --filter @ziffr/core test:db          # needs the local Supabase
 ```
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). [AGENTS.md](AGENTS.md) has the rules for coding agents, [GLOSSARY.md](GLOSSARY.md) the words Ziffr uses, `docs/specs/` what was built and why, `docs/adr/` the decisions, and [the threat model](docs/security/threat-model.md) who may see what.
 
 ## License
 
