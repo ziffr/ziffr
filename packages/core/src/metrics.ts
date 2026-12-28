@@ -272,8 +272,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (error?.code === "ZF430") throw new Error(trialLimitMessage("ZF430")!);
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
-  // The Nordwind Workspace's cap is the database's own sentence, written for people: a Test says why it stopped.
-  if (error?.message.startsWith("A Nordwind Workspace holds at most ")) throw new Error(error.message);
+  // The Nordwind Workspace's cap, in words for people: a Test says why it stopped.
+  if (error?.message.startsWith("A Nordwind Workspace holds at most ")) throw new Error("This Nordwind Workspace holds no more Metrics.");
   if (error || !metric) throw new Error("The Metric could not be created.");
   if (original) await markKitCopy("metric", original.id, metric.id);
   if (retentionPending) await announceDefaultRetention(actor, { id: metric.id, slug: metric.slug, name, owner_id: ownerId }, retentionPending, { quiet: Boolean(origin.fromFile) });
