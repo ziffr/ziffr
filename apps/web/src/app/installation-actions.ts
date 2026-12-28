@@ -78,7 +78,14 @@ export async function claimInstallation(code: string, connect: boolean): Promise
   return result;
 }
 
-/** Turns the connection to the Marketplace on or off (spec 0070): the notice's answer. */
+/** Records that the notice about the Marketplace connection was seen (spec 0070); changes no setting. */
+export async function noteMarketplaceNotice(): Promise<Result> {
+  const result = await run((a) => connection.noteMarketplaceNotice(a));
+  if ("ok" in result) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Turns the connection to the Marketplace on or off (spec 0070). */
 export async function setMarketplaceConnection(connect: boolean): Promise<Result> {
   const result = await run((a) => connection.setMarketplaceConnection(a, connect === true));
   if ("ok" in result) revalidatePath("/", "layout");

@@ -52,7 +52,8 @@ export default async function FeatureAccessPage() {
       <section aria-labelledby="marketplace-state" className="mt-8 layout-reading space-y-2 text-sm">
         <h2 id="marketplace-state" className="text-lg font-medium">What the Marketplace connection sends</h2>
         <p>The connection is {market.on ? "on. Once a day this server sends the random number below and the Ziffr version" : "off. While it is on, this server sends once a day the random number below and the Ziffr version"}, so that servers running Ziffr can be counted.</p>
-        <p>Installation ID: <code className="break-all">{market.installationId}</code></p>
+        <p>Count Number: <code className="break-all">{market.countNumber}</code></p>
+        <p className="text-muted-foreground">It is made from the Installation ID and cannot be traced back to it, so it is not linked to a License.</p>
         <p>Last message sent: {when(market.sentAt)}{market.sentText && <code className="mt-1 block break-all">{market.sentText}</code>}</p>
         <p>The Marketplace last answered: {when(market.answeredAt)}</p>
         {market.failedAt && <p>Last failure: {when(market.failedAt)}. {market.failure}</p>}

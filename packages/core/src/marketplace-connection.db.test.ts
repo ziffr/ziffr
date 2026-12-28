@@ -1,9 +1,11 @@
 // The Marketplace connection against the database (spec 0070): the daily message goes only while the connection is on
 // and the Installation in use, holds two fields, once a day, and never fails the job.
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { checkMarketplaceVersions, marketplaceHandOverAddress, marketplaceOn, marketplaceTransport } from "./marketplace";
-import { sendInstallationMessage } from "./marketplace-connection";
+import { installationId } from "./license";
+import { countNumber, finishMarketplaceSetup, marketplaceConnectionView, noteMarketplaceNotice, sendInstallationMessage } from "./marketplace-connection";
 import { forgetStoredSettings } from "./settings-in-effect";
 
 const broken = vi.hoisted(() => ({ read: false }));
@@ -30,6 +32,8 @@ beforeEach(async () => {
   };
   forgetStoredSettings();
   await db().from("marketplace_connection").update({ setup_finished_at: new Date().toISOString(), tried_at: new Date(0).toISOString(), sent_at: null, sent_text: null }).eq("singleton", true);
+  await db().from("installation_settings").delete().eq("name", "ZIFFR_MARKETPLACE");
+  forgetStoredSettings();
 });
 
 afterAll(() => {
@@ -39,12 +43,16 @@ afterAll(() => {
 });
 
 describe("the daily message", () => {
-  it("holds the Installation ID and the version and nothing else", async () => {
+  it("holds the Count Number and the version and nothing else", async () => {
     expect(await sendInstallationMessage()).toBe(true);
     expect(sent).toHaveLength(1);
     expect(sent[0].url).toBe("https://market.example.com/v1/installations");
     expect(sent[0].bare).toBe(true);
     expect(Object.keys(JSON.parse(sent[0].body!)).sort()).toEqual(["installation", "ziffr"]);
+    const id = await installationId();
+    const { data } = await db().from("marketplace_connection").select("count_key").single();
+    expect(JSON.parse(sent[0].body!).installation).toBe(countNumber(id, data!.count_key));
+    expect(sent[0].body).not.toContain(id);
   });
 
   it("goes once a day, also when two runs meet", async () => {
@@ -72,6 +80,9 @@ describe("the daily message", () => {
     delete process.env.ZIFFR_DEMO_ONLY;
     await db().from("marketplace_connection").update({ setup_finished_at: null }).eq("singleton", true);
     expect(await sendInstallationMessage()).toBe(false);
+    expect(await marketplaceOn()).toBe(false);
+    expect(await marketplaceHandOverAddress()).toBeNull();
+    await checkMarketplaceVersions(true);
     expect(sent).toHaveLength(0);
   });
 });
@@ -92,5 +103,58 @@ describe("when the stored settings cannot be read", () => {
       broken.read = false;
       process.env.ZIFFR_MARKETPLACE_DEFAULT = before;
     }
+  });
+});
+
+describe("the answers of an Installation Admin", () => {
+  const saved = async () => (await db().from("installation_settings").select("value").eq("name", "ZIFFR_MARKETPLACE").maybeSingle()).data?.value ?? null;
+  const admin = { personId: `t-${randomUUID()}` };
+
+  beforeAll(async () => {
+    await db().from("profiles").insert({ id: admin.personId, name: "Marketplace Test", role: "", color: "#000", email: `${admin.personId}@example.test` }).throwOnError();
+    await db().from("installation_admins").insert({ person_id: admin.personId }).throwOnError();
+  });
+  afterAll(async () => {
+    await db().from("installation_admins").delete().eq("person_id", admin.personId);
+    await db().from("profiles").delete().eq("id", admin.personId);
+  });
+
+  it("Keep it on records that the notice was seen and writes no setting", async () => {
+    delete process.env.ZIFFR_MARKETPLACE;
+    await db().from("marketplace_connection").update({ notice_seen_at: null, setup_finished_at: null }).eq("singleton", true);
+    await noteMarketplaceNotice(admin);
+    expect(await saved()).toBeNull();
+    const { data } = await db().from("marketplace_connection").select("notice_seen_at, setup_finished_at").single();
+    expect(data!.notice_seen_at).not.toBeNull();
+    expect(data!.setup_finished_at).toBeNull();
+  });
+
+  it("sends nothing where the set-up step's choice was never saved, and shows the connection as off", async () => {
+    delete process.env.ZIFFR_MARKETPLACE;
+    await db().from("marketplace_connection").update({ setup_finished_at: null }).eq("singleton", true);
+    expect((await marketplaceConnectionView(admin)).on).toBe(false);
+    expect(await sendInstallationMessage()).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("keeps an off chosen at set-up when it cannot be saved: set-up stays unfinished and nothing is sent", async () => {
+    delete process.env.ZIFFR_MARKETPLACE;
+    await db().from("marketplace_connection").update({ setup_finished_at: null }).eq("singleton", true);
+    const client = db();
+    const from = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((table: string) => {
+      const builder = from(table as never);
+      if (table === "installation_settings") Object.assign(builder, { upsert: async () => ({ error: { message: "disk full" } }) });
+      return builder;
+    }) as never);
+    try {
+      await expect(finishMarketplaceSetup(admin, false)).rejects.toThrow(/stays off/);
+    } finally {
+      spy.mockRestore();
+    }
+    const { data } = await db().from("marketplace_connection").select("setup_finished_at").single();
+    expect(data!.setup_finished_at).toBeNull();
+    expect(await sendInstallationMessage()).toBe(false);
+    expect(sent).toHaveLength(0);
   });
 });

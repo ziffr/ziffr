@@ -190,7 +190,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
 | `ZIFFR_PAGE_VIEW_SCRIPT`, `ZIFFR_PAGE_VIEW_DOMAIN` | A page view script of your own analytics, and the site's domain there. Off unless the script is set: see [Page view script](#page-view-script) |
 | `ZIFFR_PDF_RENDER_URL`, `ZIFFR_PDF_SECRET` | The optional service that makes PDF files of Decks on the server: its address and a secret of at least 32 characters shared with it. Docker sets both when `COMPOSE_PROFILES=pdf` is set ([PDF files made on the server](https://github.com/ziffr/ziffr/blob/main/docker/README.md#pdf-files-made-on-the-server-optional)). The service reads the secret from `ZIFFR_PDF_SECRET` or the file in `ZIFFR_PDF_SECRET_FILE`, finds its browser or takes `ZIFFR_PDF_BROWSER`, listens on `ZIFFR_PDF_PORT` (`3100`), and gets its files from the `init` step in `ZIFFR_PDF_DIR` |
-| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection for [Starter Kits](packs.md): on unless `off`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and once a day sends the Installation ID and the Ziffr version; never a Workspace's or person's data. Also switched at set-up and under **Feature access** on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. With it off, Packs are those that come with Ziffr or installed from a file |
+| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection for [Starter Kits](packs.md): on unless switched off (`on`, `1`, `true`, `yes` or empty mean on, any other value means off), and nothing is sent before set-up is finished. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and once a day sends the Count Number (a random number for this server) and the Ziffr version; never a Workspace's or person's data. Also switched at set-up and under **Feature access** on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. With it off, Packs are those that come with Ziffr or installed from a file |
 | `ZIFFR_MARKETPLACE_DEFAULT` | `on` connects to the Marketplace while neither `ZIFFR_MARKETPLACE` nor the Installation settings page says otherwise, so the page can still switch it off. The [developer stack](../../docker/README.md#a-developer-stack) sets it. |
 | `ZIFFR_MARKETPLACE_SIGNALS` | Anonymous counts, `on` unless set to `off`: with the Marketplace connection on, the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited. See [what your server sends to the Marketplace](#what-your-server-sends-to-the-marketplace). |
 | `ZIFFR_MARKETPLACE_PUBLIC_KEY` | Marketplace Keys Ziffr trusts besides its own, for a Marketplace you run yourself ([your own key](#a-marketplace-key-of-your-own)); never set on a page |
@@ -223,17 +223,17 @@ The console sends the browser to `/console-signin?state=...&code_challenge=...` 
 
 #### What your server sends to the Marketplace
 
-The connection is on unless you switch it off: with `ZIFFR_MARKETPLACE=off` (set it before the first start or an upgrade), with the switch at set-up, or on the Installation settings page. While it is off, nothing is sent. With it on, only your server connects, never a person's browser, and it sends:
+The connection is on unless you switch it off: with `ZIFFR_MARKETPLACE=off` (set it before the first start or an upgrade), with the switch at set-up, or on the Installation settings page. Any value other than `on`, `1`, `true`, `yes` or empty also counts as off. While it is off, and before set-up is finished, nothing is sent. With it on, only your server connects, never a person's browser, and it sends:
 
 | When | What goes out |
 | --- | --- |
 | Someone opens or searches the Starter Kits | The words, filters and tag chosen, and your Ziffr version |
 | A Starter Kit's page, preview or set-up | The kit's publisher and name, and the version; for comments, the page number |
-| Once a day, while the Installation is in use | The Installation ID (a random ID made once) and your Ziffr version, to count Installations. Not from a demo or a test run |
+| Once a day, after set-up is finished | The Count Number (a random number for this server, not linked to a License) and your Ziffr version, to count Installations. Not from a demo or a test run |
 | Once a day | The installed Marketplace Starter Kits (for the whole server, not by Workspace) and your Ziffr version, to learn of newer versions |
 | A Starter Kit is installed, favourited or unfavourited | The kit's publisher and name and which of the three (`ZIFFR_MARKETPLACE_SIGNALS=off` stops this) |
 
-No request carries a person, a Workspace or its data, and only the daily message carries an identity of the server: the random Installation ID. The request with the counts names the program only as `Ziffr`, without a version, and nothing is sent from the demo or a Practice Workspace. As with any connection, the Marketplace sees your server's network address; for the counts it keeps only a scrambled value of it for the current day. Rating, commenting and reporting happen on the Marketplace's own site, under your own account there.
+No request carries a person, a Workspace or its data, and only the daily message carries an identity of the server: the Count Number, derived from the Installation ID in a way that cannot be traced back to it. The request with the counts names the program only as `Ziffr`, without a version, and nothing is sent from the demo or a Practice Workspace. As with any connection, the Marketplace sees your server's network address; for the counts it keeps only a scrambled value of it for the current day. Rating, commenting and reporting happen on the Marketplace's own site, under your own account there.
 
 ### 4. Build and run
 
@@ -549,7 +549,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_MARKETPLACE` | Connection | `on`, `off` | On, or empty: this server talks to the Marketplace and sends the daily message. Off: no connection at all. Starter Kits can always be installed from a file. |
+| `ZIFFR_MARKETPLACE` | Connection | `on`, `off` | On, or empty: once set-up is finished, this server talks to the Marketplace and sends the daily message. Off, or anything else: no connection at all. Starter Kits can always be installed from a file. |
 | `ZIFFR_MARKETPLACE_URL` | Marketplace address | `https://marketplace.ziffr.net` | Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network. |
 | `ZIFFR_MARKETPLACE_SIGNALS` | Anonymous counts | `on`, `off` | While the connection is on, this server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's name and which of these, nothing about a person, a Workspace or this server. Off sends none. Empty: on. |
 

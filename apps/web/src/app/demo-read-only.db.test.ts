@@ -360,6 +360,7 @@ const CASES: Record<string, Case> = {
   "server/actions:askCall": { outside: "the server the Installation runs on, not the demo Workspace" },
   "installation-license-actions:uploadLicense": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:claimInstallation": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:noteMarketplaceNotice": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:setMarketplaceConnection": { outside: "the Installation, not the demo Workspace" },
   "second-factor-actions:startSecondFactor": { outside: "the Installation, not the demo Workspace" },
   "second-factor-actions:giveSecondFactorCode": { outside: "the Installation, not the demo Workspace" },

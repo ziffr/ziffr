@@ -16,6 +16,7 @@
 // says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
 // preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
 // installs the very bytes it just verified, only when their mark is the one the person looked at.
+import { marketplaceSetUpFinished } from "./marketplace-set-up";
 import { checkMarketplaceAnswer, checkRevocation, marketplaceCommentsPath, type MarketplaceComments, type MarketplaceReply, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing as PackListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
 import { knownAudience } from "@ziffr/pack/audience";
 import { isPackTag } from "@ziffr/pack/pack-tag";
@@ -75,10 +76,14 @@ export function marketplaceUrlProblem(raw: string, env: Record<string, string | 
   return null;
 }
 
-/** The connection in effect: on unless ZIFFR_MARKETPLACE says off (spec 0070), to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
+/** What is said of a ZIFFR_MARKETPLACE value that is neither a yes nor a no; the connection is then off. */
+export const MARKETPLACE_NOT_UNDERSTOOD = "ZIFFR_MARKETPLACE is not understood, so the connection is off. Write on or off.";
+
+/** The connection as configured (spec 0070): on where ZIFFR_MARKETPLACE is unset, empty, on, 1, true or yes, off for
+ * anything else (a mistyped off must not connect); to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
 export function marketplaceConfig(settings: Record<string, string | undefined>): MarketplaceConfig {
-  const on = !/^(off|0|false|no)$/i.test((settings.ZIFFR_MARKETPLACE ?? "").trim());
-  if (!on) return { on: false, url: null, problem: null };
+  const value = (settings.ZIFFR_MARKETPLACE ?? "").trim();
+  if (value && !/^(on|1|true|yes)$/i.test(value)) return { on: false, url: null, problem: /^(off|0|false|no)$/i.test(value) ? null : MARKETPLACE_NOT_UNDERSTOOD };
   const raw = (settings.ZIFFR_MARKETPLACE_URL ?? "").trim() || MARKETPLACE_DEFAULT_URL;
   const problem = marketplaceUrlProblem(raw, settings);
   return problem ? { on: true, url: null, problem } : { on: true, url: new URL(raw.endsWith("/") ? raw : `${raw}/`), problem: null };
@@ -117,14 +122,22 @@ export class MarketplaceUnavailable extends Error {
   }
 }
 
-/** The settings the connection is decided by. When the stored ones cannot be read, an Admin's "off" is unknown, so the
- * connection counts as off rather than falling back to the default, which is on. */
-export async function marketplaceSettings(): Promise<Record<string, string | undefined>> {
+/** The settings as chosen. When the stored ones cannot be read, an Admin's "off" is unknown, so the connection counts
+ * as off rather than falling back to the default, which is on. For what is shown; what sends uses marketplaceSettings. */
+export async function marketplaceChoice(): Promise<Record<string, string | undefined>> {
   try {
     return await settingsInEffectStrict();
   } catch {
     return { ...process.env, ZIFFR_MARKETPLACE: "off" };
   }
+}
+
+/** The settings every request to the Marketplace, and every address a browser is sent to there, is decided by: the
+ * choice, and off until set-up is finished (spec 0070: nothing at all is sent before). */
+export async function marketplaceSettings(): Promise<Record<string, string | undefined>> {
+  const chosen = await marketplaceChoice();
+  if (!marketplaceConfig(chosen).on || (await marketplaceSetUpFinished())) return chosen;
+  return { ...chosen, ZIFFR_MARKETPLACE: "off" };
 }
 
 /** The connection in effect, or MarketplaceUnavailable when it is off or its address is refused. */

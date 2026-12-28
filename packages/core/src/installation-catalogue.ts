@@ -160,7 +160,7 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   ...SENDING_LIMITS.map((l): SettingDefinition => ({ name: l.name, section: "sending", label: l.label, secret: false, placeholder: String(l.default),
     help: `${l.help} ${l.min.toLocaleString("en-US")} to ${l.max.toLocaleString("en-US")}; empty: ${l.default.toLocaleString("en-US")}.` })),
   { name: "ZIFFR_MARKETPLACE", section: "marketplace", label: "Connection", secret: false, choices: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],
-    help: "On, or empty: this server talks to the Marketplace and sends the daily message. Off: no connection at all. Starter Kits can always be installed from a file." },
+    help: "On, or empty: once set-up is finished, this server talks to the Marketplace and sends the daily message. Off, or anything else: no connection at all. Starter Kits can always be installed from a file." },
   { name: "ZIFFR_MARKETPLACE_URL", section: "marketplace", label: "Marketplace address", secret: false, placeholder: "https://marketplace.ziffr.net",
     help: "Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network." },
   { name: "ZIFFR_MARKETPLACE_SIGNALS", section: "marketplace", label: "Anonymous counts", secret: false, choices: [{ value: "on", label: "On" }, { value: "off", label: "Off" }],

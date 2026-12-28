@@ -1,13 +1,16 @@
 // The Marketplace connection's rules (spec 0030, #278): on unless switched off, an https address outside the server's
 // network, and the trusted keys by their part (spec 0059; the signatures themselves: packages/pack marketplace.test.ts).
 import { describe, expect, it } from "vitest";
-import { marketplaceConfig, marketplaceKeyProblem, marketplaceUrlProblem, MARKETPLACE_DEFAULT_URL, MARKETPLACE_PUBLIC_KEYS, trustedKeys } from "./marketplace";
+import { marketplaceConfig, MARKETPLACE_NOT_UNDERSTOOD, marketplaceKeyProblem, marketplaceUrlProblem, MARKETPLACE_DEFAULT_URL, MARKETPLACE_PUBLIC_KEYS, trustedKeys } from "./marketplace";
 import { testKeys } from "./test/marketplace-keys";
 
 describe("the connection's settings", () => {
   it("is on unless switched off (spec 0070), and an empty value counts as unset", () => {
     expect(marketplaceConfig({}).on).toBe(true);
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "off" }).on).toBe(false);
+    for (const v of [undefined, "", "  ", "on", "1", "TRUE", " yes "]) expect(marketplaceConfig({ ZIFFR_MARKETPLACE: v }).on).toBe(true);
+    for (const v of ["off", "0", "False", "no"]) expect(marketplaceConfig({ ZIFFR_MARKETPLACE: v })).toEqual({ on: false, url: null, problem: null });
+    for (const v of ["disabled", '"off"', "'on'", "of", "none"]) expect(marketplaceConfig({ ZIFFR_MARKETPLACE: v })).toEqual({ on: false, url: null, problem: MARKETPLACE_NOT_UNDERSTOOD });
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "on" }).url?.href).toBe(`${MARKETPLACE_DEFAULT_URL}/`);
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://packs.example.com/market" }).url?.href).toBe("https://packs.example.com/market/");
   });

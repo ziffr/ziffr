@@ -5,14 +5,14 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { setMarketplaceConnection } from "@/app/installation-actions";
+import { noteMarketplaceNotice, setMarketplaceConnection } from "@/app/installation-actions";
 
 /** Shows the connection's words with "Keep it on" and "Turn it off"; where the server decides, only "OK". */
 export function MarketplaceNotice({ words, on, fixed }: { words: string; on: boolean; fixed: boolean }) {
   const [pending, start] = useTransition();
   const router = useRouter();
-  const answer = (connect: boolean) => start(async () => {
-    const r = await setMarketplaceConnection(connect);
+  const answer = (change: boolean) => start(async () => {
+    const r = await (change ? setMarketplaceConnection(!on) : noteMarketplaceNotice());
     if ("error" in r) toast.error(r.error);
     else router.refresh();
   });
@@ -22,8 +22,8 @@ export function MarketplaceNotice({ words, on, fixed }: { words: string; on: boo
       <p>{words}</p>
       {fixed && <p className="text-muted-foreground">This server&apos;s <code className="break-words">ZIFFR_MARKETPLACE</code> setting decides it.</p>}
       <div className="flex flex-wrap gap-2">
-        <Button className="h-11 sm:h-9" disabled={pending} onClick={() => answer(on)}>{fixed ? "OK" : on ? "Keep it on" : "Keep it off"}</Button>
-        {!fixed && <Button variant="outline" className="h-11 sm:h-9" disabled={pending} onClick={() => answer(!on)}>{on ? "Turn it off" : "Turn it on"}</Button>}
+        <Button className="h-11 sm:h-9" disabled={pending} onClick={() => answer(false)}>{fixed ? "OK" : on ? "Keep it on" : "Keep it off"}</Button>
+        {!fixed && <Button variant="outline" className="h-11 sm:h-9" disabled={pending} onClick={() => answer(true)}>{on ? "Turn it off" : "Turn it on"}</Button>}
       </div>
     </section>
   );
