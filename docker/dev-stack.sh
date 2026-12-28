@@ -61,6 +61,7 @@ stopped() { # a cancel, a closed input or Ctrl-C
   case "$phase" in
     before) say "Cancelled. Nothing was installed." ;;
     remove) say "Cancelled. Nothing was removed." ;;
+    removing) say "Partly removed. Run remove again." ;;
     *) lines "Stopped. What is already installed stays." "Continue: sh dev-stack.sh" "Remove: sh dev-stack.sh remove" ;;
   esac
   exit 1
@@ -376,7 +377,7 @@ load_and_log() {
 
 # The saved key of this stack's own target, nothing when that target is absent or for another n8n. The settings file is
 # read in the app container: it holds other n8n's keys too, so it never enters Automation's.
-own_key() { [ -f "$settings" ] && dc exec -T app node -e "$jobs" own "$target" "$n8n" < "$settings" 2> /dev/null; }
+own_key() { [ -f "$settings" ] && dc exec -T app node -e "$jobs" own "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null; }
 has_key() { [ -n "$(own_key)" ]; }
 
 # Whether n8n turns the saved key away: it has ended, or somebody deleted it. Only that one key goes to Automation.
@@ -384,15 +385,30 @@ key_dead() { [ "$(own_key | dc exec -T automation node -e "$jobs" check http://1
 
 # --- Claude Code -------------------------------------------------------------------------------------------------------
 
-# What Claude Code has under a name, nothing when it has no such entry.
-claude_has() { claude mcp get "$1" 2> /dev/null || true; }
+# What Claude Code has under a name, nothing when it has no such entry. Asked from /, where no project's own entry hides
+# the user's one.
+claude_has() { (cd / && claude mcp get "$1" 2> /dev/null) || true; }
+# Whether the user-scope entry of that name is this stack's. Ports are reused by other stacks, the folder is not: an
+# address counts only beside this folder's stack helper entry, or, without any such entry, when this folder added it.
+claude_mine() { # name, what it points at
+  have=$(claude_has "$1")
+  case "$have" in *"Scope: User"*"$2"*) ;; *) return 1 ;; esac
+  [ "$1" != ziffr-stack ] || return 0
+  helper=$(claude_has ziffr-stack)
+  case "$helper" in
+    *" $dir/stack-helper"*) return 0 ;;
+    "") [ "$(saved "added_$1")" = yes ] ;;
+    *) return 1 ;;
+  esac
+}
 # Adds one entry unless one of that name is there: one that points elsewhere is somebody's own and is left.
 claude_entry() { # name, what shows it is this stack's, then the arguments of "claude mcp add"
   name=$1 mine=$2
   shift 2
   have=$(claude_has "$name")
   case "$have" in
-    "") logged claude mcp add --scope user "$@" || return 1 ;;
+    "") logged claude mcp add --scope user "$@" || return 1
+      remember "added_$name" yes ;;
     *"$mine"*) ;;
     *) lines "  Claude Code already has another \"$name\". It was left as it is."; return 1 ;;
   esac
@@ -411,7 +427,7 @@ connect_claude() {
 merged() {
   old=""
   [ ! -f "$settings" ] || old=$(cat "$settings") || return 1
-  printf '%s\n%s' "$1" "$old" | dc exec -T app node -e "$jobs" merge "$target" "$n8n" "$url" "$2" "$work"
+  printf '%s\n%s' "$1" "$old" | dc exec -T app node -e "$jobs" merge "$target" "$n8n" "$url" "$2" "$work" "$(saved mark)"
 }
 # Whether write_settings would work: asked before a key is made that would then have nowhere to go.
 can_write() {
@@ -421,7 +437,12 @@ can_write() {
 write_settings() {
   mkdir -p "$helper_home" "$work" && chmod 700 "$helper_home" || return 1
   new=$(merged "$1" "$2" 2> "$dir/.err") || { log_errors; return 1; }
-  (umask 077; printf '%s\n' "$new" > "$settings.new") && mv -f "$settings.new" "$settings" && chmod 600 "$settings"
+  (umask 077; printf '%s\n' "$new" > "$settings.new") && mv -f "$settings.new" "$settings" && chmod 600 "$settings" || return 1
+  # The mark (a hash) of this folder's own key: the settings file is shared, and another stack may get the same ports.
+  saved_key=$1
+  [ -n "$saved_key" ] || [ -n "$(saved mark)" ] || saved_key=$(own_key)
+  [ -z "$saved_key" ] || remember mark "$(printf '%s' "$saved_key" | dc exec -T app node -e "$jobs" mark)"
+  saved_key=""
 }
 # The day a key made now ends, written the ISO way; BSD and GNU date differ.
 end_date() { date -v+"$1"d +%Y-%m-%d 2> /dev/null || date -d "+$1 days" +%Y-%m-%d; }
@@ -445,8 +466,10 @@ make_key() {
     else password=$given_password; fi
   fi
   if ! can_write; then
+    if grep -q "of another stack" "$dir/.err" 2> /dev/null; then
+      lines "  No key was made: the stack helper's settings already hold a" "  \"$target\" entry of another stack. If that stack is gone, take" "  the entry out of:" "    $(tilde "$settings")"
+    else lines "  No key was made, because this file cannot be written:" "    $(tilde "$settings")"; fi
     log_errors
-    lines "  No key was made, because this file cannot be written:" "    $(tilde "$settings")"
   elif ! key=$(printf '%s' "$password" | dc exec -T automation node -e "$jobs" key http://127.0.0.1:5678 "$email" "$key_days" 2> "$dir/.err"); then
     log_errors
     lines "  n8n did not make the key (a wrong password does this)." "  To try again: sh dev-stack.sh finish"
@@ -474,13 +497,13 @@ drop_helper_entry() {
   new=""
   dropped=""
   if jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ]; then
-    new=$(dc exec -T app node -e "$jobs" drop "$target" "$n8n" "$work" < "$settings" 2> /dev/null) && dropped=1
+    new=$(dc exec -T app node -e "$jobs" drop "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null) && dropped=1
   else
     image=$(setting ZIFFR_IMAGE)
     [ -n "$image" ] || image=$(sed -n 's|.*ZIFFR_IMAGE:-\([^}]*\)}.*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1)
     image=${image:-ghcr.io/ziffr/ziffr:main}
     jobs=$(docker run --rm --entrypoint cat "$image" /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ] \
-      && new=$(docker run --rm -i --entrypoint node "$image" -e "$jobs" drop "$target" "$n8n" "$work" < "$settings" 2> /dev/null) && dropped=1
+      && new=$(docker run --rm -i --entrypoint node "$image" -e "$jobs" drop "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null) && dropped=1
   fi
   if [ -z "$dropped" ]; then
     lines "  Could not edit the stack helper's settings. Take the target" "  \"$target\" out of this file yourself:" "    $(tilde "$settings")"
@@ -489,18 +512,30 @@ drop_helper_entry() {
     done_line "Stack helper settings for this stack removed"
   fi
 }
+# Only a folder this script set up: install.sh does not write that first line, and a normal installation must never be
+# taken for a developer stack.
+developer_stack() {
+  [ -f "$dir/.env" ] && [ "$dir" != "$HOME" ] && [ "$dir" != / ] && [ -n "$(setting COMPOSE_PROJECT_NAME)" ] \
+    && case "$(head -n 1 "$dir/.env")" in "# A developer stack (docker/README.md"*) ;; *) false ;; esac
+}
+# Everything is named: nothing in the shell or in the working folder may point Docker at another project.
+down_stack() {
+  set -- -p "$(setting COMPOSE_PROJECT_NAME)" --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml"
+  [ ! -f "$dir/compose.override.yml" ] || set -- "$@" -f "$dir/compose.override.yml"
+  docker compose "$@" down -v --remove-orphans
+}
 remove_stack() {
-  [ -f "$dir/.env" ] && [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] && [ "$dir" != "$HOME" ] && [ "$dir" != / ] \
-    || { say "Nothing to remove: there is no developer stack in $(tilde "$dir")."; exit 0; }
   interactive || fail "Removing deletes all data and needs a typed yes. Run it at a terminal."
   lines "" "This deletes this developer stack and all its data: every" "number, every automation and every saved login. It cannot be" \
-    "undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings" ""
+    "undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings"
+  [ -z "$(ls -A "$work" 2> /dev/null)" ] || lines "Automations saved as files in its automations folder are kept."
+  lines ""
   yes_no "Delete all of it?" || stopped
   entries=""
   if command -v claude > /dev/null 2>&1; then
-    case "$(claude_has ziffr-dev)" in *"$url/mcp"*) entries="$entries ziffr-dev" ;; esac
-    case "$(claude_has n8n-dev)" in *"$n8n_public/mcp-server/http"*) entries="$entries n8n-dev" ;; esac
-    case "$(claude_has ziffr-stack)" in *"$dir/stack-helper"*) entries="$entries ziffr-stack" ;; esac
+    ! claude_mine ziffr-dev "$url/mcp" || entries="$entries ziffr-dev"
+    ! claude_mine n8n-dev "$n8n_public/mcp-server/http" || entries="$entries n8n-dev"
+    ! claude_mine ziffr-stack " $dir/stack-helper" || entries="$entries ziffr-stack"
   fi
   forget=""
   if [ -n "$entries" ]; then
@@ -508,10 +543,9 @@ remove_stack() {
     if yes_no "Remove these from Claude Code too?"; then forget=1; fi
   fi
   lines ""
+  phase=removing
   drop_helper_entry
-  if [ -f "$dir/compose.yml" ]; then
-    logged dc down -v --remove-orphans || die "Docker could not remove the stack." "Check that Docker is running, then run: sh dev-stack.sh remove"
-  fi
+  logged down_stack || die "Docker could not remove the stack." "Check that Docker is running, then run: sh dev-stack.sh remove"
   done_line "Containers and data removed"
   if [ -n "$forget" ]; then
     for name in $entries; do claude mcp remove --scope user "$name" > /dev/null 2>&1 || say "  Could not remove $name from Claude Code."; done
@@ -523,11 +557,17 @@ remove_stack() {
     lines "  If you added it to Claude Code, remove it there with:" "    claude mcp remove --scope user ziffr-dev" \
       "    claude mcp remove --scope user n8n-dev" "    claude mcp remove --scope user ziffr-stack"
   fi
-  # Kept when another target of the stack helper still saves its automations there.
-  grep -qF "\"$work\"" "$settings" 2> /dev/null || rm -rf "$work"
+  # Not to be cut in two: without .env a later "remove" would no longer know this folder.
+  trap '' INT TERM
   for f in $own_files; do rm -f "$dir/$f"; done
+  # Only an empty one goes: what is in it may be the only copy of the person's work.
+  rmdir "$work" 2> /dev/null || true
   if rmdir "$dir" 2> /dev/null; then done_line "Folder removed"
-  else lines "  Files of your own are left in:" "    $(tilde "$dir")"; fi
+  else
+    [ ! -d "$work" ] || lines "  Your automations are kept in:" "    $(tilde "$work")"
+    [ -z "$(ls -A "$dir" | grep -vx automations)" ] || lines "  Files of your own are left in:" "    $(tilde "$dir")"
+  fi
+  [ ! -d "$helper_home/backups/$target" ] || lines "  Backups the stack helper made are kept in:" "    $(tilde "$helper_home/backups/$target")"
   lines "" "Removed."
 }
 
@@ -599,7 +639,12 @@ if [ "$command" = start ] && [ -z "$new_install" ]; then
   done_line "Questions answered"
 fi
 if [ "$command" != start ]; then
-  [ -f "$dir/.env" ] || { [ "$command" = remove ] && { say "Nothing to remove: there is no developer stack in $(tilde "$dir")."; exit 0; }; fail "Nothing is set up yet. Run: sh dev-stack.sh"; }
+  # Said before anything in the folder is touched, even its file modes.
+  if [ "$command" = remove ]; then
+    developer_stack || { say "Nothing to remove: there is no developer stack in $(tilde "$dir")."; exit 0; }
+    [ -f "$dir/compose.yml" ] || die "compose.yml is missing, so nothing was removed." "Put it back into $(tilde "$dir"), then run: sh dev-stack.sh remove"
+  fi
+  [ -f "$dir/.env" ] || fail "Nothing is set up yet. Run: sh dev-stack.sh"
   [ -n "$(setting ZIFFR_AUTOMATION_OWNER_EMAIL)" ] || fail "$dir holds a different Ziffr setup. Use another folder with ZIFFR_DIR."
 fi
 
@@ -698,7 +743,7 @@ fi
 chmod 700 "$dir"
 chmod 600 "$dir/.env"
 # The settings file decides, not what this shell happens to have.
-unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT ZIFFR_AUTOMATION_PUBLIC ZIFFR_AUTOMATION_OWNER ZIFFR_AUTOMATION_EDITOR_URL ZIFFR_AUTOMATION_WEBHOOK_URL COMPOSE_PROJECT_NAME COMPOSE_PROFILES ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
+unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT ZIFFR_AUTOMATION_PUBLIC ZIFFR_AUTOMATION_OWNER ZIFFR_AUTOMATION_EDITOR_URL ZIFFR_AUTOMATION_WEBHOOK_URL COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
 # n8n is this machine's way to Automation (the stack helper's); n8n_public is the one people and assistants use.
 n8n="http://localhost:$(setting ZIFFR_AUTOMATION_PORT)"
 domain=$(setting ZIFFR_DOMAIN)
@@ -864,7 +909,8 @@ else
   fi
   if [ -z "$admin" ] && [ "$anyadmin" != t ]; then
     code=""
-    ! interactive || code=$(setup_code)
+    # Not into a pipe or a file, which would keep it.
+    if interactive && [ -t 1 ]; then code=$(setup_code); fi
     lines "" "B  Become the administrator" "" \
       "   Every Ziffr has an administrator. They look after its" \
       "   settings in the administration area, such as sign-in, email" \

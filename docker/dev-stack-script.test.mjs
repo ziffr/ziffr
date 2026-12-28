@@ -19,7 +19,7 @@ case "$*" in
   "image inspect "*) exit 1 ;;
   "pull "*) echo "pull $2" >> "$LOG" ;;
   "compose logs "*) echo "app-1  | Ziffr: sign in, open http://x/installation and enter the setup code ABCD-EF12-GH34-JK56" ;;
-  "compose down "*) echo down >> "$LOG" ;;
+  "compose -p "*" down -v --remove-orphans") echo down >> "$LOG"; echo "$* env=\${COMPOSE_FILE:-}\${COMPOSE_ENV_FILES:-}\${COMPOSE_DISABLE_ENV_FILE:-}" >> "$LOG.down"; [ -z "\${HANG:-}" ] || { echo hanging > /dev/tty; sleep 20; } ;;
   "compose cp "* | "compose images "*) ;;
   *"exec -T db psql "*) cat > /dev/null; n=$(cat "$LOG.psql" 2> /dev/null || echo 0); echo $((n + 1)) > "$LOG.psql"; [ "$n" -lt "\${NOT_YET:-0}" ] || printf '%s\\n' "\${PROGRESS:-}" ;;
   "volume "*) [ -n "\${VOLUMES:-}" ] ;;
@@ -51,7 +51,7 @@ function stack({ version = "0.0.0-dev", withClaude = false, installer = 'echo ne
   // A Claude Code that keeps its entries in a folder, and browsers' openers that only note the address.
   const claude = `#!/bin/sh
 case "$2" in
-  get) cat "$HOME/claude/$3" 2> /dev/null || exit 1 ;;
+  get) [ -f "$HOME/claude/$3" ] || exit 1; echo "  Scope: \${SCOPE:-User} config"; printf '  %s\\n' "$(cat "$HOME/claude/$3")" ;;
   add) shift 4; [ "$1" != --transport ] || shift 2; name=$1; mkdir -p "$HOME/claude"; echo "$*" > "$HOME/claude/$name" ;;
   remove) rm -f "$HOME/claude/$5" ;;
 esac
@@ -70,10 +70,10 @@ esac
     },
   });
   // At a terminal: "steps" say what to wait for and what to type.
-  const type = (steps, env = {}, args = []) => spawnSync("python3", ["-I", here("dev-stack-pty.py")], {
+  const type = (steps, env = {}, args = [], piped = false) => spawnSync("python3", ["-I", here("dev-stack-pty.py")], {
     encoding: "utf8",
     input: JSON.stringify({
-      argv: ["sh", join(src, "dev-stack.sh"), ...args],
+      argv: piped ? ["sh", "-c", 'sh "$0" | cat', join(src, "dev-stack.sh")] : ["sh", join(src, "dev-stack.sh"), ...args],
       env: { PATH: `${bin}:/usr/bin:/bin`, HOME: root, NODE: process.execPath, LOG: log, JOBS: here("dev-stack.mjs"), LANG: "en_US.UTF-8", TERM: "xterm", ZIFFR_DIR: dir, ZIFFR_STACK_HELPER_HOME: helper, ...env },
       steps,
     }),
@@ -427,6 +427,149 @@ test("at a terminal a server asks for its mail server and offers no key without 
     assert.doesNotMatch(r.stdout, /until you delete|hunter2/);
     assert.match(r.stdout, /Step 4 of 5 · Protect n8n[\s\S]*Step 5 of 5 · Your assistant/);
     assert.match(readFileSync(join(s.dir, "setup-answers"), "utf8"), /^trusted=yes$/m);
+  } finally {
+    s.done();
+  }
+});
+
+const READY = { PROGRESS: "t|t|t|11111111-1111-1111-1111-111111111111" };
+// A stack set up without questions, with Claude Code connected.
+const installed = (s, env = {}) => {
+  const r = s.run({ ZIFFR_DEV_ASSISTANT: "yes", ...env });
+  assert.equal(r.status, 0, r.stderr);
+};
+const DELETE = ["Delete all of it? " + YESNO, "yes"];
+const CLAUDE_TOO = ["from Claude Code too? " + YESNO, "yes"];
+const targets = (s) => Object.keys(JSON.parse(readFileSync(join(s.helper, "settings.json"), "utf8")).targets);
+
+test("remove leaves a normal installation alone, untouched", () => {
+  const s = stack();
+  try {
+    mkdirSync(s.dir);
+    chmodSync(s.dir, 0o755);
+    const env = join(s.dir, ".env");
+    // As install.sh leaves it, automation and all; and a developer marker without a project name.
+    for (const text of ["ZIFFR_AUTOMATION_OWNER_EMAIL='a@example.com'\nCOMPOSE_PROJECT_NAME=ziffr\n", '# A developer stack (docker/README.md, "A developer stack").\nZIFFR_AUTOMATION_OWNER_EMAIL=\'a@example.com\'\n']) {
+      writeFileSync(env, text);
+      writeFileSync(join(s.dir, "compose.yml"), "services: {}\n");
+      const r = s.type([], {}, ["remove"]);
+      assert.equal(r.status, 0, r.stdout);
+      assert.match(r.stdout, /Nothing to remove/);
+      assert.equal(readFileSync(env, "utf8"), text);
+      assert.deepEqual(readdirSync(s.dir).sort(), [".env", "compose.yml"]);
+      assert.equal(mode(s.dir), 0o755);
+    }
+    assert.equal(s.logged(), "");
+  } finally {
+    s.done();
+  }
+});
+
+test("remove names the project and its files to Docker, whatever the shell says", () => {
+  const s = stack();
+  try {
+    installed(s);
+    const r = s.type([DELETE], { COMPOSE_FILE: "/else/compose.yml", COMPOSE_ENV_FILES: "/else/env", COMPOSE_DISABLE_ENV_FILE: "1", COMPOSE_PROJECT_NAME: "else" }, ["remove"]);
+    assert.equal(r.status, 0, r.stdout);
+    const { dir } = s;
+    assert.equal(readFileSync(join(s.root, "log.down"), "utf8"), `compose -p ziffr-dev --project-directory ${dir} --env-file ${dir}/.env -f ${dir}/compose.yml -f ${dir}/compose.override.yml down -v --remove-orphans env=\n`);
+  } finally {
+    s.done();
+  }
+});
+
+test("remove keeps saved automations and names them and the backups", () => {
+  const s = stack();
+  try {
+    installed(s);
+    mkdirSync(join(s.dir, "automations"), { recursive: true });
+    writeFileSync(join(s.dir, "automations", "mine.json"), "{}");
+    mkdirSync(join(s.helper, "backups", "dev"), { recursive: true });
+    const r = s.type([DELETE], {}, ["remove"]);
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /automations folder are kept[\s\S]*Your automations are kept in:\n {4}~\/dir\/automations[\s\S]*Backups the stack helper made are kept in:\n {4}~\/helper\/backups\/dev/);
+    assert.doesNotMatch(r.stdout, /Files of your own/);
+    assert.deepEqual(readdirSync(s.dir), ["automations"]);
+    assert.deepEqual(readdirSync(join(s.dir, "automations")), ["mine.json"]);
+  } finally {
+    s.done();
+  }
+});
+
+test("another stack on the same ports neither uses nor removes this one's helper entry and Claude Code entries", () => {
+  const s = stack({ withClaude: true });
+  try {
+    installed(s);
+    const other = join(s.root, "other");
+    const settings = readFileSync(join(s.helper, "settings.json"), "utf8");
+    const second = s.run({ ZIFFR_DIR: other, ZIFFR_DEV_ASSISTANT: "yes", ...READY });
+    assert.equal(second.status, 0, second.stderr);
+    assert.match(second.stdout, /entry of another stack/);
+    assert.equal(readFileSync(join(s.helper, "settings.json"), "utf8"), settings);
+    const r = s.type([DELETE], { ZIFFR_DIR: other }, ["remove"]);
+    assert.equal(r.status, 0, r.stdout);
+    assert.doesNotMatch(r.stdout, /Claude Code is connected|settings for this stack removed/);
+    assert.deepEqual(targets(s), ["dev"]);
+    assert.deepEqual(readdirSync(join(s.root, "claude")).sort(), ["n8n-dev", "ziffr-dev", "ziffr-stack"]);
+    // The first one still knows its own.
+    const own = s.type([DELETE, CLAUDE_TOO], {}, ["remove"]);
+    assert.match(own.stdout, /settings for this stack removed[\s\S]*Removed from Claude Code/);
+    assert.deepEqual(readdirSync(join(s.root, "claude")), []);
+  } finally {
+    s.done();
+  }
+});
+
+test("only Claude Code entries of user scope are offered for removal", () => {
+  const s = stack({ withClaude: true });
+  try {
+    installed(s);
+    const r = s.type([DELETE], { SCOPE: "Local" }, ["remove"]);
+    assert.equal(r.status, 0, r.stdout);
+    assert.doesNotMatch(r.stdout, /Claude Code is connected/);
+    assert.equal(readdirSync(join(s.root, "claude")).length, 3);
+  } finally {
+    s.done();
+  }
+});
+
+test("Ctrl-C during removal says so, and remove can be run again", () => {
+  const s = stack();
+  try {
+    installed(s);
+    const stopped = s.type([DELETE, ["hanging", "\u0003"]], { HANG: "1" }, ["remove"]);
+    assert.match(stopped.stdout, /Partly removed\. Run remove again\./);
+    assert.ok(existsSync(join(s.dir, ".env")));
+    assert.match(s.type([DELETE], {}, ["remove"]).stdout, /Removed\./);
+    assert.equal(existsSync(s.dir), false);
+  } finally {
+    s.done();
+  }
+});
+
+test("without compose.yml remove stops and keeps the settings", () => {
+  const s = stack();
+  try {
+    installed(s);
+    rmSync(join(s.dir, "compose.yml"));
+    const r = s.type([], {}, ["remove"]);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /compose\.yml is missing, so nothing was removed\./);
+    assert.ok(existsSync(join(s.dir, ".env")));
+    assert.deepEqual(targets(s), ["dev"]);
+  } finally {
+    s.done();
+  }
+});
+
+test("the setup code is not shown when the output goes into a pipe", () => {
+  const s = stack();
+  try {
+    const env = { PROGRESS: "t|f|f|11111111-1111-1111-1111-111111111111" };
+    // Signed in with a Workspace, nobody administrator yet: the script waits, so it is stopped there.
+    const r = s.type([...questions("no", "no"), ["Open the first page now? " + YESNO, "cancel"]], env, [], true);
+    assert.doesNotMatch(r.stdout, /ABCD-EF12/);
+    assert.match(r.stdout, /Type your setup code\. To read it:/);
   } finally {
     s.done();
   }

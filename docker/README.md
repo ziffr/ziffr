@@ -59,7 +59,7 @@ The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing
 
 In the browser you then sign in to Ziffr, become the administrator at `/installation` with the setup code the script shows at a terminal, and create your first Workspace; the script offers to open the first page and ticks each of the three off as you do it. The emailed sign-in link works only in the browser where you entered your address; elsewhere, type the code from the same email. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
 
-To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted (all data), needs a typed `yes`, and then removes the containers, the volumes, the folder, this stack's entry in the stack helper settings and, after a second `yes`, the entries in Claude Code. Files of your own in the folder stay.
+To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted (all data), needs a typed `yes`, and then removes the containers, the volumes, the folder, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
 
 ## What runs
 

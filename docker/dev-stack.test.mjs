@@ -63,15 +63,25 @@ test("the settings are merged, keep other targets and never take over another n8
   assert.equal(out.folder, "/mine");
   assert.equal(out.targets.live.n8nApiKey, "L");
   assert.equal(out.targets.dev.n8nApiKey, "KEY");
-  const second = JSON.parse((await run([...args, "ws-1", "/work"], `\n${first.out}`)).out);
+  const mark = (await run(["mark"], "KEY\n")).out;
+  const second = JSON.parse((await run([...args, "ws-1", "/work", mark], `\n${first.out}`)).out);
   assert.deepEqual(second.targets.dev, { n8nUrl: "http://localhost:5778", ziffrUrl: "http://localhost:8180", n8nApiKey: "KEY", workspaceId: "ws-1" });
   const taken = await run([...args, "", "/work"], `KEY\n${JSON.stringify({ targets: { dev: { n8nUrl: "http://localhost:5678", n8nApiKey: "x" } } })}`);
   assert.equal(taken.status, 1);
+  // The same address is not enough: ports are reused.
+  const reused = await run([...args, "", "/other", ""], `NEW\n${first.out}`);
+  assert.equal(reused.status, 1);
+  assert.match(reused.err, /of another stack/);
+  const drop = ["drop", "dev", "http://localhost:5778"];
+  assert.equal((await run([...drop, "/mine", "0".repeat(64)], first.out)).out, "");
+  assert.equal((await run([...drop, "/other"], first.out)).out, "");
+  assert.doesNotMatch((await run([...drop, "/elsewhere", mark], first.out)).out, /"dev"/);
 });
 
 test("the settings file gives out only this n8n's dev key, and check takes a key alone", async () => {
-  const settings = JSON.stringify({ targets: { dev: { n8nUrl: "http://localhost:5778", n8nApiKey: "MINE" }, live: { n8nUrl: "https://a.example.com", n8nApiKey: "L" } } });
-  assert.equal((await run(["own", "dev", "http://localhost:5778"], settings)).out, "MINE");
+  const settings = JSON.stringify({ folder: "/work", targets: { dev: { n8nUrl: "http://localhost:5778", n8nApiKey: "MINE" }, live: { n8nUrl: "https://a.example.com", n8nApiKey: "L" } } });
+  assert.equal((await run(["own", "dev", "http://localhost:5778", "/work"], settings)).out, "MINE");
+  assert.equal((await run(["own", "dev", "http://localhost:5778", "/other"], settings)).out, "");
   assert.equal((await run(["own", "dev", "http://localhost:5999"], settings)).out, "");
   assert.equal((await run(["own", "dev", "http://localhost:5778"], "not JSON")).out, "");
   const server = createServer((req, res) => { res.statusCode = req.headers["x-n8n-api-key"] === "MINE" ? 200 : 401; res.end(); });
