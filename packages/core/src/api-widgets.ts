@@ -10,6 +10,7 @@ import { db } from "./db";
 import { widgetForReader } from "./section-rules";
 import { listViewDesigns } from "./view-designs";
 import { widgetMetricIds } from "./widget-metrics";
+import { workspaceToday } from "./workspace-clock";
 import { TEMPLATES } from "./widget-templates";
 import type { TemplateId, Widget, WidgetSettings } from "./types";
 
@@ -46,7 +47,8 @@ function checked(sent: Record<string, unknown>): Record<string, unknown> {
 
 /** Whether what is written on this dashboard reaches people outside Ziffr. */
 async function shownOutside(ws: string, dashboardId: number): Promise<boolean> {
-  const today = new Date().toISOString().slice(0, 10);
+  // A day of margin: a link is counted as live a little longer rather than too short.
+  const today = await workspaceToday(ws, new Date(Date.now() - 86400000));
   const [links, board, mail] = await Promise.all([
     db().from("view_links").select("id", { count: "exact", head: true }).eq("object_type", "dashboard").eq("object_id", dashboardId).is("revoked_at", null).gte("expires_at", today),
     db().from("dashboards").select("snapshot_every").eq("id", dashboardId).eq("workspace_id", ws).maybeSingle(),
