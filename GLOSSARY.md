@@ -1074,8 +1074,20 @@ The optional part of a Starter Kit's manifest that says whom the Starter Kit is 
 _Avoid_: Target group, persona, category
 
 **Favourite Starter Kit**:
-A Starter Kit a person marked with the heart to find it again, listed under Favourites on the Starter Kits page. The person's own, in every Workspace of theirs, at most 200; it installs nothing and nobody else sees it. A Guest has none. (A pinned Metric is a Pinned Metric, not a favourite.)
+A Starter Kit a person marked with the heart to find it again, listed under Favourites on the Starter Kits page. The person's own, in every Workspace of theirs, at most 200; it installs nothing and nobody else sees which ones are theirs. A marketplace account keeps its own on the Marketplace's site. The Marketplace counts favourites without names. A Guest has none. (A pinned Metric is a Pinned Metric, not a favourite.)
 _Avoid_: Bookmark, starred, watched, wishlist
+
+**Starter Kit Rating**:
+One to five stars a marketplace account gives a listed Starter Kit, one per account, changeable and removable, never by its publisher. Listed as an average with their number, or “No ratings yet”. Not the Rating that is a kind of Metric.
+_Avoid_: Review, score, vote
+
+**Starter Kit Comment**:
+Plain text a marketplace account writes on a Starter Kit's page. Its publisher may answer with a **Reply**. It appears at once; anyone may report it, and a moderator may hide and restore it. Its writer may delete it.
+_Avoid_: Review, post, feedback
+
+**Signal**:
+The anonymous word of a Ziffr server to the Marketplace that a Starter Kit was installed, favourited or unfavourited: the Starter Kit's id and which of the three, nothing about a person, a Workspace or the server.
+_Avoid_: Tracking, telemetry, event, ping
 
 **Contains**:
 What a Starter Kit holds, by kind (Metrics, Dashboards, Decks, Workflows, Widgets, View Designs, Analysis Recipes, Themes, App Looks, Hierarchies, Automation Templates, Workspaces, Offers). Read from the file, never typed by the creator; a filter on the Starter Kits page and a line on the card.
