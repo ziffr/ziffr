@@ -115,6 +115,7 @@ export const AUDIT_KINDS = {
   "pack.handed_over": "handed over to the Marketplace the Starter Kit",
   "dashboard.created": "created the dashboard",
   "dashboard.deleted": "deleted the dashboard",
+  "dashboard.auto_snapshots_set": "changed the automatic Snapshots of the dashboard",
   "content.handed_over": "handed over a dashboard or deck",
   "content.view_links_created": "made View Links from Content",
   "content.deleted": "deleted a deck or deck template from Content",

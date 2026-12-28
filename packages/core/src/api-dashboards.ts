@@ -9,11 +9,12 @@ import { resolveTagWidgets } from "./tag-widgets";
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
 import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
 import { getCanvasData, visibleDashboards, visibleToPrograms } from "./access";
-import { audit } from "./audit-log";
+import { audit, auditedAsActor } from "./audit-log";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
 import { setAutoSnapshots } from "./auto-snapshots";
-import { createDashboard, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, saveLayout, setDashboardFontSet, setDashboardTheme, updateWidget } from "./dashboards";
+import { createDashboard, dashboardRole, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, saveLayout, setDashboardFontSet, setDashboardTheme, updateWidget } from "./dashboards";
 import { db } from "./db";
+import { fontSet } from "./font-sets";
 import { openOne, openRows } from "./sealed-columns";
 import { withVersionNote } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
@@ -383,11 +384,16 @@ export async function updateDashboardWithKey(actor: KeyActor, dashboardId: numbe
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     // Looked up and checked before the first change.
+    if (typeof input.font_set === "string" && !fontSet(input.font_set)) throw new Unusable("There is no such Font Set.");
     const theme = input.theme === undefined || input.theme === null ? input.theme : await themeNamed(creator.workspaceId, input.theme);
     const snapshots = input.snapshot_every !== undefined || input.snapshot_wait_days !== undefined;
     const now = snapshots ? await lookOf(creator.workspaceId, d.id) : null;
+    // They see the dashboard, so their role on it is named rather than answered as not found.
+    const role = snapshots || theme !== undefined || input.font_set !== undefined ? await dashboardRole(creator, d.id) : null;
+    if (snapshots && role !== "owner") throw new Forbidden("Only the dashboard's owner sets its automatic Snapshots.");
+    if ((theme !== undefined || input.font_set !== undefined) && role !== "owner" && role !== "editor") throw new Forbidden("Only the dashboard's owner and Editors change its look.");
     // First, as the strictest (owner only).
-    if (now) await setAutoSnapshots(creator, d.id, { every: input.snapshot_every === undefined ? now.snapshot_every : input.snapshot_every, waitDays: input.snapshot_wait_days ?? now.snapshot_wait_days });
+    if (now) await auditedAsActor(actor, () => setAutoSnapshots(creator, d.id, { every: input.snapshot_every === undefined ? now.snapshot_every : input.snapshot_every, waitDays: input.snapshot_wait_days ?? now.snapshot_wait_days }));
     if (input.name !== undefined || input.intro !== undefined) await saveDashboardText(creator, d.id, { name: input.name, intro: input.intro === undefined ? undefined : String(input.intro).slice(0, MAX_INTRO) });
     if (theme !== undefined) await setDashboardTheme(creator, d.id, theme);
     if (input.font_set !== undefined) await setDashboardFontSet(creator, d.id, input.font_set);

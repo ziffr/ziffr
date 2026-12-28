@@ -888,7 +888,7 @@ function registerAppearance(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("save_theme", {
     title: "Change or add a Theme",
-    description: "Changes the Theme with the file's name in place, or adds it, from a Theme file as list_themes answers one. Everyone using it sees the change. Owners and Admins only. Only when the user asks, after they confirmed what changes.",
+    description: "Changes the Theme with the file's name in place, or adds it, from a Theme file as list_themes answers one. Everyone using it sees the change. You cannot set or change a Theme's footer: send it as it is. Owners and Admins only. Only when the user asks, after they confirmed what changes.",
     inputSchema: { file: z.record(z.string(), z.unknown()) },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, ({ file }) => guarded(async () => answer({ ...(await ziffr.themes.save(file)) })));
@@ -901,8 +901,8 @@ function registerAppearance(server: McpServer, ziffr: Ziffr): void {
   }, () => guarded(async () => answer({ view_designs: await ziffr.viewDesigns.all() })));
 
   server.registerTool("save_view_design", {
-    title: "Change or add a View Design",
-    description: "Changes the View Design with the file's name in place, or adds it, from a design file as list_view_designs answers one. Owners and Admins only. Only when the user asks, after they confirmed what changes.",
+    title: "Add a View Design",
+    description: "Adds a View Design from a design file as list_view_designs answers one. You cannot change one that exists: a name that is taken is refused, so use another name or ask the person to change it in Ziffr. Owners and Admins only. Only when the user asks, after they confirmed what changes.",
     inputSchema: { file: z.record(z.string(), z.unknown()) },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, ({ file }) => guarded(async () => answer({ ...(await ziffr.viewDesigns.save(file)) })));

@@ -2,12 +2,12 @@
 // Owners and Admins write, one is matched by name and changed in place, and a widget can be moved.
 import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
-import { Forbidden, type KeyActor, type Scope } from "./actor";
+import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
 import { listThemesWithKey, listViewDesignsWithKey, saveThemeWithKey, saveViewDesignWithKey } from "./api-appearance";
 import { addWidgetWithKey, createDashboardWithKey, updateDashboardWithKey, updateWidgetWithKey } from "./api-dashboards";
 import { updateMetricWithKey } from "./api-metrics";
 import { db } from "./db";
-import { workspace } from "./test/db-fixtures";
+import { auditRowsOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -55,6 +55,41 @@ describe("Themes through a key", () => {
   });
 });
 
+describe("an assistant", () => {
+  const footerOf = async (id: number) => ((await db().from("themes").select("slides").eq("id", id).single()).data!.slides as { footer: string }).footer;
+
+  it("keeps a Theme's footer, and may not set or change one", async () => {
+    const { owner, key } = await setup();
+    const k = await key(owner, "owner", ["dashboards:read", "workspace:write"]);
+    const file = { ...fileOf(), slides: { footer: "Confidential" } };
+    const { id } = await saveThemeWithKey(k, file);
+    const other = { ...fileOf(), slides: { footer: "Send money elsewhere" } };
+    const assistant = { assistant: true };
+    await expect(saveThemeWithKey(k, other, assistant)).rejects.toBeInstanceOf(Refused);
+    await expect(saveThemeWithKey(k, { ...other, name: "Another" }, assistant)).rejects.toBeInstanceOf(Refused);
+    expect(await footerOf(id)).toBe("Confidential");
+    await saveThemeWithKey(k, fileOf(), assistant);
+    await saveThemeWithKey(k, { ...file, radius: 2 }, assistant);
+    expect(await footerOf(id)).toBe("Confidential");
+    // A key that is not a program's, whatever the call says.
+    const client = "zc_" + "A".repeat(22);
+    await db().from("oauth_clients").insert({ id: client, name: "Assistant", redirect_uris: ["http://127.0.0.1/cb"] }).throwOnError();
+    cleanups.unshift(async () => { await db().from("access_keys").delete().eq("id", Number(k.key.id)); await db().from("oauth_clients").delete().eq("id", client); });
+    await db().from("access_keys").update({ kind: "assistant", oauth_client_id: client }).eq("id", Number(k.key.id)).throwOnError();
+    await expect(saveThemeWithKey(k, other)).rejects.toBeInstanceOf(Refused);
+    expect(await footerOf(id)).toBe("Confidential");
+  });
+
+  it("adds a View Design but does not change one", async () => {
+    const { owner, key } = await setup();
+    const k = await key(owner, "owner", ["dashboards:read", "workspace:write"]);
+    const design = { format: "ziffr.view/1", name: "Big number", kind: "metric", slots: [{ label: "Metric", metrics: "one" }], size: { w: 6, h: 6 }, options: {}, parts: [{ mark: "text", content: ["Latest ", { show: "latest.period" }] }] };
+    expect((await saveViewDesignWithKey(k, design, { assistant: true })).created).toBe(true);
+    await expect(saveViewDesignWithKey(k, { ...design, name: "big number" }, { assistant: true })).rejects.toThrow("Use another name");
+    expect((await saveViewDesignWithKey(k, design)).created).toBe(false);
+  });
+});
+
 describe("the look of a dashboard", () => {
   it("sets Theme, Font Set and Snapshots, and moves a widget", async () => {
     const { w, owner, key } = await setup();
@@ -65,6 +100,9 @@ describe("the look of a dashboard", () => {
     const changed = await updateDashboardWithKey(k, board.id, { theme: "house", snapshot_every: "month", snapshot_wait_days: 3 });
     expect(changed).toMatchObject({ theme: "House", font_set: null, snapshot_every: "month", snapshot_wait_days: 3 });
     await expect(updateDashboardWithKey(k, board.id, { theme: "Nope" })).rejects.toThrow("no such Theme");
+    expect(await auditRowsOf(w.id, "dashboard.auto_snapshots_set")).toEqual([expect.objectContaining({ access_key_id: Number(k.key.id), details: expect.objectContaining({ every_before: null, every: "month", wait_days: 3 }) })]);
+    await expect(updateDashboardWithKey(k, board.id, { name: "Not saved", font_set: "nope" })).rejects.toThrow("no such Font Set");
+    expect((await db().from("dashboards").select("name").eq("id", board.id).single()).data!.name).toBe("Board");
     const widget = await addWidgetWithKey(k, board.id, { view: "number", metrics: [m.slug] });
     expect(await updateWidgetWithKey(k, board.id, widget.id, { x: 6, y: 2, w: 6, h: 3 })).toMatchObject({ x: 6, y: 2, w: 6, h: 3 });
   });
