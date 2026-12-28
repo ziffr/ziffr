@@ -255,3 +255,38 @@ test("public none: no public site at all, and the start says what is open otherw
   });
   withInit(base, ({ result }) => assert.match(result.stderr, /form is PUBLIC at https:\/\/automation\.ziffr\.example\.com.*ZIFFR_AUTOMATION_PUBLIC=none/));
 });
+
+test("the tunnel profile needs Automation and a token, and the token is written and shown nowhere", () => {
+  for (const bad of [{ COMPOSE_PROFILES: "automation,tunnel" }, { COMPOSE_PROFILES: "tunnel", NGROK_AUTHTOKEN: "tok_123" }]) {
+    withInit(bad, ({ result, read }) => {
+      assert.equal(result.status, 1, JSON.stringify(bad));
+      assert.match(result.stderr, /`tunnel` profile needs/);
+      assert.equal(read("app.env"), null);
+    });
+  }
+  withInit({ COMPOSE_PROFILES: "automation,tunnel", NGROK_AUTHTOKEN: "tok_secret", NGROK_DOMAIN: "Name.ngrok-free.app" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "https://name.ngrok-free.app");
+    assert.equal(value(read("automation.env"), "WEBHOOK_URL"), "https://name.ngrok-free.app/");
+    for (const text of [read("app.env"), read("automation.env"), read("migrate.env"), read("automation.caddy"), result.stdout, result.stderr]) {
+      assert.doesNotMatch(text, /tok_secret|NGROK_AUTHTOKEN/);
+    }
+  });
+  // Without the dev domain yet there is no public address; an address set by hand wins; a URL is not a host name.
+  withInit({ COMPOSE_PROFILES: "automation,tunnel", NGROK_AUTHTOKEN_SET: "1" }, ({ result, read }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "");
+  });
+  withInit({ COMPOSE_PROFILES: "automation,tunnel", NGROK_AUTHTOKEN_SET: "1", NGROK_DOMAIN: "a.ngrok-free.app", ZIFFR_AUTOMATION_WEBHOOK_URL: "https://hooks.example.org" }, ({ read }) => {
+    assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), "https://hooks.example.org");
+  });
+  withInit({ COMPOSE_PROFILES: "automation,tunnel", NGROK_AUTHTOKEN_SET: "1", NGROK_DOMAIN: "https://a.ngrok-free.app" }, ({ result }) => assert.equal(result.status, 1));
+  // none: no tunnel either.
+  withInit({ COMPOSE_PROFILES: "automation,tunnel", NGROK_AUTHTOKEN_SET: "1", ZIFFR_AUTOMATION_PUBLIC: "none" }, ({ result, read }) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /allows no tunnel/);
+    assert.equal(read("app.env"), null);
+  });
+  // With the profile off, a kept dev domain changes nothing.
+  withInit({ COMPOSE_PROFILES: "automation", NGROK_DOMAIN: "a.ngrok-free.app" }, ({ read }) => assert.equal(value(read("app.env"), "ZIFFR_AUTOMATION_WEBHOOK_URL"), ""));
+});

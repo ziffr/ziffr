@@ -3,7 +3,9 @@
 // the proxy, so Ziffr's rule that it sends only over https holds. It reads nothing and holds no secret.
 import { createServer, connect } from "node:net";
 
-for (const port of new Set([443, Number(process.env.ZIFFR_HTTPS_PORT || 443)])) {
+// As `tunnel-gate` (compose.yml) it serves the hooks-only port alone: that is all a tunnel's network may find.
+const hooksOnly = process.env.ZIFFR_GATE_HOOKS_ONLY === "1";
+for (const port of hooksOnly ? [] : new Set([443, Number(process.env.ZIFFR_HTTPS_PORT || 443)])) {
   createServer((from) => {
     const to = connect(8443, "proxy");
     from.pipe(to).pipe(from);

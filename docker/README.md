@@ -230,23 +230,61 @@ A source system (a CRM, a shop) that reports a change calls a webhook of an Auto
 
 - **A server with a domain.** Point `automation.<your domain>` at this machine (an A or AAAA record) and open ports 443 and 80 in the firewall (80 for the certificate). Caddy does the HTTPS. The webhooks are public as soon as Automation runs, also before the owner account exists; the editor, the API, MCP and the owner set-up stay closed then.
 - **A tunnel**, for a machine without a public address. It goes to the hooks-only port `http://127.0.0.1:5680` (`ZIFFR_AUTOMATION_HOOKS_PORT`), which answers 404 to everything else. Then set `ZIFFR_AUTOMATION_WEBHOOK_URL` to the tunnel's `https` address and run `docker compose up -d`, so that n8n shows the outside address.
-  - [Tailscale Funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel): `tailscale funnel --bg 5680`.
-  - [ngrok](https://ngrok.com/docs/share-localhost/quickstart): `ngrok http 5680`, with your account's own domain so the address does not change.
-  - [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/): a named tunnel whose service is `http://localhost:5680`. A quick tunnel (`cloudflared tunnel --url http://localhost:5680`) gets a new address on every start and is for trying only.
+  - **ngrok (the default).** Ziffr's stack runs it for you: [A tunnel with ngrok](#a-tunnel-with-ngrok), below. You install and start no program yourself.
+  - **[Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) (the other choice),** run by you: a named tunnel, which needs a domain of yours at Cloudflare, whose service is `http://localhost:5680`. A quick tunnel (`cloudflared tunnel --url http://localhost:5680`) gets a new address on every start and is for trying only. The traffic passes Cloudflare.
+  - [Tailscale Funnel](https://tailscale.com/docs/reference/tailscale-cli/funnel) works the same way: `tailscale funnel --bg 5680`.
 - **A reverse proxy of your own.** Forward to `127.0.0.1:5680` and set `ZIFFR_AUTOMATION_WEBHOOK_URL`.
 - **No way in.** Leave the templates on their schedule. Nothing else is needed.
 
 Never tunnel to port 5678.
 
+### A tunnel with ngrok
+
+For a machine without a public address (a laptop, a server behind a router) whose source system must call a webhook. Off unless you switch it on.
+
+**What it reaches.** Only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/`. ngrok runs in a container that shares a network with one small relay and nothing else of the stack; the relay passes on only to the hooks-only site, which answers 404 to the editor, its API, MCP and Ziffr. **This is not full isolation:** the ngrok container has a way out to the internet, and on Docker Desktop it can reach ports of your machine, also those published on 127.0.0.1 such as the editor's. So claim Automation's owner account before you open the tunnel. **The traffic passes ngrok:** HTTPS ends at ngrok, so ngrok can read what a source sends, including its password header. If that is not acceptable, do not use it.
+
+**Free plan limits** ([ngrok's list](https://ngrok.com/docs/pricing-limits/free-plan-limits), checked December 2026; they can change): 1 GB of data out and 20,000 requests a month, 4,000 requests a minute, 3 endpoints online at once, one fixed "dev domain" that ngrok picks for you (your own domain name needs a paid plan). A browser opening a page, such as a form, first sees ngrok's warning page; a source system's calls and `curl` do not.
+
+By hand, in this order:
+
+1. **Make an account** at <https://dashboard.ngrok.com/signup> (free).
+2. **Copy your authtoken** from <https://dashboard.ngrok.com/get-started/your-authtoken>. It is a secret: it goes into the settings file only, never into Ziffr, a chat or a repository.
+3. **Note your dev domain** at <https://dashboard.ngrok.com/domains> (such as `name.ngrok-free.app`).
+4. **Claim the owner account first**, if Automation has none yet: with only the `automation` profile running, open http://localhost:5678 and create it (or set the two `ZIFFR_AUTOMATION_OWNER_` lines above and run `docker compose up -d`). Then **put the token and domain in** the settings file next to `compose.yml`, and add `tunnel` to the profiles you already have:
+
+```sh
+COMPOSE_PROFILES=automation,tunnel
+NGROK_AUTHTOKEN=paste-your-token-here
+NGROK_DOMAIN=name.ngrok-free.app
+```
+
+5. **Start:** `docker compose up -d --wait`. It fails if ngrok cannot connect; `docker compose logs tunnel` says why.
+6. **Find the address:** `docker compose logs tunnel | grep url=`. It is `https://` and your dev domain, and `docker compose logs init` names it too. Ziffr and n8n now use it in the webhook addresses they show (a `ZIFFR_AUTOMATION_WEBHOOK_URL` you set yourself wins). If you left `NGROK_DOMAIN` out, ngrok uses your dev domain anyway: add the line with the address you found and run step 5 again.
+7. **Give the source the address and the secret.** In n8n, open your template's workflow, give the node **Something changed** a long random path and make its credential "Ziffr change call" (Header Auth, name `Authorization`, value `Bearer`, a space and a long random word). Stripe and Shopify sign their calls instead: see the note "How it updates" in the workflow. Switch the node on and publish the workflow. Copy its **Production URL** into the source system, with the same header or signing secret.
+8. **Send a test call** from any machine, with your address, path and word (for a workflow with the header):
+
+```sh
+curl -i -X POST https://name.ngrok-free.app/webhook/your-path -H "Authorization: Bearer $WEBHOOK_WORD"
+curl -i https://name.ngrok-free.app/
+```
+
+The first answers 200 and a run appears under **Executions** in n8n; without the header it is refused. The second must answer 404.
+
+9. **Switch off:** `docker compose --profile tunnel rm -sf tunnel tunnel-gate`, take `tunnel` out of `COMPOSE_PROFILES` and delete the two `NGROK_` lines, then `docker compose up -d`. To make the token worthless, reset it in ngrok's dashboard.
+
+**The installer** (without a domain, when you say yes to Automation) asks for the token, finds the address itself and writes `NGROK_DOMAIN` for you; steps 1, 2, 7, 8 and 9 stay yours. Before it opens a tunnel it asks for the Automation owner's email address and password (`ZIFFR_AUTOMATION_OWNER_EMAIL` and `ZIFFR_AUTOMATION_OWNER_PASSWORD` without a terminal); without them there is no tunnel. An empty answer means no tunnel; if `NGROK_AUTHTOKEN` is already set in your shell it asks first, and no is the default. Without a terminal it opens a tunnel only with `NGROK_TUNNEL=yes` and `NGROK_AUTHTOKEN`.
+
 | Setting | What it does |
 |---|---|
 | `ZIFFR_AUTOMATION_DOMAIN` | The host name. Default `automation.<ZIFFR_DOMAIN>`. |
-| `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. `none`: nothing is public, neither the editor nor webhooks nor forms. |
+| `ZIFFR_AUTOMATION_PUBLIC` | `all` (default): the editor and the webhooks are public, once the owner account is set or exists. `hooks`: only `/webhook/`, `/webhook-waiting/`, `/form/` and `/form-waiting/` are public; the editor is not. `none`: nothing is public, neither the editor nor webhooks nor forms, and the `tunnel` profile is refused. |
 | `ZIFFR_AUTOMATION_MCP` | `on`: n8n's MCP server, for [your assistant](#let-your-assistant-build-automations). `off` or unset: it is off. |
 | `ZIFFR_AUTOMATION_PORT` | The port on 127.0.0.1. Default `5678`. |
 | `ZIFFR_AUTOMATION_OWNER_EMAIL`, `ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH` | The owner account, both or neither. |
 | `ZIFFR_AUTOMATION_HOOKS_PORT` | The hooks-only port on 127.0.0.1. Default `5680`. |
 | `ZIFFR_AUTOMATION_WEBHOOK_URL` | The `https` address webhooks are reached at, when a tunnel or proxy of your own is in front. |
+| `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` | With the `tunnel` profile: your ngrok token (required) and your dev domain. [A tunnel with ngrok](#a-tunnel-with-ngrok). |
 | `ZIFFR_AUTOMATION_OWNER` | `exists`: the owner account is already in Automation (checked at every start). Unset by default. |
 | `ZIFFR_AUTOMATION_EDITOR_URL` | Where people open the editor, if that is another way: an `http` or `https` address without user name, password or path. |
 
@@ -282,7 +320,7 @@ What each way can do, on the n8n version Ziffr ships (3.7.6):
 
 What is set up for you:
 
-- **From Ziffr to Automation.** A Webhook in Ziffr may point at `https://<the Automation name>/webhook/...`; the name is added to `ZIFFR_WEBHOOK_PRIVATE_HOSTS`, beside your own entries, and the call stays inside the stack. That way takes only the production addresses of webhooks and forms (`/webhook/`, `/webhook-waiting/`, `/form/`, `/form-waiting/`), not the editor's test addresses (`/webhook-test/`): use the Production URL.
+- **From Ziffr to Automation.** A Webhook in Ziffr may point at `https://<the Automation name>/webhook/...`; the name is added to `ZIFFR_WEBHOOK_PRIVATE_HOSTS`, beside your own entries, and the call stays inside the stack. That way takes only the production addresses of webhooks and forms (`/webhook/`, `/webhook-waiting/`, `/form/`, `/form-waiting/`), not the editor's test addresses (`/webhook-test/`): use the Production URL. With a tunnel or a proxy of your own, n8n shows that outside address as the Production URL. For a Webhook from Ziffr, replace its host with `automation.internal` (with a domain, the Automation name) and keep the path, as in `https://automation.internal/webhook/your-path`, so the event stays inside the stack.
 - **From Automation to Ziffr.** Automation Templates downloaded from this Ziffr carry an address n8n can reach: your domain (with `ZIFFR_HTTPS_PORT` when it is not 443), or, without a domain, `https://ziffr.internal:8443`, a name that exists only inside the stack. Use it too in a flow you build yourself. `http://localhost` does not work from inside n8n. The certificate of these internal names comes from Caddy's own authority, which only Ziffr and Automation trust.
 - **Separation.** It runs as its own user on a network of its own with the proxy. It reaches neither the database, Auth, PostgREST nor the PDF service, and gets none of Ziffr's secrets. It does reach the internet, as flows need to.
 - Usage data, version checks and templates fetched from n8n's servers are off.

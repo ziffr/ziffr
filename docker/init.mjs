@@ -149,6 +149,14 @@ const UID = { db: 0, app: 1000, migrate: 1001, auth: 1002, rest: 1003, clock: 10
 // The optional PDF service (ADR 0022), on when compose was started with the `pdf` profile. Its secret is shared with the
 // app alone and is all that service knows.
 const pdfOn = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("pdf");
+// The optional ngrok tunnel (compose.yml `tunnel`) goes to Automation's webhooks and forms and needs a token of its own.
+const profiles = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim());
+const tunnelOn = profiles.includes("tunnel");
+if (tunnelOn && !profiles.includes("automation")) fail("The `tunnel` profile needs the `automation` profile: a tunnel leads to Automation's webhooks only.");
+// The token itself is never written or echoed here: only whether there is one.
+if (tunnelOn && !set(env.NGROK_AUTHTOKEN) && !set(env.NGROK_AUTHTOKEN_SET)) {
+  fail("The `tunnel` profile needs NGROK_AUTHTOKEN in the settings file. Set it, or take `tunnel` out of COMPOSE_PROFILES.");
+}
 // The optional Automation (it runs on n8n), on with the `automation` profile (compose.yml). Its name is its own host
 // under the domain, or automation.internal inside the stack without one; compose.yml works it out the same way.
 const automation = (env.COMPOSE_PROFILES ?? "").split(",").map((p) => p.trim()).includes("automation") ? automationSettings() : null;
@@ -328,7 +336,7 @@ function envFile(values) {
  * The first visitor of a fresh n8n may claim it, so its editor is public only with a domain and an owner account: one
  * set here, or one that already exists (ZIFFR_AUTOMATION_OWNER=exists, checked in Automation's database).
  * ZIFFR_AUTOMATION_PUBLIC=hooks opens only webhooks and forms; the editor is then not public. =none opens nothing to the
- * outside: no public site for Automation at all (the editor, webhooks and forms stay on this machine and in the stack).
+ * outside (and refuses the `tunnel` profile): no public site for Automation at all (the editor, webhooks and forms stay on this machine and in the stack).
  * With a domain, webhooks and forms are public in every case (a source system has to reach them); only the editor waits
  * for the owner account. A tunnel or an own reverse proxy goes to the hooks-only port, and ZIFFR_AUTOMATION_WEBHOOK_URL
  * names the address it is reached at.
@@ -345,6 +353,10 @@ function automationSettings() {
   if (!domain && given) fail("ZIFFR_AUTOMATION_DOMAIN needs ZIFFR_DOMAIN: without a domain Automation is reached on this machine only.");
   const exposed = (env.ZIFFR_AUTOMATION_PUBLIC ?? "").trim().toLowerCase() || "all";
   if (!["all", "hooks", "none"].includes(exposed)) fail('ZIFFR_AUTOMATION_PUBLIC must be "all" (the default), "hooks" (only webhooks and forms) or "none" (nothing).');
+  // none means nothing is reached from outside: a tunnel would be exactly that.
+  if (tunnelOn && exposed === "none") {
+    fail("ZIFFR_AUTOMATION_PUBLIC=none allows no tunnel: take `tunnel` out of COMPOSE_PROFILES, or set ZIFFR_AUTOMATION_PUBLIC to \"hooks\".");
+  }
   const port = env.ZIFFR_AUTOMATION_PORT || "5678";
   if (!/^\d{1,5}$/.test(port)) fail("ZIFFR_AUTOMATION_PORT must be a port number.");
   const email = (env.ZIFFR_AUTOMATION_OWNER_EMAIL ?? "").trim();
@@ -380,7 +392,12 @@ function automationSettings() {
   const withPort = httpsPort === "443" ? "" : `:${httpsPort}`;
   // What Ziffr sends to and what a person copies from a webhook; without a domain this name exists inside the stack only.
   // ZIFFR_AUTOMATION_WEBHOOK_URL says it is another one (a tunnel or proxy of your own in front of the hooks-only port).
-  const given_hooks = originOf("ZIFFR_AUTOMATION_WEBHOOK_URL", { httpsOnly: true });
+  const tunnelDomain = tunnelOn ? (env.NGROK_DOMAIN ?? "").trim().toLowerCase() : "";
+  if (tunnelDomain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(tunnelDomain)) {
+    fail("NGROK_DOMAIN must be a host name alone, such as name.ngrok-free.app, without https:// or a path.");
+  }
+  // An address set by hand wins over the tunnel's.
+  const given_hooks = originOf("ZIFFR_AUTOMATION_WEBHOOK_URL", { httpsOnly: true }) || (tunnelDomain ? `https://${tunnelDomain}` : "");
   const hooks = given_hooks || `https://${host}${domain ? withPort : ""}`;
   const hooksPort = env.ZIFFR_AUTOMATION_HOOKS_PORT || "5680";
   if (!/^\d{1,5}$/.test(hooksPort)) fail("ZIFFR_AUTOMATION_HOOKS_PORT must be a port number.");
