@@ -192,6 +192,27 @@ remember() { # name value
     && mv -f "$dir/setup-answers.new" "$dir/setup-answers"
 }
 
+# --- Starter Kits -------------------------------------------------------------------------------------------------------
+
+# Ziffr's Marketplace Keys, public: what a kit's signature is checked with, until the image ships them itself.
+marketplace_keys="signing:mBgt/kid3Q5RnPkG9munuLbanCJYk1fZQ/emb6qOWQQ=,reserve:c5t/6nMP2VCnQHQNWLJp9RDCr9UqoBj9BBraSpJzxBA="
+has_setting() { grep -qE "^[[:space:]]*(export[[:space:]]+)?($1)[[:space:]]*=" "$dir/.env"; }
+# Starter Kit drafts and the Marketplace, on a developer stack only. What the settings file already says is kept, also
+# "off". The connection goes in as a default, so that the Installation settings page can still switch it off.
+starter_kit_settings() {
+  add=""
+  has_setting ZIFFR_PACK_DRAFTS || add="ZIFFR_PACK_DRAFTS=1"
+  has_setting "ZIFFR_MARKETPLACE|ZIFFR_MARKETPLACE_DEFAULT" || add="$add ZIFFR_MARKETPLACE_DEFAULT=on"
+  # Another Marketplace has keys of its own, which its owner names.
+  has_setting "ZIFFR_MARKETPLACE_PUBLIC_KEY|ZIFFR_MARKETPLACE_URL" || add="$add ZIFFR_MARKETPLACE_PUBLIC_KEY='$marketplace_keys'"
+  [ -n "$add" ] || return 0
+  # awk ends a last line that has no line break, so that nothing is glued to it.
+  (umask 077; { awk 1 "$dir/.env"; for line in $add; do say "$line"; done; } > "$dir/.env.new") && mv -f "$dir/.env.new" "$dir/.env" || return 1
+  [ -n "$new_install" ] || lines "  Added to the settings for Starter Kits: drafts, and the" \
+    "  Marketplace (your server talks to marketplace.ziffr.net)." \
+    "  To switch it off: Installation settings, Marketplace."
+}
+
 # --- Questions ---------------------------------------------------------------------------------------------------------
 
 intro_head() {
@@ -226,6 +247,11 @@ intro() {
     "  3  Sign in and become the administrator (you, in your browser)"
   if [ -n "$domain" ]; then lines "  4  Protect n8n (you, in your browser)" "  5  Connect your assistant (you)"
   else say "  4  Connect your assistant (you)"; fi
+  lines "" \
+    "So that you can make and publish Starter Kits, this stack" \
+    "has Starter Kit drafts and the Marketplace switched on: your" \
+    "server talks to marketplace.ziffr.net. To switch the" \
+    "Marketplace off: Installation settings, Marketplace."
   lines "" "Ziffr itself is under the Business Source License 1.1:" \
     "  https://github.com/ziffr/ziffr/blob/$license_ref/LICENSE" ""
 }
@@ -742,6 +768,7 @@ fi
 # On every start: the folder and the settings file are the owner's alone, whatever was done to them since.
 chmod 700 "$dir"
 chmod 600 "$dir/.env"
+[ "$command" != start ] || starter_kit_settings || die "The settings could not be written." "Check that the disk has space, then run: sh dev-stack.sh"
 # The settings file decides, not what this shell happens to have.
 unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT ZIFFR_AUTOMATION_PUBLIC ZIFFR_AUTOMATION_OWNER ZIFFR_AUTOMATION_EDITOR_URL ZIFFR_AUTOMATION_WEBHOOK_URL COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
 # n8n is this machine's way to Automation (the stack helper's); n8n_public is the one people and assistants use.
