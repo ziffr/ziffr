@@ -149,6 +149,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_PAGE_VIEW_SCRIPT`, `ZIFFR_PAGE_VIEW_DOMAIN` | A page view script of your own analytics, and the site's domain there. Off unless the script is set: see [Page view script](#page-view-script) |
 | `ZIFFR_PDF_RENDER_URL`, `ZIFFR_PDF_SECRET` | The optional service that makes PDF files of Decks on the server: its address and a secret of at least 32 characters shared with it. Docker sets both when `COMPOSE_PROFILES=pdf` is set ([PDF files made on the server](https://github.com/ziffr/ziffr/blob/main/docker/README.md#pdf-files-made-on-the-server-optional)). The service reads the secret from `ZIFFR_PDF_SECRET` or the file in `ZIFFR_PDF_SECRET_FILE`, finds its browser or takes `ZIFFR_PDF_BROWSER`, listens on `ZIFFR_PDF_PORT` (`3100`), and gets its files from the `init` step in `ZIFFR_PDF_DIR` |
 | `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection for [Starter Kits](packs.md): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also under **Feature access** on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Packs are those that come with Ziffr or installed from a file |
+| `ZIFFR_MARKETPLACE_SIGNALS` | Anonymous counts, `on` unless set to `off`: with the Marketplace connection on, the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited. See [what your server sends to the Marketplace](#what-your-server-sends-to-the-marketplace). |
 | `ZIFFR_MARKETPLACE_PUBLIC_KEY` | Marketplace Keys Ziffr trusts besides its own, for a Marketplace you run yourself ([your own key](#a-marketplace-key-of-your-own)); never set on a page |
 | `ZIFFR_ALLOW_PRIVATE_MARKETPLACE` | `1` lets the Marketplace address be inside this server's network; off by default |
 | `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
@@ -176,6 +177,19 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 The console sends the browser to `/console-signin?state=...&code_challenge=...` (PKCE S256). Ziffr sends it back to `ZIFFR_CONSOLE_URL` with `code` and the same `state`. The console then posts `code` and `code_verifier` as a form to `/console-signin/token`, with `Authorization: Bearer <ZIFFR_CONSOLE_SECRET>`, and gets the person's address. A code works once, for one minute. Ziffr never takes the address to return to from the browser. Ziffr vouches for any Owner or Admin of any Workspace on this server who gave a second-factor code in the last 8 hours, so the console must admit only addresses on its own list. Keep a sign-in of the console's own for when Ziffr is down.
 
 **The Server section.** A console can also show its pages inside Ziffr. Set `ZIFFR_CONSOLE_SOCKET` in the app's environment to the Unix socket the console answers on, mounted into the app's containers; with `ZIFFR_CONSOLE_URL` and `ZIFFR_CONSOLE_SECRET` set too, Owners and Admins get a **Server** item in their menu. Ziffr posts JSON to `/portal/api` on the socket, with a bearer key derived from the secret. Forms that carry a secret are posted by the browser to an address on your site: add the route for it in a file under `/etc/caddy/site.d/` in the proxy container, which Ziffr's site block imports. Without these settings nothing changes and nothing is shown. A managed server sets all of this itself.
+
+#### What your server sends to the Marketplace
+
+Nothing while the Marketplace connection is off, which is the default. With it on, only your server connects, never a person's browser, and it sends:
+
+| When | What goes out |
+| --- | --- |
+| Someone opens or searches the Starter Kits | The words, filters and tag chosen, and your Ziffr version |
+| A Starter Kit's page, preview or set-up | The kit's publisher and name, and the version; for comments, the page number |
+| Once a day | The installed Marketplace Starter Kits (for the whole server, not by Workspace) and your Ziffr version, to learn of newer versions |
+| A Starter Kit is installed, favourited or unfavourited | The kit's publisher and name and which of the three (`ZIFFR_MARKETPLACE_SIGNALS=off` stops this) |
+
+No request carries a person, a Workspace, its data or a server identity. The request with the counts names the program only as `Ziffr`, without a version, and nothing is sent from the demo or a Practice Workspace. As with any connection, the Marketplace sees your server's network address; for the counts it keeps only a scrambled value of it for the current day. Rating, commenting and reporting happen on the Marketplace's own site, under your own account there.
 
 ### 4. Build and run
 

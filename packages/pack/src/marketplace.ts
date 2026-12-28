@@ -487,8 +487,9 @@ export const statusFindings = (problems: readonly Problem[]): StatusFinding[] =>
 
 /** A Signal as a Ziffr server sends it. */
 export type MarketplaceSignal = { kit: string; signal: "installed" | "favourited" | "unfavourited" };
-/** A Comment or Reply, and a page of them, as a Marketplace answers. */
+/** A Comment or Reply as a Marketplace answers it. */
 export type MarketplaceReply = { id: number; name: string; byAuthor: boolean; at: string; text: string };
+/** A page of a Starter Kit's Comments as a Marketplace answers it. */
 export type MarketplaceComments = { comments: (MarketplaceReply & { replies: MarketplaceReply[] })[]; total: number; more: boolean; writeAt: string };
 
 /** The kinds of answers a service sends, and the requests it receives. */

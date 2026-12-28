@@ -107,6 +107,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `updateFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplaceUpdates` (marketplace.ts): the Marketplace
 - `marketplaceReportLinks` (marketplace.ts): the Marketplace
+- `kitComments` (marketplace.ts): the Marketplace; the comments are read and written there, a program asks the Marketplace itself
 - `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
 - `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
 - `otherNamesFromEntry` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (spec 0042 ticket #2507); the API reaches it through `createMetric`
@@ -846,6 +847,7 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `signalKit` (kit-signals.ts): sent by Ziffr itself after an install or a favourite (spec 0141); no program sends it
 - `afterArchived` (archived-metrics.ts): what follows an archiving written elsewhere (a Promotion); the API archives through `archiveMetric`
 - `afterRestored` (archived-metrics.ts): the same for a Metric brought back; the API uses `restoreMetric`
 - `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it

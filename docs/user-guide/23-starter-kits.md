@@ -32,9 +32,17 @@ Owners and Admins are also led here from empty pages: an empty Dashboards, Metri
 
 Each Starter Kit is a card with a sample drawing or its logo, its name, one sentence, who made it, whether it is free or what it costs, **Contains** (such as Metrics and Dashboards), **Works with** (the systems it takes numbers from) and whether it is installed. The heart marks it as a **Favourite**; only you see your Favourites.
 
-Filter with the column on the left (on a phone, **Filter**): **Contains**, **Created by** (From Ziffr, Partner, Community), **Business function**, **Works with**, **Price**, **Industry**, **Company size** and **Kind of customer**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z** or **Newest**. The same filters stay as you change tabs.
+Filter with the column on the left (on a phone, **Filter**): **Contains**, **Created by** (From Ziffr, Partner, Community), **Business function**, **Works with**, **Price**, **Industry**, **Company size** and **Kind of customer**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
 
-A Starter Kit from the Marketplace shows **Contains**, **Works with**, Partner and its date only where the Marketplace says them.
+A Starter Kit from the Marketplace shows **Contains**, **Works with**, Partner and its date only where the Marketplace says them. **Works with** in the filter column offers systems Ziffr has an Automation Template for, and systems that at least two publishers name.
+
+### Ratings, comments and counts
+
+A Starter Kit from the Marketplace shows its average rating as stars with the number of ratings, or **No ratings yet**, and how often it was installed and favourited. Its page also shows the comments people wrote on the Marketplace, with their replies, 20 at a time (**Show older comments**). The publisher's answers are marked **Publisher**. They are other people's words, shown as plain text: links in them cannot be clicked. To rate, comment or report, use **Rate, comment or report on the Marketplace** under the comments; you write on the Marketplace, not in Ziffr.
+
+### Anonymous counts
+
+When the Marketplace connection is on, your server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited, so that the counts are right. It sends the Starter Kit's name on the Marketplace (publisher and name) and which of the three happened, and nothing else: no person, no Workspace, no server identity and no Ziffr version. As with any request, the Marketplace sees your server's network address; it keeps no record of it beyond a scrambled value for the current day, used to stop inflated counts. A preview, a set-up you do not finish, an update and a file you import send nothing, and neither does a demo or a Practice Workspace. An Installation Admin turns this off with [**Anonymous counts**](29-installation-settings.md#marketplace).
 
 ## Use this Starter Kit
 
@@ -157,7 +165,7 @@ Texts aimed at assistants need the tick **I read the words aimed at assistants.*
 
 If your server cannot reach the Marketplace, or it has not admitted your Ziffr yet, the page says **The Marketplace is not reachable at the moment. Please check back later.** with **Check again**. **Import from file** and **Installed** work as before. Ziffr's built-in Starter Kits are not offered meanwhile; whoever runs the Installation can switch the connection off to get them back.
 
-**What is sent.** Opening a page asks the Marketplace for the newest Starter Kits and says which Ziffr version you run. A search also sends the words, filters and tag you chose. Your server fetches each shown file to draw cards and keeps the drawing for up to an hour. A Starter Kit's page fetches the named version, and so does each check during the set-up and **Set it up**. Nothing about your Workspace, your profile or you is sent; suggestions are worked out on your server. Once a day Ziffr asks which installed Starter Kits from the Marketplace, or that came with Ziffr, have newer versions.
+**What is sent.** Opening a page asks the Marketplace for the newest Starter Kits and says which Ziffr version you run. A search also sends the words, filters and tag you chose. Your server fetches each shown file to draw cards and keeps the drawing for up to an hour. A Starter Kit's page fetches the named version, and so does each check during the set-up and **Set it up**. Nothing about your Workspace, your profile or you is sent; suggestions are worked out on your server. Opening a Starter Kit's page also asks for its comments, and an install or a favourite sends one [anonymous count](#anonymous-counts). Once a day Ziffr asks which installed Starter Kits from the Marketplace, or that came with Ziffr, have newer versions.
 
 ## Search and tags
 
