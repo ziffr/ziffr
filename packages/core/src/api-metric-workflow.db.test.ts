@@ -141,10 +141,10 @@ describe("a Metric's Workflow with a key", () => {
     const metric = await w.metric(ben, { name: "Revenue" });
     const key = await keyFor(w, ben);
     // A Workflow that decides who sees values is joined in Ziffr; so is leaving it, which would drop its Approvals.
-    await expect(updateMetricWithKey(key, metric.slug, { workflow: approves })).rejects.toThrow(/Approve or Tell step/);
+    await expect(updateMetricWithKey(key, metric.slug, { workflow: approves })).rejects.toThrow(/Approve, Tell, checklist or Send Snapshot step/);
     expect((await getMetric(key, metric.slug)).workflow).toBeNull();
     await setMetricWorkflow(w.actor(ben, "member"), metric.id, approves);
-    await expect(updateMetricWithKey(key, metric.slug, { workflow: plain })).rejects.toThrow(/out of a Workflow that has an Approve or Tell step/);
+    await expect(updateMetricWithKey(key, metric.slug, { workflow: plain })).rejects.toThrow(/out of a Workflow that has an Approve, Tell, checklist or Send Snapshot step/);
     await expect(updateMetricWithKey(key, metric.slug, { workflow: null })).rejects.toBeInstanceOf(WorkflowChoiceRefused);
     expect((await getMetric(key, metric.slug)).workflow?.name).toBe("Approved");
   });

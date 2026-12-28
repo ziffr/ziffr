@@ -12,7 +12,7 @@ import { mailHostResolver } from "./mail-hosts";
 import { createWebhook } from "./webhooks";
 import { workspace } from "./test/db-fixtures";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
-import { setUnusualValueCheckWithKey } from "./api-metrics";
+import { setUnusualValueCheckWithKey, updateMetricWithKey } from "./api-metrics";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -199,6 +199,13 @@ describe("who approves and who is told", () => {
     expect((await setUnusualValueCheckWithKey(trusted, metric.slug, { change_pct: 500 })).check?.change_pct).toBe(500);
     const locked = await createWorkflowWithKey(plain, { name: "Locked", steps: [{ type: "publish", lock: true }] });
     await expect(deleteWorkflowWithKey(plain, locked.id)).rejects.toThrow(/lock when publishing/);
+    // Nor does a Metric leave the lock, for none or for a Workflow without it.
+    const held = await createWorkflowWithKey(plain, { name: "Held", steps: [{ type: "publish", lock: true }] });
+    const open = await createWorkflowWithKey(plain, { name: "Open" });
+    await setMetricWorkflow(w.actor(sara, "owner"), metric.id, held.id);
+    for (const workflow of [null, open.id]) await expect(updateMetricWithKey(editing, metric.slug, { workflow })).rejects.toThrow(/lock when publishing/);
+    await updateMetricWithKey(editing, metric.slug, { workflow: locked.id });
+    await updateMetricWithKey(trusted, metric.slug, { workflow: null });
     await deleteWorkflowWithKey(programs, locked.id);
     // Parts left out change nothing of them; and deleting one that holds an Approval gate needs the scope too.
     expect((await updateWorkflowWithKey(plain, made.id, { name: "Renamed" })).steps).toEqual(changed.steps);

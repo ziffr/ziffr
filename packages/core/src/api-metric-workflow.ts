@@ -9,7 +9,7 @@ import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
 import { periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
-import { WorkflowRefused } from "./workflows";
+import { WorkflowRefused, hasPeopleStep, loosening } from "./workflows";
 import { dueDate, workingPeriod } from "./workflow-rules";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { askingHour, nextAskingRun } from "./asking-schedule";
@@ -36,8 +36,6 @@ export type ApiNextAsked = { day: string; hour: number; time_zone: string };
 
 /** What a Workflow reference names: its id (a number) or its exact name (not case sensitive). */
 export type WorkflowRef = number | string;
-
-const hasPeopleStep = (c: WorkflowConfig) => (c?.steps ?? []).some((s) => s.type === "approve" || s.type === "tell");
 
 /** The creator's own Workflow a program named, by id or exact name; nobody else's, as for the Workflow endpoints. */
 async function ownWorkflow(creator: Actor, ref: WorkflowRef): Promise<{ id: number; name: string; config: WorkflowConfig }> {
@@ -69,17 +67,21 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   // A yes in chat (spec 0138) never starts or ends Approvals or telling: the list there cannot show what that does.
   const people = !opts.noPeopleSteps && (await mayChoosePeople(actor));
   let target: number | null = null;
+  let next: WorkflowConfig | null = null;
   if (ref !== null) {
     const w = await ownWorkflow(creator, ref);
-    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its new Workflow has an Approve or Tell step, which decides who sees its values. Do it in Ziffr." : "This key cannot put a Metric into a Workflow that has an Approve or Tell step: that decides who sees its values. Do it in Ziffr.");
+    if (!people && hasPeopleStep(w.config)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its new Workflow has an Approve, Tell, checklist or Send Snapshot step, which decides who sees its values. Do it in Ziffr." : "This key cannot put a Metric into a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who sees its values. Do it in Ziffr.");
     target = w.id;
+    next = w.config;
   }
-  // Leaving such a Workflow (for none or another) would drop its Approvals, so it is the same decision.
+  // Leaving such a Workflow (for none or another) would drop its Approvals or its lock, so it is the same decision.
   const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", creator.workspaceId).maybeSingle();
   const current = (row?.workflow_id as number | null | undefined) ?? null;
   if (current !== null && current !== target && !people) {
     const w = await openWorkflowRow(creator.workspaceId, (await db().from("workflows").select("id, config").eq("id", current).eq("workspace_id", creator.workspaceId).maybeSingle()).data);
-    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its Workflow has an Approve or Tell step, so leaving it would drop its Approvals. Do it in Ziffr." : "This key cannot take a Metric out of a Workflow that has an Approve or Tell step: that would drop its Approvals. Do it in Ziffr.");
+    if (w && hasPeopleStep(w.config as WorkflowConfig)) throw new WorkflowChoiceRefused(opts.noPeopleSteps ? "Its Workflow has an Approve, Tell, checklist or Send Snapshot step, so leaving it would drop its Approvals. Do it in Ziffr." : "This key cannot take a Metric out of a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that would drop its Approvals. Do it in Ziffr.");
+    const why = w && loosening(w.config as WorkflowConfig, next);
+    if (why) throw new WorkflowChoiceRefused(why);
   }
   return { id: target, from: current };
 }

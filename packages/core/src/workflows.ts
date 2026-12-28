@@ -222,18 +222,27 @@ export class WorkflowRefused extends Error {
   constructor(message: string) { super(message); this.name = "WorkflowRefused"; }
 }
 
-/** The steps that name people: who approves, who a Tell step or a Checklist Item tells or gives its Task to, who gets a Snapshot. A key without "workflows:people" cannot change them. */
-const peopleSteps = (c: WorkflowConfig) => JSON.stringify(c.steps.filter((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot"));
+/** The kinds of step that name people: who approves, who a Tell step or a Checklist Item tells or gives its Task to, who gets a Snapshot. */
+const NAMES_PEOPLE = new Set<string>(["approve", "tell", "checklist", "send_snapshot"]);
+const peopleSteps = (c: WorkflowConfig) => JSON.stringify(c.steps.filter((s) => NAMES_PEOPLE.has(s.type)));
+/** Whether a Workflow has a step that names people, which a key without "workflows:people" neither drops nor adds. */
+export const hasPeopleStep = (c: WorkflowConfig | null | undefined): boolean => (c?.steps ?? []).some((s) => NAMES_PEOPLE.has(s.type));
 
-/** What a key without "workflows:people" may not loosen, whichever way it writes: the check step behind an Approval
- * that holds back only Unusual Values (it decides what is held), and the lock when publishing. `next` is null when the
- * Workflow is deleted. */
-function refuseLoosening(was: WorkflowConfig, next: WorkflowConfig | null): void {
+/** What a key without "workflows:people" may not loosen, whichever way it goes from the Workflow `was` to `next` (null:
+ * none, as when it is deleted or a Metric leaves it): the check step behind an Approval that holds back only Unusual
+ * Values (it decides what is held), and the lock when publishing. Returns why it is refused, or null. */
+export function loosening(was: WorkflowConfig, next: WorkflowConfig | null): string | null {
   const holdsUnusual = was.steps.some((x) => x.type === "approve" && x.values !== "every");
   const checks = (c: WorkflowConfig) => JSON.stringify(c.steps.filter((x) => x.type === "check"));
-  if (next && holdsUnusual && checks(was) !== checks(next)) throw new WorkflowRefused("This Workflow's Approve step holds back Unusual Values, so its check step stays as it is; change it in Ziffr.");
+  if (next && holdsUnusual && checks(was) !== checks(next)) return "This Workflow's Approve step holds back Unusual Values, so its check step stays as it is; change it in Ziffr.";
   const locks = (c: WorkflowConfig | null) => Boolean(c?.steps.some((x) => x.type === "publish" && x.lock === true));
-  if (locks(was) && !locks(next)) throw new WorkflowRefused("This key cannot turn off the lock when publishing, or delete a Workflow that has it; do that in Ziffr.");
+  if (locks(was) && !locks(next)) return "This key cannot turn off the lock when publishing, or delete or leave a Workflow that has it; do that in Ziffr.";
+  return null;
+}
+
+function refuseLoosening(was: WorkflowConfig, next: WorkflowConfig | null): void {
+  const why = loosening(was, next);
+  if (why) throw new WorkflowRefused(why);
 }
 
 /** A Workflow of the actor's workspace that the actor owns, or Forbidden; returns its stored steps. */
@@ -398,7 +407,7 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
   if (opts.keepPeople) {
     const { data } = await db().from("workflows").select("id, config, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single();
     const stored = ((await openWorkflowRow(actor.workspaceId, data))?.config as WorkflowConfig | undefined) ?? { dueWorkingDays: 0, steps: [] };
-    if (stored.steps.some((s) => s.type === "approve" || s.type === "tell" || s.type === "checklist" || s.type === "send_snapshot")) throw new WorkflowRefused("This key cannot delete a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who approves and who is told.");
+    if (hasPeopleStep(stored)) throw new WorkflowRefused("This key cannot delete a Workflow that has an Approve, Tell, checklist or Send Snapshot step: that decides who approves and who is told.");
     refuseLoosening(stored, null);
     seen = data!.updated_at as string;
   }
