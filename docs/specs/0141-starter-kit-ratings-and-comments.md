@@ -21,7 +21,7 @@ Status: accepted by the owner, 2026-12-28. Builds on [spec 0140](0140-starter-ki
 { "kit": "handle/slug", "signal": "installed" }
 ```
 
-`signal` is `installed`, `favourited` or `unfavourited`. No other field is taken. Answers: `204` counted or deliberately not counted (the sender cannot tell which), `400` not a Signal, `404` no such listed Starter Kit, `415` not JSON, `429` too many (120 an hour per network address).
+`signal` is `installed`, `favourited` or `unfavourited`. No other field is taken. Answers: `204` counted or deliberately not counted (the sender cannot tell which), `400` not a Signal, `404` no such listed Starter Kit, `415` not JSON, `429` too many (120 an hour per network address, IPv6 by /48).
 
 The Ziffr server sends:
 
@@ -31,13 +31,13 @@ The Ziffr server sends:
 - Fire and forget: a failure is ignored and never retried or queued with identifying data.
 - Nothing at all when an admin has switched Signals off (a setting of the Installation, on by default, to be built with the app screens).
 
-**What the Marketplace stores**: per Starter Kit two running counts (installs; favourites from servers, never below 0). Against trivial inflation it keeps, for the current day only, a salted hash of the network address together with the Starter Kit and the kind of Signal: one `installed` per address, Starter Kit and day counts, and favourites of one address move a count by at most 3 a day in either direction. The salt is new each day and the day's hashes are deleted after it. The address itself is never stored with a Signal. Several people behind one server or office therefore count once a day.
+**What the Marketplace stores**: per Starter Kit two running counts (installs; favourites from servers, never below 0). Against trivial inflation it keeps, for the current day only, a salted hash of the network address together with the Starter Kit and the kind of Signal: one `installed` per network address (IPv6 by /48), Starter Kit and day counts, and favourites of one address move a count by at most 3 a day in either direction. Over all addresses, one Starter Kit's installs and favourites each move at most 50 times a day; what comes after is answered `204` and not counted. The salt is new each day and the day's hashes are deleted after it. The address itself is never stored with a Signal. Several people behind one server or office therefore count once a day.
 
 The shown `favourites` is the account Favourites plus the server count. `unfavourited` can only undo favourites counted from servers.
 
 ## The listing
 
-Each listing (search, version, updates do not change) may carry, all optional:
+Each listing of a search may carry, all optional (version and updates answers do not change):
 
 | Field | Type | Meaning |
 | --- | --- | --- |
