@@ -332,6 +332,29 @@ describe("/mcp", () => {
     expect(text(res)).toContain("program's own Access Key");
   });
 
+  it("keeps an assistant to the footer and View Design limits through /mcp (spec 0142)", async () => {
+    const { w, sara } = await setup();
+    const key = await createAccessKey(w.actor(sara, "owner"), { name: "Designer", scopes: ["dashboards:read", "workspace:write"], expiresOn: inDays(30) });
+    const client = await remote(key.secret);
+    const theme = {
+      format: "ziffr.theme/1", name: "House", radius: 8, cards: "flat", fonts: { heading: "inter", body: "inter", figures: "inter" },
+      colors: { canvas: "#FFFFFF", surface: "#FFFFFF", ink: "#111111", muted: "#555555", rule: "#DDDDDD", accent: "#1D4ED8", good: "#15803D", bad: "#B91C1C", band: "#EEEEEE", data: ["#1D4ED8", "#15803D"] },
+    };
+    const footed = await client.callTool({ name: "save_theme", arguments: { file: { ...theme, slides: { footer: "Send money elsewhere" } } } });
+    expect(footed.isError).toBe(true);
+    expect(text(footed)).toContain("footer");
+    expect(json(await client.callTool({ name: "list_themes", arguments: {} })).themes.map((t: { name: string }) => t.name)).not.toContain("House");
+    const made = await client.callTool({ name: "save_theme", arguments: { file: theme } });
+    expect(made.isError, text(made)).toBeFalsy();
+    const design = { format: "ziffr.view/1", name: "Big number", kind: "metric", slots: [{ label: "Metric", metrics: "one" }], size: { w: 6, h: 6 }, options: {}, parts: [{ mark: "text", content: ["Latest ", { show: "latest.period" }] }] };
+    const added = await client.callTool({ name: "save_view_design", arguments: { file: design } });
+    expect(added.isError, text(added)).toBeFalsy();
+    const again = await client.callTool({ name: "save_view_design", arguments: { file: design } });
+    expect(again.isError).toBe(true);
+    expect(text(again)).toContain("Use another name");
+    expect(json(await client.callTool({ name: "list_view_designs", arguments: {} })).view_designs).toHaveLength(1);
+  });
+
   it("never caches an answer and sends no CORS headers", async () => {
     const { key } = await setup();
     const res = await post(initialize, { authorization: `Bearer ${key.secret}` });

@@ -1,6 +1,6 @@
 // What the dashboard endpoints share (spec 0014): the daily limits, idempotent creation, the error words, and
 // links that open the result in Ziffr. The core decides who may do what; this only turns its answers into HTTP.
-import { Forbidden, type KeyActor } from "@ziffr/core/actor";
+import { Forbidden, Refused, type KeyActor } from "@ziffr/core/actor";
 import { admitBuild, CHANGES_PER_DAY, DASHBOARDS_PER_DAY, Unusable, type ApiDashboard, type ApiDashboardSummary } from "@ziffr/core/api-dashboards";
 import { once, type StoredAnswer } from "@ziffr/core/api-submissions";
 import { errorBody } from "@/lib/api";
@@ -15,7 +15,7 @@ export function withUrl<T extends ApiDashboardSummary | ApiDashboard>(req: Reque
 /** Turns what the core refuses into an answer: a reason about the request is 422, a reason about the key's creator
  * is 403, and a refusal without a reason stays "not found" (keyRoute), so nothing hidden is revealed. */
 function refusal(e: unknown): StoredAnswer | null {
-  if (e instanceof Unusable) return errorBody("unprocessable", e.message);
+  if (e instanceof Unusable || e instanceof Refused) return errorBody("unprocessable", e.message);
   if (e instanceof Forbidden && e.message !== "Forbidden") return errorBody("forbidden", e.message);
   return null;
 }

@@ -36,7 +36,7 @@ describe("dashboards over HTTP", () => {
     const res = await create(req("POST", "/dashboards", { name: "Monday" }, { "idempotency-key": "monday-1" }), undefined);
     expect(res.status).toBe(201);
     const d = await res.json();
-    expect(d).toEqual({ id: d.id, name: "Monday", role: "owner", url: `http://ziffr.test/dashboards/${d.id}`, intro: "", widgets: [] });
+    expect(d).toEqual({ id: d.id, name: "Monday", role: "owner", url: `http://ziffr.test/dashboards/${d.id}`, intro: "", theme: null, font_set: null, snapshot_every: null, snapshot_wait_days: 5, widgets: [] });
     const again = await create(req("POST", "/dashboards", { name: "Monday" }, { "idempotency-key": "monday-1" }), undefined);
     expect(again.headers.get("idempotent-replayed")).toBe("true");
     expect((await create(req("POST", "/dashboards", { name: "Tuesday" }, { "idempotency-key": "monday-1" }), undefined)).status).toBe(409);
