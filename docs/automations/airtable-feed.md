@@ -6,7 +6,7 @@ It is an [Automation Template](../../GLOSSARY.md): a file you import into your o
 
 <!-- tried:start n8n/airtable (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
-An earlier version was tried on 2026-12-11 against a real Airtable base through n8n's Airtable node (reading half only). This version has not been. 8 records, German field names, a currency and a date field and an empty result were read, with the sending step replaced by a node that returned what it would send; the values read were the values in the table. The sending half, with a real Ziffr Feed Key, was not tried.
+An earlier version was tried on 2026-12-28 against a real Airtable test base, through n8n into a test Ziffr (next.ziffr.net). This version has not been. The whole flow ran: it read from the source and sent to Ziffr.
 
 <!-- tried:end -->
 
