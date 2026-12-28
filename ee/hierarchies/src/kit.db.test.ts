@@ -7,6 +7,7 @@ import { addToPackDraft, createPackDraftFromWorkspace, packDraftItems } from "@z
 import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
 import { exportOptions, exportPack } from "@ziffr/core/pack-export";
 import { setUpFromPack } from "@ziffr/core/pack-setup";
+import { setUpPackHierarchies, startOptions } from "@ziffr/core/pack-start";
 import { installPackFile } from "@ziffr/core/packs";
 import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { workspace } from "@ziffr/core/test/db-fixtures";
@@ -63,6 +64,17 @@ describe("a Hierarchy in a Starter Kit", () => {
     expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual(["Sales"]);
     expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual([]);
     expect((await listHierarchies(b.actor)).map((h) => h.name)).toEqual(["Sales"]);
+  });
+
+  it("is offered and made by the guided start where the kit holds nothing else", async () => {
+    const a = await withTree();
+    const { text } = await exportPack(a.actor, MANIFEST, { hierarchies: [a.id] });
+    const b = await ws("kit-tree-only");
+    const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
+    expect((await startOptions(b.actor, { install })).hierarchies).toEqual({ names: ["Sales"], missing: 1, refusal: null });
+    expect(await setUpPackHierarchies(b.actor, install)).toEqual({ made: ["Sales"], byHand: [] });
+    expect((await startOptions(b.actor, { install })).hierarchies).toEqual({ names: ["Sales"], missing: 0, refusal: null });
+    await expect(setUpPackHierarchies(a.actor, install)).rejects.toThrow();
   });
 
   it("keeps planned changes of later months out", async () => {
