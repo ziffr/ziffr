@@ -13,4 +13,8 @@ describe("a widget's target and Comparisons", () => {
     expect(checkedSettingsShape({ compareTarget: false })).toEqual({ ok: true, settings: { compareTarget: false } });
     expect(checkedSettingsShape({ compareTarget: "no" }).ok).toBe(false);
   });
+
+  it("keeps the chosen columns of a Variance table", () => {
+    expect(settingsOf({ varianceColumns: ["target"] }, new Map()).settings).toEqual({ varianceColumns: ["target"] });
+  });
 });
