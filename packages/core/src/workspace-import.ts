@@ -55,6 +55,7 @@ import { deckTemplateFromFile } from "./deck-template-file";
 import { workflowTemplateFromFile } from "./workflow-template-file";
 import { fromWorkflowTemplate } from "./team-templates";
 import { makeDeckFromTemplate } from "./deck-write";
+import { deckMetricIds } from "./visibility";
 import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { restoreKits } from "./workspace-export-kits";
@@ -156,6 +157,8 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "looks" | "peopl
   tagsLeftOut?: number;
   /** Allowed ranges a file carried that were not kept (a range its own targets lie outside of). */
   rangesLeftOut?: number;
+  /** Metrics of a deck that the slides Ziffr made do not show, because a deck has a largest size. */
+  deckMetricsLeftOut?: number;
   /** Restored values that lie outside their Metric's Allowed range: reported, never held or changed (a restore puts back what was exported; spec 0107). */
   valuesOutsideRange?: number;
   /** Version 4 (spec 0111): what was brought in, and what a rule left out. Notes, Locks, Alerts (always paused) and Contacts (a name and an address). */
@@ -994,7 +997,14 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         if (fills.some((list) => list.length)) {
           // Theme and fonts come from the template's body; the template itself was only the way in.
           deckId = (await makeDeckFromTemplate(actor, { template: tpl.id, name: r.deck.name, fills })).id;
-          await db().from("team_templates").delete().eq("id", tpl.id).eq("workspace_id", workspaceId);
+          const { error: leftOver } = await db().from("team_templates").delete().eq("id", tpl.id).eq("workspace_id", workspaceId);
+          if (leftOver) throw new Error("A deck's template could not be removed.");
+          // A made deck has a largest size: the Metrics that did not fit are counted, never dropped silently.
+          const { data: made, error: unread } = await db().from("decks").select("document, made").eq("id", deckId).eq("workspace_id", workspaceId).single();
+          if (unread || !made) throw new Error("A deck could not be kept.");
+          const shown = new Set(deckMetricIds(made.document, made.made));
+          const missing = new Set(fills.flat().filter((m) => !shown.has(m))).size;
+          if (missing) bump("deckMetricsLeftOut", missing);
         } else {
           deckId = await createDeck(actor, r.deck.name);
           if (themeId !== null) await setDeckTheme(actor, deckId, themeId);
