@@ -20,7 +20,7 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
             <p className="break-words text-xs text-muted-foreground">Sends to: {f.report.sends.join(", ") || "no address seen in the flow"}</p>
             {f.report.needsPerson ? (
               <div className="text-xs">
-                <p className="font-medium text-destructive">Look at this flow before you accept it:</p>
+                <p className="font-medium">Check this before you accept the flow:</p>
                 <ul className="list-disc pl-4">
                   {f.report.flags.map((x, i) => <li key={i} className="break-words">{x.node ? `“${x.node}” ` : "The flow "}{x.text}.</li>)}
                 </ul>
@@ -28,9 +28,9 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
             ) : (
               <p className="text-xs text-muted-foreground">Nothing was flagged. This reading cannot show what a service does with what it gets.</p>
             )}
-            {f.readsEnvironment && <p className="text-xs font-medium text-destructive">Warning: may read your n8n server&rsquo;s environment variables or stored secrets, which can hold passwords and keys. It could send them elsewhere.</p>}
+            {f.readsEnvironment && <p className="text-xs font-medium text-destructive">Code or an expression in this flow could read your n8n server&rsquo;s environment variables or stored secrets, which can hold passwords and keys, and send them on.</p>}
             {f.startsFromOutside && <p className="text-xs">Can be, or may be, started from outside through a web address that others can call.{f.openWebhook ? " Ziffr cannot see that it asks for authentication, so anyone who knows the address may be able to call it." : ""}</p>}
-            {f.runsCode && <p className="text-xs">May run code (a code node, or a kind Ziffr does not know), so it may call other addresses.</p>}
+            {f.runsCode && <p className="text-xs">Has code that is not from a Ziffr template, or a kind of node Ziffr does not know. It may call addresses other than the ones above.</p>}
             {extra?.(f)}
           </li>
         ))}

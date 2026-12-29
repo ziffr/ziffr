@@ -3,6 +3,7 @@
 // Security: the flow is untrusted. The report never calls a flow safe: what cannot be read from it is said as "cannot
 // tell", a node of an unknown kind is flagged, and only hosts are named, never a path, query or user name.
 import { canonical, clean, flowPayload, holdsCode, hostOf, NO_CODE, nodeHosts, reachesEnvironment, webEntry } from "./flow-facts.js";
+import { isZiffrCode } from "./ziffr-code.js";
 
 /** What a flag is about: an address beside the source and Ziffr, a copy by mail, chat or file, code, an address or an
  * action that cannot be told, or a node of a kind that is not known. */
@@ -161,7 +162,10 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
     // What the address rules below read themselves; every other address in the node is checked at the end.
     let rest: unknown = n.parameters;
     if (n.parameters !== undefined && !plain(n.parameters)) flag("cannot-tell", "has settings in a shape that is not known");
-    if (holdsCode(n)) flag("code", "runs code, which can read and send anything the flow can reach");
+    const shipped = isZiffrCode(n);
+    if (holdsCode(n)) {
+      if (!shipped) flag("code", "runs code that is not from a Ziffr template, so read it: code can read and send what the flow works with");
+    }
     else if (reachesEnvironment(n.parameters)) flag("code", "reads the server's environment variables or stored secrets");
     const entry = webEntry(n);
     const answer = () => {
@@ -207,7 +211,7 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
     } else if (type === `${BASE}emailReadImap`) {
       use("your mailbox", true, false);
     } else if (CODE_NODES.has(type)) {
-      if (!holdsCode(n)) flag("code", "is a node that runs code");
+      if (!holdsCode(n)) flag("code", "is a kind of node that runs code");
     } else if (LOCAL.has(type)) {
       // Works on what the flow holds.
     } else if (NO_CODE.has(type)) {
@@ -224,7 +228,8 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
     } else {
       flag("unknown-node", `is of a kind that is not known (${clean(n.type, 120) || "unnamed"}), so what it reads and sends cannot be told`);
     }
-    others.push({ node, ...nodeHosts({ parameters: rest }) });
+    // Addresses written in Ziffr's own code are links and examples; that code calls nobody.
+    if (!shipped) others.push({ node, ...nodeHosts({ parameters: rest }) });
   }
   const covered = new Set(uses.map((u) => u.address));
   for (const { node, hosts, dynamic } of others) {
@@ -248,7 +253,7 @@ export function flowReportLines(report: FlowReport): string[] {
   return [
     `Reads from: ${report.reads.join(", ") || "no address seen in the flow"}`,
     `Sends to: ${report.sends.join(", ") || "no address seen in the flow"}`,
-    ...report.flags.map((f) => `Look at this: ${f.node ? `“${f.node}” ` : "the flow "}${f.text}.`),
-    report.needsPerson ? "A person has to look at this flow." : "Nothing was flagged. This reading cannot show what a service does with what it gets.",
+    ...report.flags.map((f) => `Check this: ${f.node ? `“${f.node}” ` : "the flow "}${f.text}.`),
+    report.needsPerson ? "Check these points before the flow is switched on." : "Nothing was flagged. This reading cannot show what a service does with what it gets.",
   ];
 }

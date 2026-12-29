@@ -82,6 +82,23 @@ function callsOwnZiffr(text: string): boolean {
   });
 }
 
+/** What Ziffr's own automation templates write in a field named like a secret, matched whole and never as a pattern:
+ * the places to fill in, and the NetSuite header that hands on the token the flow has just asked for. */
+const SHIPPED_TEXTS = new Set([
+  "REPLACE-WITH-THE-SIGNING-SECRET",
+  "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET",
+  "REPLACE-WITH-THE-WEBHOOK-SECRET",
+  "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES",
+  "={{ 'Bearer ' + $('Get access token').first().json.access_token }}",
+]);
+
+/** The wiring of the NetSuite template's node “Get access token”, whose name reads as a secret field: only what a wire
+ * holds is taken, another node of this flow, its kind and its number. */
+function shippedLink(path: string, value: string, names: unknown[]): boolean {
+  const [, end] = /^connections\["Get access token"\]\.main\[\d{1,3}\]\[\d{1,3}\]\.(node|type|index)$/.exec(path) ?? [];
+  return end === "node" ? names.includes(value) : end === "type" ? value === "main" : end === "index" && /^\d{1,3}$/.test(value);
+}
+
 type Visit = (path: string, text: string, secret: boolean, isNumber: boolean) => void;
 
 /** Reads every text, number and field name of a JSON value, each with its path; `secret` holds for all below a
@@ -141,7 +158,7 @@ function checkFlow(file: string, text: string, add: Add) {
   if (flow.pinData && Object.keys(flow.pinData).length) add(file, "holds pinned data, which is data of a real run: remove it.", "pinData", line("pinData"));
   if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));
   walk(flow, "", (path, value, secret) => {
-    if (secret && !FILLED_IN.test(value)) add(file, "has a credential written into it.", path, line(path));
+    if (secret && !FILLED_IN.test(value) && !SHIPPED_TEXTS.has(value) && !shippedLink(path, value, names)) add(file, "has a credential written into it.", path, line(path));
     if (callsOwnZiffr(value)) add(file, OWN_ADDRESS, path, line(path));
   });
   // The same address left in a Settings value, which a call then reads it from.
