@@ -305,7 +305,7 @@ intro() {
   lines \
     "  1  Answer a few questions (you)" \
     "  2  Install (automatic)" \
-    "  3  Sign in and become the administrator (you, in your browser)"
+    "  3  Sign in and set up your Ziffr (you, in your browser)"
   if [ -n "$domain" ]; then lines "  4  Protect n8n (you, in your browser)" "  5  Connect your assistant (you)"
   else say "  4  Connect your assistant (you)"; fi
   lines "" \
@@ -566,7 +566,8 @@ make_key() {
     log_errors
     if [ "$key_days" = never ]; then remember key_until never; done_line "Key created, works until you delete it"
     else remember key_until "$(end_date "$key_days")"; done_line "Key created, works until $(saved key_until)"; fi
-    lines "  Saved in: $(tilde "$settings")" "  Delete older keys in n8n (Settings, n8n API) whose name" "  starts with \"Ziffr stack helper\"."
+    lines "  Saved in: $(tilde "$settings")"
+    [ -n "$new_install" ] || lines "  Delete older keys in n8n (Settings, n8n API) whose name" "  starts with \"Ziffr stack helper\"."
   else
     lines "  The key was made but could not be saved. Delete it at" "  $n8n_public, Settings, n8n API" "  (its name starts with \"Ziffr stack helper\")."
   fi
@@ -1047,11 +1048,12 @@ else
     if [ -n "$domain" ]; then say "             (on the server itself; no mail server is set)"
     else say "             (your test mailbox; no real email is sent)"; fi
   fi
+  lines "" "B  Create your first Workspace" "" "   A Workspace is where your numbers, dashboards and people" "   belong together. Ziffr asks for it right after you sign in." ""
   if [ -z "$admin" ] && [ "$anyadmin" != t ]; then
     code=""
     # Not into a pipe or a file, which would keep it.
     if interactive && [ -t 1 ]; then code=$(setup_code); fi
-    lines "" "B  Become the administrator" "" \
+    lines "" "C  Become the administrator" "" \
       "   Every Ziffr has an administrator. They look after its" \
       "   settings in the administration area, such as sign-in, email" \
       "   and who may use it. This step makes you that person. You" \
@@ -1065,7 +1067,7 @@ else
     fi
     code=""
   fi
-  lines "" "C  Create your first Workspace" "" "   A Workspace is where your numbers, dashboards and people" "   belong together." ""
+  lines ""
   if interactive; then
     opener=""
     if [ "$(uname)" = Darwin ]; then command -v open > /dev/null 2>&1 && opener=open
@@ -1078,8 +1080,8 @@ else
     tries=600
     while ! finished && [ "$tries" -gt 0 ]; do
       if [ -z "$signed" ]; then waiting="you to sign in"
-      elif [ -z "$admin" ] && [ "$anyadmin" != t ]; then waiting="you to become the administrator"
-      else waiting="your Workspace"; fi
+      elif [ -z "$id" ]; then waiting="your Workspace"
+      else waiting="you to become the administrator"; fi
       [ "$waiting" = "$shown" ] || { say "  ... waiting for $waiting"; shown=$waiting; }
       sleep 3
       tries=$((tries - 1))

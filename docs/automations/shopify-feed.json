@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Shopify to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your shop's name and which Metric each figure is for.\n2. Add the credentials: Shopify (a Header Auth credential, name X-Shopify-Access-Token, value your Admin API access token) on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nYour shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.\n\nNot tried against a real shop yet. The sales figure is Shopify's own total sales, in the shop's own currency.",
+        "content": "Shopify to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your shop's name and which Metric each figure is for.\n2. Add the credentials: Shopify (a Header Auth credential, name X-Shopify-Access-Token, value your Admin API access token) on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nYour shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.\n\nNot tried against a real shop yet. The sales figure is Shopify's own total sales, in the shop's own currency.",
         "width": 460,
         "height": 420
       },
@@ -90,7 +90,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -213,7 +213,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -411,7 +411,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -462,7 +462,7 @@
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at, with no / at the end) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
         "width": 210,
         "height": 190
       },
@@ -522,7 +522,7 @@
     },
     {
       "parameters": {
-        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).",
         "width": 660,
         "height": 190
       },

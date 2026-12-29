@@ -16,7 +16,7 @@ pnpm --filter @ziffr/stack-helper build
 node packages/stack-helper/dist/stack-helper/src/cli.js --help
 ```
 
-Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/stack-helper/src/cli.js`.
+Below, `ziffr-stack-helper` stands for `node /path/to/ziffr/packages/stack-helper/dist/stack-helper/src/cli.js`. In a [developer stack](../../docker/README.md#a-developer-stack) there is nothing to build: the script wrote the command as `~/ziffr-dev/stack-helper`, so in that folder type `./stack-helper` wherever this page says `ziffr-stack-helper`.
 
 ## An n8n API key is full control
 
@@ -84,6 +84,13 @@ The code comes back to `http://127.0.0.1:<port>/ziffr-feed` on the machine the h
 ziffr-stack-helper export dev "Monthly figures"
 ziffr-stack-helper kit automations/monthly-figures.json kits/monthly
 ```
+
+Two things to know about names and folders:
+
+- An automation is named by its name or by its id (`list dev` shows both). A developer stack already holds the ready-made automations, so if yours has the same name as one of them, give the id, or rename yours in Automation.
+- File and folder paths are read inside the work folder, not where you stand. In a developer stack the work folder is `~/ziffr-dev/automations`, so the export above is `~/ziffr-dev/automations/automations/monthly-figures.json`.
+
+A Kit Folder is an ordinary folder in the work folder, such as `kits/monthly`: there is nothing to create first. [Kit Folders](../../docs/guides/packs.md#kit-folders) says what else belongs in it.
 
 `kit` writes `kits/monthly/flows/monthly-figures.json` in the work folder, a copy for other people: no credential and no credential name, no webhook id, no text in the Settings node (numbers, switches and references to other values stay), no id, sheet, channel or list you picked, no cached column names, and no web path of your own. Each place to fill in reads `<fill in ...>`, and the answer names them, the logins the nodes need, and the [flow report](../../docs/guides/packs.md#the-flow-report): where the flow reads from and sends to, and what a person has to look at. A Settings node in a shape the helper does not know is refused. It does not publish anything. Read the file: names, notes, other expressions and other text you typed into nodes stay. Then see [From your developer stack to a Starter Kit](../../docs/guides/packs.md#from-your-developer-stack-to-a-starter-kit).
 

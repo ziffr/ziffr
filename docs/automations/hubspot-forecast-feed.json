@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "HubSpot forecast to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your time zone and which Metric each figure is for.\n2. Add the credentials: HubSpot App Token on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nDeal amounts, read only: deals won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.\n\nWhich figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or best-case (\"closed-qtd\"; the open deals are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
+        "content": "HubSpot forecast to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your time zone and which Metric each figure is for.\n2. Add the credentials: HubSpot App Token on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nDeal amounts, read only: deals won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.\n\nWhich figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or best-case (\"closed-qtd\"; the open deals are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
         "width": 460,
         "height": 420
       },
@@ -94,7 +94,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -338,7 +338,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -536,7 +536,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -587,7 +587,7 @@
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at, with no / at the end) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
         "width": 210,
         "height": 190
       },
@@ -647,7 +647,7 @@
     },
     {
       "parameters": {
-        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).",
         "width": 660,
         "height": 190
       },
