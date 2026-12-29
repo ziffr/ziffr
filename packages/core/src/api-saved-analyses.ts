@@ -7,11 +7,10 @@ import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor }
 import { isAssistants, type AppearanceCall, sameName } from "./api-appearance";
 import { auditedAsActor } from "./audit-log";
 import { changeSavedAnalysis, deleteSavedWidget, saveToPool } from "./dashboards";
-import { ANALYSIS_TEMPLATES } from "./metric-flow-gather";
 import { savedWidgets } from "./page-data";
 import { readRecipe, recipeMetricIds, type PinnedRecipe } from "./pinned-analysis";
 import { addViewDesign, changeViewDesign, listViewDesigns, removeViewDesign } from "./view-designs";
-import { widgetMetricIds } from "./widget-metrics";
+import { ANALYSIS_TEMPLATES, widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
 
 /** A saved analysis as programs read it: `method`, `slots` and `settings` are what run_analysis takes; null for a kind that keeps no recipe. */

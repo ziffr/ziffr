@@ -11,7 +11,7 @@ import { lostOffers } from "./offers";
 import { GOALS_HEATMAP_KIND, GOALS_THEN_NOW_KIND } from "./rating-widget-kinds";
 import { readsAllRatings } from "./rating-widget-guard";
 import { allDeckMetricIds } from "./visibility";
-import { layoutShapes, widgetMetricIds } from "./widget-metrics";
+import { ANALYSIS_TEMPLATES, layoutShapes, widgetMetricIds } from "./widget-metrics";
 import { allRows, getMetrics } from "./workspace-data";
 import type { Metric, SourceId, WidgetSettings } from "./types";
 
@@ -78,9 +78,6 @@ export type WalkLine = { from: string; to: string; offer?: string; home?: true }
 
 type Row = Record<string, unknown>;
 type Read = PromiseLike<{ data: unknown; error: { message: string } | null }>;
-/** The kinds of saved widget that are a saved analysis (what "Keep as widget" and a pinned result save, and the statistical views). */
-/** The widget templates a saved analysis uses. */
-export const ANALYSIS_TEMPLATES = ["analysis", "forecast", "correlation", "drivers", "matrix"];
 const FAILED = "Where this Metric is used could not be read. Try again in a moment.";
 /** The ways a person's answer arrives: the channels they are asked through, and the web form. */
 const ASKING: readonly SourceId[] = ["web_form", "mail", "slack", "telegram", "teams", "whatsapp"];
