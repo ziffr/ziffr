@@ -177,7 +177,7 @@ If your server cannot reach the Marketplace, or it has not admitted your Ziffr y
 2. Press a tag on a Starter Kit's page to see the Starter Kits with it; press it again to remove it.
 3. **Clear** takes away words and tag.
 
-Search, tags and [the filters](#browse-starter-kits) work together. The number of Starter Kits shown stands above the cards.
+Search, tags and [the filters](#browse-starter-kits) work together. Their number stands above the cards.
 
 ## Installing from a file
 
