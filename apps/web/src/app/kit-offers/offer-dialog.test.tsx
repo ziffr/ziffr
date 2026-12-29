@@ -24,7 +24,7 @@ describe("the update dialog of a Kit Offer", () => {
     await act(async () => root.render(<Offers viewer="me" numberStyle={"en" as never} offers={[{ id: "1", name: "Forecast", version: "1.1.0", from: "Fabrikam", offered: "26 Dec 2026", flows: [flow] }]} />));
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Look at Forecast"]')!.click()); await tick();
     const text = document.querySelector('[role="dialog"]')!.textContent!;
-    for (const words of ["Offered by Fabrikam.", "Nightly sync", "n8n-nodes-base.code", "Reads from: hubspot", "May run code", "environment variables", "These notes are automatic", "Sends to: collect.example.org", "Look at this flow before you accept it"]) expect(text).toContain(words);
+    for (const words of ["Offered by Fabrikam.", "Nightly sync", "n8n-nodes-base.code", "Reads from: hubspot", "code that is not from a Ziffr template", "environment variables", "These notes are automatic", "Sends to: collect.example.org", "Check this before you accept the flow"]) expect(text).toContain(words);
     expect(text.indexOf("Nightly sync")).toBeLessThan(text.indexOf("Update to 1.1.0"));
     expect(text).toContain("Cancel");
     await act(async () => root.unmount());

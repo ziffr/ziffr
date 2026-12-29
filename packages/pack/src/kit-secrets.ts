@@ -41,6 +41,8 @@ const twice = (s: string) => decoded(decoded(s));
 // Where the installer or the Stack Helper puts the Ziffr address into a ready-made automation; it names no machine.
 // Compared with the whole authority, so no port, login, suffix or other one-word host passes with it.
 const OWN_PLACEHOLDER = "replace-with-your-ziffr-address";
+// The same in the Zuora template, for the person's own Zuora address; compared and limited in the same way.
+const ZUORA_PLACEHOLDER = "replace-with-your-zuora-rest-host";
 // What a flow's code writes that reads like a phone number and is none: the time of an ISO stamp ("T00:00:00.0000000"),
 // a date with slashes and a four-figure year (12/05/2026), and one day in milliseconds added to a call's result.
 const CODE_NUMBERS = /(?<=T)(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,7})?(?![ .()/-]{0,2}\d)|(?<![\d+./])(?<![\d+][ .()/-]{1,2})(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|[12]\d|3[01])\/(?:19|20)\d\d(?![ .()/-]{0,2}\d)|(?<=\) ?)\+ ?86400000(?![ .()/-]{0,2}\d)/g;
@@ -100,7 +102,7 @@ function judgeAddresses(text: string, place: TextPlace, found: Set<string>, dept
     if (!host || /[{}$<]/.test(host) || RESERVED.test(host)) continue;
     if (HOOK.test(host.toLowerCase() + rest.slice(authority.length))) found.add("holds a webhook address, which works as a password");
     else if (place === "words") found.add("holds a real web address");
-    else if (place === "flow" && scheme === "https" && written.toLowerCase() === OWN_PLACEHOLDER && !readsOn) continue;
+    else if (place === "flow" && scheme === "https" && (written.toLowerCase() === OWN_PLACEHOLDER || written.toLowerCase() === ZUORA_PLACEHOLDER) && !readsOn) continue;
     else if (place === "flow" && (!/^(?:https?|wss)$/.test(scheme) || !/\.[a-z]{2,}$/i.test(host) || /\.(?:local|internal|lan|corp|home)$/i.test(host)))
       found.add("holds the address of a private machine or service; a flow may name only public web services");
   }
