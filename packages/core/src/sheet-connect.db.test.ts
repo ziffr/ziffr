@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { installIncludedPack } from "./included-packs";
+import { installedForSetup } from "./pack-setup-install";
 import { createSheetKey, excelWorkflow, saveSheetNumbers, sheetConnectState } from "./sheet-connect";
 import { workspace } from "./test/db-fixtures";
 
@@ -36,6 +37,25 @@ describe("connecting a spreadsheet", () => {
     expect(again.numbers.map((n) => n.name)).toEqual(["Revenue"]);
     expect(again.connected!.feedId).toBe(state.connected!.feedId);
     expect(await count(actor.workspaceId)).toBe(2);
+    // The unticked number's Token is gone, so the key can no longer write it.
+    const { data: tokens } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", again.connected!.feedId);
+    expect(tokens!.map((x) => `m:${x.metric_id}`)).toEqual([state.numbers[0].id]);
+  });
+
+  it("neither names nor hands out another person's unshared Metric", async () => {
+    const { w, actor } = await owner();
+    const admin = w.actor(await w.person("admin"), "admin");
+    const install = await installIncludedPack(actor, "ziffr/finance");
+    await saveSheetNumbers(actor, "google", null, [own("Private figure", { cell: "S!A1" })]);
+    const first = (await sheetConnectState(actor, "google")).numbers.find((n) => n.id.startsWith("k:"))!;
+    await w.metric(actor.personId, { name: "Hidden kit figure", from_catalog_id: (await installedForSetup(actor, install)).entries.get(first.id.slice(2))!.id });
+
+    const theirs = await sheetConnectState(admin, "google");
+    expect(JSON.stringify(theirs)).not.toContain("Private figure");
+    expect(JSON.stringify(theirs)).not.toContain("Hidden kit figure");
+    expect(theirs.connected).toBeNull();
+    await expect(createSheetKey(admin)).rejects.toThrow(/may not change/);
+    await expect(saveSheetNumbers(admin, "google", null, [own("Mine", { cell: "S!A2" })])).rejects.toThrow(/may not change/);
   });
 
   it("offers a Starter Kit's numbers, makes the ticked ones and writes the Excel workflow with their cells", async () => {

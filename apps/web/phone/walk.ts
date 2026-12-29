@@ -82,6 +82,8 @@ export const WALK: Record<string, Walk> = {
   "/use-pack/[ref]": { skip: "switched off until every entry point switches over (spec 0068)" },
   "/use-pack/[ref]/[task]": { skip: "switched off until every entry point switches over (spec 0068)" },
   "/connect-github": { skip: "A demo visit finds no such page: the demo can connect no repository, and the check makes no signed-in account." },
+  "/connect-google-sheet": { skip: "A demo visit finds no such page: the demo can connect no sheet, and the check makes no signed-in account." },
+  "/connect-excel": { skip: "A demo visit finds no such page: the demo can connect no workbook, and the check makes no signed-in account." },
   "/demo/confirm": { open: "/demo/confirm", sees: "Open the demo?" },
   "/oauth/authorize": { skip: "Needs an assistant's own request and a signed-in account." },
   "/phone-notice": { skip: "Reached only by the phone block's rewrite (off by default); its words are tested in phone-block.test.ts." },

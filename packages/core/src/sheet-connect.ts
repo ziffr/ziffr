@@ -10,10 +10,10 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { automationTemplateFor } from "./feed-template-download";
 import { checkedCells, checkedMetricCells, type MetricCells } from "./feed-template-slots";
-import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
+import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, removeFeedFromMetric } from "./feeds";
 import { httpsAddress } from "./github-connect";
 import { assertNotMadeUp } from "./made-up-person";
-import { createMetric } from "./metrics";
+import { canEditMetric, createMetric } from "./metrics";
 import { placeMaps } from "./pack-setup-build";
 import { setUpFromPack } from "./pack-setup";
 import { installedForSetup, roomNow, type InstalledForSetup, type PackSetupRoom } from "./pack-setup-install";
@@ -63,6 +63,13 @@ async function connectionOf(workspaceId: string, tool: SheetTool): Promise<Row |
   return data as Row | null;
 }
 
+/** Those of these Metrics the actor may change. A Metric they may not is neither listed, named nor put into a script:
+ * another person's unshared Metric stays theirs. */
+async function changeable<T extends { id: number }>(actor: Actor, metrics: T[]): Promise<T[]> {
+  const may = await Promise.all(metrics.map((m) => canEditMetric(actor, Number(m.id))));
+  return metrics.filter((_, i) => may[i]);
+}
+
 /** The saved numbers whose Metric is still live and still takes this Feed's values, with their places. */
 async function fedBy(actor: Actor, connection: Row | null): Promise<Fed[]> {
   const ids = Object.keys(connection?.cells ?? {}).map(Number).filter((id) => Number.isSafeInteger(id));
@@ -93,7 +100,8 @@ async function kitNumbers(actor: Actor, tool: SheetTool, kit: InstalledForSetup)
   const places = placeMaps(kit.places, kit.workflows).metrics;
   const entries = [...kit.entries.values()].filter((e) => !isComputed(e) && (!fills.size || fills.has(e.pack_key)));
   if (!entries.length) return [];
-  const metrics = (await getMetrics(actor.workspaceId)).filter((m) => !m.archived_at);
+  const wantedIds = new Set(entries.map((e) => Number(e.id)));
+  const metrics = await changeable(actor, (await getMetrics(actor.workspaceId)).filter((m) => !m.archived_at && wantedIds.has(Number(m.from_catalog_id))));
   return entries.flatMap((e): SheetNumber[] => {
     const made = metrics.filter((m) => Number(m.from_catalog_id) === Number(e.id));
     // A number kept once for each salesperson, team or the like is made by the Starter Kit's own set-up, not here.
@@ -105,7 +113,7 @@ async function kitNumbers(actor: Actor, tool: SheetTool, kit: InstalledForSetup)
 async function listed(actor: Actor, tool: SheetTool, install: number | null) {
   const [connection, kit] = await Promise.all([connectionOf(actor.workspaceId, tool), kitFor(actor, tool, install)]);
   const [fed, offered] = await Promise.all([fedBy(actor, connection), kit ? kitNumbers(actor, tool, kit) : []]);
-  const sending: SheetNumber[] = fed.map((m) => ({ id: `m:${m.id}`, name: m.name, sending: true, cells: m.cells }));
+  const sending: SheetNumber[] = (await changeable(actor, fed)).map((m) => ({ id: `m:${m.id}`, name: m.name, sending: true, cells: m.cells }));
   const have = new Set(sending.map((n) => n.id));
   return { connection, kit, fed, numbers: [...sending, ...offered.filter((n) => !have.has(n.id))] };
 }
@@ -117,13 +125,14 @@ export async function sheetConnectState(actor: Actor, tool: SheetTool, install: 
   assertManagesFeeds(actor);
   const { connection, kit, fed, numbers } = await listed(actor, tool, install);
   let connected: SheetConnectState["connected"] = null;
-  if (connection?.feed_id && fed.length) {
+  const mine = await changeable(actor, fed);
+  if (connection?.feed_id && mine.length) {
     const [{ data: feed }, url] = await Promise.all([
       db().from("feeds").select("last_call_outcome").eq("workspace_id", actor.workspaceId).eq("person_id", connection.feed_id).maybeSingle(),
       tool === "google" ? httpsAddress() : null,
     ]);
     const outcome = feed?.last_call_outcome;
-    connected = { feedId: connection.feed_id, script: url ? googleScript(url, rowsOf(fed)) : null, arrived: outcome === "changed" || outcome === "unchanged", refused: outcome === "refused" };
+    connected = { feedId: connection.feed_id, script: url ? googleScript(url, rowsOf(mine)) : null, arrived: outcome === "changed" || outcome === "unchanged", refused: outcome === "refused" };
   }
   return { kit: kit ? { install: kit.install.id, name: kit.install.name } : null, numbers, room: await roomNow(actor, SHEET_NUMBERS_MAX), connected };
 }
@@ -174,7 +183,7 @@ function wanted(input: unknown, numbers: SheetNumber[]): Wanted[] {
  * saved before and is not ticked now is no longer sent. All of it is checked first, the Workspace Limit included. */
 export async function saveSheetNumbers(actor: Actor, tool: SheetTool, install: number | null, input: unknown): Promise<void> {
   await assertMayChange(actor);
-  const { connection, kit, numbers } = await listed(actor, tool, install);
+  const { connection, kit, fed, numbers } = await listed(actor, tool, install);
   const lines = wanted(input, numbers);
   try {
     // The total of cells the file may read, checked before anything is made.
@@ -187,6 +196,11 @@ export async function saveSheetNumbers(actor: Actor, tool: SheetTool, install: n
     const room = await roomNow(actor, toMake);
     if (room && room.left !== null && toMake > room.left) throw new Refused(`There is room for ${room.left} more Metrics here. Untick some, or see the plans.`);
   }
+
+  // What is unticked stops taking the Feed's values, so its key can no longer write it.
+  const ticked = new Set(lines.map((l) => l.id));
+  const dropped = fed.filter((m) => !ticked.has(`m:${m.id}`));
+  if ((await changeable(actor, dropped)).length < dropped.length) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up to change it.`);
 
   let feedId = connection?.feed_id ?? null;
   if (feedId) {
@@ -204,6 +218,7 @@ export async function saveSheetNumbers(actor: Actor, tool: SheetTool, install: n
   const ids: number[] = [];
   const take = (id: number, place: MetricCells) => { ids.push(id); cells[String(id)] = place; };
 
+  for (const m of dropped) await removeFeedFromMetric(actor, m.id, feedId);
   for (const l of lines) if (l.id.startsWith("m:")) take(Number(l.id.slice(2)), l.cells);
   const fromKit = lines.filter((l) => l.id.startsWith("k:"));
   if (fromKit.length) {
@@ -227,6 +242,8 @@ async function saved(actor: Actor, tool: SheetTool) {
   const connection = await connectionOf(actor.workspaceId, tool);
   const fed = await fedBy(actor, connection);
   if (!connection?.feed_id || !fed.length) throw new Refused("Say where your numbers stand first.");
+  // A Feed Key writes every Metric of its Feed: none is handed to a person who may not change them all.
+  if ((await changeable(actor, fed)).length < fed.length) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up.`);
   return { feedId: connection.feed_id, fed };
 }
 
