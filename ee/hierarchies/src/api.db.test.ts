@@ -4,6 +4,8 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, hierarchyDefinerOf, type Actor, type KeyActor, type Scope } from "@ziffr/core/actor";
 import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
+import { changeMetricsWithKey } from "@ziffr/core/api-metric-changes";
+import { setMetricArchivedWithKey } from "@ziffr/core/api-metrics";
 import { db } from "@ziffr/core/db";
 import { getItemShares } from "@ziffr/core/hierarchy-access";
 import { insertRow, logCalls, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
@@ -105,6 +107,20 @@ describe("Hierarchy definitions through a key", () => {
     await expect(changeHierarchyWithKey(actor, id!, { change: "set_tell_leads", numberId: numberId!, on: true })).rejects.toThrow("An assistant does not turn on");
     const after = await readHierarchyDefinitionWithKey(writes(owner), id!);
     expect([after.version, after.removedNumbers, after.numbers.map((n) => n.tellLeads)]).toEqual([def.version, [], [false]]);
+    // Nor does it archive a cell, one at a time or many; a program's key and a call through MCP are told apart.
+    const cell = (await rowsOf("metrics", { hierarchy_number_id: numberId! }))[0] as { slug: string };
+    const writer: KeyActor = { ...owner, key: { id: helper, scopes: ["metrics:read", "metrics:write"] } };
+    const program = key(owner, "metrics:read", "metrics:write");
+    await expect(setMetricArchivedWithKey(writer, cell.slug, true)).rejects.toThrow("An assistant does not archive");
+    await expect(setMetricArchivedWithKey(program, cell.slug, true, { assistant: true })).rejects.toThrow("An assistant does not archive");
+    for (const [who, opts] of [[writer, {}], [program, { assistant: true }], [owner, { noPeopleSteps: true }]] as const) {
+      for (const dry_run of [true, false]) {
+        const many = await changeMetricsWithKey(who, { change: "archive", metrics: [cell.slug], dry_run }, undefined, opts);
+        expect([many.changed, many.cannot, many.metrics[0].reason]).toEqual([0, 1, expect.stringContaining("An assistant does not archive")]);
+      }
+    }
+    expect((await rowsOf("metrics", { slug: cell.slug }))[0]).toMatchObject({ archived_at: null });
+    expect((await changeMetricsWithKey(program, { change: "archive", metrics: [cell.slug], dry_run: true })).changed).toBe(1);
     // Turning the message off only quiets it, so that stays open to it.
     await changeHierarchyWithKey(actor, id!, { change: "set_tell_leads", numberId: numberId!, on: false });
   });
