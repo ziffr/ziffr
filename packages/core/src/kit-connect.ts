@@ -58,7 +58,7 @@ export async function planKitConnect(actor: Actor, offerId: string, file: string
  * Makes the Feed (or takes an existing one), a new Feed Key and the filled flow (Owners and Admins). Everything is checked
  * before anything is made. `n8nReaches` is where n8n finds this Ziffr. `metrics` holds a Metric id for each slot.
  */
-export async function connectKitFlow(actor: Actor, siteUrl: string, input: { offerId: string; file: string; metrics: Record<string, number>; feedId?: string | null; feedName?: string }, n8nReaches: string = siteUrl): Promise<{ file: string; text: string; key: { secret: string; expiresOn: string }; feed: { id: string; name: string }; todo: Todo[] }> {
+export async function connectKitFlow(actor: Actor, siteUrl: string, input: { offerId: string; file: string; metrics: Record<string, number>; feedId?: string | null; feedName?: string }, n8nReaches: string = siteUrl): Promise<{ file: string; text: string; key: { secret: string; expiresOn: string }; feed: { id: string; name: string }; todo: Todo[]; credential: { name: string; host: string } }> {
   assertManagesFeeds(actor);
   assertSiteAddress(siteUrl);
   assertSiteAddress(n8nReaches);
@@ -69,7 +69,9 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
   const name = String(flow.name ?? kit.name).trim().slice(0, 100) || "Starter Kit";
   const made = await feedFor(actor, siteUrl, { metrics: metrics.map((m) => m.id), feed: input.feedId ? { id: String(input.feedId) } : { name: String(input.feedName ?? "") }, makeKey: true }, name, `n8n: ${name}`.slice(0, 120), null, metrics);
   const slugs = Object.fromEntries(slots.map((s, i) => [s, metrics.find((m) => m.id === chosen[i])!.slug]));
-  const filled = fillKitFlow(flow, { address: n8nReaches, slugs, secret: made.key!.secret, path: () => randomUUID() });
+  // A new name each time, so no login that already exists is picked up by it.
+  const credential = `Ziffr key ${made.feed.name.slice(0, 60)} ${randomUUID().slice(0, 8)}`;
+  const filled = fillKitFlow(flow, { address: n8nReaches, slugs, credential, path: () => randomUUID() });
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: made.feed.id, name: made.feed.name }, details: { template: `kit:${kit.packId}`, tool: "n8n", metrics: metrics.length, key: true } });
-  return { file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", key: made.key!, feed: made.feed, todo: filled.todo };
+  return { file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", key: made.key!, feed: made.feed, todo: filled.todo, credential: { name: credential, host: new URL(n8nReaches).hostname } };
 }

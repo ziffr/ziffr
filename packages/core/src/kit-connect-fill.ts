@@ -1,7 +1,7 @@
 // "Connect n8n" for a flow of a Starter Kit (GLOSSARY: Starter Kit, Feed, Feed Key): the pure part, which fills a copy of an
-// accepted flow with this Ziffr's address, the chosen Metrics and a just-made Feed Key, leaves it switched off, and names
-// every blank that is left. The flow's text is untrusted (it came from a kit author), so the key goes only on a web request
-// node whose address is this Ziffr's own.
+// accepted flow with this Ziffr's address and the chosen Metrics, leaves it switched off, and names every blank that is left.
+// The flow's text is untrusted (it came from a kit author), so the Feed Key is never written into it. A web request node that
+// calls Ziffr is rebuilt (literal address, only known settings) and given an empty login slot that the person fills in n8n.
 
 /** A node as a flow file holds it; only what is read here is typed. */
 type Node = { name?: string; type?: string; notes?: string; disabled?: boolean; credentials?: unknown; parameters?: Record<string, unknown>; [k: string]: unknown };
@@ -50,27 +50,34 @@ export function metricSlots(flow: KitFlowFile): string[] {
   return found.size ? [...found].slice(0, 20) : ["metric"];
 }
 
-/** Whether a web request node's address is this Ziffr's: written out, or read from a Set node this module put the address in. */
-function callsZiffr(url: unknown, address: string, holders: string[]): boolean {
-  if (typeof url !== "string") return false;
-  if (url.startsWith(`${address}/`) || url.startsWith(`=${address}/`)) return true;
-  const read = /^=\{\{\s*\$(?:\(\s*(['"])(.+?)\1\s*\)(?:\.first\(\)|\.item|\.last\(\))?\.json|node\[\s*(['"])(.+?)\3\s*\](?:\.json|\[\s*["']json["']\s*\]))\.ziffr_?[uU]rl\s*\}\}\//.exec(url);
-  return !!read && holders.includes(read[2] ?? read[4]);
+/** The path of a request to Ziffr's API, or null. Only written-out text is kept: no expression survives in the address. */
+function ziffrPath(url: unknown, address: string): string | null {
+  if (typeof url !== "string") return null;
+  const rest = url.startsWith(address) ? url.slice(address.length) : url.startsWith(`=${address}`) ? url.slice(address.length + 1) : /^=\{\{[^{}]*\bziffr_?[uU]rl\b[^{}]*\}\}(.*)$/.exec(url)?.[1];
+  return rest && /^\/api\/[\w.~/?=&%-]*$/.test(rest) && !rest.includes("..") ? rest : null;
 }
 
-/** Puts the key on a node as its Authorization header, in place of a login; redirects off, so it is carried nowhere else. */
-function putKey(node: Node, secret: string) {
-  delete node.credentials;
-  const p = (node.parameters ??= {});
-  delete p.authentication;
-  delete p.genericAuthType;
-  delete p.nodeCredentialType;
-  delete p.specifyHeaders;
-  delete p.jsonHeaders;
-  const headers = ((p.headerParameters as { parameters?: { name?: string; value?: unknown }[] } | undefined)?.parameters ?? []).filter((h) => String(h?.name).toLowerCase() !== "authorization");
-  p.sendHeaders = true;
-  p.headerParameters = { parameters: [...headers, { name: "Authorization", value: `Bearer ${secret}` }] };
-  p.options = { ...(p.options as object | undefined), redirect: { redirect: { followRedirects: false } } };
+// What a rebuilt node keeps. Everything else is dropped: proxy, pagination, unchecked certificates, imported commands.
+const NODE_KEYS = ["id", "name", "type", "typeVersion", "position", "disabled", "onError", "retryOnFail", "maxTries", "waitBetweenTries", "alwaysOutputData", "executeOnce"];
+const PARAMETER_KEYS = ["sendBody", "contentType", "specifyBody", "jsonBody", "body", "bodyParameters", "rawContentType", "sendQuery", "specifyQuery", "queryParameters", "jsonQuery"];
+const OPTION_KEYS = ["timeout", "batching", "response"];
+const HEADERS = new Set(["content-type", "accept", "idempotency-key"]);
+const pick = (from: object, keys: string[]) => Object.fromEntries(Object.entries(from).filter(([k]) => keys.includes(k)));
+
+/** A web request node made again for Ziffr: a literal address, redirects off and the named login slot. */
+function rebuild(node: Node, url: string, credential: string): Node {
+  const old = node.parameters ?? {};
+  const method = typeof old.method === "string" && /^(GET|POST|PUT|PATCH)$/.test(old.method) ? old.method : "GET";
+  const headers = ((old.headerParameters as { parameters?: { name?: string; value?: unknown }[] } | undefined)?.parameters ?? []).filter((h) => HEADERS.has(String(h?.name).toLowerCase()));
+  return {
+    ...pick(node, NODE_KEYS),
+    parameters: {
+      ...pick(old, PARAMETER_KEYS), method, url, authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth",
+      ...(headers.length ? { sendHeaders: true, headerParameters: { parameters: headers } } : {}),
+      options: { ...pick((old.options as object | undefined) ?? {}, OPTION_KEYS), redirect: { redirect: { followRedirects: false } } },
+    },
+    credentials: { httpHeaderAuth: { id: null, name: credential } },
+  };
 }
 
 /** What a person does about one value that is still empty. */
@@ -97,42 +104,46 @@ function blanks(node: Node, value: unknown, field: string, out: Todo[]) {
 
 /**
  * A copy of the flow, filled and switched off, with what is left to do. `address` is where n8n reaches this Ziffr, `slugs`
- * the Metric's slug for each slot of `metricSlots`, `secret` the Feed Key and `path` makes a new webhook path.
+ * the Metric's slug for each slot of `metricSlots`, `credential` the name, new each time, of the login that will hold the
+ * Feed Key and `path` makes a new webhook path. `slotted` says whether a node was given that login slot.
  */
-export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs: Record<string, string>; secret: string; path: () => string }): { flow: KitFlowFile; todo: Todo[]; keyPlaced: boolean } {
+export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs: Record<string, string>; credential: string; path: () => string }): { flow: KitFlowFile; todo: Todo[]; slotted: boolean } {
   const copy = JSON.parse(JSON.stringify(flow)) as KitFlowFile;
   const nodes = copy.nodes.filter((n) => n.type !== NOTE || !SETUP_NOTE.test(String(n.parameters?.content ?? "")));
   const todo: Todo[] = [];
-  const holders: string[] = [];
   const slot = (name: string) => fill.slugs[name] ?? fill.slugs.metric ?? Object.values(fill.slugs)[0];
-  for (const n of nodes) {
+  let slotted = false;
+  for (const [i, n] of nodes.entries()) {
     if (n.type === NOTE) continue;
+    delete n.credentials; // no login comes with a kit, so none can be picked up by name
     if (typeof n.notes === "string" && SETUP_NOTE.test(n.notes)) delete n.notes;
     if (n.type === SET && n.parameters?.mode !== "raw") {
       for (const a of assignments(n)) {
-        if (ADDRESS_NAME.test(String(a.name))) { a.value = fill.address; holders.push(String(n.name)); }
+        if (ADDRESS_NAME.test(String(a.name))) a.value = fill.address;
         else if (METRIC_NAME.test(String(a.name)) && isBlank(a.value)) a.value = slot(String(a.name));
       }
     }
+    // Read before the address is written in, so that a node naming Ziffr through an expression is still known.
+    const url = n.type === HTTP && Number(n.typeVersion) >= 3 ? n.parameters?.url : null;
+    const path = ziffrPath(typeof url === "string" ? url.replace(YOUR_ADDRESS, fill.address) : null, fill.address);
     n.parameters = mapStrings(n.parameters ?? {}, (s) => s.replace(YOUR_ADDRESS, fill.address).replace(METRIC_BLANK, (_, name: string | undefined) => slot(name ?? "metric"))) as Record<string, unknown>;
+    if (path) { nodes[i] = rebuild(n, fill.address + path, fill.credential); slotted = true; }
   }
-  // A name two nodes share is read by n8n from only one of them, so it is trusted for neither.
-  const trusted = holders.filter((name) => nodes.filter((n) => n.name === name).length === 1);
-  // A node can read another node's parameters in n8n; a flow that does is not handed the key.
-  const readsParameters = /\.params\b|\$workflow\.nodes|getWorkflowStaticData/.test(JSON.stringify(nodes));
-  let keyPlaced = false;
   for (const n of nodes) {
     if (n.type === NOTE) continue;
     const at = String(n.name ?? "");
     const p = (n.parameters ??= {});
-    const ours = n.type === HTTP && !readsParameters && callsZiffr(p.url, fill.address, trusted);
-    if (ours) { putKey(n, fill.secret); keyPlaced = true; }
+    const ours = !!n.credentials;
     if (WEBHOOKS.has(String(n.type)) && isBlank(p.path ?? "")) {
       p.path = fill.path();
       todo.push({ node: at, text: "Ziffr made a new web address for this step. Copy its Production URL from n8n into the system that calls it." });
     }
     blanks(n, p, "value", todo);
     if (!ours) {
+      // n8n puts the only login of a kind into an empty slot by itself. A name that matches nothing keeps the Ziffr key out.
+      if ([p.genericAuthType, p.nodeCredentialType].includes("httpHeaderAuth") || (WEBHOOKS.has(String(n.type)) && p.authentication === "headerAuth")) {
+        n.credentials = { httpHeaderAuth: { id: null, name: `Your own login, not ${fill.credential}` } };
+      }
       const login = p.nodeCredentialType ?? p.genericAuthType ?? (WEBHOOKS.has(String(n.type)) && p.authentication && p.authentication !== "none" ? p.authentication : null);
       if (typeof login === "string") todo.push({ node: at, text: `Choose or create your \u201c${login}\u201d login in this step.` });
       else if (n.type && !NO_LOGIN.has(n.type)) todo.push({ node: at, text: `Choose or create your own ${n.type.split(".").pop()} login in this step, if it asks for one.` });
@@ -146,12 +157,14 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs: R
       }
     }
   }
-  if (!keyPlaced) todo.push({ node: "", text: "Ziffr found no step it can safely put the Feed Key in. In n8n, make a \u201cHeader Auth\u201d login named Authorization with the value \u201cBearer\u201d, a space and the key above, and choose it in the steps that call Ziffr." });
+  todo.unshift({ node: "", text: slotted
+    ? `Create the login \u201c${fill.credential}\u201d with the key, then choose it in each step that calls Ziffr.`
+    : `Ziffr found no step that it knows calls Ziffr. Create the login \u201c${fill.credential}\u201d with the key and choose it only in your own HTTP Request step that calls ${fill.address}.` });
   const xs = nodes.map((n) => (n.position as number[] | undefined)?.[0] ?? 0), ys = nodes.map((n) => (n.position as number[] | undefined)?.[1] ?? 0);
   const list = todo.map((t) => `- ${t.node ? `**${t.node}**: ` : ""}${t.text}`).join("\n");
   nodes.push({
     name: "Start here", type: NOTE, typeVersion: 1, position: [Math.min(0, ...xs) - 620, Math.min(0, ...ys)],
-    parameters: { width: 560, height: 200 + todo.length * 60, content: `## Start here\nZiffr filled in its address, your Metric${keyPlaced ? " and the Feed Key" : ""}. ${todo.length ? `Still to do:\n${list}` : "Nothing else is left to fill in."}\n\nThen run it once and switch it on.` },
+    parameters: { width: 560, height: 200 + todo.length * 60, content: `## Start here\nZiffr filled in its address and your Metric. The Feed Key is not in this file. Still to do:\n${list}\n\nThen run it once and switch it on.` },
   });
-  return { flow: { ...copy, nodes, active: false }, todo, keyPlaced };
+  return { flow: { ...copy, nodes, active: false }, todo, slotted };
 }

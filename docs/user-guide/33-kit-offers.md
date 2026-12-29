@@ -35,11 +35,11 @@ Flows run in your own n8n, never in Ziffr, and they hold no sign-ins. The reposi
 After you added a Starter Kit that brings a flow, the last screen of the set-up and the kit's page point to **Flows you accepted** on **Kit offers**. Press **Connect n8n** on a flow, choose the Metric it records into (the kit's own Metrics come first) and a Feed (or name a new one), and press **Make the Feed and key**. Only an Owner or Admin can do this. Ziffr then
 
 - makes the Feed, if you asked for a new one, and a new Feed Key that ends after a year,
-- downloads the flow with Ziffr's address, your Metric and the key filled in, switched off,
-- shows the key once. It is also inside the file, so keep the file private. Ziffr cannot show it again: connect again to get a new one,
-- lists **Still to do in n8n**: every value it could not fill, such as the sign-in of your own system, and what to do with each. The same list is in the **Start here** note in the flow.
+- downloads the flow with Ziffr's address and your Metric filled in, switched off. The key is **not** in the file,
+- shows the key once. Ziffr cannot show it again: connect again to get a new one,
+- lists **Still to do in n8n**: every value it could not fill, such as the sign-in of your own system, and what to do with each. The same list, without the key, is in the **Start here** note in the flow.
 
-The key is put only on steps that call Ziffr, never on steps that call another system. If Ziffr cannot tell for sure which step calls it, the list says how to add the key yourself. In n8n, use **Import from File**, finish the list, run the flow once and switch it on. **Download** still gives the flow exactly as the Starter Kit brought it, with its blanks.
+Then, in n8n: create a **Header Auth** credential with the name Ziffr shows you, header name `Authorization` and the value Ziffr shows you (`Bearer` and the key). Set **Allowed HTTP Request Domains** to your Ziffr's address only. Import the flow with **Import from File**, choose that credential in each step that calls Ziffr (and in no other step), finish the list, run the flow once and switch it on. On the steps that call Ziffr, Ziffr writes its own address out and keeps only the settings they need; a proxy, paging and unchecked certificates are removed. **Download** still gives the flow exactly as the Starter Kit brought it, with its blanks.
 
 ## A kit with its own Workspaces
 

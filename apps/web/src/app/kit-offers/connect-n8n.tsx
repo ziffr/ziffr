@@ -1,6 +1,7 @@
 "use client";
 // "Connect n8n" on an accepted flow (spec 0142; GLOSSARY: Starter Kit, Feed, Feed Key): pick the Metric and the Feed, then
-// one click makes the key and hands over the filled flow. The key lives in this component's memory only, shown this once.
+// one click makes the key and hands over the filled flow. The key is not in the file: it lives in this component's memory only,
+// shown this once, and the person puts it into an n8n login.
 import { Copy, Download, Workflow } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ import type { KitConnectPlan } from "@ziffr/core/kit-connect";
 import { connectFlow, planConnect } from "./actions";
 import { useRun } from "./use-run";
 
-type Made = { file: string; text: string; key: { secret: string; expiresOn: string }; feed: { name: string }; todo: { node: string; text: string }[] };
+type Made = { file: string; text: string; key: { secret: string; expiresOn: string }; feed: { name: string }; todo: { node: string; text: string }[]; credential: { name: string; host: string } };
 const TAP = "max-md:min-h-11 pointer-coarse:min-h-11";
 const FIELD = "w-full text-base sm:w-72 md:text-sm [&>select]:max-md:h-11 [&>select]:pointer-coarse:h-11";
 
@@ -41,10 +42,16 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
   if (made) return (
     <div role="status" className="w-full space-y-2 rounded-md border border-border p-3 text-sm">
       <p className="break-words">The flow is downloaded. In n8n, import the file (Workflows, then “Import from File”). It is switched off. The Feed “{made.feed.name}” was made ready for it.</p>
-      <p>Your key, shown this once (valid until {made.key.expiresOn}). It is already in the file, so keep the file private.</p>
+      <p>Your key is shown this once (valid until {made.key.expiresOn}). It is not in the file. In n8n, make the login for it:</p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>Open “Credentials”, then “Create credential”, and choose “Header Auth”.</li>
+        <li className="break-words">Call it <span className="font-medium">{made.credential.name}</span>.</li>
+        <li>In “Name” type Authorization. In “Value” paste the text below.</li>
+        <li className="break-words">Set “Allowed HTTP Request Domains” to the specific domain <span className="font-medium">{made.credential.host}</span>, so that n8n sends the key nowhere else. Save.</li>
+      </ol>
       <p className="flex flex-wrap items-center gap-2">
-        <code className="fig break-all rounded bg-muted px-2 py-1">{made.key.secret}</code>
-        <Button size="sm" variant="outline" className={TAP} onClick={() => copy(made.key.secret)}><Copy aria-hidden /> Copy</Button>
+        <code className="fig break-all rounded bg-muted px-2 py-1">Bearer {made.key.secret}</code>
+        <Button size="sm" variant="outline" className={TAP} onClick={() => copy(`Bearer ${made.key.secret}`)}><Copy aria-hidden /> Copy</Button>
         <Button size="sm" variant="outline" className={TAP} onClick={() => save(made.file, made.text, "application/json")}><Download aria-hidden /> Download again</Button>
       </p>
       {made.todo.length ? (

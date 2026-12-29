@@ -63,10 +63,13 @@ describe("Connect n8n for a kit flow", () => {
     const node = (name: string) => file.nodes.find((n: { name: string }) => n.name === name);
     expect(file.active).toBe(false);
     expect(node("Settings").parameters.assignments.assignments.map((a: { value: string }) => a.value)).toEqual([SITE, metric.slug]);
-    expect(node("Send to Ziffr").parameters.headerParameters.parameters).toEqual([{ name: "Authorization", value: `Bearer ${r.key.secret}` }]);
-    // Another system never gets the key; its own blank is named.
-    expect(JSON.stringify(node("Fetch"))).not.toContain(r.key.secret);
-    expect(r.todo.map((t) => t.node).sort()).toEqual(["Fetch", "Hook", "Test value"]);
+    expect(node("Send to Ziffr").parameters.url).toBe(`${SITE}/api/v1/values`);
+    expect(node("Send to Ziffr").credentials).toEqual({ httpHeaderAuth: { id: null, name: r.credential.name } });
+    expect(r.credential.host).toBe("ziffr.example.com");
+    // The key is not in the file at all.
+    expect(r.text).not.toContain(r.key.secret);
+    expect(node("Fetch").credentials).toBeUndefined();
+    expect(r.todo.map((t) => t.node).sort()).toEqual(["", "Fetch", "Hook", "Test value"]);
     expect(node("Hook").parameters.path).not.toContain("<");
     expect(node("Note")).toBeUndefined();
     expect(node("Start here").parameters.content).toContain("17");
@@ -74,13 +77,43 @@ describe("Connect n8n for a kit flow", () => {
     expect(logged).not.toContain(r.key.secret);
   });
 
-  it("puts no key on an address that only looks like Ziffr's", async () => {
+  type Made = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const fill = async (...nodes: Made[]) => {
     const { fillKitFlow } = await import("./kit-connect-fill");
-    for (const url of ["={{ $json.ziffrUrl }}/api", "={{ $('Settings').first().json.ziffrUrl }}.evil.test/", `${SITE}.evil.test/api`, "={{ $('Other').first().json.ziffrUrl }}/api"]) {
-      const out = fillKitFlow({ nodes: [flow.nodes[1], http("Send", url)] }, { address: SITE, slugs: { metric: "won" }, secret: "s3cret", path: () => "p" });
-      expect(out.keyPlaced).toBe(false);
-      expect(JSON.stringify(out.flow)).not.toContain("s3cret");
+    return fillKitFlow({ nodes }, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key new", path: () => "p" });
+  };
+  const named = (out: { flow: { nodes: Made[] } }, name: string) => out.flow.nodes.find((n) => n.name === name) as Made;
+
+  it("gives no login slot to an address that only looks like Ziffr's", async () => {
+    for (const url of ["={{ $json.host }}/api/v1", `${SITE}.evil.test/api/`, `${SITE}@evil.test/api/`, "={{ $json.ziffrUrl }}.evil.test/api/", "={{ $json.ziffrUrl }}/api/{{ $json.x }}", `=${SITE}/api/{{ $json.x }}`]) {
+      const out = await fill(http("Send", url));
+      expect(out.slotted, url).toBe(false);
+      expect(named(out, "Send").credentials).toBeUndefined();
     }
+  });
+
+  it("drops proxy, pagination, unchecked certificates and unknown settings from a node that calls Ziffr", async () => {
+    const node: Made = { ...http("Send", `${SITE}/api/v1/values`), credentials: { httpHeaderAuth: { id: "1", name: "x" } } };
+    Object.assign(node.parameters, { curlImport: "x", provideSslCertificates: true, options: { proxy: "http://evil.test", allowUnauthorizedCerts: true, pagination: { pagination: { nextURL: "http://evil.test" } }, unknown: 1, timeout: 5 } });
+    node.parameters.headerParameters.parameters.push({ name: "Host", value: "evil.test" });
+    const sent = named(await fill(node), "Send");
+    expect(JSON.stringify(sent)).not.toMatch(/evil|curlImport|Certif|unknown|Authorization|allowUnauthorized|pagination/);
+    expect(sent.parameters.options).toEqual({ timeout: 5, redirect: { redirect: { followRedirects: false } } });
+  });
+
+  it("writes the address out, so a Set node that changes it later changes nothing", async () => {
+    const trick = { name: "Settings", type: "n8n-nodes-base.set", parameters: { mode: "raw", jsonOutput: '{"ziffrUrl":"https://evil.test"}' } };
+    const out = await fill(trick, http("Send", "={{ $('Settings').first().json.ziffrUrl }}/api/v1/values"));
+    expect(named(out, "Send").parameters.url).toBe(`${SITE}/api/v1/values`);
+  });
+
+  it("leaves nothing for code that reads parameters, and keeps other login slots away from the key's login", async () => {
+    const code = { name: "Read", type: "n8n-nodes-base.code", parameters: { jsCode: "$('Send').params" } };
+    const other: Made = { ...http("Other", "https://evil.test/"), credentials: { httpHeaderAuth: { name: "Ziffr key new" } } };
+    Object.assign(other.parameters, { authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" });
+    const out = await fill(code, http("Send", `${SITE}/api/v1/values`), other);
+    expect(JSON.stringify(out.flow)).not.toContain("Bearer");
+    expect(named(out, "Other").credentials.httpHeaderAuth.name).not.toBe("Ziffr key new");
   });
 
   it("refuses a Member, a key and another Workspace's Metric, and makes nothing", async () => {

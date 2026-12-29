@@ -32,7 +32,7 @@ export async function declineOffer(id: string) {
 export async function downloadKitFlow(offerId: string, file: string) { return attempt(async () => downloadFlow(await currentActor(), offerId, file)); }
 /** What "Connect n8n" asks before the click; nothing is made. */
 export async function planConnect(offerId: string, file: string) { return attempt(async () => planKitConnect(await currentActor(), String(offerId), String(file))); }
-/** Makes the Feed, its key and the filled flow. The key is in this answer only, never in a URL or stored as text. */
+/** Makes the Feed, its key and the filled flow. The key is in this answer only, never in the flow, a URL or stored as text. */
 export async function connectFlow(input: { offerId: string; file: string; metrics: Record<string, number>; feedId: string; feedName: string }) {
   return attempt(async () => {
     // Without ZIFFR_SITE_URL the address would be this computer's: a file for another machine would send its key there.

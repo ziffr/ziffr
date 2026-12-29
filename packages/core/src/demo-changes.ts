@@ -476,6 +476,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setWorkspaceStage",
     "kit-offers/actions:previewOffer",
     "kit-offers/actions:downloadKitFlow",
+    "kit-offers/actions:planConnect",
+    "kit-offers/actions:connectFlow",
     "kit-offers/actions:acceptOffer",
     "kit-offers/actions:declineOffer",
     "settings/promotions/actions:applyAction",
