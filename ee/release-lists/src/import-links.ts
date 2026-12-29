@@ -39,13 +39,12 @@ export async function makeImportLink(actor: RecipientActor, listId: unknown, mod
   if (mode !== "fixed" && mode !== "latest") throw new Refused("Choose whether the link keeps these numbers or follows the latest.");
   const row = await liveRow(actor, listId);
   if (!row) throw new Forbidden();
-  const count = await db().from("release_import_links").select("id", { count: "exact", head: true }).eq("list_id", listId).eq("exact_hash", actor.addressHash).is("revoked_at", null);
-  if (count.error) throw new Error("The link could not be made.");
-  if ((count.count ?? 0) >= IMPORT_LINKS_PER_LIST) throw new Refused(`You have ${IMPORT_LINKS_PER_LIST} links on this list already. Stop one first.`);
   const secret = newSecret();
   const id = randomUUID();
-  const { error } = await db().from("release_import_links").insert({ id, workspace_id: row.workspace_id, list_id: listId, recipient_id: row.id, exact_hash: actor.addressHash, token_hash: secretHash(secret), mode });
-  if (error) throw new Error("The link could not be made.");
+  // Counted and written in one locked step in the database, so two requests at once cannot both pass the limit.
+  const made = await db().rpc("add_release_import_link", { p_id: id, p_workspace: row.workspace_id, p_list: listId, p_recipient: row.id, p_exact: actor.addressHash, p_token: secretHash(secret), p_mode: mode, p_cap: IMPORT_LINKS_PER_LIST });
+  if (made.error) throw new Error("The link could not be made.");
+  if (made.data !== true) throw new Refused(`You have ${IMPORT_LINKS_PER_LIST} links on this list already. Stop one first.`);
   // The Owner's log says that a Recipient made a link on the list and how, never who or the secret.
   await recordAudit(row.workspace_id, null, { kind: "release_import_link.made", object: { type: "workspace", id: row.workspace_id }, details: { list: listId, mode } }, "Recipient");
   return { id, secret };
@@ -87,36 +86,45 @@ export async function readImportLink(secret: unknown, userAgent: string | null =
   return { status: "ok", csv: importCsv(await rowsFor(link, access, now)) };
 }
 
+/** Which releases one read shows: one row per number, chosen from the columns that need no key, so only the chosen ones are opened. */
 async function rowsFor(link: { workspace_id: string; list_id: string; mode: "fixed" | "latest"; pinned_at: string }, access: ListAccess, now: Date): Promise<ImportRow[]> {
-  const [list, items, releases] = await Promise.all([
+  const [list, items, versions] = await Promise.all([
     db().from("release_lists").select("owner_id").eq("id", link.list_id).maybeSingle(),
     db().from("release_list_items").select("metric_id, position").eq("list_id", link.list_id),
-    db().from("releases").select("id, metric_id, version, metric_name, unit, decimals, period_start, value, value_sealed, published_at, withdrawn_at").eq("list_id", link.list_id).order("version", { ascending: false }),
+    versionsOf(link.list_id),
   ]);
-  if (list.error || items.error || releases.error) throw new Error("The numbers could not be read.");
-  const opened = await openRows("releases", link.workspace_id, (releases.data ?? []) as ReleaseRow[]);
+  if (list.error || items.error) throw new Error("The numbers could not be read.");
   // SECURITY (AGENTS.md rule 3): the cutoff of a revoked Recipient applies here, and a fixed link adds its own moment.
   const pinned = new Date(link.pinned_at).getTime();
-  const seen = opened.filter((r) => mayRead(access, r.published_at as string));
-  // A latest link of a list whose Owner's Feature Access lapsed says so; a fixed one never does (it is frozen by its own choice).
-  const lapsed = link.mode === "latest" && list.data?.owner_id ? await lapsedFor(list.data.owner_id as string, link.workspace_id, now) : false;
+  const seen = versions.filter((r) => mayRead(access, r.published_at as string));
+  // A number whose Metric was deleted is told apart by the name it was published under, which is sealed.
+  const gone = new Map((await openRows("releases", link.workspace_id, await releaseColumns(link.list_id, "id, metric_name", seen.filter((r) => r.metric_id === null).map((r) => r.id as string)))).map((r) => [r.id as string, String(r.metric_name)]));
+  // A latest link of a list that nobody keeps up (no Owner left, or the Owner lapsed) says so; a fixed one never does (it is frozen by its own choice).
+  const lapsed = link.mode === "latest" && (!list.data?.owner_id || (await lapsedFor(list.data.owner_id as string, link.workspace_id, now)));
   const groups = new Map<string, ReleaseRow[]>();
   for (const r of seen) {
-    const key = r.metric_id === null || r.metric_id === undefined ? `gone:${String(r.metric_name)}` : `m:${r.metric_id}`;
+    const key = r.metric_id === null || r.metric_id === undefined ? `gone:${gone.get(r.id as string)}` : `m:${r.metric_id}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
-  const position = new Map((items.data ?? []).map((i) => [i.metric_id as number, i.position as number]));
-  const out: { order: number; row: ImportRow }[] = [];
+  const chosen: { key: string; id: string; newerThan: boolean }[] = [];
   for (const [key, group] of groups) {
     const byNewest = [...group].sort((x, y) => (y.version as number) - (x.version as number));
     const newestLive = byNewest.find((r) => !r.withdrawn_at);
     // Fixed: the newest release up to the moment of making; a number first released later is not in this link.
     const picked = link.mode === "fixed" ? byNewest.find((r) => new Date(r.published_at as string).getTime() <= pinned) : byNewest[0];
+    if (picked) chosen.push({ key, id: picked.id as string, newerThan: Boolean(newestLive && (newestLive.version as number) > (picked.version as number)) });
+  }
+  const full = await openRows("releases", link.workspace_id, await releaseColumns(link.list_id, "id, version, metric_name, unit, decimals, period_start, value, value_sealed, published_at, withdrawn_at", chosen.map((c) => c.id)));
+  const byId = new Map(full.map((r) => [r.id as string, r]));
+  const position = new Map((items.data ?? []).map((i) => [i.metric_id as number, i.position as number]));
+  const out: { order: number; row: ImportRow }[] = [];
+  for (const { key, id, newerThan } of chosen) {
+    const picked = byId.get(id);
     if (!picked) continue;
     const withdrawn = Boolean(picked.withdrawn_at);
     let status: ImportStatus = "current";
     if (withdrawn) status = "withdrawn";
-    else if (link.mode === "fixed" && newestLive && (newestLive.version as number) > (picked.version as number)) status = "newer available";
+    else if (link.mode === "fixed" && newerThan) status = "newer available";
     else if (lapsed) status = "unmaintained";
     else if (access.kind === "until") status = "frozen";
     const metricId = key.startsWith("m:") ? Number(key.slice(2)) : null;
@@ -128,9 +136,38 @@ async function rowsFor(link: { workspace_id: string; list_id: string; mode: "fix
   return out.sort((a, b) => a.order - b.order).map((o) => o.row);
 }
 
-/** Whether the Owner's Feature Access for Release Lists has lapsed (so the numbers are no longer kept up to date). */
+/** How many rows one request of the database asks for. */
+const PAGE = 1000;
+
+/** Every version of a list's releases, without names or values: enough to choose the newest of each number. */
+async function versionsOf(listId: string): Promise<ReleaseRow[]> {
+  const out: ReleaseRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db().from("releases").select("id, metric_id, version, published_at, withdrawn_at").eq("list_id", listId).order("id").range(from, from + PAGE - 1);
+    if (error) throw new Error("The numbers could not be read.");
+    out.push(...((data ?? []) as ReleaseRow[]));
+    if ((data?.length ?? 0) < PAGE) return out;
+  }
+}
+
+/** The named columns of these releases of one list, in pieces small enough for a request address. */
+async function releaseColumns(listId: string, columns: string, ids: string[]): Promise<ReleaseRow[]> {
+  const out: ReleaseRow[] = [];
+  for (let from = 0; from < ids.length; from += 100) {
+    const { data, error } = await db().from("releases").select(columns).eq("list_id", listId).in("id", ids.slice(from, from + 100));
+    if (error) throw new Error("The numbers could not be read.");
+    out.push(...((data ?? []) as unknown as ReleaseRow[]));
+  }
+  return out;
+}
+
+/** Whether the list's Owner no longer keeps the numbers up to date: they left the Workspace or are no longer an Owner of it
+ * (only an Owner publishes), or the Feature Access for Release Lists lapsed. */
 async function lapsedFor(ownerId: string, workspaceId: string, now: Date): Promise<boolean> {
-  const actor: Actor = { personId: ownerId, workspaceId, role: "owner" };
+  const { data, error } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", ownerId).maybeSingle();
+  if (error) throw new Error("The numbers could not be read.");
+  if (data?.role !== "owner") return true;
+  const actor: Actor = { personId: ownerId, workspaceId, role: data.role };
   const access = await featureAccess(actor, "release_lists", now);
   return access.value === false || access.value === 0;
 }

@@ -6,7 +6,7 @@ Workspaces: one Organisation with one Workspace, on purpose. There are no outsid
 
 People: the executive director (Owner); the medical director, the chief pilot, the operations lead (who runs the dispatch room), the quality and safety officer, and the finance lead (Admins); the two base managers, the maintenance lead, the fundraising coordinator and the communications officer; and a crew of pilots, paramedics, HEMS crew, a dispatcher and a technician, who are Members and Submitters. Two Groups: Leadership sees every Metric, Crew sees the operational ones but not the money.
 
-Channels: pilots, paramedics and base managers answer in Telegram (the format has no WhatsApp value, so Telegram stands in), the maintenance lead and the quality and safety officer by email reply, the operations lead and the HEMS crew by web form, finance in Slack, the executive director in Teams. The maintenance system posts its figures through a simulated Feed. The dispatch system's monthly export arrives as a spreadsheet import.
+Channels: pilots, paramedics and base managers answer in WhatsApp, the maintenance lead and the quality and safety officer by email reply, the operations lead and the HEMS crew by web form, finance in Slack, the executive director in Teams. The maintenance system posts its figures through a simulated Feed. The dispatch system's monthly export arrives as a spreadsheet import.
 
 Numbers that matter, in the units of the work:
 

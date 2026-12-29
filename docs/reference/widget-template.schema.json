@@ -88,6 +88,8 @@
             "story",
             "design",
             "section",
+            "streak",
+            "variance-table",
             "story-line"
           ],
           "description": "The View it is drawn with; “design” for a View Design. Free Layouts stay out of templates."
@@ -222,6 +224,18 @@
         "sectionFolded": {
           "type": "boolean",
           "description": "A Section only: whether it starts folded."
+        },
+        "varianceColumns": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "enum": [
+              "target",
+              "variance",
+              "previous"
+            ]
+          },
+          "description": "A Variance table only: the columns beside the Actual."
         },
         "kicker": {
           "type": "string",

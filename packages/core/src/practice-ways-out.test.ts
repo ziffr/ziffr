@@ -14,6 +14,7 @@ const KEPT_BY: Record<string, string> = {
   // The Installation's own services.
   "packages/core/src/db.ts": "restFetch calls only the Installation's own database service (SUPABASE_REST_URL, set by whoever runs the server): nothing leaves",
   // Email.
+  "packages/core/src/workspace-closing-mail.ts": "tells the Owners of a Workspace an Installation Admin closed or reopened, at their own profile address (sendMail gets null, as a closed Workspace holds its deliveries back); the demo and Practice Workspaces cannot be closed",
   "packages/core/src/mail.ts": "sendMail is refused for a Practice Workspace; sendDelivery asks heldBack with the very address it sends to; the SMTP transport takes no .invalid address",
   "packages/core/src/organisation-billing-mail.ts": "the emails go to Organisation Admins of an Organisation that holds a Plan, nobody's Workspace (sendMail gets null), and only while the Installation switch is on; a .invalid address is refused by sendMail",
   "packages/core/src/template-steps-mail.ts": "the email goes to the acting person's own profile address, never one from the caller; sendMail gets the Workspace id and refuses a Practice Workspace (PracticeRefused), and a .invalid address is refused by sendMail",

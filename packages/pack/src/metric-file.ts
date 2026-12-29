@@ -18,8 +18,10 @@ export const METRIC_FILE_FORMAT_2 = "ziffr.metric/2";
 export const METRIC_FILE_FORMAT_3 = "ziffr.metric/3";
 /** The format with the Rating kind and its Scale (spec 0122): an older Ziffr refuses it with "this Ziffr reads ...". */
 export const METRIC_FILE_FORMAT_4 = "ziffr.metric/4";
+/** The format with "Ask for a note" (spec 0064): only the setting, never a note. */
+export const METRIC_FILE_FORMAT_5 = "ziffr.metric/5";
 /** Every Metric file format Ziffr ever published, oldest first. */
-export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3, METRIC_FILE_FORMAT_4] as const;
+export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3, METRIC_FILE_FORMAT_4, METRIC_FILE_FORMAT_5] as const;
 /** The limits of a Scale, the same as the core's rating-scale.ts (a test there keeps both in step). */
 export const SCALE_LIMITS = { stepsMin: 2, stepsMax: 12, label: 40, value: 1000 } as const;
 /** The exact limits a Metric file is held to; name, unit and decimals as the Metric form keeps them. */
@@ -58,6 +60,8 @@ export type MetricFile = {
   allowedMax?: number;
   attainmentMethod?: AttainmentMethod;
   sources?: SourceId[];
+  /** Format /5: when Ziffr asks for a note with a value (GLOSSARY: Value Note); left out, always. */
+  askForNote?: "always" | "off_target_or_unusual" | "never";
   formula?: string;
 };
 
@@ -177,8 +181,28 @@ export function metricFileSchema4(base: Schema): Schema {
   };
 }
 
+/** The JSON Schema of ziffr.metric/5: as /4, with when to ask for a note (spec 0064). */
+export const METRIC_FILE_5_SCHEMA: Schema = metricFileSchema5(METRIC_FILE_4_SCHEMA);
+
+/** Schema /5 made from schema /4 (the Workspace Export makes it from its own looser /4): the same file, with "Ask for a note". */
+export function metricFileSchema5(base: Schema): Schema {
+  const { format, ...rest } = base.properties!;
+  void format;
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.metric-5.json",
+    title: "Ziffr Metric Description (ziffr.metric/5)",
+    description: "A Metric Description written as a file, as ziffr.metric/4, with when Ziffr asks for a note with a value. It holds the setting only, never a note, and no code.",
+    properties: {
+      format: { const: METRIC_FILE_FORMAT_5, description: "The format and its version." },
+      askForNote: { enum: ["always", "off_target_or_unusual", "never"], description: "When Ziffr asks for a note with a value; left out, always. A Derived Metric has none." },
+      ...rest,
+    },
+  };
+}
+
 /** The schemas a Metric file is checked against, by its format; /3 is the newest and left out, it is the Metric file's own. */
-export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema; v4?: Schema };
+export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema; v4?: Schema; v5?: Schema };
 
 const FORMAT = {
   family: "ziffr.metric",
@@ -221,6 +245,7 @@ const FORMAT = {
       if (m.formula !== undefined) at("kind", "A Derived Metric is a Number; a Rating takes no formula.");
       if (m.submissionRule !== undefined && m.submissionRule !== "overwrite" && m.submissionRule !== "reject") at("submissionRule", "A Rating takes only overwrite or reject.");
     }
+    if (m.askForNote !== undefined && m.formula !== undefined) at("askForNote", "A Derived Metric takes no values, so it asks for no note.");
     if (m.sources && new Set(m.sources).size !== m.sources.length) at("sources", "names a Source twice.");
     if (m.tags) {
       // The same rules as a Tag typed in the app (spec 0038): normalised, 1 to 32 characters, plain, each Tag once.
@@ -261,7 +286,7 @@ export function checkMetricFile(textIn: string): FormatCheck<MetricFile> {
  * Workspace Export's looser variants; every other check is the same. */
 export function checkMetricFileValue(value: unknown, lines: Map<string, number> = new Map(), schemas: MetricFileSchemas = { v1: METRIC_FILE_SCHEMA, v2: METRIC_FILE_2_SCHEMA }): FormatCheck<MetricFile> {
   const format = (value as { format?: unknown } | null)?.format;
-  const schema = format === METRIC_FILE_FORMAT_4 ? (schemas.v4 ?? METRIC_FILE_4_SCHEMA) : format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
+  const schema = format === METRIC_FILE_FORMAT_5 ? (schemas.v5 ?? METRIC_FILE_5_SCHEMA) : format === METRIC_FILE_FORMAT_4 ? (schemas.v4 ?? METRIC_FILE_4_SCHEMA) : format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
   return checkFormat({ ...FORMAT, reads: METRIC_FILE_FORMATS, schema }, value, lines);
 }
 

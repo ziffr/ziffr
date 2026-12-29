@@ -95,6 +95,18 @@ describe("Export as Pack", () => {
     expect(pack.contents.decks[0].template.theme).toBe(pack.contents.themes[0].key);
   });
 
+  it("carries when to ask for a note into the Pack and the installed Metric Catalog, and never a note (spec 0064)", async () => {
+    const { w, actor, revenue } = await setUp();
+    await db().from("metrics").update({ ask_note: "never" }).eq("id", revenue.id);
+    const first = await exportPack(actor, MANIFEST, { metrics: [revenue.id] });
+    expect(JSON.parse(first.text).contents.metrics[0]).toMatchObject({ metric: { format: "ziffr.metric/5", askForNote: "never" } });
+    const b = await ws("B"); const zoe = await b.person("owner");
+    await installPackFile(b.actor(zoe), first.text, { unsigned: true, assistantTexts: true });
+    const { data } = await db().from("catalog_metrics").select("ask_note").eq("workspace_id", b.id);
+    expect(data).toEqual([{ ask_note: "never" }]);
+    expect((await exportPack(b.actor(zoe), MANIFEST, { catalog: await all("catalog_metrics", b.id) })).text).toBe(first.text);
+    expect(w.id).not.toBe(b.id);
+  });
   it("is the same file again after installing it in another Workspace and exporting what it added", async () => {
     const { w, actor, revenue, orders, aov } = await setUp();
     const choice: ExportChoice = { metrics: [revenue.id, orders.id, aov.id], dashboards: await all("team_templates", w.id, { kind: "dashboard" }), decks: await all("team_templates", w.id, { kind: "deck" }), workflows: await all("team_templates", w.id, { kind: "workflow" }), designs: await all("view_designs", w.id), themes: await all("themes", w.id) };

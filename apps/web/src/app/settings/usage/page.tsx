@@ -70,7 +70,7 @@ export default async function UsagePage() {
         </SettingsSection>
       )}
       {u.retentionSuggestions.length > 0 && (
-        <SettingsSection title="Metrics that could keep less" description={<>Many old values and nobody opened them for {u.unusedDays} days. <strong className="font-medium">Set a Retention</strong> opens the Metric&rsquo;s page with the suggestion filled in and what it would do in counts. Nothing is set, condensed or deleted until you turn it on there.</>}>
+        <SettingsSection title="Metrics that could keep less" description={<>Many old values and nobody opened them for {u.unusedDays} days. A Retention is how long a Metric’s values are kept. <strong className="font-medium">Set a Retention</strong> opens the Metric&rsquo;s page with the suggestion filled in and what it would do in counts. Nothing is set, condensed or deleted until you turn it on there.</>}>
           <ul className={rows}>
             {u.retentionSuggestions.map((r) => (
               <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">

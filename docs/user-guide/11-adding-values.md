@@ -88,6 +88,8 @@ The page takes the look of the Workspace's team default Theme: logo and name, co
 
 A note is saved with the value. A note that cannot be saved never undoes the value. The form says so and keeps your words.
 
+An assistant or program connected to Ziffr can do the same. With **Read metrics** it reads each value with its notes. With **Submit values** it can add a note to a value that is already there. An assistant may ask you why after you give it a value. It asks only as the Metric's **Ask for a note** setting says.
+
 ### While a request waits
 
 A form link records the current period or one you were asked for. A Workflow usually asks for the period that has just ended, so until you answer, your link records that period, as a reply does.

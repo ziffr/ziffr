@@ -27,7 +27,7 @@ export type PanelFile = {
 export type WidgetSettingsFile = {
   window?: number; display?: DisplayPeriod; showTarget?: boolean; showForecast?: boolean; numberLook?: "calm"; rows?: number; fullPeriods?: boolean; compare?: CompareKey[]; compareTarget?: boolean;
   /** A Section: what the line beside its heading says, its own words for it, and whether it starts folded. The Metrics picked for the line are its Slots. */
-  sectionLine?: "problems" | "metrics" | "words" | "none"; sectionWords?: string; sectionFolded?: boolean;
+  sectionLine?: "problems" | "metrics" | "words" | "none"; sectionWords?: string; sectionFolded?: boolean; varianceColumns?: ("target" | "variance" | "previous")[];
   kicker?: string; headline?: string; subline?: string; footnote?: string; source?: string; callouts?: RuleNote[]; panels?: PanelFile[];
   /** A View Design, written out, or in a Pack the key of one of the Pack's View Designs. */
   design?: ViewDesign | string;
@@ -84,6 +84,7 @@ export const WIDGET_DEFS: Record<string, Schema> = {
       sectionLine: { enum: ["problems", "metrics", "words", "none"], description: "A Section only: what the line beside its heading says; left out, how its cards stand (“2 of 4 below target”)." },
       sectionWords: { ...words(L.words), description: "A Section only: its own words, for the line “words”." },
       sectionFolded: { type: "boolean", description: "A Section only: whether it starts folded." },
+      varianceColumns: list({ enum: ["target", "variance", "previous"] }, 3, "A Variance table only: the columns beside the Actual."),
       kicker: words(L.words), headline: words(L.words), subline: words(L.words), footnote: words(L.words), source: words(L.words),
       callouts: list(note({}), L.notes, "A story's callouts, each at the period a rule picks."),
       panels: list({ $ref: "#/$defs/panel" }, L.panels, "A story's Panels."),

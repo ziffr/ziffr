@@ -1,7 +1,7 @@
 <!-- part: Run your Workspace -->
 <!-- screens: apps/web/src/app/installation/**, apps/web/src/app/closed/**, apps/web/src/app/server/** -->
 <!-- covers: packages/core/src/installation-*.ts, packages/core/src/mailbox*.ts; terms: Workspace -->
-# Installation settings
+# The Installation admin app
 
 Here you run one Ziffr for others: connect mail and chat apps, look after people and Workspaces, and keep it healthy. You need this if you are an **Installation Admin** of a Ziffr for a team, a club or a company; if someone else runs your Ziffr, skip this chapter.
 
@@ -56,7 +56,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 
 The [review queue for **Feedback**](#feedback) exists only in the central version (ziffr.net).
 
-**Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health).
+**Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health). With `ZIFFR_DOGFOOD_DASHBOARD_URL` set on the server, **Numbers** also links to your dogfood dashboard.
 
 Old links such as `/installation#mail` still work. With the phone block on, a phone says "This page needs a larger screen." on these pages.
 
@@ -243,12 +243,15 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 | --- | --- |
 | **Change limit** | Gives the Workspace its own limit (not on hosted Ziffr, where Ziffr Cloud sets limits) |
 | **Give more days** | Adds days to a running trial, to at most 30 days from today |
+| **End trial now** | Ends a running trial today, after a fresh code and the name typed |
 | **Close** | Stops the Workspace without deleting it |
 | **Reopen** | Brings it back as it was |
 
 **Give more days** sends the trial reminders again and restores the shortened end dates of the trial's Access Keys and View Links. Open invitations keep their own last day. An ended trial cannot be given days. The Workspace's Audit Log records it.
 
-**Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. A closed Workspace is not deleted for being unused.
+**End trial now** is the trial's ordinary end, and it cannot be undone. Its Owner is told first, by their way of getting messages or by email, even when the trial's messages of the day are used up; if nothing leaves, the page says so and you tell them yourself. Where trials are kept the Workspace stays, or is held when there is no room to open it. Otherwise it closes, its keys and links stop, anyone who would lose their account with it is told the day too, and it is deleted after the grace days. A Workspace with a Plan of Ziffr Cloud's, or of a paying Organisation, cannot be ended here.
+
+**Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. Owners get an email on closing and reopening. A closed Workspace is not deleted for being unused.
 
 ## Deletions
 
