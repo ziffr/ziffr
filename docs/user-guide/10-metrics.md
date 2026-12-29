@@ -763,7 +763,7 @@ Put a Rating on a Dashboard as a Goal tile.
 The tile shows the title, Owner, latest Step with a coloured dot (green good end, red the other, orange between; the name is always written), the Scale with the ends named, the first sentence of the latest note and a small trend. It holds one Rating. Number views can't hold a Rating.
 
 - It works on Dashboards, decks and Snapshots. A View Link shows only the Step and its colour, plus the note's first sentence if **Show notes** is ticked.
-- A Snapshot and a frozen View Link keep the Step, label and note's period, never the words. Someone opening a Snapshot reads that note as it stands now, with what they may see of it; a frozen View Link shows none. A Snapshot for an earlier period shows no later note.
+- A Snapshot and a frozen View Link keep the Step, label and note as they were when made; only **Delete for good** empties the words there. A View Link with **Show notes** off sends no note, and a Snapshot for an earlier period shows no later note.
 - A Goal tile is left out when a Dashboard is saved as a template.
 
 ## Analyzing a Metric
