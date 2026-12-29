@@ -38,7 +38,7 @@ describe("a kit's flow", () => {
   it("leaves the builder's own Ziffr address to be filled in, wherever it is written", () => {
     const flow: Workflow = { name: "F", connections: {}, nodes: [{ name: "Send", type: "n8n-nodes-base.httpRequest", parameters: { url: "=https://Ziffr.acme.example:8443/api/v1/metrics", note: "see ziffr.acme.example:8443", other: "https://app.ziffr.net/x" } }] };
     const { flow: made, toFill } = kitFlow(flow, ["https://ziffr.acme.example:8443", "https://app.ziffr.net", undefined]);
-    expect(made.nodes[0]!.parameters).toEqual({ url: "=<ziffrUrl>/api/v1/metrics", note: "see <ziffrUrl>", other: "https://app.ziffr.net/x" });
+    expect(made.nodes[0]!.parameters).toEqual({ url: "=<ziffrUrl>/api/v1/metrics", note: "see <ziffrUrl>", other: "<ziffrUrl>/x" });
     expect(toFill).toEqual([{ node: "Send", field: "ziffrUrl" }]);
   });
 

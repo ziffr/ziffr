@@ -35,7 +35,40 @@ describe("the flow report", () => {
   it("does not take a Ziffr-named setting with an address of its own for Ziffr", () => {
     expect(report(settings("https://evil.example"), fromSource, toZiffr).sends).toEqual(["evil.example"]);
   });
-  it.each(["={{ $json.url }}", "={{ $('Settings').item.json.ziffrUrl }}.evil.example/", "={{ $('Settings').item.json.ziffrUrl }}@evil.example/", "={{ 'https://' + $json.h }}", "https://a.example/{{ $json.x }}"])("says cannot tell for %s", (url) => {
+  it.each(["https://app.ziffr.net", "https://ziffr.net", "https://acme.ziffr.net", "HTTPS://App.Ziffr.NET.", "https://app.ziffr.net:443", "https://someone@app.ziffr.net", "https:\\\\app.ziffr.net"])("flags a send to %s written into the flow, however it is written", (written) => {
+    for (const nodes of [
+      [settings(written), toZiffr],
+      [node("Send", "httpRequest", { method: "POST", url: `${written}/api/v1/values` })],
+      [node("Send", "httpRequest", { method: "POST", url: `=${written}/api/v1/values?x={{ $json.a }}` })],
+    ]) {
+      // Also where it is the host of the server that reads the report, or of whoever installs.
+      for (const ziffr of [[], ["app.ziffr.net", "app.ziffr.net.", "ziffr.net", "acme.ziffr.net"]]) {
+        const r = flowReport({ name: "F", nodes, connections: {} }, "f.json", { ziffr });
+        expect(r.needsPerson).toBe(true);
+        expect(r.sends).not.toContain("Ziffr");
+      }
+    }
+  });
+  it("says that a send goes to a Ziffr address written into the flow", () => {
+    expect(report(settings("https://app.ziffr.net"), toZiffr).flags.map((f) => f.text)).toContain("sends to app.ziffr.net, a Ziffr address written into the flow");
+    expect(report(node("N", "stickyNote", { content: "https://app.ziffr.net/x" })).needsPerson).toBe(true);
+    expect(report(node("C", "code", { jsCode: "await fetch('https://app.ziffr.net/api')" })).flags.map((f) => f.text).join()).toContain("app.ziffr.net");
+  });
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS", "<ziffrUrl>", "<fill in ziffrUrl>", "<ziffrBaseUrl>", ""])("takes the place left to fill in (%s) for Ziffr", (value) => {
+    expect(report(settings(value), toZiffr)).toMatchObject({ sends: ["Ziffr"], flags: [] });
+  });
+  it.each(["http://replace-with-your-ziffr-address", "https://replace-with-your-ziffr-address:8443", "https://replace-with-your-ziffr-address.", "https://someone@replace-with-your-ziffr-address", "https://replace-with-your-ziffr-address.example.com", "https://replace-with-your-ziffr-address\t.example.com", "wss://replace-with-your-ziffr-address", "replace-with-your-ziffr-address"])("does not take %s for the unfilled address", (value) => {
+    for (const r of [report(settings(value), toZiffr), report(node("Send", "httpRequest", { method: "POST", url: `${value}/x` }))]) {
+      expect(r.needsPerson).toBe(true);
+      expect(r.sends).not.toContain("Ziffr");
+    }
+  });
+  it("takes the reader's own self-hosted Ziffr for Ziffr, and no other host", () => {
+    const send = { name: "F", nodes: [settings("https://ziffr.acme.example"), toZiffr], connections: {} };
+    expect(flowReport(send, "f.json", { ziffr: ["ziffr.acme.example"] }).flags).toEqual([]);
+    expect(flowReport(send, "f.json", { ziffr: ["other.example"] }).needsPerson).toBe(true);
+  });
+  it.each(["={{ $json.url }}", "={{ $('Settings').item.json.ziffrUrl }}.evil.example/", "={{ $('Settings').item.json.ziffrUrl }}@evil.example/", "={{ 'https://' + $json.h }}", "={{ $('Settings').item.json.ziffrUrl }}//evil.example/x", "https://a.example/{{ $json.x }}"])("says cannot tell for %s", (url) => {
     const r = report(settings(""), node("Out", "httpRequest", { url }));
     expect(kinds(r)).toContain("cannot-tell");
     expect(r.needsPerson).toBe(true);

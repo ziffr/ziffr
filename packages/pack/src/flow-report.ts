@@ -35,12 +35,16 @@ const object = (v: unknown): Item => (v && typeof v === "object" && !Array.isArr
 const calculated = (v: unknown): boolean => (typeof v === "string" ? v.startsWith("=") || v.includes("{{") : !!v && typeof v === "object" && Object.values(v).some(calculated));
 
 // `={{ $('Settings').item.json.name }}/path`: the address written in the flow's own Settings node, when only a path or a
-// query follows it. Anything else beside the reference could change the host.
-const FROM_SETTINGS = /^=\s*\{\{\s*\$\(\s*['"]([^'"{}]{1,128})['"]\s*\)(?:\.item|\.first\(\)|\.last\(\))\.json(?:\.([A-Za-z_]\w{0,60})|\[\s*['"]([\w -]{1,64})['"]\s*\])\s*\}\}(?=$|[/?])/;
+// query follows it. Anything else beside the reference could change the host, as can "//" after a value left empty.
+const FROM_SETTINGS = /^=\s*\{\{\s*\$\(\s*['"]([^'"{}]{1,128})['"]\s*\)(?:\.item|\.first\(\)|\.last\(\))\.json(?:\.([A-Za-z_]\w{0,60})|\[\s*['"]([\w -]{1,64})['"]\s*\])\s*\}\}(?=$|\?|\/(?![/\\]))/;
 const LITERAL = /^(?:https?|wss?|ftps?):\/\/[^/?#\s"'<>\\{}]+(?=[/?#]|$)/i;
 const PLACEHOLDER = /^(?:<[^<>]*>|)$/;
 // Where Ziffr's address is left for the installer to write, as the Stack Helper's kit export does.
 const FILL_IN_ADDRESS = /^=?<ziffr(?:base)?(?:url|address)>(?=$|[/?#])/i;
+// The same place in Ziffr's ready-made automations, matched as written: no other scheme, port, sign-in or ending.
+const UNFILLED_ADDRESS = /^https:\/\/replace-with-your-ziffr-address(?=$|[/?#])/i;
+// A host of ziffr.net holds many people's Workspaces, so one written into a flow is not taken for the reader's Ziffr.
+const SHARED_HOST = /(?:^|\.)ziffr\.net\.?(?::\d*)?$/i;
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const plain = (v: unknown): v is Item => !!v && typeof v === "object" && !Array.isArray(v);
@@ -116,13 +120,18 @@ const SERVICE_HOSTS: [RegExp, RegExp][] = [
 /** The address one field names: a host, Ziffr, "what you fill in", or "cannot tell". Never a guess. */
 function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, ziffr: Set<string>): string {
   if (typeof value !== "string" || !value.trim()) return UNKNOWN_ADDRESS;
-  const known = (host: string) => (host === "ziffr.net" || host.endsWith(".ziffr.net") || host === "replace-with-your-ziffr-address" || ziffr.has(host) ? ZIFFR : host === "unknown address" ? UNKNOWN_ADDRESS : host);
+  const known = (address: string) => {
+    if (UNFILLED_ADDRESS.test(address)) return ZIFFR;
+    const host = hostOf(address);
+    if (ziffr.has(host) && !SHARED_HOST.test(host)) return ZIFFR;
+    return host === "unknown address" ? UNKNOWN_ADDRESS : host;
+  };
   const text = value.trim();
   if (FILL_IN_ADDRESS.test(text)) return ZIFFR;
-  if (!calculated(text)) return PLACEHOLDER.test(text) ? "an address you fill in" : known(hostOf(text));
+  if (!calculated(text)) return PLACEHOLDER.test(text) ? "an address you fill in" : known(text);
   if (!text.startsWith("=")) return UNKNOWN_ADDRESS;
   const literal = LITERAL.exec(text.slice(1));
-  if (literal) return known(hostOf(literal[0]));
+  if (literal) return known(literal[0]);
   const ref = FROM_SETTINGS.exec(text);
   const name = ref?.[2] ?? ref?.[3];
   const held = ref && settings.get(ref[1]);
@@ -131,14 +140,15 @@ function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, 
   if (typeof written !== "string" || calculated(written)) return UNKNOWN_ADDRESS;
   // Left for the installer: a value named for Ziffr is Ziffr's address, any other one is theirs to choose.
   if (PLACEHOLDER.test(written)) return /^ziffr(?:base)?(?:url|address)$/i.test(name) ? ZIFFR : `the address you fill in as “${clean(name, 60)}”`;
-  return LITERAL.test(written) ? known(hostOf(written)) : UNKNOWN_ADDRESS;
+  return LITERAL.test(written) ? known(written) : UNKNOWN_ADDRESS;
 }
 
 /** What a node does with one outside address. `pure`: nothing from the run goes along with the request. */
 type Use = { node: string; address: string; reads: boolean; sends: boolean };
 
 /**
- * The report on one flow. `ziffr` names hosts that are this Ziffr besides ziffr.net, such as a self-hosted one.
+ * The report on one flow. Ziffr's address is the one left to fill in, or a host in `ziffr`: the reader's own, such as a
+ * self-hosted one. A host of ziffr.net never counts, named there or not.
  * "needsPerson" false means only that none of the rules flagged anything.
  */
 export function flowReport(flow: unknown, file: string, options: { ziffr?: string[] } = {}): FlowReport {
@@ -236,7 +246,7 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
   }
   // Every send to anywhere but Ziffr is for a person: where a flow also reads from says nothing about what may go there.
   for (const u of uses) {
-    if (u.sends && u.address !== ZIFFR && u.address !== UNKNOWN_ADDRESS && u.address !== CALLER) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, which is not Ziffr` });
+    if (u.sends && u.address !== ZIFFR && u.address !== UNKNOWN_ADDRESS && u.address !== CALLER) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, ${SHARED_HOST.test(u.address) ? "a Ziffr address written into the flow" : "which is not Ziffr"}` });
   }
   const list = (pick: (u: Use) => boolean) => [...new Set(uses.filter(pick).map((u) => u.address))].sort();
   const unique = [...new Map(flags.map((f) => [canonical(f), f])).values()];

@@ -2,6 +2,7 @@
 // Starter Kit, Automation): each, stripped as an export strips it, passes the kit check or is named here with why.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { flowReport } from "../../pack/src/flow-report.js";
 import { checkKit } from "../../pack/src/kit-check.js";
 import { exportAutomation, kitFlow, type Workflow } from "./automation.js";
 
@@ -24,6 +25,18 @@ describe("a ready-made automation as a kit's flow", () => {
   it("passes the kit check, apart from the ones named", () => {
     expect(templates.length).toBeGreaterThan(20);
     expect(problems.filter((p) => p.found.length).map((p) => p.name)).toEqual(REFUSED);
+  });
+
+  it("sends to Ziffr without a flag about it, as shipped, exported and exported by a developer on ziffr.net", () => {
+    for (const name of templates) {
+      const workflow = JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Workflow;
+      const exported = exportAutomation(workflow, "w1");
+      for (const flow of [workflow, kitFlow(exported).flow, kitFlow(exported, ["https://app.ziffr.net"]).flow]) {
+        const report = flowReport(flow, "a.json");
+        expect([name, report.flags.filter((f) => /ziffr\.net|ziffr-address|Ziffr address/i.test(f.text) || f.node === "Send to Ziffr")]).toEqual([name, []]);
+        expect([name, report.sends.filter((a) => /ziffr\.net|ziffr-address/i.test(a))]).toEqual([name, []]);
+      }
+    }
   });
 
   it("is refused for a credential only", () => {
