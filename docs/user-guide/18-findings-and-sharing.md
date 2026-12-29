@@ -124,7 +124,7 @@ Search engines are asked not to list these pages. A deck made by Ziffr opens as 
 
 ## Snapshots
 
-A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards. It keeps notes too. See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
+A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards.  See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
 
 ### Taking a Snapshot
 
@@ -144,7 +144,7 @@ The Snapshot opens as a draft. Only you and the dashboard's Editors see it until
 | Which periods | Only finished ones, by today in the Workspace's time zone. A period with no values is marked **(no values)** (values from earlier periods count, and the Snapshot keeps them); one already taken is marked **(taken)**. The latest free period with values is preselected. |
 | One per period | One Closing Snapshot, which is never overwritten: delete it to take it again. Before the period is closed you can take an [interim one](#interim-and-closing-snapshots). **Open the Closing Snapshot of …** opens the latest one. |
 | Nothing to take | **Take Snapshot** is off. The window says when the first can be taken, or that all are taken, and suggests another period. A dashboard without Metrics can be taken for any finished period. |
-| Contents | The layout and every Metric period complete by the period's last day. |
+| Contents | The layout and every Metric period complete by the period's last day, with its notes. |
 | Fiscal year | Quarters, half-years and years follow it, such as "Q1 FY 2026/27". |
 | Limits | 500 per dashboard unless your Installation sets another limit, at most ten years back. |
 
