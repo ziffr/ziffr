@@ -57,7 +57,7 @@ import { readOfferedMetrics } from "./offered-metrics";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
-/** A sign-in made just now, which a personal data download asks for. */
+/** A sign-in account, which a personal data download asks for. */
 async function signIn(personId: string) {
   const [email, password] = [`kit-${randomUUID().slice(0, 8)}@example.test`, randomUUID()];
   const { data, error } = await db().auth.admin.createUser({ email, password, email_confirm: true });
@@ -331,7 +331,7 @@ describe("a Locked Kit's values", () => {
     expect(record.rows).toBe(before.rows);
     expect(record.digest).toBe(before.digest);
     await signIn(actor.personId);
-    const mine = JSON.parse((await downloadMyData({ personId: actor.personId }, { sessionStartedAt: new Date() })).json) as unknown;
+    const mine = JSON.parse((await downloadMyData({ personId: actor.personId })).json) as unknown;
     expect(JSON.stringify(mine)).toContain("2026-01-05");
   });
 });

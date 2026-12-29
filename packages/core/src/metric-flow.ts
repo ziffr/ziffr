@@ -23,7 +23,6 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { openRows } from "./sealed-columns";
 import type { WidgetSettings } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
-import { lastSignIn, SIGN_IN_WINDOW_MS } from "./workspace-export";
 import { getMetrics, memberRows } from "./workspace-data";
 
 export { FLOW_STEPS, type FlowKind } from "./metric-flow-gather";
@@ -557,8 +556,6 @@ function hierarchyNodes(tree: HierarchyFlow | null): CutNode[] {
 }
 
 const STRUCTURE_REFUSED = "Only an Organisation Admin may do that.";
-/** Refused when the sign-in is older than 10 minutes. */
-export const STRUCTURE_SIGN_IN = "To see the structure, sign in again. It needs a sign-in from the last 10 minutes.";
 
 /** The Organisation of the Metric when this person, signed in as themselves, administers it; else Forbidden. The operator
  * administers only the Installation's own implicit Organisation (`organisationActor`). */
@@ -584,12 +581,9 @@ export async function mayAskStructure(actor: Actor, metricId: number): Promise<b
 }
 
 /** The structure view (`shape: "structure"` in spec 0120) for an Organisation Admin: every box by kind, Workspace name and count,
- * and nothing else. No name, id or link of anything inside a Workspace leaves here. It needs a sign-in from the last 10 minutes
- * (the session and the account's last sign-in), and every ask is written to the Organisation Log before anything is answered. */
-export async function metricFlowStructure(actor: Actor, metricId: number, options: { sessionStartedAt: Date | null | undefined }, visit?: string | null): Promise<MetricFlow> {
+ * and nothing else. No name, id or link of anything inside a Workspace leaves here. Every ask is written to the Organisation Log before anything is answered. */
+export async function metricFlowStructure(actor: Actor, metricId: number, visit?: string | null): Promise<MetricFlow> {
   const { organisationId, workspaceId } = await structureAdmin(actor, metricId);
-  const recent = (at: Date | null | undefined) => Boolean(at) && Date.now() - at!.getTime() <= SIGN_IN_WINDOW_MS;
-  if (!recent(options.sessionStartedAt) || !recent(await lastSignIn(actor.personId))) throw new Refused(STRUCTURE_SIGN_IN);
   const pace = admitPaced(paces, flowPaces(actor, visit), Date.now());
   if (!pace.ok) throw new FlowLimit(pace.message, pace.retryAfter);
   try {

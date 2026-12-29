@@ -240,7 +240,7 @@ Guests have them too; the section is missing where an Owner switched them off. P
 
 Choose **Download my data** to get one JSON file with what this Ziffr keeps about you in every Workspace: profile, contact details, roles and Groups, settings, the values, notes, questions and replies you wrote, the messages Ziffr sent you, your Access Keys, connected assistants and Webhooks (never their secrets), and what you did.
 
-It holds nothing about others. What you cannot see now appears only as a date and what you did, and the file says what it leaves out. It needs a sign-in from the last 10 minutes and can be made three times an hour. Only you can get it. Without a Workspace, or after a trial ended, use the button on the screen you see (in First Steps it is in your own menu, on a phone under **More**). Keep the file private.
+It holds nothing about others. What you cannot see now appears only as a date and what you did, and the file says what it leaves out. It can be made three times an hour. Only you can get it. Without a Workspace, or after a trial ended, use the button on the screen you see (in First Steps it is in your own menu, on a phone under **More**). Keep the file private.
 
 ### Move your settings
 
@@ -250,7 +250,7 @@ This carries your own settings to another Ziffr, in a small file.
 2. On the other Ziffr, under **Read a file back here**, pick the file and choose **Check the file**. It tells you what would change; nothing changes yet.
 3. Choose **Read it into my account**.
 
-Only Workspaces of the same name that you are already in are read, and only the file you checked can be read in. Only email delivery choices are set and Alerts arrive paused; connect Slack, Telegram, Teams or WhatsApp there and choose them again. Webhooks and Drafts are listed for you to make again. You need a sign-in from the last 10 minutes.
+Only Workspaces of the same name that you are already in are read, and only the file you checked can be read in. Only email delivery choices are set and Alerts arrive paused; connect Slack, Telegram, Teams or WhatsApp there and choose them again. Webhooks and Drafts are listed for you to make again.
 
 ### Delete your account
 
@@ -265,7 +265,7 @@ This removes your sign-in and details, never a Workspace others share. The card 
 
 You get an email when you confirm, a reminder the day before, a note if it could not go ahead because you own a Workspace, and a last note afterwards (your address is kept sealed for that note and removed once sent, or after 7 days). A Ziffr without email sends none. The only Installation Admin of an Installation others use must name another first. The demo has no such card.
 
-If an Installation Admin asked to delete the only Owner of a Workspace you are in, you get an email and a notice. **Download what you own** (also `/my-data/owned`) gives your Metrics with history and notes, dashboards and decks, as one file or one CSV per Metric; a Guest gets only their own values. It needs a sign-in from the last 10 minutes, three times an hour.
+If an Installation Admin asked to delete the only Owner of a Workspace you are in, you get an email and a notice. **Download what you own** (also `/my-data/owned`) gives your Metrics with history and notes, dashboards and decks, as one file or one CSV per Metric; a Guest gets only their own values. It can be made three times an hour.
 
 ## The Schedule and your calendar
 

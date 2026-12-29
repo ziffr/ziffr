@@ -28,7 +28,7 @@ test("every template is loaded once, switched off, open to MCP and without a sig
     for (const file of templates) copyFileSync(file, join(flows, basename(file)));
     const workflows = templates.filter((f) => Array.isArray(JSON.parse(readFileSync(f, "utf8")).nodes)).length;
     const code = readFileSync(at("./dev-stack.mjs"), "utf8");
-    const run = () => spawnSync(process.execPath, ["-e", code, "flows", flows, "ziffr"], { encoding: "utf8", env: { PATH: `${root}:/usr/bin:/bin`, STORE: store, NODE: process.execPath } });
+    const run = () => spawnSync(process.execPath, ["-e", code, "flows", flows, "ziffr", "", "https://ziffr.example.com"], { encoding: "utf8", env: { PATH: `${root}:/usr/bin:/bin`, STORE: store, NODE: process.execPath } });
 
     const first = run();
     assert.equal(first.status, 0, first.stderr);
@@ -40,6 +40,11 @@ test("every template is loaded once, switched off, open to MCP and without a sig
       assert.equal(f.settings.availableInMCP, true, f.id);
       for (const node of f.nodes) for (const c of Object.values(node.credentials ?? {})) assert.ok(!c.id, `${f.id} names a stored sign-in`);
     }
+    // Ziffr's address is filled in, its own are tagged, and what only the person can do is named before the counts.
+    assert.ok(!JSON.stringify(added).includes("REPLACE-WITH-YOUR-ZIFFR-ADDRESS"));
+    assert.ok(JSON.stringify(added).includes("https://ziffr.example.com"));
+    for (const f of added) assert.deepEqual(f.tags, [{ id: "ziffrReadyMade", name: "Ziffr ready-made" }], f.id);
+    assert.match(first.stdout, /Each still needs your sign-ins \(.*Ziffr Feed Key.*\).*Publish\.\nReady-made automations:/s);
     assert.match(run().stdout, new RegExp(`0 added \\(switched off\\), ${workflows} already there`));
   } finally {
     rmSync(root, { recursive: true, force: true });

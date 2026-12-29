@@ -149,7 +149,7 @@ describe("Where used for a Hierarchy cell", () => {
     const headers = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, "content-type": "application/json" };
     expect((await fetch(`${process.env.SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers, body: JSON.stringify({ email, password }) })).ok).toBe(true);
     await db().from("organisation_admins").insert({ organisation_id: await organisationIdOf(ws.id), person_id: owner.personId }).throwOnError();
-    const flow = await metricFlowStructure(owner, (await cellOf("DACH")).id, { sessionStartedAt: new Date() });
+    const flow = await metricFlowStructure(owner, (await cellOf("DACH")).id);
     const tree = all(flow).filter((n) => ["hierarchy", "added-up", "item-below"].includes(n.kind));
     expect(tree.map((n) => [n.kind, n.count]).sort()).toEqual([["added-up", 1], ["hierarchy", 1], ["item-below", 2]]);
     expect(tree.every((n) => n.unseen && !n.name && !n.link && !n.note && !n.figure)).toBe(true);
@@ -157,7 +157,7 @@ describe("Where used for a Hierarchy cell", () => {
 
     // With the roll-up setting on and an own figure at DACH the app stops a leaf's line there. The structure counts the
     // tree alone, so it cannot tell whether that figure exists.
-    const counted = async () => all(await metricFlowStructure(owner, (await cellOf("Germany")).id, { sessionStartedAt: new Date() })).filter((n) => ["hierarchy", "added-up"].includes(n.kind)).map((n) => [n.kind, n.count]).sort();
+    const counted = async () => all(await metricFlowStructure(owner, (await cellOf("Germany")).id)).filter((n) => ["hierarchy", "added-up"].includes(n.kind)).map((n) => [n.kind, n.count]).sort();
     await setRollUp(owner, { hierarchyId: hierarchy, numberId: revenue, ownCounts: true, from: "2026-01-01" });
     await runHierarchySums();
     expect(boxes(await flowOf("Germany"), "added-up")).toHaveLength(1);

@@ -2,11 +2,9 @@
 // Feed, Starter Kit): the Workspace "Your Ziffr" of a named Installation Admin gets the operations Metrics and dashboard, filled
 // at once and then nightly by the clock. Run inside the app container (usage-server-set-up-cli.ts); there is no HTTP route.
 // The set-up itself is setUpOperations, the button's own operation, so it makes the button's checks and picks the same
-// Workspace. A server command has no sign-in
-// session and so no second-factor code: where ZIFFR_ADMIN_MFA requires one, the command refuses and the button is the way.
+// Workspace.
 import type { Actor } from "./actor";
 import { Refused } from "./actor";
-import { adminMfaSetting } from "./admin-second-factor-rules";
 import { db } from "./db";
 import { isInstallationAdmin, serverAdminAddresses } from "./installation-admins";
 import { usageRollupJob } from "./installation-usage";
@@ -67,7 +65,6 @@ async function ensureSignIn(personId: string, email: string, out: UsageSetUpResu
 export async function setUpOwnZiffr(req: UsageSetUpRequest, out: UsageSetUpResult): Promise<Actor> {
   const name = (req.workspaceName ?? OWN_WORKSPACE_NAME).trim().slice(0, 80).trim();
   if (!name) throw new Refused("--workspace-name must not be empty.");
-  if (adminMfaSetting() !== "off") throw new Refused("This Installation asks Installation Admins for a second factor, which a command cannot give. Sign in and press Set up Ziffr operations under Workspace, Settings, Usage.");
   const email = req.admin.trim().toLowerCase();
   const named = serverAdminAddresses().includes(email);
   const personId = await personByAddress(email, named);

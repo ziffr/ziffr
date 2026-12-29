@@ -48,7 +48,7 @@ const ODD = `R&D <b>x</b> @ home 🚀 https://x.example/a?b=c {not a placeholder
 
 /** The text of a file as the Owner downloads it (gunzipped), and its bytes. */
 async function download(actor: Actor) {
-  const file = await exportWorkspace(actor, { sessionStartedAt: new Date() });
+  const file = await exportWorkspace(actor);
   const chunks: Uint8Array[] = [];
   for await (const c of file.stream) chunks.push(c);
   const bytes = Buffer.concat(chunks);
@@ -60,7 +60,7 @@ async function diskFile(bytes: Uint8Array | string) {
   return path;
 }
 
-/** A sign-in account for a person, signed in just now: the export asks for a real, recent sign-in. */
+/** A sign-in account for a person, as the export needs. */
 async function account(personId: string) {
   const email = `auth-${randomUUID().slice(0, 8)}@example.test`;
   const password = `pw-${randomUUID()}`;
