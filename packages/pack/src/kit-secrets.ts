@@ -44,8 +44,9 @@ const OWN_PLACEHOLDER = "replace-with-your-ziffr-address";
 // What a flow's code writes that reads like a phone number and is none: the time of an ISO stamp ("T00:00:00.0000000"),
 // a date with slashes and a four-figure year (12/05/2026), and one day in milliseconds added to a call's result.
 const CODE_NUMBERS = /(?<=T)(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,7})?(?![ .()/-]{0,2}\d)|(?<![\d+./])(?<![\d+][ .()/-]{1,2})(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|[12]\d|3[01])\/(?:19|20)\d\d(?![ .()/-]{0,2}\d)|(?<=\) ?)\+ ?86400000(?![ .()/-]{0,2}\d)/g;
-// What may follow the placeholder when no path does: nothing, a space, or a closing quote or bracket with nothing joined on.
-const ENDS = /^(?:$|\s|["'`)](?:$|[\s).,;:+\]}]))/;
+// What closes what stands before an address, and what may then follow: the end of a literal in code or of a bracket.
+const CLOSES: Record<string, string> = { "'": "'", '"': '"', "`": "`", "(": ")" };
+const AFTER_CLOSE = /^(?:$|[\s;,.:+)\]}])/;
 // Where an address starts, where its host part ends at the latest, and the "@" that makes what stood before it a login.
 const LOGIN_MARKS = /:\/\/|\bwww\.|[/?#@]/gi;
 // How many addresses deep one address inside another is still judged; a fixed depth keeps the work bounded.
@@ -86,12 +87,13 @@ function judgeAddresses(text: string, place: TextPlace, found: Set<string>, dept
     if (depth < NESTED) {
       for (const part of rest.slice(authority.length).split(/[?#&=;]/)) judgeAddresses(twice(part), place, found, depth + 1);
     }
-    // The match stops at a bracket or quote; so the placeholder, with nothing after it, must visibly end there.
-    // Two characters are read, never the whole rest.
+    // The match stops at a space, bracket or quote, and a program may read on ("…ADDRESS<tab>.nas"). So the placeholder
+    // with nothing after its host ends the text, or stands wrapped in quotes or brackets.
     const end = m.index + m[0].length;
-    const readsOn = rest === authority && !ENDS.test(text.slice(end, end + 2));
+    const wrapped = text[end] !== undefined && text[end] === CLOSES[text[m.index - 1]] && AFTER_CLOSE.test(text.slice(end + 1, end + 2));
+    const readsOn = rest === authority && end < text.length && !wrapped;
     // A comma of the sentence after an address that ends there ("https://www.zohoapis.com, https://…") is not its host's.
-    const written = rest === authority && !readsOn ? authority.replace(/,$/, "") : authority;
+    const written = rest === authority ? authority.replace(/,$/, "") : authority;
     const host = written.slice(written.lastIndexOf("@") + 1).replace(/\.$/, "").replace(/:\d*$/, "").replace(/\.$/, "");
     if (KEY_IN_QUERY.test(rest)) found.add("holds a web address with a key in it");
     // A host that is filled in when the flow runs ({{ … }}, ${…}) names nobody.

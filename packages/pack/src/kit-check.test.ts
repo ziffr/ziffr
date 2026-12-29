@@ -200,6 +200,10 @@ describe("the Ziffr address still to be filled in", () => {
     expect(sent(url)).toContain("user name or password");
   });
 
+  it.each(["\t.nas.corp.local/x", "\n.nas.corp.local/x", " .nas.corp.local/x", ").nas.corp.local/x", "):3000/x", "'.nas.corp.local/x"])("is not taken when a host could be read on: %j", (tail) => {
+    expect(sent(`https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS${tail}`)).toContain("private machine");
+  });
+
   // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
   // carries (credentials, webhookId); the Ziffr placeholder cannot be removed, so it must not be what refuses them.
   it("is not what refuses any ready-made automation", () => {
