@@ -2,7 +2,7 @@
 // the database: what is offered, what the file holds and who gets none.
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { addFeedToMetric, createFeed, createFeedKey } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, deleteFeed } from "./feeds";
 import type { Actor } from "./actor";
 import { connectSheet, sheetConnectState, type SheetTool } from "./sheet-connect";
 import { workspace } from "./test/db-fixtures";
@@ -104,5 +104,66 @@ describe("connecting a spreadsheet", () => {
     await expect(download({ ...w.me, key: { id: 1 } as never }, "excel", [mine])).rejects.toThrow();
     await expect(sheetConnectState(member, "excel")).rejects.toThrow();
     expect(await feeds(w.me)).toEqual([]);
+  });
+
+  describe("opened for a Feed the person made", () => {
+    const connect = (actor: Actor, numbers: unknown, feed: unknown) => connectSheet(actor, "google", numbers, LINKS.google, "https://ziffr.example.com", "https://ziffr.example.com", "", feed);
+    const fedIds = async (actor: Actor, feedId: string) => ((await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", feedId).is("stands_in_for", null)).data ?? []).map((t) => Number(t.metric_id)).sort((a, b) => a - b);
+
+    it("uses that Feed, ticks what it sends and keeps its other keys", async () => {
+      const w = await setUp();
+      const revenue = Number((await w.metric(w.owner, { name: "Revenue" })).id);
+      const orders = Number((await w.metric(w.owner, { name: "Orders" })).id);
+      const archived = Number((await w.metric(w.owner, { name: "Old" })).id);
+      const feed = await createFeed(w.me, "My Feed", "state");
+      await addFeedToMetric(w.me, revenue, feed.id);
+      await addFeedToMetric(w.me, archived, feed.id);
+      await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", archived);
+      await createFeedKey(w.me, feed.id, { name: "By hand", expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+      const state = await sheetConnectState(w.me, "google", feed.id);
+      expect(state.numbers.map((n) => [n.name, n.ticked])).toEqual([["Revenue", true], ["Orders", false]]);
+      expect(state.connected).toBeNull();
+      expect((await connect(w.me, [orders], feed.id)).feedId).toBe(feed.id);
+      expect(await feeds(w.me)).toHaveLength(1);
+      expect(await fedIds(w.me, feed.id)).toEqual([orders, archived].sort((a, b) => a - b));
+      // The file's key is not used yet, whatever the Feed received before.
+      await db().from("feeds").update({ last_call_outcome: "changed" }).eq("person_id", feed.id);
+      expect((await sheetConnectState(w.me, "google", feed.id)).connected).toMatchObject({ feedId: feed.id, arrived: false });
+      await connect(w.me, [orders], feed.id);
+      const { data } = await db().from("access_keys").select("name, revoked_at").eq("feed_id", feed.id).order("id");
+      expect(data!.map((k) => [k.name === "By hand", !!k.revoked_at])).toEqual([[true, false], [false, true], [false, false]]);
+    });
+
+    it("refuses another Workspace's, a deleted or a made-up Feed and changes nothing", async () => {
+      const w = await setUp();
+      const other = await setUp();
+      const mine = Number((await w.metric(w.owner, { name: "Mine" })).id);
+      const theirs = await createFeed(other.me, "Theirs", "state");
+      const gone = await createFeed(w.me, "Gone", "state");
+      await deleteFeed(w.me, gone.id);
+      for (const bad of [theirs.id, gone.id, "feed-nothing", "", 7, [theirs.id]]) {
+        await expect(connect(w.me, [mine], bad)).rejects.toThrow(/Feed/);
+        await expect(sheetConnectState(w.me, "google", bad)).rejects.toThrow(/Feed/);
+      }
+      expect(await fedIds(other.me, theirs.id)).toEqual([]);
+      expect((await db().from("sheet_connections").select("tool").eq("workspace_id", w.me.workspaceId)).data).toEqual([]);
+      expect((await db().from("access_keys").select("id").eq("workspace_id", w.me.workspaceId)).data).toEqual([]);
+    });
+
+    it("refuses a Feed with a Metric the person may not change, and a member", async () => {
+      const w = await setUp();
+      const revenue = Number((await w.metric(w.owner, { name: "Revenue" })).id);
+      const adminId = await w.person("admin");
+      const admin = w.actor(adminId, "admin");
+      const theirs = Number((await w.metric(adminId, { name: "Theirs" })).id);
+      const feed = await createFeed(admin, "Admin's Feed", "state");
+      await addFeedToMetric(admin, theirs, feed.id);
+      await expect(connect(w.me, [revenue], feed.id)).rejects.toThrow(/may not change/);
+      await expect(sheetConnectState(w.me, "google", feed.id)).rejects.toThrow(/may not change/);
+      expect(await fedIds(w.me, feed.id)).toEqual([theirs]);
+      const member = w.actor(await w.person("member"), "member");
+      await expect(connect(member, [revenue], feed.id)).rejects.toThrow();
+      await expect(sheetConnectState(member, "google", feed.id)).rejects.toThrow();
+    });
   });
 });

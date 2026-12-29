@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { SheetSetUpRows } from "@/components/sheet-set-up-rows";
 import { CopyButton } from "@/components/copy-button";
 import { TemplateNextSteps } from "@/components/template-next-steps";
 import { FillFromZapier } from "@/components/fill-from-zapier";
@@ -164,6 +165,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
               <p className="text-xs text-muted-foreground">{makeKey ? "The key is written into the file. Whoever has the file can send values for this Feed\u2019s Metrics until you revoke the key." : "An existing key cannot be read back, so the file has none: you paste yours in yourself."}</p>
               {makeKey && feed && !nothingMore && <p className="text-xs font-medium" role="status">The key works for all Metrics of this Feed{count === undefined ? "" : ` (${count} now)`}, not only those ticked here. Choose A new Feed… to keep it to these.</p>}
             </div>
+            {tool === "n8n" && feed && <ul className="divide-y divide-border text-sm"><SheetSetUpRows feedId={feed} /></ul>}
             {tool === "n8n" && <TemplatePicker required id="panel-template" value={asking} onChange={(id) => { setAsking(id); setDone(null); }} templates={templates} why={(t) => periodBlocker(t as TemplateInfo, chosen)} />}
             <ul className="divide-y divide-border">
               {(tool === "n8n" ? list.filter((t) => t.id === asking) : list).map((t) => {

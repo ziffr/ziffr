@@ -10,7 +10,7 @@ import { packVoucher } from "@ziffr/core/pack-voucher";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackCard } from "@ziffr/core/pack-after-card";
 import type { InstalledSolution } from "@ziffr/core/solutions";
-import { setsUp } from "@/app/use-pack/paths";
+import { CONNECT_GITHUB, GITHUB_KIT_ID, setsUp } from "@/app/use-pack/paths";
 import { PackGuideButton } from "@/components/pack-guide-help";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
@@ -75,7 +75,8 @@ export function InstalledCard({ pack: p, manages, card, update, withdrawn, listi
         {update && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Update available</span>}
       </div>
       {/* A plain link: the screens are drawn without the app around them, so each is loaded anew. */}
-      {main ? <a href={main[0]} className={cn(buttonVariants({ variant: "link" }), ACTION)}>{main[1]}<span className="sr-only">: {p.name}</span></a>
+      {manages && p.packId === GITHUB_KIT_ID ? <a href={CONNECT_GITHUB} className={cn(buttonVariants(), "relative z-20 mt-2 h-11 w-full")}>Connect your repository<span className="sr-only">: {p.name}</span></a>
+        : main ? <a href={main[0]} className={cn(buttonVariants({ variant: "link" }), ACTION)}>{main[1]}<span className="sr-only">: {p.name}</span></a>
         : p.help ? <div className="relative z-20 self-start [&>button]:mt-0 [&>button]:min-h-11 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-0 [&>button]:text-primary [&>button]:shadow-none"><PackGuideButton installId={p.id} name={p.name} guide={p.help === "guide"} /></div>
           : <Link href={installedKitPath(p.id)} className={cn(buttonVariants({ variant: "link" }), ACTION)}>What it added<span className="sr-only">: {p.name}</span></Link>}
     </li>

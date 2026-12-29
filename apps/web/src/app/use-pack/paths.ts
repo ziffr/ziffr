@@ -29,6 +29,12 @@ export const FIRST_STEPS_DONE = "/first-steps?step=done";
 
 const SLUG = /^([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
+/** The Starter Kit that has a connect page of its own instead of a set-up (the core's GITHUB_KIT, which a client
+ * component cannot import). */
+export const GITHUB_KIT_ID = "ziffr/github-repository";
+/** That page. */
+export const CONNECT_GITHUB = "/connect-github";
+
 /** The flow's address for one of Ziffr's own Packs, by its id: the other way round from `packRefOf`. */
 export function packSetUpPath(packId: string): string {
   return `/use-pack/${packId.replace("/", "--")}`;

@@ -60,7 +60,7 @@ A **Feed** reads a number from another system and sends it to Ziffr, for example
 5. For an automation tool, set **How often it runs**, the time and the time zone.
 6. Leave **Create a key now and show it once** ticked. Set **Key name** and **Until**.
 7. Press **Create Feed**. Ziffr checks everything first. If one part is wrong, nothing is saved and it says which.
-8. Copy the key now. It is shown once. For an automation tool, download the file for your tool.
+8. Copy the key now. It is shown once. For an automation tool, download the file for your tool. For numbers kept in a spreadsheet, press **Set up** beside **Google Sheet** or **Excel workbook**.
 
 The Feed appears in the table on the Feeds page. Each row shows its name, the last call (and whether it was unchanged, changed or refused; open the Feed to see whether a schedule or a change in the source started it), the values recorded and refused in the last 24 hours, the number of Metrics, how often it runs and the number of keys that still work. A label under the name points out a problem: refused values, no active key, no Metric or no call yet. Press **Name** or **Last call** to sort, or type in **Find a Feed** to search by Feed or Metric name. On a narrow screen each Feed is a card, and **Sort by** orders them.
 

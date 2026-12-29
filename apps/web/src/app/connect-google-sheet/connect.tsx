@@ -41,7 +41,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 /** The page: the numbers, the link, the download, the steps in n8n and the waiting line. */
-export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool: SheetTool; workspaceId: string; state: SheetConnectState; automationUrl: string | null }) {
+export function ConnectSheet({ tool, workspaceId, feedId, state, automationUrl }: { tool: SheetTool; workspaceId: string; feedId?: string; state: SheetConnectState; automationUrl: string | null }) {
   const router = useRouter();
   const words = WORDS[tool];
   const { connected } = state;
@@ -72,7 +72,7 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
   const download = () =>
     start(async () => {
       setError(null);
-      const r = await downloadWorkflow(workspaceId, tool, [...ticked], link);
+      const r = await downloadWorkflow(workspaceId, tool, [...ticked], link, feedId);
       if ("error" in r) return setError(String(r.error));
       setMade(r);
       save(r.fileName, r.workflow, "application/json");
@@ -117,7 +117,7 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
           <p className="text-sm">n8n is a separate tool that fetches your numbers every day. You need it: n8n Cloud, or your company’s n8n, where IT sets up the {words.account} sign-in once. Ziffr never sees your {words.account} password.</p>
           <ol className="flex flex-col gap-4 text-sm">
             <Step n={1} title="Download your workflow">
-              <p>It is saved in your Downloads folder as {words.json}. Keep it to yourself: it contains your Ziffr key, which can send these numbers. Downloading again ends the key of your earlier file: an older workflow stops until you import the new file. To cancel a key, open <Link href={connected ? `${FEEDS}?feed=${encodeURIComponent(connected.feedId)}` : FEEDS} className="underline">this Feed in Ziffr</Link> and revoke it.</p>
+              <p>It is saved in your Downloads folder as {words.json}. Keep it to yourself: it contains your Ziffr key, which can send these numbers. Downloading again ends the key of your earlier file: an older workflow stops until you import the new file. To cancel a key, open <Link href={connected || feedId ? `${FEEDS}?feed=${encodeURIComponent(connected?.feedId ?? feedId!)}` : FEEDS} className="underline">this Feed in Ziffr</Link> and revoke it.</p>
               <Button type="button" className={TAP} disabled={busy || !ready} onClick={download}>{busy ? "Making your file..." : "Download my workflow"}</Button>
               {!ready && <p className="text-muted-foreground">First tick your numbers and paste the link above.</p>}
               {error && (

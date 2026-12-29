@@ -19,11 +19,11 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { UNSIGNED_WARNING } from "@ziffr/core/pack";
 import { packSample } from "@ziffr/core/pack-sample";
 import type { PackPreview } from "@ziffr/core/packs";
-import { setsUp } from "@/app/use-pack/paths";
+import { CONNECT_GITHUB, GITHUB_KIT_ID, setsUp } from "@/app/use-pack/paths";
 import { hasPackGuide, PackGuideView } from "@/components/pack-guide";
 import { PackNumbersView } from "@/components/pack-numbers";
 import { DashboardTemplatePreview } from "@/components/preview";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { shown } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function MarketplacePackView({ preview, flows, listing, installed, viewer
   const drawn = dashboard && (stacked || whole || !tall ? dashboard : { slots: dashboard.slots, body: { widgets: first } });
   const guided = setsUp(preview.items.map((i) => i.kind));
   // What is ticked here goes with the install from this page; the guided set-up asks for its own at "Set it up".
-  const asks = !guided && (preview.unsigned || preview.assistantTexts.length > 0);
+  const asks = !guided && manifest.id !== GITHUB_KIT_ID && (preview.unsigned || preview.assistantTexts.length > 0);
   const ready = !preview.blocked && (!asks || ((okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length))) && (guided || !(partner && terms) || share);
   const press = () => start(async () => {
     try {
@@ -154,7 +154,10 @@ export function MarketplacePackView({ preview, flows, listing, installed, viewer
         {terms && !guided && !installed && !preview.blocked && <PartnerPrice terms={terms} checked={okTerms} onChange={setOkTerms} />}
         {partner && !guided && !installed && !preview.blocked && <PartnerContact partner={partner} required={Boolean(terms)} checked={share} onChange={setShare} />}
         <div className="flex flex-wrap items-center gap-2">
-          {!installed && <Button size="lg" className="h-12 px-7 text-base max-sm:flex-1" disabled={!ready || pending} onClick={press}>{guided ? "Use this Starter Kit" : "Add to my Workspace"}</Button>}
+          {/* The GitHub kit is connected rather than added or set up; once added, its button is in `have`. */}
+          {!installed && (manifest.id === GITHUB_KIT_ID
+            ? <a href={CONNECT_GITHUB} className={buttonVariants({ size: "lg", className: "h-12 px-7 text-base max-sm:flex-1" })}>Connect your repository</a>
+            : <Button size="lg" className="h-12 px-7 text-base max-sm:flex-1" disabled={!ready || pending} onClick={press}>{guided ? "Use this Starter Kit" : "Add to my Workspace"}</Button>)}
           {heart}
         </div>
         {have}
