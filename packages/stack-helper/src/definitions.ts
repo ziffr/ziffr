@@ -1,5 +1,5 @@
 // Moving a Workspace's definitions from one target's Ziffr to another's (spec 0142 section 3, ticket #3813; GLOSSARY:
-// Workspace, Metric, Workflow, Dashboard, Widget, Theme, View Design). It compares the two through the public API and, after
+// Workspace, Metric, Workflow, Dashboard, Widget, Theme, View Design, Template). It compares the two through the public API and, after
 // the person's yes, writes what differs. It is code and not the assistant's judgement, so two runs do the same.
 // What it never does: move values, people, Shares or keys; delete or remove anything on the destination; say
 // `confirmReveal` (which would widen who sees a Metric); work around a refusal of the API. Where it cannot carry a
@@ -12,7 +12,12 @@ import { ziffr, type ZiffrApi } from "./ziffr.js";
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the API's answers, read field by field
 
 /** What is compared, in the order it is written. */
-type Kind = "theme" | "view design" | "workflow" | "metric" | "dashboard";
+type Kind = "theme" | "view design" | "workflow" | "metric" | "dashboard" | TemplateKind;
+type TemplateKind = "dashboard template" | "widget template" | "deck template" | "workflow template";
+
+/** Where each family of Templates is listed, read and written; a whole family is read or not at all. */
+const TEMPLATE_PATHS = [["dashboard template", "/templates/files"], ["workflow template", "/workflow-templates/files"]] as const;
+const templatePath = (kind: string) => TEMPLATE_PATHS[kind === "workflow template" ? 1 : 0];
 
 /** One definition of the source and what would happen to it, with old and new of what changes. `unclear` and `left out`
  * are not written. */
@@ -26,7 +31,7 @@ export type Choices = { asNew?: string[] };
 
 /** What was read of one side. `unread` names the kinds whose list could not be read; a Workflow that alone could not be
  * read (it is someone else's) stays listed, marked `unreadable`. */
-type Side = { metrics: Row[]; archived: Row[]; workflows: Row[]; dashboards: Row[]; themes: Row[]; viewDesigns: Row[]; unread: Set<Kind> };
+type Side = { metrics: Row[]; archived: Row[]; workflows: Row[]; dashboards: Row[]; themes: Row[]; viewDesigns: Row[]; templates: Row[]; unread: Set<Kind> };
 
 /** A read the key may not be allowed to make: then that kind is left out and said so. */
 async function readable<T>(what: string, run: () => Promise<T[]>, notes: NotWritten[], failed: () => void): Promise<T[]> {
@@ -59,11 +64,34 @@ async function read(api: ZiffrApi, where: string, notes: NotWritten[]): Promise<
     for (const w of await api.all<Row>("/workflows")) rows.push(await api.get<Row>(`/workflows/${w.id}`).catch(() => ({ id: w.id, name: w.name, unreadable: true })));
     return rows;
   };
+  // A widget's settings leave only through their own endpoint. A refused one stays listed, with the API's words.
+  const withSettings = async (list: Row[]) => {
+    const dashboards = await details(list, (d) => `/dashboards/${d.id}`);
+    for (const d of dashboards) {
+      for (const w of (d.widgets ?? []) as Row[]) {
+        if (w.view !== "section") w.more = await api.get<Row>(`/dashboards/${d.id}/widget-settings?widget=${w.id}`).catch((e: Error) => ({ unreadable: e.message }));
+      }
+    }
+    return dashboards;
+  };
+  // Each Template as its file, which names no Metric and no person. These lists are not paged.
+  const templates: Row[] = [];
+  for (const [family, path] of TEMPLATE_PATHS) {
+    templates.push(...(await kind(family, family === "workflow template" ? "Workflow Templates" : "Dashboard, Widget and Deck Templates", async () => {
+      const rows: Row[] = [];
+      for (const t of ((await api.get<Row>(path)).items ?? []) as Row[]) {
+        const file = await api.get<Row>(`${path}/${t.id}`).then((f) => ({ file: f.file, leftOut: f.leftOut }), (e: Error) => ({ unreadable: e.message }));
+        rows.push({ kind: `${t.kind} template`, name: t.name, mine: t.mine, ...file });
+      }
+      return rows;
+    })));
+  }
   return {
+    templates,
     metrics,
     archived,
     workflows: await kind("workflow", "Workflows", workflows),
-    dashboards: await kind("dashboard", "Dashboards", async () => details(await api.all<Row>("/dashboards"), (d) => `/dashboards/${d.id}`)),
+    dashboards: await kind("dashboard", "Dashboards", async () => withSettings(await api.all<Row>("/dashboards"))),
     themes: await kind("theme", "Themes", async () => (await api.get<Row>("/themes")).themes as Row[]),
     viewDesigns: await kind("view design", "View Designs", async () => (await api.get<Row>("/view-designs")).view_designs as Row[]),
     unread,
@@ -375,7 +403,11 @@ function byName(list: Row[], sources: Row[], from: Row): { to?: Row; unclear?: s
   return found.length ? { to: found[0]! } : {};
 }
 
-type WidgetPlan = { add: Row[]; change: { id: number; title: string; patch: Row; was: Row }[]; extra: string[] };
+type WidgetPlan = { add: Row[]; change: { id: number; view: string; title: string; patch: Row; was: Row }[]; extra: string[] };
+
+/** Settings set only in Ziffr that say what a widget draws: without them it is not the same widget. */
+const DEFINES = ["panels", "tagSource", "ratingSource", "metricSource", "analysis", "canvas", "canvasSeed", "element"];
+const definedBy = (w: Row): string[] => ((w.more?.leftOut ?? []) as string[]).filter((k) => DEFINES.includes(k));
 
 /** A widget in words both sides share: Metric names by destination slug. */
 function widgetShape(w: Row, slugs: Map<string, string>): Row | undefined {
@@ -383,12 +415,13 @@ function widgetShape(w: Row, slugs: Map<string, string>): Row | undefined {
   const metrics = map(w.metrics ?? []);
   const sectionMetrics = map(w.section?.metrics ?? []);
   if (!metrics || !sectionMetrics) return undefined;
-  const settings: Row = { ...(w.settings ?? {}), ...(w.display ? { display: w.display } : {}), ...(w.numberLook ? { numberLook: w.numberLook } : {}) };
+  const settings: Row = { ...(w.more?.settings ?? {}), ...(w.display ? { display: w.display } : {}), ...(w.numberLook ? { numberLook: w.numberLook } : {}) };
   return {
     view: w.view,
     title: w.title ?? null,
     metrics,
     ...(w.view === "section" ? { section: { line: w.section?.line, folded: w.section?.folded, ...(w.section?.words ? { words: w.section.words } : {}), ...(sectionMetrics.length ? { metrics: sectionMetrics } : {}) } } : {}),
+    ...(w.view === "design" && w.more?.design ? { design: w.more.design } : {}),
     ...(Object.keys(settings).length ? { settings } : {}),
     x: w.x, y: w.y, w: w.w, h: w.h,
   };
@@ -403,32 +436,49 @@ function widgetPlan(from: Row, to: Row | undefined, slugs: Map<string, string>, 
   const free: Row[] = [...(to?.widgets ?? [])];
   const theirs = (w: Row) => widgetShape(w, identity(slugsOf(w)))!;
   const label = (w: Row) => `${w.view}${w.title ? ` "${w.title}"` : ""}`;
-  const rest: Row[] = [];
+  const rest: { shape: Row; widget: Row }[] = [];
   const take = (w: Row) => free.splice(free.indexOf(w), 1);
   for (const widget of from.widgets as Row[]) {
+    const what = `Widget ${label(widget)} on Dashboard "${from.name}"`;
     const shape = widgetShape(widget, slugs);
     if (!shape) {
-      notes.push({ what: `Widget ${label(widget)} on Dashboard "${from.name}"`, why: "It draws a Metric that has no match there." });
+      notes.push({ what, why: "It draws a Metric that has no match there." });
       continue;
     }
+    if (widget.more?.unreadable) notes.push({ what, why: `Its settings could not be read, so they are not moved: ${widget.more.unreadable}` });
+    const only = (widget.more?.leftOut ?? []) as string[];
+    if (only.length) notes.push({ what, why: `Set only in Ziffr, so not moved: ${only.join(", ")}.` });
     const same = free.find((w) => stable(theirs(w)) === stable(shape));
     if (same) take(same);
-    else rest.push(shape);
+    else rest.push({ shape, widget });
   }
-  for (const shape of rest) {
+  for (const { shape, widget } of rest) {
+    const what = `Widget ${label(widget)} on Dashboard "${from.name}"`;
     const near = [
       free.filter((w) => w.view === shape.view && (w.title ?? null) === shape.title && stable(w.metrics) === stable(shape.metrics)),
       free.filter((w) => shape.title !== null && w.view === shape.view && w.title === shape.title),
       free.filter((w) => shape.metrics.length && stable(w.metrics) === stable(shape.metrics)),
     ].find((list) => list.length === 1);
     if (!near) {
-      plan.add.push(shape);
+      if (definedBy(widget).length) notes.push({ what, why: "What it draws is set only in Ziffr: it is not made there. Add it in Ziffr." });
+      else plan.add.push(shape);
       continue;
     }
-    const was = theirs(near[0]!);
-    take(near[0]!);
-    const patch = Object.fromEntries(Object.entries(shape).filter(([k, v]) => stable(v) !== stable(was[k] ?? null)));
-    plan.change.push({ id: near[0]!.id, title: label(shape), patch, was });
+    const there = near[0]!;
+    const was = theirs(there);
+    take(there);
+    const patch: Row = Object.fromEntries(Object.entries(shape).filter(([k, v]) => stable(v) !== stable(was[k] ?? null)));
+    // Settings that all went away are a change too.
+    delete patch.settings;
+    if (stable(shape.settings ?? {}) !== stable(was.settings ?? {})) patch.settings = shape.settings ?? {};
+    // A list of Metrics written over a widget that works out its own would change what it is.
+    if (definedBy(widget).length || definedBy(there).length) delete patch.metrics;
+    if (widget.more?.unreadable || there.more?.unreadable) {
+      delete patch.settings;
+      delete patch.design;
+      if (there.more?.unreadable) notes.push({ what, why: `Its settings there could not be read, so they are not changed: ${there.more.unreadable}` });
+    }
+    if (Object.keys(patch).length) plan.change.push({ id: there.id, view: shape.view, title: label(shape), patch, was });
   }
   plan.extra = free.map(label);
   return plan;
@@ -458,7 +508,7 @@ function show(value: unknown): string {
 }
 const LONG = 300;
 /** Fields a person must see whole before a yes. */
-const WHOLE = ["steps", "lock_summary", "sources", "allowed_min", "allowed_max", "formula", "approvers"];
+const WHOLE = ["steps", "lock_summary", "sources", "allowed_min", "allowed_max", "formula", "approvers", "settings"];
 const short = (text: string, field: string) => (WHOLE.includes(field) || text.length <= LONG ? text : `${text.slice(0, LONG)}... (cut: ${text.length} characters)`);
 /** "old -> new"; long other texts are shown where they differ, and it is said that they are cut. */
 function pair(field: string, old: unknown, next: unknown): string {
@@ -496,7 +546,7 @@ export function stepChanges(was: Row[], now: Row[]): string[] {
   return out;
 }
 /** "field: old -> new" for each field of a patch. */
-const changes = (patch: Row, was: Row): string[] => Object.entries(patch).flatMap(([f, v]) => (f === "steps" ? stepChanges((was[f] ?? []) as Row[], v as Row[]) : [`${f}: ${pair(f, was[f], v)}`]));
+const changes = (patch: Row, was: Row): string[] => Object.entries(patch).flatMap(([f, v]) => (f === "steps" && Array.isArray(v) ? stepChanges((was[f] ?? []) as Row[], v as Row[]) : [`${f}: ${pair(f, was[f], v)}`]));
 /** "field: value" for each field of something new. */
 const fieldsOf = (value: Row) => Object.entries(value).filter(([, v]) => v !== null && v !== undefined && stable(v) !== "[]" && v !== "").map(([f, v]) => `${f}: ${short(show(v), f)}`);
 
@@ -606,13 +656,44 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
       else add("dashboard", from.name, "same");
     }
   }
+  for (const from of source.templates) {
+    const kind = from.kind as TemplateKind;
+    const what = `${kind} "${from.name}"`;
+    const named = (t: Row) => t.kind === from.kind && key(t.name) === key(from.name);
+    const there = dest.templates.filter(named);
+    const mine = there.filter((t) => t.mine);
+    const to = mine[0];
+    const identical = (t: Row) => !t.unreadable && stable(t.file) === stable(from.file);
+    // What a file does not carry is said for every Template that has some.
+    if (from.leftOut?.length) notes.push({ what, why: `Not in its file, so not moved: ${from.leftOut.join(" ")}` });
+    // Writing replaces what is there. "Its ..." (Theme, Fonts) is kept by the API; anything else would be lost.
+    const lost = ((to?.leftOut ?? []) as string[]).filter((l) => !l.startsWith("Its "));
+    const leave = (status: "unclear" | "left out", why: string) => {
+      add(kind, from.name, status, [why]);
+      notes.push({ what, why });
+    };
+    if (dest.unread.has(templatePath(kind)[0])) add(kind, from.name, "unclear", ["This kind cannot be read there: nothing of it is written."]);
+    else if (from.unreadable) leave("left out", `It could not be read on the source: ${from.unreadable}`);
+    else if (source.templates.filter(named).length > 1 || mine.length > 1) add(kind, from.name, "unclear", ["More than one Template of this kind has this name. Rename them in Ziffr so that each name is there once."]);
+    else if (to ? identical(to) : there.some(identical)) add(kind, from.name, "same");
+    else if (!to && there.length) add(kind, from.name, "unclear", ["A Template of this name there is someone else's, and writing would add a second one. Rename one in Ziffr."]);
+    else if (to?.unreadable) leave("unclear", `The Template there could not be read, so it is not replaced: ${to.unreadable}`);
+    else if (lost.length) leave("left out", `The Template there holds what a file cannot carry, and writing would take it away: ${lost.join(" ")} Change it in Ziffr.`);
+    else {
+      const file = (from.file ?? {}) as Row;
+      const was = (to?.file ?? {}) as Row;
+      const fields = [...new Set([...Object.keys(file), ...Object.keys(was)])];
+      const differs = Object.fromEntries(fields.filter((f) => stable(file[f] ?? null) !== stable(was[f] ?? null)).map((f) => [f, file[f]]));
+      add(kind, from.name, to ? "changed" : "new", to ? changes(differs, was) : fieldsOf(file), file);
+    }
+  }
   return { items, notWritten: notes, matches, slugs, patches };
 }
 
 /** What this move never writes, said every time. */
 const NEVER_MOVED = [
   "Not moved by this command: values, people, Submitters, Approvers, owners, Shares, keys, Webhooks, Alerts and settings.",
-  "Not written by this command: Hierarchies, Decks, Dashboard, Deck, Widget and Workflow Templates, saved analyses and Analysis Recipes, Retention and Hide from lists. Set these in Ziffr.",
+  "Not written by this command: Hierarchies, Decks, saved analyses and Analysis Recipes, Retention and Hide from lists. Set these in Ziffr.",
 ];
 
 /** Runs one write; a refusal is noted in the API's own words and the move goes on. */
@@ -633,6 +714,23 @@ async function patchEach(api: ZiffrApi, path: string, patch: Row, what: string, 
   } catch {
     for (const [field, value] of Object.entries(patch)) await attempt(notes, `${what}: ${field}`, () => api.patch(path, { [field]: value }));
   }
+}
+
+/** Changes one widget: what it draws through its settings, where it sits (and all of a section) through the widget. */
+async function writeChange(api: ZiffrApi, base: string, change: WidgetPlan["change"][number], what: string, notes: NotWritten[]): Promise<void> {
+  const path = `${base}/widgets/${change.id}`;
+  if (change.view === "section") return patchEach(api, path, change.patch, what, notes);
+  const { view, metrics, design, settings, title, ...rest } = change.patch;
+  const content: Row = Object.fromEntries(Object.entries({ view, metrics, design, title }).filter(([, v]) => v !== undefined));
+  if (settings || view !== undefined) {
+    const was = (change.was.settings ?? {}) as Row;
+    const now = (settings ?? change.was.settings ?? {}) as Row;
+    // A new view starts from its own defaults, so it is told all of them; otherwise what differs, null to remove.
+    const names = view !== undefined ? Object.keys(now) : [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => stable(was[k] ?? null) !== stable(now[k] ?? null));
+    content.settings = Object.fromEntries(names.map((k) => [k, now[k] ?? null]));
+  }
+  if (Object.keys(content).length) await attempt(notes, what, () => api.post(`${base}/widget-settings`, { widget: change.id, ...content }));
+  await patchEach(api, path, rest, what, notes);
 }
 
 /** Writes the plan on the destination and answers the slug each source Metric has there. */
@@ -750,11 +848,21 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches, 
     await patchEach(api, base, look, what, notes);
     for (const shape of plan.add) {
       const { x, y, w, h, metrics, section, title, ...rest } = shape;
-      const body = rest.view === "section" ? { view: "section", ...(title ? { title } : {}), section } : { ...rest, metrics, ...(title ? { title } : {}) };
-      const made = await attempt(notes, `${what}: widget ${rest.view}${title ? ` "${title}"` : ""}`, () => api.post<Row>(`${base}/widgets`, body));
+      const named = title ? { title } : {};
+      // A section has no settings of its own; every other widget is made where its settings can be said.
+      const made = await attempt(notes, `${what}: widget ${rest.view}${title ? ` "${title}"` : ""}`, () =>
+        rest.view === "section"
+          ? api.post<Row>(`${base}/widgets`, { view: "section", ...named, section })
+          : api.post<Row>(`${base}/widget-settings`, { ...rest, ...(metrics.length ? { metrics } : {}), ...named }),
+      );
       if (made) await attempt(notes, `${what}: position of widget ${rest.view}`, () => api.patch(`${base}/widgets/${made.id}`, { x, y, w, h }));
     }
-    for (const change of plan.change) await patchEach(api, `${base}/widgets/${change.id}`, change.patch, `${what}: widget ${change.title}`, notes);
+    for (const change of plan.change) await writeChange(api, base, change, `${what}: widget ${change.title}`, notes);
+  }
+  // Templates come last: a file may hold a View Design, which is then there already.
+  for (const from of source.templates) {
+    const s = status(from.kind as Kind, from.name);
+    if (s === "new" || s === "changed") await attempt(notes, `${from.kind} "${from.name}"`, () => api.post(templatePath(from.kind)[1], { file: from.file }));
   }
   return slugs;
 }

@@ -49,6 +49,7 @@ export default async function FeedProposalPage({ params }: { params: Promise<{ i
                 <p className="font-medium">{m.name}</p>
                 {m.figure && <p className="text-muted-foreground">Takes: {m.figure}</p>}
                 <p className="text-muted-foreground">Now submitted by: {m.submitters.length ? m.submitters.join(", ") : "nobody"}</p>
+                {m.joins && <p className="break-words">Confirming puts it on the Workflow “{m.joins}”. The Approvers there can see its values.</p>}
               </li>
             ))}
           </ul>

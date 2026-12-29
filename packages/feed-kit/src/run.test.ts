@@ -122,3 +122,23 @@ describe("the ziffr-feed command", () => {
     expect(() => parseArgs(["run", "feed.mjs", "--fast"])).toThrow(/Unknown option/);
   });
 });
+
+describe("settle", () => {
+  const run = async (filled: string[], source: { settle: number; lookBack?: number }, backfill?: number) => {
+    const ziffr = fakeZiffr([metric({ period: "day", current: "2026-11-15", filled })]);
+    const asked: string[] = [];
+    await runFeed(defineFeed({ name: "t", metrics: { revenue: { ...source, fetch: ({ period }) => (asked.push(period), 1) } } }), { client: ziffr, backfill });
+    return { asked: asked.sort(), sent: ziffr.sent.flatMap((s) => s.items.map((i) => i.period)) };
+  };
+  it("leaves out the newest periods and fills the settled ones without backfill", async () => {
+    const got = await run([], { settle: 2 }, 0);
+    expect(got.asked).toEqual(["2026-11-11", "2026-11-12", "2026-11-13"]);
+    expect(got.sent).toEqual(got.asked);
+    expect((await run([], { settle: 1, lookBack: 2 })).asked).toEqual(["2026-11-13", "2026-11-14"]);
+  });
+  it("never fetches a filled period again, and reaches further back with backfill", async () => {
+    expect((await run(["2026-11-12", "2026-11-13"], { settle: 2 })).asked).toEqual(["2026-11-11"]);
+    expect((await run(["2026-11-11", "2026-11-12", "2026-11-13"], { settle: 2 })).sent).toEqual([]);
+    expect((await run(["2026-11-12"], { settle: 2 }, 5)).asked).toEqual(["2026-11-10", "2026-11-11", "2026-11-13"]);
+  });
+});

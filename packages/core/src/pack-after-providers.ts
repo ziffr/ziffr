@@ -16,6 +16,7 @@ import { OPENED_SOURCES, setupPeople, unsubscribedNote } from "./pack-setup-buil
 import { addContacts, cleanPerson, contactRoom, contextOf, nextRun, roomOf } from "./pack-start";
 import { planProviders, type StartPickable } from "./pack-start-plan";
 import { START_PROVIDERS_MAX } from "./pack-start-steps";
+import { takesKitPeriod } from "./checklist-rules";
 import { askingFor, joinPeriodWorkflows } from "./period-workflows";
 import type { WorkflowConfig } from "./types";
 import { openWorkflowRows } from "./workflow-rows";
@@ -40,7 +41,8 @@ function flowFor(a: PackAfter, flows: OwnFlow[], m: AfterMetric): OwnFlow | null
   const made = a.made.filter((x) => x.kind === "workflow");
   const own = (x: (typeof made)[number] | undefined) => flows.find((f) => f.id === x?.id) ?? null;
   const line = m.line && made.find((x) => x.line?.repeat === m.line!.repeat && x.line.name === m.line!.name && own(x));
-  return own(line || made.find((x) => x.line === null && own(x)));
+  const flow = own(line || made.find((x) => x.line === null && own(x)));
+  return flow && takesKitPeriod(flow.config.steps, m.metric.period) ? flow : null;
 }
 
 const flowsOf = (actor: Actor, a: PackAfter) => ownFlows(actor, a.made.filter((x) => x.kind === "workflow").map((x) => x.id));

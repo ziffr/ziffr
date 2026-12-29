@@ -66,7 +66,7 @@ export default async function StarterKitPage({ params, searchParams }: { params:
   const { url } = marketplaceConfig(settings);
   return (
     <div className="layout-wide">
-      <KitPage listing={listing} read={"solution" in read ? { solution: read.solution } : { preview: read.preview }} partner={read.partner} fromPartner={read.fromPartner} terms={read.terms}
+      <KitPage listing={listing} read={"solution" in read ? { solution: read.solution } : { preview: read.preview }} partner={read.partner} fromPartner={read.fromPartner} terms={read.terms} flows={read.flows}
         page={url ? new URL(`packs/${id}`, url).href : undefined}
         installs={installs}
         viewer={actor.personId} numberStyle={numberStyle} practice={practice} favourite={favourites.includes(id)} />

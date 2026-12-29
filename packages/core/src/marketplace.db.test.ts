@@ -2,13 +2,16 @@
 // nothing leaves when it is off; searches, files and the update question carry no Workspace and no person; a file is
 // taken only with a Signed Statement about it by a trusted key that is not revoked; only the reserve key revokes;
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
+import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { Forbidden } from "./actor";
+import { downloadFlow, listAcceptedFlows } from "./kit-flows";
 import { checkMarketplaceVersions, findPacks, installFromMarketplace, installLookedAtFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
 import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { installPackFile, listInstalledPacks, readPackFile } from "./packs";
-import { updatePackFile } from "./pack-updates";
+import { updatePackFile, uninstallPack } from "./pack-updates";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { PACK } from "./pack.test";
 import { testKeys } from "./test/marketplace-keys";
@@ -118,6 +121,48 @@ describe("the Marketplace connection", () => {
     await expect(add()).rejects.toThrow("not the one you looked at");
     await expect(add("0".repeat(64))).rejects.toThrow("not the one you looked at");
     expect(await add(mark)).toBeGreaterThan(0);
+  });
+
+  it("accepts a kit's flows only as they were shown", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const version = (url: string | null, of = "1.2.0") => {
+      const text = JSON.stringify({ name: "Weekly", nodes: [{ name: "Call", type: "n8n-nodes-base.httpRequest", typeVersion: 4, position: [0, 0], parameters: { url } }], connections: {} });
+      const flows = url ? { format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: "weekly.json", sha256: createHash("sha256").update(text).digest("hex") }] } : {};
+      const file = JSON.stringify({ ...NO_THEMES, version: of, ...flows });
+      answers[`GET /v1/packs/ziffr/saas-metrics/versions/${of}`] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(file), ...(url ? { flows: [{ file: "weekly.json", text }] } : {}) }) });
+    };
+    version("https://api.example.com/a");
+    const read = await readMarketplacePack(w.actor(ann), PACK_ID, "1.2.0");
+    const shown = read.flows!.map((f) => `${f.file}:${f.hash}`).join(" ");
+    const add = (flows?: string) => installFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true, flows });
+    await expect(add()).rejects.toThrow("flows are not confirmed");
+    version("https://elsewhere.example.com/b");
+    await expect(add(shown)).rejects.toThrow("flows are not confirmed");
+    version("https://api.example.com/a");
+    const id = await add(shown);
+    expect(id).toBeGreaterThan(0);
+
+    // Kept for the Workspace: an Owner reads and downloads them, a Member and another Workspace do not.
+    const [kept] = await listAcceptedFlows(w.actor(ann));
+    expect(kept).toMatchObject({ packId: PACK_ID, version: "1.2.0", flows: [{ file: "weekly.json", hosts: ["api.example.com"], installed: null }] });
+    expect((await downloadFlow(w.actor(ann), kept.offerId, "weekly.json")).text).toContain("https://api.example.com/a");
+    const mia = await w.person("member"); const other = await ws(); const zoe = await other.person("owner");
+    await expect(downloadFlow(w.actor(mia, "member"), kept.offerId, "weekly.json")).rejects.toThrow(Forbidden);
+    await expect(downloadFlow(other.actor(zoe), kept.offerId, "weekly.json")).rejects.toThrow("cannot be downloaded");
+    expect(await listAcceptedFlows(other.actor(zoe))).toEqual([]);
+
+    // An update is accepted as shown too, and replaces them.
+    version("https://api.example.com/newer", "1.3.0");
+    const plan = await readMarketplaceUpdate(w.actor(ann), id, "1.3.0") as { flows?: { file: string; hash: string }[] };
+    const newer = plan.flows!.map((f) => `${f.file}:${f.hash}`).join(" ");
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, flows: shown })).rejects.toThrow("flows are not confirmed");
+    await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, flows: newer });
+    expect((await downloadFlow(w.actor(ann), kept.offerId, "weekly.json")).text).toContain("/newer");
+
+    // A version without flows forgets them.
+    version(null, "1.4.0");
+    await updateFromMarketplace(w.actor(ann), id, "1.4.0", { assistantTexts: true });
+    expect(await listAcceptedFlows(w.actor(ann))).toEqual([]);
   });
 
   it("keeps what a signed statement says was withdrawn, tells the Workspaces that installed it, and removes nothing", async () => {
@@ -472,6 +517,36 @@ describe("a partner's priced Starter Kit", () => {
     const made = await db().from("solution_workspaces").select("workspace_id, solution_installs!inner(workspace_id)").eq("solution_installs.workspace_id", w.id);
     const rows = await db().from("pack_installs").select("source, signed").in("workspace_id", made.data!.map((m) => m.workspace_id));
     expect(rows.data).toEqual([{ source: "marketplace", signed: true }, { source: "marketplace", signed: true }]);
+  });
+
+  it("with several Workspaces keeps its flows for the Workspace that added it", async () => {
+    const entry = (key: string) => ({ key, metric: { format: "ziffr.metric/1", name: key, period: "month", aggregation: "sum", polarity: "higher" } });
+    const text = JSON.stringify({ name: "Weekly", nodes: [{ name: "Call", type: "n8n-nodes-base.httpRequest", typeVersion: 4, position: [0, 0], parameters: { url: "https://api.example.com/a" } }], connections: {} });
+    const file = JSON.stringify({ format: "ziffr.pack/9", id: "ziffr/saas-metrics", version: "1.2.0", name: "Teams", summary: "S.", author: { name: "Acme" }, license: "Ziffr-Pack-1.0", ziffr: ">=0.59", price: "on_request", contents: {},
+      workspaces: [{ key: "leads", name: "Leads", contents: { metrics: [entry("leads")] } }, { key: "sales", name: "Sales", contents: { metrics: [entry("deals")] } }],
+      flows: [{ file: "weekly.json", sha256: createHash("sha256").update(text).digest("hex") }] });
+    await db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }).throwOnError();
+    const w = await ws(); const ann = await w.person("owner");
+    cleanups.unshift(async () => {
+      const made = await db().from("solution_workspaces").select("workspace_id, solution_installs!inner(workspace_id)").eq("solution_installs.workspace_id", w.id);
+      for (const m of made.data ?? []) await db().from("workspaces").delete().eq("id", m.workspace_id);
+      await db().from("solution_installs").delete().eq("workspace_id", w.id);
+      await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
+    });
+    answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(file, NAMED), partner: "Acme Consulting", flows: [{ file: "weekly.json", text }] }) });
+    answers["POST /v1/leads"] = () => ({ status: 202, body: "" });
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0") as { flows?: { file: string; hash: string }[]; terms?: { mark: string } };
+    const add = (flows?: string) => installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, terms: read.terms!.mark, shareContact: agreed, flows });
+    await expect(add()).rejects.toThrow("flows are not confirmed");
+    const done = await add(read.flows!.map((f) => `${f.file}:${f.hash}`).join(" "));
+    // Kept once, with the first Workspace it made.
+    const kept = await Promise.all(done.workspaces.map((made) => listAcceptedFlows({ ...w.actor(ann), workspaceId: made.id })));
+    expect(kept).toMatchObject([[{ packId: "ziffr/saas-metrics", flows: [{ file: "weekly.json" }] }], []]);
+    expect(await listAcceptedFlows(w.actor(ann))).toEqual([]);
+    // Tied to the first part's install: uninstalling that takes the flows along.
+    const first = { ...w.actor(ann), workspaceId: done.workspaces[0].id };
+    await uninstallPack(first, (await listInstalledPacks(first))[0].id);
+    expect(await listAcceptedFlows(first)).toEqual([]);
   });
 
   it("is not installed from an uploaded file either without its terms", async () => {

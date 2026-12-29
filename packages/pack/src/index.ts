@@ -1,6 +1,6 @@
 // @ziffr/pack (GLOSSARY: Pack): the Pack format and the formats of the things in it, with the checks Ziffr runs on
 // every Pack it is given. Plain data, no code: a Pack this kit accepts is one Ziffr accepts.
-export { checkPack, checkPackValue, FEED_TEMPLATE_IDS, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_7_SCHEMA, PACK_8_SCHEMA, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, SOLUTIONS_SINCE, TOTAL_LISTS_SINCE, WIDGETS_SINCE, WHATS_NEW_SINCE, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA, UNSIGNED_WARNING, versionBelow, type Pack, type PackCheck, type PackItem, type PackKind, type PackSource } from "./pack.js";
+export { checkPack, checkPackValue, FEED_TEMPLATE_IDS, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_7_SCHEMA, PACK_8_SCHEMA, PACK_9_SCHEMA, PACK_FLOW_LIMITS, FLOWS_SINCE, PACK_FORMAT_9, type PackFlowRef, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, SOLUTIONS_SINCE, TOTAL_LISTS_SINCE, WIDGETS_SINCE, WHATS_NEW_SINCE, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA, UNSIGNED_WARNING, versionBelow, type Pack, type PackCheck, type PackItem, type PackKind, type PackSource } from "./pack.js";
 export { checkPackLookValue, LOOKS_SINCE, PACK_LOOK_LIMITS, type PackLookFile } from "./pack-looks.js";
 export { fedEntryKeys, fillNext, NEXT_SINCE, PACK_NEXT_LIMITS, PACK_NEXT_PLACEHOLDERS, packDeclaresFeed, type PackNextPlaceholder } from "./pack-next.js";
 export { DEFAULT_TRIAL_DAYS, PACK_SOLUTION_LIMITS, PARTNER_LINK_OPENS, PRICE_PERIODS, type PackOffer, type PackPartnerLink, type PackPrice, type PackWorkspace } from "./pack-solutions.js";
@@ -37,5 +37,6 @@ export { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, MADE_FOR_SINCE, PACK_SIZE_
 export { checkOrganisationExportManifest, ORGANISATION_EXPORT_FILE, ORGANISATION_EXPORT_FORMAT, ORGANISATION_EXPORT_MAX_WORKSPACES, ORGANISATION_EXPORT_MAX_FILE_BYTES, ORGANISATION_EXPORT_COUNT_KEYS, type OrganisationExportManifest, type OrganisationExportManifestCheck, type OrganisationExportWorkspace, type OrganisationExportLeftOut } from "./organisation-export.js";
 export { flowHash, flowPayload, flowSummary, installedHash, type FlowPayload, type FlowSummary } from "./flow-facts.js";
 export { flowReport, flowReportLines, type FlowFlag, type FlowFlagKind, type FlowReport } from "./flow-report.js";
+export { heldFlows, type FlowHold } from "./flow-hold.js";
 export { checkKit, KIT_LIMITS, kitFileLimit, type KitCheck, type KitProblem } from "./kit-check.js";
 export { checkDemoFile, DEMO_FILE_FORMAT, DEMO_FILE_LIMITS, DEMO_FILE_SCHEMA, type DemoFile, type DemoMetric } from "./demo-file.js";

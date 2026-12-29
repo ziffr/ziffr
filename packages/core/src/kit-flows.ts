@@ -51,10 +51,19 @@ async function installsOf(workspaceId: string, packId?: string): Promise<Install
   return (data ?? []) as Install[];
 }
 
+/** The flows of the Starter Kits added from the Marketplace, in the same shape; `id` is the row's own. */
+async function fromMarketplace(workspaceId: string): Promise<Accepted[]> {
+  const { data, error } = await db().from("pack_flows").select("id, pack_id, name, version, flows").eq("workspace_id", workspaceId);
+  if (error) throw new Error("The flows could not be read.");
+  return (data ?? []) as Accepted[];
+}
+
 /** The accepted flows of this Workspace's kits, by kit name, for its Owner or Admin. */
 export async function listAcceptedFlows(actor: Actor): Promise<AcceptedKitFlows[]> {
   assertManages(actor);
-  const [offers, installs] = await Promise.all([newestAccepted(actor.workspaceId), installsOf(actor.workspaceId)]);
+  const [offered, added, installs] = await Promise.all([newestAccepted(actor.workspaceId), fromMarketplace(actor.workspaceId), installsOf(actor.workspaceId)]);
+  // One list per kit: what was added from the Marketplace is what is installed.
+  const offers = [...added, ...offered.filter((o) => !added.some((a) => a.pack_id === o.pack_id))];
   return offers.filter((o) => o.flows?.length).map((o) => ({
     offerId: o.id,
     packId: o.pack_id,
@@ -72,7 +81,13 @@ export async function downloadFlow(actor: Actor, offerId: unknown, file: unknown
   assertManages(actor);
   const { data, error } = await db().from("kit_offers").select("flows").eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).eq("state", "accepted").is("file", null).maybeSingle();
   if (error) throw new Error("The flow could not be read.");
-  const flow = (data?.flows as StoredFlow[] | null | undefined)?.find((f) => f.file === file);
+  let kept = data?.flows as StoredFlow[] | null | undefined;
+  if (!kept) {
+    const added = await db().from("pack_flows").select("flows").eq("id", uuid(offerId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (added.error) throw new Error("The flow could not be read.");
+    kept = added.data?.flows as StoredFlow[] | undefined;
+  }
+  const flow = kept?.find((f) => f.file === file);
   if (!flow) throw new Forbidden("That flow cannot be downloaded.");
   // Kept compact; written out for a person to read.
   return { file: flow.file, text: JSON.stringify(JSON.parse(flow.text), null, 2) };
