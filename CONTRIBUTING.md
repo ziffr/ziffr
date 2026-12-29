@@ -165,11 +165,17 @@ To change Ziffr you need:
 
 ```sh skip="starts the whole development setup"
 pnpm install
-pnpm prototype          # local Supabase and your code on http://localhost:3000
+pnpm prototype          # local Supabase (ports 554xx) and your code on http://localhost:3000
+pnpm prototype:reset    # wipe the local database and re-seed the demo
+pnpm prototype:stop     # stop local Supabase
 pnpm typecheck && pnpm lint && pnpm test
 pnpm --filter @ziffr/core test:db   # needs the local Supabase
 pnpm precheck           # the quick pull-request checks, before every push
 ```
+
+To have Ziffr's own mail land in the local test inbox at http://127.0.0.1:55424, copy `.env.example` to `.env.local` and set `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425` and `ZIFFR_MAIL_FROM`.
+
+[AGENTS.md](AGENTS.md) has the rules for coding agents, `docs/specs/` says what was built and why, `docs/adr/` holds the decisions, and [the threat model](docs/security/threat-model.md) says who may see what.
 
 The [developer stack](docker/README.md#a-developer-stack) is something else: it runs the released version of Ziffr, not your code.
 

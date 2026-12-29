@@ -313,7 +313,7 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
   }
   if (id === "marketplace") {
     const c = marketplaceConfig(settings);
-    if (!c.on) return { working: false, detail: null };
+    if (!c.on) return { working: false, detail: c.problem };
     return c.url ? { working: true, detail: `Connects to ${c.url.origin}${c.url.origin === new URL(MARKETPLACE_DEFAULT_URL).origin ? ", Ziffr's own Marketplace" : ""}.` } : { working: false, detail: c.problem };
   }
   return { working: false, detail: null };

@@ -8,12 +8,12 @@
 // hour for one Workspace and for all (the Marketplace limits downloads per address), and what stays in memory.
 import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
 import type { Actor } from "./actor";
-import { marketplaceConfig, noLongerHeld, signedFile } from "./marketplace";
+import { marketplaceSettings, marketplaceConfig, noLongerHeld, signedFile } from "./marketplace";
 import { forgetListed, wasListed } from "./marketplace-listed";
 import { checkPack, type Pack } from "./pack";
 import { drawingOf, startFromPack, type PackStartDrawing } from "./pack-start";
 import { assertManages } from "./packs";
-import { settingsInEffect } from "./settings-in-effect";
+
 import type { DashboardTemplateBody, DashboardTemplateWidget, Slot, TemplateId } from "./types";
 
 /** The limits of fetching and keeping card pictures. The Marketplace allows 600 downloads an hour per address, which a
@@ -199,7 +199,7 @@ async function one(from: string, marketplace: string, workspaceId: string, asked
 export async function marketplaceDrawings(actor: Actor, packs: unknown): Promise<(PackCardDrawing | null)[]> {
   assertManages(actor);
   const asked: unknown[] = Array.isArray(packs) ? packs.slice(0, MARKETPLACE_DRAWINGS.perCall) : [];
-  const settings = await settingsInEffect();
+  const settings = await marketplaceSettings();
   const { on, url } = marketplaceConfig(settings);
   if (!on || !url) return asked.map(() => null);
   // Another Marketplace or another trusted key starts afresh.

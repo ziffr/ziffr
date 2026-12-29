@@ -59,9 +59,25 @@ The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing
 
 In the browser you then sign in to Ziffr, become the administrator at `/installation` with the setup code the script shows at a terminal, and create your first Workspace; the script offers to open the first page and ticks each of the three off as you do it. The emailed sign-in link works only in the browser where you entered your address; elsewhere, type the code from the same email. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
 
-So that you can make, try and publish Starter Kits, the stack has two things switched on that another installation has not: Starter Kit drafts and the Marketplace connection, so **your server talks to `marketplace.ziffr.net`** (what it sends: [Starter Kits](../docs/user-guide/23-starter-kits.md#from-the-marketplace)). It also gets Ziffr's public Marketplace Keys, which are not a secret. A run of `sh dev-stack.sh` adds what the settings file (in the stack's folder) does not name yet, also to an existing stack, and keeps what it does. To switch the Marketplace off, use **Installation settings → Marketplace**, or set `ZIFFR_MARKETPLACE=off` in that file; for drafts set `ZIFFR_PACK_DRAFTS=0`. Then run `sh dev-stack.sh` again.
+So that you can make, try and publish Starter Kits, the stack has Starter Kit drafts switched on, which another installation has not. Like every installation it is connected to the Marketplace, so **your server talks to `marketplace.ziffr.net`** (what it sends: [Starter Kits](../docs/user-guide/23-starter-kits.md#from-the-marketplace)). It also gets Ziffr's public Marketplace Keys, which are not a secret. A run of `sh dev-stack.sh` adds what the settings file (in the stack's folder) does not name yet, also to an existing stack, and keeps what it does. To switch the Marketplace off, use **Installation settings → Marketplace**, or set `ZIFFR_MARKETPLACE=off` in that file; for drafts set `ZIFFR_PACK_DRAFTS=0`. Then run `sh dev-stack.sh` again.
 
 To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted, needs a typed `yes`, and then removes the containers, the volumes, the folder's set-up files, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. The backups made before an update (`backups` in the folder, with your data and keys) are deleted only on a `yes` of their own. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
+
+### Developer stack or compose install?
+
+It is the same Ziffr from the same containers. The developer stack is the compose install, already set up for building things. To use Ziffr, take the compose install.
+
+| | Developer stack | Compose install |
+| --- | --- | --- |
+| For | Building flows, Starter Kits or assistant setups | Using Ziffr |
+| Ziffr and its database | The same | The same |
+| Demo | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` |
+| Built-in test inbox (Mailpit) | Yes | Yes |
+| Automation (runs on n8n) | Always on | Optional |
+| Ready-made flows | Loaded for you, switched off | You import them |
+| AI assistant | The script sets it up after your yes | You [set it up](#let-your-assistant-build-automations) |
+| ngrok tunnel | Not offered by the script | [Optional](#a-tunnel-with-ngrok), without a domain |
+| Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
 
 ## What runs
 
@@ -125,7 +141,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_DEFAULT_METRICS_LIMIT` | The most Metrics a Workspace may hold unless it has a limit of its own (Archived Metrics not counted); unset means no limit. Also on the Installation settings page |
 | `ZIFFR_DEFAULT_LIMIT_LABEL` | What the default limit is called, such as Standard; at most 30 characters |
 | `ZIFFR_DELETE_UNUSED_AFTER_DAYS` | With a default limit: days without a sign-in or a value after which a Workspace on it is warned, and deleted 14 days later (30 to 3650; unset: never). Also on the Installation settings page |
-| `ZIFFR_MARKETPLACE` | `on` connects to the Marketplace for Starter Kits (spec 0030); off unless set. `ZIFFR_MARKETPLACE_URL` names another Marketplace (https). Also on the Installation settings page |
+| `ZIFFR_MARKETPLACE` | The Marketplace connection for Starter Kits (spec 0030): on unless `off`. While on, the server also sends a daily message with the Installation ID and the Ziffr version (spec 0070). `ZIFFR_MARKETPLACE_URL` names another Marketplace (https). Also switched at set-up and on the Installation settings page |
 | `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE` | Hosted Installations only: the most Workspaces of an Organisation without a paid plan; unset means no limit |
 | `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` | Hosted Installations only: the most people (Guests not counted) of an Organisation without a paid plan; unset means no limit |
 | `ZIFFR_DEFAULT_GUEST_ALLOWANCE` | Hosted Installations only: the most Guests of an Organisation without a paid plan; unset means no limit |
