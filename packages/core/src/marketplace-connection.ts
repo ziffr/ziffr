@@ -8,7 +8,7 @@
 import { createHmac } from "node:crypto";
 import { MARKETPLACE_CONTRACT, MARKETPLACE_INSTALLATIONS_PATH } from "@ziffr/pack/marketplace";
 import { db } from "./db";
-import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
 import { installationId } from "./license";
 import { marketplaceChoice, marketplaceSettings, marketplaceConfig, marketplaceTransport } from "./marketplace";
 import { marketplaceSetUpFinished } from "./marketplace-set-up";
@@ -171,7 +171,7 @@ export async function noteMarketplaceNotice(actor: InstallationActor): Promise<v
 
 /** The notice's other answer and the switch of the Marketplace section. Installation Admins only. */
 export async function setMarketplaceConnection(actor: InstallationActor, connect: boolean): Promise<void> {
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   await saveSwitch(actor, connect);
 }
 

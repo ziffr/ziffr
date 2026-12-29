@@ -15,7 +15,6 @@ import { db } from "./db";
 import { createMetric, type MetricEffects } from "./metrics";
 import { exportOrganisation, organisationExportState, OrganisationExportRefused } from "./organisation-export";
 import { workspace } from "./test/db-fixtures";
-import { SIGN_IN_WINDOW_MS, SignInTooOld } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
@@ -30,7 +29,7 @@ afterEach(async () => {
 });
 const quiet: MetricEffects = { recordCreated: async () => {}, promptSubmitter: async () => false };
 
-/** Gives a person a real sign-in, as of just now. */
+/** Gives a person a real sign-in. */
 async function signIn(personId: string) {
   const email = `auth-${randomUUID().slice(0, 8)}@example.test`;
   const password = `pw-${randomUUID()}`;
@@ -191,16 +190,15 @@ describe("an Organisation Export", () => {
     expect(await organisationExportState(s.made[0].actor(s.boss, "owner"))).toBeNull();
   });
 
-  it("is refused to anyone else, and to an old sign-in", async () => {
+  it("is refused to anyone else", async () => {
     const s = await organisation();
     const member = await s.made[0].person("member");
     await expect(exportOrganisation({ personId: member }, s.org)).rejects.toBeInstanceOf(Forbidden);
-    await expect(exportOrganisation({ personId: s.boss }, s.org, { now: new Date(Date.now() + SIGN_IN_WINDOW_MS + 60_000) })).rejects.toBeInstanceOf(SignInTooOld);
     await expect(exportOrganisation({ personId: s.boss }, randomUUID())).rejects.toBeInstanceOf(Forbidden);
   });
 
   it("tells the Admin, on the page, which Workspaces they are not Owner of", async () => {
     const s = await organisation({ ownBeta: false });
-    expect(await organisationExportState(s.made[0].actor(s.boss, "owner"))).toMatchObject({ organisationName: "Test Org", workspaces: 2, lacking: ["Beta"], signedInRecently: true });
+    expect(await organisationExportState(s.made[0].actor(s.boss, "owner"))).toMatchObject({ organisationName: "Test Org", workspaces: 2, lacking: ["Beta"] });
   });
 });

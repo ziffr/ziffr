@@ -264,3 +264,28 @@ describe("a hostile file", () => {
     expect(await contactsOf(other.workspaceId!)).toBe(1);
   });
 });
+
+describe("Ask for a note and a note's earlier words (version 9, spec 0064)", () => {
+  const nine = (email: string) => file(email).map((r) => {
+    if (r.kind === "header") return { ...r, format: "ziffr.workspace-export/9" } as WorkspaceExportRecord;
+    if (r.kind === "metric") return { ...r, metric: { ...metricDoc, format: "ziffr.metric/5", askForNote: "never" } } as WorkspaceExportRecord;
+    if (r.kind === "note") return { ...r, history: [{ text: "First wording", by: "Ada", at: "2026-05-01T08:00:00Z" }] };
+    return r;
+  });
+  it("writes the setting and the versions in order", async () => {
+    const { person, email } = await importer();
+    const rs = nine(email);
+    const status = await run(person, rs, (await preview(person, rs)).confirmation);
+    expect(status.status).toBe("done");
+    const { data: metrics } = await db().from("metrics").select("ask_note").eq("workspace_id", status.workspaceId!);
+    expect(metrics).toEqual([{ ask_note: "never" }]);
+    const { data: notes } = await db().from("value_notes").select("id, note_id, kind").eq("workspace_id", status.workspaceId!).order("id");
+    expect(notes!.map((n) => n.kind)).toEqual(["written", "corrected"]);
+    expect(notes![1]!.note_id).toBe(notes![0]!.id);
+  });
+  it("is refused under an older header", async () => {
+    const { email } = await importer();
+    const err = await path(withHeader(nine(email), "ziffr.workspace-export/4")).then(() => null, (e: unknown) => e);
+    expect(err).not.toBeNull();
+  });
+});

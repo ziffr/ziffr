@@ -17,7 +17,7 @@ import { usageFiguresSeenBy } from "./api-usage";
 import { db } from "./db";
 import { createFeed, deleteFeed, submitFeedObservations, type FeedItem } from "./feeds";
 import { installIncludedPack, listIncludedPacks } from "./included-packs";
-import { assertInstallationAdmin, isInstallationAdmin, type InstallationActor, endOperationsExemptions } from "./installation-admins";
+import { assertInstallationAdmin, isInstallationAdmin, endOperationsExemptions } from "./installation-admins";
 import { storedUsageDays } from "./installation-usage";
 import { assertNotMadeUp } from "./made-up-person";
 import { withFiguresClaim } from "./operations-figures";
@@ -43,9 +43,6 @@ export const USAGE_FILL_DAYS = 30;
 const DAY = 86_400_000;
 const BATCH = 500;
 
-/** The person as the web knows them: an Operations set-up also needs what the session proved about a second factor. */
-type SetUpActor = Actor & Pick<InstallationActor, "assurance">;
-
 /** What a page shows for one button: the dashboard when it is set up and filling, else nothing yet. `workspaceName` is
  * null and `elsewhere` true when operations is set up in a Workspace this person is not in: it is not named to them. */
 export type UsageCard = { kind: UsageKind; workspaceName: string | null; elsewhere?: boolean; done: { dashboardId: number | null; lastFilledOn: string | null } | null };
@@ -54,8 +51,8 @@ const keyed = (actor: Actor) => Boolean((actor as { key?: unknown }).key || acto
 const manages = (role: WorkspaceRoleName) => role === "owner" || role === "admin";
 
 /** Refuses everyone who may not set this up here: a key, not an Owner or Admin, the demo, a made-up person or place, and
- * for operations anyone but an Installation Admin (with the second factor where the Installation asks for one). */
-async function assertMaySetUp(actor: SetUpActor, kind: UsageKind): Promise<void> {
+ * for operations anyone but an Installation Admin. */
+async function assertMaySetUp(actor: Actor, kind: UsageKind): Promise<void> {
   refuseInDemo(actor);
   if (keyed(actor) || !manages(actor.role)) throw new Forbidden("Only Owners and Admins set up usage figures.");
   await assertNotMadeUp(actor, "set up usage figures");
@@ -120,7 +117,7 @@ export async function usageSetUpCards(actor: Actor): Promise<UsageCard[]> {
 /** The Operations Workspace this person owns, else an empty Workspace of the wanted name that is theirs alone (marked
  * now), else a new one. A Workspace with anything or anyone else in it is never marked, so naming one "Your Ziffr" does
  * nothing. Only setUpOperations calls this, after the Installation Admin check. */
-async function ownWorkspace(admin: SetUpActor, name: string): Promise<{ id: string; name: string; created: boolean }> {
+async function ownWorkspace(admin: Actor, name: string): Promise<{ id: string; name: string; created: boolean }> {
   const { data, error } = await db().from("memberships")
     .select("workspace_id, workspaces!inner(name, operations_workspace, trial_ends_at, practice_for, showcase_id, closed_because)")
     .eq("user_id", admin.personId).eq("role", "owner").neq("workspace_id", DEMO_WORKSPACE_ID);
@@ -153,7 +150,7 @@ export type OperationsSetUp = { workspaceId: string; dashboardId: number | null 
  * whatever Workspace is open. Already filling somewhere, nothing is made: the answer is that Workspace for its members,
  * and everyone else is told it is in another Installation Admin's. `onWorkspace` hears which Workspace before the set-up. */
 export async function setUpOperations(
-  admin: SetUpActor,
+  admin: Actor,
   opts: { name?: string; now?: Date; onWorkspace?: (w: { id: string; name: string; created: boolean; setUp: boolean }) => Promise<unknown> | void } = {},
 ): Promise<OperationsSetUp> {
   refuseInDemo(admin);
@@ -179,7 +176,7 @@ async function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-async function operationsSetUp(admin: SetUpActor, opts: Parameters<typeof setUpOperations>[1] & object): Promise<OperationsSetUp> {
+async function operationsSetUp(admin: Actor, opts: Parameters<typeof setUpOperations>[1] & object): Promise<OperationsSetUp> {
   const there = await liveOperations(admin.personId);
   if (there) {
     if (!(await roleIn(admin.personId, there.workspace_id))) throw new Refused("Ziffr operations is already set up in another Installation Admin's Workspace. Ask them to invite you.");
@@ -191,14 +188,14 @@ async function operationsSetUp(admin: SetUpActor, opts: Parameters<typeof setUpO
   const own = await ownWorkspace(admin, opts.name ?? OWN_WORKSPACE_NAME);
   if (await personBlockedIn(admin.personId, own.id)) throw new Refused("That person is blocked in this Organisation.");
   await opts.onWorkspace?.({ ...own, setUp: false });
-  const actor: SetUpActor = { personId: admin.personId, workspaceId: own.id, role: "owner", assurance: admin.assurance };
+  const actor: Actor = { personId: admin.personId, workspaceId: own.id, role: "owner" };
   const { dashboardId } = await setUpUsage(actor, "operations", opts.now);
   return { workspaceId: own.id, dashboardId };
 }
 
 /** Sets one up in the person's current Workspace in one go, and fills it. Set up already, it answers that dashboard and
  * makes nothing. Refused (a trial's Metric limit, say), the Feed made for it goes again and nothing is left claimed. */
-export async function setUpUsage(actor: SetUpActor, kind: UsageKind, now: Date = new Date()): Promise<{ dashboardId: number | null }> {
+export async function setUpUsage(actor: Actor, kind: UsageKind, now: Date = new Date()): Promise<{ dashboardId: number | null }> {
   if (kind !== "operations" && kind !== "workspace") throw new Forbidden();
   await assertMaySetUp(actor, kind);
   const kit = KITS[kind];

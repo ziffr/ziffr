@@ -17,7 +17,7 @@ import { latestPeriodTaken } from "./forecasts";
 import { periodStart, toYearStart, type Span } from "./periods";
 import { importForecast } from "./forecast-values";
 import { assertNoRatingOnWidget } from "./rating-widget-guard";
-import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createHash, randomUUID } from "node:crypto";
@@ -206,7 +206,7 @@ function wordsOf(e: unknown): string | null {
  * import begins. Words for the person. The upload route calls this first, then `beginImport` or `dropUpload`. */
 export async function claimUpload(personId: string, operator?: InstallationActor): Promise<string> {
   // The operator branch checks the fresh Installation Admin itself, so no caller can reach it without that check.
-  if (operator) await assertFreshInstallationAdmin(operator);
+  if (operator) await assertInstallationAdmin(operator);
   const forOperator = !!operator;
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();
@@ -1094,7 +1094,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     const made = await createMetric(actor, {
       name: f.name, description: f.description ?? "", calculationNote: f.calculationNote,
       // A name the app would refuse is left out, so an import never fails on one.
-      otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, period: f.period,
+      otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, askNote: f.askForNote, period: f.period,
       submissionRule: f.submissionRule, polarity: f.polarity, aggregation: f.aggregation, targetMin: dropMin ? null : f.targetMin ?? null, targetMax: dropMax ? null : f.targetMax ?? null,
       attainmentMethod: f.attainmentMethod ?? null,
       // A Rating (spec 0122) goes through createMetric, which holds the plan's gate and reads the Scale in full.

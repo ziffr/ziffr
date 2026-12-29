@@ -13,7 +13,7 @@ import { inviteByEmail } from "./invitations";
 import { MAIL_NOT_ARRIVING, MailBlocked, mailBlocked, sendDelivery, sendMail, type OutgoingMail } from "./mail";
 import { handleSesCall, liftMailBlock, peopleMailDoesNotReach } from "./ses-feedback";
 import { sesTopic, snsSignedText, type SnsMessage } from "./sns-message";
-import { AAL2, installationAdmin, workspace } from "./test/db-fixtures";
+import { installationAdmin, workspace } from "./test/db-fixtures";
 
 const topic = sesTopic("arn:aws:sns:eu-central-1:123456789012:ziffr-mail")!;
 let dir = "";
@@ -179,7 +179,7 @@ describe("a blocked address", () => {
     expect(await peopleMailDoesNotReach({ ...owner, role: "member" })).toEqual([]);
     expect(probe).toBeTruthy();
     expect(await peopleMailDoesNotReach(otherOwner)).toEqual([]);
-    await expect(liftMailBlock({ personId: boss, assurance: AAL2 }, who)).rejects.toThrow();
+    await expect(liftMailBlock({ personId: boss }, who)).rejects.toThrow();
     expect(await mailBlocked(who)).toBe(true);
     const admin = await installationAdmin();
     cleanups.push(admin.cleanup);

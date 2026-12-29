@@ -7,9 +7,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PanelShell } from "./panel-nav";
 import { LegacyAnchor } from "./legacy-anchor";
-import { atAdminAddress, installationActor, panelAnswersHere, SECOND_FACTOR_PATH, ziffrVersion } from "@/lib/installation";
-import { adminMfaSetting, secondFactorState } from "@ziffr/core/admin-second-factor-rules";
-import { secondFactorStatus } from "@ziffr/core/admin-second-factor";
+import { atAdminAddress, installationActor, panelAnswersHere, ziffrVersion } from "@/lib/installation";
 import { PANEL_PAGES, panelPath, sectionPath } from "@/lib/panel-routes";
 import { installationClaimed, isInstallationAdmin, prepareSetupCode } from "@ziffr/core/installation-admins";
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
@@ -20,6 +18,7 @@ import { UpdateCommand } from "@/components/update-notice";
 import { installationUsage, type UsageDay } from "@ziffr/core/installation-usage";
 import { PageHeader } from "@/components/page-header";
 import { ClaimForm } from "./claim";
+import { dogfoodDashboardUrl } from "./dogfood-link";
 import { MarketplaceNotice } from "./marketplace-notice";
 import { MARKETPLACE_CONNECTION_WORDS, marketplaceConnectionView, marketplaceSwitchFixed } from "@ziffr/core/marketplace-connection";
 import { marketplaceConfig } from "@ziffr/core/marketplace";
@@ -61,8 +60,6 @@ export default async function InstallationPage() {
   const actor = await installationActor();
   if (!actor) redirect("/login?next=/installation");
   if (await isInstallationAdmin(actor)) {
-    // Where a second factor is required, nothing of the panel is drawn without a verified code (spec 0084 B3).
-    if (adminMfaSetting() === "required" && (secondFactorState(actor.assurance, "required") !== "ok" || (await secondFactorStatus(actor)).lockedUntil)) redirect(SECOND_FACTOR_PATH);
     const version = ziffrVersion();
     const [health, view, days, wants, market] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor), marketplaceConnectionView(actor)]);
     // The same notice as in the menu, shown here for as long as this Installation is behind.
@@ -83,6 +80,7 @@ export default async function InstallationPage() {
     if (wants.deletionsWaiting > 0) needs.push({ key: "deleting", words: `${plural(wants.deletionsWaiting, "account deletion waits", "account deletions wait")} for its day.`, href: panelPath("users") });
     if (wants.deletionsFailed > 0) needs.push({ key: "delfailed", words: `${plural(wants.deletionsFailed, "account deletion was", "account deletions were")} refused or failed.`, href: panelPath("users") });
     const last = days.at(-1);
+    const dogfood = dogfoodDashboardUrl(process.env.ZIFFR_DOGFOOD_DASHBOARD_URL);
     const trend = (get: (d: UsageDay) => number | null) => days.slice(-30).map(get).filter((v): v is number => v !== null);
     const week = days.length > 7 ? days[days.length - 8] : days[0];
     const targets = Object.fromEntries(["admins", "practice", "encryption", "changes", "announcements", "mail", "replies", "mailbox", "telegram", "slack", "teams", "sending", "keep", "limits", "trial_limits", "trials", "usage", "slides", "marketplace", "bots", "demo", "feedback"].map((id) => [id, sectionPath(id)!]));
@@ -110,6 +108,7 @@ export default async function InstallationPage() {
           </section>
           <section aria-labelledby="numbers-heading" className="space-y-3">
             <h2 id="numbers-heading" className="text-lg font-medium">Numbers</h2>
+            {dogfood && <p><a href={dogfood} className={`inline-flex min-h-11 items-center ${LINK}`}>Open the dogfood dashboard</a></p>}
             {last ? (
               <>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -139,8 +138,6 @@ export default async function InstallationPage() {
   }
   // Someone else on an Installation that is run already: the page is not there for them.
   if (await installationClaimed()) notFound();
-  // Where a second factor is required, whoever claims enrols and verifies one first.
-  if (secondFactorState(actor.assurance, adminMfaSetting()) !== "ok") redirect(SECOND_FACTOR_PATH);
   // The code printed at start may be gone from the log: opening this page prints one if none waits.
   await prepareSetupCode({ fresh: false });
   const [fixed, settings] = await Promise.all([marketplaceSwitchFixed(), settingsInEffect()]);

@@ -5,6 +5,7 @@ import { auditLog } from "./audit-log";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { addEntry } from "./value-note-store";
 import { EXPORT_METRICS, exportMetricValues } from "./metric-values-export";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -33,12 +34,25 @@ describe("exportMetricValues", () => {
     const { csv, metrics, rows } = await exportMetricValues(w.actor(sara, "member"), [revenue.slug, secret.slug]);
     expect(metrics).toBe(1);
     expect(rows).toBe(2);
-    expect(csv.split("\r\n")[0]).toBe('"metric","name","period","period_start","value","unit","source","recorded_at","period_end","condensed_from","state"');
+    expect(csv.split("\r\n")[0]).toBe('"metric","name","period","period_start","value","unit","source","recorded_at","period_end","condensed_from","state","note"');
     expect(csv).toContain("1200.5");
     expect(csv).toContain("2026-10-01");
     // Costs was not chosen; Ben's Metric is not Sara's to see, and nothing says it exists.
     expect(csv).not.toContain(costs.slug);
     expect(csv).not.toContain("Ben's secret");
+  });
+
+  it("puts the note standing on a value in the Note column, never a removed one, and guards it against formulas", async () => {
+    const { w, sara, revenue } = await base();
+    const { data } = await db().from("observations").select("id, period_start").eq("metric_id", revenue.id).order("period_start");
+    const [sep, oct] = data as { id: number; period_start: string }[];
+    const entry = { metric_id: revenue.id, note_id: null, kind: "written" as const, said_of: null, author_id: sara, source: "web_form" as const, added_later: false };
+    await addEntry(w.id, { ...entry, period_start: sep!.period_start, observation_id: sep!.id, words: "=1+1 stock count" });
+    const gone = await addEntry(w.id, { ...entry, period_start: oct!.period_start, observation_id: oct!.id, words: "words taken back" });
+    await addEntry(w.id, { ...entry, period_start: oct!.period_start, observation_id: oct!.id, note_id: gone, kind: "removed", words: null });
+    const { csv } = await exportMetricValues(w.actor(sara, "member"), [revenue.slug]);
+    expect(csv).toContain(`"'=1+1 stock count"`);
+    expect(csv).not.toContain("words taken back");
   });
 
   it("writes an imported value's source as import, as the Workspace Export does", async () => {
@@ -78,7 +92,7 @@ describe("exportMetricValues", () => {
     }
     const { csv, rows } = await exportMetricValues(w.actor(sara, "member"), [revenue.slug, costs.slug]);
     expect(rows).toBe(4);
-    const said = csv.trim().split("\r\n").slice(1).map((l) => l.split(",").map((c) => c.replaceAll('"', ""))).map((c) => `${c[1]} ${c[3]} ${c.at(-1)}`);
+    const said = csv.trim().split("\r\n").slice(1).map((l) => l.split(",").map((c) => c.replaceAll('"', ""))).map((c) => `${c[1]} ${c[3]} ${c.at(-2)}`);
     expect(said).toEqual(["Costs 2026-09-01 final", "Revenue 2026-08-01 final", "Revenue 2026-09-01 not approved yet", "Revenue 2026-10-01 not approved yet"]);
   });
 

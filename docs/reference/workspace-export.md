@@ -4,12 +4,12 @@ A **Workspace Export** is one file that holds a whole Workspace, so that another
 
 ## Download a Workspace Export
 
-Only the Workspace's Owner can do this, after a sign-in from the last 10 minutes. The demo cannot be exported.
+Only the Workspace's Owner can do this. The demo cannot be exported.
 
 1. Open [Settings, Workspace Export](https://app.ziffr.net/settings/export).
 2. Under **Choose**, everything is ticked. Untick what should stay out (a dashboard or deck brings the Metrics it uses). Choose **Continue**.
 3. Under **Check**, read what the file will hold and **What cannot travel, and why**. **Add it back** ticks something you left out. Choose **Continue to the download**.
-4. Choose **Download the Workspace Export**. If you signed in longer ago, the button reads **Sign in again to download**, and you come back with your choice kept.
+4. Choose **Download the Workspace Export**.
 
 You get one gzipped file (`.jsonl.gz`). After an import elsewhere, make again the things a file never holds, such as Access Keys, Feed Keys, Webhooks and chat connections. Keep it private: it holds every value in the clear. Ziffr does not keep a copy.
 
@@ -36,7 +36,7 @@ Moving an Organisation or your own settings is described in [Organisation Export
 
 ## The format
 
-The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) `/5` (version 4 with room for more Tags, Slots, widgets and Metrics) `/6` (version 5 with a `lineage` label) and `/7` (version 6 with `app_look` records). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) `/5` (version 4 with room for more Tags, Slots, widgets and Metrics) `/6` (version 5 with a `lineage` label) `/7` (version 6 with `app_look` records), `/8` (version 7 with `kit` records) and `/9` (version 8 with when a Metric asks for a note, where that is not always, as a `ziffr.metric/5` document, and a Value Note's earlier words in `history` and `replaced`; a removed or deleted note never travels). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
 ## The file
 
@@ -71,7 +71,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |
-| `note` | A Value Note as it stands now: the Metric, the period, its words, who wrote it as a name (never an id) and when. Older versions of it, and a note since removed or deleted, stay behind. Version 4. | `metric` |
+| `note` | A Value Note: the Metric, the period, its words, who wrote it as a name (never an id) and when; its earlier words in `history`, and `replaced` when its value has since been replaced (both version 9). A note since removed or deleted stays behind, with all its words. Version 4. | `metric` |
 | `lock` | A locked period of a Metric. Written after the values. Version 4. | `metric` |
 | `approval` | An open Approval: the period, who is asked and who asked (as people of the file) and the words of the task; `heldForRange` when the value is held outside its Allowed range. Version 4. | `metric`, `assignee`, `asker` |
 | `decision` | A decided Approval: the period, who decided as a name, when, and `hold` when it concerned a value held outside its Allowed range. Version 4. | `metric` |
@@ -127,7 +127,7 @@ Names, descriptions, Tags, Groups, people and Breakdown labels hold whatever a p
 
 ## What Ziffr's writer carries
 
-`exportWorkspace` in the core writes the file for a Workspace's Owner, after a sign-in from the last 10 minutes, as the Owner reads it: their Metrics, dashboards and decks, as everywhere in Ziffr (a Workspace Role grants no Metric), and the Workspace's Groups, Themes, Workflows and people. The Metrics it does not carry are counted and said. Where the format has less than the app stores, the writer says what stays out and never cuts it short:
+`exportWorkspace` in the core writes the file for a Workspace's Owner, as the Owner reads it: their Metrics, dashboards and decks, as everywhere in Ziffr (a Workspace Role grants no Metric), and the Workspace's Groups, Themes, Workflows and people. The Metrics it does not carry are counted and said. Where the format has less than the app stores, the writer says what stays out and never cuts it short:
 
 - A dashboard or deck is written as a template whose Slots are filled with the Metrics it draws; words that name a Metric become Placeholders, and a note tied to one period or row follows a rule instead or stays out. Free layouts, stories, images, arrows, lines, notes and drawings, a dashboard's introduction and a Theme's logo and background image stay behind.
 - A Workflow keeps its Due Date, reminders, escalations, check and publish steps, and how many Approvers there are; who approves, its Tell steps, its own asking days and its lock summary stay behind. A Workflow no Metric uses has no record.
