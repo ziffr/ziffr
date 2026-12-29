@@ -11,7 +11,7 @@ The program that brings the totals in, the **Usage Feed**, is a [Feed](feeds.md)
 Example: Sam, an Installation Admin at Northwind, wants the Installation's totals as Metrics.
 
 1. Open **Workspace → Settings → Usage** (<https://app.ziffr.net/settings/usage> on the hosted service, `/settings/usage` on your own).
-2. Press **Set up Ziffr operations**. Ziffr asks for your second factor where that is switched on.
+2. Press **Set up Ziffr operations**.
 
 Ziffr makes your own Workspace **Your Ziffr** (or takes up the one the server made), opens it and shows the dashboard **Ziffr operations**, whichever Workspace you pressed the button in. Ziffr installed the Starter Kit (36 Metrics and one dashboard), filled the last 30 days from the totals it had counted, and adds yesterday's every night. You need no key and no program. Until the first totals are counted, the Metrics say "No values to show yet".
 

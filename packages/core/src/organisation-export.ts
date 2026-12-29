@@ -17,7 +17,7 @@ import { checkOrganisationExportManifest, ORGANISATION_EXPORT_FORMAT, ORGANISATI
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { organisationActor, organisationOfWorkspace } from "./organisations";
-import { exportWorkspace, lastSignIn, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOld, type ExportPreview } from "./workspace-export";
+import { exportWorkspace, previewWorkspaceExport, type ExportPreview } from "./workspace-export";
 import { sweepSpools, STREAM_MAX_MS, WorkspaceExportBusy } from "./workspace-export-file";
 
 /** The export is refused because some Workspaces have nobody who is both an Organisation Admin and their Owner: it names them. */
@@ -46,7 +46,7 @@ async function workspacesWithOwner(personId: string, organisationId: string): Pr
 const refusal = (names: string[]) => new OrganisationExportRefused(names, `An Organisation Export needs one person who is an Organisation Admin and an Owner of every Workspace in it. Nobody can export yet because you are not an Owner of: ${names.join(", ")}. Ask an Owner of each to make you one, then try again.`);
 
 /** What the Organisation Export page shows an Organisation Admin: the Organisation, how many Workspaces, and the ones they are not Owner of. Null for anyone who is not an Admin of this Workspace's Organisation. */
-export async function organisationExportState(actor: Actor, options: { sessionStartedAt?: Date | null } = {}): Promise<{ organisationName: string; workspaces: number; lacking: string[]; signedInRecently: boolean } | null> {
+export async function organisationExportState(actor: Actor): Promise<{ organisationName: string; workspaces: number; lacking: string[] } | null> {
   if (actor.role === "guest" || (actor as { key?: unknown }).key) return null;
   const org = await organisationOfWorkspace(actor);
   try {
@@ -56,8 +56,7 @@ export async function organisationExportState(actor: Actor, options: { sessionSt
     throw e;
   }
   const rows = await workspacesWithOwner(actor.personId, org.id);
-  const recent = (at: Date | null | undefined) => Boolean(at) && Date.now() - at!.getTime() <= SIGN_IN_WINDOW_MS;
-  return { organisationName: org.name, workspaces: rows.length, lacking: rows.filter((r) => !r.owner).map((r) => r.name), signedInRecently: recent(await lastSignIn(actor.personId)) && (options.sessionStartedAt === undefined || recent(options.sessionStartedAt)) };
+  return { organisationName: org.name, workspaces: rows.length, lacking: rows.filter((r) => !r.owner).map((r) => r.name) };
 }
 
 /** A name for a file: the Workspace's number and up to four plain ASCII words of its name (30 letters at most), never the name itself; it always fits the manifest's file pattern, and is the number alone when the name has no such word. */
@@ -131,12 +130,11 @@ export type OrganisationExportDownload = { filename: string; stream: AsyncGenera
 
 /**
  * Starts an Organisation Export for a person: they must be an Admin of the Organisation and an Owner of every Workspace in it (else
- * `OrganisationExportRefused` names the Workspaces they are not Owner of, and nothing is made), and have signed in within the last 10
- * minutes (else `SignInTooOld`). Everything is checked before the first byte; then each Workspace's file is made by the Workspace
+ * `OrganisationExportRefused` names the Workspaces they are not Owner of, and nothing is made). Everything is checked before the first byte; then each Workspace's file is made by the Workspace
  * Export as that person, one after the other, and the manifest follows the last. Not stored: temporary files go as each is sent.
- * `now` fixes the moment the sign-in is judged at, so a long export is not cut off by its own length.
+ * `now` fixes the time written in the manifest.
  */
-export async function exportOrganisation(person: { personId: string; viaKey?: true; key?: unknown }, organisationId: string, options: { now?: Date; sessionStartedAt?: Date | null; signal?: AbortSignal } = {}): Promise<OrganisationExportDownload> {
+export async function exportOrganisation(person: { personId: string; viaKey?: true; key?: unknown }, organisationId: string, options: { now?: Date; signal?: AbortSignal } = {}): Promise<OrganisationExportDownload> {
   // Only the signed-in person themselves: a caller reached through an Access Key, Token or View Link must not get round its key's limits.
   if (person.viaKey || person.key) throw new Forbidden("An Organisation Export is for a signed-in person, not for a key.");
   const org = await organisationActor(person, organisationId);
@@ -147,8 +145,6 @@ export async function exportOrganisation(person: { personId: string; viaKey?: tr
   const lacking = rows.filter((r) => !r.owner).map((r) => r.name);
   if (lacking.length) throw refusal(lacking);
   const now = options.now ?? new Date();
-  const recent = (at: Date | null | undefined) => Boolean(at) && now.getTime() - at!.getTime() <= SIGN_IN_WINDOW_MS;
-  if (!recent(await lastSignIn(person.personId)) || (options.sessionStartedAt !== undefined && !recent(options.sessionStartedAt))) throw new SignInTooOld();
   // Each Workspace is asked as its Owner BEFORE the first byte: one the Workspace Export refuses to this person (a demo, a made-up person) refuses all.
   const actors: Actor[] = rows.map((r) => ({ personId: person.personId, workspaceId: r.id, role: "owner" }));
   const previews: ExportPreview[] = [];
@@ -189,7 +185,7 @@ export async function exportOrganisation(person: { personId: string; viaKey?: tr
       for (const [i, a] of actors.entries()) {
         if (options.signal?.aborted) throw new Error("The download was closed before the files were ready.");
         late();
-        const file = await exportWorkspace(a, { now, sessionStartedAt: options.sessionStartedAt, signal: options.signal });
+        const file = await exportWorkspace(a, { now, signal: options.signal });
         const path = join(dir, "file");
         const out = createWriteStream(path, { flags: "w", mode: 0o600 });
         const hash = createHash("sha256");

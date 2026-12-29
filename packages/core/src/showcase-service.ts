@@ -73,7 +73,7 @@ export async function partnersAreHosted(): Promise<boolean> {
   return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
 }
 
-/** An Installation Admin; for a person who comes with a key, the plain check (a key carries no second factor, and its maker's
+/** An Installation Admin; for a person who comes with a key, the plain check (a key carries no sign-in, and its maker's
  * rights are looked up again on every call). */
 async function installationAdminHere(actor: ShowcaseServiceActor): Promise<boolean> {
   if (actor.viaKey) return isInstallationAdmin(actor);

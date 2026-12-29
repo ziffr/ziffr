@@ -2,8 +2,7 @@
 // format carries, read through the core as the person who exports and opened from its sealed columns, written as the
 // stream of a file that Ziffr never stores. The format, its checks and its reader and writer are in @ziffr/pack and
 // workspace-export-file.ts; this module is what fills them from a Workspace.
-// Security: only the Workspace's Owner exports, after signing in within the last 10 minutes (asked of the sign-in
-// service itself, never of the browser), never the demo and never through a key. What goes in is what the Owner may
+// Security: only the Workspace's Owner exports, signed in as themselves, never the demo and never through a key. What goes in is what the Owner may
 // see (their Metrics, dashboards and decks, as everywhere in Ziffr: a Workspace Role grants no Metric), plus the people,
 // Groups, Themes and Workflows of the Workspace; people are invitations, never accounts. Labels (m1, p1, ...) stand for
 // rows, so no database or sign-in id is in the file; secrets, keys, Connector links and Webhooks have no record kind, and
@@ -62,18 +61,9 @@ import { otherNamesFrom } from "./other-names";
 import type { ExportSelection } from "./workspace-export-selection";
 export { cleanExportSelection, parseExportSelection, SELECTION_MAX_TEXT, SelectionProblem, type ExportSelection } from "./workspace-export-selection";
 
-/** How recently the Owner must have signed in, in milliseconds: 10 minutes (spec 0040). */
-export const SIGN_IN_WINDOW_MS = 10 * 60_000;
 /** The most Workspace Exports one Workspace starts in an hour: a stolen session cannot pull everything again and again. */
 export const WORKSPACE_EXPORTS_PER_HOUR = 5;
 
-/** The Owner has not signed in within the last 10 minutes: they sign in again, then download. */
-export class SignInTooOld extends Forbidden {
-  constructor() {
-    super("Sign in again to download a Workspace Export: it holds everything in the Workspace, so it asks for a sign-in from the last 10 minutes.");
-    this.name = "SignInTooOld";
-  }
-}
 /** The Workspace has started too many Workspace Exports this hour. */
 export class WorkspaceExportLimit extends Error {
   constructor() {
@@ -138,29 +128,10 @@ const fitsLabel = (s: unknown, max: number): string | null => {
 async function assertOwner(actor: Actor): Promise<void> {
   // A made-up person of a Showcase may be an Owner of its Workspace; a Workspace Export is never theirs to take (spec 0101 decision 36).
   await assertNotMadeUp(actor, "download a Workspace Export");
-  if ((actor as { key?: unknown }).key || actor.role !== "owner" || !can(actor, "billing") || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");
+  if ((actor as { key?: unknown }).key || (actor as { viaKey?: unknown }).viaKey || actor.role !== "owner" || !can(actor, "billing") || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");
   // The role in the actor is what the caller believed a moment ago; the membership is what holds now.
   const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
   if (data?.role !== "owner") throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");
-}
-
-/** When the person last signed in, asked of the sign-in service by their account (never from the browser); null if
- * unknown, which counts as too long ago. */
-export async function lastSignIn(personId: string): Promise<Date | null> {
-  const { data: profile } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
-  if (!profile?.auth_user_id) return null;
-  const { data, error } = await db().auth.admin.getUserById(profile.auth_user_id as string);
-  const at = error ? null : data?.user?.last_sign_in_at;
-  const when = at ? new Date(at) : null;
-  return when && !Number.isNaN(when.getTime()) ? when : null;
-}
-
-/** Whether the Owner has signed in recently enough to download now, for the page that then offers the download or asks
- * them to sign in again. Owner only; the download itself checks again. */
-export async function workspaceExportState(actor: Actor, options: { sessionStartedAt?: Date | null } = {}): Promise<{ signedInRecently: boolean }> {
-  await assertOwner(actor);
-  const recent = (at: Date | null | undefined) => Boolean(at) && Date.now() - at!.getTime() <= SIGN_IN_WINDOW_MS;
-  return { signedInRecently: recent(await lastSignIn(actor.personId)) && (options.sessionStartedAt === undefined || recent(options.sessionStartedAt)) };
 }
 
 // -----------------------------------------------------------------------------------------------------------------------
@@ -949,18 +920,14 @@ async function* prepend<T>(first: T, rest: AsyncGenerator<T>): AsyncGenerator<T>
 export type WorkspaceExportDownload = { filename: string; stream: AsyncGenerator<Uint8Array>; leftOut: LeftOut[] };
 
 /**
- * Starts a Workspace Export for the Workspace's Owner: checks who asks and when they signed in, records that it began,
+ * Starts a Workspace Export for the Workspace's Owner: checks who asks, records that it began,
  * and hands back the stream of the file (gzipped), built while it is read and never stored. The caller sends the stream
  * as it is and, if it throws, ends the response with an error rather than a short file. When the stream ends, or is cut,
  * the Audit Log records how many bytes and values it held and whether it was complete. `now` is for tests.
  */
-export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; sessionStartedAt?: Date | null; signal?: AbortSignal; selection?: ExportSelection } = {}): Promise<WorkspaceExportDownload> {
+export async function exportWorkspace(actor: Actor, options: { now?: Date; gzip?: boolean; signal?: AbortSignal; selection?: ExportSelection } = {}): Promise<WorkspaceExportDownload> {
   await assertOwner(actor);
   const now = options.now ?? new Date();
-  const recent = (at: Date | null | undefined) => Boolean(at) && now.getTime() - at!.getTime() <= SIGN_IN_WINDOW_MS;
-  // The account's last sign-in, and, when the caller knows it, the start of this very session: a session that was
-  // signed in long ago does not become fresh because the Owner signed in on another device a moment ago.
-  if (!recent(await lastSignIn(actor.personId)) || (options.sessionStartedAt !== undefined && !recent(options.sessionStartedAt))) throw new SignInTooOld();
   // The hour is counted from exports that got a place, so a refusal for being busy does not use up the Owner's allowance; one at a time per Workspace keeps a burst from slipping past.
   const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("kind", "export.workspace").gte("at", new Date(now.getTime() - 3_600_000).toISOString());
   if ((count ?? 0) >= WORKSPACE_EXPORTS_PER_HOUR) throw new WorkspaceExportLimit();

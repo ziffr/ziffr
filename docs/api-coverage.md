@@ -9,7 +9,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
 - `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
-- `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin with a second factor; no program acts on the server through Ziffr
+- `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin; no program acts on the server through Ziffr
 - `serverAction` (server-section.ts): the buttons of that section, under the same rule; the server's console records each one
 - `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
 - `undoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
@@ -530,7 +530,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
-- `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
 - `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Nordwind Workspace; a key never writes them
 - `listInbox` (practice-inbox.ts): what the Inbox of a Nordwind Workspace shows its person; a key never reads it
 - `markInboxRead` (practice-inbox.ts): marking a message of the Inbox read at the screen
@@ -695,7 +694,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 
 - `workflowRunHistory` (workflows.ts): the last runs listed on a Workflow's Runs tab in the app; changes nothing, and a program reads a Workflow through the API
 - `metricFlow` (metric-flow.ts): Where used (spec 0120) for the person who is signed in; a key asks through `metricFlowWithKey`, which gives the same cut within its scopes
-- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120), which needs a sign-in from the last 10 minutes; no key may ask it
+- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120); no key may ask it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
@@ -794,6 +793,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `savedWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `createOperationsWorkspace` (page-data.ts): only the "Set up Ziffr operations" set-up calls it (the button and the server command); no API or MCP makes an Operations Workspace
+- `setUpOperations` (usage-set-up.ts): the Installation Admin's button that sets up Ziffr operations in their own Workspace; Installation administration, never a key
+- `setUpUsage` (usage-set-up.ts): the set-up button of the Usage page, made at the screen; a program creates its Metrics through the Metric operations
 - `usageSetUpCards` (usage-set-up.ts): what the Usage page's set-up cards read; a screen with one button, not an API read
 - `pastedValueIds` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteMetrics` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
