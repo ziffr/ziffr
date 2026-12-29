@@ -41,13 +41,14 @@ const RULES: AnchorRule[] = ["max", "min", "last", "first", "largest-step"];
 const cleanChoices = (c: Choices): Choices => Object.fromEntries(Object.entries(c ?? {}).filter(([, v]) => v === "drop" || RULES.includes(v as AnchorRule)));
 // A visitor of the demo writes labels like any other words: checked by the demo's text rules before they are cut.
 const cleanLabels = (actor: Actor, labels: unknown) => (Array.isArray(labels) ? labels.slice(0, 50).map((l) => String(visitorOptionalText(actor, String(l), "name")).slice(0, 40)) : []);
-const names = (actor: Actor, name: string, description: string, fallback: string) => ({
+/** A template's name and description as kept: a visitor's words checked, and cut to length. */
+export const names = (actor: Actor, name: string, description: string, fallback: string) => ({
   name: String(visitorOptionalText(actor, String(name ?? ""), "name")).trim().slice(0, 80) || fallback,
   description: String(visitorOptionalText(actor, String(description ?? ""), "description")).trim().slice(0, 300),
 });
 
 /** The kinds of template kept in one table: Widget Templates, slide layouts, Dashboard, Deck and Workflow Templates. */
-type TemplateKind = "widget" | "slide" | "dashboard" | "deck" | "workflow";
+export type TemplateKind = "widget" | "slide" | "dashboard" | "deck" | "workflow";
 
 /** A template of the actor's workspace that the actor created, or Forbidden. */
 async function ownTemplate(actor: Actor, id: number, kind?: TemplateKind) {
@@ -56,7 +57,7 @@ async function ownTemplate(actor: Actor, id: number, kind?: TemplateKind) {
 }
 
 /** Writes a template, new or replacing one of the actor's own of the same kind, and records the version. */
-async function store(actor: Actor, kind: TemplateKind, replaceId: number | null | undefined, row: Record<string, unknown>): Promise<number> {
+export async function store(actor: Actor, kind: TemplateKind, replaceId: number | null | undefined, row: Record<string, unknown>): Promise<number> {
   // A visitor's template is small, and counted against what the visit may write (spec 0051), before anything is stored.
   const bytes = visitorSize(actor, { body: row.body, slots: row.slots }, DEMO_STORE_MAX.templateBodyBytes, "That is too large to save as a template in the demo.");
   if (bytes) await chargeVisitorBytes(actor, bytes);

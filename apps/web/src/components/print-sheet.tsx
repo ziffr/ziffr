@@ -3,10 +3,11 @@
 // prints, a sheet is drawn beside the screen: a heading, then the widgets in reading order in rows that fit the paper, each
 // drawn again at the sheet's width, so charts are not scaled or cut. Everything else on the page is left off the paper
 // (print.css). Nothing here reads anything: the sheet draws only what the screen already has.
-import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { ReadOnlyFrame } from "@/components/read-only-frame";
 import { SectionBar } from "@/components/section-bar";
+import { WidgetNotes } from "@/components/kept-notes";
 import { isSection } from "@ziffr/core/section-rules";
 import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { ThemeScope } from "@/components/theme-scope";
@@ -91,7 +92,8 @@ export function PrintSheet({ name, workspace, date, intro, widgets, data, theme 
           {printRows(widgets).map((block) => (
             <div key={block[0][0].widget.id} className="print-block">
               {block.map((row) => (
-                <div key={row[0].widget.id} className="print-row">
+                <Fragment key={row[0].widget.id}>
+                <div className="print-row">
                   {row.map(({ widget, span, height, grows }) => (
                     <div key={widget.id} className={grows ? "print-card print-grows" : "print-card"} style={{ "--span": span, height } as CSSProperties}>
                       {/* A widget that still loads its code waits in its own card, and takes nothing else off the paper. */}
@@ -102,6 +104,9 @@ export function PrintSheet({ name, workspace, date, intro, widgets, data, theme 
                     </div>
                   ))}
                 </div>
+                {/* A kept copy's notes go under the row of their Widgets, where the cards' fixed height cannot cut them. */}
+                {row.map(({ widget }) => isSection(widget) ? null : <WidgetNotes key={widget.id} widget={widget} data={data} all />)}
+                </Fragment>
               ))}
             </div>
           ))}

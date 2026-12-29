@@ -52,9 +52,12 @@ export function elementScale(m: Metric, ctx: Pick<SlideContext, "data" | "metric
   return scaleOf(Math.max(0, Math.abs(latest(m, ctx.data)?.value ?? 0), ...sizes));
 }
 
+/** One of a word unit: "companies" is "company", "boxes" "box", "members" "member". */
+const singular = (unit: string) => unit.replace(/ies$/, "y").replace(/(ss|x|ch|sh)es$/, "$1").replace(/([^s])s$/, "$1");
+
 /** A value as a slide writes it: short in the element's scale ("3.01 M€"), or as the Metric writes it. `bare` leaves
  * the unit and the scale's letter out; `change` writes the sign of a change; `between` says the number is what lies
- * between two values, which for a percentage is counted in points ("+4 pts"), never in percent. A value that is not 0
+ * between two values, which for a percentage is counted in points ("+4 points"), never in percent. A value that is not 0
  * never reads 0: it is written in its own, smaller scale. */
 export function writeSlideValue(m: Metric, v: number | null | undefined, scale: SlideScale, data: CanvasData, opts: { bare?: boolean; change?: boolean; between?: boolean } = {}): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
@@ -69,13 +72,13 @@ export function writeSlideValue(m: Metric, v: number | null | undefined, scale: 
   const unit = m.unit ?? "";
   if (unit === "%" && (opts.change || opts.between)) {
     const words = writeNumber(n, decimals, data.numberStyle, opts.change ? { change: true } : {});
-    return `${words} ${words.replace(/^[+−±]/, "") === "1" ? "pt" : "pts"}`;
+    return `${words} ${words.replace(/^[+−±]/, "") === "1" ? "point" : "points"}`;
   }
   // A multiple, whether its Metric counts "times" or "×", is written as people write one on a slide: "2.3×".
   if (unit === "×" || unit === "times") return `${writeNumber(n, decimals, data.numberStyle, { suffix: s.suffix, ...(opts.change ? { change: true } : {}) })}×`;
   if (!s.suffix && !opts.change) return formatValue(m, v, data.numberStyle);
-  // A change of one drops a word unit ("+1", never "+1 members"): the value beside it says what is counted.
-  if (opts.change && !s.suffix && isWord(unit) && Math.abs(Number(n.toFixed(decimals))) === 1) return writeNumber(n, decimals, data.numberStyle, { change: true });
+  // A change of one names one of them: "+1 member", never "+1 members".
+  if (opts.change && !s.suffix && isWord(unit) && Math.abs(Number(n.toFixed(decimals))) === 1) return writeNumber(n, decimals, data.numberStyle, { unit: singular(unit), side: "after", change: true });
   // A letter of scale belongs to the number before a word: "28k sessions", never "28 ksessions".
   if (s.suffix && isWord(unit)) return writeNumber(n, decimals, data.numberStyle, { suffix: s.suffix, unit, side: "after", ...(opts.change ? { change: true } : {}) });
   const before = m.unit_position === "before";

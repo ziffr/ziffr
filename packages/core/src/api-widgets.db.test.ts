@@ -1,0 +1,100 @@
+// A Widget's settings through a key (spec 0142), against the real database: note and number widgets added and changed,
+// the list of settings, the scopes, and no words from an assistant on a dashboard shown outside.
+import { afterEach, describe, expect, it } from "vitest";
+import { actorForKey, createAccessKey } from "./access-keys";
+import { Forbidden, type KeyActor, type Scope } from "./actor";
+import { addFindingWithKey, addWidgetWithKey, Unusable, updateFindingWithKey, updateWidgetWithKey } from "./api-dashboards";
+import { getWidgetSettingsWithKey, saveWidgetSettingsWithKey } from "./api-widgets";
+import { createDashboard, placeWidget } from "./dashboards";
+import { db } from "./db";
+import { must, offeredSetup } from "./test/offered-fixtures";
+import { workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+async function setup() {
+  const w = await workspace(); cleanups.push(w.cleanup);
+  const owner = await w.person("owner");
+  const key = async (scopes: Scope[]) => (await actorForKey((await createAccessKey(w.actor(owner, "owner"), { name: "Assistant", scopes, expiresOn: inDays(30) })).secret)) as KeyActor;
+  const board = await createDashboard(w.actor(owner, "owner"), "Weekly");
+  return { w, owner, board, key };
+}
+
+describe("a widget's settings through a key", () => {
+  it("adds a Note Widget, reads it and changes it", async () => {
+    const { board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const made = await saveWidgetSettingsWithKey(k, board, { view: "note", title: "Why", settings: { note: "Sales rose.", noteHighlight: true } });
+    expect(made).toMatchObject({ view: "note", title: "Why", settings: { note: "Sales rose.", noteHighlight: true } });
+    await saveWidgetSettingsWithKey(k, board, { widget: made.id, settings: { note: "Sales fell." } });
+    expect((await getWidgetSettingsWithKey(k, board, made.id)).settings).toMatchObject({ note: "Sales fell." });
+  });
+
+  it("refuses a setting that is not on the list, and writing without the scope", async () => {
+    const { board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    for (const settings of [{ panels: [] }, { canvas: {} }, { showNotes: "yes" }]) {
+      await expect(saveWidgetSettingsWithKey(k, board, { view: "note", settings })).rejects.toBeInstanceOf(Unusable);
+    }
+    await expect(saveWidgetSettingsWithKey(await key(["dashboards:read"]), board, { view: "note" })).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("writes no words for an assistant on a dashboard that takes Snapshots", async () => {
+    const { board, key } = await setup();
+    const k = await key(["dashboards:write"]);
+    await db().from("dashboards").update({ snapshot_every: "month" }).eq("id", board).throwOnError();
+    await expect(saveWidgetSettingsWithKey(k, board, { view: "note", settings: { note: "Hello" } }, { assistant: true })).rejects.toBeInstanceOf(Unusable);
+  });
+
+  it("places no View Design for an assistant on a dashboard shown outside", async () => {
+    const { board, key } = await setup();
+    const k = await key(["dashboards:write"]);
+    await db().from("dashboards").update({ snapshot_every: "month" }).eq("id", board).throwOnError();
+    for (const input of [{ view: "design", design: "Any" }, { view: "design" }]) {
+      await expect(saveWidgetSettingsWithKey(k, board, input, { assistant: true })).rejects.toThrow("shown outside");
+    }
+  });
+
+  it("takes each setting only in the words the views read", async () => {
+    const { w, owner, board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const metric = await w.metric(owner, { name: "Revenue" });
+    const settings = { compare: ["prev", "yoy"], showNotes: "chart", slope: "metrics", period: "2026-05-01", note: "x" };
+    expect((await saveWidgetSettingsWithKey(k, board, { view: "number", metrics: [metric.slug], settings })).settings).toMatchObject(settings);
+    for (const bad of [{ compare: "yoy" }, { compare: ["nope"] }, { period: "May" }, { period: "2026-02-31" }, { showNotes: true }, { slope: true }, { scaleAs: "pie" }]) {
+      await expect(saveWidgetSettingsWithKey(k, board, { view: "number", metrics: [metric.slug], settings: bad })).rejects.toBeInstanceOf(Unusable);
+    }
+  });
+
+  it("guards the other ways of writing words the same way", async () => {
+    const { w, owner, board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const metric = await w.metric(owner, { name: "Revenue" });
+    const plain = await addWidgetWithKey(k, board, { metrics: [metric.slug] });
+    const finding = await addFindingWithKey(k, board, { metric: metric.slug });
+    await db().from("dashboards").update({ snapshot_every: "month" }).eq("id", board).throwOnError();
+    const call = { assistant: true };
+    for (const attempt of [
+      () => addWidgetWithKey(k, board, { metrics: [metric.slug], title: "Hi" }, call),
+      () => addWidgetWithKey(k, board, { template: 1, fills: [[metric.slug]] }, call),
+      () => updateWidgetWithKey(k, board, plain.id, { title: "Hi" }, call),
+      () => addFindingWithKey(k, board, { metric: metric.slug, headline: "Hi" }, call),
+      () => updateFindingWithKey(k, board, finding.id, { headline: "Hi" }, call),
+    ]) await expect(attempt()).rejects.toThrow("shown outside");
+  });
+
+  it("neither reads nor changes a widget over a number the key may not read", async () => {
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+    cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); });
+    const s = await offeredSetup(cleanups);
+    await s.offer();
+    const widget = await placeWidget(s.mine, s.board, { type: "spec", template: "number", metricIds: [s.metric.id], settings: {} });
+    const k = (await actorForKey((await createAccessKey(s.mine, { name: "Assistant", scopes: ["dashboards:read", "dashboards:write"], expiresOn: inDays(30) })).secret)) as KeyActor;
+    await expect(getWidgetSettingsWithKey(k, s.board, widget)).rejects.toBeInstanceOf(Unusable);
+    await expect(saveWidgetSettingsWithKey(k, s.board, { widget, settings: { showNotes: true } })).rejects.toBeInstanceOf(Unusable);
+    const row = await must(db().from("widgets").select("settings").eq("id", widget).single());
+    expect((row!.settings as { showNotes?: boolean }).showNotes).toBeUndefined();
+  });
+});

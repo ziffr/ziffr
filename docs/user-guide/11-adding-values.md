@@ -318,7 +318,7 @@ The button appears only for someone who may fill in and only for a Submitter who
 
 It is not offered for a Guest, a Feed, a period with a value, a Locked or condensed period, a Derived or archived Metric, or a Metric that adds up, averages, takes the lowest or highest, or keeps both values.
 
-The Metric's checks and Workflow apply, and nobody approves a value they entered or one entered for them. The note is yours, as the person who entered. If a note cannot be saved, the form stays open and says so. The Submitter is told by their Delivery Preference and can replace the value with their own until the period is Locked. The earlier one stays in the history, struck through. In a Locked period their value becomes a proposed Correction.
+The Metric's checks and Workflow apply, and nobody approves a value they entered or one entered for them. The note is yours, as the person who entered. If a note cannot be saved, the form stays open and says so. The Submitter is told by their Delivery Preference, with your note quoted (a Contact's message has none), and can replace the value with their own until the period is Locked. The earlier one stays in the history, struck through. In a Locked period their value becomes a proposed Correction.
 
 A **Stand-in** who is asked in someone's place does not use **Fill in for …**. They answer the request, and the value counts as the Submitter's, entered by the Stand-in. Their link says "You answer in place of Sara" and works only for the periods they were asked about.
 
