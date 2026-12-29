@@ -23,7 +23,7 @@ import { PICTURE_GROUND } from "./pack-logo";
 export const KIT_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4";
 
 /** Where an installed kit's own page is. */
-export const installedKitPath = (installId: number) => `/settings/starter-kits/installed/${installId}`;
+const installedKitPath = (installId: number) => `/settings/starter-kits/installed/${installId}`;
 
 const CARD = "stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm";
 // Above the card's stretched link, so that it can be pressed.
