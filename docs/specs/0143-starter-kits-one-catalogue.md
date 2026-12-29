@@ -17,7 +17,7 @@ Starter Kits exist twice: inside each release and on marketplace.ziffr.net. The 
 
 | Part | List | Kit page |
 | --- | --- | --- |
-| As on the Marketplace | Card with screenshot, logo, name, publisher with its mark, three lines, price, rating; filter column; sort | Logo, name, rating, price; screenshots; tabs Overview, What's included, Ratings and comments, Version history; side column Includes, Works with, Details |
+| As on the Marketplace | Card with screenshot, logo, name, publisher with its mark, three lines, tags, price, rating; filter column; sort | Logo, name, rating, price; screenshots; tabs Overview, What's included, Ratings and comments, Version history; side column Includes, Works with, Details |
 | Only in the app | Tabs All, Favourites, Installed, Made by us; heart; Installed and Update marks; "Suggested" with its reason; Import from file | Add to my Workspace (Set it up, Update, Uninstall once installed), heart, the preview with Sample Data, Report |
 
 The kit page is a new route with its own Route Tier. Screen rules of `docs/guides/phone-screens.md` apply. Suggestions are still ranked on the Installation; the Workspace Profile is never sent. Ratings and comments are written only on the Marketplace, as now (spec 0141).

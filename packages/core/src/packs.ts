@@ -8,6 +8,7 @@
 import { INCLUDED_KIT_ADDED } from "./included-pack-order";
 import type { KitAbout } from "./kit-browse";
 import { knownAudience } from "@ziffr/pack/audience";
+import { knownPackTags } from "@ziffr/pack/pack-tag";
 import { readOverview } from "@ziffr/pack/comes-from";
 import { CONTAINS, knownContains, packContains, packWorksWith } from "@ziffr/pack/classify";
 import { kitTermsOf, CONFIRM_TERMS, shownTerms, type ShownTerms } from "./kit-lock";
@@ -434,6 +435,8 @@ export type InstalledPack = {
   id: number; packId: string; name: string; version: string; license: string; author: string; summary: string;
   source: PackOrigin["source"]; signed: boolean; /** Installed from the Marketplace as a version a moderator looked at. */ reviewed: boolean; installedAt: string; installedBy: string | null;
   listing: { homepage?: string; support?: string };
+  /** The tags of the installed file (spec 0072), cleaned; an uploaded file's words are untrusted. */
+  tags: string[];
   /** The address of its logo on this site (signed-in people of the Workspace only), or null. */
   logo: string | null;
   /** What Help has of it (installed-pack-guides.ts): its guide, only where its numbers come from, or nothing. */
@@ -524,7 +527,7 @@ export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]>
     return {
       id: Number(r.id), packId: String(r.pack_id), name: m.name, version: String(r.version), license: String(r.license), author: m.author?.name ?? "", summary: m.summary ?? "",
       source: r.source as PackOrigin["source"], signed: Boolean(r.signed), reviewed: r.source === "marketplace" && m.reviewed === true, installedAt: String(r.installed_at), installedBy: (r.installed_by as string | null) ?? null,
-      listing: m.listing ?? {}, logo: packLogoAddress(ws, Number(r.id), (r.manifest as { logo?: unknown } | null)?.logo), help: helpOf(r.manifest), added: added.get(Number(r.id)) ?? [],
+      listing: m.listing ?? {}, tags: knownPackTags(m.tags), logo: packLogoAddress(ws, Number(r.id), (r.manifest as { logo?: unknown } | null)?.logo), help: helpOf(r.manifest), added: added.get(Number(r.id)) ?? [],
       people: peopleOfInstall(Number(r.id), m.places),
       about: installedAbout(r, added.get(Number(r.id)) ?? []),
       addable: (readPlaces(m.places)?.repeats ?? []).filter((x) => listedRepeats.has(`${Number(r.id)} ${x.key}`)).map((x) => ({ repeat: x.key, name: x.name })),

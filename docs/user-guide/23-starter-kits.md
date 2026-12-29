@@ -30,7 +30,7 @@ Owners and Admins are also led here from empty pages: an empty Dashboards, Metri
 
 ## Browse Starter Kits
 
-Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box that says **No screenshot**, with its logo, else a package icon, or the Ziffr mark for Ziffr's own kits), its name, who made it (with a check mark for Ziffr and partners), one line, its price only where it is not free, and whether it is installed or has an update. Its rating, what it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
+Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box that says **No screenshot**, with its logo, else a package icon, or the Ziffr mark for Ziffr's own kits), its name, who made it (with a check mark for Ziffr and partners), one line, its tags, its price only where it is not free, and whether it is installed or has an update. Its rating, what it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
 
 Filter with the column on the left (on a phone, **Filter**): **Business function**, **Works with**, **Industry**, **Contains**, **Created by** (From Ziffr, Partner, Community) and **Price**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
 
@@ -199,7 +199,7 @@ The Starter Kit is installed whole or not at all, and the Audit Log records it. 
 
 ## The installed Starter Kits
 
-Open **Installed**. Each Starter Kit is a card, as on **All**: its picture or logo, name, publisher and mark, one line, **Installed**, the version and **Update available** when a newer one waits. A file the Marketplace did not check says **Uploaded file, not checked by the Marketplace**. **Favourites** and **Made by us** show the same cards, and a Starter Kit of several Workspaces has a card too.
+Open **Installed**. Each Starter Kit is a card, as on **All**: its picture or logo, name, publisher and mark, one line, its tags, **Installed**, the version and **Update available** when a newer one waits. A file the Marketplace did not check says **Uploaded file, not checked by the Marketplace**. **Favourites** and **Made by us** show the same cards, and a Starter Kit of several Workspaces has a card too.
 
 1. Press the card's main link: **Set it up**, **Finish setting up** or **Open dashboard** for Owners and Admins; otherwise **Read its guide** (or **What it needs**), or **What it added**.
 2. Click anywhere else on the card to open the Starter Kit's page, which holds everything else. For an Owner or Admin, a Starter Kit from the Marketplace opens the same [page as from **All**](#from-the-marketplace), with these actions on it.
