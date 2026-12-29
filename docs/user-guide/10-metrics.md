@@ -664,7 +664,7 @@ To change when Ziffr asks, you need to own or edit the Metric:
 2. Choose under **Ask for a note**.
 3. Save.
 
-To change several at once, tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](12-managing-metrics.md#versions).
+To change several at once, tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](12-managing-metrics.md#versions). The setting goes with the Metric in a copy, a Metric file, a Starter Kit and a [move](30-moving-to-another-installation.md); notes never go with a Metric.
 
 | Choice | When Ziffr asks |
 | --- | --- |

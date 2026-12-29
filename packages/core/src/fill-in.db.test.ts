@@ -15,8 +15,10 @@ import { submissionEffects, submitValue, type SubmissionEffects } from "./submis
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
 import { metricHistory } from "./dashboards";
+import { withApprovalNote } from "./internal/approval-note";
 import { archivedMetricHolds } from "./internal/delivery-send";
 import { decideCorrection } from "./submissions";
+import { correctValueNote, periodValueNotes, writeValueNote } from "./value-notes";
 import { saveWorkflow, setAway, setStandIn } from "./workflows";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -169,6 +171,27 @@ describe("a Stand-in's answer", () => {
     const { w, ben, sara, m } = await setup();
     const guest = await w.person("guest");
     await expect(setStandIn(w.actor(ben, "member"), m.id, sara, guest)).rejects.toThrow(/Guest cannot stand in/);
+  });
+});
+
+describe("the note sent with a Filled-in Value", () => {
+  it("is quoted in the message as it leaves, never kept with it, and only for a Submitter who still sees the value", async () => {
+    const { w, ben, sara, m, as } = await setup();
+    await fillInValue(as(ben), { metricId: m.id, period: ago(2), for: sara, value: "42", note: "Taken from the invoice." }, quiet());
+    const d = (await db().from("deliveries").select("id").eq("workspace_id", w.id).eq("kind", "filled_in").single()).data!;
+    const body = "Ben entered 42 for you.\nOpen: https://ziffr.example.test/m";
+    const sent = (recipient: string) => withApprovalNote(body, { id: d.id as number, workspace_id: w.id, recipient_id: recipient, kind: "filled_in" }, "email");
+    expect(await sent(sara)).toContain("> Taken from the invoice.");
+    expect((await sent(sara)).split("\n").at(-1)).toBe("Open: https://ziffr.example.test/m");
+    expect(await sent(await w.person("member"))).toBe(body);
+
+    // A newer note on the same value is not the one sent with it; a correction of that one names who made it.
+    const [first] = (await periodValueNotes(as(sara), m.id, ago(2)))!.current;
+    await writeValueNote(as(sara), { metricId: m.id, period: ago(2), words: "Seen since." });
+    await correctValueNote(as(ben), first!.id, "Taken from the signed invoice.");
+    const later = await sent(sara);
+    expect(later).toMatch(/Note from [^\n]+, corrected by [^\n]+:\n\n> Taken from the signed invoice\./);
+    expect(later).not.toContain("Seen since.");
   });
 });
 
