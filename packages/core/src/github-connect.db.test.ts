@@ -4,7 +4,7 @@ import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { createWorkspace } from "./page-data";
-import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED, githubAddLink } from "./github-connect";
+import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED, githubAddLink, githubUseBranch } from "./github-connect";
 import { workspace } from "./test/db-fixtures";
 import { actorForSecret } from "./access-keys";
 import { revokeFeedKey } from "./feeds";
@@ -152,7 +152,9 @@ describe("a repository signing in with GitHub's token", () => {
     await connectRepository(c.actor, c.name);
     await prepareGithub(c.actor);
     expect((await githubConnectState(c.actor)).stopped).toBe(true);
+    await githubUseBranch(c.actor, "master");
     await prepareGithub(c.actor, { allowAgain: true });
+    expect((await db().from("github_connections").select("branch").eq("workspace_id", c.actor.workspaceId).single()).data!.branch).toBe("main");
     expect((await githubConnectState(c.actor)).stopped).toBe(false);
   });
 
@@ -170,10 +172,17 @@ describe("a repository signing in with GitHub's token", () => {
       c.good({ event_name: "release" }),
     ];
     for (const payload of bad) expect(await githubPass(sign(signing, payload), deps())).toBeNull();
+    for (const event_name of ["release", "pull_request"]) {
+      const tag = c.good({ event_name, ref: "refs/tags/v1", ref_type: "tag" });
+      expect(await githubPass(sign(signing, tag), deps())).toBeNull();
+    }
     for (const event_name of ["schedule", "workflow_dispatch", "push"]) expect(await githubPass(sign(signing, c.good({ event_name })), deps())).not.toBeNull();
-    expect(await githubPass(sign(signing, c.good({ event_name: "release", ref: "refs/tags/v1", ref_type: "tag" })), deps())).not.toBeNull();
-    // The first accepted branch is kept.
+    // master only once a person said so, and then no longer main.
     expect(await githubPass(sign(signing, c.good({ ref: "refs/heads/master" })), deps())).toBeNull();
+    await githubUseBranch(c.actor, "master");
+    expect(await githubPass(sign(signing, c.good()), deps())).toBeNull();
+    expect(await githubPass(sign(signing, c.good({ ref: "refs/heads/master" })), deps())).not.toBeNull();
+    await expect(githubUseBranch(c.actor, "dev")).rejects.toThrow(/main or master/);
   });
 
   it("is refused to a blocked person and in a closed Workspace", async () => {

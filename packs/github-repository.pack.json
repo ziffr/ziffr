@@ -23,7 +23,7 @@
   "setUp": {
     "line": "Your repository sends its numbers to Ziffr every day, so nobody types them.",
     "happens": [
-      "One file in your repository sends the counts every day, and once for each release",
+      "One file in your repository sends the counts every day",
       "A dashboard and a review deck show popularity, code, issues and builds",
       "Figures GitHub does not give are left empty, never shown as zero",
       "Each week a Snapshot of the dashboard is sent to the people you choose"

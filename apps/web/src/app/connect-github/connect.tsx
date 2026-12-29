@@ -12,7 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { connect, makeNumbers, prepare } from "./actions";
+import { connect, makeNumbers, prepare, useBranch as saveBranch } from "./actions";
 
 const TAP = "max-sm:min-h-11";
 const BIG = "h-auto min-h-11 whitespace-normal py-3 text-base";
@@ -119,9 +119,9 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
 
               {!ran && !arrived && (
                 <>
-                  <a href={links.add} target="_blank" rel="noreferrer" className={buttonVariants({ className: BIG })}>1 · Add the file on GitHub</a>
+                  <a href={links.add} target="_blank" rel="noreferrer" onClick={() => run(() => saveBranch(workspaceId, "main"))} className={buttonVariants({ className: BIG })}>1 · Add the file on GitHub</a>
                   <p className="text-sm">On GitHub, press the green button <strong>2 · Commit changes…</strong> at the top right. GitHub asks once more: press <strong>Commit changes</strong>. There is nothing to type or change.</p>
-                  <a href={links.addOnMaster} target="_blank" rel="noreferrer" className={QUIET}>My branch is called master</a>
+                  <a href={links.addOnMaster} target="_blank" rel="noreferrer" onClick={() => run(() => saveBranch(workspaceId, "master"))} className={QUIET}>My branch is called master</a>
                 </>
               )}
               {ran && !arrived && (
@@ -131,6 +131,10 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
                 </>
               )}
               {!ran && !arrived && <p className="text-sm text-muted-foreground">Then stay here: this page changes by itself.</p>}
+
+              {!ran && arrived && (
+                <button type="button" className={QUIET} disabled={busy} onClick={() => run(() => saveBranch(workspaceId, "master"))}>My branch is called master</button>
+              )}
 
               {arrived && (
                 <>

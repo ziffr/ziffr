@@ -19,19 +19,15 @@ export const GITHUB_PASS_MINUTES = 30;
 const hashOf = (pass: string) => createHash("sha256").update(pass).digest("hex");
 
 // The same path as GITHUB_WORKFLOW_PATH (github-connect.ts), which this module does not load: access-keys imports it.
-const WORKFLOW_REF = /^([^@]+)\/\.github\/workflows\/ziffr-github-feed\.yml@(refs\/(?:heads|tags)\/[^@]+)$/;
-const EVENTS = ["push", "schedule", "workflow_dispatch", "release"];
+const WORKFLOW = ".github/workflows/ziffr-github-feed.yml";
+// Runs that stand on the branch. No release or tag: a tag's claims cannot show that it is on that branch.
+const EVENTS = ["push", "schedule", "workflow_dispatch"];
 
-/** Whether the run is the Ziffr file of this repository, on a branch we accept: null if not, else the branch to hold the
- * connection to ("" for a release, which runs on its tag). Another workflow file, a pull request, another branch or a
- * workflow of another repository gets nothing, whatever `id-token` rights it has. */
-function runBranch(c: GithubClaims, pinned: string | null): string | null {
-  const w = WORKFLOW_REF.exec(c.workflowRef);
-  if (!w || w[1].toLowerCase() !== c.repository.toLowerCase() || !EVENTS.includes(c.event)) return null;
-  if (c.event === "release") return c.refType === "tag" && c.ref.startsWith("refs/tags/") && w[2] === c.ref ? "" : null;
-  const branch = /^refs\/heads\/(main|master)$/.exec(w[2])?.[1];
-  if (!branch || c.ref !== w[2] || c.refType !== "branch") return null;
-  return pinned === null || pinned === branch ? branch : null;
+/** Whether the run is the Ziffr file of this repository on the connection's branch. Another workflow file, a pull
+ * request, a tag, another branch or a workflow of another repository gets nothing, whatever `id-token` rights it has. */
+function isOurRun(c: GithubClaims, branch: string): boolean {
+  const ref = `refs/heads/${branch}`;
+  return EVENTS.includes(c.event) && c.refType === "branch" && c.ref === ref && c.workflowRef === `${c.repository}/${WORKFLOW}@${ref}`;
 }
 
 /** The audience a token claims, unchecked: only used to find which connection to check it against. */
@@ -68,8 +64,7 @@ export async function githubPass(token: unknown, deps: JwksDeps = {}): Promise<{
   }
   if (claims.repository.toLowerCase() !== (c.repository as string).toLowerCase()) return null;
   if (c.repository_id !== null && Number(c.repository_id) !== claims.repositoryId) return null;
-  const branch = runBranch(claims, c.branch as string | null);
-  if (branch === null) return null;
+  if (!isOurRun(claims, c.branch as string)) return null;
   const k = await keyRow(Number(c.key_id));
   if (!k || k.workspace_id !== c.workspace_id || k.revoked_at) return null;
   // The key ends within a year like every key; a repository that still proves itself keeps it going.
@@ -83,7 +78,7 @@ export async function githubPass(token: unknown, deps: JwksDeps = {}): Promise<{
   if (unsaved) throw new Error("The pass could not be saved.");
   await Promise.all([
     db().from("access_keys").update({ expires_on }).eq("id", c.key_id),
-    db().from("github_connections").update({ repository_id: claims.repositoryId, last_run_at: new Date(now).toISOString(), ...(branch ? { branch } : {}) }).eq("workspace_id", c.workspace_id),
+    db().from("github_connections").update({ repository_id: claims.repositoryId, last_run_at: new Date(now).toISOString() }).eq("workspace_id", c.workspace_id),
   ]);
   return { pass, expiresIn: GITHUB_PASS_MINUTES * 60 };
 }

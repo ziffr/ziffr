@@ -95,8 +95,6 @@ on:
     paths: ["${GITHUB_WORKFLOW_PATH}"] # adding the file starts the first run
   schedule:
     - cron: "17 5 * * *"
-  release:
-    types: [published]
   workflow_dispatch:
 permissions:
   id-token: write # lets GitHub say which repository this is; no key or password is needed
@@ -217,6 +215,19 @@ async function keyLives(workspaceId: string, keyId: number | null): Promise<bool
   return !!data && !data.revoked_at;
 }
 
+/** Says which branch the repository's file is added to; only runs on that branch are accepted. A press of a person,
+ * Owners and Admins only: a run's token never chooses it. */
+export async function githubUseBranch(actor: Actor, branch: unknown): Promise<void> {
+  assertMayConnect(actor);
+  refuseInDemo(actor);
+  if (actor.key) throw new Forbidden("A key cannot set this up.");
+  const role = await actingRole(actor.personId, actor.workspaceId);
+  if (role !== "owner" && role !== "admin") throw new Forbidden("You cannot change this Workspace at the moment.");
+  if (branch !== "main" && branch !== "master") throw new Refused("The branch is main or master.");
+  const { error } = await db().from("github_connections").update({ branch }).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The branch could not be saved.");
+}
+
 /** Makes what is missing for the repository to send: the ten preselected numbers (as many as there is room for), the
  * audience of its proof and the Feed Key its passes act as. The key's secret is thrown away here: nobody ever has it.
  * Doing it again changes nothing. A revoked key is replaced only with `allowAgain`, which the person asks for by
@@ -236,10 +247,12 @@ export async function prepareGithub(actor: Actor, { allowAgain = false } = {}): 
     await setUpGithubNumbers(actor, keys);
     connection = (await connectionOf(actor.workspaceId))!;
   }
-  const change: { audience?: string; key_id?: number } = {};
+  const change: { audience?: string; key_id?: number; branch?: string; last_run_at?: null } = {};
   if (!connection.audience) change.audience = `${site}/github/${randomBytes(16).toString("hex")}`;
   if (connection.key_id === null || (allowAgain && !(await keyLives(actor.workspaceId, connection.key_id)))) {
     const day = new Date(Date.now() + 364 * DAY).toISOString().slice(0, 10);
+    // Allowed again starts over: main until the person says master, and the page asks for a first run.
+    if (connection.key_id !== null) Object.assign(change, { branch: "main", last_run_at: null });
     change.key_id = (await createFeedKey(actor, connection.feed_id!, { name: "GitHub", expiresOn: day })).id;
   }
   if (!Object.keys(change).length) return;

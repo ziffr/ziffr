@@ -5,7 +5,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { Forbidden, Refused } from "@ziffr/core/actor";
-import { connectRepository, githubAddLink, prepareGithub, setUpGithubNumbers } from "@ziffr/core/github-connect";
+import { connectRepository, githubAddLink, githubUseBranch, prepareGithub, setUpGithubNumbers } from "@ziffr/core/github-connect";
 import { attempt } from "@/lib/action-result";
 import { DEMO_COOKIE, isDemo } from "@/lib/auth";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
@@ -42,6 +42,13 @@ export async function prepare(workspaceId: string) {
   return attempt(async () => {
     await prepareGithub(await drawnFor(workspaceId), { allowAgain: true });
     revalidatePath("/connect-github");
+  });
+}
+
+/** Stores the branch the person is adding the file to, "main" or "master"; the core refuses anything else. */
+export async function useBranch(workspaceId: string, branch: string) {
+  return attempt(async () => {
+    await githubUseBranch(await drawnFor(workspaceId), branch);
   });
 }
 

@@ -18,7 +18,7 @@ If your default branch is `master`, press **My branch is called master**.
 
 ### How the repository signs in
 
-There is no key and no secret. Each run asks GitHub for a signed identity token and sends it to your Ziffr, which checks GitHub's signature, the repository's name an address made only for this connection, and that the run is this very file on `main` or `master`. Ziffr answers with a pass for half an hour that can only send this repository's numbers. Ziffr never reads anything from GitHub.
+There is no key and no secret. Each run asks GitHub for a signed identity token and sends it to your Ziffr, which checks GitHub's signature, the repository's name an address made only for this connection, and that the run is this very file on your `main` branch (or `master`, if you pressed that link). Ziffr answers with a pass for half an hour that can only send this repository's numbers. Ziffr never reads anything from GitHub.
 
 To stop the sending, revoke the key named **GitHub** on the Feed's page under [Feeds](https://app.ziffr.net/settings/feeds), or delete the file from the repository.
 
