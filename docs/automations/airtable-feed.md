@@ -103,7 +103,7 @@ After a ping the workflow checks its signature, asks Airtable what changed since
 
 - A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
 - A **past period with no value** is an Import: recorded without the Unusual Value check.
-- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once, and refuses a changed figure for a Metric whose values add up or are all kept: use a Metric that takes the latest value.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once; a changed figure takes the place of the one this Feed sent before, also for a Metric whose values add up or are all kept. Other people's values stay.
 - Running twice records nothing twice. A **refused value** fails the run; the other values are recorded.
 
 ## Limits
