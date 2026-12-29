@@ -267,7 +267,7 @@ describe("code that reads like something private", () => {
     ["0049 30/12/1985", "phone number"],
     ["T00:00:00.0170 1234567", "phone number"],
     ["T00:00:00 49 170 1234567", "phone number"],
-    ["see https://www.zohoapis.com,)@nas", "private machine"],
+    ["see https://www.zohoapis.com,)@nas", "user name or password"],
     ["see https://nas, then", "private machine"],
     ["see https://nas.local, then", "private machine"],
     ["see http://printer, then", "private machine"],
