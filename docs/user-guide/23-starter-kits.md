@@ -430,7 +430,7 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
-3. There, choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
+3. There, if your Starter Kit comes with [flows for n8n](33-kit-offers.md#flows-that-come-with-a-kit), choose their files under **Automation flows for n8n (optional)**. Ziffr checks them and shows what people will see before they accept. They go with this version only, so choose them again for each update. A version with flows needs Ziffr 0.59 or later. Then choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
 4. In the window, enter your email address and then the code mailed to you (skipped if signed in).
 5. The first time, choose your publisher name, set up your authenticator app and keep the backup codes.
 6. Tick that you may publish it, enter the code from your app and press **Publish**.
