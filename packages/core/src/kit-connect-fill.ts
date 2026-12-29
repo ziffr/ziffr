@@ -58,7 +58,7 @@ function ziffrPath(url: unknown, address: string): string | null {
 }
 
 // What a rebuilt node keeps. Everything else is dropped: proxy, pagination, unchecked certificates, imported commands.
-const NODE_KEYS = ["id", "name", "type", "typeVersion", "position", "disabled", "onError", "retryOnFail", "maxTries", "waitBetweenTries", "alwaysOutputData", "executeOnce"];
+const NODE_KEYS = ["id", "name", "type", "typeVersion", "position", "disabled", "retryOnFail", "maxTries", "waitBetweenTries", "alwaysOutputData", "executeOnce"];
 const PARAMETER_KEYS = ["sendBody", "contentType", "specifyBody", "jsonBody", "body", "bodyParameters", "rawContentType", "sendQuery", "specifyQuery", "queryParameters", "jsonQuery"];
 const OPTION_KEYS = ["timeout", "batching", "response"];
 const HEADERS = new Set(["content-type", "accept", "idempotency-key"]);
@@ -71,6 +71,7 @@ function rebuild(node: Node, url: string, credential: string): Node {
   const headers = ((old.headerParameters as { parameters?: { name?: string; value?: unknown }[] } | undefined)?.parameters ?? []).filter((h) => HEADERS.has(String(h?.name).toLowerCase()));
   return {
     ...pick(node, NODE_KEYS),
+    onError: "stopWorkflow", // an error object describes the request: it must reach no later step
     parameters: {
       ...pick(old, PARAMETER_KEYS), method, url, authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth",
       ...(headers.length ? { sendHeaders: true, headerParameters: { parameters: headers } } : {}),
@@ -140,12 +141,15 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs: R
     }
     blanks(n, p, "value", todo);
     if (!ours) {
-      // n8n puts the only login of a kind into an empty slot by itself. A name that matches nothing keeps the Ziffr key out.
-      if ([p.genericAuthType, p.nodeCredentialType].includes("httpHeaderAuth") || (WEBHOOKS.has(String(n.type)) && p.authentication === "headerAuth")) {
-        n.credentials = { httpHeaderAuth: { id: null, name: `Your own login, not ${fill.credential}` } };
-      }
+      // n8n puts the only login of a kind into an empty slot by itself. A name that matches nothing keeps the Ziffr key out:
+      // on every step that asks for a header login, or decides only while it runs which login it asks for.
+      const kinds = [p.authentication, p.genericAuthType, p.nodeCredentialType];
+      const header = kinds.some((k) => k === "headerAuth" || k === "httpHeaderAuth" || (typeof k === "string" && k.startsWith("=")));
       const login = p.nodeCredentialType ?? p.genericAuthType ?? (WEBHOOKS.has(String(n.type)) && p.authentication && p.authentication !== "none" ? p.authentication : null);
-      if (typeof login === "string") todo.push({ node: at, text: `Choose or create your \u201c${login}\u201d login in this step.` });
+      if (header) {
+        n.credentials = { httpHeaderAuth: { id: null, name: `Your own login, not ${fill.credential}` } };
+        todo.push({ node: at, text: "Choose or create your own login in this step. Never choose the Ziffr key here." });
+      } else if (typeof login === "string") todo.push({ node: at, text: `Choose or create your \u201c${login}\u201d login in this step.` });
       else if (n.type && !NO_LOGIN.has(n.type)) todo.push({ node: at, text: `Choose or create your own ${n.type.split(".").pop()} login in this step, if it asks for one.` });
     }
     if (n.type === "n8n-nodes-base.noOp" && /your system/i.test(at)) todo.push({ node: at, text: "Replace this empty step with the step that reads from your system." });
