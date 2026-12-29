@@ -153,6 +153,22 @@ describe("the kit check", () => {
     expect(refused({ assignments: { assignments: [pair] } })).toContain("Ziffr address written into it");
   });
 
+  it.each(["=https://ziffr.acme.dev{{ '' }}", "=https://ziffr.acme.dev:{{ 443 }}", "=https://a.ziffr.net{{ '.acme.dev' }}", "ziffr.acme.dev", "ziffr.acme.dev:443", "={{ 'https://ziffr.acme.dev' }}"])("refuses a setting that still names another host: %s", (value) => {
+    expect(refused({ assignments: { assignments: [{ name: "ziffrUrl", value }] } })).toContain("Ziffr address written into it");
+  });
+
+  it.each(["", "<fill in ziffrUrl>", "https://<your-ziffr>", "=https://{{ $env.CRM_HOST }}", "={{ $json.address }}", "app.ziffr.net", "=https://app.ziffr.net/{{ $json.path }}"])("takes a setting that names no other host: %s", (value) => {
+    expect(refused({ assignments: { assignments: [{ name: "ziffrUrl", value }] } })).not.toContain("Ziffr address");
+  });
+
+  it.each(["https://ziffr.acme.dev/ap\ti/v1/values", "https://ziffr.acme.dev/%61pi/v1/values", "https:/ziffr.acme.dev/api/v1/values", "https:ziffr.acme.dev/api/v1/values", "https:\\/\\/ziffr.acme.dev\\/api\\/v1\\/values", "https://ziffr.acme.dev//api//%761/values"])("finds an API call however it is spelled: %s", (url) => {
+    expect(refused({ url })).toContain("Ziffr address written into it");
+  });
+
+  it("reads an address setting inside a Set node's JSON", () => {
+    expect(refused({ jsonOutput: JSON.stringify({ ziffrUrl: "https://ziffr.acme.dev" }) })).toContain("Ziffr address written into it");
+  });
+
   it("finds an IP address at the end of a sentence", () => {
     expect(said(checkKit({ ...good, "guide.md": "Our server is 10.1.2.3." }))).toContain("IP address");
   });
