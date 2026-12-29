@@ -19,6 +19,7 @@ import { consolidationPreview } from "./consolidate-period";
 import { undoValue } from "./undo-value";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { periodValueNotes } from "./value-notes";
+import { notesAfterValue } from "./value-note-store";
 
 const lie = vi.hoisted(() => ({ on: false }));
 vi.mock("./submissions", async (orig) => {
@@ -684,6 +685,24 @@ describe("a State Feed replaces its own set under every Submission Rule, and no 
     await person(9);
     await send(feed, [7]);
     expect(await values(w, m.id)).toEqual([3, 6, 9, 7]);
+  });
+
+  it.each([["the Feed's value is the latest", false, [3, 6]], ["a person's value is the latest", true, [3, 6, 9]]] as const)("keep both: an empty set is refused and records nobody's number as the Feed's (%s)", async (_about, after, kept) => {
+    const { w, m, feed, person, send } = await setUp("keep_both");
+    await person(3);
+    await send(feed, [6]);
+    if (after) await person(9);
+    expect((await submitFeedObservations(feed, empty(m.slug), quiet()))[0]).toMatchObject({ status: "refused", code: "not_replaceable" });
+    expect(await values(w, m.id)).toEqual(kept);
+  });
+
+  it("add: a set beside a person's value leaves the person's Value Note", async () => {
+    const { w, owner, m, feed, person, send } = await setUp("add");
+    await person(3);
+    const { data } = await db().from("observations").select("id, submitter_id").eq("metric_id", m.id).eq("period_start", period).single();
+    await notesAfterValue(w.id, { metricId: m.id, period, observationId: Number(data!.id), before: null, after: 3, replaces: false }, { words: "counted by hand", authorId: data!.submitter_id as string, source: "web_form", tooLong: "cut" });
+    expect((await send(feed, [5])).status).toBe("recorded");
+    expect((await periodValueNotes(w.actor(owner), m.id, period))?.current.map((n) => n.words)).toEqual(["counted by hand"]);
   });
 
   it("keep both: a Correction of the Feed's value keeps its submitter and is not overwritten", async () => {
