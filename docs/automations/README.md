@@ -15,8 +15,8 @@ A template that sends numbers into Ziffr needs a [Feed](../guides/feeds.md) and 
 5. Under **How often it runs**, choose how often, the time and the **Time zone**.
 6. Leave **Create a key now and show it once** ticked and press **Create Feed**.
 7. You see the Feed Key. It is shown only once: press **Copy** and keep it secret.
-8. Under **Download the file for your tool**, pick your template and import the file (in n8n: **Workflows, Import from file**).
-9. In n8n, open the credential named **Ziffr Feed Key: <Feed name>** and paste `Bearer`, a space and the key.
+8. Under **Download the file for your tool**, pick your template and import the file (in n8n: **Workflows, Import from file**, in some versions **Import JSON**).
+9. If you made a new key while downloading, the file holds it already and there is nothing to paste. Otherwise, in n8n, open the credential named **Ziffr Feed Key: <Feed name>** and paste `Bearer`, a space and the key.
 
 Northwind example: a Feed "Northwind n8n" fills `revenue` and `orders` once a day at 06:00.
 
