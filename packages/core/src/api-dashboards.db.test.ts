@@ -204,4 +204,15 @@ describe("templates and limits", () => {
     await logCalls(id, 1, { method: "DELETE", route: "/api/v1/dashboards/1/widgets/2", status: 200 });
     expect(await admitBuild(key, "change")).toMatchObject({ ok: false });
   });
+  it("counts a Template renamed or deleted and a Theme's pictures among the day's changes", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const { id, key } = await keyFor(w, ben);
+    const calls = [["PATCH", "templates/files/1"], ["DELETE", "templates/files/1"], ["PATCH", "workflow-templates/files/1"], ["DELETE", "workflow-templates/files/1"], ["POST", "themes/1/pictures"]] as const;
+    await logCalls(id, CHANGES_PER_DAY - calls.length, { method: "POST", route: "/api/v1/dashboards/1/widgets", status: 200 });
+    for (const [method, path] of calls) {
+      expect(await admitBuild(key, "change")).toEqual({ ok: true });
+      await logCalls(id, 1, { method, route: `/api/v1/${path}`, status: 200 });
+    }
+    expect(await admitBuild(key, "change")).toMatchObject({ ok: false });
+  });
 });
