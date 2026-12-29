@@ -353,7 +353,7 @@ Below are **Spreadsheet Links**: private addresses that give a person's spreadsh
 
 ## Feeds
 
-A **Feed** brings in values from another system, such as a CRM or a warehouse. It runs outside Ziffr with a **Feed Key** that can only record, never read, the Metrics it may fill. It belongs to the Workspace and keeps working when its maker leaves. If your numbers live in a spreadsheet, the links **Connect your Google Sheet** and **Connect your Excel workbook** at the top of the page set one up for you. For a Feed you already made, press **Set up** beside **Google Sheet** or **Excel workbook** under its new key, or under **Templates** on **Send values with a Feed**. See [Feeds](06-connecting.md#feeds-numbers-from-other-systems) and [Connect any system to Ziffr](../guides/connect-any-system.md). [Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins; others see a note to ask one. The demo has none.
+A **Feed** brings in values from another system, such as a CRM or a warehouse. It runs outside Ziffr with a **Feed Key** that can only record, never read, the Metrics it may fill. It belongs to the Workspace and keeps working when its maker leaves. For a Feed you already made, press **Set up** beside **Google Sheet** or **Excel workbook** under its new key, or under **Templates** on **Send values with a Feed**. See [Feeds](06-connecting.md#feeds-numbers-from-other-systems) and [Connect any system to Ziffr](../guides/connect-any-system.md). [Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins; others see a note to ask one. The demo has none.
 
 ### Making a Feed
 
