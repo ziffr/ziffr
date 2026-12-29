@@ -171,6 +171,13 @@ export async function signInAgainForExport() {
   redirect(`/login?next=${encodeURIComponent("/settings/export")}`);
 }
 
+/** Signs the person out and back to the sign-in page, which returns them to the closed Workspaces: a Workspace Export
+ * asks for a sign-in from the last 10 minutes. */
+export async function signInAgainForClosed() {
+  await (await authClient()).auth.signOut();
+  redirect(`/login?next=${encodeURIComponent("/closed")}`);
+}
+
 /** Signs the person out and back to the sign-in page, which returns them to Download my data: it asks for a sign-in from
  * the last 10 minutes. */
 export async function signInAgainForMyData() {

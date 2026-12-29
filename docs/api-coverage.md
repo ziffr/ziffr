@@ -651,6 +651,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
+- `closeWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never closes a Workspace (spec 0084)
+- `reopenWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never reopens a Workspace (spec 0084)
 - `deleteUserAccount` (installation-account-deletion.ts): Installation administration at the screen, the address typed to confirm; a key never deletes an account (spec 0071)
 - `requestUserAccountDeletion` (installation-account-deletion-request.ts): Installation administration, the address typed to confirm; a key never asks for an account's deletion (spec 0084)
 - `cancelWaitingDeletion` (installation-deletions.ts): Installation administration at the screen; a key never cancels a deletion (spec 0084)
@@ -835,10 +837,8 @@ Ticketed. MCP follows where the ticket says so.
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
-- `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotesOfMany` (value-notes.ts): Value Notes for programs, #1313
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
-- `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `askAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
 - `answerAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
