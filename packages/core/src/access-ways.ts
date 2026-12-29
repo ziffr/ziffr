@@ -7,7 +7,7 @@ import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { getGroups, getRawShares, peopleFor, tokenFacts, visibleDashboards, visibleDecks, type ObjectType } from "./access";
 import { allRows, mustRead } from "./workspace-data";
-import { canSee } from "./sharing";
+import { canSee, maySeeMetricAccess } from "./sharing";
 import { tokenValid } from "./tokens";
 import { widgetMetricIds } from "./widget-metrics";
 import { deckMetricIds, expandGroupShares } from "./visibility";
@@ -38,7 +38,8 @@ const rank: Record<AccessLevel, number> = { owner: 3, editor: 2, viewer: 1, subm
  * Only what the actor may know: people as `peopleFor` shows them (a Guest sees only themselves), Groups of the Workspace, and
  * dashboards and decks the ACTOR sees (another one is only said to exist, `hidden`, never named or numbered). Any failed read throws:
  * a half-read answer would say a person has no access when they have. `only` limits the answer to those people
- * (the Share panel asks for one person after a change). Someone with no way at all is not in the list. */
+ * (the Share panel asks for one person after a change). Someone with no way at all is not in the list.
+ * For a Metric, only its Metric Owner and the Workspace Owners get other people; anyone else who sees it gets their own ways. */
 export async function accessWays(actor: Actor, type: ObjectType, id: number, only?: readonly string[]): Promise<PersonAccess[]> {
   if (type !== "metric" && type !== "dashboard" && type !== "deck") throw new Forbidden();
   if (!Number.isInteger(id) || !(await canSee(actor, type, id))) throw new Forbidden();
@@ -54,7 +55,9 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
     type === "metric" ? getItemShares(ws, true, { metricId: id }) : Promise.resolve([]),
     type === "metric" ? tokenFacts(ws, true) : Promise.resolve([]),
   ]);
-  const wanted = new Set(only ?? people.map((p) => p.id));
+  // Who has access to a Metric is for its Metric Owner and the Workspace Owners; anyone else who sees it gets their own ways at most.
+  const all = type !== "metric" || (await maySeeMetricAccess(actor, id));
+  const wanted = new Set(all ? (only ?? people.map((p) => p.id)) : (only ?? [actor.personId]).filter((p) => p === actor.personId));
   const out = new Map<string, AccessWay[]>(people.filter((p) => wanted.has(p.id)).map((p) => [p.id, []]));
   const add = (person: string, way: AccessWay) => out.get(person)?.push(way);
 

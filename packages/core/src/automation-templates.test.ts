@@ -934,6 +934,12 @@ describe("every Feed template meets the same contract", () => {
         expect(await key("state", "1")).not.toBe(await key("state", "3"));
         expect(await key("events", "1")).toBe(await key("events", "3"));
       });
+      it("sends every row of a Metric and period to a State Feed as one set, and none of them when one cannot be read", async () => {
+        const rows = [{ metric: "a", value: 1 }, { metric: "a", value: 2 }, { metric: "b", value: 3 }, { metric: "b", value: "n/a" }, { metric: "c", value: 4 }];
+        const state = { ...overview([]), update_mode: "state" };
+        const out = (await runNode(wf, "Shape values", { items: [{ json: { rows } }], nodes: { "What is filled": [{ json: state }] } }))[0].json;
+        expect(out.items).toEqual([{ metric: "a", value: 1 }, { metric: "a", value: 2 }, { metric: "c", value: 4 }]);
+      });
       it("refuses a row Ziffr would refuse, whatever the source said", async () => {
         const rows = [{ metric: "ok", value: 1 }, { metric: "Not A Slug", value: 1 }, { metric: "x", value: "12%" }, { metric: "y", value: 1, period: "October" }, { metric: "ok", value: 2 }, { metric: "z", value: Infinity }];
         const out = (await runNode(wf, "Shape values", { items: [{ json: { rows } }], nodes: { "What is filled": [{ json: overview([]) }] } }))[0].json;

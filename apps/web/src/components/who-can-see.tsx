@@ -53,6 +53,26 @@ function WhoCanSeeBody({ type, id, people }: { type: ObjectType; id: number; peo
           </li>
         ))}
       </ul>
+      {data.recipients && (data.recipients.named.length > 0 || data.recipients.others > 0) && (
+        <section className="space-y-2">
+          <h3 className="font-medium">Outside recipients of Release Lists</h3>
+          <ul className="space-y-2">
+            {data.recipients.named.map((r) => (
+              <li key={`${r.list} ${r.email}`}>
+                <span className="block font-medium break-all">{r.email}</span>
+                <span className="break-words">{r.list}: {r.current ? "gets its Releases" : "can still read earlier Releases"}</span>
+              </li>
+            ))}
+          </ul>
+          {data.recipients.others > 0 && <p>{data.recipients.others === 1 ? "1 recipient" : `${data.recipients.others} recipients`} on another Owner&rsquo;s Release List. Only that Owner sees the addresses.</p>}
+        </section>
+      )}
+      {!!data.offeredTo?.length && (
+        <section className="space-y-2">
+          <h3 className="font-medium">Offered to Workspaces</h3>
+          <ul className="space-y-1">{data.offeredTo.map((w) => <li key={w} className="break-words">{w}</li>)}</ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -98,18 +98,20 @@ export async function listViewDesignsWithKey(actor: KeyActor): Promise<ApiViewDe
   return (await listViewDesigns(creator)).map((d) => ({ id: d.id, name: d.name, file: d.body as unknown as Record<string, unknown> }));
 }
 
-/** Changes the View Design with the file's name, or adds it (scope workspace:write; Owners and Admins). An assistant
- * only adds. */
-export async function saveViewDesignWithKey(actor: KeyActor, file: unknown, call: AppearanceCall = {}): Promise<Written> {
+/** Changes the View Design with the file's name, or adds it (scope workspace:write; Owners and Admins). A change answers
+ * the file as it was (`previous`): a View Design has no Versions, so sending that back is the way to undo it. An assistant
+ * changes one only when the call says `replace`, so that a name taken by chance overwrites nothing. Widgets already
+ * drawn with it keep their copy. */
+export async function saveViewDesignWithKey(actor: KeyActor, file: unknown, call: AppearanceCall & { replace?: boolean } = {}): Promise<Written & { previous?: Record<string, unknown> }> {
   assertScope(actor, "workspace:write");
   const creator = creatorOf(actor);
   if (creator.role !== "owner" && creator.role !== "admin") throw new Forbidden("Only Owners and Admins change View Designs.");
   const name = String((file as { name?: unknown } | null)?.name ?? "");
   const stored = sameName(await listViewDesigns(creator), name);
-  if (stored && (await isAssistants(actor, call))) throw new Refused("A View Design with that name exists, and an assistant does not change one. Use another name, or change it in Ziffr.");
+  if (stored && call.replace !== true && (await isAssistants(actor, call))) throw new Refused("A View Design with that name exists. Use another name, or, if the person wants that one changed, say replace.");
   return auditedAsActor(actor, async () => {
     const res = stored ? await changeViewDesign(creator, stored.id, JSON.stringify(file)) : await addViewDesign(creator, JSON.stringify(file ?? null));
     if (!res.ok) throw refused(res.problems);
-    return { id: res.id, created: !stored };
+    return { id: res.id, created: !stored, ...(stored ? { previous: stored.body as unknown as Record<string, unknown> } : {}) };
   });
 }

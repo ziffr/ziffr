@@ -5,6 +5,7 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import { MetricChangeRefused, setSeriesWithKey } from "./api-metrics";
 import { changeTotalWithKey, createTotalWithKey, getTotalWithKey } from "./api-totals";
 import { db } from "./db";
+import { openTotal, totalOpening } from "./total-opening";
 import { periodStart } from "./periods";
 import { workspaceToday } from "./workspace-clock";
 import { metricEffects, type MetricEffects } from "./metrics";
@@ -90,5 +91,25 @@ describe("Totals through the API", () => {
     await setSeriesWithKey(key, made.slug, "target", [{ period: periodStart(await workspaceToday(w.id), total!.period, 1), value: 5 }]);
     await expect(changeTotalWithKey(key, made.slug, { targets: "parts" }, { assistant: true })).rejects.toBeInstanceOf(MetricChangeRefused);
     expect((await getTotalWithKey(key, made.slug)).targets).toBe("own");
+  });
+  it("ends a part and takes one out, and changes no open Total", async () => {
+    const w = await ws(); const ben = await w.person("member"); const lena = await w.person("member");
+    const key = await keyFor(w, ben);
+    for (const slug of ["north", "south", "east"]) await w.metric(ben, { name: slug, slug });
+    const made = await createTotalWithKey(key, { name: "All", parts: ["north", "south"] }, fx());
+    const today = await workspaceToday(w.id);
+    await expect(changeTotalWithKey(key, made.slug, { end: [{ metric: "east", until: today }] })).rejects.toBeInstanceOf(MetricChangeRefused);
+    await expect(changeTotalWithKey(key, made.slug, { end: [{ metric: "north", until: today }], remove: ["north"] })).rejects.toBeInstanceOf(MetricChangeRefused);
+    const ended = await changeTotalWithKey(key, made.slug, { end: [{ metric: "north", until: today }], remove: ["south", "east"] }, { assistant: true });
+    expect(ended.parts.map((p) => p.metric)).toEqual(["north"]);
+    expect(ended.parts[0].until).not.toBeNull();
+    expect((await changeTotalWithKey(key, made.slug, { end: [{ metric: "north", until: null }] })).parts[0].until).toBeNull();
+    // Someone who only sees the Total takes nothing out.
+    const { data: total } = await db().from("metrics").select("id").eq("slug", made.slug).eq("workspace_id", w.id).single();
+    await share(w.actor(ben), "metric", total!.id as number, lena, "viewer");
+    await expect(changeTotalWithKey(await keyFor(w, lena), made.slug, { remove: ["north"] })).rejects.toBeInstanceOf(Forbidden);
+    await openTotal(w.actor(ben), total!.id as number, (await totalOpening(w.actor(ben), total!.id as number)).fingerprint);
+    await expect(changeTotalWithKey(key, made.slug, { remove: ["north"] })).rejects.toBeInstanceOf(MetricChangeRefused);
+    expect((await getTotalWithKey(key, made.slug)).open).toBe(true);
   });
 });

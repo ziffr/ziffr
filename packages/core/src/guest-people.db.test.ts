@@ -109,7 +109,6 @@ describe("a Guest, whatever they read", () => {
     const reads: Record<string, () => Promise<unknown>> = {
       peopleFor: () => peopleFor(guest),
       canvas: () => getCanvasData(guest.workspaceId, guest.personId),
-      whoCanSeeMetric: () => whoCanSee(guest, "metric", shared.id),
       whoCanSeeDashboard: () => whoCanSee(guest, "dashboard", dash),
       whoCanSeeDeck: () => whoCanSee(guest, "deck", deck),
       versionsDashboard: () => listVersions(guest, "dashboard", dash),
