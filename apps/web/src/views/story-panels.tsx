@@ -1,6 +1,8 @@
 "use client";
 // Panels inside a composed Story (GLOSSARY: Panel, Measure, Bridge). Period bars and bridges are drawn
 // with Observable Plot; several metrics in one panel repeat it side by side as small multiples.
+import { useWidgetScale } from "./widget-scale";
+import { useBoxSize } from "./use-box-size";
 import { useEffect, useRef } from "react";
 import * as Plot from "@observablehq/plot";
 import { attainment, compare, resolverFrom, targetFor } from "@ziffr/core/compare";
@@ -9,6 +11,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { Anchor, Annotation, CanvasData, MeasureId, Metric, Panel, Point } from "@ziffr/core/types";
 import { periodLabel } from "@ziffr/core/periods";
 import { labelsThatFit, ticksThatFit } from "./label-room";
+import { middle } from "./row-fit";
 
 export const MEASURE_LABEL: Record<MeasureId, string> = {
   value: "Value",
@@ -92,7 +95,7 @@ function usePlot(draw: (width: number, height: number, el: HTMLElement) => Eleme
       // The layout size, not the box on screen: a Preview scales its whole widget down with a transform, which would make a
       // chart in a small Preview look too small to draw.
       const { clientWidth: width, clientHeight: height } = el;
-      if (width < 60 || height < 60) return;
+      if (width < 60 || height < 60) return el.replaceChildren();
       const chart = draw(width, height, el);
       if (chart) el.replaceChildren(chart);
     };
@@ -230,8 +233,43 @@ export function bridgeSteps(m: Metric, data: CanvasData, panel: Panel): { steps:
   return { steps };
 }
 
+/** At most `max` steps: the smallest row steps become one "N more" step with their sum, so the walk still ends where it did. Totals and `keep`'s steps stay. */
+export function mergeSteps(steps: Step[], max: number, keep: (s: Step) => boolean = () => false): Step[] {
+  if (steps.length <= max) return steps;
+  const size = (s: Step) => Math.abs(s.end - s.start);
+  const loose = steps.filter((s) => s.kind !== "total" && !keep(s)).sort((a, b) => size(a) - size(b));
+  const merged = new Set(loose.slice(0, steps.length - max + 1));
+  if (merged.size < 2) return steps;
+  const sum = [...merged].reduce((a, s) => a + s.end - s.start, 0);
+  const out: Step[] = [];
+  let level = 0;
+  const lastRow = steps.filter((s) => s.kind !== "total").at(-1);
+  for (const s of steps) {
+    if (s.kind === "total") {
+      out.push(s);
+      if (s.key === "s") level = s.end;
+    } else if (!merged.has(s)) {
+      const d = s.end - s.start;
+      out.push({ ...s, start: level, end: level + d });
+      level += d;
+    }
+    if (s === lastRow) {
+      out.push({ key: "more", label: `${merged.size} more`, start: level, end: level + sum, kind: sum >= 0 ? "up" : "down" });
+      level += sum;
+    }
+  }
+  return out;
+}
+
+/** The narrowest a bridge's step is drawn, in pixels at widget scale 1. */
+const STEP_WIDTH = 44;
+
 function Bridge({ m, data, panel }: { m: Metric; data: CanvasData; panel: Panel }) {
-  const { steps, note } = bridgeSteps(m, data, panel);
+  const { steps: all, note } = bridgeSteps(m, data, panel);
+  const scale = useWidgetScale();
+  const [whole, size] = useBoxSize<HTMLDivElement>();
+  const anchored = new Set((panel.annotations ?? []).map((a) => resolveAnchor(all.map((x) => ({ label: x.label, value: x.end, delta: x.kind === "total" ? undefined : x.end - x.start })), a.anchor)?.label));
+  const steps = size.w ? mergeSteps(all, Math.max(4, Math.floor(size.w / (STEP_WIDTH * scale))), (x) => anchored.has(x.label)) : all;
   const ref = panel.refLine?.kind === "constant" && panel.refLine.value !== undefined ? { value: panel.refLine.value, label: panel.refLine.label ?? compactValue(m, panel.refLine.value, data.numberStyle) } : null;
   const fill = (s: Step) => (s.kind === "down" ? "var(--bad)" : s.kind === "up" ? "var(--good)" : s.key === "e" ? "var(--chart-1)" : "var(--border)");
   // A variance bridge zooms to the band where the steps happen (totals are cut at the bottom, as in finance);
@@ -244,19 +282,37 @@ function Bridge({ m, data, panel }: { m: Metric; data: CanvasData; panel: Panel 
   // Connections: a dotted tick at each step's starting level, inside its own band.
   const connectors = steps.filter((x) => x.kind !== "total" || x.key === "e").map((x) => ({ label: x.label, y: x.kind === "total" ? x.end : x.start }));
   const rotate = steps.length > 5;
+  const stepText = (x: Step) => (x.kind === "total" ? compactValue(m, x.end, data.numberStyle) : `${x.end - x.start > 0 ? "+" : MINUS}${compactValue(m, Math.abs(x.end - x.start), data.numberStyle)}`);
   const box = usePlot(
-    (width, height) =>
-      Plot.plot({
-        width, height, marginTop: panel.annotations?.length ? 60 : 30, marginBottom: rotate ? 52 : 30, marginLeft: 4, marginRight: ref ? 44 : 4, style: STYLE,
-        x: { type: "band", domain: steps.map((x) => x.label), label: null, tickSize: 0, padding: 0.25, tickRotate: rotate ? -30 : 0 },
+    (width, height, el) => {
+      const marginTop = panel.annotations?.length ? 60 : 30, marginRight = ref ? 44 : 4;
+      // The slanted names take the room their length and the type's size need, so none is cut at the chart's edge.
+      const [name = 0, tall = 0] = textWidths(el, [steps.map((x) => middle(x.label, 14)).reduce((a, x) => (x.length > a.length ? x : a), ""), "MM"], 400);
+      const marginBottom = rotate ? Math.ceil(name * 0.5 + tall + 8) : 30;
+      const marginLeft = rotate ? Math.max(4, Math.ceil(name * 0.87 - width / Math.max(1, steps.length) / 2 + 8)) : 4;
+      // No room for bars between the margins: say so rather than draw bars of no height over each other.
+      if (height < marginTop + marginBottom + 24) {
+        const p = document.createElement("p");
+        p.className = "widget-text-xs text-muted-foreground";
+        p.textContent = "Make the card taller to see the bridge.";
+        return p;
+      }
+      // Values that would touch are left out, the totals and the largest steps first; every value stays in the chart's label.
+      const step = (width - marginLeft - marginRight) / Math.max(1, steps.length);
+      const widths = textWidths(el, steps.map(stepText), 700);
+      const order = steps.map((_, i) => i).sort((a, b) => Number(steps[b].kind === "total") - Number(steps[a].kind === "total") || Math.abs(steps[b].end - steps[b].start) - Math.abs(steps[a].end - steps[a].start));
+      const labelled = labelsThatFit(steps.map((_, i) => (i + 0.5) * step), widths, order);
+      return Plot.plot({
+        width, height, marginTop, marginBottom, marginLeft, marginRight, style: STYLE,
+        x: { type: "band", domain: steps.map((x) => x.label), label: null, tickSize: 0, padding: 0.25, tickRotate: rotate ? -30 : 0, tickFormat: (label: string) => middle(label, 14) },
         y: { axis: null, domain, nice: !variance, zero: !variance },
         marks: [
           // Only the bars are clipped (totals cut at the zoomed floor); labels and callouts may sit above.
           Plot.barY(steps, { x: "label", y1: (x: Step) => (variance && x.kind === "total" ? domain![0] : x.start), y2: "end", fill, clip: true }),
           Plot.tickY(connectors, { x: "label", y: "y", stroke: "var(--muted-foreground)", strokeDasharray: "2 3" }),
-          Plot.text(steps, {
+          Plot.text(steps.filter((_, i) => labelled.has(i)), {
             x: "label", y: (x: Step) => Math.max(x.start, x.end), dy: -10,
-            text: (x: Step) => (x.kind === "total" ? compactValue(m, x.end, data.numberStyle) : `${x.end - x.start > 0 ? "+" : MINUS}${compactValue(m, Math.abs(x.end - x.start), data.numberStyle)}`),
+            text: stepText,
             fill: (x: Step) => (x.kind === "down" ? "var(--bad)" : "var(--card-foreground)"), fontWeight: 700, fontSize: 13,
           }),
           ...(ref ? [Plot.ruleY([ref.value], { stroke: "var(--ring)", strokeDasharray: "5 4" }), Plot.text([ref], { y: "value", frameAnchor: "right", dx: 42, text: "label", fill: "var(--ring)" })] : []),
@@ -266,11 +322,16 @@ function Bridge({ m, data, panel }: { m: Metric; data: CanvasData; panel: Panel 
             ((domain ? domain[1] - domain[0] : Math.max(...steps.map((x) => Math.abs(x.end)), 1)) * 0.6),
           ),
         ],
-      }),
+      });
+    },
     [JSON.stringify(steps), ref?.value, variance, JSON.stringify(panel.annotations)],
   );
   if (note) return <p className="flex h-full items-center justify-center text-center widget-text-xs text-muted-foreground">{note}</p>;
-  return <div ref={box} className="h-full min-w-0" role="img" aria-label={`${m.name} bridge: ${steps.map((s) => `${s.label} ${compactValue(m, s.end - (s.kind === "total" ? 0 : s.start), data.numberStyle)}`).join(", ")}`} />;
+  return (
+    <div ref={whole} className="h-full min-h-0 min-w-0 overflow-hidden">
+      <div ref={box} className="h-full min-w-0" role="img" aria-label={`${m.name} bridge: ${all.map((s) => `${s.label} ${compactValue(m, s.end - (s.kind === "total" ? 0 : s.start), data.numberStyle)}`).join(", ")}`} />
+    </div>
+  );
 }
 
 /** One panel, repeated per metric as small multiples; titles name the metric when there are several. */
