@@ -9,7 +9,7 @@ export const WHAT_NOW: Record<State, string> = {
   "waiting-for-person": "The Marketplace has your file and waits for you. Open the window again with the button below and finish there.",
   "waiting-for-signer": "Nothing to do. You confirmed it, and it is listed once the Marketplace has signed it.",
   "waiting-for-release": "Release it on GitHub. Then come back here.",
-  held: "Nothing to do now. It is held for a person and not listed yet. The Marketplace mailed you what you can change; you can also change the draft and publish again.",
+  held: "Nothing to do now. It is not listed yet. The Marketplace says why; you can also change the draft and publish again.",
   refused: "Nothing was published. Fix what is listed in your draft, then publish again.",
   published: "It is live. To publish a newer version, change the draft and publish again.",
   withdrawn: "It is no longer listed. To publish a new version, change the draft and publish again.",
@@ -42,7 +42,7 @@ export function sendSays(at: SendAt, windowClosed: boolean, state: State | null)
     case "waiting-for-signer": return { title: "Confirmed: waiting to be listed", text: "Nothing more to do. The Marketplace signs it and then lists it. You can close this tab; My Starter Kits shows when it is live.", button: false };
     case "waiting-for-release": return { title: "Confirmed: one more step", text: "Release it on GitHub, as said below. Then you can close this tab.", button: false };
     case "published": return { title: "Published", text: "Your Starter Kit is live on the Marketplace. You can close this tab and the Marketplace window.", button: false };
-    case "held": return { title: "Held for a person: not listed yet", text: "Nothing more to do now. The Marketplace mailed you what you can change. You can close this tab; My Starter Kits shows when this changes.", button: false };
+    case "held": return { title: "Not listed yet", text: "Nothing more to do now. The Marketplace says why. You can close this tab; My Starter Kits shows when this changes.", button: false };
     case "refused": return { title: "Refused: nothing was published", text: "Fix what is listed below in your draft, then publish again from step 5.", button: false };
     case "withdrawn": return { title: "Withdrawn", text: "It is not listed. You can close this tab.", button: false };
     case "expired": return { title: "Not confirmed in time: nothing was published", text: "Open the window again and finish there.", button: true };
