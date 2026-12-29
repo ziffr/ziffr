@@ -58,7 +58,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   // The viewer's own Favourites, pack ids only; the demo, shared by everyone looking, has none.
   const favourites = demo ? null : await listKitFavourites(actor);
   return (
-    <ListPage wide title="Starter Kits" sub="Ready-made for your kind of work."
+    <ListPage wide title="Starter Kits" sub="Ready-made for your kind of work. A Starter Kit is a file of things to add to a Workspace, such as Metrics and dashboards, with no code."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
       {!demo && <KitTerms actor={actor} manages={manages} />}
       <PacksScreen

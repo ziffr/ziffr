@@ -150,7 +150,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
   // A new money Metric starts with the unit of the Workspace Profile's currency (spec 0022), one from the catalog too.
   const money = moneyUnit(profile.currency);
-  const d: Start = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null } : BLANK);
+  const d: Start = copy ?? (picked ? { ...picked, ...(picked.format === "currency" ? money : {}), sources: BLANK.sources, attainment_method: null, ask_note: picked.ask_note ?? undefined } : BLANK);
   return (
     <>
       <PageHeader

@@ -80,8 +80,16 @@ export type NoteThread = {
 
 /** The notes the entries make up, newest first. */
 export function noteThreads(entries: readonly NoteEntry[]): NoteThread[] {
+  // Indexed once: a whole Metric's history is grouped here, so no pass over all entries per note.
+  const byNote = new Map<number, NoteEntry[]>();
+  for (const e of entries) {
+    const key = e.note_id ?? e.id;
+    const group = byNote.get(key);
+    if (group) group.push(e);
+    else byNote.set(key, [e]);
+  }
   return entries.filter((e) => e.note_id === null).map((first) => {
-    const all = entries.filter((e) => e.id === first.id || e.note_id === first.id);
+    const all = byNote.get(first.id)!;
     return {
       first,
       entries: all,

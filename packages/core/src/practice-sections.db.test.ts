@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { seedDemoRolePacks } from "./demo-role-packs";
 import { makePracticeWorkspace, startOverPracticeWorkspace } from "./practice-workspace";
-import { PRACTICE_SECTION_PLACES } from "./practice-section-places";
+import { PRACTICE_EARLIER_PLACES, PRACTICE_SECTION_PLACES } from "./practice-section-places";
 import { placePracticeSections } from "./practice-sections";
 import { sectionGroups } from "./section-rules";
 import { openRows } from "./sealed-columns";
@@ -104,5 +104,11 @@ describe("a Practice Workspace's Sections", () => {
     await db().from("widgets").delete().eq("dashboard_id", idOf("Finance monthly")).eq("template", "section").throwOnError();
     await placePracticeSections();
     expect((await sections(ws))["Finance monthly"]).toBeUndefined();
+
+    // A copy from before "Finance monthly" had its newest cards gets the places of the cards it holds.
+    await db().from("widgets").delete().eq("dashboard_id", idOf("Finance monthly")).in("template", ["variance-table", "streak", "running-total"]).throwOnError();
+    await db().from("workspaces").update({ practice_sections_due: true }).eq("id", ws).throwOnError();
+    expect((await placePracticeSections()).failed).toBe(0);
+    expect((await places(ws))["Finance monthly"]).toEqual(PRACTICE_EARLIER_PLACES["Finance monthly"]);
   });
 });

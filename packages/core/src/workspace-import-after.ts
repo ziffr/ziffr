@@ -11,7 +11,7 @@
 // address only: the file cannot carry a chat link or a phone number, and none is read here.
 import { db } from "./db";
 import type { Actor } from "./actor";
-import { addEntry, cleanNote, saidOfAtWrite } from "./value-note-store";
+import { addEntry, cleanNote, saidOfAtWrite, NOTES_PER_PERIOD, NOTE_MAX } from "./value-note-store";
 import { openRows } from "./sealed-columns";
 import { lockPeriod } from "./workflows";
 import { addContact } from "./team";
@@ -51,13 +51,27 @@ export async function writeNote(actor: Actor, r: Of<"note">, metricId: number | 
   const [latest] = await openRows("observations", actor.workspaceId, (obs ?? []) as Record<string, unknown>[], "complete");
   if (!latest) return void tally.notesLeftOut++;
   const said = Number(latest.value);
-  // The words as written, then who wrote them as a quoted name: the note is filed under the Owner who imports.
-  const clean = cleanNote(`${r.text} (written by ${nameOf(r.by)}, ${r.at.slice(0, 10)})`, "cut");
-  if ("problem" in clean) return void tally.notesLeftOut++;
-  await addEntry(actor.workspaceId, {
-    metric_id: metricId, period_start: r.period, note_id: null, kind: "written", observation_id: Number(latest.id), words: clean.words,
-    said_of: await saidOfAtWrite(actor.workspaceId, metricId, r.period, said), author_id: actor.personId, source: "web_form", added_later: true,
+  // A period holds only so many entries: the latest words come first in, the earliest are left behind.
+  const { count } = await db().from("value_notes").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).eq("period_start", r.period).neq("kind", "removed");
+  const room = NOTES_PER_PERIOD - (count ?? 0);
+  // Each version's words as written, then who wrote them as a quoted name: the note is filed under the Owner who imports.
+  const versions = [...(r.history ?? []), { text: r.text, by: r.by, at: r.at }].flatMap((v) => {
+    const clean = cleanNote(v.text, "cut");
+    if ("problem" in clean) return [];
+    // The words give way, never the name: they are shortened to leave room for it.
+    const written = ` (written by ${nameOf(v.by)}, ${v.at.slice(0, 10)})`;
+    return [`${[...clean.words].slice(0, NOTE_MAX - [...written].length).join("").trimEnd()}${written}`];
   });
+  if (room <= 0 || !versions.length) return void tally.notesLeftOut++;
+  const saidOf = await saidOfAtWrite(actor.workspaceId, metricId, r.period, said);
+  let noteId: number | null = null;
+  for (const words of versions.slice(-room)) {
+    const id: number = await addEntry(actor.workspaceId, {
+      metric_id: metricId, period_start: r.period, note_id: noteId, kind: noteId === null ? "written" : "corrected", observation_id: Number(latest.id), words,
+      said_of: saidOf, author_id: actor.personId, source: "web_form", added_later: true, ...(r.replaced ? { replaced_at: new Date().toISOString() } : {}),
+    });
+    noteId ??= id;
+  }
   tally.notes++;
 }
 

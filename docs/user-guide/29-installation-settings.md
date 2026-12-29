@@ -242,10 +242,13 @@ It waits 7 days. It also needs working [mail](#mail): without it, the page says 
 | --- | --- |
 | **Change limit** | Gives the Workspace its own limit (not on hosted Ziffr, where Ziffr Cloud sets limits) |
 | **Give more days** | Adds days to a running trial, to at most 30 days from today |
+| **End trial now** | Ends a running trial today, after you type its name |
 | **Close** | Stops the Workspace without deleting it |
 | **Reopen** | Brings it back as it was |
 
 **Give more days** sends the trial reminders again and restores the shortened end dates of the trial's Access Keys and View Links. Open invitations keep their own last day. An ended trial cannot be given days. The Workspace's Audit Log records it.
+
+**End trial now** is the trial's ordinary end, and it cannot be undone. Its Owner is told first, by their way of getting messages or by email, even when the trial's messages of the day are used up; if nothing leaves, the page says so and you tell them yourself. Where trials are kept the Workspace stays, or is held when there is no room to open it. Otherwise it closes, its keys and links stop, anyone who would lose their account with it is told the day too, and it is deleted after the grace days. A Workspace with a Plan of Ziffr Cloud's, or of a paying Organisation, cannot be ended here.
 
 **Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. Owners get an email on closing and reopening. A closed Workspace is not deleted for being unused.
 
