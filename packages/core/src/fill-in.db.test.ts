@@ -18,6 +18,7 @@ import { metricHistory } from "./dashboards";
 import { withApprovalNote } from "./internal/approval-note";
 import { archivedMetricHolds } from "./internal/delivery-send";
 import { decideCorrection } from "./submissions";
+import { correctValueNote, periodValueNotes, writeValueNote } from "./value-notes";
 import { saveWorkflow, setAway, setStandIn } from "./workflows";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -183,6 +184,14 @@ describe("the note sent with a Filled-in Value", () => {
     expect(await sent(sara)).toContain("> Taken from the invoice.");
     expect((await sent(sara)).split("\n").at(-1)).toBe("Open: https://ziffr.example.test/m");
     expect(await sent(await w.person("member"))).toBe(body);
+
+    // A newer note on the same value is not the one sent with it; a correction of that one names who made it.
+    const [first] = (await periodValueNotes(as(sara), m.id, ago(2)))!.current;
+    await writeValueNote(as(sara), { metricId: m.id, period: ago(2), words: "Seen since." });
+    await correctValueNote(as(ben), first!.id, "Taken from the signed invoice.");
+    const later = await sent(sara);
+    expect(later).toMatch(/Note from [^\n]+, corrected by [^\n]+:\n\n> Taken from the signed invoice\./);
+    expect(later).not.toContain("Seen since.");
   });
 });
 

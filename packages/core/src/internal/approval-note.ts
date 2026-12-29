@@ -69,16 +69,20 @@ async function withFilledInNote(body: string, d: { id?: number; workspace_id: st
   const { data: sent } = await db().from("deliveries").select("filled_in_observation_id").eq("id", d.id ?? 0).eq("workspace_id", ws).maybeSingle();
   if (!sent?.filled_in_observation_id) return body;
   const [{ data: obs }, { data: member }] = await Promise.all([
-    db().from("observations").select("metric_id, period_start").eq("id", sent.filled_in_observation_id).eq("workspace_id", ws).maybeSingle(),
+    db().from("observations").select("metric_id, period_start, entered_by").eq("id", sent.filled_in_observation_id).eq("workspace_id", ws).maybeSingle(),
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", d.recipient_id).maybeSingle(),
   ]);
   if (!obs || !member) return body;
-  const { data: own } = await db().from("value_notes").select("id").eq("workspace_id", ws).eq("observation_id", sent.filled_in_observation_id);
-  if (!own?.length) return body;
+  if (!obs.entered_by) return body;
+  // The note sent with the value: the first one its enterer wrote on it before any Approval or Lock. A newer note on
+  // the same value is not what this message is about.
+  const { data: own } = await db().from("value_notes").select("id").eq("workspace_id", ws).eq("observation_id", sent.filled_in_observation_id)
+    .eq("author_id", obs.entered_by).eq("added_later", false).is("note_id", null).is("proposal", null).order("id").limit(1).maybeSingle();
+  if (!own) return body;
   const { periodValueNotes } = await import("../value-notes");
   const notes = await periodValueNotes({ personId: d.recipient_id, workspaceId: ws, role: member.role }, obs.metric_id as number, String(obs.period_start));
-  const note = notes?.current.find((n) => own.some((o) => o.id === n.id));
-  return note ? withQuotedNote(body, via, { author: note.author, words: note.words, more: 0 }) : body;
+  const note = notes?.current.find((n) => n.id === own.id);
+  return note ? withQuotedNote(body, via, { author: note.author, correctedBy: note.correctedBy, words: note.words, more: 0 }) : body;
 }
 
 /** A Delivery's words, with what an Approval's message adds where it is the task of an open Approval going to its
@@ -102,7 +106,7 @@ export async function withApprovalNote(body: string, d: { id?: number; workspace
     const [newest, ...others] = notes?.current ?? [];
     const facts = await approvalFacts(actor, a.metric_id as number | null, String(a.period_start), via);
     const withFacts = above(body, facts ? [facts] : [], via);
-    const quoted = newest ? withQuotedNote(withFacts, via, { author: newest.author, words: newest.words, more: others.length }) : withFacts;
+    const quoted = newest ? withQuotedNote(withFacts, via, { author: newest.author, correctedBy: newest.correctedBy, words: newest.words, more: others.length }) : withFacts;
     // The link names the task by its id alone and opens a page that asks for sign-in; nothing is done by opening it.
     const root = via === "whatsapp" ? undefined : site?.replace(/\/+$/, "");
     return root ? above(quoted, [`Send it back instead: ${root}/actions/${Number(d.action_id)}?do=send-back`], via) : quoted;
