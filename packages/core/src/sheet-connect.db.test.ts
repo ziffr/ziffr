@@ -22,11 +22,14 @@ const setUp = async () => {
 };
 const download = (actor: Actor, tool: SheetTool, numbers: unknown, link: string = LINKS[tool]) => connectSheet(actor, tool, numbers, link, "https://ziffr.example.com");
 /** Who sends what, the keys and the Workspace's connections. */
-const stored = async (actor: Actor) => Promise.all([
-  db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", actor.workspaceId).order("metric_id").throwOnError(),
-  db().from("access_keys").select("id, revoked_at").eq("workspace_id", actor.workspaceId).order("id").throwOnError(),
-  db().from("sheet_connections").select("tool, feed_id").eq("workspace_id", actor.workspaceId).order("tool").throwOnError(),
-]).then((all) => all.map((r) => r.data));
+const stored = async (actor: Actor) => {
+  const [tokens, keys, connections] = await Promise.all([
+    db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", actor.workspaceId).order("metric_id").throwOnError(),
+    db().from("access_keys").select("id, revoked_at").eq("workspace_id", actor.workspaceId).order("id").throwOnError(),
+    db().from("sheet_connections").select("tool, feed_id").eq("workspace_id", actor.workspaceId).order("tool").throwOnError(),
+  ]);
+  return { tokens: tokens.data!, keys: keys.data!, connections: connections.data! };
+};
 const feeds = async (actor: Actor) => (await db().from("feeds").select("person_id").eq("workspace_id", actor.workspaceId)).data ?? [];
 
 describe("connecting a spreadsheet", () => {
@@ -172,13 +175,13 @@ describe("connecting a spreadsheet", () => {
       const orders = Number((await w.metric(w.owner, { name: "Orders" })).id);
       const own = await download(w.me, "google", [revenue]);
       const other = await createFeed(w.me, "Other", "state");
-      const [tokens, keys, connections] = await stored(w.me);
+      const before = await stored(w.me);
       expect((await connect(w.me, [orders], other.id)).feedId).toBe(other.id);
       const after = await stored(w.me);
-      expect(after[2]).toEqual(connections);
+      expect(after.connections).toEqual(before.connections);
       expect(await fedIds(w.me, own.feedId)).toEqual([revenue]);
-      expect(after[1]!.slice(0, keys!.length)).toEqual(keys);
-      expect(tokens!.every((t) => after[0]!.some((a) => a.metric_id === t.metric_id && a.submitter_id === t.submitter_id))).toBe(true);
+      expect(after.keys.slice(0, before.keys.length)).toEqual(before.keys);
+      expect(before.tokens.every((t) => after.tokens.some((a) => a.metric_id === t.metric_id && a.submitter_id === t.submitter_id))).toBe(true);
       expect((await sheetConnectState(w.me, "google")).connected?.feedId).toBe(own.feedId);
       await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("feed_id", other.id).throwOnError();
       await db().from("feeds").update({ last_call_outcome: "changed" }).eq("person_id", other.id).throwOnError();
