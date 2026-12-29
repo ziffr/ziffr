@@ -64,7 +64,7 @@ type ViewProps = {
   heart?: React.ReactNode;
   /** What the Workspace has of it, with its actions (Set it up, Update, Uninstall). */
   have?: React.ReactNode;
-  /** The kit's page on the Marketplace, for its older versions. */
+  /** The kit's page on the Marketplace, for its file and older versions. */
   page?: string;
 };
 
@@ -211,7 +211,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
               <ul className="flex flex-wrap gap-2">{works.map((v) => <li key={v} className="rounded-full border border-border bg-card px-3 py-1">{v}</li>)}</ul>
             </section>
           )}
-          <Facts title="Details" rows={[["Version", manifest.version], ...(listing.published ? [["Updated", day(listing.published)] as [string, string]] : []), ["Licence", manifest.license]]} />
+          <Facts title="Details" rows={[["Version", manifest.version], ...(listing.published ? [["Updated", day(listing.published)] as [string, string]] : []), ["Licence", licenseName(manifest.license)]]} />
           <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
           {Boolean(listing.tags?.length) && (
             <ul aria-label="Tags" className="flex flex-wrap gap-2">
@@ -225,6 +225,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             </ul>
           )}
           <p className="flex flex-col items-start text-xs text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+            {page && <ListingLink href={page}>Download the file on the Marketplace</ListingLink>}
             <ListingLink href={manifest.listing?.homepage} unsigned={preview.unsigned}>Its page</ListingLink>
             {preview.report && <ReportLink href={preview.report} name={manifest.name} />}
           </p>
@@ -239,6 +240,9 @@ const TAB = "h-11 after:hidden flex-none rounded-none border-0 border-b-2 border
 const SIDE = "mb-1.5 text-sm font-semibold text-muted-foreground";
 const INCLUDES: [PackPreview["items"][number]["kind"], string][] = [["metric", "Metrics"], ["dashboard", "Dashboards"], ["widget", "Widgets"], ["deck", "Decks"], ["workflow", "Workflows"], ["view", "View Designs"], ["theme", "Themes"], ["look", "App Looks"]];
 const day = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
+
+/** A licence as people read it, as on the Marketplace; files keep the id. */
+const licenseName = (id: string) => (id === "CC-BY-4.0" ? "CC BY 4.0" : id);
 
 function Facts({ title, rows }: { title: string; rows: [string, string][] }) {
   return (

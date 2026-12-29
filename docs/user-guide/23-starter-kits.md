@@ -163,7 +163,7 @@ A click anywhere on a card opens its page. The newest Starter Kits are there as 
 
 A card without a screenshot shows one of the Starter Kit's Metrics as a tile drawn with Sample Data. It shows the logo instead when the file cannot be fetched or fails a check, was withdrawn, has nothing to draw, or Ziffr has fetched many files in the last hour. **Installed** marks one you have already, also one that came with Ziffr or from a file. A Community card names the author and says **New creator** while that creator published only recently (or a report against them was upheld). When there are more than these, the page says it shows the first 50.
 
-The Starter Kit's page is laid out like its page on the Marketplace. From the top: logo, name, who published it, rating and price, and one sentence; how it was checked and texts aimed at AI assistants, if any; the button with the heart; the screenshots. Then the tabs **Overview** (**What happens**, **What you need**, the first part of its dashboard with **Show the whole dashboard**, and how it works), **What's included** (every item and where the numbers come from), **Ratings and comments** and **Version history**. A column beside them (below them on a phone) shows what it includes, the systems it works with, details, the publisher, tags, a link to its own page and **Report this Starter Kit**. **Version history** shows the current version, its date and what is new; earlier versions are on the Marketplace. Ziffr first checks that the Marketplace signed exactly that file. A Starter Kit that cannot be added here says why. One from Ziffr shows no warning.
+The Starter Kit's page is laid out like its page on the Marketplace. From the top: logo, name, who published it, rating and price, and one sentence; how it was checked and texts aimed at AI assistants, if any; the button with the heart; the screenshots. Then the tabs **Overview** (**What happens**, **What you need**, the first part of its dashboard with **Show the whole dashboard**, and how it works), **What's included** (every item and where the numbers come from), **Ratings and comments** and **Version history**. A column beside them (below them on a phone) shows what it includes, the systems it works with, details, the publisher, tags, **Download the file on the Marketplace** (its page there), a link to its own page and **Report this Starter Kit**. **Version history** shows the current version, its date and what is new; earlier versions are on the Marketplace. Ziffr first checks that the Marketplace signed exactly that file. A Starter Kit that cannot be added here says why. One from Ziffr shows no warning.
 
 Texts aimed at assistants need the tick **I read the words aimed at assistants.** before **Add to my Workspace**. With **Use this Starter Kit** you tick it once in the set-up.
 
@@ -216,8 +216,8 @@ Open **Installed**. Each row shows name and version, author, what it added (for 
 
 | Line | Meaning |
 | --- | --- |
-| **From Ziffr, through the Marketplace.** or **From Ziffr.** | Comes with Ziffr, or signed by the Marketplace under `ziffr/`. Shown with Ziffr's mark |
-| **Published directly by @handle and checked automatically.** | From the Marketplace |
+| **From Ziffr.** | Comes with Ziffr. Shown with Ziffr's mark |
+| **Published through the Marketplace as @handle. Checked by program. No person reviewed it.** | From the Marketplace. Under `ziffr/`, shown with Ziffr's mark |
 | **Published through the Marketplace as @handle. Checked by program.** | The Marketplace signed that a person looked at that version |
 | **Uploaded file. The Marketplace did not check it. Its name and logo are what the file says about itself.** (**Its name is** where no logo is shown) | Installed from a file. The id is shown as the file writes it; one that begins with `ziffr/` adds **This file says it is from Ziffr. It is not signed by the Marketplace.** and shows no picture |
 

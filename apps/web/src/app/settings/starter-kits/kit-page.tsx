@@ -24,6 +24,8 @@ import { InstalledRow, type ShownPack } from "./installed";
 import { MarketplacePackView } from "./marketplace-pack";
 import { ListedPicture } from "./marketplace-card";
 import { PartnerContact } from "./partner-offer";
+import { Publisher } from "./pack-logo";
+import { ListingLink } from "./preview-view";
 import { SolutionDialog } from "./solution-dialog";
 
 type Props = {
@@ -85,6 +87,8 @@ export function KitPage({ listing, read, partner, terms, page, installs, viewer,
         {heart}
       </div>
       {have}
+      {solution?.marketplace && <Publisher author={solution.author} logo={null} id={solution.marketplace.id} signed fromMarketplace reviewed={solution.marketplace.reviewed} />}
+      {page && <p><ListingLink href={page}>Download the file on the Marketplace</ListingLink></p>}
       {solution && choosing && (
         <SolutionDialog preview={solution} onClose={() => setChoosing(false)}
           waiting={Boolean(partner && solution.terms) && !share}

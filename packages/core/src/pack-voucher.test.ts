@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { packVoucher } from "./pack-voucher";
 
 describe("packVoucher", () => {
-  it("says what was done with a signed Pack: the handle, and that it was checked automatically", () => {
+  it("says what was done with a signed Pack: the handle, and that no person reviewed it", () => {
     const v = packVoucher({ id: "northwind/saas", signed: true, fromMarketplace: true, hasLogo: true });
     expect(v.vouched).toBe(true);
-    expect(v.lines).toEqual(["Published directly by @northwind and checked automatically."]);
+    expect(v.lines).toEqual(["Published through the Marketplace as @northwind. Checked by program. No person reviewed it."]);
   });
   it("says otherwise only for a version the statement says a moderator looked at", () => {
     expect(packVoucher({ id: "northwind/saas", signed: true, fromMarketplace: true, hasLogo: false, reviewed: true }).lines).toEqual(["Published through the Marketplace as @northwind. Checked by program."]);
@@ -34,7 +34,7 @@ describe("packVoucher", () => {
   });
   it("gives Ziffr's mark and one calm line to a Pack the Marketplace signed as @ziffr, whatever logo it carries", () => {
     for (const hasLogo of [true, false]) {
-      expect(packVoucher({ id: "ziffr/saas", author: "Ziffr", signed: true, fromMarketplace: true, hasLogo })).toEqual({ vouched: true, picture: "ziffr", lines: ["From Ziffr, through the Marketplace."] });
+      expect(packVoucher({ id: "ziffr/saas", author: "Ziffr", signed: true, fromMarketplace: true, hasLogo })).toEqual({ vouched: true, picture: "ziffr", lines: ["Published through the Marketplace as @ziffr. Checked by program. No person reviewed it."] });
     }
   });
   it("gives no impostor the mark, nor the picture its file carries", () => {
