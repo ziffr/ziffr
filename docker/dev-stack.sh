@@ -452,7 +452,8 @@ load_automations() {
   [ -z "$2" ] || origin=$(cd "$2" && pwd -P) || return 1
   { if [ -n "$2" ]; then pack_automations "$2"; else dc exec -T app tar -C /app/docker/flows -cf - . < /dev/null; fi; } \
     | dc exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' || return 1
-  dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" "$origin" < /dev/null
+  address=$(dc exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_ZIFFR_URL"' < /dev/null) || return 1
+  dc exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows "$1" "$origin" "$address" < /dev/null
 }
 # The same, keeping what n8n prints in the log. Prints the job's own last line.
 load_and_log() {

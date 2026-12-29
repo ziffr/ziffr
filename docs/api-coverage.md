@@ -9,7 +9,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
 - `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
-- `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin with a second factor; no program acts on the server through Ziffr
+- `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin; no program acts on the server through Ziffr
 - `serverAction` (server-section.ts): the buttons of that section, under the same rule; the server's console records each one
 - `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
 - `undoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
@@ -57,6 +57,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `withdrawPendingShare` (invitation-shares.ts): the Share panel's "Take back" for one of those rows
 - `inviteEveryone` (invitations.ts): the Members page's button for the people of an imported Workspace Export; a program invites through the API's invitations
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
+- `setViewLinkNotes` (view-links.ts): the View links window; a program's View Links show no notes
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
@@ -329,6 +330,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `archiveCells` (hierarchy-cells.ts): archives the cells inside removing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `restoreCells` (hierarchy-cells.ts): brings back the cells inside bringing back a removed number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
+- `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `createGithubKey` (github-connect.ts): shows a Feed Key once to the person in the app
 
 ## app-only: a person's own settings and channels
 
@@ -529,7 +534,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
-- `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
 - `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Nordwind Workspace; a key never writes them
 - `listInbox` (practice-inbox.ts): what the Inbox of a Nordwind Workspace shows its person; a key never reads it
 - `markInboxRead` (practice-inbox.ts): marking a message of the Inbox read at the screen
@@ -650,6 +654,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `importArchiveForOperator` (organisation-import.ts): internal helper of `operatorImportOrganisation`; checks the fresh Installation Admin itself, never reached on its own
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
+- `endTrial` (installation-workspaces.ts): Installation administration at the screen; a key never ends a trial (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `closeWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never closes a Workspace (spec 0084)
 - `reopenWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never reopens a Workspace (spec 0084)
@@ -693,7 +698,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 
 - `workflowRunHistory` (workflows.ts): the last runs listed on a Workflow's Runs tab in the app; changes nothing, and a program reads a Workflow through the API
 - `metricFlow` (metric-flow.ts): Where used (spec 0120) for the person who is signed in; a key asks through `metricFlowWithKey`, which gives the same cut within its scopes
-- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120), which needs a sign-in from the last 10 minutes; no key may ask it
+- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120); no key may ask it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
@@ -792,6 +797,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `savedWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `createOperationsWorkspace` (page-data.ts): only the "Set up Ziffr operations" set-up calls it (the button and the server command); no API or MCP makes an Operations Workspace
+- `setUpOperations` (usage-set-up.ts): the Installation Admin's button that sets up Ziffr operations in their own Workspace; Installation administration, never a key
+- `setUpUsage` (usage-set-up.ts): the set-up button of the Usage page, made at the screen; a program creates its Metrics through the Metric operations
 - `usageSetUpCards` (usage-set-up.ts): what the Usage page's set-up cards read; a screen with one button, not an API read
 - `pastedValueIds` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteMetrics` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
@@ -917,7 +924,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)
 - `offeredFillSources` (offered-deck.ts): the offered Metrics that fill a Deck Template, read inside `makeDeckFromTemplate` for a member only (spec 0100 ticket 4); it is a step of that operation, not an operation of its own
 - `listOfferedForPicker` (offered-picker.ts): the Offered Metrics a person may pick in the widget and deck pickers (spec 0100 ticket 3); a key gets none, so no API or MCP route reaches it
-- `offeredTiles` (offered-dashboards.ts): the offered block of a person's own Dashboard page (audience member); no API or MCP route reaches it, a key never sees an Offered Metric until spec 0088 ticket 7 (#1994)
 - `bulkContentAction` (content-bulk.ts): revokes the View Links ticked on the Content page, for Owners and Admins (spec 0084 ticket C3); a person's change that no API or MCP route reaches and a key never may
 - `bulkCreateViewLinks` (content-bulk.ts): makes a live View Link for each ticked Dashboard or Deck the person owns, from the Content page (ticket #2083); a person's change that no API or MCP route reaches and a key never may
 - `previewMetricsFromFile` (metrics-from-file-run.ts): shows what a Metric File would make, for a Workspace Owner or Admin signed in as a person (ticket #3040); an upload screen is the only caller and a key never may
@@ -1012,3 +1018,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `keepChange` (chat-act-state.ts): stores the one change waiting for a plain yes, used only by chat-waiting.ts
 - `pendingChange` (chat-act-state.ts): reads the change waiting for a plain yes, used only by chat-waiting.ts
 - `cancelChange` (chat-act-state.ts): ends the change waiting for a yes, used only by chat-waiting.ts
+- `withSlideNotes` (deck-read.ts): reading a deck calls it for a table slide with the column "What is behind it", as that reader
+- `captureNotes` (kept-notes.ts): taking a Snapshot and making a View Link call it, as the person doing so

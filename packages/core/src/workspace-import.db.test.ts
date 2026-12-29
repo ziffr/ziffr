@@ -142,11 +142,12 @@ describe("a sound file", () => {
     // A lower-is-better Metric's target is the file's upper end.
     const { data: targets } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws);
     expect(targets).toHaveLength(3);
-    // The tag, the Group and its Share, the dashboard and the deck with its template waiting to be laid out.
+    // The tag, the Group and its Share, the dashboard and the deck, which Ziffr makes about its Metric.
     expect((await db().from("groups").select("name").eq("workspace_id", ws).eq("name", "Sales")).data).toHaveLength(1);
     expect((await db().from("dashboards").select("id").eq("workspace_id", ws)).data).toHaveLength(1);
-    const { data: decks } = await db().from("decks").select("document, theme_id").eq("workspace_id", ws);
-    expect(decks![0].document).toMatchObject({ importSeed: { fills: [[orders.id]] } });
+    const { data: decks } = await db().from("decks").select("document, made, theme_id").eq("workspace_id", ws);
+    expect(decks![0].made).toBe(true);
+    expect(JSON.stringify(decks![0].document)).toContain(`"metrics":[${orders.id}]`);
     expect(decks![0].theme_id).not.toBeNull();
     // The importer is in the Group the file named for them, and is a Submitter; nobody is invited by an email of theirs.
     const { data: inGroup } = await db().from("group_members").select("user_id").eq("workspace_id", ws).eq("user_id", person);
@@ -251,7 +252,7 @@ describe("a file with saved App Looks (spec 0121)", () => {
     const { data } = await db().from("app_looks").select("name, applied").eq("workspace_id", ws).order("created_at");
     expect(data).toEqual([{ name: "Red", applied: true }, { name: "Blue", applied: false }]);
     expect(await workspaceAppLook({ personId: person, workspaceId: ws, role: "owner" })).toMatchObject(look("#8A1538"));
-    // A download asks for a real, recent sign-in.
+    // A download asks for a real sign-in account.
     const password = `pw-${randomUUID()}`;
     const address = `auth-${randomUUID().slice(0, 8)}@example.test`;
     const { data: user } = await db().auth.admin.createUser({ email: address, password, email_confirm: true });

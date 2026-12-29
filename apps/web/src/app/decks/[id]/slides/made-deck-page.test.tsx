@@ -233,6 +233,17 @@ describe("the chart of a chart slide", () => {
   });
 });
 
+describe("What is behind it on a table slide", () => {
+  it("is offered on a table of more Metrics than a chart slide holds, and saved", async () => {
+    vi.useFakeTimers();
+    await show({ ...description(""), slides: [{ id: "sl_3", type: "table", metrics: [1, 2, 3], options: {}, headline: null, hidden: false, answers: [] }] });
+    const notes = [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith("What is behind it"))!;
+    await press(notes);
+    await saved();
+    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_3", hidden: false, headline: null, answers: [], notes: true }] });
+  });
+});
+
 describe("switching slides before the save", () => {
   it("saves what was typed on each slide, though another one is shown by then", async () => {
     vi.useFakeTimers();

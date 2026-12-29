@@ -20,6 +20,13 @@ const doc = (name: string) => {
   return d;
 };
 
+// A kit's deck asks for a later Ziffr than its tags do, which would hide what a case is about.
+const withoutDecks = (name: string) => {
+  const d = doc(name);
+  delete d.contents.decks;
+  return d;
+};
+
 describe("the next version", () => {
   const published = { id: "someone/pack", version: "2.3.4", parts: ["metrics:a", "positions:boss"] };
   it("starts at 1.0.0", () => expect(nextPackVersion(undefined, ["metrics:a"])).toBe("1.0.0"));
@@ -71,7 +78,7 @@ describe("the prepared file", () => {
     expect(checkPack(file).ok).toBe(true);
   });
   it("asks for the first Ziffr that reads Pack Tags when it has some", () => {
-    const { file } = preparedPackFile({ ...doc("workspace-usage"), ziffr: ">=0.12", tags: ["Finance"] });
+    const { file } = preparedPackFile({ ...withoutDecks("workspace-usage"), ziffr: ">=0.12", tags: ["Finance"] });
     expect(JSON.parse(file)).toMatchObject({ tags: ["Finance"], ziffr: `>=${TAGS_SINCE}` });
     expect(checkPack(file).ok).toBe(true);
   });

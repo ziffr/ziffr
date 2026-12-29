@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sales",
   "name": "Sales",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "summary": "New and qualified leads, deals won and lost, closed-won value, pipeline, sales cycle, win rate and average deal size, with a monthly dashboard, a monthly sales review deck and a Workflow that asks for the month's figures.",
   "author": {
     "name": "Ziffr"
@@ -51,6 +51,7 @@
       }
     ]
   },
+  "tags": ["sales", "monthly"],
   "contents": {
     "metrics": [
       {

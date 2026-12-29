@@ -99,7 +99,7 @@ export type BillingRollback = { organisations: number; written: number; cleared:
  * in `workspace_billing` and `organisation_billing` are left as they are; so is every Organisation that is implicit and every Workspace of the demo.
  * Not automatic and not atomic: it can be run again, and it never invents a holder where the Organisation has none. */
 export async function rollbackBillingToWorkspaces(actor: InstallationActor, opts: { organisationId?: string } = {}): Promise<BillingRollback> {
-  const admin = await actingAdmin(actor, { fresh: true });
+  const admin = await actingAdmin(actor);
   if (await billingAtOrganisationOnFresh()) throw new Refused("Switch ZIFFR_BILLING_AT_ORGANISATION off first, then run the rollback.");
   let q = db().from("organisations").select("id").eq("implicit", false).order("id");
   if (opts.organisationId !== undefined) {

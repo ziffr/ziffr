@@ -793,7 +793,7 @@ describe("the limits", () => {
 });
 
 describe("the structure view for an Organisation Admin", () => {
-  /** A real sign-in behind a person, and an Organisation Admin row for them. */
+  /** A sign-in account behind a person, and an Organisation Admin row for them. */
   async function admin(s: Awaited<ReturnType<typeof setup>>, personId: string, organisationOf: string) {
     const email = `flow-${randomUUID().slice(0, 8)}@example.test`;
     const password = `pw-${randomUUID()}`;
@@ -808,7 +808,6 @@ describe("the structure view for an Organisation Admin", () => {
     cleanups.push(async () => { await db().from("organisation_admins").delete().eq("organisation_id", organisationId).eq("person_id", personId); });
     return organisationId;
   }
-  const now = () => ({ sessionStartedAt: new Date() });
   /** The two Workspaces in Organisations of their own, so who administers what is only what the test says. */
   async function apart() {
     const make = async (name: string) => ((await must(db().from("organisations").insert({ name }).select("id").single())) as { id: string }).id;
@@ -820,7 +819,7 @@ describe("the structure view for an Organisation Admin", () => {
     const organisationId = await admin(s, s.owner, s.src.id);
     const actor = s.actor(s.owner, "owner");
     expect(await mayAskStructure(actor, s.centre.id)).toBe(true);
-    const flow = await metricFlowStructure(actor, s.centre.id, now());
+    const flow = await metricFlowStructure(actor, s.centre.id);
     const all = [...flow.nodes, ...flow.left];
     expect(all.every((n) => n.unseen && !n.name && !n.link && !n.widgets && n.count > 0)).toBe(true);
     expect(new Set(all.map((n) => n.workspaceName))).toEqual(new Set(["Source dept", "Company"]));
@@ -834,20 +833,12 @@ describe("the structure view for an Organisation Admin", () => {
   it("counts no other person's Alerts, only the Admin's own", async () => {
     const s = await apart();
     await admin(s, s.owner, s.src.id);
-    const alerts = async () => { const f = await metricFlowStructure(s.actor(s.owner, "owner"), s.centre.id, now()); return [...f.nodes, ...f.left].filter((n) => n.kind === "alert").reduce((sum, n) => sum + n.count, 0); };
+    const alerts = async () => { const f = await metricFlowStructure(s.actor(s.owner, "owner"), s.centre.id); return [...f.nodes, ...f.left].filter((n) => n.kind === "alert").reduce((sum, n) => sum + n.count, 0); };
     const add = (person: string) => must(db().from("alerts").insert({ workspace_id: s.src.id, person_id: person, metric_id: s.centre.id, kind: "below", level: "1" }));
     await add(s.member);
     expect(await alerts()).toBe(0);
     await add(s.owner);
     expect(await alerts()).toBe(1);
-  });
-
-  it("needs a sign-in from the last 10 minutes, and writes nothing without one", async () => {
-    const s = await apart();
-    const organisationId = await admin(s, s.owner, s.src.id);
-    const actor = s.actor(s.owner, "owner");
-    for (const sessionStartedAt of [null, new Date(Date.now() - 11 * 60_000)]) await expect(metricFlowStructure(actor, s.centre.id, { sessionStartedAt })).rejects.toBeInstanceOf(Refused);
-    expect(await must(db().from("organisation_log").select("id").eq("organisation_id", organisationId))).toEqual([]);
   });
 
   it("refuses everyone who is not an admin of the Metric's Organisation, with one answer", async () => {
@@ -863,7 +854,7 @@ describe("the structure view for an Organisation Admin", () => {
     const messages = new Set<string>();
     for (const [a, id] of attempts) {
       expect(await mayAskStructure(a, id)).toBe(false);
-      const error = await metricFlowStructure(a, id, now()).then(() => null, (e: Error) => e);
+      const error = await metricFlowStructure(a, id).then(() => null, (e: Error) => e);
       expect(error).toBeInstanceOf(Forbidden);
       messages.add(error!.message);
     }

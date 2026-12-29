@@ -1,5 +1,7 @@
 # 0071 Delete your account
 
+> **2026-12-29:** the owner removed every "signed in recently" requirement, together with the second factor. The current session is enough; where this spec asks for a recent sign-in or a code, read that. Role checks, typed names, rate limits and audit lines stay.
+
 **Status:** in progress. **Tracking issue:** #1412 (label `tracking`); tickets #1413, #1414, #1415, #1416, #1417, #1418 carry `spec:0071`, in the order listed under Tickets.
 
 ## Problem Statement

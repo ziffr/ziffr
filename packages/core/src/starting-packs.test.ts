@@ -183,7 +183,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack("saas-metrics.pack.json"));
     if (!res.ok) throw new Error("does not pass");
     const c = res.pack.contents;
-    expect(res.pack.version).toBe("2.9.0");
+    expect(res.pack.version).toBe("2.9.1");
     expect(res.pack.logo).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(c.metrics!.every((e) => (e.metric.tags ?? []).length > 0)).toBe(true);
     expect(c.decks!.map((d) => d.key)).toEqual(["monthly-report", "quarterly-board"]);
@@ -203,7 +203,7 @@ describe("the starting Packs", () => {
     }
   });
 
-  it.each(["saas-metrics", "sales-forecast", "sales", "finance", "online-shop", "customer-support", "fulfilment", "people", "agency", "sports-club"])("%s decks use Placeholders only where the slide has a widget, and Show by only on Metrics that combine", (id) => {
+  it.each(["saas-metrics", "sales-forecast", "sales", "finance", "online-shop", "customer-support", "fulfilment", "people", "agency", "sports-club", "workspace-usage", "ziffr-operations", "subscription-billing"])("%s decks use Placeholders only where the slide has a widget, and Show by only on Metrics that combine", (id) => {
     const res = checkPack(startingPack(`${id}.pack.json`));
     if (!res.ok) throw new Error("does not pass");
     const entries = new Map(res.pack.contents.metrics!.map((e) => [e.key, e.metric]));

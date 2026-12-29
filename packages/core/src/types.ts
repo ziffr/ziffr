@@ -436,6 +436,8 @@ export type CanvasData = {
   /** Value Notes by Metric id for the points of line and columns Widgets (GLOSSARY: Value Note). Only on a Dashboard page of a
    * person; a View Link, Snapshot or Deck never has it. */
   chartNotes?: Record<number, import("./chart-notes").ChartNotes>;
+  /** The Value Notes a Snapshot, a View Link or a deck's metric table carries (kept-notes.ts), already cut to this reader. */
+  notes?: import("./kept-notes").KeptNotes;
   /** The team's Widget Templates (GLOSSARY: Widget Template). */
   templates: TeamTemplate[];
   /** The Tags this viewer sees, to pick one for a widget (GLOSSARY: Tag); only on pages that place widgets. */

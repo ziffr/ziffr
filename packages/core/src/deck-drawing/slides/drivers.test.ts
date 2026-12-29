@@ -231,7 +231,7 @@ describe("the driver tree", () => {
     const percent = metrics().map((m) => (m.id === 1 ? { ...m, unit: "%", decimals: 1 } : m));
     const from = data(percent, { ...values, 1: [1.15, 1.1] }, list());
     const written = filled(driverTree, all, from).content.root.change;
-    expect(written).toBe("−0.1 pts");
+    expect(written).toBe("−0.1 points");
     const plain = { ...from, metrics: from.metrics.map((m) => ({ ...m, formula: null })) };
     expect(filled(table, slide("table", [1]), plain).content.rows[0]!.change).toBe(written);
   });

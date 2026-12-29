@@ -37,7 +37,7 @@ export function uncounted(pathname: string): boolean {
 
 /** Every counted page whose address has no changing part (the test holds this to the folders under app/). */
 export const FIXED_PAGES = new Set([
-  "/", "/actions", "/analyze", "/audit", "/changes", "/closed", "/connectors", "/connectors/coming-in",
+  "/", "/actions", "/analyze", "/audit", "/changes", "/closed", "/connect-github", "/connectors", "/connectors/coming-in",
   "/connectors/coming-in/arrived", "/connectors/coming-in/feeds", "/connectors/coming-in/form-links",
   "/connectors/coming-in/replies", "/connectors/coming-in/send", "/connectors/going-out",
   "/connectors/going-out/exports", "/connectors/going-out/exports/new", "/connectors/going-out/keys",
@@ -47,8 +47,7 @@ export const FIXED_PAGES = new Set([
   "/hierarchies/new", "/hierarchies/values", "/inbox", "/installation", "/installation/announcements",
   "/installation/audit", "/installation/connections", "/installation/deletions", "/installation/feature-access",
   "/installation/feedback", "/installation/health", "/installation/license", "/installation/messaging-limits",
-  "/installation/security/administrators", "/installation/security/keys", "/installation/security/practice",
-  "/installation/security/second-factor", "/installation/start", "/installation/trials", "/installation/usage", "/installation/users",
+  "/installation/security/administrators", "/installation/security/keys", "/installation/security/practice", "/installation/start", "/installation/trials", "/installation/usage", "/installation/users",
   "/installation/workspaces", "/kit-offers", "/login", "/metrics", "/metrics/new", "/metrics/new/from-file",
   "/metrics/new/from-starter-kit", "/metrics/new/rating", "/my-data", "/my-data/owned", "/organisation/billing",
   "/organisation/log", "/organisation/people", "/organisation/plan", "/organisation/plan/activating",

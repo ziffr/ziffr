@@ -58,8 +58,6 @@ async function withInstallationActor<T extends object>(f: (actor: admins.Install
   try {
     return await f(actor);
   } catch (e) {
-    // A code older than 10 minutes (an Installation Admin already): say what to do, not "Not found" (spec 0084 B5).
-    if (e instanceof admins.StaleSecondFactor) return { error: e.message };
     // Not an Installation Admin: the same answer as for a page that is not there.
     if (e instanceof Forbidden) return { error: "Not found." };
     return { error: forPeople(e) ?? unforeseen(e) };
@@ -328,7 +326,7 @@ export async function deleteUserAccount(userId: string, typedAddress: string): P
 }
 
 /** Asks to delete a User's account after seven days (spec 0071), with or without the Workspaces only they own (issue #2946).
- * The core checks the Installation Admin, the second factor, the typed address, the reason and the plan. */
+ * The core checks the Installation Admin, the typed address, the reason and the plan. */
 export async function requestAccountDeletion(userId: string, typedAddress: string, mode: string, reason: string, workspacesChecked: boolean, immediately = false, confirmedWorkspaceIds: string[] = []): Promise<Result> {
   return run(async (a) => {
     const r = await accountRequest.requestUserAccountDeletion(a, String(userId ?? ""), String(typedAddress ?? ""), undefined, { mode: String(mode ?? ""), reason: String(reason ?? ""), workspacesChecked: workspacesChecked === true, immediately: immediately === true, confirmedWorkspaceIds: Array.isArray(confirmedWorkspaceIds) ? confirmedWorkspaceIds.map(String) : [] });
@@ -345,6 +343,15 @@ export async function cancelWaitingDeletion(kind: string, id: string): Promise<R
 /** Opens a closed Workspace again. */
 export async function reopenWorkspace(workspaceId: string): Promise<Result> {
   return run(async (a) => { await closing.reopenWorkspace(a, String(workspaceId ?? "")); return "The Workspace is open again."; });
+}
+
+/** Ends a running trial now. The core checks the Installation Admin, the typed name and the trial. */
+export async function endWorkspaceTrial(workspaceId: string, typedName: string): Promise<Result> {
+  return run(async (a) => {
+    const { deletedAt, held, ownerTold } = await workspaces.endTrial(a, String(workspaceId ?? ""), String(typedName ?? ""));
+    const end = deletedAt ? `The Workspace is deleted on ${deletedAt.slice(0, 10)}.` : held ? "The Workspace is held, with no room to open it: nothing is sent or taken until there is." : "The Workspace stays.";
+    return `The trial has ended. ${end}${ownerTold ? "" : " Its Owner could not be sent a message: please tell them yourself."}`;
+  });
 }
 
 /** Gives a running trial more days. */
