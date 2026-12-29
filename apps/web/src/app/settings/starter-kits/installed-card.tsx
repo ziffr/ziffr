@@ -65,7 +65,8 @@ export function InstalledCard({ pack: p, manages, card, update, withdrawn, listi
         {unchecked ? `by ${p.author}` : <PublisherName listing={{ author: p.author }} kit={p.about} />}
       </p>
       <p className="mt-1 truncate text-[0.8125rem] text-muted-foreground">{p.summary}</p>
-      <KitTags tags={listing?.tags ?? p.tags} className="mt-1.5" />
+      {/* A known listing wins even with no tags: the Marketplace may have removed one. */}
+      <KitTags tags={listing ? listing.tags : p.tags} className="mt-1.5" />
       {unchecked && <p className="mt-1 text-xs">Uploaded file, not checked by the Marketplace</p>}
       {withdrawn && <p className="mt-1 flex items-center gap-1.5 text-xs"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />Withdrawn from the Marketplace</p>}
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
