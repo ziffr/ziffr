@@ -32,7 +32,7 @@ describe("Value Notes for programs", () => {
     const first = await addValueNoteByKey(reader, s.m.slug, { note: "Trade fair" });
     expect(await addValueNoteByKey(reader, s.m.slug, { note: "Trade fair" })).toEqual(first);
     expect(await rowsOf("value_notes", { metric_id: s.m.id })).toHaveLength(1);
-    const page = await listObservations(reader, s.m.slug, {});
+    const page = await listObservations(reader, s.m.slug, { limit: 10 });
     expect(page.items[0]!.value_notes).toMatchObject([{ note: "Trade fair", added_later: expect.any(Boolean), author: expect.any(String) }]);
   });
 
@@ -45,7 +45,7 @@ describe("Value Notes for programs", () => {
     await expect(addValueNoteByKey(blind, s.m.slug, { note: "Mine" })).resolves.toMatchObject({ metric: s.m.slug });
     const other = await s.w.person("member");
     await expect(addValueNoteByKey(await s.key(other, ["values:submit"]), s.m.slug, { note: "Theirs" })).rejects.toThrow();
-    await expect(listObservations(blind, s.m.slug, {})).rejects.toThrow();
+    await expect(listObservations(blind, s.m.slug, { limit: 10 })).rejects.toThrow();
   });
 
   it("answers a submit-only key without a Token as for a Metric that does not exist, before the period is looked at", async () => {
