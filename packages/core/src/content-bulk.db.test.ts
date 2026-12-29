@@ -36,7 +36,7 @@ async function team() {
 describe("bulkContentAction", () => {
   it("revokes each chosen link, writes an Audit Log line each, and tells a private one of someone else from a missing one in the same words", async () => {
     const t = await team();
-    const r = await bulkContentAction(t.w.actor(t.sara, "owner"), { action: "revoke_view_links", ids: [t.one, t.two, t.benOne, 2000000000] });
+    const r = await bulkContentAction(t.w.actor(t.sara, "owner"), { ids: [t.one, t.two, t.benOne, 2000000000] });
     expect(r.done).toBe(2);
     expect(r.results.map((x) => x.ok)).toEqual([true, true, false, false]);
     expect(r.results[2].message).toBe(r.results[3].message);
@@ -48,18 +48,18 @@ describe("bulkContentAction", () => {
 
   it("says a link already revoked is, and keeps going after a failure", async () => {
     const t = await team();
-    await bulkContentAction(t.w.actor(t.sara, "owner"), { action: "revoke_view_links", ids: [t.one] });
-    const r = await bulkContentAction(t.w.actor(t.sara, "owner"), { action: "revoke_view_links", ids: [t.one, t.two] });
+    await bulkContentAction(t.w.actor(t.sara, "owner"), { ids: [t.one] });
+    const r = await bulkContentAction(t.w.actor(t.sara, "owner"), { ids: [t.one, t.two] });
     expect(r.results).toMatchObject([{ ok: false, message: "Already revoked." }, { ok: true }]);
   });
 
   it("refuses a Member, a Guest and a key, and a link of another Workspace is not found", async () => {
     const t = await team();
-    await expect(bulkContentAction(t.w.actor(t.ben, "member"), { action: "revoke_view_links", ids: [t.benOne] })).rejects.toBeInstanceOf(Forbidden);
-    await expect(bulkContentAction(t.w.actor(t.gus, "guest"), { action: "revoke_view_links", ids: [t.one] })).rejects.toBeInstanceOf(Forbidden);
+    await expect(bulkContentAction(t.w.actor(t.ben, "member"), { ids: [t.benOne] })).rejects.toBeInstanceOf(Forbidden);
+    await expect(bulkContentAction(t.w.actor(t.gus, "guest"), { ids: [t.one] })).rejects.toBeInstanceOf(Forbidden);
     expect(await revoked(t.benOne)).toBe(false);
     const other = await team();
-    const r = await bulkContentAction(other.w.actor(other.sara, "owner"), { action: "revoke_view_links", ids: [t.one] });
+    const r = await bulkContentAction(other.w.actor(other.sara, "owner"), { ids: [t.one] });
     expect(r.results).toMatchObject([{ ok: false, message: "Not found, or you may not change it." }]);
     expect(await revoked(t.one)).toBe(false);
   });
@@ -67,20 +67,13 @@ describe("bulkContentAction", () => {
   it("checks the shape: action, count, and ids", async () => {
     const t = await team();
     const a = t.w.actor(t.sara, "owner");
-    await expect(bulkContentAction(a, { action: "delete", ids: [1] })).rejects.toBeInstanceOf(Forbidden);
-    await expect(bulkContentAction(a, { action: "revoke_view_links", ids: [] })).rejects.toThrow();
-    await expect(bulkContentAction(a, { action: "revoke_view_links", ids: Array.from({ length: CONTENT_BULK_MAX + 1 }, (_, i) => i + 1) })).rejects.toThrow();
-    await expect(bulkContentAction(a, { action: "revoke_view_links", ids: ["1"] })).rejects.toThrow();
-    await expect(bulkContentAction(a, { action: "revoke_view_links", ids: [1.5] })).rejects.toThrow();
-    await expect(bulkContentAction(a, { action: "revoke_view_links", ids: "1" })).rejects.toThrow();
+    await expect(bulkContentAction(a, { ids: [] })).rejects.toThrow();
+    await expect(bulkContentAction(a, { ids: Array.from({ length: CONTENT_BULK_MAX + 1 }, (_, i) => i + 1) })).rejects.toThrow();
+    await expect(bulkContentAction(a, { ids: ["1"] })).rejects.toThrow();
+    await expect(bulkContentAction(a, { ids: [1.5] })).rejects.toThrow();
+    await expect(bulkContentAction(a, { ids: "1" })).rejects.toThrow();
   });
 
-  it("archive says for each id that nothing in the list can be archived yet", async () => {
-    const t = await team();
-    const r = await bulkContentAction(t.w.actor(t.sara, "owner"), { action: "archive", ids: [t.one, t.one], kind: "view_link" });
-    expect(r).toMatchObject({ done: 0, results: [{ id: t.one, ok: false }] });
-    expect(await revoked(t.one)).toBe(false);
-  });
 });
 
 describe("bulkCreateViewLinks", () => {

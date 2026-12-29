@@ -40,7 +40,7 @@ export async function listDecksWithKey(actor: KeyActor, opts: { after?: number |
   const { data, error } = await db().from("decks").select("id, document, made").eq("workspace_id", actor.workspaceId).in("id", seen.map((d) => d.id));
   if (error) throw new Error("The decks could not be read. Try again in a moment.");
   const made = new Set((data ?? []).filter((r) => describedDeck(r.document, r.made)).map((r) => r.id as number));
-  const all = seen.filter((d) => made.has(d.id) && (opts.after == null || d.id > opts.after)).sort((a, b) => a.id - b.id);
+  const all = seen.filter((d) => !d.archived_at && made.has(d.id) && (opts.after == null || d.id > opts.after)).sort((a, b) => a.id - b.id);
   const items = all.slice(0, limit).map((d) => ({ id: d.id, name: d.name, updatedAt: d.updated_at, path: `/decks/${d.id}` }));
   return { items, next: all.length > limit ? items[items.length - 1].id : null };
 }

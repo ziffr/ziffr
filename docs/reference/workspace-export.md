@@ -67,7 +67,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |
 | `metric` | A Metric's `ziffr.metric/1` document (`ziffr.metric/2` when it has a Calculation Note), its `key` (how a Derived Metric's formula names it), its Other Names (`otherNames`, only when it has some), Tags, owner and Submitters. | `person` |
 | `total` | What makes a Metric of the file a **Total**: whether its target is its own or its Metrics' added up (`targets`), whether its owner had opened it (`open`), and the Metrics it adds up (`parts`), each with the first period it counts in (`first`) and, once it has left, the last (`last`). The Total's `metric` record then has no formula and no Sources. | `metric` |
-| `dashboard` | A `ziffr.dashboard-template/1` document, the Metrics that fill its Slots and, where it has one, its Metric Set (`metricSet`). | `metric` |
+| `dashboard` | A `ziffr.dashboard-template/1` document, the Metrics that fill its Slots and, where it has one, its Metric Set (`metricSet`). An archived one carries `archived`, as an archived `deck` does. | `metric` |
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |

@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { ContentItem, ContentKind, ContentRow } from "@ziffr/core/content-list";
 import { LinkPressed } from "@/components/link-pressed";
+import { BringBack } from "./bring-back";
 import { ContentTick } from "./bulk-bar";
 import { KindIcon, KindLabel } from "./kind";
 import { KIND_LABELS, KIND_ONE } from "./params";
@@ -43,7 +44,7 @@ const ticks = (i: ContentItem): i is ContentItem & { kind: "view_link" | "dashbo
 function Line({ item, owner, part }: { item: ContentItem; owner: string; part?: boolean }) {
   // A locked Starter Kit's things are named, not opened.
   const path = item.locked ? null : pathOf(item);
-  const meta = [owner, ...(item.locked ? ["Locked"] : []), ...aboutOf(item)].filter(Boolean).join(" · ");
+  const meta = [owner, ...(item.archived ? ["Archived"] : []), ...(item.locked ? ["Locked"] : []), ...aboutOf(item)].filter(Boolean).join(" · ");
   const inside = (
     <>
       <KindIcon kind={item.kind} />
@@ -77,7 +78,7 @@ function summed(parts: ContentItem[]): string {
 export function ContentRowView({ row, wide, searching, ownerName }: { row: ContentRow; wide: boolean; searching: boolean; ownerName: (id: string) => string }) {
   // Owners and Admins tick things to act on them together; the core checks every id again. A row shown only for a part has no box.
   const tick = (i: ContentItem, shown: boolean) => !wide ? null : shown && ticks(i)
-    ? <ContentTick id={i.id} kind={i.kind} name={i.name || KIND_ONE[i.kind]} />
+    ? <ContentTick id={i.id} kind={i.kind} name={i.name || KIND_ONE[i.kind]} archived={i.archived} />
     : <span aria-hidden className="size-11 shrink-0" />;
   const open = searching || !row.matched ? row.parts : row.parts.slice(0, OPEN_PARTS);
   const folded = row.parts.slice(open.length);
@@ -94,6 +95,8 @@ export function ContentRowView({ row, wide, searching, ownerName }: { row: Conte
       <div className="flex items-center">
         {tick(row, row.matched)}
         <Line item={row} owner={wide ? ownerName(row.ownerId) : ""} />
+        {/* A Member has no tick boxes: their own archived things come back from here. */}
+        {!wide && row.archived && (row.kind === "dashboard" || row.kind === "deck") && <BringBack kind={row.kind} id={row.id} name={row.name || KIND_ONE[row.kind]} />}
       </div>
       {open.length > 0 && <ul aria-label={`Parts of ${row.name || KIND_ONE[row.kind]}`} className={indent}>{open.map(part)}</ul>}
       {folded.length > 0 && (

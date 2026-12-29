@@ -26,7 +26,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Field, FieldLabel } from "@/components/ui/field";
 export default async function DecksPage() {
   const viewer = await viewerId();
-  const access = await visibleDecks(viewer);
+  // Archived Decks and Dashboards are left out of the list and the picker; they still open by address.
+  const access = (await visibleDecks(viewer)).filter((d) => !d.archived_at);
   const actor = await currentActor();
   const rows = await deckDocuments(actor);
   // One small picture per deck from the first slide, drawn on the server: a deck without one keeps its quiet box.
@@ -37,7 +38,7 @@ export default async function DecksPage() {
   const choices = await deckTemplateChoices(actor);
   // Spec 0069: a deck made from a dashboard; only the dashboards this person opens are offered.
   // Not in the demo, whose visits make no such deck yet.
-  const dashboards = MADE_DECKS_ON && can(actor, "create") && !(await isDemo()) ? await visibleDashboards(viewer) : [];
+  const dashboards = MADE_DECKS_ON && can(actor, "create") && !(await isDemo()) ? (await visibleDashboards(viewer)).filter((d) => !d.archived_at) : [];
   const own = ownPowerpointOn() && mayHaveOwnPowerpoints(actor) && !(await isDemo());
   const [people, decks] = [await getProfileMap(), access.map((d) => ({ ...d, ...rows.find((r) => r.id === d.id) }))];
   return (
