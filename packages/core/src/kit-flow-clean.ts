@@ -53,6 +53,7 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
     if (typeof flow.name === "string") flow.name = cleanText(flow.name, "the name of the flow", "the flow", removed);
     if (isObj(flow.settings)) drop(flow.settings, "timezone", "Your time zone");
     const renamed = renameNodes(flow.nodes, removed);
+    const keyed: Obj[] = [];
     if (flow.connections !== undefined) flow.connections = connectionsOf(flow.connections, flow.nodes, renamed);
     for (const node of flow.nodes) {
       if (!isObj(node)) continue;
@@ -63,6 +64,7 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
       if (typeof node.notes === "string") node.notes = cleanText(node.notes, "a note", name, removed);
       const p = node.parameters;
       if (!isObj(p)) continue;
+      if (node.type === HTTP_REQUEST && ownKeyHeader(p)) keyed.push(p);
       if (typeof node.type === "string" && WEBHOOK_NODE.test(node.type)) {
         const plain = `ziffr-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "webhook"}`;
         for (const [o, key] of [[p, "path"], [p, "webhookSuffix"], [p.options, "path"], [p.options, "webhookSuffix"]] as const) {
@@ -74,10 +76,52 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
       }
       walk(p, name, removed, 0, false);
     }
+    // After every node is cleaned, so a Settings step's address is read as it will be shipped.
+    for (const p of keyed) if (callsBlankZiffr(p.url, flow.nodes)) useOwnSignIn(p);
   } catch {
     return { text, removed: [] };
   }
   return { text: JSON.stringify(flow), removed: [...removed] };
+}
+
+const HTTP_REQUEST = "n8n-nodes-base.httpRequest";
+const KEY_HEADER = /^Bearer (?:zk|zfr|ziffr)_[A-Za-z0-9_-]{8,}$/;
+
+const headersOf = (p: Obj): Obj[] => {
+  const list = isObj(p.headerParameters) ? p.headerParameters.parameters : undefined;
+  return Array.isArray(list) ? list.filter(isObj) : [];
+};
+const isAuthorization = (h: Obj) => typeof h.name === "string" && h.name.toLowerCase() === "authorization";
+
+// The shape Ziffr's own download writes: one Authorization header holding a Ziffr key and no other sign-in.
+function ownKeyHeader(p: Obj): boolean {
+  if ((p.authentication !== undefined && p.authentication !== "none") || p.nodeCredentialType !== undefined) return false;
+  const auth = headersOf(p).filter(isAuthorization);
+  return auth.length === 1 && typeof auth[0]!.value === "string" && KEY_HEADER.test(auth[0]!.value);
+}
+
+// Only the address the installer fills in with their own Ziffr: their key must never be offered to any other.
+function callsBlankZiffr(url: unknown, nodes: unknown[]): boolean {
+  if (typeof url !== "string") return false;
+  if (url.replace(/^=/, "").startsWith(`${ADDRESS}/api/v1/`)) return true;
+  const ref = /^=\{\{\s*\$\('([^'{}]{1,80})'\)\.(?:first\(\)|item)\.json\.(\w{1,60})\s*\}\}\/api\/v1\//.exec(url);
+  if (!ref) return false;
+  const held = nodes.filter((n): n is Obj => isObj(n) && n.name === ref[1]);
+  const set = held.length === 1 && isObj(held[0]!.parameters) && isObj(held[0]!.parameters.assignments) ? held[0]!.parameters.assignments.assignments : undefined;
+  const values = Array.isArray(set) ? set.filter((a) => isObj(a) && a.name === ref[2]) : [];
+  return values.length === 1 && (values[0] as Obj).value === ADDRESS;
+}
+
+// The key is gone, so the step asks for the installer's own credential instead of carrying a blank header.
+function useOwnSignIn(p: Obj) {
+  const rest = headersOf(p).filter((h) => !isAuthorization(h));
+  if (rest.length) p.headerParameters = { parameters: rest };
+  else {
+    delete p.headerParameters;
+    delete p.sendHeaders;
+  }
+  p.authentication = "genericCredentialType";
+  p.genericAuthType = "httpHeaderAuth";
 }
 
 // A step's name holding a key or a private value is replaced; answers old and new, for the connections.
@@ -195,7 +239,7 @@ function walk(value: unknown, node: string, removed: Set<string>, depth: number,
       const bearer = /authorization/i.test(field);
       value[key] = bearer ? `Bearer ${YOUR_KEY}` : YOUR_VALUE;
       removed.add(`${bearer ? "The Feed Key or other sign-in" : "A secret"} in “${node}”, field “${field}”`);
-    } else if (isValue && /^ziffr(?:base)?(?:url|address)$/i.test(pair) && /^=?https?:\/\/(?!replace-with)/i.test(text) && !/^=?https?:\/\/(?:[^/]*\.)?ziffr\.net(?![\w.-])/i.test(text)) {
+    } else if (isValue && /^ziffr(?:base)?(?:url|address)$/i.test(pair) && /^=?https?:\/\/(?!replace-with)/i.test(text)) {
       value[key] = ADDRESS;
       removed.add(`Your Ziffr address in “${node}”`);
     } else {

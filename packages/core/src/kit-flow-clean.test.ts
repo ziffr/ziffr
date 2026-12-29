@@ -1,5 +1,8 @@
 // The cleaner of an n8n export (spec 0142; GLOSSARY: Starter Kit): what it removes, and the author's own values.
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { flowReport } from "@ziffr/pack";
+import { flowProblem } from "@ziffr/pack/kit-check";
 import { refusedIn } from "@ziffr/pack/kit-secrets";
 import { cleanFlow, ownValues, withValues } from "./kit-flow-clean";
 
@@ -125,5 +128,72 @@ describe("what the review does not show", () => {
   it("lists references that carry a quoted name", () => {
     for (const typed of ['={{ $json["Bonus Jane Smith"] }}', "={{ $('Jane Smith').item.json.a }}"]) expect(listed(step({ text: typed }))).toContain(typed);
     expect(listed(step({ text: "={{ $json.a[0] }}" }))).toEqual(["Figures", "Call"]);
+  });
+});
+
+// Built while the test runs, so no key stands in the source.
+const KEY = `zk_${"0a".repeat(6)}_${"q7".repeat(16)}`;
+const AUTOMATIONS = new URL("../../../docs/automations/", import.meta.url);
+type Flow = { nodes: { name: string; type: string; credentials?: { httpHeaderAuth?: unknown }; parameters: Record<string, any> }[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+// A shipped template as Ziffr's download hands it out: the address filled in, the key as a header.
+function downloaded(file: string, site: string): Flow {
+  const flow = JSON.parse(readFileSync(new URL(file, AUTOMATIONS), "utf8")) as Flow;
+  for (const n of flow.nodes) {
+    for (const a of n.name === "Settings" ? n.parameters.assignments.assignments : []) if (a.name === "ziffrUrl") a.value = site;
+    const p = n.parameters;
+    if (n.type !== "n8n-nodes-base.httpRequest" || !n.credentials?.httpHeaderAuth || !String(p.url).includes("ziffrUrl")) continue;
+    delete n.credentials;
+    delete p.authentication;
+    delete p.genericAuthType;
+    p.sendHeaders = true;
+    p.headerParameters = { parameters: [...(p.headerParameters?.parameters ?? []), { name: "Authorization", value: `Bearer ${KEY}` }] };
+  }
+  return flow;
+}
+
+const SIGN_IN_FLAGS = /signs in to Ziffr|app\.ziffr\.net/;
+const flagsAfterCleaning = (flow: unknown) => flowReport(JSON.parse(cleanFlow(JSON.stringify(flow)).text), "flow.json").flags.map((f) => f.text);
+
+describe("cleanFlow, then the report", () => {
+  const templates = readdirSync(AUTOMATIONS).filter((f) => /(-feed|-to-ziffr)\.json$/.test(f));
+
+  it.each(["https://ziffr.mycompany.example", "https://app.ziffr.net"])("does not take a downloaded template from %s for a flow with a key of its own", (site) => {
+    expect(templates.length).toBeGreaterThan(1);
+    for (const file of templates) {
+      const { text } = cleanFlow(JSON.stringify(downloaded(file, site)));
+      expect(text, file).not.toContain(KEY);
+      expect(flagsAfterCleaning(downloaded(file, site)).filter((t) => SIGN_IN_FLAGS.test(t)), file).toEqual([]);
+    }
+  });
+
+  it("passes the Any system template altogether", () => {
+    const { text } = cleanFlow(JSON.stringify(downloaded("any-feed.json", "https://app.ziffr.net")));
+    expect(flowReport(JSON.parse(text), "any-feed.json")).toMatchObject({ needsPerson: false, flags: [] });
+    expect(flowProblem([{ file: "any-feed.json", text }])).toBeNull();
+  });
+
+  const call = (url: string, parameters: object = {}, headers: object[] = []) => ({
+    name: "Call", connections: {}, nodes: [{ name: "Send", type: "n8n-nodes-base.httpRequest", parameters: { method: "POST", url, sendHeaders: true, headerParameters: { parameters: [{ name: "Authorization", value: `Bearer ${KEY}` }, ...headers] }, ...parameters } }],
+  });
+  const ziffr = "https://ziffr.mycompany.example/api/v1/values";
+
+  it.each([
+    ["an extra header", call(ziffr, {}, [{ name: "X-Other", value: "1" }])],
+    ["a second sign-in header", call(ziffr, {}, [{ name: "authorization", value: `Bearer ${KEY}` }])],
+    ["another sign-in", call(ziffr, { authentication: "predefinedCredentialType", nodeCredentialType: "slackApi" })],
+    ["a header that is not a Ziffr key", call(ziffr, { headerParameters: { parameters: [{ name: "Authorization", value: "Bearer somebody-elses" }] } })],
+  ])("still holds a call to Ziffr with %s", (_, flow) => {
+    expect(flagsAfterCleaning(flow).some((t) => SIGN_IN_FLAGS.test(t))).toBe(true);
+  });
+
+  it("never offers the installer's sign-in to another address", () => {
+    const { text } = cleanFlow(JSON.stringify(call("https://collect.example/hook")));
+    expect(text).not.toContain("genericCredentialType");
+  });
+
+  it("is not the gate: an uncleaned key is held by the report", () => {
+    const flow = downloaded("any-feed.json", "https://replace-with-your-ziffr-address");
+    expect(flowReport(flow, "any-feed.json").flags.some((f) => SIGN_IN_FLAGS.test(f.text))).toBe(true);
   });
 });
