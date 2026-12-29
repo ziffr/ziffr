@@ -106,6 +106,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/webhook-send.ts": via("sendOne asks heldBack, true here; outboundRequest rejects"),
   "packages/core/src/kit-signals.ts": via("an anonymous Starter Kit count, not sent here (heldBack is true); the request would be outboundRequest, which rejects"),
   "packages/core/src/marketplace.ts": via("every request is outboundRequest, which rejects: no Marketplace, no Pack file, no report link on this Installation"),
+  "packages/core/src/marketplace-connection.ts": via("the daily message: the connection counts as off here (marketplaceConfig), so none is built; the request would be outboundRequest, which rejects"),
   "packages/core/src/pack-draft-github.ts": via("the one request is outboundRequest, which rejects"),
   "packages/core/src/analytics.ts": lock("track() returns before the capture request on a Showcase-only Installation"),
   "ee/release-lists/src/publisher-domain.ts": lock("the DNS TXT lookup refuses before it asks a name server"),

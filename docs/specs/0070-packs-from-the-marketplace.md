@@ -10,7 +10,7 @@ Ziffr's own Packs are part of each release (spec 0052). A better or a new Pack t
 
 1. **Ziffr ships no built-in Packs.** Packs come from the Marketplace, on self-hosted Ziffr too.
 2. **Installing a Pack from a file stays for everyone**, so a company can share private Packs on a file share, and a server without internet access can use a file downloaded elsewhere. Exporting a Pack publishes nothing.
-3. **The Marketplace connection is on by default, openly.** Setup says so and one switch turns it off. Beyond what the Pack requests need, only a random Installation ID and the Ziffr version are sent, daily, so Ziffr can count self-hosted Installations roughly. It is documented for operators. It gives a count and no control over anyone's server. A server updated without anyone seeing a notice connects with the update: the owner knows of no self-hosted server yet.
+3. **The Marketplace connection is on by default, openly.** Setup says so and one switch turns it off. Beyond what the Pack requests need, only a random number for this server (the Count Number) and the Ziffr version are sent, daily, so Ziffr can count self-hosted Installations roughly. It is documented for operators. It gives a count and no control over anyone's server. A server updated without anyone seeing a notice connects with the update: the owner knows of no self-hosted server yet.
 4. **When the Marketplace cannot be reached**, the person sees a page saying that the Marketplace is not reachable at the moment and to check back later.
 5. **Nothing of this goes into release 0.21.0.** Until the Marketplace is up and running with the same Packs, every release ships them inside the app, the private Packs of #1410 included. Then they are removed from the app.
 
@@ -35,15 +35,15 @@ Checked on 2026-11-28 against `main` at `544c2e0f5`.
 
 | State | Meaning | What is sent |
 | --- | --- | --- |
-| **On** | The default: nothing chosen, switched on, or `ZIFFR_MARKETPLACE=on` | The requests below |
-| **Off** | Switched off on the setup screen or in the Installation Settings, or `ZIFFR_MARKETPLACE=off` | Nothing |
+| **On** | The default: nothing chosen, switched on, or `ZIFFR_MARKETPLACE` empty, `on`, `1`, `true` or `yes` | The requests below |
+| **Off** | Switched off on the setup screen or in the Installation Settings, or `ZIFFR_MARKETPLACE=off`, or any other value (a mistyped off does not connect; the page says it is not understood) | Nothing |
 
 The environment wins over the page, as for every Installation Setting. An empty value counts as unset. Today empty means off, so the upgrade notes say it.
 
 ### A new Installation
 
 - The step where the first Installation Admin claims the Installation says what the connection does, in these words or close to them: "Ziffr gets ready-made Packs from the Marketplace. Once a day it also sends a random number for this server and the Ziffr version, so we can count how many servers run Ziffr. Nothing about your people or numbers is sent." A switch, **Connect to the Marketplace**, is on. Finishing the step saves what the switch shows.
-- **Nothing is sent before the Installation is in use**: before that step is finished, or, where it is never shown, before there is a Workspace besides the demo.
+- **Nothing at all is sent before set-up is finished**, no request of any kind: before that step is finished (or an Installation Admin saved the switch on the page), or, where it is never shown, before there is a Workspace besides the demo. A state that cannot be read counts as off, so an off chosen at the step that could not be saved is not lost.
 - An Installation set up only through its environment never shows the step. It is connected unless `ZIFFR_MARKETPLACE=off`. Its Installation Admins see the same text and switch on their next visit, and the server log and the self-hosting guide name the variable.
 
 ### An existing Installation, after the upgrade
@@ -51,7 +51,7 @@ The environment wins over the page, as for every Installation Setting. An empty 
 **It is connected by the upgrade unless it had chosen off.**
 
 - A choice of off, on the page or in the environment, is kept. Everything else is on, and the daily message starts with the next scheduled run.
-- Installation Admins see a notice once: the text above and the switch. It does not hold back the message.
+- Installation Admins see a notice once: the text above and the switch. It does not hold back the message. Keeping things as they are records only that the notice was seen and saves no setting.
 - The release notes, the self-hosting guide and one server log line at start say it, and how to switch it off before upgrading.
 
 ### What is sent
@@ -63,20 +63,20 @@ All requests go from Ziffr's server, never a browser, to the Marketplace address
 | Search and newest Packs | A person opens or searches a Pack list | Search words, at most 100 characters |
 | A version's file | A person previews or takes a Pack | The Pack's id and version |
 | `POST v1/updates` | At most daily, when an Owner or Admin opens the Packs page | The Installation's list of installed Marketplace Packs with their oldest versions, and Ziffr's version. Never by Workspace |
-| **`POST v1/installations`** (new) | Once in 24 hours, from the hourly scheduled jobs. An Installation that runs none is not counted | `{ "installation": "<random id>", "ziffr": "<version>" }` and nothing else |
+| **`POST v1/installations`** (new) | Once in 24 hours, from the hourly scheduled jobs. An Installation that runs none is not counted | `{ "installation": "<Count Number>", "ziffr": "<version>" }` and nothing else |
 
-- **The Installation ID** is a random UUID made on the Installation when it first sends. It is derived from nothing. The Installation Settings show it. It is kept when the connection is turned off and sent nowhere then. A restored or copied database keeps it, so the count treats copies as one.
-- **The ID travels only in `v1/installations`.** No search, download or updates request holds it.
+- **The Count Number** is derived one-way from the Installation ID, for this message only: an HMAC under a random key made in the database and sent nowhere, written in the shape of a random UUID. Whoever knows the Installation ID, as a License does, cannot compute it, so the count is not linkable to a License. The Installation Settings show it. A restored or copied database keeps it, so the count treats copies as one.
+- **The Count Number travels only in `v1/installations`.** The Installation ID is never sent to the Marketplace.
 - **The answer is ignored** beyond success or failure: no body is read, nothing is changed by it. A failure is not retried before the next day and shows nowhere but in the Installation Settings.
 - Never sent: a Workspace's name, id or data, a person, an address or domain of the Installation, how many Workspaces or people it has.
-- The demo, a demo-only Installation (ADR 0016), CI and tests send nothing.
+- The demo, a demo-only Installation (ADR 0016), CI and tests send nothing. On a Showcase-only Installation (spec 0101) the connection is off whatever is configured.
 - The Installation Settings show the state, the last message sent (its exact text) and when the Marketplace last answered.
 
 ### What the Marketplace keeps
 
 | What | Kept | For how long |
 | --- | --- | --- |
-| Per Installation ID: first day seen, last day seen, latest version | In the service's database | Deleted 13 months after the last day seen |
+| Per Count Number: first day seen, last day seen, latest version | In the service's database | Deleted 13 months after the last day seen |
 | Counts per day and version, without ids | The result | No limit |
 | Network (IP) address | Used to answer and to limit requests | Never stored beside an Installation ID, search words or a list of Packs. Access logs that hold it are deleted after 7 days; limit counters hold a keyed hash for 24 hours |
 

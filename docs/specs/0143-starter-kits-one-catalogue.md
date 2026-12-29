@@ -30,7 +30,7 @@ A listing names its pictures. The Installation's server fetches them; a browser 
 
 | Gap | Solution |
 | --- | --- |
-| **No Marketplace Keys in releases** (`MARKETPLACE_PUBLIC_KEYS` is empty) | A release ships the public signing and reserve keys. **Needed from the owner:** a real reserve key, kept offline, and both public halves |
+| **No Marketplace Keys in releases** (`MARKETPLACE_PUBLIC_KEYS` was empty; filled 2026-12-29) | A release ships the public signing and reserve keys. **Needed from the owner:** a real reserve key, kept offline, and both public halves |
 | **Published kits are older than `packs/`** | Publish every kit, private ones included, with the `@ziffr` account, and publish again whenever `packs/` changes (a check in CI says when they differ) |
 | **Demo reset** and **Showcase builds** install kits with no person and maybe no network | They keep reading `packs/` from the image. It is build material: never listed, searched or offered on any screen |
 | **"Set up Ziffr operations"** and **"Set up Workspace usage"** | Their two kits ship with the button, because they match the figures that release counts (open question 1) |
