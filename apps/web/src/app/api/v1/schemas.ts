@@ -1014,7 +1014,7 @@ export const PutWidgetSettings = z.object({
   metrics: z.array(z.string().max(200)).max(50).optional(),
   title: z.string().max(200).nullable().optional(),
   design: z.string().max(120).optional().describe("With view design: the View Design's name."),
-  settings: z.record(z.string(), z.unknown()).optional().describe("Only settings that hold no Metric id; null removes one."),
+  settings: z.record(z.string(), z.unknown()).optional().describe("Only settings that hold no Metric id; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too."),
   confirmReveal: z.boolean().optional().describe("As on POST /dashboards/{id}/widgets."),
 }).strict();
 

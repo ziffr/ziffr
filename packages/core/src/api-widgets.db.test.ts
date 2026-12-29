@@ -97,4 +97,23 @@ describe("a widget's settings through a key", () => {
     const row = await must(db().from("widgets").select("settings").eq("id", widget).single());
     expect((row!.settings as { showNotes?: boolean }).showNotes).toBeUndefined();
   });
+
+  it("pins an analysis by slugs, reads it back without ids, and refuses a hidden Metric and a key that may not save analyses", async () => {
+    const { w, owner, board, key } = await setup();
+    const other = await w.person("member");
+    const orders = await w.metric(owner, { name: "Orders" });
+    const visitors = await w.metric(owner, { name: "Visitors" });
+    const hidden = await w.metric(other, { name: "Payroll secret" });
+    const k = await key(["dashboards:read", "dashboards:write", "analyses:write"]);
+    const ask = (metric: { slug: string }) => ({ view: "analysis", settings: { analysis: { method: "forecast", slots: { metric: [metric.slug] } } } });
+    const made = await saveWidgetSettingsWithKey(k, board, ask(orders));
+    expect(made).toMatchObject({ view: "analysis", settings: { analysis: { method: "forecast", slots: { metric: [orders.slug] } } }, leftOut: [] });
+    const changed = await saveWidgetSettingsWithKey(k, board, { widget: made.id, ...ask(visitors) });
+    expect(changed.settings).toMatchObject({ analysis: { slots: { metric: [visitors.slug] } } });
+    expect((await db().from("widgets").select("metric_ids").eq("id", made.id).single()).data!.metric_ids).toEqual([visitors.id]);
+    await expect(saveWidgetSettingsWithKey(k, board, ask(hidden))).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveWidgetSettingsWithKey(k, board, { widget: made.id, ...ask(hidden) })).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveWidgetSettingsWithKey(await key(["dashboards:write"]), board, ask(orders))).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveWidgetSettingsWithKey(k, board, { view: "analysis" })).rejects.toBeInstanceOf(Unusable);
+  });
 });

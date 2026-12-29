@@ -1040,7 +1040,7 @@ function registerTemplateFiles(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("save_widget_settings", {
     title: "Add a widget with settings, or change one",
-    description: "Adds a widget (also a Note, story or View Design widget) with its settings, or changes the one named in `widget` (the dashboard keeps its earlier Version). On a dashboard shown outside Ziffr no words are written. Only when the user asks, after they confirmed what changes.",
+    description: "Adds a widget (also a Note, story, View Design or pinned analysis widget: view analysis with settings.analysis = {method, slots, settings}) with its settings, or changes the one named in `widget` (the dashboard keeps its earlier Version). On a dashboard shown outside Ziffr no words are written. Only when the user asks, after they confirmed what changes.",
     inputSchema: {
       dashboard: z.number().int().positive(), widget: z.number().int().positive().optional(), view: z.string().max(40).optional(),
       metrics: z.array(z.string().max(200)).max(50).optional(), title: z.string().max(200).nullable().optional(), design: z.string().max(120).optional(),

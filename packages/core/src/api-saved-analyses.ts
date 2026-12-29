@@ -33,8 +33,8 @@ async function mine(person: Actor): Promise<ApiSavedAnalysis[]> {
   });
 }
 
-/** The recipe a program's question stands for, or a refusal. */
-async function recipeOf(person: Actor, q: AnalysisQuestion): Promise<PinnedRecipe> {
+/** The recipe a program's question stands for, or a refusal. Also what a pinned analysis's settings take (api-widgets.ts). */
+export async function recipeOf(person: Actor, q: AnalysisQuestion): Promise<PinnedRecipe> {
   const metrics = await getMetrics(person.workspaceId);
   const seen = await visibleToPrograms(person.workspaceId, person.personId, metrics);
   const id = (slug: string) => {
