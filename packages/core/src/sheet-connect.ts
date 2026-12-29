@@ -17,6 +17,7 @@ import { changeable, mayChangeAllFed } from "./github-connect";
 import { assertNotMadeUp } from "./made-up-person";
 import { beginnerFile, SHEET_FILE_NAME, sheetLocation, type SheetSignIn, type SheetTool } from "./sheet-connect-file";
 import { trialEnded } from "./trials";
+import { workspaceToday } from "./workspace-clock";
 import { getMetrics } from "./workspace-data";
 
 export type { SheetTool };
@@ -183,7 +184,7 @@ export async function connectSheet(actor: Actor, tool: SheetTool, numbers: unkno
   const where = sheetLocation(tool, link);
   const { feedId, ids } = await saveFeed(actor, tool, numbers);
   const earlier = await earlierKeys(actor.workspaceId, tool, feedId);
-  const keyName = keyPrefix(tool) + new Date().toISOString().slice(0, 10);
+  const keyName = keyPrefix(tool) + (await workspaceToday(actor.workspaceId));
   const made = await automationTemplateFor(actor, siteUrl, { template: TEMPLATE[tool], metrics: ids, feed: { id: feedId }, makeKey: true }, n8nReaches, webhookBase, keyName);
   // Only after the new key is made: a failure before leaves the running workflow as it was.
   for (const id of earlier) await revokeFeedKey(actor, id);

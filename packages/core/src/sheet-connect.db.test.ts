@@ -6,6 +6,7 @@ import { addFeedToMetric, createFeed, createFeedKey } from "./feeds";
 import type { Actor } from "./actor";
 import { connectSheet, sheetConnectState, type SheetTool } from "./sheet-connect";
 import { workspace } from "./test/db-fixtures";
+import { workspaceToday } from "./workspace-clock";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -67,7 +68,7 @@ describe("connecting a spreadsheet", () => {
     await createFeedKey(w.me, feedId, { name: "By hand", expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
     await download(w.me, "google", [revenue]);
     const { data } = await db().from("access_keys").select("name, revoked_at").eq("workspace_id", w.me.workspaceId).order("id");
-    const name = `Google Sheet page, ${new Date().toISOString().slice(0, 10)}`;
+    const name = `Google Sheet page, ${await workspaceToday(w.me.workspaceId)}`;
     expect(data!.map((k) => [k.name, !!k.revoked_at])).toEqual([[name, true], ["By hand", false], [name, false]]);
   });
 
