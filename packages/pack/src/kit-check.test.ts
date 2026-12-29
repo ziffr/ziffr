@@ -196,7 +196,7 @@ describe("the Ziffr address still to be filled in", () => {
     expect(sent(url)).toBe("");
   });
 
-  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS'@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS]x@nas"])("is not taken when the address reads on to another host: %s", (url) => {
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS'@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS]x@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS),@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS).@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS @nas/x"])("is not taken when the address reads on to another host: %s", (url) => {
     expect(sent(url)).toContain("private machine");
   });
 
@@ -233,6 +233,11 @@ describe("code that reads like something private", () => {
     ["call + 86400000", "phone number"],
     ["(CN) + 86400000 1234", "phone number"],
     ["(mobile) +49 170 1234567", "phone number"],
+    ["+49 30/12/1985", "phone number"],
+    ["0049 30/12/1985", "phone number"],
+    ["T00:00:00.0170 1234567", "phone number"],
+    ["T00:00:00 49 170 1234567", "phone number"],
+    ["see https://www.zohoapis.com,)@nas", "private machine"],
     ["see https://nas, then", "private machine"],
     ["see https://nas.local, then", "private machine"],
     ["see http://printer, then", "private machine"],
