@@ -80,7 +80,8 @@ describe("before and after on a weekly Metric with under a year of history", () 
       const t = afterDateTakeaway("Visits", points, "week", points[60].period, unit, ctx);
       if (/about 1 case in 20/.test(t.sentence ?? "")) found++;
     }
-    // 45 of 100 measured on this series with the 95 % bar (it was 70 of 100 at the 80 % range, which called a Metric with no change changed 1 time in 5).
-    expect(found).toBeGreaterThanOrEqual(40);
+    // 21 of 100 measured: with 60 weeks a claim is also held back where carry-over cannot be ruled out (issue 2504, `cannotRuleOutCarry`; it was
+    // 45 of 100 without). Accepted on purpose: better to say nothing than to call a drift a change.
+    expect(found).toBeGreaterThanOrEqual(21);
   });
 });
