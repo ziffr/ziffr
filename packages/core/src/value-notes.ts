@@ -408,7 +408,7 @@ export async function writeValueNote(actor: Actor, input: { metricId: number; pe
   const words = wordsOf(input.words);
   const saidOf = await saidOfAtWrite(ws, s.metric.id, input.period, target ? target.value : s.calculated!);
   const entries = await noteEntries(ws, s.metric.id, input.period);
-  const there = noteThreads(entries).find((t) => stands(s, t) && t.latest.words === words && t.latest.said_of === saidOf && t.first.observation_id === (target?.id ?? null));
+  const there = noteThreads(entries).find((t) => stands(s, t) && t.latest.words === words && t.latest.said_of === saidOf && t.first.observation_id === (target?.id ?? null) && (!by.ownOnly || t.first.author_id === actor.personId));
   if (there) return { id: there.first.id };
   if (entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD) throw new Refused(NOTES_FULL);
   return { id: await addEntry(ws, { metric_id: s.metric.id, period_start: input.period, note_id: null, kind: "written", observation_id: target?.id ?? null, words, said_of: saidOf, author_id: actor.personId, source: by.source ?? "web_form", added_later: await isAfterApprovalOrLock(ws, s.metric.id, input.period) }) };

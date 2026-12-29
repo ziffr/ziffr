@@ -179,7 +179,8 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Add a note to a value",
     description: "Adds a Value Note to a value already there, as the key's creator: on a value they sent, or on any if they are the Metric Owner or an Editor and the key may read metrics. The same words on the same value again add nothing. Send only words a person gave about the value.",
     errors: [
-      { status: 422, description: "`unprocessable`: there is no value they can write on, or the words cannot be kept. A key that may not read metrics gets one general message where the reason would tell something about the period." },
+      { status: 404, description: "`not_found`: the Metric is unknown to this key, or, for a key that may read metrics, there is no value there that its creator can write on." },
+      { status: 422, description: "`unprocessable`: the words or the period cannot be kept. A key that may not read metrics also gets this, with one general message, when there is no value it can write on or the reason would tell something about the period." },
     ],
   },
   {

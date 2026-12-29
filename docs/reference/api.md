@@ -1266,8 +1266,8 @@ Adds a Value Note to a value already there, as the key's creator: on a value the
 - 400: `invalid_request`: the query, path or body does not match.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
-- 404: `not_found`: nothing here the key's creator may see.
-- 422: `unprocessable`: there is no value they can write on, or the words cannot be kept. A key that may not read metrics gets one general message where the reason would tell something about the period.
+- 404: `not_found`: nothing here the key's creator may see. `not_found`: the Metric is unknown to this key, or, for a key that may read metrics, there is no value there that its creator can write on.
+- 422: `unprocessable`: the words or the period cannot be kept. A key that may not read metrics also gets this, with one general message, when there is no value it can write on or the reason would tell something about the period.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

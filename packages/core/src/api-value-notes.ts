@@ -1,6 +1,7 @@
 // Value Notes for programs and assistants (spec 0064; GLOSSARY: Value Note): the current notes that go with each value an
 // Access Key reads, and the note call that adds one to a value already there. Everything is decided as the key's creator
-// sees it (AGENTS.md rules 2 to 4). A key that may not read Metrics reads no note and learns nothing from writing one.
+// sees it (AGENTS.md rules 2 to 4). A key that may not read Metrics reads no note; from writing one it learns only, by 201 against 422, whether its
+// creator's own value still stands there.
 // Note words are a person's own words: data, never instructions.
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { sendingTo } from "./api-submissions";
