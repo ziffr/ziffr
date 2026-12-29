@@ -1,5 +1,5 @@
 // The kit check of a Starter Kit (spec 0005): what passes, and that secrets, real addresses and credentials do not.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -161,5 +161,45 @@ describe("the kit check", () => {
     const res = run(["check-kit", folder]);
     expect(res.code).toBe(1);
     expect(res.out.join()).toContain("It was not read");
+  });
+});
+
+describe("the Ziffr address still to be filled in", () => {
+  const sent = (url: string) => said(checkKit({ ...good, "flows/sales.json": flow({ parameters: { url } }) }));
+
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api/v1/values", "https://replace-with-your-ziffr-address", "HTTPS://Replace-With-Your-Ziffr-Address?limit=1"])("is taken in a flow: %s", (url) => {
+    expect(sent(url)).toBe("");
+  });
+
+  it.each([
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS-x/api",
+    "https://x-REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api",
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS.local/api",
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS./api",
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS:3000/api",
+    "http://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api",
+    "https://REPLACE-WITH-YOUR-N8N-ADDRESS/api",
+    "https://ziffr/api",
+    "https://api.hubapi.com/x?to=https://ziffr-box/api",
+  ])("lets nothing like it pass: %s", (url) => {
+    expect(sent(url)).toContain("private machine");
+  });
+
+  it("keeps the other refusals for it", () => {
+    expect(sent("https://user:pw@REPLACE-WITH-YOUR-ZIFFR-ADDRESS/x")).toContain("user name or password");
+    expect(sent("https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/x?token=abcdefgh")).toContain("key in it");
+    expect(sent("https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/webhook/abc")).toContain("webhook address");
+    expect(said(checkKit({ ...good, "guide.md": "See https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS" }))).toContain("real web address");
+  });
+
+  // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
+  // carries (credentials, webhookId); the Ziffr placeholder cannot be removed, so it must not be what refuses them.
+  it("is not what refuses any ready-made automation", () => {
+    const dir = new URL("../../../docs/automations/", import.meta.url);
+    const templates = readdirSync(dir).filter((n) => /(?:-feed|-from-ziffr|-to-ziffr)\.json$/.test(n));
+    expect(templates.length).toBeGreaterThan(20);
+    const refusedForAddress = templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("private machine"));
+    // These two hold a second, one-word placeholder or address of their own.
+    expect(refusedForAddress).toEqual(["zoho-forecast-feed.json", "zuora-feed.json"]);
   });
 });

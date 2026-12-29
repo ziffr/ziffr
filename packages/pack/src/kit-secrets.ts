@@ -38,6 +38,9 @@ const ENCODED = /%(?:[0-7][0-9a-f]|[cd][0-9a-f]%[89ab][0-9a-f]|e[0-9a-f](?:%[89a
 const decoded = (s: string) => s.replace(ENCODED, (c) => { try { return decodeURIComponent(c); } catch { return c; } });
 // What a sender may have encoded twice (an address inside an address).
 const twice = (s: string) => decoded(decoded(s));
+// Where the installer or the Stack Helper puts the Ziffr address into a ready-made automation; it names no machine.
+// Compared with the whole authority, so no port, login, suffix or other one-word host passes with it.
+const ZIFFR_PLACEHOLDER = "replace-with-your-ziffr-address";
 // How many addresses deep one address inside another is still judged; a fixed depth keeps the work bounded.
 const NESTED = 2;
 
@@ -69,6 +72,7 @@ function judgeAddresses(text: string, place: TextPlace, found: Set<string>, dept
     if (!host || /[{}$<]/.test(host) || RESERVED.test(host)) continue;
     if (HOOK.test(host.toLowerCase() + rest.slice(authority.length))) found.add("holds a webhook address, which works as a password");
     else if (place === "words") found.add("holds a real web address");
+    else if (place === "flow" && scheme === "https" && authority.toLowerCase() === ZIFFR_PLACEHOLDER) continue;
     else if (place === "flow" && (!/^(?:https?|wss)$/.test(scheme) || !/\.[a-z]{2,}$/i.test(host) || /\.(?:local|internal|lan|corp|home)$/i.test(host)))
       found.add("holds the address of a private machine or service; a flow may name only public web services");
   }
