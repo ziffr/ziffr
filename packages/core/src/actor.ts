@@ -15,6 +15,8 @@ export type Actor = {
   key?: undefined;
   /** Set only by `creatorOf` below, for an Access Key's creator (every api-*.ts): it still acts as the person, but the key's limits hold, so nothing offered by another Workspace is read for it. */
   viaKey?: true;
+  /** Set only by `hierarchyDefinerOf` below, with `viaKey`: the one thing otherwise closed to a key that this Actor may do, reading and changing Hierarchy definitions (ee/hierarchies api.ts, spec 0142). */
+  keyDefinesHierarchies?: true;
   /** Set with `viaKey` by `creatorOf`: the key's name as shown after "via" (already shortened and with its links broken, see `viaName`), so a reply written through the key says so. */
   viaLabel?: string;
   /** Set only by api-workspace-write.ts: a Workspace setter makes every check it would make and returns before it writes anything, so a call that changes several settings is all or nothing. */
@@ -29,6 +31,10 @@ export type KeyActor = Omit<Actor, "key"> & { key: { id: string; scopes: string[
  * `viaKey`, so the key's limits hold and nothing offered by another Workspace is read for it (spec 0100 decision 10; `offered-canvas.ts`
  * `forThemselves`). A local copy that forgot the mark would let a key read an offered id; offered-saved-analysis.guard.test.ts forbids one. */
 export const creatorOf = (actor: Actor | KeyActor, viaLabel?: string): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, viaKey: true, ...(viaLabel ? { viaLabel } : {}) });
+
+/** `creatorOf` for the Hierarchy definitions alone (spec 0142): Hierarchies are otherwise for persons, so only ee/hierarchies api.ts,
+ * which checks the key's scope first, makes this. The creator's role is read again where it is used, and every other limit of a key holds. */
+export const hierarchyDefinerOf = (actor: KeyActor): Actor => ({ ...creatorOf(actor), keyDefinesHierarchies: true });
 
 /** A Feed Key acting for its Feed (GLOSSARY: Feed, Feed Key; spec 0012). It is nobody: it has no person and no role,
  * so no function written for people or their keys accepts it (they need `personId`). Only the Feed functions take it. */

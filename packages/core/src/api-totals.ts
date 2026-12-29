@@ -1,7 +1,7 @@
 // A Total for programs (GLOSSARY: Total; spec 0058; #3809), so that its definition can be moved from one Ziffr into
-// another. It reads the list of Metrics it adds up, makes a Total and adds to one, all as the key's creator. Nothing is
-// taken away here: ending or removing a part changes past totals, and opening a Total shows numbers to more people, so
-// those stay on its page.
+// another. It reads the list of Metrics it adds up, makes a Total, and adds to, ends and takes out parts, all as the
+// key's creator. Opening a Total shows numbers to more people: no program opens or closes one (spec 0058), and an open
+// Total is changed on its page only, where its owner confirms it.
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { visibleToPrograms } from "./access";
 import { auditedAsActor } from "./audit-log";
@@ -11,7 +11,8 @@ import { MetricChangeRefused, nameOf } from "./api-metrics";
 import { db } from "./db";
 import { editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { openOne } from "./sealed-columns";
-import { addTotalPart, checkTotalAdditions, createTotal, setTotalTargets } from "./total-changes";
+import { periodStart } from "./periods";
+import { addTotalPart, checkTotalAdditions, createTotal, removeTotalPart, setTotalPartPeriods, setTotalTargets } from "./total-changes";
 import { readParts } from "./total-parts";
 import { firstValueMark } from "./total-rules";
 import type { Metric, Period, Polarity } from "./types";
@@ -94,12 +95,16 @@ function idOf(bySlug: ReadonlyMap<string, Metric>, slug: string): number {
   return m.id as number;
 }
 
-/** Adds Metrics to a Total and chooses where its target comes from (scopes metrics:edit and metrics:read, since it answers
+/** What a program may change of a Total, its Metrics by slug: `add` some, `end` some (counted up to the period of the day
+ * `until`, or from then on again with null), `remove` some altogether, which changes past sums, and choose `targets`. */
+export type ApiTotalChange = { add?: ApiTotalPartInput[]; end?: { metric: string; until: string | null }[]; remove?: string[]; targets?: "own" | "parts" };
+
+/** Adds, ends and takes out Metrics of a Total and chooses where its target comes from (scopes metrics:edit and metrics:read, since it answers
  * with the Total), for its owner and Editors. A change that names nothing is refused.
- * A Metric already listed is left as it is, so a repeated run changes nothing, and every Metric is checked before any
- * is added. An open Total is changed on its page only, where its owner confirms it. An assistant may not switch to the
+ * A Metric already listed is left as it is, and one to remove that is not listed is passed over, so a repeated run changes
+ * nothing; every Metric is checked before anything is changed. An open Total is changed on its page only, where its owner confirms it. An assistant may not switch to the
  * parts' targets while the Total has a target range or a Target Series of its own, which that would take away. */
-export async function changeTotalWithKey(actor: KeyActor, slug: string, change: { add?: ApiTotalPartInput[]; targets?: "own" | "parts" }, call: AppearanceCall = {}): Promise<ApiTotal> {
+export async function changeTotalWithKey(actor: KeyActor, slug: string, change: ApiTotalChange, call: AppearanceCall = {}): Promise<ApiTotal> {
   assertScope(actor, "metrics:edit");
   assertScope(actor, "metrics:read");
   const creator = creatorWhoMayCreate(actor);
@@ -109,22 +114,40 @@ export async function changeTotalWithKey(actor: KeyActor, slug: string, change: 
   // The edit right is checked before any slug is looked up or anything is told back, also when nothing changes.
   await editableMetric(creator, total.id as number, "this Total");
   if (!total.total) throw new MetricChangeRefused("That Metric is not a Total.");
-  if (!change.add?.length && change.targets === undefined) throw new MetricChangeRefused("Say which Metrics to add, or where the target comes from.");
+  if (!change.add?.length && !change.end?.length && !change.remove?.length && change.targets === undefined)
+    throw new MetricChangeRefused("Say which Metrics to add, end or remove, or where the target comes from.");
+  // The app's operations refuse an open Total one by one; refused here as a whole, also when nothing would change.
+  if (total.total.open) throw new MetricChangeRefused("This Total is open. It is changed on its page, where its owner confirms it.");
+  const ending = (change.end ?? []).map((e) => ({ id: idOf(bySlug, e.metric), slug: e.metric, until: e.until }));
+  const removing = (change.remove ?? []).map((s) => idOf(bySlug, s));
   const adding = (change.add ?? []).map((a) => ({ id: idOf(bySlug, a.metric), from: a.from }));
   if (change.targets === "parts" && total.total.targets !== "parts" && (await isAssistants(actor, call))) {
     const series = (await getSeriesValues(actor.workspaceId, [total.id as number])).targets[total.id as number];
     if ((total.target_min ?? total.target_max ?? null) !== null || series?.length)
       throw new MetricChangeRefused("This Total has a target of its own, which the parts' targets would take away. That is chosen on its page.");
   }
-  const have = new Set(((await readParts(actor.workspaceId))[total.id as number] ?? []).map((p) => p.part));
+  const named = [...adding, ...ending].map((a) => a.id);
+  if (removing.some((id) => named.includes(id)) || adding.some((a) => ending.some((e) => e.id === a.id)))
+    throw new MetricChangeRefused("Name a Metric once: to add, to end or to remove.");
+  const listing = (await readParts(actor.workspaceId))[total.id as number] ?? [];
+  const have = new Set(listing.map((p) => p.part));
   const [today, yearStart] = await Promise.all([workspaceToday(actor.workspaceId), yearStartFor(actor.workspaceId, total.period as Period)]);
   // A Metric named twice is added once, with what was said last.
   const fresh = [...new Map(adding.filter((a) => !have.has(a.id)).map((a) => [a.id, a])).values()]
     .map((a) => ({ partId: a.id, from: a.from === "first_value" ? firstValueMark(total.period as Period, yearStart) : a.from ?? today }));
+  for (const e of ending) {
+    const part = listing.find((p) => p.part === e.id);
+    if (!part) throw new MetricChangeRefused(`“${String(e.slug).slice(0, 100)}” is not in this Total.`);
+    if (e.until !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(e.until) || Number.isNaN(Date.parse(e.until)) || periodStart(e.until, total.period as Period, yearStart) < part.first))
+      throw new MetricChangeRefused("Say the last day counted, not before the first period counted.");
+  }
   const keyName = await nameOf(actor);
   await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
     await checkTotalAdditions(creator, total.id as number, fresh);
+    // Never confirmOpen: a Total opened meanwhile is refused. Ending runs first, since counting a part again can be refused.
+    for (const e of ending) await setTotalPartPeriods(creator, total.id as number, e.id, { last: e.until });
     for (const a of fresh) await addTotalPart(creator, total.id as number, a.partId, a.from);
+    for (const id of new Set(removing)) if (have.has(id)) await removeTotalPart(creator, total.id as number, id);
     if (change.targets !== undefined) await setTotalTargets(creator, total.id as number, change.targets);
   })).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   return getTotalWithKey(actor, total.slug);
