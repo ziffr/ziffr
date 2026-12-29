@@ -283,3 +283,20 @@ elif grep -q '^COMPOSE_PROFILES=.*automation' .env; then
 fi
 docs="Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"
 if [ -n "${ZIFFR_DEV_STACK:-}" ]; then say "$docs"; else say "Settings: $(pwd)/.env. $docs"; fi
+
+# The newest released Ziffr as "1.2.3", or nothing when it cannot be asked. One request to GitHub, nothing sent with it.
+latest_release() {
+  { curl -s -I -m 3 -o /dev/null -w '%{redirect_url}' https://github.com/ziffr/ziffr/releases/latest 2> /dev/null || true; } \
+    | sed -n 's|^https://github\.com/ziffr/ziffr/releases/tag/v\([0-9]\{1,4\}\.[0-9]\{1,4\}\.[0-9]\{1,4\}\)$|\1|p'
+}
+# True when release $1 is newer than release $2.
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
+# Says when there is a newer Ziffr than this installer brings. Silent offline, with ZIFFR_UPDATE_CHECK=false, and in a
+# developer stack, whose own script says it.
+if [ "$ZIFFR_VERSION" != 0.0.0-dev ] && [ -z "${ZIFFR_DEV_STACK:-}" ] && ! grep -qE '^ZIFFR_UPDATE_CHECK=.?false' .env; then
+  latest=$(latest_release)
+  if [ -n "$latest" ] && newer "$latest" "$ZIFFR_VERSION"; then
+    say ""
+    say "Ziffr $latest is available (you have $ZIFFR_VERSION). To update, run here: sh update.sh"
+  fi
+fi

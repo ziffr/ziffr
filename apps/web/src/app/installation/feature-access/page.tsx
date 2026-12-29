@@ -47,7 +47,7 @@ export default async function FeatureAccessPage() {
         ))}
       </ul>
       <div className="mt-12">
-        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "tips", "feedback", "exports"]} />
+        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "tips", "feedback", "exports", "updates"]} />
       </div>
       <section aria-labelledby="marketplace-state" className="mt-8 layout-reading space-y-2 text-sm">
         <h2 id="marketplace-state" className="text-lg font-medium">What the Marketplace connection sends</h2>

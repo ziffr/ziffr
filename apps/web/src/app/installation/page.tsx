@@ -15,6 +15,8 @@ import { installationClaimed, isInstallationAdmin, prepareSetupCode } from "@zif
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
 import { installationSettingsView } from "@ziffr/core/installation-settings";
 import { installationNeeds } from "@ziffr/core/installation-needs";
+import { updateNotice } from "@ziffr/core/update-check";
+import { UpdateCommand } from "@/components/update-notice";
 import { installationUsage, type UsageDay } from "@ziffr/core/installation-usage";
 import { PageHeader } from "@/components/page-header";
 import { ClaimForm } from "./claim";
@@ -63,6 +65,8 @@ export default async function InstallationPage() {
     if (adminMfaSetting() === "required" && (secondFactorState(actor.assurance, "required") !== "ok" || (await secondFactorStatus(actor)).lockedUntil)) redirect(SECOND_FACTOR_PATH);
     const version = ziffrVersion();
     const [health, view, days, wants, market] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor), marketplaceConnectionView(actor)]);
+    // The same notice as in the menu, shown here for as long as this Installation is behind.
+    const update = await updateNotice(actor).catch(() => null);
     // What needs the people who run this Installation, from what Ziffr records anyway; each links to the exact field.
     const needs: { key: string; words: string; href: string }[] = [];
     const mail = view.sections.find((s) => s.id === "mail");
@@ -88,6 +92,14 @@ export default async function InstallationPage() {
         {!(await atAdminAddress()) && <DesktopOnly path="/installation" />}
         <div className="layout-reading space-y-10 text-sm">
           {market.noticeDue && <MarketplaceNotice words={MARKETPLACE_CONNECTION_WORDS} on={market.on} waiting={market.waiting} fixed={market.fixed} />}
+          {update?.admin && (
+            <section aria-labelledby="update-heading" className="space-y-2">
+              <h2 id="update-heading" className="text-lg font-medium">Update available</h2>
+              <p>Ziffr {update.latest} is available (you have {update.running}). To update, run this on the computer where Ziffr is installed:</p>
+              <UpdateCommand {...update.admin} />
+              <p><a href={update.notesUrl} target="_blank" rel="noreferrer" className={LINK}>What&apos;s new</a></p>
+            </section>
+          )}
           <section aria-labelledby="needs-heading" className="space-y-3">
             <h2 id="needs-heading" className="text-lg font-medium">Needs you</h2>
             {needs.length ? (
