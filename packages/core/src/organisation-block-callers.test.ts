@@ -44,6 +44,8 @@ const IN_CORE = core([
   "solutions",
   // A Feed Proposal is confirmed and claimed as its proposer: a person blocked here is refused before a key is made.
   "feed-proposals",
+  // Connecting a repository, and every pass and run after it, acts as the person in that Workspace: a person blocked there gets nothing.
+  "github-connect",
   // A Closed Workspace: its Owners and Admins download it, and its Owners are mailed; a person blocked or paused there gets neither.
   "workspace-closed-download", "workspace-closing-mail",
 ]);
