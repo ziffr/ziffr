@@ -2,7 +2,7 @@
 // failing fetches, idempotency keys and the period arithmetic. The same against the real app is in test/.
 import { describe, expect, it, vi } from "vitest";
 import type { FeedItem, FeedItemResult, FeedMetric } from "@ziffr/sdk";
-import { defineFeed, periodEnd, periodStart, recentPeriods, runFeed, shiftPeriod, summary, type FetchContext } from "./index";
+import { defineFeed, periodEnd, periodStart, recentPeriods, runFeed, shiftPeriod, summary, type FeedClient, type FetchContext } from "./index";
 import { parseArgs } from "./cli";
 
 const metric = (over: Partial<FeedMetric> = {}): FeedMetric => ({ slug: "revenue", name: "Revenue", period: "month", unit: "EUR", format: "currency", decimals: 0, current: "2026-11-01", due_working_days: null, filled: [], figure: null, ...over });
@@ -121,4 +121,12 @@ describe("the ziffr-feed command", () => {
     expect(() => parseArgs(["run", "feed.mjs", "--backfill", "-1"])).toThrow();
     expect(() => parseArgs(["run", "feed.mjs", "--fast"])).toThrow(/Unknown option/);
   });
+});
+
+it("fetches a filled period again when the Metric's source asks for it", async () => {
+  const asked: string[] = [];
+  const metric = { slug: "a", period: "day", current: "2026-03-10", filled: ["2026-03-07", "2026-03-08", "2026-03-09"] };
+  const client = { feed: { metrics: async function* () { yield metric; }, submit: async () => ({ results: [], replayed: false }) } } as unknown as FeedClient;
+  await runFeed({ name: "t", metrics: { a: { revise: 2, fetch: ({ period }) => (asked.push(period), 1) } } }, { client });
+  expect(asked.sort()).toEqual(["2026-03-08", "2026-03-09", "2026-03-10"]);
 });

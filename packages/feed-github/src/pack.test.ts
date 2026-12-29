@@ -14,8 +14,10 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 const template = readFileSync(new URL("../templates/ziffr-github-feed.yml", import.meta.url), "utf8");
 
 describe("the GitHub repository Pack", () => {
-  it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts", () => {
-    const wanted = Object.values(METRICS).filter((m) => m.slug !== METRICS.dependencyAlerts.slug).map((m) => m.slug);
+  it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts or CI checkouts", () => {
+    // CI checkouts is added by hand: it only helps beside the traffic figures, with a calculated Metric.
+    const optional: string[] = [METRICS.dependencyAlerts.slug, METRICS.ciCheckouts.slug];
+    const wanted = Object.values(METRICS).filter((m) => !optional.includes(m.slug)).map((m) => m.slug);
     expect(pack.contents.metrics.map((e) => slugify(e.metric.name)).sort()).toEqual(wanted.sort());
     expect(pack.contents.metrics.map((e) => e.key).sort()).toEqual(wanted.map((s) => s.replace(/^github-/, "")).sort());
   });

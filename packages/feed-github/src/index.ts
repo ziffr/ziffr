@@ -21,6 +21,8 @@ export const METRICS = {
   uniqueVisitors: { slug: "github-unique-visitors", name: "Unique visitors" },
   clones: { slug: "github-clones", name: "Clones" },
   uniqueCloners: { slug: "github-unique-cloners", name: "Unique cloners" },
+  // Our own checkouts (day): GitHub counts each as a clone, so a calculated Metric can take them off the clones.
+  ciCheckouts: { slug: "github-ci-checkouts", name: "CI checkouts" },
   topReferrers: { slug: "github-top-referrers", name: "Top referring sites" },
   topPages: { slug: "github-top-pages", name: "Top pages" },
   // Code (week): about a year.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { githubCaller, githubFeed, figuresFrom, METRICS, type Fetcher } from "./index.js";
-import { githubExtras, median, parseCode, parseDaily, parseItems, parseTop } from "./more.js";
+import { countCheckouts, extraMetrics, githubExtras, median, parseCode, parseDaily, parseItems, parseTop } from "./more.js";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const ctx = (period: string, periodEnd: string, current: boolean) => ({ slug: "x", period, periodEnd, current, metric: {} as never });
@@ -181,4 +181,27 @@ describe("issues and pull requests", () => {
     expect(await f.metrics[METRICS.prsOpened.slug].fetch(week)).toBeNull();
     expect(lines[0]).toMatch(/rate limit/);
   });
+});
+
+describe("CI checkouts", () => {
+  const step = (name: string, conclusion = "success") => ({ name, conclusion });
+
+  it("counts successful checkout steps, not their clean-up, and a repeated job once", () => {
+    const job = { run_id: 1, name: "a", started_at: "t", steps: [step("Run actions/checkout@v4"), step("Post Run actions/checkout@v4"), step("Run tests")] };
+    const failed = { run_id: 1, name: "b", started_at: "t", steps: [step("Run actions/checkout@v4", "failure")] };
+    expect(countCheckouts([job, { ...job }, failed])).toBe(1);
+  });
+
+  it("counts only the last finished days", async () => {
+    const asked: string[] = [];
+    const source = extraMetrics({ now: () => Date.parse("2026-12-29T05:00:00Z"), checkouts: async (d) => (asked.push(d), 7) })[METRICS.ciCheckouts.slug];
+    const ask = (period: string, current = false) => source.fetch({ period, current } as Parameters<typeof source.fetch>[0]);
+    expect([await ask("2026-12-29", true), await ask("2026-12-28"), await ask("2026-12-20")]).toEqual([null, 7, null]);
+    expect(asked).toEqual(["2026-12-28"]);
+  });
+});
+
+it("reads the last days of traffic again, as GitHub finishes them late", () => {
+  const metrics = extraMetrics({});
+  expect([METRICS.views, METRICS.uniqueVisitors, METRICS.clones, METRICS.uniqueCloners].map((m) => metrics[m.slug].revise)).toEqual([3, 3, 3, 3]);
 });

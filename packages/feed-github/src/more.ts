@@ -122,9 +122,14 @@ export type Extras = {
   languages?: () => Promise<BreakdownRow[] | null>;
   /** Open dependency alerts, as of now; only given when the developer switched it on. */
   alerts?: () => Promise<number | null>;
+  /** Successful checkout steps in the workflow runs started on one day (YYYY-MM-DD). */
+  checkouts?: (day: string) => Promise<number | null>;
   /** The clock, for tests. */
   now?: () => number;
 };
+
+/** How many finished days back the checkouts are counted. */
+const CHECKOUT_DAYS = 3;
 
 /** The Metrics for traffic, code, issues and pull requests, from loaders that read GitHub at most once each. */
 export function extraMetrics(extras: Extras): Record<string, MetricSource> {
@@ -142,6 +147,8 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
   const floor = () => now() - HISTORY_DAYS * DAY_MS;
 
   const daily = (pick: (t: Traffic) => Map<string, TrafficDay> | null, field: "count" | "uniques"): MetricSource => ({
+    // GitHub finishes a day's figures hours later, so the last days are read again.
+    revise: 3,
     fetch: async ({ period }) => {
       const t = await traffic();
       const m = t && pick(t);
@@ -150,6 +157,15 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
       return m.get(period)?.[field] ?? 0;
     },
   });
+  // Only finished days (a recorded day is not asked for again), and only the last few: a busy day is hundreds of calls.
+  const checkouts: MetricSource = {
+    // Yesterday again: runs still going at the last read have finished since.
+    revise: 1,
+    fetch: async ({ period, current }) => {
+      if (current || !extras.checkouts || startOf(period) < now() - (CHECKOUT_DAYS + 1) * DAY_MS) return null;
+      return extras.checkouts(period).catch(() => null);
+    },
+  };
   const top = (pick: (t: Traffic) => BreakdownRow[] | null): MetricSource => ({
     // The top lists cover the last 14 days as of now and have no history: only today's period gets them.
     fetch: async ({ current }): Promise<FetchResult> => {
@@ -274,6 +290,7 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
     [METRICS.uniqueVisitors.slug]: daily((t) => t.views, "uniques"),
     [METRICS.clones.slug]: daily((t) => t.clones, "count"),
     [METRICS.uniqueCloners.slug]: daily((t) => t.clones, "uniques"),
+    [METRICS.ciCheckouts.slug]: checkouts,
     [METRICS.topReferrers.slug]: top((t) => t.referrers),
     [METRICS.topPages.slug]: top((t) => t.pages),
     [METRICS.commits.slug]: codeFigure("commits"),
@@ -372,6 +389,24 @@ export function parseDeployments(body: unknown): number[] | null {
   return out;
 }
 
+/** The successful checkout steps in a list of jobs (their clean-up steps left out). A job that a re-run did not run
+ * again is listed again with the same start, and counts once. */
+export function countCheckouts(jobs: unknown[]): number {
+  const seen = new Set<string>();
+  let n = 0;
+  for (const raw of jobs) {
+    const job = rec(raw);
+    const key = JSON.stringify([job.run_id, job.name, job.started_at]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const s of Array.isArray(job.steps) ? job.steps : []) {
+      const { name, conclusion } = rec(s);
+      if (conclusion === "success" && typeof name === "string" && /checkout/i.test(name) && !/^post /i.test(name)) n++;
+    }
+  }
+  return n;
+}
+
 /** Maps the languages answer (bytes per language) to Breakdown rows, the biggest first, label cut to 200 characters; null
  * when it is not as expected or empty. */
 export function parseLanguages(body: unknown): BreakdownRow[] | null {
@@ -415,6 +450,35 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
       return { views, clones, referrers, pages, fromDay: day(now() - 13 * DAY_MS) };
     } catch (e) {
       log(`GitHub traffic: ${why(e)} Nothing is sent for traffic.`);
+      return null;
+    }
+  }
+
+  /** Every row of a paged list, with the traffic token where there is one: it allows many more calls than the job's. */
+  async function paged(path: string, key: "workflow_runs" | "jobs"): Promise<unknown[]> {
+    const rows: unknown[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const body = rec((await caller.get(`${path}&per_page=100&page=${page}`, { token: settings.trafficToken })).body);
+      const got = body[key];
+      if (!Array.isArray(got) || got.length > 100) throw new Error("GitHub's answer is not as expected.");
+      rows.push(...got);
+      if (got.length < 100) return rows;
+    }
+    // GitHub lists at most 1,000; a count that may be cut short is not a count.
+    throw new Error("GitHub lists only the first 1,000.");
+  }
+
+  async function checkouts(on: string): Promise<number | null> {
+    try {
+      const jobs: unknown[] = [];
+      for (const run of await paged(`/actions/runs?created=${on}`, "workflow_runs")) {
+        const id = count(rec(run).id);
+        if (id === null) throw new Error("GitHub's answer is not as expected.");
+        jobs.push(...(await paged(`/actions/runs/${id}/jobs?filter=all`, "jobs")));
+      }
+      return countCheckouts(jobs);
+    } catch (e) {
+      log(`CI checkouts ${on}: ${why(e)} Nothing is sent for that day.`);
       return null;
     }
   }
@@ -570,5 +634,5 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
-  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, health, languages, alerts: settings.securityAlerts ? alerts : undefined, now };
+  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, checkouts, health, languages, alerts: settings.securityAlerts ? alerts : undefined, now };
 }

@@ -20,7 +20,12 @@ export type FetchContext = { slug: string; period: string; periodEnd: string; cu
 export type FetchResult = number | { value: number; breakdown?: BreakdownRow[]; /** A Value Note sent with the value, at most 1,000 characters, such as a late figure's "Approximate: filed 3 days late". */ note?: string } | null | undefined;
 
 /** How one Metric's values are fetched from the other system. */
-export type MetricSource = { fetch: (ctx: FetchContext) => FetchResult | Promise<FetchResult> };
+export type MetricSource = {
+  fetch: (ctx: FetchContext) => FetchResult | Promise<FetchResult>;
+  /** How many periods before the current one are fetched again although they have a value, for a system whose figures
+   * settle late. Only for a Metric whose newest value replaces the one before. */
+  revise?: number;
+};
 
 /** A Feed: a name for its reports, and a source per Metric slug. */
 export type FeedDefinition = { name: string; metrics: Record<string, MetricSource> };
@@ -93,9 +98,11 @@ export async function runFeed(feed: FeedDefinition, options: RunOptions = {}): P
     const metric = listed.get(slug);
     if (!metric) continue;
     const filled = new Set(metric.filled);
-    for (const period of recentPeriods(metric.current, metric.period as Period, options.backfill ?? 0)) {
+    const revise = feed.metrics[slug].revise ?? 0;
+    const again = new Set(recentPeriods(metric.current, metric.period as Period, revise));
+    for (const period of recentPeriods(metric.current, metric.period as Period, Math.max(options.backfill ?? 0, revise))) {
       const current = period === metric.current;
-      if (!current && filled.has(period)) continue;
+      if (!current && filled.has(period) && !again.has(period)) continue;
       plan.push({ slug, period, periodEnd: periodEnd(period, metric.period as Period), current, metric });
     }
   }
