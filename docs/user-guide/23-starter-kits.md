@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/** -->
+<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/**, apps/web/src/app/connect-google-sheet/**, apps/web/src/app/connect-excel/** -->
 <!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Starter Kits
 
@@ -111,6 +111,14 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 3. Come back. The page changes by itself and shows your numbers and a link to the dashboard.
 
 You copy no key and no password. **Choose other numbers** adds more. The details are in the [GitHub Feed guide](../guides/github-feed.md).
+
+## Numbers that live in a spreadsheet
+
+A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. Your numbers are fetched by n8n, a separate tool: n8n Cloud or your company's own.
+
+Put your numbers on a tab named `Ziffr` in your file, with the columns Name, Period and Value (or names down and months across). On the page, tick the numbers to send and paste the file's link, from Google Sheets, Excel, OneDrive, SharePoint or Teams. A name in the tab that Ziffr does not know is listed in n8n and not sent. Downloading again ends the key of your earlier file: an older workflow stops until you import the new one.
+
+Press **Download my workflow** and follow the steps on the page: bring the file into n8n, sign in to Google or Microsoft there, try it and publish it. The file holds your Ziffr key, so keep it to yourself; you can revoke the key on the Feed. The page changes when the first numbers arrive. The pages make no dashboard or deck of their own. The details are in the [spreadsheets guide](../guides/spreadsheets.md#with-n8n).
 
 ## Made-up numbers in a Nordwind Workspace
 

@@ -337,6 +337,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `restoreCells` (hierarchy-cells.ts): brings the cells back when a removed number is, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `sheetConnectState` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
+- `connectSheet` (sheet-connect.ts): the download of the "Connect your Google Sheet" and "Connect your Excel workbook" pages; it makes a Feed Key for the person in the app
 - `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `prepareGithub` (github-connect.ts): finishes the set-up, or allows a revoked repository again, pressed by an Owner or Admin on the "Connect your GitHub repository" page
