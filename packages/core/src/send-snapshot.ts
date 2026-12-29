@@ -21,6 +21,7 @@ import { addDays, parseISO } from "date-fns";
 import type { Actor } from "./actor";
 import { getBoardShares, visibleDashboards } from "./access";
 import { recordAudit } from "./audit-log";
+import { claimPauseNote } from "./checklist";
 import { workflowPeriod } from "./checklist-rules";
 import { db } from "./db";
 import { personBlockedIn } from "./user-block";
@@ -300,7 +301,7 @@ export async function runSendSnapshot(ws: string, wf: Workflow, metrics: Metric[
   const when = workflowPeriod(metrics.filter((m) => (m as Metric & { workflow_id?: number | null }).workflow_id === wf.id), asOf, yearStart);
   if (!when.ok) {
     // The checklist's note says the same and is told once for both.
-    if (!hasChecklist && (await claimSnapshotStep(ws, wf.id, "paused", NO_PERIOD, "paused")) !== null) {
+    if (!hasChecklist && (await claimPauseNote(ws, wf.id, when.why))) {
       await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step waits`, text: `The Send Snapshot step of the Workflow ${wf.name} waits: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. It goes on when its Metrics agree on a period.` + `\n\n${NEEDS_COMPUTER}`, link: `/workflows?id=${wf.id}` });
     }
     return [];

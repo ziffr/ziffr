@@ -88,6 +88,30 @@ async function setup(opts: { metrics?: number; annSees?: number; steps?: Workflo
   return { w, sara, ann, bob, dash, flow, metrics, lockAll };
 }
 
+describe("a Workflow with no Metric", () => {
+  const notes = async (w: W, person: string) => (await notices(w, person)).filter((n) => String(n.subject).includes("waits"));
+
+  it("is not told of while it has never run a step, and periods that differ are told later", async () => {
+    const { w, sara, flow } = await setup({ metrics: 0 });
+    await runWorkflows(w.id, ASOF, sara);
+    expect(await notes(w, sara)).toEqual([]);
+    await w.metric(sara, { name: "Revenue", period: "month", workflow_id: flow });
+    await w.metric(sara, { name: "NPS", period: "quarter", workflow_id: flow });
+    await runWorkflows(w.id, format(addDays(new Date(ASOF), 1), "yyyy-MM-dd"), sara);
+    expect(await notes(w, sara)).toHaveLength(1);
+  });
+
+  it("is told of when it ran a step and every Metric was taken off", async () => {
+    const { w, sara, flow, metrics, lockAll } = await setup({ metrics: 1 });
+    await lockAll();
+    await runWorkflows(w.id, ASOF, sara);
+    expect(await runsOf(flow, "send_snapshot")).toHaveLength(1);
+    await db().from("metrics").update({ workflow_id: null }).eq("id", metrics[0].id);
+    await runWorkflows(w.id, format(addDays(new Date(ASOF), 1), "yyyy-MM-dd"), sara);
+    expect(await notes(w, sara)).toHaveLength(1);
+  });
+});
+
 describe("a finished period", () => {
   it("sends a link, once the last value locks, to who may open the dashboard, and tells only the owner who could not", async () => {
     const { w, sara, ann, bob, dash, flow, metrics } = await setup();

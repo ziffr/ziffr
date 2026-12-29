@@ -36,6 +36,7 @@ import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
 import { peopleIn } from "./submissions";
 import { LimitReached } from "./workspace-limits";
+import { joinPeriodWorkflows } from "./period-workflows";
 import { buildSetup, placeMaps, SETUP_METRICS_MAX, tickedShares, unsubscribedNote, withSlugs, type Blueprint, type BuiltLine, type PackSetupInput, type PlannedMetric, type PlannedWorkflow, type ProposedShare } from "./pack-setup-build";
 import { PACK_POSITION_LIMITS } from "@ziffr/pack/pack-positions";
 import { entryInputs, entryTotal, isComputed, makeTotal } from "./pack-setup-totals";
@@ -429,6 +430,11 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     const staffing = [...unstaffed, ...todo, ...reused.filter((r) => !r.archived).map((r) => r.planned)];
     // A guided set-up sends nothing, whatever the input says.
     await addPeople(actor, staffing, b.feed, !guided && input?.askNow === true, record!, done);
+    // Daily numbers stay off a Workflow that sends a Snapshot; those somebody submits follow their period's own, so
+    // that they are still asked. The guided set-up does the same when its step ends.
+    if (!guided && b.workflows.some((w) => w.config.steps.some((s) => s.type === "send_snapshot"))) {
+      await joinPeriodWorkflows(actor, staffing.filter((m) => !isComputed(m.entry) && m.entry.period === "day" && !m.workflow && m.submitters.length > 0).map((m) => done.metrics.get(m.plan)!.id));
+    }
     await guided?.record.staffed(staffing.map((m) => done.metrics.get(m.plan)!.id));
     if (done.metrics.size < b.metrics.length) {
       await record!.keep(done.messages);

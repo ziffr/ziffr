@@ -12,7 +12,7 @@ The Starter Kit creates 31 Metrics, a dashboard, a slide deck and a Workflow. Th
 2. Under **Who provides these numbers?** choose **Nobody for now** and press **Continue**.
 3. Under **Where do the numbers come from?** choose **From our system or a spreadsheet** and press **Continue**.
 4. Press **Set it up**. You see "GitHub repository is set up", the steps to finish and the workflow file.
-5. Press **Create my Feed Key** and copy the key; it is shown once.
+5. Press **Create my Feed Key** and copy the key; it is shown once. The weekly Metrics then follow the Workflow **Weekly repository snapshot**; the daily ones follow none.
 6. In your repository, under Settings, Secrets and variables, Actions, add the secret `ZIFFR_FEED_KEY` (the key) and the variable `ZIFFR_URL`. Set `ZIFFR_URL` to the address of your Ziffr only, such as `https://app.ziffr.net`, with nothing after it.
 7. Save the workflow file ([`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml)) as `.github/workflows/ziffr-github-feed.yml`. It pins the Feed's version `0.34.0`; change that number for a newer one.
 8. In Actions, choose "Ziffr GitHub Feed", press **Run workflow** and enter 52 as the history. The dashboard fills.

@@ -18,6 +18,7 @@ import type { NoteSaved } from "./value-note-store";
 import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
+import { joinKitWorkflow } from "./pack-join-workflow";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
 import { canonicalRows, FEED_STATE_MAX, FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount, feedSetKey, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import type { BreakdownInput } from "./record-value";
@@ -237,6 +238,7 @@ export async function addFeedToMetric(actor: Actor, metricId: number, feedId: st
   }
   const sources = (m.sources ?? []) as string[];
   if (!sources.includes("api")) await db().from("metrics").update({ sources: [...sources, "api"] }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+  await joinKitWorkflow(actor, m);
   await recordVersion("metric", m.id, actor.personId, { message: `Takes values from the Feed “${feed.name}”` });
 }
 
