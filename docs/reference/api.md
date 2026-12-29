@@ -5364,7 +5364,7 @@ Changes its name, the introduction shown above it and first in its Read view, it
 
 `GET /dashboards/{id}/widget-settings` · scope `dashboards:read`
 
-One widget's view and the settings that hold no Metric id, to set up the same widget elsewhere. `leftOut` names what is set only in Ziffr.
+One widget's view and its settings, to set up the same widget elsewhere. A story's panels name Metrics by slug and a tag widget's source is a Tag name; only what the key may read. `leftOut` names what is set only in Ziffr.
 
 **Parameters**
 
@@ -5415,7 +5415,7 @@ Adds a widget, also a Note, story or View Design widget, or changes the one name
 | `metrics` | array of string, at most 200 characters (at most 50) | no |  |
 | `title` | string, at most 200 characters or null | no |  |
 | `design` | string, at most 120 characters | no | With view design: the View Design's name. |
-| `settings` | object | no | Only settings that hold no Metric id; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too. |
+| `settings` | object | no | Settings without Metric ids; `panels` (a story) names Metrics by slug, `tagSource` (a tag widget) is a Tag name; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too. |
 | `confirmReveal` | boolean | no | As on POST /dashboards/{id}/widgets. |
 
 **Answer** (200)
@@ -5528,6 +5528,72 @@ The template file, to write it to another Ziffr. It holds no ids and names no Me
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Rename one of your Dashboard, Widget and Deck Templates
+
+`PATCH /templates/files/{id}` · scope `dashboards:write`
+
+Changes the name, the description or both of a Template the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 200 characters | no | The new name. |
+| `description` | string, at most 1000 characters | no | The new description; an empty text removes it. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `kind` | `"dashboard"`, `"widget"`, `"deck"`, `"workflow"` | yes |  |
+| `name` | string | yes |  |
+| `created` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see. No such Template of the creator's.
+- 422: Nothing to change, or an empty name.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Delete one of your Dashboard, Widget and Deck Templates
+
+`DELETE /templates/files/{id}` · scope `dashboards:write`
+
+Deletes a Template the key's creator made. What was made from it stays. Another person's Template is never deleted.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `removed` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see. No such Template of the creator's.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List the Workflow Templates with a file
 
 `GET /workflow-templates/files` · scope `metrics:read`
@@ -5617,6 +5683,72 @@ The template file, to write it to another Ziffr. It holds no ids and names no Me
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Rename one of your Workflow Templates
+
+`PATCH /workflow-templates/files/{id}` · scope `workflows:write`
+
+Changes the name, the description or both of a Template the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string, at most 200 characters | no | The new name. |
+| `description` | string, at most 1000 characters | no | The new description; an empty text removes it. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `kind` | `"dashboard"`, `"widget"`, `"deck"`, `"workflow"` | yes |  |
+| `name` | string | yes |  |
+| `created` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see. No such Template of the creator's.
+- 422: Nothing to change, or an empty name.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Delete one of your Workflow Templates
+
+`DELETE /workflow-templates/files/{id}` · scope `workflows:write`
+
+Deletes a Template the key's creator made. What was made from it stays. Another person's Template is never deleted.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `removed` | boolean | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see. No such Template of the creator's.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List the Themes
 
 `GET /themes` · scope `dashboards:read`
@@ -5668,6 +5800,72 @@ Changes the Theme with the file's name in place, or adds it. Owners and Admins o
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The file is refused, or several have that name.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Read a Theme's pictures
+
+`GET /themes/{id}/pictures` · scope `dashboards:read`
+
+The logo and slide background picture, which a Theme file does not hold. A Guest's key is refused.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `logo` | string or null | yes | The logo as a data URL, or null. |
+| `background` | string or null | yes | The slide background picture as a data URL, or null. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is a Guest.
+- 404: `not_found`: nothing here the key's creator may see. No such Theme.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Set a Theme's pictures
+
+`POST /themes/{id}/pictures` · scope `workspace:write`
+
+Sets or removes the logo and background picture; what is left out stays. Owners and Admins only, with a program's key: an assistant is refused, since the pictures go into mail, public forms and decks.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | integer | yes | The dashboard's id. |
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `logo` | string or null | no | A data URL (PNG, JPEG or plain SVG, up to 256 KB and 512 pixels); null removes it. |
+| `background` | string or null | no | A data URL (PNG, JPEG, WebP or plain SVG, up to 3 MB); null removes it. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | integer | yes |  |
+| `logo` | string or null | yes | The logo as a data URL, or null. |
+| `background` | string or null | yes | The slide background picture as a data URL, or null. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
+- 404: `not_found`: nothing here the key's creator may see. No such Theme.
+- 422: A picture is refused, or an assistant asked.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

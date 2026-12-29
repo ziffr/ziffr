@@ -6,6 +6,7 @@ import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { addFindingWithKey, addWidgetWithKey, Unusable, updateDashboardWithKey, updateFindingWithKey, updateWidgetWithKey } from "./api-dashboards";
 import { getWidgetSettingsWithKey, saveWidgetSettingsWithKey } from "./api-widgets";
 import { createDashboard, placeWidget } from "./dashboards";
+import { changeMetricTags } from "./tags";
 import { db } from "./db";
 import { must, offeredSetup } from "./test/offered-fixtures";
 import { workspace } from "./test/db-fixtures";
@@ -143,5 +144,37 @@ describe("a widget's settings through a key", () => {
     await expect(saveWidgetSettingsWithKey(k, board, { widget: made.id, ...ask(hidden) })).rejects.toBeInstanceOf(Forbidden);
     await expect(saveWidgetSettingsWithKey(await key(["dashboards:write"]), board, ask(orders))).rejects.toBeInstanceOf(Forbidden);
     await expect(saveWidgetSettingsWithKey(k, board, { view: "analysis" })).rejects.toBeInstanceOf(Unusable);
+  });
+
+  it("writes and reads a Finding's Panels by slug, refusing a hidden Metric, an unknown part and an assistant's words shown outside", async () => {
+    const { w, owner, board, key } = await setup();
+    const orders = await w.metric(owner, { name: "Orders" });
+    const hidden = await w.metric(await w.person("member"), { name: "Payroll secret" });
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const panel = (slug: string, more: object = {}) => ({ view: "story", settings: { panels: [{ type: "line", metrics: [slug], periods: 6, ...more }] } });
+    const made = await saveWidgetSettingsWithKey(k, board, panel(orders.slug, { title: "Orders", refLine: { kind: "target" } }));
+    expect(made.settings.panels).toEqual([{ type: "line", metrics: [orders.slug], periods: 6, title: "Orders", refLine: { kind: "target" } }]);
+    expect(made.leftOut).toEqual([]);
+    expect((await db().from("widgets").select("metric_ids").eq("id", made.id).single()).data!.metric_ids).toEqual([orders.id]);
+    await expect(saveWidgetSettingsWithKey(k, board, panel(hidden.slug))).rejects.toBeInstanceOf(Unusable);
+    await expect(saveWidgetSettingsWithKey(k, board, panel(orders.slug, { metricIds: [hidden.id] }))).rejects.toBeInstanceOf(Unusable);
+    await db().from("dashboards").update({ snapshot_every: "week" }).eq("id", board);
+    await expect(saveWidgetSettingsWithKey(k, board, { widget: made.id, ...panel(orders.slug, { title: "New words" }) }, { assistant: true })).rejects.toThrow();
+  });
+
+  it("sets a Tag as the source by name, only a Tag on a Metric a program may read", async () => {
+    const { w, owner, board, key } = await setup();
+    const orders = await w.metric(owner, { name: "Orders" });
+    const other = await w.person("member");
+    const hidden = await w.metric(other, { name: "Payroll secret" });
+    await changeMetricTags(w.actor(owner, "owner"), orders.id, "add", ["Sales"]);
+    await changeMetricTags(w.actor(other, "member"), hidden.id, "add", ["Salaries"]);
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const made = await saveWidgetSettingsWithKey(k, board, { view: "scoreboard", settings: { tagSource: "sales" } });
+    expect(made.settings.tagSource).toBe("Sales");
+    expect((await db().from("widgets").select("metric_ids").eq("id", made.id).single()).data!.metric_ids).toEqual([]);
+    await expect(saveWidgetSettingsWithKey(k, board, { view: "scoreboard", settings: { tagSource: "Salaries" } })).rejects.toBeInstanceOf(Unusable);
+    const listed = await saveWidgetSettingsWithKey(k, board, { widget: made.id, metrics: [orders.slug], settings: { tagSource: null } });
+    expect(listed.settings.tagSource).toBeUndefined();
   });
 });

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
-import { listThemesWithKey, listViewDesignsWithKey, saveThemeWithKey, saveViewDesignWithKey } from "./api-appearance";
+import { getThemePicturesWithKey, listThemesWithKey, listViewDesignsWithKey, saveThemePicturesWithKey, saveThemeWithKey, saveViewDesignWithKey } from "./api-appearance";
 import { addWidgetWithKey, createDashboardWithKey, updateDashboardWithKey, updateWidgetWithKey } from "./api-dashboards";
 import { updateMetricWithKey } from "./api-metrics";
 import { db } from "./db";
@@ -44,6 +44,22 @@ describe("Themes through a key", () => {
     const reader = await key(member, "member", ["dashboards:read"]);
     await expect(saveThemeWithKey({ ...reader, key: { ...reader.key, scopes: ["workspace:write"] } }, fileOf())).rejects.toBeInstanceOf(Forbidden);
     await expect(saveViewDesignWithKey({ ...reader, key: { ...reader.key, scopes: ["workspace:write"] } }, { name: "x" })).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("reads and writes the logo and background, refuses a bad picture and an assistant", async () => {
+    const { owner, member, key } = await setup();
+    const k = await key(owner, "owner", ["dashboards:read", "workspace:write"]);
+    const { id } = await saveThemeWithKey(k, fileOf());
+    const logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const background = "data:image/png;base64,iVBORw0KGgo=";
+    expect(await saveThemePicturesWithKey(k, id, { logo, background })).toEqual({ id, logo, background });
+    await expect(saveThemePicturesWithKey(k, id, { logo: "data:text/html;base64,PGI+" })).rejects.toBeInstanceOf(Refused);
+    await expect(saveThemePicturesWithKey(k, id, { background: "https://example.com/x.png" })).rejects.toBeInstanceOf(Refused);
+    await expect(saveThemePicturesWithKey(k, id, { logo: null }, { assistant: true })).rejects.toBeInstanceOf(Refused);
+    await expect(saveThemePicturesWithKey({ ...(await key(member, "member", ["dashboards:read"])), key: { ...k.key, scopes: ["workspace:write"] as Scope[] } }, id, { logo: null })).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveThemePicturesWithKey(k, id + 100000, { logo: null })).rejects.toBeInstanceOf(Forbidden);
+    expect(await saveThemePicturesWithKey(k, id, { background: null })).toEqual({ id, logo, background: null });
+    expect(await getThemePicturesWithKey(k, id)).toEqual({ id, logo, background: null });
   });
 
   it("refuses a file that is not a Theme file or design file", async () => {
