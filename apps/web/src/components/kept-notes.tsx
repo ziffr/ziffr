@@ -2,7 +2,6 @@
 // Snapshot, View Link; spec 0064). Core decided which notes this reader gets and how names read; `data.notes` is only
 // there for a copy, so a live dashboard draws nothing here.
 import { periodLabel } from "@ziffr/core/periods";
-import { widgetMetrics } from "@/views/widget-body";
 import { ValueNoteText } from "@/components/value-note";
 import type { CanvasData, Widget } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
@@ -13,7 +12,9 @@ const FIRST = 3;
 /** The kept notes of one Widget's Metrics, newest period first. `all` lists every one, as paper has nothing to open. */
 export function WidgetNotes({ widget, data, all = false, className }: { widget: Widget; data: CanvasData; all?: boolean; className?: string }) {
   if (!data.notes) return null;
-  const rows = widgetMetrics(widget, data).flatMap((metric) =>
+  // Not widgetMetrics from widget-body: that is a client file, and server pages draw this one.
+  const shownMetrics = widget.metric_ids.flatMap((id) => data.metrics.find((m) => m.id === id) ?? []);
+  const rows = shownMetrics.flatMap((metric) =>
     Object.entries(data.notes?.[metric.id] ?? {}).flatMap(([period, notes]) => notes.map((note) => ({ metric, period, note }))),
   ).sort((a, b) => b.period.localeCompare(a.period));
   if (!rows.length) return null;
