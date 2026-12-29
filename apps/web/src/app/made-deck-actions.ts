@@ -12,10 +12,10 @@ import { RevealNeedsConfirm } from "@ziffr/core/reveal-consent";
 import { renameDeck, setDeckFooter, setDeckTheme } from "@ziffr/core/decks";
 
 /** Saves the form's change: design, emphasis, show or hide, own headlines and answers. */
-export async function saveMadeSlides(id: number, change: unknown) {
+export async function saveMadeSlides(id: number, change: unknown, seen?: string) {
   return attempt(async () => {
     try {
-      await saveMadeDeck(await currentActor(), Number(id), change as never);
+      await saveMadeDeck(await currentActor(), Number(id), change as never, { seen: typeof seen === "string" ? seen : undefined });
     } catch (e) {
       // This form changes looks and words, never the Metrics a slide draws, so this should not happen; if it does, say so plainly (#2949).
       if (e instanceof RevealNeedsConfirm) throw new Refused("This change would show Metrics to people who cannot see them yet. Nothing was saved.");

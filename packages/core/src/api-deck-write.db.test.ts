@@ -101,8 +101,32 @@ describe("changing decks for a key", () => {
     expect(await marked(id)).toBe(true);
     await changeDeckWithKey(key, deck, { footer: "Mine" });
     expect(await marked(deck)).toBe(true);
-    await saveMadeDeck(w.actor(ben, "member"), deck, { design: "band" });
+    const seen = (await db().from("decks").select("updated_at").eq("id", deck).single()).data!.updated_at as string;
+    await saveMadeDeck(w.actor(ben, "member"), deck, { design: "band" }, { seen });
     expect(await marked(deck)).toBe(false);
+  });
+
+  it("keeps the mark when the person saves a page opened before the key's write", async () => {
+    const { w, ben, key, deck } = await setup();
+    const person = w.actor(ben, "member");
+    const read = async () => (await db().from("decks").select("written_by_key, updated_at").eq("id", deck).single()).data!;
+    const before = (await read()).updated_at as string;
+    await changeDeckWithKey(key, deck, { footer: "Unseen" });
+    await saveMadeDeck(person, deck, { design: "band" }, { seen: before });
+    expect((await read()).written_by_key).toBe(true);
+    await saveMadeDeck(person, deck, { design: "band" });
+    expect((await read()).written_by_key).toBe(true);
+    await saveMadeDeck(person, deck, { design: "band" }, { seen: (await read()).updated_at as string });
+    expect((await read()).written_by_key).toBe(false);
+  });
+
+  it("refuses a Viewer's key and leaves the deck unmarked", async () => {
+    const { w, deck } = await setup();
+    const anna = await w.person("member");
+    await must(db().from("shares").insert({ workspace_id: w.id, object_type: "deck", object_id: deck, user_id: anna, role: "viewer" }));
+    const viewer = await keyOf(w.actor(anna, "member"), ["decks:write", "decks:read", "shares:write"]);
+    await expect(changeDeckWithKey(viewer, deck, { footer: "Theirs" })).rejects.toBeInstanceOf(Forbidden);
+    expect((await db().from("decks").select("written_by_key").eq("id", deck).single()).data?.written_by_key).toBe(false);
   });
 
   it("keeps an assistant off a shared deck, and asks a program for shares:write", async () => {

@@ -32,7 +32,7 @@ export const NOT_A_MADE_DECK = "Ziffr cannot read this deck's slides as slides i
  * are left out because they list a Metric the person does not see. */
 export type ReadDeck = {
   /** `fontSet` is the deck's own pick, for the picker of whoever may change the deck: a Viewer is never told it. */
-  deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; footer: string | null; description: DeckDescription };
+  deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; revision?: string; footer: string | null; description: DeckDescription };
   data: CanvasData;
   /** The Offered Metrics the drawn slides list, kept apart from `data` (spec 0100 decision 3); only `drawMadeDeck` lays it over. */
   offered?: { metrics: Metric[]; series: CanvasData["series"]; breakdowns: CanvasData["breakdowns"] };
@@ -155,7 +155,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
-  const { data: row, error } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row, error } = await db().from("decks").select("name, theme_id, font_set, footer, document, made, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (error) throw new Error(UNREAD);
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
@@ -201,7 +201,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
-    deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
+    deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick, revision: String(row.updated_at) }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
     data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId, notedOn(slides)), fontPick, full.teamFontSet),
     ...(offered ? { offered } : {}),

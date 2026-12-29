@@ -14,7 +14,7 @@ import { db } from "./db";
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckAgain, makeDeckFromDashboard, makeDeckFromTemplate, makeDeckFromWidget, makeMadeDeckFromSnapshot, saveMadeDeck, writableDeck } from "./deck-write";
-import { deckRole, deleteDeck, markDeckWrittenByKey, renameDeck, setDeckFontSet, setDeckFooter, setDeckTheme } from "./decks";
+import { deckRole, deleteDeck, renameDeck, setDeckFontSet, setDeckFooter, setDeckTheme } from "./decks";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { getMetrics } from "./workspace-data";
 import { withVersionNote } from "./versions";
@@ -65,9 +65,10 @@ async function shownToOthers(person: Actor, id: number): Promise<boolean> {
   return found.some((r) => r.error || r.count !== 0);
 }
 
-/** The deck is one Ziffr made and the creator has a role on it, and the key may change what others see of it. Answers whether others see it. */
+/** The deck is one Ziffr made and the creator owns or edits it, and the key may change what others see of it. Answers whether others see it. */
 async function assertMayChange(actor: KeyActor, person: Actor, id: number, call: AppearanceCall): Promise<boolean> {
-  if (!Number.isSafeInteger(id) || !(await deckRole(person, id))) throw new Forbidden();
+  const role = Number.isSafeInteger(id) ? await deckRole(person, id) : null;
+  if (role !== "owner" && role !== "editor") throw new Forbidden();
   const { data } = await db().from("decks").select("document, made").eq("id", id).eq("workspace_id", person.workspaceId).maybeSingle();
   if (!describedDeck(data?.document, data?.made)) throw new Refused(NOT_A_MADE_DECK);
   if (!(await shownToOthers(person, id))) return false;
@@ -109,8 +110,6 @@ export async function changeDeckWithKey(actor: KeyActor, id: number, patch: Deck
   // The notes column puts Value Notes on the slide.
   if (Array.isArray(patch.slides) && patch.slides.some((s) => (s as { notes?: unknown } | null)?.notes)) assertScope(actor, "metrics:read");
   const shown = await assertMayChange(actor, person, id, call);
-  // Marked before the write, so no mail reads the change from an unmarked deck.
-  await markDeckWrittenByKey(person, id);
   // Only a program that may share says yes for the people who would newly see a number.
   const confirmReveal = shown && patch.confirm_reveal === true;
   await auditedAsActor(actor, () => withVersionNote("Changed through the API", async () => {

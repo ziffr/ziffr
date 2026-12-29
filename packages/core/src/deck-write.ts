@@ -21,7 +21,7 @@ import { snapshotSlides } from "./deck-snapshots";
 import { importSeedOf } from "./deck-templates";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { describeFromTemplate, NoSlide, type DeckMakingNote } from "./deck-template-slides";
-import { deckName, deckRole, clearDeckKeyMark, setDeckFontSet, setDeckTheme } from "./decks";
+import { deckName, deckRole, keyWrote, setDeckFontSet, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
@@ -79,7 +79,7 @@ export async function writableDeck(actor: Actor, id: number) {
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
-async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean, expectedCount?: number) {
+async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean, expectedCount?: number, seen?: string) {
   // Slides that draw a Metric the deck did not draw before are shown to everyone the deck is shared with: asked first (#2949).
   const had = new Set(before.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
   await assertRevealConfirmed(actor, { type: "deck", id }, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)).filter((m) => !had.has(m)), confirmReveal, expectedCount);
@@ -97,18 +97,21 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
   // At most 20 offered Metrics: a Deck saved over it before may still change, but not gain one (spec 0100 decision 6).
   await assertDeckOfferedCap(actor.workspaceId, after, before);
   await ensureBaseline("deck", id, actor.personId);
-  await db().from("decks").update({ document: after, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  const write = (more: { written_by_key?: false }) => db().from("decks").update({ document: after, updated_at: new Date().toISOString(), ...keyWrote(actor), ...more }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  // The person's save takes the key mark off only where the deck is still the one their page showed, in the same update.
+  const cleared = seen && !actor.viaKey && !actor.key ? (await write({ written_by_key: false }).eq("updated_at", seen).select("id")).data?.length : 0;
+  if (!cleared) await write({});
   await recordVersion("deck", id, actor.personId, { message });
 }
 
 /** Saves a form's change to a made deck: design, show or hide, own headlines and answers. Only slides whose every
- * Metric the actor sees are changed. `change` comes from a browser and is checked whole before anything is written. */
-export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange, opts: { confirmReveal?: boolean } = {}): Promise<void> {
+ * Metric the actor sees are changed. `change` comes from a browser and is checked whole before anything is written.
+ * `seen` is the revision the person's page showed: only a save on it takes the key mark off. */
+export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange, opts: { confirmReveal?: boolean; seen?: string } = {}): Promise<void> {
   const { description, sees } = await writableDeck(actor, id);
   const words = (text: string) => String(visitorOptionalText(actor, text, "message"));
   const next = changedDescription(description, change, { sees, words, today: await workspaceToday(actor.workspaceId) });
-  await store(actor, id, description, next, undefined, opts.confirmReveal);
-  await clearDeckKeyMark(actor, id);
+  await store(actor, id, description, next, undefined, opts.confirmReveal, undefined, opts.seen);
 }
 
 /** Clear answers: empties the answers on the slides the actor is sent, for the next meeting. The message gives the

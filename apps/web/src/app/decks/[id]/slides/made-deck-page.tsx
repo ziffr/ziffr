@@ -39,7 +39,7 @@ import type { ComponentProps } from "react";
 import { MAX_OFFERED_PER_DECK } from "@ziffr/core/offered-limits";
 import { DeleteDeckDialog } from "../delete-deck";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null; startSlide?: string; partForms?: Record<string, PartForm[]>; promote?: string | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null; startSlide?: string; partForms?: Record<string, PartForm[]>; promote?: string | null; revision?: string };
 /** What saving the deck as a Deck Template needs; sent to its owner only. */
 type AsTemplate = Pick<ComponentProps<typeof SaveMadeDeckDialog>, "metrics" | "existing">;
 
@@ -53,7 +53,7 @@ const OPENER = "inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-co
 const SAVE_AFTER_MS = 900;
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null, startSlide, partForms, promote = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null, startSlide, partForms, promote = null, revision }: Props) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -146,7 +146,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
 
   const save = () =>
     run(async () => {
-      const first = await saveMadeSlides(id, { ...(design === description.design ? {} : { design }), ...(emphasis === description.emphasis ? {} : { emphasis }), slides });
+      const first = await saveMadeSlides(id, { ...(design === description.design ? {} : { design }), ...(emphasis === description.emphasis ? {} : { emphasis }), slides }, revision);
       if (deckName.trim() !== name) unwrap(await renameMadeDeck(id, deckName));
       if (deckFooter.trim() !== (footer ?? "")) unwrap(await footerOfMadeDeck(id, deckFooter));
       return first;
@@ -164,11 +164,11 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
   // saving is refused, the pick stays in the form and Try again sends it again.
   const chooseDesign = (next: typeof design) => {
     setDesign(next);
-    run(() => saveMadeSlides(id, { design: next, slides: [] }), null);
+    run(() => saveMadeSlides(id, { design: next, slides: [] }, revision), null);
   };
   const chooseEmphasis = (next: typeof emphasis) => {
     setEmphasis(next);
-    run(() => saveMadeSlides(id, { emphasis: next, slides: [] }), null);
+    run(() => saveMadeSlides(id, { emphasis: next, slides: [] }, revision), null);
   };
 
   // The Theme and the fonts are saved as picked, and the slides drawn again.

@@ -10,7 +10,7 @@ import { Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./act
 import { db } from "./db";
 import { DECK_PDF_NOT_AVAILABLE } from "./deck-pdf";
 import { changeDeckWithKey } from "./api-deck-write";
-import { setDeckFooter } from "./decks";
+import { saveMadeDeck } from "./deck-write";
 import {
   DECK_MAIL_FILE_MAX_BYTES, DECK_MAILS_PER_ADDRESS, DECK_MAILS_PER_PERSON, declineDeckMail, getDeckMail, listApprovedAddresses, prepareDeckMail,
   removeApprovedAddress, sendDeckMail, sendDeckMailWithKey, stopDeckMailsByToken, type DeckMailFile,
@@ -62,6 +62,8 @@ async function approve(s: Awaited<ReturnType<typeof setup>>, to: string) {
   const m = await s.prepare(to);
   await sendDeckMail(s.person, m.id, { approve: true }, file, outbox().transport);
 }
+
+const revision = async (id: number) => (await db().from("decks").select("updated_at").eq("id", id).single()).data!.updated_at as string;
 
 describe("a Deck Mail", () => {
   it("goes from the deck sender to the recipient only, and from the usual sender when self-hosted has none", async () => {
@@ -130,7 +132,7 @@ describe("a Deck Mail", () => {
     expect(mail.sent).toEqual([]);
     await sendDeckMail(s.person, waiting.id, {}, file, mail.transport);
     expect(mail.sent.length).toBeGreaterThan(0);
-    await setDeckFooter(s.person, s.deck, "Checked");
+    await saveMadeDeck(s.person, s.deck, { design: "band" }, { seen: await revision(s.deck) });
     await sendDeckMailWithKey(s.key, (await s.prepare(to)).id, file, mail.transport);
   });
 
