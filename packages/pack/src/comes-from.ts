@@ -44,6 +44,13 @@ export const COMES_FROM_FIELD: Schema = {
   additionalProperties: false,
 };
 
+/** The kits of Ziffr's own that one button on the Usage page sets up, with no program and no key: the button's words,
+ * and who may press it. Pages say the button first, and a program only as the exception. */
+export const ONE_BUTTON_PACKS: Record<string, { button: string; who: string }> = {
+  "ziffr/workspace-usage": { button: "Set up Workspace usage", who: "An Owner or Admin" },
+  "ziffr/ziffr-operations": { button: "Set up Ziffr operations", who: "An Installation Admin" },
+};
+
 /** What the schema cannot say: only an entry that takes values says where its number comes from, and the kind of system
  * is named exactly when another system sends it. */
 export function checkComesFrom(p: Pick<Pack, "contents">, at: (path: string, message: string) => void): void {
@@ -75,6 +82,8 @@ export type PackNumber = {
   of?: string[];
   added?: boolean;
   sources?: string[];
+  /** The button of Ziffr's that sets this number up and fills it, with no program. */
+  button?: string;
 };
 
 /** What a Workflow Template of a Pack does, in the order of its steps. */
@@ -102,8 +111,9 @@ const ONLY_TARGET = /^\s*target\(\s*\{([a-z0-9-]+)\}\s*\)\s*$/;
 const TARGETS = /target\(\s*\{([a-z0-9-]+)\}\s*\)/g;
 
 /** The overview of a checked Pack. */
-export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOverview {
+export function packOverview(pack: Pick<Pack, "contents" | "feeds"> & { id?: string }): PackOverview {
   const c = pack.contents;
+  const button = ONE_BUTTON_PACKS[pack.id ?? ""]?.button;
   const entries = c.metrics ?? [];
   const names = new Map(entries.map((m) => [m.key, m.metric.name]));
   const named = (keys: string[]) => [...new Set(keys)].flatMap((k) => names.get(k) ?? []).slice(0, L.of);
@@ -125,7 +135,7 @@ export function packOverview(pack: Pick<Pack, "contents" | "feeds">): PackOvervi
     // Kept only where the Pack narrows them, and only where they change the words.
     const allowed = said && said.by !== "person" ? [] : SOURCES.filter((s) => (m.metric.sources as string[] | undefined)?.includes(s));
     const sources = allowed.length && allowed.length < SOURCES.length ? allowed : undefined;
-    return { ...head, by: said?.by ?? "unsaid", ...(said?.system ? { system: said.system } : {}), ...(said?.note ? { note: said.note } : {}), ...(templates.length ? { templates } : {}), ...(sources ? { sources } : {}) };
+    return { ...head, ...(button ? { button } : {}), by: said?.by ?? "unsaid", ...(said?.system ? { system: said.system } : {}), ...(said?.note ? { note: said.note } : {}), ...(templates.length ? { templates } : {}), ...(sources ? { sources } : {}) };
   });
   const workflows = (c.workflows ?? []).map((w): PackWorkflowSummary => {
     const does = new Set<PackWorkflowSummary["does"][number]>(["asks"]);
@@ -199,6 +209,7 @@ export function comesFromWords(n: PackNumber, count = 1): { from: string; delive
   const templates = (n.templates ?? []).map((t) => FEED_TEMPLATE_LABELS[t] ?? t);
   const included = templates.length ? `${list(templates, "or")} (${templates.length === 1 ? "template" : "templates"} included)` : "";
   const connect = "with n8n, a SQL Feed or another program";
+  if (n.button) return { from: `Ziffr counts ${it} itself`, delivered: `Press “${n.button}” on the Usage page.` };
   if (n.by === "system") {
     return { from: `Another system sends ${it}: ${n.system ?? "not named"}`, delivered: included ? `Fill ${it} from ${included}; you connect ${templates.length === 1 ? "it" : "one"}.` : `Connect ${it} ${connect}.` };
   }
@@ -292,7 +303,7 @@ export const PACK_OVERVIEW_SCHEMA: Schema = {
       type: "array", maxItems: L.entries,
       items: {
         type: "object",
-        properties: { key: name(40), name: name(120), by: { enum: [...COMES_FROM_BY, "calculated", "unsaid"] }, system, note, templates: { type: "array", maxItems: 10, items: { enum: Object.keys(FEED_TEMPLATE_LABELS) } }, of: names(L.of, 120), added: { type: "boolean" }, sources: { type: "array", maxItems: SOURCES.length, items: { enum: SOURCES } } },
+        properties: { key: name(40), name: name(120), by: { enum: [...COMES_FROM_BY, "calculated", "unsaid"] }, system, note, templates: { type: "array", maxItems: 10, items: { enum: Object.keys(FEED_TEMPLATE_LABELS) } }, of: names(L.of, 120), added: { type: "boolean" }, button: { enum: Object.values(ONE_BUTTON_PACKS).map((b) => b.button) }, sources: { type: "array", maxItems: SOURCES.length, items: { enum: SOURCES } } },
         required: ["key", "name", "by"], additionalProperties: false,
       },
     },

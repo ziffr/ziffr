@@ -52,6 +52,19 @@ describe("createFeedWithSetup", () => {
     await expect(createFeedWithSetup({ ...w.actor(adm, "admin"), key: { id: "1", scopes: ["metrics:write"] } } as never, { name: "S3", metrics: [{ metricId: m.id, figure: "sum:salary" }] })).rejects.toBeInstanceOf(Forbidden);
   });
 
+  it("takes more than fifty Metrics at once, and refuses more than it takes before writing anything", { timeout: 120_000 }, async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const ids: number[] = [];
+    for (let i = 0; i < 76; i++) ids.push((await w.metric(sara, { sources: ["web_form"] })).id);
+    const started = Date.now();
+    const r = await createFeedWithSetup(w.actor(sara), { name: "All", metrics: ids.map((metricId) => ({ metricId })), key: { name: "Main key", expiresOn: inDays(30) } });
+    console.log(`76 Metrics set up in ${Date.now() - started} ms`);
+    expect(r.metricIds).toHaveLength(76);
+    expect((await listFeeds(w.actor(sara)))[0].metrics).toHaveLength(76);
+    await expect(createFeedWithSetup(w.actor(sara), { name: "Too many", metrics: Array.from({ length: 201 }, (_, i) => ({ metricId: i + 1 })) })).rejects.toThrow(/at most 200/);
+    expect(await feedCount(w.id)).toBe(1);
+  });
+
   it("makes a bare Feed with no Metric, schedule or key", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const r = await createFeedWithSetup(w.actor(sara), { name: "Own program", metrics: [] });

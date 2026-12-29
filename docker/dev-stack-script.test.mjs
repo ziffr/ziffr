@@ -120,6 +120,35 @@ test("a source checkout uses the files beside it; a released copy downloads its 
   }
 });
 
+test("Starter Kit drafts and the Marketplace are switched on, and what the person set stays", () => {
+  const s = stack();
+  try {
+    const settingsFile = join(s.dir, ".env");
+    const count = (text, name) => text.split("\n").filter((l) => l.startsWith(`${name}=`)).length;
+    const first = s.run();
+    assert.equal(first.status, 0, first.stderr);
+    let text = readFileSync(settingsFile, "utf8");
+    assert.match(text, /^ZIFFR_PACK_DRAFTS=1$/m);
+    assert.match(text, /^ZIFFR_MARKETPLACE_DEFAULT=on$/m);
+    assert.match(text, /^ZIFFR_MARKETPLACE_PUBLIC_KEY='signing:[^,']+,reserve:[^']+'$/m);
+    assert.equal(s.run().status, 0);
+    assert.equal(readFileSync(settingsFile, "utf8"), text);
+    // An existing stack without them, whose person switched both off, and no line break at the end.
+    const own = `${text.replace(/^ZIFFR_(PACK|MARKETPLACE)\S*\n/gm, "")}ZIFFR_PACK_DRAFTS=0\nZIFFR_MARKETPLACE=off`;
+    writeFileSync(settingsFile, own);
+    const again = s.run();
+    assert.equal(again.status, 0, again.stderr);
+    text = readFileSync(settingsFile, "utf8");
+    assert.ok(text.startsWith(`${own}\n`));
+    assert.equal(count(text, "ZIFFR_PACK_DRAFTS"), 1);
+    assert.equal(count(text, "ZIFFR_MARKETPLACE_DEFAULT"), 0);
+    assert.equal(count(text, "ZIFFR_MARKETPLACE_PUBLIC_KEY"), 1);
+    assert.equal(mode(settingsFile), 0o600);
+  } finally {
+    s.done();
+  }
+});
+
 test("no key is made when the settings could not take it", () => {
   const s = stack();
   try {

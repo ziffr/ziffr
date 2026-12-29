@@ -1,6 +1,6 @@
 # 0070 Packs come from the Marketplace
 
-**Status:** draft. Not for release 0.21.0. No tracking issue or tickets are open yet. Needs spec 0059, step A, live. Builds on specs 0030 and 0059; changes parts of earlier specs, listed under [Changes to earlier specs](#changes-to-earlier-specs). The decision to ship no Packs is in [ADR 0018](../adr/0018-ziffr-ships-no-packs-and-connects-to-the-marketplace-by-default.md).
+**Status:** draft. Continued by [spec 0143](0143-starter-kits-one-catalogue.md), which applies where the two differ. Not for release 0.21.0. No tracking issue or tickets are open yet. Needs spec 0059, step A, live. Builds on specs 0030 and 0059; changes parts of earlier specs, listed under [Changes to earlier specs](#changes-to-earlier-specs). The decision to ship no Packs is in [ADR 0018](../adr/0018-ziffr-ships-no-packs-and-connects-to-the-marketplace-by-default.md).
 
 ## Problem
 

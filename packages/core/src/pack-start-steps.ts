@@ -4,6 +4,7 @@
 // answers would make.
 // Security: the declarations come from a Pack, which is untrusted: they hold short plain text only, read and bounded by
 // pack-start-declarations.ts. Nothing here reads or writes; the server checks every answer again (pack-start.ts).
+import { tooSmallWords, type LimitFacts, type LimitHelp } from "./limit-words";
 import { totalParts } from "@ziffr/pack";
 import type { PackAsk, PackAskEvery, PackSetUpWords } from "@ziffr/pack/set-up";
 import type { Place } from "./pack-setup-who";
@@ -64,6 +65,8 @@ export type StartRoom = {
   trial: { metricCap: number; places: number; others: number } | null;
   /** A Practice Workspace takes no new people. */
   practice: boolean;
+  /** The numbers behind `metrics`, and the way out of the limit; absent where nothing limits it. */
+  limit?: { facts: LimitFacts; help: LimitHelp };
 };
 
 /** The most Metrics one set-up makes (the same as any Set up). */
@@ -190,6 +193,7 @@ function blockedBy(d: StartDeclarations, room: StartRoom): string | null {
   if (room.metrics === null || least <= room.metrics) return null;
   return room.trial
     ? `A trial holds at most ${room.trial.metricCap} Metrics. This Starter Kit makes at least ${least}, and there is room for ${room.metrics}.`
+    : room.limit ? tooSmallWords(room.limit.facts, least)
     : `This Starter Kit makes at least ${least} Metrics, and there is room for ${room.metrics}.`;
 }
 

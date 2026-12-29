@@ -62,6 +62,7 @@ const GOOD: [MarketplaceAnswerKind, string, unknown][] = [
   ["packs", "a listing, with a new creator's mark and a field a reader does not know", { packs: [{ ...LISTING, newCreator: true, later: 1 }] }],
   ["version", "a signed file", { file: FILE, ...signed() }],
   ["version", "a file a moderator looked at", { file: FILE, ...signed({ reviewed: true }) }],
+  ["download", "a signed download", { format: "ziffr.pack-download/1", file: FILE, ...signed() }],
   ["version", "a file signed by the reserve key after it revoked the signing key", { file: FILE, ...signed({}, RESERVE), revocations: [revocation()] }],
   ["updates", "nothing newer", { updates: [] }],
   ["updates", "a newer version and a withdrawal", { updates: [{ id: "someone/shop", version: "1.1.0" }], withdrawals: [withdrawal()] }],

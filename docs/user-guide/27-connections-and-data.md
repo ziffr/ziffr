@@ -359,7 +359,7 @@ The page shows three steps: **Name it**, **Make a key**, **Send values**. Under 
 
 1. Enter a **Name**, such as "HubSpot".
 2. Under **What sends the numbers**, choose **An automation tool (n8n, Make, Zapier)** or **My own program or another Feed kit (SQL, GitHub, usage)**.
-3. Under **Metrics it may fill (who submits)**, tick the Metrics. For each you may name its **Figure**, such as `closed`.
+3. Under **Metrics it may fill (who submits)**, tick the Metrics. **Select all** and **Select none** tick or untick the whole list; with more than ten Metrics, **Find a Metric** narrows it, and the buttons then act on what it shows. A new Feed takes 200 Metrics at once. For each you may name its **Figure**: what the number is called in your other system, such as `closed`. CRM and similar templates skip a Metric left empty; others need none. For your own program the field is under **Advanced: figures**.
 4. For an automation tool, set **How often it runs**: **Runs**, **At**, **Time zone**.
 5. Keep **Create a key now and show it once** ticked, and set **Key name** and **Until**.
 6. Press **Create Feed**. Copy the key with **Copy the Feed Key**: it is shown only once. Where the Feed runs, set it as `ZIFFR_FEED_KEY`, or in an automation tool paste it as `Bearer`, a space and the key.

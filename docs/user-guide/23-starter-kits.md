@@ -84,6 +84,10 @@ Rules that apply to every set-up:
 
 **Set up and ask.** Where people will submit numbers and you may ask them, the last button reads **Set up and ask {name}** (or **Set up and ask 3 people**), with **Send me a test of {name}'s email first** ticked. Pressing it sets everything up and sends the first request for the current period. Without it, the set-up itself sends nothing. The test copy goes to your own address only; untick it to skip it. Pressing twice, or two people pressing, sends one request. Someone who stopped requests by email is not sent one, and the last screen says so. In a trial where you have sent no value yet, invitations are locked: the button reads **Set it up**, nobody is asked, and the last screen asks for your first number, which opens invitations.
 
+### When a Starter Kit does not fit
+
+The preview says which limit is too small before you answer anything, for example "Your Free plan holds 25 Metrics and you have 20. This Starter Kit needs 18." It names the Organisation's shared number of Metrics where that is the smaller one (how much room is left is shown only to Organisation Admins, and to the Workspace's Billing Owner where billing is not at the Organisation; others are told on the preview only when none is left, and otherwise when a Metric that does not fit is being made), and calls a limit without a Plan name "the limit". Under it you find **See plans**, which opens [Plan and usage](25-workspace-settings.md#plan-and-usage). If you cannot change the plan yourself, it says who can. Where the limit is set by whoever runs this Ziffr, there is no **See plans**: ask them to raise it. A Starter Kit that makes several Workspaces says in the same way how many more you may have. Analysis Recipes and Hierarchies that your plan does not include are named on the preview, with the plans that have them, before you add or update the Starter Kit.
+
 **The Theme.** A dashboard made by a set-up takes the Theme that the Starter Kit's decks name. If they name none, or different ones, it follows the team default. Dashboards you already have keep their look. A Theme that shows the Starter Kit's logo shows it when the dashboard is presented or opened from a View Link. A Theme that shows the Starter Kit author's logo is not applied by itself: choose it in the dashboard's theme picker, which asks first. You can change the Theme there at any time.
 
 **Later,** on the installed Starter Kit (its main button, or under **More**), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
@@ -250,7 +254,7 @@ To pick each part yourself instead of being asked question by question, use **Ch
 | **Dashboard** | One Dashboard Template, or none. A Slot is filled by the Metric made from its suggested entry; if you do not make that entry, you pick one of your Metrics |
 | **Workflow** | One Workflow Template, or none. Pick its Approvers, who are members. The Metrics that take values follow it. In a Workspace of one you are the Approver |
 | **Send the first requests now** | Starts unticked and says how many messages go to whom: one per Metric and Submitter, for the period that ended last. Unticked, the Workflow asks at its next run, [for periods not already overdue](13-workflows.md). For example, "13 messages to you". The result page says how many went out, and names Metrics nothing asks for. A first run sent this way is not asked a second time. Without a Workflow nothing asks by itself: use **Ask me now** on a Metric |
-| **How many Metrics it makes** | For example "Makes 18 Metrics: 20 of 50 left in the Small plan afterwards." Over the plan but within its room, it says by how many and that the 14 days over the limit start. If it does not fit, **Set up** waits: untick entries, archive Metrics or follow **change the plan** to [Plan and usage](25-workspace-settings.md#plan-and-usage). A limit with no Plan name, such as a trial's 25 or one set by the Installation Admin, is called "the limit" |
+| **How many Metrics it makes** | For example "Makes 18 Metrics: 20 of 50 left in the Small plan afterwards." Over the plan but within its room, it says by how many and that the 14 days over the limit start. If it does not fit, **Set up** waits: untick entries, archive Metrics or follow **See plans** to [Plan and usage](25-workspace-settings.md#plan-and-usage). Which limit is too small is named, as [below](#when-a-starter-kit-does-not-fit). A limit with no Plan name, such as a trial's 25 or one set by the Installation Admin, is called "the limit" |
 | **Set up** | Makes it all. If anything cannot be made, nothing is made and you are told why |
 
 For a Starter Kit with Positions or Repeats, the form also has:
@@ -341,7 +345,7 @@ Owners and Admins (an Owner, if it holds Themes) update from a newer file:
 
 1. On **Installed**, open **More** and choose **Update from a file…**.
 2. Pick the file. Its version must be higher than the installed one. For a file, tick **I install a file the Marketplace did not check.**
-3. Read what happens to every item (added, changed, removed or the same), confirm the same warnings as when installing, and choose **Update to …**.
+3. Read **What’s new in this version**, if the publisher wrote it, and what happens to every item (added, changed, removed or the same), confirm the same warnings as when installing, and choose **Update to …**.
 
 | Item | What happens |
 | --- | --- |
@@ -428,6 +432,8 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 4. In the window, enter your email address and then the code mailed to you (skipped if signed in).
 5. The first time, choose your publisher name, set up your authenticator app and keep the backup codes.
 6. Tick that you may publish it, enter the code from your app and press **Publish**.
+
+When you publish an update, the new tab has **What’s new in this version**. It is optional, but a short note helps people decide to update: they read it before they accept, and in the Starter Kit’s version history on the Marketplace. It is plain text of up to 500 characters, with no web addresses. A version with a note needs Ziffr 0.56 or later. The field starts empty each time, and a first version has none.
 
 Keep both windows open until the Ziffr tab says **Published**, **Held for a person: not listed yet** (with reasons), **Refused: nothing was published** (with what was found), confirmed and waiting, or that a window closed early. If the file was not taken, close the window, fix what it names and open it again. Nothing is published until you confirm, and a file nobody confirms is dropped after an hour. A window closed early leaves the button to open it again. Your Marketplace sign-in never passes through Ziffr, and Ziffr stores no Marketplace password.
 

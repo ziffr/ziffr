@@ -5,6 +5,14 @@
 
 Here you start your own Workspace, send your first number and find your way around. Read it when you are new, or when you set up a Workspace for your team.
 
+## Where to start
+
+- **Look:** [the demo](https://demo.ziffr.net) needs no account and no installation. For a Workspace of your own, [app.ziffr.net](https://app.ziffr.net) has a 14-day trial.
+- **Build for Ziffr:** one command sets up a [developer stack](../guides/self-hosting.md#developer-stack-or-compose-install) with Docker.
+- **Run it on your own servers:** [Running Ziffr yourself](../guides/self-hosting.md).
+
+The sections below are for when you have a Ziffr to sign in to.
+
 ## Sign in and name your Workspace
 
 1. On the sign-in page, enter your work email.

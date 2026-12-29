@@ -14,9 +14,10 @@ import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
 import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
 import { ANY_SINCE, classificationProblem } from "@ziffr/pack/audience";
+import { PLAIN } from "@ziffr/pack/file-text";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { holdsTheme3, THEME_3_SINCE } from "@ziffr/pack/theme-file";
-import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, LOOKS_SINCE, SOLUTIONS_SINCE, TOTAL_LISTS_SINCE, versionBelow, WIDGETS_SINCE } from "./pack";
+import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, LOOKS_SINCE, SOLUTIONS_SINCE, PACK_LIMITS, TOTAL_LISTS_SINCE, versionBelow, WHATS_NEW_SINCE, WIDGETS_SINCE } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
 import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
 import type { PackDraftStatus } from "./pack-draft-status";
@@ -59,10 +60,26 @@ export function nextPackVersion(published: PackPublished | undefined, parts: str
 const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"], [PACK_FORMAT_4, WIDGETS_SINCE], [PACK_FORMAT_5, NEXT_SINCE], [PACK_FORMAT_6, LOOKS_SINCE], [PACK_FORMAT_7, TOTAL_LISTS_SINCE], [PACK_FORMAT_8, SOLUTIONS_SINCE]] as const;
 const AUDIENCE_AND_LOGO = "0.16";
 
+/** The What's New the publisher typed, on one line; empty is none. It comes from a browser: held to plain text. */
+function noteOf(typed: unknown): string | undefined {
+  if (typed === undefined || typed === null) return undefined;
+  const note = typeof typed === "string" && typed.length <= 4 * PACK_LIMITS.whatsNew ? typed.replace(/\s+/g, " ").trim() : null;
+  if (note === "") return undefined;
+  if (note === null || note.length > PACK_LIMITS.whatsNew || !new RegExp(PLAIN, "u").test(note)) {
+    throw new Refused(`“What’s new” is plain text of at most ${PACK_LIMITS.whatsNew} characters, without markup or web addresses.`);
+  }
+  return note;
+}
+
 /** The file a draft is handed over as. Ziffr sets what the person types nowhere: the id (`unpublished/<name>` before
  * the first publish), the version, the lowest format the content fits and the lowest Ziffr that reads it (never lower
- * than the file already asks for). Everything else stays as it is in the draft. */
-export function preparedPackFile(doc: Doc, published?: PackPublished): { file: string; id: string; version: string } {
+ * than the file already asks for). Everything else stays as it is in the draft, except What's New: only the note typed
+ * for this version goes in, so one the draft's file already carries is never sent again, and a first version has none. */
+export function preparedPackFile(draft: Doc, published?: PackPublished, whatsNew?: string): { file: string; id: string; version: string } {
+  const note = published ? noteOf(whatsNew) : undefined;
+  const doc = { ...draft } as Doc & { whatsNew?: string };
+  if (note) doc.whatsNew = note;
+  else delete doc.whatsNew;
   const id = published?.id ?? `${UNCHOSEN_HANDLE}/${slugOf(doc.name)}`;
   const version = nextPackVersion(published, partsOf(doc));
   for (const [format, since] of FORMATS) {
@@ -71,6 +88,7 @@ export function preparedPackFile(doc: Doc, published?: PackPublished): { file: s
     if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
     if (doc.madeFor !== undefined && versionBelow(least, MADE_FOR_SINCE)) least = MADE_FOR_SINCE;
     if (holdsTheme3(doc.contents.themes) && versionBelow(least, THEME_3_SINCE)) least = THEME_3_SINCE;
+    if (note && versionBelow(least, WHATS_NEW_SINCE)) least = WHATS_NEW_SINCE;
     const asked = doc.ziffr?.replace(/^>=/, "");
     if (asked && versionBelow(least, asked)) least = asked;
     const next = { ...doc, format, id, version, ziffr: `>=${least}` };
@@ -99,12 +117,18 @@ async function assertMayPublish(actor: Actor): Promise<URL> {
   return address;
 }
 
+/** Whether a version of the actor's own draft was published before, so the next Hand-over may say What's New. */
+export async function packWasPublished(actor: Actor, id: string): Promise<boolean> {
+  await assertMayPublish(actor);
+  return (await readPublishing(actor, id)).publishing.published !== undefined;
+}
+
 /** What the browser submits: the Marketplace's address for the form, the file and a fresh nonce. */
 export type PackHandOver = { address: string; file: string; nonce: string; id: string; version: string };
 
 /** Prepares one Hand-over of the actor's own draft: refused while the draft has problems. Each one is written to the
  * Audit Log before the file leaves the server. */
-export async function preparePackHandOver(actor: Actor, id: string): Promise<PackHandOver> {
+export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: string): Promise<PackHandOver> {
   const address = await assertMayPublish(actor);
   // A version published since it was last asked decides the next one. A Marketplace that cannot be asked stops nothing:
   // its own checks refuse a version it already holds.
@@ -120,7 +144,7 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   // Whom it is for is answered before anything leaves (spec 0140); installing an older file never asks this.
   const unanswered = classificationProblem(doc.audience);
   if (unanswered) throw new Refused(unanswered);
-  const { file, id: packId, version } = preparedPackFile(doc, publishing.published);
+  const { file, id: packId, version } = preparedPackFile(doc, publishing.published, whatsNew);
   const checked = checkPack(file);
   if (!checked.ok) throw new Refused(`This draft cannot be published as it is. ${checked.problems[0].path}: ${checked.problems[0].message}`);
   if (Buffer.byteLength(file, "utf8") > HAND_OVER_LIMITS.fileBytes) throw new Refused("This Starter Kit is larger than the Marketplace takes.");
@@ -249,6 +273,8 @@ async function takeName(actor: Actor, id: string, published: PackPublished): Pro
     const draft = await readPackDraft(actor, id);
     const doc = parsed(draft, "it keeps its id and version");
     if (doc.id === published.id && doc.version === published.version) return;
+    // The note went out with that version; it does not stay for the next one.
+    delete (doc as { whatsNew?: string }).whatsNew;
     await replacePackDraft(actor, id, written({ ...doc, id: published.id, version: published.version }), { ifUpdatedAt: draft.updatedAt });
   } catch (e) {
     if (!(e instanceof Refused)) throw e;

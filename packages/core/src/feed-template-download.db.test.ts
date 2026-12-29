@@ -159,8 +159,8 @@ describe("the n8n template for some Metrics and a Feed", () => {
     const w = await ws(); const sara = await w.person("owner");
     const m = await w.metric(sara, { name: "M" });
     const base = { template: sheets(), feed: { name: "F" }, makeKey: false };
-    for (const metrics of [[], Array.from({ length: 51 }, (_, i) => i + 1), [m.id, m.id], [0], [-1], [1.5], ["x" as never]]) {
-      await expect(automationTemplateFor(w.actor(sara), SITE, { ...base, metrics })).rejects.toThrow(/Pick 1 to 50 Metrics/);
+    for (const metrics of [[], Array.from({ length: 201 }, (_, i) => i + 1), [m.id, m.id], [0], [-1], [1.5], ["x" as never]]) {
+      await expect(automationTemplateFor(w.actor(sara), SITE, { ...base, metrics })).rejects.toThrow(/Pick 1 to 200 Metrics/);
     }
     for (const site of ["", "ziffr.example.org", "javascript:alert(1)", `https://x.org/"`, "https://x.org/", "https://x.org y"]) {
       await expect(automationTemplateFor(w.actor(sara), site, { ...base, metrics: [m.id] })).rejects.toThrow(/address is not set/);

@@ -50,6 +50,17 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
   );
 }
 
+/** The publisher's words on what is new in the version (GLOSSARY: Version Note), shown as plain text before accepting. */
+export function WhatsNew({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <section className="rounded-[var(--radius-control)] bg-muted p-2.5 text-sm [overflow-wrap:anywhere]">
+      <h3 className="font-medium">What’s new in this version</h3>
+      <p>{text}</p>
+    </section>
+  );
+}
+
 /** What updating would change, with what to confirm first. `unsigned` asks about a file the Marketplace did not check. */
 export function UpdateDialog({ plan, name, from, unsigned = false, above, pending, onUpdate, onClose }: {
   plan: UpdatePlan; name: string; from: string; unsigned?: boolean; /** What else is accepted with it, shown above the button. */ above?: React.ReactNode; pending: boolean;
@@ -64,6 +75,7 @@ export function UpdateDialog({ plan, name, from, unsigned = false, above, pendin
       <DialogContent size="lg">
         <DialogTitle>Update {name} from {plan.from} to {plan.to}</DialogTitle>
         <DialogDescription>{from} What you changed stays as you made it; the new version is offered beside it.{plan.major ? " A new major version: it may change how things look or work." : ""}</DialogDescription>
+        <WhatsNew text={plan.whatsNew} />
         <LogoChange logo={plan.logo} author={plan.author} />
         <ul className="space-y-1 text-sm">
           {plan.items.map((i) => <li key={i.key}>{i.name}: <span className="text-muted-foreground">{i.change}{i.changedHere ? ", changed here" : ""}</span></li>)}

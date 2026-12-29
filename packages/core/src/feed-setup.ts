@@ -14,7 +14,7 @@ import { editableMetric } from "./metrics";
 import { Forbidden } from "./actor";
 
 /** At most this many Metrics when a Feed is made in one go (the same as one template download). */
-export const FEED_SETUP_METRICS_MAX = 50;
+export const FEED_SETUP_METRICS_MAX = 200;
 
 /** What a person fills in: the Metrics with their figure (blank for none), a schedule only for an automation tool, a key or none. */
 export type FeedSetupInput = {

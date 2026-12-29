@@ -43,6 +43,11 @@ describe("the steps of every Starter Kit Ziffr ships", () => {
     expect(plan.contacts).toEqual([]);
   });
 
+  it("names the limit that is too small on the preview", () => {
+    const facts = { planName: "Free", workspace: { max: 25, count: 20 }, pool: null };
+    const preview = step(startSteps(stored("sales-forecast"), { metrics: 0, trial: null, practice: false, limit: { facts, help: { seePlans: true, ask: null } } }), "preview");
+    expect(preview.blocked).toMatch(/^Your Free plan holds 25 Metrics and you have 20\. This Starter Kit needs \d+\.$/);
+  });
   it("heads what happens with the Workflow's rhythm, and with neutral words where it asks for several periods", () => {
     const heading = (id: string) => step(startSteps(stored(id), UNLIMITED), "preview").heading;
     expect([heading("sales-forecast"), heading("finance")]).toEqual(["Every week", "Every month"]);

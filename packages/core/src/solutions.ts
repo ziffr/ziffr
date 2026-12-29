@@ -15,6 +15,9 @@ import { checkSolutionOrPack, type Pack } from "./pack";
 import { createWorkspace } from "./page-data";
 import { checkChosenOrganisation } from "./new-workspace-placement";
 import { installationIsHosted, organisationOfWorkspaceId } from "./organisations";
+import { cloudEnabled } from "./cloud-api";
+import { limitHelp } from "./limit-help";
+import type { LimitHelp } from "./limit-words";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { pickedSolutionTemplates, proposedSolutionShares, type SolutionGrant, type SolutionTemplate } from "./solution-shares";
 import { keptOverview } from "@ziffr/pack/comes-from";
@@ -74,6 +77,8 @@ export type SolutionPreview = {
   assistantTexts: { path: string; text: string }[];
   /** Why this person cannot install it now, or null. */
   blocked: string | null;
+  /** Set where `blocked` is the Workspace Allowance: the way out of it. */
+  limitHelp?: LimitHelp;
 };
 
 /** What the person installing chose. */
@@ -124,13 +129,16 @@ async function roomIn(orgId: string): Promise<number | null> {
   return Math.max(0, allowance - data);
 }
 
+const tooManyWorkspaces = (n: number, room: number) =>
+  `This Starter Kit makes ${n} Workspaces and ${cloudEnabled() ? "your plan" : "the limit"} has room for ${room} more.`;
+
 /** Why it cannot be installed here now, or null. */
 async function blockedFor(actor: Actor, pack: Pack & { workspaces: Part[] }, room: number | null): Promise<string | null> {
   const had = await db().from("solution_installs").select("id, state").eq("workspace_id", actor.workspaceId).eq("pack_id", pack.id).maybeSingle();
   if (had.error) throw new Error("The installed Starter Kits could not be read.");
   if (had.data) return had.data.state === "installed" ? `${pack.name} is installed already.` : `${pack.name} is being installed. If that stopped, try again in ${STALE_MINUTES} minutes.`;
   const n = pack.workspaces.length;
-  if (room !== null && n > room) return `This Starter Kit makes ${n} Workspaces and your plan has room for ${room} more.`;
+  if (room !== null && n > room) return tooManyWorkspaces(n, room);
   if (pack.offers?.length && !(await offersAreOn())) return "This Starter Kit shares numbers between its Workspaces, and Offers are not available here yet.";
   return null;
 }
@@ -190,6 +198,7 @@ export async function previewSolution(actor: Actor, text: unknown, from?: { sign
   const [room, people, terms] = await Promise.all([roomIn(org.id), members(actor), shownTerms(actor.workspaceId, pack, false)]);
   const entries = new Map(pack.workspaces.map((w) => [w.key, new Map((w.contents.metrics ?? []).map((m) => [m.key, String(m.metric.name ?? m.key)]))]));
   const names = new Map(pack.workspaces.map((w) => [w.key, w.name]));
+  const blocked = await blockedFor(actor, pack, room);
   return {
     name: pack.name, version: pack.version, author: pack.author.name, description: pack.summary ?? "",
     price: priceText(pack.price), priceDescription: pack.price_description ?? "", trialDays: pack.trial_days ?? null,
@@ -206,7 +215,8 @@ export async function previewSolution(actor: Actor, text: unknown, from?: { sign
     offers: (pack.offers ?? []).map((o) => ({ from: names.get(o.from) ?? o.from, to: names.get(o.to) ?? o.to, metric: entries.get(o.from)?.get(o.metric) ?? o.metric })),
     people: people.map((p) => ({ id: p.id, name: p.name })),
     room, unsigned: !from?.signed, assistantTexts, ...(terms ? { terms } : {}),
-    blocked: await blockedFor(actor, pack, room),
+    blocked,
+    ...(room !== null && blocked === tooManyWorkspaces(pack.workspaces.length, room) ? { limitHelp: await limitHelp(actor) } : {}),
   };
 }
 

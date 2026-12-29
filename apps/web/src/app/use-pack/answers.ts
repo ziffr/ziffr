@@ -158,15 +158,15 @@ function personProblem(p: PersonDraft, of: string): string | null {
 const samePerson = (p: PersonDraft) => (p.who === "me" ? "me" : p.who === "here" ? `here ${p.here}` : `new ${p.email.trim().toLowerCase()}`);
 
 /** The places a Workspace or a Pack has for lines, in words: what bounds them and how many there are. */
-export function limitWords(limit: StartLimit, trial: boolean): string {
+export function limitWords(limit: StartLimit, trial: boolean, planName: string | null = null): string {
   const n = limit.allowed;
   if (n === 0) {
-    if (limit.because === "metrics") return "There is no room for more numbers here.";
+    if (limit.because === "metrics") return planName ? `Your ${planName} plan has no room for more numbers.` : "There is no room for more numbers here.";
     if (limit.because === "people") return "There is no place left for people in your trial.";
     return "This Starter Kit does not fit here.";
   }
   if (trial && (limit.because === "metrics" || limit.because === "people")) return `${n} ${n === 1 ? "place" : "places"} in your trial`;
-  if (limit.because === "metrics") return `Room for ${n} here`;
+  if (limit.because === "metrics") return planName ? `Room for ${n} in your ${planName} plan` : `Room for ${n} here`;
   if (limit.because === "setup") return `At most ${n} in one set-up`;
   return `This Starter Kit takes at most ${n}`;
 }

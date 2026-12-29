@@ -169,6 +169,7 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, offer, 
           <PackGuideView guide={manifest.guide} author={manifest.author.name} />
         </details>
       )}
+      {preview.recipesNote && <p className="text-sm">Its Analysis Recipes, and what draws them, are left out here. {preview.recipesNote}</p>}
       <Brings closed={Boolean(use) && !draft} count={preview.items.length}>
         <PackNumbersView overview={preview.overview} />
         {preview.people && <PackPeopleList people={preview.people} />}

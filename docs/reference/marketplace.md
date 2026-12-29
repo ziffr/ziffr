@@ -93,6 +93,12 @@ A listing may add these fields, all optional:
 
 Ziffr drops an audience key or topic it does not know, a malformed `description`, malformed or surplus tags, an unknown size in `madeFor`, a malformed `featured` and any beyond the third, and keeps the Starter Kit. The signed file, not the listing, says what a Starter Kit is.
 
+A listing also names its pictures: `icon` (square) and `screenshots` (at most 8, each with `path`, and optionally `alt` and `phone`, the first one for a card). Each is a path under the Marketplace's address, never a whole address: `pictures/{number}` (added by the publisher), `shots/{name}.webp` (Ziffr's own) or `packs/{handle}/{slug}/logo?version={version}`. Pictures are in no signed file, so a reader treats them as untrusted: it accepts PNG, JPEG and WebP only, judged by content and never SVG, and limits their size and number.
+
+## Signed download
+
+`GET packs/{handle}/{slug}/download?version={version}&signed=1` answers a `ziffr.pack-download/1` file: the Pack file's exact text, the statement about it, its signature and any key revocations (definition `download`). An Installation that cannot reach the Marketplace verifies it as it verifies a version answer. Without `signed`, the address answers the Pack file alone, as before.
+
 A listing may also carry `price` (as in `ziffr.pack/8`), `priceDescription` and `trialDays`, which only a partner's Starter Kit has. The licenses offered are `CC-BY-4.0` and `MIT`, and `Ziffr-Pack-1.0` only with a `price`. Ziffr drops a listing that does not pass and ignores fields it does not know.
 
 ## Ratings, comments and counts

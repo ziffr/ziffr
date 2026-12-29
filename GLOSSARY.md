@@ -1197,6 +1197,10 @@ _Avoid_: Readme, manual, documentation, tutorial
 One of up to five words a publisher gives a Starter Kit so people can find it, in the Starter Kit's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
 _Avoid_: Category, label, keyword, hashtag
 
+**Version Note**:
+Shown as **What's new in this version**: the publisher's short plain-text note on what changed in one version of a Starter Kit (the manifest's `whatsNew`, at most 500 characters, no markup or web address; needs Ziffr 0.56). Typed at publishing an update, never for a first version and never carried over to the next; shown before an update is accepted and in the Marketplace's version history. Not a release note of Ziffr itself.
+_Avoid_: changelog, release notes
+
 **Made For**:
 The sizes of screen a Starter Kit was made for, desktop, phone or both, as its publisher says in the Starter Kit's manifest after looking at them. Always the publisher's statement, never Ziffr's: nothing tests it. Shown before installing as "Checked by the publisher on desktop and phone". Not a Route Tier, which says how one of Ziffr's own screens works on a phone.
 _Avoid_: Mobile-ready, responsive, compatible, certified, supported devices
