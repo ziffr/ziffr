@@ -2,7 +2,8 @@
 // the whole set of values it stands for in a period; the newest set replaces that Feed's earlier set and nothing else: another
 // Feed's set and every person's value stay. The set is kept as one summary of eight live Raw Records marked with the Feed, and a
 // keyed fingerprint of its sorted values, so an identical set is told from a changed one without keeping or comparing the values
-// themselves (they are sealed, and a fingerprint of them is a keyed one: no plain hash of values is ever stored).
+// themselves (they are sealed, and a fingerprint of them is a keyed one: no plain hash of values is ever stored). A set of one value
+// may carry a Breakdown (GLOSSARY: Breakdown): it is part of what "the same set" means, and is kept on the period's figure like any other.
 import { kitLockRefusal } from "./kit-lock";
 import { createHmac } from "node:crypto";
 import { db } from "./db";
@@ -11,7 +12,7 @@ import { openRow, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { secretsKey } from "./secrets";
 import { RULE_LABEL } from "./format";
-import { aggregationOf, NOT_A_STEP_CODE, written, type Recording } from "./record-value";
+import { aggregationOf, BREAKDOWN_REFUSED, BreakdownRefused, NOT_A_STEP_CODE, planRows, written, type BreakdownInput, type Recording } from "./record-value";
 import { ratingRowOf } from "./rating-values";
 import { scaleOf, takesValue } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
@@ -45,12 +46,17 @@ export type FeedUpdateMode = "state" | "events";
 
 const PURPOSE = "raw_records.set_fingerprint";
 
-/** The text a set's fingerprint is made of: its values sorted, so the order sent does not matter, and their count. */
-const canonical = (values: readonly number[]) => `${[...values].sort((a, b) => a - b).map((v) => String(v === 0 ? 0 : v)).join("\n")}\n#${values.length}`;
+/** A Breakdown's rows as text to compare, the order they were sent in left out. Holds values: compared or keyed only, never stored or sent. */
+export function canonicalRows(rows: readonly BreakdownInput[]): string {
+  return JSON.stringify(rows.map((r) => JSON.stringify([r.label.trim(), r.parent?.trim() ?? "", r.value])).sort());
+}
+
+/** The text a set's fingerprint is made of: its values sorted, so the order sent does not matter, their count, and its Breakdown when it has one (without one the text is what it always was, so stored marks still match). */
+const canonical = (values: readonly number[], rows: readonly BreakdownInput[]) => `${[...values].sort((a, b) => a - b).map((v) => String(v === 0 ? 0 : v)).join("\n")}\n#${values.length}${rows.length ? `\n@${canonicalRows(rows)}` : ""}`;
 
 /** The fingerprints a set has under the Workspace's keys, the current one first: a keyed hash, so holding a Workspace's id and a guess at its values is not enough to ask whether it holds them. Where the Workspace seals nothing the key is the Installation's secret. */
-export async function setFingerprints(workspaceId: string, values: readonly number[]): Promise<string[]> {
-  const text = canonical(values);
+export async function setFingerprints(workspaceId: string, values: readonly number[], rows: readonly BreakdownInput[] = []): Promise<string[]> {
+  const text = canonical(values, rows);
   const cipher = await workspaceCipher(workspaceId);
   const sealed = cipher.blindIndexes(PURPOSE, text);
   if (sealed.length) return sealed;
@@ -97,7 +103,7 @@ export async function tellOwnersFeedReplaced(workspaceId: string, feedId: string
     const feedName = typeof feed?.name === "string" && feed.name ? feed.name : "A Feed";
     const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner");
     const subject = `${feedName} replaced a figure entered by hand: ${metricName}`;
-    const text = `A person changed the figure of ${metricName} for the period starting ${period}, and the Feed "${feedName}" then sent a different set of values for it. The Feed wins over other channels, so its new set now stands in place of what people entered by hand. Values from other programs were not touched. Undo the Feed's write to bring the hand-entered figure back, or turn off "Feed wins over other channels" on the Feed.`;
+    const text = `A person changed the figure of ${metricName} for the period starting ${period}, and the Feed "${feedName}" then sent a different set of values for it. The Feed wins over other channels, so its new set now stands in place of what people entered by hand. Values from other programs were not touched. Undo the Feed's write to bring the hand-entered figure back (a value with a Breakdown cannot be undone: enter it again), or turn off "Feed wins over other channels" on the Feed.`;
     for (const o of owners ?? []) await deliverNotice(workspaceId, { recipientId: o.user_id as string, senderId: null, subject, text, link: null });
   } catch (e) {
     console.error("The Feed notice could not be sent:", e instanceof Error ? e.message : e);
@@ -130,15 +136,23 @@ export const PEOPLE_SOURCES: readonly string[] = ["web_form", "correction", "mai
 
 /** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The In-period Aggregation does not apply: a State Feed replaces its own set, whatever the rule. `wish` says the Feed wins over other channels and its earlier set was sent; whether the period then has no live rows of the Feed is read again at every try, and `wish.replaced` tells afterwards whether people's rows were taken. */
 export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWish = { wins: false, afterPerson: false }): Recording {
-  return async (workspaceId, metric, period, _value, row, imported) => {
+  return async (workspaceId, metric, period, _value, row, imported, rows) => {
     const cipher = await workspaceCipher(workspaceId);
-    const [[newId], aggregation] = await Promise.all([reserveIds("observations", 1), aggregationOf(metric.id)]);
+    const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), aggregationOf(metric.id)]);
     if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
     // A Rating (spec 0122) is read again here by id, as recordObservation does: a Feed's set never adds Steps up, and the figure it makes must be one Step.
     const rating = await ratingRowOf(workspaceId, metric.id);
     const scale = rating ? scaleOf(rating.scale) : null;
     if (rating && (!scale || set !== null)) return { data: null, error: { message: "A Rating takes a Step by itself, not a Feed's set of rows.", code: NOT_A_STEP_CODE } };
     const range = await rangeForWrite(workspaceId, metric.id);
+    // The set's Breakdown, sealed as any value's: the write replaces the period's rows with these (none: the rows go).
+    let planned: Record<string, unknown>[];
+    try {
+      planned = planRows(cipher, false, [], rows, rowIds);
+    } catch (e) {
+      if (e instanceof BreakdownRefused) return { data: null, error: { message: e.message, code: BREAKDOWN_REFUSED } };
+      throw e;
+    }
     const started = Date.now();
     for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
       const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
@@ -179,7 +193,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const { data: id, error } = await db().rpc("record_feed_set", {
         p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
         p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,
-        p_expect_rows: null, p_rows: [], p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
+        p_expect_rows: null, p_rows: planned, p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
         p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}) },
       });
       wish.replaced = replacePeople && rawRows.some((r) => r.person);
