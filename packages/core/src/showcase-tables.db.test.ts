@@ -18,6 +18,8 @@ const SHOWCASE_MAY_HOLD: string[] = [
   // The trial and the things of a priced Starter Kit (spec 0006): words, days and ids; they only lock, send nothing and let nobody in.
   "kit_objects",
   "kit_terms",
+  // The automation flows kept from a Starter Kit (spec 0142): files to read and download; Ziffr never runs them, and they send nothing and let nobody in.
+  "pack_flows",
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",

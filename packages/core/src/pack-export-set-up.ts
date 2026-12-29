@@ -87,10 +87,12 @@ export function withSetUp(pack: Pack, picked: ReadonlyMap<string, string>, input
   });
 
   if (!used) return { pack, used, fields };
+  // The list of flows is left out, not set to undefined: the checks refuse the key itself in an earlier format.
+  const { flows: _flows, ...base } = pack;
   return {
     pack: {
       // A later format stays what it is; /9 goes back to /8, since no flows travel with this file.
-      ...pack, flows: undefined, format: pack.format === PACK_FORMAT_9 ? PACK_FORMAT_8 : pack.format === PACK_FORMAT_4 || pack.format === PACK_FORMAT_5 || pack.format === PACK_FORMAT_6 || pack.format === PACK_FORMAT_7 || pack.format === PACK_FORMAT_8 ? pack.format : PACK_FORMAT_3,
+      ...base, format: pack.format === PACK_FORMAT_9 ? PACK_FORMAT_8 : pack.format === PACK_FORMAT_4 || pack.format === PACK_FORMAT_5 || pack.format === PACK_FORMAT_6 || pack.format === PACK_FORMAT_7 || pack.format === PACK_FORMAT_8 ? pack.format : PACK_FORMAT_3,
       ...(setUp ? { setUp } : {}), ...(positions ? { positions } : {}), ...(repeats ? { repeats } : {}),
       contents: { ...pack.contents, ...(metrics ? { metrics } : {}) },
     },
