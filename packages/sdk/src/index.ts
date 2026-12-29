@@ -227,9 +227,10 @@ export type TotalInput = {
   calculation_note?: string;
   other_names?: string[];
 };
-/** Additions to a Total; a Metric already listed is left as it is. `from` is a day (YYYY-MM-DD), left out the current
- * period, or "first_value", which counts its whole history and so changes past sums. */
-export type TotalChange = { add?: { metric: string; from?: string }[]; targets?: "own" | "parts" };
+/** A change of what a Total adds up. `add`: a Metric already listed is left as it is; `from` is a day (YYYY-MM-DD), left
+ * out the current period, or "first_value", which counts its whole history and so changes past sums. `end` counts a Metric
+ * up to the period of `until` (null: still). `remove` takes it out altogether, which changes past sums. */
+export type TotalChange = { add?: { metric: string; from?: string }[]; end?: { metric: string; until: string | null }[]; remove?: string[]; targets?: "own" | "parts" };
 
 /** What `metrics.update` may change of a Metric (scope metrics:edit): its description, Sources, Target Range and
  * Workflow. Each part left out stays; null clears an end of the Target Range, the Metric's own Attainment method or its Workflow. */

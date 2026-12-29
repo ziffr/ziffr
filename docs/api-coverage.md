@@ -37,8 +37,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
 - `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
-- `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
-- `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)
 - `totalOpening` (total-opening.ts): the lists its owner confirms before opening a Total; no program opens or closes one (spec 0058)
 - `openTotal` (total-opening.ts): only a Total's owner opens it, in the app, never an Access Key or an assistant (spec 0058)
 - `closeTotal` (total-opening.ts): only a Total's owner closes it, in the app, never an Access Key or an assistant (spec 0058)

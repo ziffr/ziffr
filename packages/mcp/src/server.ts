@@ -585,11 +585,13 @@ function registerMetricEditing(server: McpServer, ziffr: Ziffr): void {
   }, (input) => guarded(async () => answer({ metric: await ziffr.metrics.createTotal(input) })));
 
   server.registerTool("add_to_total", {
-    title: "Add to a Total",
-    description: "Adds Metrics to a Total, or chooses where its target comes from. Act only on what the user asked for, after they confirmed which Metrics, from which period and which target. A Metric counted from an earlier period changes past sums, and people who do not see the new Metric no longer see the Total's numbers for the periods it counts in. targets \"parts\" removes the Total's own target range. A Metric already in it stays as it is. Taking one out, ending it, or opening a Total is done in Ziffr.",
+    title: "Change a Total",
+    description: "Adds Metrics to a Total, ends one (counted up to a day's period, earlier sums stay), takes one out altogether (past sums change), or chooses where its target comes from. Act only on what the user asked for, after they confirmed which Metrics, from or until which period and which target. A Metric counted from an earlier period changes past sums, and people who do not see the new Metric no longer see the Total's numbers for the periods it counts in. targets \"parts\" removes the Total's own target range. A Metric already in it stays as it is. Opening or closing a Total, and changing an open one, is done in Ziffr by its owner.",
     inputSchema: {
       slug,
       add: z.array(z.object({ metric: z.string(), from: z.string().optional() })).max(200).optional().describe("Metrics to add, by slug. from: a day (YYYY-MM-DD) to count from its period; left out: the current period; \"first_value\": its whole history, only when the user asked for that."),
+      end: z.array(z.object({ metric: z.string(), until: z.string().nullable() })).max(200).optional().describe("Metrics to stop counting: until is the last day (YYYY-MM-DD) counted, or null to count it still."),
+      remove: z.array(z.string()).max(200).optional().describe("Metrics to take out altogether, by slug, only when the user asked for past sums to change."),
       targets: z.enum(["own", "parts"]).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

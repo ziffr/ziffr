@@ -197,6 +197,11 @@ export const ChangeTotal = z.object({
     metric: z.string().max(200),
     from: z.union([day, z.literal("first_value")]).optional().describe("A day: count from its period. Left out: from the current period. first_value: from its first value, which changes past sums."),
   })).max(200).optional().describe("Metrics to add, by slug; one already listed is left as it is."),
+  end: z.array(z.object({
+    metric: z.string().max(200),
+    until: day.nullable().describe("Count it up to the period of this day; null: count it still."),
+  })).max(200).optional().describe("Metrics to stop counting from a period on; earlier sums stay."),
+  remove: z.array(z.string().max(200)).max(200).optional().describe("Metrics to take out altogether, which changes past sums; one not listed is passed over."),
   targets: z.enum(["own", "parts"]).optional(),
 });
 
