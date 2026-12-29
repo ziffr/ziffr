@@ -25,7 +25,7 @@ const effects = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => 
 const next = () => shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", 1);
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
-/** Gives a person a sign-in of their own, signed in just now, which the download asks for. */
+/** Gives a person a sign-in of their own, which the download asks for. */
 async function account(personId: string) {
   const email = `me-${randomUUID().slice(0, 8)}@example.test`;
   const password = randomUUID();
@@ -107,7 +107,7 @@ describe("a forecast", () => {
     const { w, sara, ann, m } = await setUp();
     await recordOwnValue(w.actor(ann), m.id, { value: "4711", period: next(), note: "the big deal slips" }, effects());
     for (const personId of [ann, sara]) await account(personId);
-    const mine = async (personId: string) => (await downloadMyData({ personId }, { sessionStartedAt: new Date() })).json;
+    const mine = async (personId: string) => (await downloadMyData({ personId })).json;
     const own = JSON.parse(await mine(ann));
     expect(own.workspaces[0].values).toEqual([expect.objectContaining({ forecast: true, value: 4711, note: "the big deal slips" })]);
     expect(await mine(sara)).not.toContain("the big deal slips");

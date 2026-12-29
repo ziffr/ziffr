@@ -95,7 +95,7 @@ The usual range is the band that 8 in 10 of your values fall into. Ziffr draws i
 
 - It works well for a steady Metric, one that moves up and down around its trend.
 - It is much weaker for a Metric that drifts, where each value builds on the one before. A customer count is a typical example.
-- When nothing really changed, a steady Metric is still told it changed about 1 time in 20. A Metric whose values carry over from one period to the next can be told so up to about 1 time in 4.
+- When nothing really changed, a steady Metric is still told it changed about 1 time in 20. A Metric whose ups and downs carry over from one period to the next (a slow wave, a number that wanders) is told so at most about 1 time in 14: on a short history Ziffr cannot rule that out, so it claims no change at all. We would rather say nothing than call a drift a change, even though a real change is then found less often.
 - Under 36 periods before your day, a Metric whose values seem to run on from one to the next is never called more than **Not very sure**. A line under the answer says why.
 - The **likely between** range is meant to be right 80 times in 100. For a steady Metric it is about that. For a drifting Metric it was right about 60 to 85 times in 100 in our tests, and as low as about 33 in answers that carried no warning. Read such a range as narrower than it may be.
 - Where there is too little history to test the trend line, no range is given. A line says how many periods it takes.

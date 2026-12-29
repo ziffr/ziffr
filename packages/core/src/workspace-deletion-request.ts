@@ -148,7 +148,7 @@ export async function requestWorkspaceDeletion(actor: Actor, typedName: unknown)
 /** An Installation Admin asks to delete a Workspace, typing its name (the operator screen comes with the fresh check).
  * The operator gets no export and no content: only that the request was made and the day. */
 export async function requestWorkspaceDeletionAsAdmin(actor: InstallationActor, workspaceId: unknown, typedName: unknown): Promise<{ runAt: string }> {
-  await actingAdmin(actor, { fresh: true });
+  await actingAdmin(actor);
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) throw new Refused("There is no such Workspace any more.");
   const refusal = await whyNot(workspaceId, { person: false });
   if (refusal) throw new Refused(refusal);

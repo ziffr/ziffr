@@ -1,5 +1,5 @@
 // The story check (GLOSSARY: Method, Takeaway, Demo Mode; docs/guides/how-we-know-the-numbers-are-right.md): the Methods on the demo Workspace's own
-// history, which is made up but has relations planted on purpose (supabase/migrations/20270125130000_demo_history.sql, ticket #987). The values are
+// history, which is made up but has relations planted on purpose (supabase/migrations/20270125130000_demo_history.sql, ticket #987, and 20271246000000_demo_churn_delay.sql). The values are
 // in test/reference/fixtures/demo-history.json, exported once from the seeded database, not typed by hand.
 // What it checks: (1) every planted relation is found, in the right direction, with a strength word of at least "moderate" (the planted ones that
 // are weak by construction need the direction only); (2) pairs the seed does NOT relate must not get a strength word more often than the tolerance
@@ -28,7 +28,6 @@ const RANK = { weak: 1, moderate: 2, strong: 3 } as const;
 
 /** Faults the check finds today, each with its issue: the check must fail if one of them stops showing (then the entry goes). */
 const KNOWN: { pair: string; issue: number; why: string }[] = [
-  { pair: "support-tickets and churn-rate", issue: 2493, why: "the lagged correlation picks a delay of the trend (6, negative) instead of the planted 2" },
 ];
 
 type Planted = { a: string; b: string; sign: 1 | -1; lag?: number; weak?: true; evidence: string };
@@ -41,7 +40,7 @@ const PLANTED: Planted[] = [
   { a: "marketing-spend", b: "new-customers", sign: 1, evidence: "new customers = 0.016 x spend + 30 + noise, for the first 36 months" },
   { a: "orders", b: "support-tickets", sign: 1, weak: true, evidence: "tickets = 250 + 0.06 x orders + noise of 25: planted but weak against its noise" },
   { a: "new-leads-weekly", b: "trial-signups-weekly", sign: 1, evidence: "sign-ups = 131 + 3 (leads - 31) + 1.5 (leads a week before - 31) + noise" },
-  { a: "support-tickets", b: "churn-rate", sign: 1, lag: 2, evidence: "churn = 3.0 + 0.012 (tickets two months before - 330) + noise" },
+  { a: "support-tickets", b: "churn-rate", sign: 1, lag: 2, evidence: "churn = 3.0 + 0.012 (tickets two months before - 330) + noise (20271246000000 carries it over the last months; March 2026 is the landing page's example)" },
   { a: "support-tickets-weekly", b: "refunds-weekly", sign: 1, lag: 1, evidence: "refunds = 2000 + 12 (tickets a week before - 200) + noise" },
 ];
 // Pairs the seed does not relate: independent noise, growth rates of their own, and no shared season (the weekly tickets and orders share the shop's
