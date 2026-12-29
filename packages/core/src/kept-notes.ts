@@ -70,6 +70,17 @@ export async function notesForReader(actor: Pick<Actor, "personId" | "workspaceI
   return Object.keys(out).length ? out : undefined;
 }
 
+/** A copy's Goal tile notes for an outside reader of a copy read live, as `dropRemoved` above: the words stay only while
+ * the Value Note they were taken from still stands for this person. Without it the entry keeps its period and no words. */
+export async function goalsStillNoted(actor: Pick<Actor, "personId" | "workspaceId">, goals: NonNullable<CanvasData["goals"]>): Promise<NonNullable<CanvasData["goals"]>> {
+  const asks = Object.entries(goals).flatMap(([id, g]) => (g.note && g.period ? [{ metricId: Number(id), periods: [g.period] }] : []));
+  const current = await currentValueNotesOfMany(actor as Actor, asks);
+  return Object.fromEntries(Object.entries(goals).map(([id, g]) => {
+    const still = !g.note || (current[Number(id)]?.[g.period ?? ""] ?? []).some((n) => n.id === g.noteId);
+    return [id, still ? g : { ...g, note: null }];
+  }));
+}
+
 /** What leaves with a View Link: no note ids, and with "Show names" off no author (the words are hidden with the rest). */
 export function notesForLink(notes: KeptNotes, showNames: boolean): KeptNotes {
   return Object.fromEntries(Object.entries(notes).map(([id, periods]) => [id, Object.fromEntries(Object.entries(periods).map(([period, rows]) => [period, rows.map((n) => ({ ...n, id: 0, writtenWhenItShowed: null, ...(showNames ? {} : { author: "", correctedBy: null }) }))]))]));

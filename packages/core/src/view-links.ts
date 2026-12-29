@@ -2,7 +2,7 @@
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
 import { withSlideNotes } from "./deck-read";
-import { captureNotes, notesForLink, notesForReader, notesInSeries } from "./kept-notes";
+import { captureNotes, goalsStillNoted, notesForLink, notesForReader, notesInSeries } from "./kept-notes";
 import { lockedKitThings } from "./kit-lock";
 import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
@@ -477,9 +477,10 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     copy.locked = pick(copy.locked ?? {}, keepIds);
     if (copy.condensed) copy.condensed = pick(copy.condensed, keepIds);
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
-    if (copy.goals) copy.goals = pick(copy.goals, keepIds);
     // A note removed or deleted since the link was made is not served: asked again, as the link's maker, each time it is opened.
-    if (copy.notes) copy.notes = link.show_notes ? await notesForReader({ personId: String(link.created_by), workspaceId: String(link.workspace_id) }, pick(copy.notes, keepIds), { metrics: stillShown, series: copy.series }, { dropRemoved: true }) : undefined;
+    const maker = { personId: String(link.created_by), workspaceId: String(link.workspace_id) };
+    if (copy.goals) copy.goals = link.show_notes ? await goalsStillNoted(maker, pick(copy.goals, keepIds)) : pick(copy.goals, keepIds); // "off" drops the words in viewForLink
+    if (copy.notes) copy.notes = link.show_notes ? await notesForReader(maker, pick(copy.notes, keepIds), { metrics: stillShown, series: copy.series }, { dropRemoved: true }) : undefined;
     copy.offered = offered;
     // A View Link never says a value is late.
     delete copy.late;
