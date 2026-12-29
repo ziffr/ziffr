@@ -334,6 +334,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `createGithubKey` (github-connect.ts): shows a Feed Key once to the person in the app
+- `githubNotice` (github-connect.ts): the note in the app about visitor numbers that stopped arriving; a program reads the Metrics' values themselves
+- `changeable` (github-connect.ts): a filter the connect pages use; `GET /metrics` already says per Metric what the key may change
 - `sheetConnectState` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
 - `saveSheetNumbers` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
 - `excelWorkflow` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
