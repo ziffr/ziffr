@@ -10,6 +10,7 @@
 // `openSnapshot`, which keep what the reader may see; Alerts are the Owner's own (`listMyAlerts`), never another person's, and no Webhook
 // travels. A Contact travels with a name and an email address, never a chat link or a phone number. A Stand-in is read without its Token's
 // code. Nothing here is a key, a token, a sealed value as stored, a password hash or a session. Names of people are names, never ids.
+import { IMPORTED_DECISION, IMPORTED_DECISION_UNNAMED } from "./imported-decision";
 import { db } from "./db";
 import { allRows } from "./workspace-data";
 import { openNames, openRows } from "./sealed-columns";
@@ -179,7 +180,8 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
             const asker = labelOfPerson(a.asker_id);
             yield { kind: "approval", metric, period, ...(assignee ? { assignee } : {}), ...(asker ? { asker } : {}), text: text ?? "Approval requested", at, ...(hold ? { heldForRange: true } : {}) };
           } else {
-            const by = nameOf(a.assignee_id);
+            // A decision an Import brought in is held by the importing Owner; its words name who decided it.
+            const by = IMPORTED_DECISION.exec(String(a.question))?.[1] ?? (String(a.question) === IMPORTED_DECISION_UNNAMED ? undefined : nameOf(a.assignee_id));
             yield { kind: "decision", metric, period, ...(by ? { by } : {}), at: instant(a.updated_at) ?? at, ...(hold ? { hold: true } : {}) };
           }
           continue;

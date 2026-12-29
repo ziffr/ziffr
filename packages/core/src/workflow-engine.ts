@@ -97,7 +97,7 @@ async function stateRow(metricId: number, period: string, patch: StatePatch): Pr
 }
 
 /** Writes the Workflow state of one period. */
-async function setState(metricId: number, period: string, patch: StatePatch) {
+export async function setState(metricId: number, period: string, patch: StatePatch) {
   await db().from("period_states").upsert(await stateRow(metricId, period, patch), { onConflict: "metric_id,period_start", ignoreDuplicates: false });
   // The Lock rolls the period's Raw Records up (spec 0110, ticket 4); a roll-up that fails is caught up by the nightly job.
   if (patch.state === "locked") await rollUpAtLock(metricId, period);

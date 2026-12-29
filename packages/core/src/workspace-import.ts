@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { writeHeld, type HeldRecord } from "./workspace-import-held";
 import { settingsChanged } from "./workspace-row";
 import { keepLineage } from "./lineage";
 import { latestPeriodTaken } from "./forecasts";
@@ -164,6 +165,9 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "looks" | "peopl
   /** Version 4 (spec 0111): what was brought in, and what a rule left out. Notes, Locks, Alerts (always paused) and Contacts (a name and an address). */
   notes?: number; locks?: number; alerts?: number; contacts?: number;
   notesLeftOut?: number; locksLeftOut?: number; alertsLeftOut?: number; contactsLeftOut?: number;
+  /** Open Approvals (their value waits again), decided Approvals and Snapshots brought in, and those a rule left out. */
+  approvals?: number; decisions?: number; snapshots?: number;
+  approvalsLeftOut?: number; decisionsLeftOut?: number; snapshotsLeftOut?: number;
   /** Records that named something the file never lists: dropped, never guessed. */
   unknownReferences?: number;
 };
@@ -846,6 +850,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // Allowed ranges of the file, by Metric id, set once the Metric's targets are in (a target outside would be refused), with how many of its values lie outside.
   const ranges = new Map<number, { range: AllowedRange; outside: number }>();
   const formulas: { id: number; name: string; formula: string }[] = [];
+  const held: HeldRecord[] = [];
   const noEffects: MetricEffects = { recordCreated: async () => undefined, promptSubmitter: async () => undefined };
   const objectOf = (kind: "dashboard" | "deck" | "metric", label: string): number => (kind === "dashboard" ? dashboards.need(label) : kind === "deck" ? decks.need(label) : metrics.need(label).id);
 
@@ -912,7 +917,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }
   };
   // Kinds that write nothing, or only what is written again without harm (a Target or Projection is saved by period): a checkpoint outlives them.
-  const REPEATABLE = new Set(["value", "target", "projection", "header", "end", "offer", "approval", "decision", "thread", "snapshot", "retention", "standin"]);
+  const REPEATABLE = new Set(["value", "target", "projection", "header", "end", "offer", "thread", "retention", "standin"]);
   let checkpointKept = source.checkpoint !== undefined;
   // Whether a checkpoint is saved (a resume starts with one): only then does a write that cannot be repeated have to remove it.
   let checkpointSaved = source.resume !== undefined;
@@ -939,10 +944,12 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       case "contact":
         return writeContact(actor, r, tally);
       // Left out, and said so in the report the person confirmed (LEFT_OUT): a Retention can delete numbers, the rest wait for later tickets.
+      // Written once everything they rest on is in (Locks, Workflows, ranges, dashboards), at the end.
       case "approval":
       case "decision":
-      case "thread":
       case "snapshot":
+        return void held.push(r);
+      case "thread":
       case "retention":
       case "standin":
         return;
@@ -1212,6 +1219,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       bump("rangesLeftOut");
     }
   }
+
+  // What rests on the values: Approvals, decisions and Snapshots. Nothing is sent: tasks are made without delivering them.
+  await writeHeld(actor, held, (l) => metrics.find(l), (l) => dashboards.find(l), tally);
 
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);

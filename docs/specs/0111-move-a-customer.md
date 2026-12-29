@@ -71,7 +71,7 @@ The issue asks for a decision for each item. Proposed answers (owner to confirm;
 
 Where the build differs from the table above, this is what happens today. Each is open until it is built or the owner drops it.
 
-- **Written to the file, left out by the import** (the report names them): Offers in a single Workspace file, `approval`, `decision`, `thread`, `snapshot`, `retention`, `standin`. A held value arrives without its hold.
+- **Written to the file, left out by the import** (the report names them): Offers in a single Workspace file, `thread`, `retention`, `standin`. `approval`, `decision` and `snapshot` are imported (#3181): a held value waits again with a task for the importing Owner, a decision is a closed task of theirs that names the decider in words, and a Snapshot keeps the file's figures.
 - **Contacts** carry name and address only, not the Metrics they submit. **Feeds and Webhooks** have no record kind, not even their names. **Alerts** are only the exporter's own, paused. The days a Workflow asks on are not carried.
 - **Organisation Admins:** the manifest has no roster; the person the Organisation is imported for is its only Organisation Admin.
 - **No page** reads an Organisation archive, for the customer or an operator; both are core operations.

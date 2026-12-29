@@ -2,8 +2,9 @@
 // GLOSSARY: Value Note, Lock, Alert, Contact, Import): Value Notes, Locks, the importing Owner's own Alerts and Contacts.
 // Every write goes through the core's ordinary operations or the note store, as the importing Owner, and every one keeps
 // the outside off: an Alert is made paused, a Contact is made without the Metrics they submit (so no Prompt can ask them),
-// and nothing here sends, schedules or connects anything. Approvals, decided Approvals, Threads, Snapshots, Retentions and
-// Stand-ins are not written by this ticket; the report names them and the person confirms it (see `LEFT_OUT`).
+// and nothing here sends, schedules or connects anything. Approvals, decided Approvals and
+// Snapshots are in workspace-import-held.ts; Threads, Retentions and Stand-ins are not written, and the report names them
+// and the person confirms it (see `LEFT_OUT`).
 // Security: the file is untrusted. A label that names nothing of this file is dropped and counted, never guessed. A note is
 // filed under the importing Owner, who is the person adding it, and quotes the original author as plain text after the
 // words (a name from the file, cleaned and cut); it never claims the author's identity, since the person has no account yet.
@@ -21,14 +22,14 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 
 type Of<K extends string> = Extract<WorkspaceExportRecord, { kind: K }>;
 /** What was written of each kind, and what was dropped: counts only. */
-export type AfterTally = { notes: number; locks: number; alerts: number; contacts: number; notesLeftOut: number; locksLeftOut: number; alertsLeftOut: number; contactsLeftOut: number; unknownReferences: number };
+export type AfterTally = { notes: number; locks: number; alerts: number; contacts: number; notesLeftOut: number; locksLeftOut: number; alertsLeftOut: number; contactsLeftOut: number; approvals: number; decisions: number; snapshots: number; approvalsLeftOut: number; decisionsLeftOut: number; snapshotsLeftOut: number; unknownReferences: number };
 /**
  *
  */
 export /**
  *
  */
-const emptyTally = (): AfterTally => ({ notes: 0, locks: 0, alerts: 0, contacts: 0, notesLeftOut: 0, locksLeftOut: 0, alertsLeftOut: 0, contactsLeftOut: 0, unknownReferences: 0 });
+const emptyTally = (): AfterTally => ({ notes: 0, locks: 0, alerts: 0, contacts: 0, notesLeftOut: 0, locksLeftOut: 0, alertsLeftOut: 0, contactsLeftOut: 0, approvals: 0, decisions: 0, snapshots: 0, approvalsLeftOut: 0, decisionsLeftOut: 0, snapshotsLeftOut: 0, unknownReferences: 0 });
 
 /** Who a record is about, as plain text: control characters out, cut short. */
 const nameOf = (by: string | undefined): string => (by ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "a former member";
