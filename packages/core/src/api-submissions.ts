@@ -69,8 +69,9 @@ export type ApiSubmissionResult =
 
 /** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
  * Visibility: a Metric the creator does not see is Forbidden, like one that does not exist; so is, for a key that may
- * only submit, one they hold no Token for, as such a key learns nothing it could not send. */
-async function sendingTo(actor: Actor | KeyActor, slug: string) {
+ * only submit, one they hold no Token for, as such a key learns nothing it could not send. The note call uses the
+ * same gate. */
+export async function sendingTo(actor: Actor | KeyActor, slug: string) {
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((m) => m.slug === String(slug));
   if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();

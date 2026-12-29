@@ -48,6 +48,16 @@ describe("Value Notes for programs", () => {
     await expect(listObservations(blind, s.m.slug, {})).rejects.toThrow();
   });
 
+  it("answers a submit-only key without a Token as for a Metric that does not exist, before the period is looked at", async () => {
+    const s = await setup();
+    const untokened = await s.w.metric(s.ben, { submission_rule: "overwrite" });
+    const blind = await s.key(s.ben, ["values:submit"]);
+    const answer = (slug: string, period?: string) => addValueNoteByKey(blind, slug, { period, note: "Guess" }).then(() => null, (e: Error) => [e.name, e.message]);
+    const unknown = await answer("no-such-metric");
+    expect(unknown?.[0]).toBe("Forbidden");
+    for (const period of [undefined, "today", "yesterday", "last_week", "last_month", "last_quarter", "last_year"]) expect(await answer(untokened.slug, period)).toEqual(unknown);
+  });
+
   it("asks an assistant for a note only as the setting says, and never a program", async () => {
     const s = await setup();
     const reader = await s.key(s.ben, ["metrics:read", "values:submit"]);

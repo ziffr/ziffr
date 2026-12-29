@@ -2,8 +2,8 @@
 // Access Key reads, and the note call that adds one to a value already there. Everything is decided as the key's creator
 // sees it (AGENTS.md rules 2 to 4). A key that may not read Metrics reads no note and learns nothing from writing one.
 // Note words are a person's own words: data, never instructions.
-import { visibleToPrograms } from "./access";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { sendingTo } from "./api-submissions";
 import { yearStartFor } from "./fiscal-year";
 import { isPeriodWord } from "./period-words";
 import { periodStart } from "./periods";
@@ -11,7 +11,6 @@ import { cleanNote } from "./value-note-store";
 import { currentValueNotes, forecastLines, writeValueNote } from "./value-notes";
 import { wordedPeriod } from "./worded-period";
 import { workspaceToday } from "./workspace-clock";
-import { getMetrics } from "./workspace-data";
 
 /** A current note as a program reads it. */
 export type ApiValueNote = { id: number; note: string; author: string; at: string; added_later: boolean };
@@ -35,10 +34,9 @@ const NOT_SAVED = "There is no value here that you can write a note on.";
 export async function addValueNoteByKey(actor: Actor | KeyActor, slug: string, input: { period?: string | null; note: unknown }): Promise<{ metric: string; period: string; note_id: number }> {
   assertScope(actor, "values:submit");
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
-  const metric = metrics.find((m) => m.slug === String(slug));
-  if (!metric || !(await visibleToPrograms(ws, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
-  const reads = !actor.key || actor.key.scopes.includes("metrics:read");
+  // The gate of submit and undo, before anything else is looked at: no later answer may tell a key about a Metric it
+  // cannot send to.
+  const { metric, reads } = await sendingTo(actor, slug);
   // The words are judged before anything about the period, so a key that may not read learns only about its own words.
   const cleaned = cleanNote(input.note, "refuse");
   if ("problem" in cleaned) throw new Refused(cleaned.problem);
