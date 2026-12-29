@@ -9,6 +9,7 @@ import { db } from "./db";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { mailName, unlinked } from "./mail-links";
 import { settingsInEffect } from "./settings-in-effect";
+import { personBlocked, personBlockedIn } from "./user-block";
 
 async function mailOwners(workspaceId: string, make: (name: string, contact: string, site: string) => { subject: string; paragraphs: string[]; button: { label: string; url: string } }, transport?: MailTransport): Promise<number> {
   let sent = 0;
@@ -16,7 +17,7 @@ async function mailOwners(workspaceId: string, make: (name: string, contact: str
     if (!(await mailOn())) return 0;
     const [{ data: ws, error }, { data: owners, error: unread }] = await Promise.all([
       db().from("workspaces").select("name, closed_contact").eq("id", workspaceId).maybeSingle(),
-      db().from("memberships").select("profiles!inner(email)").eq("workspace_id", workspaceId).eq("role", "owner"),
+      db().from("memberships").select("user_id, profiles!inner(email)").eq("workspace_id", workspaceId).eq("role", "owner"),
     ]);
     if (error || unread || !ws) throw new Error("unread");
     const site = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
@@ -26,6 +27,8 @@ async function mailOwners(workspaceId: string, make: (name: string, contact: str
       const to = (o.profiles as unknown as { email: string | null }).email;
       if (!to) continue;
       try {
+        // A blocked or paused Owner is told nothing, as with every Delivery; an unreadable block counts as blocked.
+        if ((await personBlocked(o.user_id as string)) || (await personBlockedIn(o.user_id as string, workspaceId))) continue;
         await sendMail({ to, subject, text, html: ziffrEmailHtml({ text, action: button, preheader: paragraphs[0].slice(0, 120), sentBy: "Sent by Ziffr because you own this Workspace." }), action: button }, null, transport);
         sent++;
       } catch {
