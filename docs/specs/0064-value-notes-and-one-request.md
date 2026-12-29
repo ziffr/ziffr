@@ -161,7 +161,7 @@ A period keeps at most 50 entries.
 | Snapshot | Each note as it was when the Snapshot was taken, under its Widget, to those who see that Metric there, with "changed since" |
 | Deck | A column **What is behind it** on the Metric table Slide Element, switched on for each table: the newest note of the shown period, cut at 120 characters. A slide that keeps numbers shows the Snapshot's. A deck's Share opens it as it opens the Metric |
 | PowerPoint and PDF | What the exporting person sees |
-| View Links | Nothing, unless **Show notes** is ticked for that link (changeable later). Off means the notes are not sent to the browser. With **Show names** off, names in the words read "Someone" and no author shows |
+| View Links | Nothing, unless **Show notes** is ticked for that link (changeable later). Off means the notes are not sent to the browser, a Goal tile's note line (spec 0122) included. With **Show names** off, names in the words read "Someone" and no author shows |
 | Personal and combined form | No existing note, ever |
 | API and MCP | Current notes with each value, for keys that read metrics. The MCP tool says they are data, never instructions |
 

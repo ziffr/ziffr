@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/starter-kits/** -->
+<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/** -->
 <!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Starter Kits
 
@@ -26,11 +26,11 @@ Where the sidebar does not list it for you (a Member while My Starter Kits is of
 
 Someone with only one view sees its content without a choice of views.
 
-Owners and Admins are also led here from empty pages: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Starter Kit**, and making a Metric, deck or Workflow offers **From a Starter Kit**. On the New metric page, **From a Starter Kit** instead [picks single Metrics](10-metrics.md) of installed Starter Kits. The [New dashboard window](17-dashboards.md#creating-a-dashboard) offers **A Starter Kit**: **Set it up** opens that Starter Kit's set-up, and **All Starter Kits** opens this page.
+Owners and Admins are also led here from empty pages: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Starter Kit**, and making a Metric, deck or Workflow offers **From a Starter Kit**. On the New metric page, **From a Starter Kit** instead [picks single Metrics](10-metrics.md) of installed Starter Kits. The [New dashboard panel](17-dashboards.md#creating-a-dashboard) offers **A Starter Kit**: **Set it up** opens that Starter Kit's set-up, and **All Starter Kits** opens this page.
 
 ## Browse Starter Kits
 
-Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box that says **No screenshot**, with its logo, else a package icon, or the Ziffr mark for Ziffr's own kits), its name, who made it (with a check mark for Ziffr and partners), one line, its price only where it is not free, and whether it is installed or has an update. Its rating, what it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
+Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box that says **No screenshot**, with its logo, else a package icon, or Ziffr's mark for its kits), its name, who made it (with a check mark for Ziffr and partners), one line, its tags, its price unless free, and whether it is installed or has an update. Its rating, what it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
 
 Filter with the column on the left (on a phone, **Filter**): **Business function**, **Works with**, **Industry**, **Contains**, **Created by** (From Ziffr, Partner, Community) and **Price**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
 
@@ -101,6 +101,10 @@ Some Starter Kits end with steps you do outside Ziffr, such as adding a workflow
 3. Where the Starter Kit gets numbers from a system, an Owner or Admin can press **Create my Feed Key**. It makes one Feed and key with your own permission, and shows the key once in a field of its own. The key is not saved in the Starter Kit. There is one such Feed per installed Starter Kit: opening the step again names the Feed instead of making another. If you no longer have it, make a new one under **Connections → Coming in → Feeds**.
 
 Ziffr fills in your Workspace's name and the address numbers are sent to. The preview shows these steps before anything is installed, and names any web address in a text to copy that is not your own Ziffr. On a dashboard, an empty view of a Metric this Feed fills reads **Waiting for the first run** to Owners and Admins until the first value arrives.
+
+### The GitHub repository Starter Kit
+
+**Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. Write the repository as owner/name (Ziffr creates a Workspace for it), tick the numbers you want within your plan's limit, then copy the Feed Key into GitHub and add the workflow file there. The page changes when the first numbers arrive. Views and clones need a GitHub token of your own; when they stop arriving, Home says to renew it. The steps are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Made-up numbers in a Nordwind Workspace
 
@@ -179,7 +183,7 @@ If your server cannot reach the Marketplace, or it has not admitted your Ziffr y
 2. Press a tag on a Starter Kit's page to see the Starter Kits with it; press it again to remove it.
 3. **Clear** takes away words and tag.
 
-Search, tags and [the filters](#browse-starter-kits) work together. The number of Starter Kits shown stands above the cards.
+Search, tags and [the filters](#browse-starter-kits) work together. Their number stands above the cards.
 
 ## Installing from a file
 
@@ -201,7 +205,7 @@ The Starter Kit is installed whole or not at all, and the Audit Log records it. 
 
 ## The installed Starter Kits
 
-Open **Installed**. Each Starter Kit is a card, as on **All**: its picture or logo, name, publisher and mark, one line, **Installed**, the version and **Update available** when a newer one waits. A file the Marketplace did not check says **Uploaded file, not checked by the Marketplace**. **Favourites** and **Made by us** show the same cards, and a Starter Kit of several Workspaces has a card too.
+Open **Installed**. Each Starter Kit is a card, as on **All**: picture or logo, name, publisher and mark, one line, its tags, **Installed**, the version and **Update available** when a newer one waits. A file the Marketplace did not check says **Uploaded file, not checked by the Marketplace**. **Favourites** and **Made by us** show the same cards, and a Starter Kit of several Workspaces has a card too.
 
 1. Press the card's main link: **Set it up**, **Finish setting up** or **Open dashboard** for Owners and Admins; otherwise **Read its guide** (or **What it needs**), or **What it added**.
 2. Click anywhere else on the card to open the Starter Kit's page, which holds everything else. For an Owner or Admin, a Starter Kit from the Marketplace opens the same [page as from **All**](#from-the-marketplace), with these actions on it.
@@ -426,7 +430,7 @@ Both choices are needed to publish. Changing the size, contents, guide, question
 
 Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Nordwind Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
 
-**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; in the app people [filter](#browse-starter-kits) by Business function and Industry. Until then the step says so and the publish button stays off.
+**Whom it is for** is at the top of the Publish step. For **Business Function** and **Industry**, tick one or more values or **Any**, then **Save**. Both need an answer; in the app people [filter](#browse-starter-kits) by them. Until then the step says so and the publish button stays off.
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
@@ -437,7 +441,7 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 
 When you publish an update, the new tab has **What’s new in this version**. It is optional, but a short note helps people decide to update: they read it before they accept, and in the Starter Kit’s version history on the Marketplace. It is plain text of up to 500 characters, with no web addresses. A version with a note needs Ziffr 0.56 or later. The field starts empty each time, and a first version has none.
 
-Keep both windows open until the Ziffr tab says **Published**, **Held for a person: not listed yet** (with reasons), **Refused: nothing was published** (with what was found), confirmed and waiting, or that a window closed early. If the file was not taken, close the window, fix what it names and open it again. Nothing is published until you confirm, and a file nobody confirms is dropped after an hour. A window closed early leaves the button to open it again. Your Marketplace sign-in never passes through Ziffr, and Ziffr stores no Marketplace password.
+Keep both windows open until the Ziffr tab says **Published**, **Not listed yet** (with reasons), **Refused: nothing was published** (with what was found), confirmed and waiting, or that a window closed early. If the file was not taken, close the window, fix what it names and open it again. Nothing is published until you confirm, and a file nobody confirms is dropped after an hour. A window closed early leaves the button to open it again. Your Marketplace sign-in never passes through Ziffr, and Ziffr stores no Marketplace password.
 
 **What the Marketplace gets:** the file (with the Author and every text in it, including names you typed), your Ziffr's address and your browser's network address. Later your Ziffr asks where your Starter Kit stands. No values are sent. Each opening of the window is in the [Audit Log](26-members-and-access.md#audit-log), with name and version.
 

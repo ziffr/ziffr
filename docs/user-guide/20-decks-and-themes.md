@@ -61,7 +61,7 @@ The deck follows the [Sections](17-dashboards.md#sections), with live numbers an
 
 A Deck Template is a deck with its Metrics left open as Slots. Your team saves them, and some [Starter Kits](23-starter-kits.md) bring them (**Sales forecast** brings **Weekly forecast meeting**, **Board meeting** brings **Quarterly board meeting**). If you added one of these Starter Kits long ago, an Owner or Admin takes its update on the Starter Kits page first.
 
-1. On the Decks page, choose **From a Deck Template**. The button shows only when there is a template you can use.
+1. On the Decks page, choose **From a Deck Template**. A panel opens beside the page. The button shows only when there is a template you can use.
 2. Pick a template.
 3. Pick a Metric for each Slot, once, even if several slides show it. A Slot starts filled when you see the Metric the template was saved with, or one with exactly the Slot's name.
 4. Choose **Create deck**.
@@ -117,7 +117,7 @@ A Note Widget, a Widget with more than twelve Metrics and a deck of 40 slides ar
 | **Cover** | The deck's name, the period and an agenda from the headlines. |
 | **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
 | **Chart** | One or two Metrics as [columns or a line](#how-a-chart-is-drawn), with the target. |
-| **Table** | Every figure: latest period, the one before, change, trend and whether on target. |
+| **Table** | Every figure: latest period, the one before, change, trend and whether on target. **What is behind it** shows notes. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
 | **Bridge** | The change since the period before, a step for each part. |
 | **Mosaic** | Columns as wide as their share, cut into parts. |
@@ -221,7 +221,7 @@ View Links leave these extra figures out.
 
 ## Presenting
 
-1. Choose **Present**. The deck fills the window with live numbers, without hidden slides.
+1. Choose **Present**. The deck fills the window with live numbers, without hidden slides. Choose **Full screen** to hide the browser around it (an iPhone offers no full screen).
 2. Move through it, then choose **×** (**Leave the presentation**) or press Escape to go back.
 
 | To | Do this |
@@ -268,7 +268,8 @@ A View Link lets someone without an account watch the slides.
 3. Under **Works until**, pick an end date, at most 90 days ahead.
 4. Tick **Freeze today's numbers** to keep today's values; otherwise the link shows live numbers until it ends.
 5. Tick **Show names** only for an internal link; otherwise names read "Someone".
-6. Choose **Make link and copy it**. The link appears in the list, where you can **Revoke** it.
+6. Tick **Show notes** to include notes.
+7. Choose **Make link and copy it**. The link appears in the list, where you can **Revoke** it.
 
 Anyone with the link can read it until it ends. It shows only the slides and Metrics that were there when you made it, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A View Link to a deck made with the old editor lists only the typed words of slides whose Metrics the link shows, and none of a slide that kept numbers.
 

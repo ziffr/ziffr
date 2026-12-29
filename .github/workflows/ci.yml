@@ -27,9 +27,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
-  # A newer push to a pull request cancels its older run. On main every commit has a group of its own and keeps its
-  # run: the release asks for the push run of the very commit it tags, and a shared group would drop a queued one.
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A newer push to a pull request cancels its older run. On main one run goes at a time and only the newest one waits:
+  # a run that has started is never cancelled, a waiting one is replaced by a newer commit's. So a commit in between may
+  # have no run of its own. The release asks for the push run of the very commit it tags: hold merges while releasing.
   # The merge queue replaces groups itself.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # A CI run never talks to the real Marketplace (spec 0070).

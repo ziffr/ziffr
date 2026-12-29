@@ -211,7 +211,7 @@ A fund with the Portfolio Plan also sees **Anonymous views** on this page; see [
 
 The default is copied into a new Metric when made; changing it later changes no existing Metric. A Metric it does not fit (a rate cannot be condensed) gets none. The copy waits 7 days like any confirmed Retention, so it can be cancelled on the Metric's page.
 
-**Apply to existing Metrics…** shows, in counts, how many Metrics without a Retention would get it, how many periods and values would be condensed or deleted, and which are left out and why. **Turn on for N Metrics…** repeats the counts; to delete you type "delete". If the numbers changed, Ziffr says "The numbers changed; look again." Each Metric then waits 7 days, and its owner is told now and the day before. See [A Metric's Retention](12-managing-metrics.md#retention). The Audit log records the default and each Metric.
+**Apply to existing Metrics…** shows, in counts, how many Metrics without a Retention would get it, how many periods and values would be condensed or deleted, and which are left out and why. **Turn on for N Metrics…** opens a panel beside the page that repeats the counts; to delete you type "delete". If the numbers changed, Ziffr says "The numbers changed; look again." Each Metric then waits 7 days, and its owner is told now and the day before. See [A Metric's Retention](12-managing-metrics.md#retention). The Audit log records the default and each Metric.
 
 ### Limits
 
@@ -310,7 +310,7 @@ The import sends no mail, asks nothing, delivers no Alerts and fires no Webhooks
 - You own every Metric; the people who owned them get them when they join.
 - People are invitations on hold under **Members and Groups**; nothing is sent. Change a role there, then click **Invite everyone**. Your own address is you.
 - Workflows ask the Owner to approve until people join.
-- Decks are laid out when first opened, from today's values, with a Deck Template for each.
+- A deck that shows Metrics arrives as a deck Ziffr makes about them; its typed words and layout are not carried over. A deck has a largest size: if some Metrics do not fit on its slides, the import says how many. A deck with none filled in is laid out when first opened, with a Deck Template.
 - Derived Metrics arrive with formulas and are recalculated. Forecasts ([Forecasts](10-metrics.md#forecasts-values-for-periods-still-to-come)) stay forecasts; other values of periods not begun are left out and counted. "Who sent" shows as "Ana (imported)".
 
 Ziffr checks the whole file first. A wrong line, a number too large, an unknown time zone or too many Metrics for your limit stops it with the line and reason, and no Workspace is made. Only one import runs at a time; the progress bar can be left. After import Ziffr compares values per Metric with the report and deletes what was made if they differ. Default size limits are 200 MB for the file and 1,024 MB unpacked; the Installation can change them (`ZIFFR_IMPORT_MAX_FILE_MB`, `ZIFFR_IMPORT_MAX_TEXT_MB`). A very long part of the file (over 5,000 of one kind) is not listed and comes in whole.

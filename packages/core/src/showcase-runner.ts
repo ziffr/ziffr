@@ -14,7 +14,7 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
-import { visibleMetricIds } from "./access";
+import { visibilityOfMany } from "./access";
 import { share, shareWithGroup } from "./sharing";
 import { placeWidget, removeWidget, saveLayout } from "./dashboards";
 import { db } from "./db";
@@ -268,11 +268,14 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   await makePacksAndFeeds(owner, c, written);
   // A hand-over must not show anyone a number they could not see: once the Shares are made, each deck's owner must see every Metric
   // the deck uses. A refusal deletes the half-made Workspace.
+  // Sight is worked out without the built decks: an imported deck lists its Metrics, and owning it would pass the check by itself.
+  const metricsNow = await getMetrics(workspaceId);
+  const sight = await visibilityOfMany(workspaceId, metricsNow, undefined, undefined, { decks: new Set(written.decks.values()) });
   const seenBy = new Map<string, Set<number>>();
   for (const d of c.decks) {
     const to = d.owner === null ? undefined : profileOf.get(d.owner);
     if (to === undefined) continue;
-    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    if (!seenBy.has(to)) seenBy.set(to, sight(to).metrics);
     for (const m of d.slides.flatMap((sl) => sl.widgets.flatMap((w) => w.metrics))) {
       const mid = written.metrics.get(m);
       if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” it shows. Let ${d.owner} own or be shown it.`);
@@ -282,7 +285,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   for (const d of c.dashboards) {
     const to = d.owner ? profileOf.get(d.owner) : undefined;
     if (to === undefined) continue;
-    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    if (!seenBy.has(to)) seenBy.set(to, sight(to).metrics);
     for (const m of d.widgets.flatMap((w) => w.metrics).filter((x) => !x.includes("/"))) {
       const mid = written.metrics.get(m);
       if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” on it. Let ${d.owner} own or be shown it.`);

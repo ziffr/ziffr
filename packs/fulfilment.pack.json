@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/fulfilment",
   "name": "Operations and fulfilment",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "summary": "Orders shipped, on-time delivery, backlog, stock, stock-outs, output, defects and downtime, with a weekly dashboard, a weekly operations review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
@@ -52,6 +52,7 @@
       }
     ]
   },
+  "tags": ["operations", "weekly"],
   "contents": {
     "metrics": [
       {

@@ -13,6 +13,7 @@ import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
 import { widgetMetrics } from "@/views/widget-body";
 import { themeDrawn } from "@ziffr/core/font-sets";
+import { hasNotes, WidgetNotes } from "@/components/kept-notes";
 import { isSection, sectionGroups } from "@ziffr/core/section-rules";
 import { SectionBar } from "@/components/section-bar";
 import { useFullscreen, useStepper } from "@/lib/use-stepper";
@@ -89,19 +90,28 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
           // On wide screens the rows share the height of the screen, so the whole dashboard fits without scrolling.
           style={{ "--row": `max(2.2rem, calc((100dvh - 5.5rem - ${(rows - 1) * 16}px) / ${rows}))` } as React.CSSProperties}
         >
-          {ordered.map((w) => isSection(w) ? (
-            <SectionBar key={w.id} section={w} widgets={ordered} data={data} className={cn("col-span-full h-auto min-h-11", !sparse && "lg:h-full lg:min-h-0 lg:[grid-row:var(--y)/span_1]")} style={{ "--y": w.y + 1 } as React.CSSProperties} />
-          ) : (
+          {ordered.map((w) => {
+            if (isSection(w)) return <SectionBar key={w.id} section={w} widgets={ordered} data={data} className={cn("col-span-full h-auto min-h-11", !sparse && "lg:h-full lg:min-h-0 lg:[grid-row:var(--y)/span_1]")} style={{ "--y": w.y + 1 } as React.CSSProperties} />;
+            const noted = hasNotes(w, data);
+            const frame = <WidgetFrame widget={w} data={data} targets={[]} readOnly={still} noMaximise />;
+            return (
             <OpenLarge
               key={w.id}
               title={frameTitle(w, widgetMetrics(w, data), data)}
               onOpen={() => { step.go(cards.indexOf(w)); setMode("single"); }}
-              className={cn("h-[max(16rem,calc(var(--h)*2.4rem))] min-w-0 sm:[grid-column:span_var(--sm)]", sparse ? "lg:h-[clamp(14rem,calc(var(--h)*3.5rem),26rem)] lg:[grid-column:auto]" : "lg:h-auto lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]", /* Stacked, a note is as tall as its words. */ w.template === "note" && "max-lg:h-auto")}
+              className={cn("h-[max(16rem,calc(var(--h)*2.4rem))] min-w-0 sm:[grid-column:span_var(--sm)]", sparse ? "lg:h-[clamp(14rem,calc(var(--h)*3.5rem),26rem)] lg:[grid-column:auto]" : "lg:h-auto lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]", /* Stacked, a note is as tall as its words, and so is a card with notes under it. */ (w.template === "note" || noted) && "max-lg:h-auto")}
               style={{ "--x": w.x + 1, "--y": w.y + 1, "--w": w.w, "--h": w.h, "--sm": w.w >= 6 ? 2 : 1 } as React.CSSProperties}
             >
-              <WidgetFrame widget={w} data={data} targets={[]} readOnly={still} noMaximise />
+              {noted ? (
+                // Stacked, the notes follow the card; in the wide grid the tile's height is fixed, so they share it and scroll.
+                <div className="flex flex-col lg:h-full">
+                  <div className="h-[max(16rem,calc(var(--h)*2.4rem))] lg:h-auto lg:min-h-0 lg:flex-1">{frame}</div>
+                  <WidgetNotes widget={w} data={data} className="lg:max-h-[45%] lg:shrink-0 lg:overflow-y-auto" />
+                </div>
+              ) : frame}
             </OpenLarge>
-          ))}
+            );
+          })}
           {missing && <MissingBox missing={missing} data={data} className="col-span-full" />}
         </main>
       ) : (
@@ -109,7 +119,12 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
           {heading && <p className="mx-auto mb-1 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] shrink-0 truncate text-sm font-medium text-[var(--muted-foreground)]">{heading}</p>}
           <div className="mx-auto min-h-0 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] flex-1">
             {cards[step.i]
-              ? <WidgetFrame key={cards[step.i].id} widget={cards[step.i]} data={data} targets={[]} className="h-full" readOnly={still} noMaximise />
+              ? (
+                <div key={cards[step.i].id} className="flex h-full flex-col">
+                  <div className="min-h-0 flex-1"><WidgetFrame widget={cards[step.i]} data={data} targets={[]} className="h-full" readOnly={still} noMaximise /></div>
+                  <WidgetNotes widget={cards[step.i]} data={data} className="max-h-[40%] shrink-0 overflow-y-auto" />
+                </div>
+              )
               : <div className="h-full overflow-y-auto"><MissingBox missing={missing} data={data} className="p-6 text-base" /></div>}
           </div>
           <nav aria-label="Widgets" className="mt-2 flex items-center justify-center gap-3 text-sm">

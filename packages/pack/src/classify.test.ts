@@ -28,3 +28,11 @@ describe("classifying a Starter Kit", () => {
     expect(problems({ any: ["functions"] }, ">=0.55")).toEqual([]);
   });
 });
+
+describe("what publishing asks", () => {
+  it("is the Business Function and Industry only; a file may still name the other parts", () => {
+    expect(classificationProblem({ functions: ["sales"], industries: ["saas"] })).toBeNull();
+    expect(classificationProblem({ functions: ["sales"], industries: ["saas"], employeeBands: ["1-10"], segments: ["b2b"] })).toBeNull();
+    expect(classificationProblem(undefined)).not.toContain("Company size");
+  });
+});

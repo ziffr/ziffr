@@ -13,6 +13,7 @@ import type { Annotation } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { periodLabel } from "@ziffr/core/periods";
 import { useWidgetScale } from "./widget-scale";
+import { fitRows, splitLabel, useLineRoom } from "./row-fit";
 import { hasNoValues, NoValuesNote } from "./no-values-note";
 
 type W = Pick<Widget, "template" | "metric_ids" | "settings">;
@@ -105,10 +106,10 @@ export function StoryBody({ widget, data, m, onRowContext }: { widget: W; data: 
   const empty = widget.template !== "story-line" && widget.template !== "story" && b.rows.length === 0;
   if (widget.template === "story") return <ComposedStory widget={widget} data={data} headline={headline} subline={subline} source={source} />;
   return (
-    <div className="flex h-full flex-col">
-      <div className="text-[length:clamp(var(--text-lg),3.4cqw,calc(2.8rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--card-foreground)] font-[family-name:var(--font-heading)]">{headline}</div>
-      {subline && <div className="mt-1 text-[length:clamp(0.75rem,1.5cqw,calc(1.2rem*var(--widget-scale,1)))] text-muted-foreground">{subline}</div>}
-      <div className="mt-3 min-h-0 flex-1">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <div title={headline} className="line-clamp-3 shrink-0 [overflow-wrap:anywhere] text-[length:clamp(var(--text-lg),3.4cqw,calc(2.8rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--card-foreground)] font-[family-name:var(--font-heading)]">{headline}</div>
+      {subline && <div title={subline} className="mt-1 line-clamp-2 shrink-0 text-[length:clamp(0.75rem,1.5cqw,calc(1.2rem*var(--widget-scale,1)))] text-muted-foreground">{subline}</div>}
+      <div className="mt-3 min-h-0 flex-1 overflow-hidden">
         {empty ? (
           <div className="flex h-full items-center justify-center text-center widget-text-xs text-muted-foreground">Upload a breakdown with this metric’s next value: paste rows on its web form, or send label and value lines.</div>
         ) : widget.template === "ranked" ? (
@@ -123,7 +124,7 @@ export function StoryBody({ widget, data, m, onRowContext }: { widget: W; data: 
           <StoryLine widget={widget} data={data} m={m} />
         )}
       </div>
-      <div className="mt-2 truncate text-[length:clamp(11px,1.1cqw,calc(15px*var(--widget-scale,1)))] leading-snug text-muted-foreground">{source}</div>
+      <div title={source} className="mt-2 shrink-0 truncate text-[length:clamp(11px,1.1cqw,calc(15px*var(--widget-scale,1)))] leading-snug text-muted-foreground">{source}</div>
     </div>
   );
 }
@@ -135,6 +136,30 @@ function Flag({ label }: { label: string }) {
   return <img src={`/flags/${code}.svg`} alt="" className="h-3 w-4 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_0.5px_var(--border)]" />;
 }
 
+/** A row's label: cut in the middle when it does not fit, the whole text in its title. */
+function Label({ text }: { text: string }) {
+  const [head, tail] = splitLabel(text);
+  return (
+    <span className="flex min-w-0 whitespace-pre" title={text}>
+      <span className="min-w-0 truncate">{head}</span>
+      {tail && <span className="flex max-w-[75%] shrink-0 justify-end overflow-hidden">{tail}</span>}
+    </span>
+  );
+}
+
+/** The last row of a list that does not hold every row: how many more, their sum where the rows add up, and their names in the title. */
+function MoreRow({ rest, none, m, sum, numberStyle, className }: { rest: BreakdownRow[]; none: boolean; m: Metric; sum: number | null; numberStyle: NumberStyle; className?: string }) {
+  const total = rest.reduce((a, r) => a + r.value, 0);
+  const all = rest.map((r) => `${r.label}: ${formatValue(m, r.value, numberStyle)}`);
+  return (
+    <li data-line className={cn("flex min-w-0 items-center justify-between gap-2 text-muted-foreground", className)} title={all.join("\n")}>
+      <span className="truncate">{rest.length} {none ? "rows" : "more"}</span>
+      {sum ? <span className="fig shrink-0">{compactValue(m, total, numberStyle)}<span className="ml-1.5">{pct(total, sum)}%</span></span> : null}
+      <span className="sr-only">: {all.join(", ")}</span>
+    </li>
+  );
+}
+
 function Ranked({ rows, m, highlight, sum, onRowContext, annotations, numberStyle }: { numberStyle: NumberStyle; rows: BreakdownRow[]; m: Metric; highlight?: string; sum: number | null; onRowContext?: (label: string) => void; annotations?: Annotation[] }) {
   const max = Math.max(...rows.map((r) => r.value), 0) || 1;
   // Annotations attach to rows: a ring outlines the row, a callout or note follows its value.
@@ -143,24 +168,30 @@ function Ranked({ rows, m, highlight, sum, onRowContext, annotations, numberStyl
     const t = resolveAnchor(rows, a.anchor);
     if (t) marks.set(t.label, [...(marks.get(t.label) ?? []), a]);
   }
+  const words = (label: string) => marks.get(label)?.filter((a) => a.text && a.kind !== "ring") ?? [];
+  const [list, room] = useLineRoom<HTMLOListElement>();
+  const { shown, rest } = fitRows(rows, room.lines, { max: 12, keep: (r) => r.label === highlight || marks.has(r.label), cost: (r) => 1 + words(r.label).length });
+  // Long labels (paths, product names) get a wider column, the same on every row so the bars line up.
+  const long = rows.some((r) => r.label.length > 16);
   return (
-    <ol className="flex h-full flex-col justify-center gap-[0.5em] widget-text-xs" aria-label={`${m.name}, largest first`}>
-      {rows.slice(0, 12).map((r) => {
+    <ol ref={list} className="flex h-full min-h-0 flex-col gap-[0.5em] overflow-hidden p-1 [justify-content:safe_center] widget-text-xs" aria-label={`${m.name}, largest first`}>
+      {shown.map((r) => {
         const on = r.label === highlight;
         return (
-          <li key={r.label} className={cn("grid grid-cols-[minmax(0,9.33em)_minmax(4em,1fr)_auto] items-center gap-[0.67em] rounded-[4px] widget-text-xs", marks.get(r.label)?.some((a) => a.kind === "ring") && "outline-2 outline-offset-2 outline-[var(--ring)]")} onContextMenu={onRowContext ? () => onRowContext(r.label) : undefined}>
-            <span className={cn("flex min-w-0 items-center gap-1.5", on && "font-semibold")}><Flag label={r.label} /><span className="truncate">{r.label}</span></span>
+          <li key={r.label} className={cn("grid shrink-0 items-center gap-x-[0.67em] gap-y-[0.5em] rounded-[4px] widget-text-xs", long ? "grid-cols-[minmax(0,max(9.33em,40%))_minmax(2em,1fr)_auto]" : "grid-cols-[minmax(0,9.33em)_minmax(4em,1fr)_auto]", marks.get(r.label)?.some((a) => a.kind === "ring") && "outline-2 outline-offset-2 outline-[var(--ring)]")} onContextMenu={onRowContext ? () => onRowContext(r.label) : undefined}>
+            <span data-line className={cn("flex min-w-0 items-center gap-1.5", on && "font-semibold")}><Flag label={r.label} /><Label text={r.label} /></span>
             <span className="h-[1.33em] rounded-r-[3px]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: on ? "var(--chart-1)" : "var(--border)" }} />
-            <span className={cn("fig text-right", on && "font-semibold")}>
+            <span className={cn("fig text-right whitespace-nowrap", on && "font-semibold")}>
               {compactValue(m, r.value, numberStyle)}
               {sum ? <span className="ml-1.5 text-muted-foreground">{pct(r.value, sum)}%</span> : null}
             </span>
-            {marks.get(r.label)?.filter((a) => a.text && a.kind !== "ring").map((a, i) => (
-              <span key={i} className={cn("col-span-3 -mt-1 pl-[10em] widget-text-xs", a.kind === "callout" ? "font-semibold text-[var(--ring)]" : "text-muted-foreground")}>{a.kind === "callout" && a.arrow !== false ? "↑ " : ""}{a.text}</span>
+            {words(r.label).map((a, i) => (
+              <span key={i} title={a.text} className={cn("col-span-3 truncate pl-[10em] widget-text-xs", a.kind === "callout" ? "font-semibold text-[var(--ring)]" : "text-muted-foreground")}>{a.kind === "callout" && a.arrow !== false ? "↑ " : ""}{a.text}</span>
             ))}
           </li>
         );
       })}
+      {rest.length > 0 && <MoreRow rest={rest} none={!shown.length} m={m} sum={sum} numberStyle={numberStyle} className={cn("shrink-0", room.lines === 0 && "invisible")} />}
     </ol>
   );
 }
@@ -168,20 +199,24 @@ function Ranked({ rows, m, highlight, sum, onRowContext, annotations, numberStyl
 function Share({ rows, m, highlight, sum, onRowContext, numberStyle }: { numberStyle: NumberStyle; rows: BreakdownRow[]; m: Metric; highlight?: string; sum: number; onRowContext?: (label: string) => void }) {
   const tones = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const ordered = [...rows].sort((a, b) => (a.label === highlight ? -1 : b.label === highlight ? 1 : b.value - a.value));
+  const [list, room] = useLineRoom<HTMLUListElement>();
+  // The legend fills its columns row by row; the rest's row takes a whole line of its own.
+  const { shown, rest } = fitRows(ordered, room.lines === Infinity ? Infinity : ordered.length <= room.lines * room.cols ? ordered.length : Math.max(0, room.lines - 1) * room.cols + 1);
   return (
-    <div className="flex h-full flex-col justify-center gap-4">
-      <div className="flex h-[calc(2rem*var(--widget-scale,1))] w-full overflow-hidden rounded-[4px]" role="img" aria-label={ordered.map((r) => `${r.label} ${pct(r.value, sum)} %`).join(", ")}>
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+      <div className="flex h-[calc(2rem*var(--widget-scale,1))] w-full shrink-0 overflow-hidden rounded-[4px]" role="img" aria-label={ordered.map((r) => `${r.label} ${pct(r.value, sum)} %`).join(", ")}>
         {ordered.map((r, i) => <div key={r.label} style={{ width: `${(r.value / (sum || 1)) * 100}%`, background: tones[Math.min(i, tones.length - 1)] }} />)}
       </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 widget-text-xs">
-        {ordered.map((r, i) => (
-          <li key={r.label} className={cn("flex items-center gap-1.5", r.label === highlight && "font-semibold")} onContextMenu={onRowContext ? () => onRowContext(r.label) : undefined}>
+      <ul ref={list} className="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,13em),1fr))] gap-x-4 gap-y-1.5 overflow-hidden [align-content:safe_center] widget-text-xs">
+        {shown.map((r, i) => (
+          <li key={r.label} data-line className={cn("flex min-w-0 items-center gap-1.5", r.label === highlight && "font-semibold")} onContextMenu={onRowContext ? () => onRowContext(r.label) : undefined}>
             <span aria-hidden className="size-[0.83em] shrink-0 rounded-[2px]" style={{ background: tones[Math.min(i, tones.length - 1)] }} />
             <Flag label={r.label} />
-            <span className="truncate">{r.label}</span>
-            <span className="fig ml-auto">{pct(r.value, sum)} %</span>
+            <Label text={r.label} />
+            <span className="fig ml-auto shrink-0 whitespace-nowrap">{pct(r.value, sum)} %</span>
           </li>
         ))}
+        {rest.length > 0 && <MoreRow rest={rest} none={!shown.length} m={m} sum={sum} numberStyle={numberStyle} className={cn("col-span-full", room.lines === 0 && "invisible")} />}
       </ul>
       <p className="sr-only">{m.name} total {formatValue(m, sum, numberStyle)}</p>
     </div>
@@ -191,13 +226,13 @@ function Share({ rows, m, highlight, sum, onRowContext, numberStyle }: { numberS
 function Pictogram({ rows, highlight, sum }: { rows: BreakdownRow[]; highlight: BreakdownRow | null; sum: number }) {
   const n = highlight ? Math.round((highlight.value / (sum || 1)) * 10) : 0;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3">
-      <div className="grid grid-cols-5 gap-x-2 gap-y-1" role="img" aria-label={`${n} in 10`}>
+    <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-hidden [container-type:size]">
+      <div className="grid shrink-0 grid-cols-5 gap-x-2 gap-y-1" role="img" aria-label={`${n} in 10`}>
         {Array.from({ length: 10 }, (_, i) => (
-          <User key={i} aria-hidden className="size-[calc(2rem*var(--widget-scale,1))]" strokeWidth={1.75} style={{ color: i < n ? "var(--chart-1)" : "var(--border)", fill: i < n ? "var(--chart-1)" : "none" }} />
+          <User key={i} aria-hidden className="size-[min(calc(2rem*var(--widget-scale,1)),28cqh,12cqw)]" strokeWidth={1.75} style={{ color: i < n ? "var(--chart-1)" : "var(--border)", fill: i < n ? "var(--chart-1)" : "none" }} />
         ))}
       </div>
-      <div className="text-center widget-text-xs text-muted-foreground">
+      <div className="line-clamp-2 max-w-full text-center [overflow-wrap:anywhere] widget-text-xs text-muted-foreground [@container(max-height:5.5rem)]:hidden" title={highlight?.label}>
         {highlight?.label} <span className="fig text-foreground">{pct(highlight?.value ?? 0, sum)} %</span>, the rest {rows.length - 1} others
       </div>
     </div>
@@ -220,7 +255,8 @@ function StoryLine({ widget, data, m }: { widget: W; data: CanvasData; m: Metric
     if (!el || pts.length < 2) return;
     const draw = () => {
       const { width, height } = el.getBoundingClientRect();
-      if (width < 40 || height < 40) return;
+      // Too small to draw: an earlier, larger drawing must not stay and run over what is around it.
+      if (width < 40 || height < 40) return el.replaceChildren();
       const last = pts[pts.length - 1];
       const chart = Plot.plot({
         width,
@@ -249,7 +285,7 @@ function StoryLine({ widget, data, m }: { widget: W; data: CanvasData; m: Metric
     ro.observe(el);
     return () => ro.disconnect();
   }, [JSON.stringify(pts.map((p) => [p.period, p.value])), JSON.stringify(callouts.map((c) => [c.point?.period, c.text])), m.id, s]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div ref={box} className="h-full w-full" role="img" aria-label={`${m.name} over time${callouts.length ? `, ${callouts.map((c) => c.text).join("; ")}` : ""}`} />;
+  return <div ref={box} className="h-full min-h-0 w-full overflow-hidden" role="img" aria-label={`${m.name} over time${callouts.length ? `, ${callouts.map((c) => c.text).join("; ")}` : ""}`} />;
 }
 
 /** A composed story: kicker, headline, subline, the panels, footnotes and source (GLOSSARY: Finding, Panel). */
@@ -263,11 +299,11 @@ function ComposedStory({ widget, data, headline, subline, source }: { widget: W;
     return { template: (panel.type === "line" ? "story-line" : panel.type) as W["template"], metric_ids: [m.id], settings: { ...s, panels: undefined, period: panel.bridge?.period ?? s.period, window: panel.periods ?? s.window, callouts: [...(s.callouts ?? []), ...lineCallouts] } };
   };
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {s.kicker && <div className="mb-1 text-[length:clamp(0.75rem,1.3cqw,calc(1.05rem*var(--widget-scale,1)))] font-medium text-[var(--ring)]">{s.kicker}</div>}
-      <div className="text-[length:clamp(var(--text-xl),3.6cqw,calc(3.2rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--card-foreground)] font-[family-name:var(--font-heading)]">{headline}</div>
-      {subline && <div className="mt-1 text-[length:clamp(0.875rem,1.6cqw,calc(1.3rem*var(--widget-scale,1)))] text-muted-foreground">{subline}</div>}
-      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-4">
+      <div title={headline} className="line-clamp-3 shrink-0 [overflow-wrap:anywhere] text-[length:clamp(var(--text-xl),3.6cqw,calc(3.2rem*var(--widget-scale,1)))] leading-tight font-semibold tracking-[-0.02em] text-[var(--card-foreground)] font-[family-name:var(--font-heading)]">{headline}</div>
+      {subline && <div title={subline} className="mt-1 line-clamp-2 shrink-0 text-[length:clamp(0.875rem,1.6cqw,calc(1.3rem*var(--widget-scale,1)))] text-muted-foreground">{subline}</div>}
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
         {panels.length === 0 && <p className="m-auto widget-text-xs text-muted-foreground">Edit the story to add a panel: period bars, a bridge, ranked bars or a line.</p>}
         {panels.map((panel, i) => (
           <div key={i} className="min-h-0 flex-1">
@@ -288,7 +324,7 @@ function ComposedStory({ widget, data, headline, subline, source }: { widget: W;
           </div>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-t border-border pt-2 text-[length:clamp(11px,1.1cqw,calc(15px*var(--widget-scale,1)))] leading-snug text-muted-foreground">
+      <div className="mt-3 flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 border-t border-border pt-2 text-[length:clamp(11px,1.1cqw,calc(15px*var(--widget-scale,1)))] leading-snug text-muted-foreground">
         {s.footnote && <span className="max-w-[70%]">{s.footnote}</span>}
         <span className="ml-auto">{source}</span>
       </div>

@@ -59,7 +59,7 @@ describe("against a target", () => {
     one("above a range", range(), months(10, 260), ["Stock was 60 € above the target range in October 2026, at 260 €"]),
     one("within a range", range(), months(10, 150), ["Stock was within the target range in October 2026, at 150 €"]),
     one("a value below zero against a target below zero", revenue(), months(10, -50), ["Revenue was 30 € below target in October 2026, at −50 €"], months(10, -20)),
-    one("a percentage is apart in points", percent("Margin", { target_min: 30 }), months(10, 29), ["Margin was 1 pt below target in October 2026, at 29 %"]),
+    one("a percentage is apart in points", percent("Margin", { target_min: 30 }), months(10, 29), ["Margin was 1 point below target in October 2026, at 29 %"]),
     one("no target on the side that counts says nothing of a target", revenue({ target_max: 100 }), months(10, 50), ["Revenue, October 2026"]),
   ]);
 });
@@ -72,7 +72,7 @@ describe("change and streak", () => {
     one("from below zero, both numbers", revenue(), months(9, -10, -5), ["Revenue rose from −10 € to −5 € in October 2026"]),
     one("to below zero, both numbers", revenue(), months(9, 10, -5), ["Revenue fell from 10 € to −5 € in October 2026"]),
     one("too small for a percentage, with the decimals that tell them apart", revenue(), months(9, 100000, 100000.4), ["Revenue rose from 100,000.0 € to 100,000.4 € in October 2026"]),
-    one("a percentage moves in points", percent("Margin"), months(9, 30, 26), ["Margin fell 4 pts to 26 % in October 2026"]),
+    one("a percentage moves in points", percent("Margin"), months(9, 30, 26), ["Margin fell 4 points to 26 % in October 2026"]),
     one("a streak up comes before the last change", revenue(), months(7, 1, 2, 3, 4), ["Revenue rose 3 months in a row, to 4 € in October 2026", "Revenue rose 33.3 % to 4 € in October 2026"]),
     one("a streak down ends at a level step", revenue(), months(5, 9, 9, 8, 7, 6, 5), ["Revenue fell 4 months in a row, to 5 € in October 2026", "Revenue fell 16.7 % to 5 € in October 2026"]),
     one("a streak does not cross a missing period", revenue(), months(6, 1, null, 2, 3, 4), ["Revenue rose 33.3 % to 4 € in October 2026"]),

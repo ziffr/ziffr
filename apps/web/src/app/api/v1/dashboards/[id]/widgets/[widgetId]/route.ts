@@ -4,6 +4,7 @@ import { removeWidgetWithKey, updateWidgetWithKey } from "@ziffr/core/api-dashbo
 import { jsonBody, keyRoute } from "@/lib/api";
 import { build } from "@/lib/api-build";
 import { ApiWidget, idParam, RemovedWidget, UpdateWidget } from "../../../../schemas";
+import { calledFromMcp } from "@/lib/mcp-context";
 
 type Ctx = { params: Promise<{ id: string; widgetId: string }> };
 
@@ -12,7 +13,8 @@ export const PATCH = keyRoute("dashboards:write", async (actor, req, ctx: Ctx) =
   const p = await ctx.params;
   const [id, widgetId] = [idParam.parse(p.id), idParam.parse(p.widgetId)];
   const input = UpdateWidget.parse(await jsonBody(req));
-  return build(actor, req, "change", "update_widget", input, async () => ({ status: 200, body: ApiWidget.parse(await updateWidgetWithKey(actor, id, widgetId, input)) }));
+  const assistant = calledFromMcp();
+  return build(actor, req, "change", "update_widget", input, async () => ({ status: 200, body: ApiWidget.parse(await updateWidgetWithKey(actor, id, widgetId, input, { assistant })) }));
 });
 
 /** Removes a widget. */

@@ -17,13 +17,13 @@ const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", ye
 /** What a drawing is made from: of readDeck's answer, the deck's own words and choices and its slides' data. */
 type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"]; offered?: ReadDeck["offered"]; kept?: ReadDeck["kept"]; offeredBy?: ReadDeck["offeredBy"] };
 
-/** The latest period any Metric of the slides that are shown has a value for, written as the period of the first of
- * them. A hidden slide's Metric does not count: nothing of a hidden slide reaches the cover or a file. */
+/** The latest period the shown slides have a value for, in the rhythm of their first Metric: only Metrics of that rhythm
+ * count, as a week or a quarter cannot be written as a month. A hidden slide's Metric does not count: nothing of a hidden slide reaches the cover or a file. */
 function periodOf(read: Drawable, data: ReadDeck["data"]): string {
   const shown = new Set(read.deck.description.slides.filter((s) => !s.hidden).flatMap((s) => s.metrics));
   const metrics = data.metrics.filter((m) => shown.has(m.id));
   const first = metrics[0];
-  const latest = metrics.flatMap((m) => (data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
+  const latest = metrics.filter((m) => m.period === first?.period).flatMap((m) => (data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
   if (first && latest) return periodLabel(latest, first.period, data.yearStart);
   // A deck of Snapshot Parts only is of the first one's period.
   return read.deck.description.slides.filter((s) => !s.hidden).map((s) => read.kept?.[s.id]?.label).find(Boolean) ?? "";
