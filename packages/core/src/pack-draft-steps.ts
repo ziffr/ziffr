@@ -14,6 +14,7 @@ import { madeForOf, type PackDraftMadeFor } from "./pack-draft-made-for";
 import { readPackDraft, replacePackDraft, type PackDraft } from "./pack-drafts";
 import { exportOptions, themeLogoForExport, type ExportChoice, holdToContent } from "./pack-export";
 import { knownOfPicked, type PackGuideDraft } from "./pack-export-guide";
+import { fillWith } from "./pack-draft-feed";
 import { comesFromOf, comesFromProblems, type ComesFromChoice, type ComesFromProblem } from "./pack-export-numbers";
 import { withSetUp, type PackSetUpChoice, type PackSetUpProblem } from "./pack-export-set-up";
 import { tryOfChecked, type PackExportTry } from "./pack-export-try";
@@ -65,6 +66,8 @@ export type PackDraftAbout = {
   themes: { id: number; name: string }[];
   numbers: Numbers;
   comesFrom: ComesFromChoice;
+  /** The template the file names for each number, by its ref. */
+  feedTemplates: Record<string, string>;
   /** The names of what the file holds, as the guide's "Each part" starts with. */
   contents: string;
   /** The guide the file has, as its fields hold it; null when it has none. */
@@ -87,6 +90,7 @@ export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraf
     logo: cleanLogo(doc.logo, PACK_LOGO_MAX_BYTES),
     themes: options.themes.filter((t) => t.hasLogo).map(({ id: theme, name }) => ({ id: theme, name })),
     numbers: numbersOf(doc, known.said), comesFrom,
+    feedTemplates: Object.fromEntries((doc.feeds ?? []).flatMap((f) => f.fills.map((key) => [key, f.template]))),
     contents: contentsText(doc.contents),
     guide: doc.guide ? guideToText(doc.guide) : null,
     installed: known.installed,
@@ -97,7 +101,7 @@ export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraf
 export type PackDraftLogo = { keep: true } | { none: true } | { themeId: number } | { data: string };
 /** What "Tell people" saves. `seen` is the draft's `updatedAt` the form was filled from; `guide` null leaves the Pack
  * without one; `tags` is the Tags field as typed, empty for none and left out to keep what the file has. */
-export type PackDraftAboutInput = { seen: string; name: string; summary: string; author: string; license: string; tags?: string; logo: PackDraftLogo; comesFrom: ComesFromChoice; guide: PackGuideText | null };
+export type PackDraftAboutInput = { seen: string; name: string; summary: string; author: string; license: string; tags?: string; logo: PackDraftLogo; comesFrom: ComesFromChoice; guide: PackGuideText | null; /** The Automation Template that fills a number another system sends, by its ref; "" none. */ feedTemplates?: Record<string, string> };
 /** A thing a field may not hold; `field` is empty where no field of the step is meant. */
 export type PackDraftFieldProblem = { field: string; message: string };
 /** What saving "Tell people" did: saved, or nothing saved and why, field by field. */
@@ -144,6 +148,10 @@ export async function savePackDraftAbout(actor: Actor, id: string, input: unknow
   const numbers = comesFromProblems(x.comesFrom);
   for (const m of metricsOf(doc).filter(isSent)) {
     if (!numbers.some((p) => p.ref === m.key)) m.comesFrom = comesFromOf(x.comesFrom, m.key, m.metric.name);
+    // A template stays only with a number another system sends. Left out of the input: the file's own stays.
+    const template = x.feedTemplates === undefined ? undefined : record(x.feedTemplates)[m.key];
+    if (m.comesFrom?.by !== "system") fillWith(doc, m.key, "");
+    else if (template !== undefined) fillWith(doc, m.key, String(template));
   }
 
   let guideProblems: GuideProblem[] = [];

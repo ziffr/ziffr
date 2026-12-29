@@ -51,7 +51,7 @@ function Permission({ scope, workspaces, choice, onChange }: { scope: Scope; wor
             {/* On a line of its own, so the label never wraps beside it. */}
             {SCOPE_HINT[scope] && <span className="block text-xs text-muted-foreground">{SCOPE_HINT[scope]}</span>}
             {OUTWARD_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">Can message other people, so “Select all” leaves it out: tick it on its own.</span>}
-            {OWN_TICK_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">{scope === "feeds:propose" ? "A Feed lets a program write values, so “Select all” leaves this out: tick it on its own." : "Changes things for everyone in the Workspace, so “Select all” leaves it out: tick it on its own."}</span>}
+            {OWN_TICK_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">{scope === "feeds:propose" ? "A Feed lets a program write values, so “Select all” leaves this out: tick it on its own." : scope === "decks:write" || scope === "analyses:write" ? "It can delete, so “Select all” leaves it out: tick it on its own." : "Changes things for everyone in the Workspace, so “Select all” leaves it out: tick it on its own."}</span>}
             {AFTER_YES_SCOPES.includes(scope) && <span className="block text-xs text-muted-foreground">“Select all” leaves it out: tick it on its own.</span>}
             {missing.length > 0 && <span className="block text-xs break-words text-muted-foreground">Not offered in {missing.map((w) => w.name).join(", ")}.</span>}
           </span>

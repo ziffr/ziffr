@@ -516,9 +516,9 @@ export async function admitBuild(actor: KeyActor, what: "create" | "change"): Pr
   const since = new Date(Date.now() - 86_400_000).toISOString();
   let q = db().from("access_log").select("at", { count: "exact" }).eq("key_id", Number(actor.key.id)).gt("at", since).gte("status", 200).lt("status", 300);
   q = what === "create"
-    ? q.eq("method", "POST").in("route", ["/api/v1/dashboards", "/api/v1/dashboards/from-template"])
-    // Widgets, Findings and Template files written, and a dashboard's name or introduction (PATCH /dashboards/{id}).
-    : q.in("method", ["POST", "PATCH", "DELETE"]).or("route.eq./api/v1/templates/files,route.eq./api/v1/workflow-templates/files,route.like./api/v1/dashboards/%/widgets%,route.like./api/v1/dashboards/%/widget-settings,route.like./api/v1/dashboards/%/findings%,and(method.eq.PATCH,route.like./api/v1/dashboards/%)");
+    ? q.eq("method", "POST").in("route", ["/api/v1/dashboards", "/api/v1/dashboards/from-template", "/api/v1/decks", "/api/v1/saved-analyses", "/api/v1/analysis-recipes"])
+    // Widgets, Findings and Template files written, a dashboard's name or introduction (PATCH /dashboards/{id}), and decks, saved analyses and Recipes.
+    : q.in("method", ["POST", "PATCH", "DELETE"]).or("route.eq./api/v1/templates/files,route.eq./api/v1/workflow-templates/files,route.like./api/v1/dashboards/%/widgets%,route.like./api/v1/dashboards/%/widget-settings,route.like./api/v1/dashboards/%/findings%,and(method.eq.PATCH,route.like./api/v1/dashboards/%),route.like./api/v1/decks/%,route.like./api/v1/saved-analyses/%,route.like./api/v1/analysis-recipes/%");
   const { data, count } = await q.order("at", { ascending: true }).limit(1);
   const max = what === "create" ? DASHBOARDS_PER_DAY : CHANGES_PER_DAY;
   if ((count ?? 0) < max) return { ok: true };

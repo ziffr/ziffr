@@ -49,8 +49,8 @@ describe("every writer of a widget's settings in dashboards.ts, dashboard-templa
 
   it("names its other writers of widgets, so a new one fails here until it is gated or says why it is not", () => {
     const writers = [...src("dashboards.ts").matchAll(/(?:insertSealed\("widgets"|from\("widgets"\)\.update)/g)].length;
-    // placeWidget, saveLayout (clamped numbers only), updateWidget, applyTemplate, saveToPool: one write each.
-    expect(writers).toBe(5);
+    // placeWidget, saveLayout (clamped numbers only), updateWidget, applyTemplate, saveToPool, changeSavedAnalysis (room checked as saveToPool does; own saved rows only): one write each.
+    expect(writers).toBe(6);
     expect(body("dashboards.ts", "saveLayout")).not.toMatch(/settings|title/);
   });
 });

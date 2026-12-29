@@ -12,6 +12,9 @@
 // (deck-mail-recipient.ts). Honoured are the stop link in each Deck Mail, the stop link of invitations
 // and Mail Blocks (mail.ts): an address under a block this Workspace's mail caused is refused, one under another's looks sent.
 //
+// A deck a key or an assistant made or changed is mailed by no key, so nothing one wrote leaves without the person's own act:
+// their Send in Ziffr, or their save of the deck, which takes the mark off (decks.ts).
+//
 // Mail to people outside goes from a sender of its own (ZIFFR_DECK_MAIL_FROM), so a complaint about one does not hurt the
 // emails Ziffr needs. A hosted Installation mails no deck without it; a self-hosted one falls back to its usual sender.
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
@@ -205,6 +208,16 @@ async function assertNoCells(workspaceId: string, read: ReadDeck): Promise<void>
   if ((await cellsAmong(workspaceId, ids)).size) throw new Refused("This deck shows a number of a Hierarchy, which is not sent by mail.");
 }
 
+/** Whether a key or an assistant wrote the deck since its person last saved it. Fails closed. */
+async function writtenByKey(workspaceId: string, deckId: number): Promise<boolean> {
+  const { data, error } = await db().from("decks").select("written_by_key").eq("id", deckId).eq("workspace_id", workspaceId).maybeSingle();
+  if (error) throw new Error("The deck could not be read. Try again in a moment.");
+  return data?.written_by_key !== false;
+}
+
+const WRITTEN = "A key or an assistant made or changed this deck, so no key or assistant mails it.";
+const pressSend = (mailId: number) => `${WRITTEN} The person checks it and presses Send in Ziffr themselves: ${issuer()}${deckMailPath(mailId)}`;
+
 /** Writes a Deck Mail for a key's creator to send. Nothing is mailed. `deck` is a deck the person may open and Ziffr made. */
 export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; format?: unknown; email: unknown }): Promise<{ id: number; url: string; deck: { id: number; name: string }; format: DeckMailFormat; recipient: string; approved: boolean; expiresAt: string }> {
   assertKeySendsDecks(actor);
@@ -220,6 +233,7 @@ export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; f
   await deckSender();
   const read = await readDeck(person, Number(input.deck), { forFile: true });
   await assertNoCells(person.workspaceId, read);
+  if (await writtenByKey(person.workspaceId, read.deck.id)) throw new Refused(`${WRITTEN} The person opens it in Ziffr, checks it and saves a change, or downloads it there and sends it themselves: ${issuer()}/decks/${read.deck.id}`);
   const expiresAt = new Date(Date.now() + DECK_MAIL_HOURS * 3_600_000).toISOString();
   const { data: made, error } = await db().from("deck_mails").insert({ workspace_id: actor.workspaceId, sender_id: actor.personId, access_key_id: Number(actor.key.id), deck_id: read.deck.id, format, recipient_email: email, recipient_key: mailboxKey(email), expires_at: expiresAt }).select("id").single();
   if (error?.code === "ZFD01") throw new Refused("Ten Deck Mails of yours wait already. Send or decline some in Ziffr first.");
@@ -249,6 +263,7 @@ export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ dec
   const row = await mine(person, id);
   if (!row || row.access_key_id !== Number(actor.key.id)) throw new Forbidden(NOT_FOUND);
   if (row.status !== "open" || Date.parse(row.expires_at) <= Date.now()) throw new Refused(GONE);
+  if (await writtenByKey(person.workspaceId, row.deck_id)) throw new Refused(pressSend(row.id));
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr. Download the deck and send it yourself.");
   if (await mailStopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
   await deckSender();
@@ -373,6 +388,7 @@ const CLAIM_REFUSALS: Record<string, string> = {
 async function deliver(person: Actor, row: Row, accessKeyId: number | null, file: DeckMailFile, transport?: MailTransport, /** A confirmed Assistant Proposal (spec 0134) stands in for the Approved Address; it approves nothing. */ afterYes = false): Promise<{ sent: true; recipient: string }> {
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr. Download the deck and send it yourself.");
   if (row.status !== "open") throw new Refused(GONE);
+  if (accessKeyId !== null && (await writtenByKey(person.workspaceId, row.deck_id))) throw new Refused(pressSend(row.id));
   if (accessKeyId !== null && !afterYes && !(await isApproved(person, row.recipient_email))) throw new Refused(notApproved(row.id));
   if (await mailStopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
   // Asked before the try is spent: a mail that cannot go yet stays to be sent. The format is the one confirmed; no other is sent.
@@ -399,6 +415,8 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
     made = await file(read, today, pdf);
     if (made.content.byteLength > DECK_MAIL_FILE_MAX_BYTES) throw new Refused(`This deck's ${FILE_KIND[row.format].word} file is too large to mail. Download it in Ziffr and send it yourself.`);
     ({ mail, name } = await theMail(person, row, read, made));
+    // Asked again: the deck may have been changed through a key while the file was made.
+    if (accessKeyId !== null && (await writtenByKey(person.workspaceId, row.deck_id))) throw new Refused(pressSend(row.id));
   } catch (e) {
     if (e instanceof DeckPdfBusy) {
       // Nothing was built, so the mail waits again and no try is counted.

@@ -1,6 +1,6 @@
 // A Widget's settings for programs (spec 0142; GLOSSARY: Widget, Note Widget, Finding, View Design, View Link,
-// Access Key). Reads and writes the settings that hold no Metric ids, so a Widget built in one Ziffr can be set up the
-// same way in another. Every write goes through the functions the screen uses (placeWidget, updateWidget), so the
+// Access Key). Reads and writes the settings that hold no Metric ids, and a pinned analysis's question with slugs in
+// their place, so a Widget built in one Ziffr can be set up the same way in another. Every write goes through the functions the screen uses (placeWidget, updateWidget), so the
 // same checks apply, and records a Version of the dashboard. An assistant does not write words onto a dashboard that
 // is shown outside (assertMayWriteWords).
 import { assertScope, creatorOf, type Actor, type KeyActor } from "./actor";
@@ -10,13 +10,15 @@ import { SLOPE_CHOICES } from "./view-design";
 import { asKey, assertMayWriteWords, idsFor, KEY_VIEWS, seenMetrics, Unusable, visible, widgetOn } from "./api-dashboards";
 import { placeWidget, updateWidget } from "./dashboards";
 import { widgetForReader } from "./section-rules";
+import { recipeOf, type AnalysisQuestion } from "./api-saved-analyses";
+import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { listViewDesigns } from "./view-designs";
 import { widgetMetricIds } from "./widget-metrics";
 import { TEMPLATES } from "./widget-templates";
 import type { TemplateId, Widget, WidgetSettings } from "./types";
 
-/** Views this writes: what a key may place otherwise, and Note, story and View Design widgets. */
-export const SETTINGS_VIEWS: TemplateId[] = [...KEY_VIEWS.filter((v) => v !== "section"), "note", "story", "design"];
+/** Views this writes: what a key may place otherwise, and Note, story, View Design and pinned analysis widgets. */
+export const SETTINGS_VIEWS: TemplateId[] = [...KEY_VIEWS.filter((v) => v !== "section"), "note", "story", "design", "analysis"];
 
 type Kind = "text" | "flag" | "count" | "choice" | "period" | "compare";
 /** The settings that travel: none of them names a Metric by id or holds a drawing. */
@@ -59,13 +61,20 @@ function checked(sent: Record<string, unknown>): Record<string, unknown> {
   return sent;
 }
 
-const read = (w: Widget): ApiWidgetSettings => {
+/** A pinned analysis's question with slugs, never ids, and never the result kept with it. The caller has passed `seenWidget`. */
+function question(w: Widget, byId: Map<number, { slug: string }>): AnalysisQuestion | null {
+  const recipe = w.template === "analysis" ? readRecipe(w.settings?.analysis) : null;
+  return recipe && { method: recipe.entry, slots: Object.fromEntries(Object.entries(recipe.slots).map(([slot, ids]) => [slot, ids.map((i) => byId.get(i)!.slug)])), settings: recipe.settings };
+}
+
+const read = (w: Widget, byId: Map<number, { slug: string }>): ApiWidgetSettings => {
+  const analysis = question(w, byId);
   const all = (w.settings ?? {}) as Record<string, unknown>;
   const design = (w.settings?.design?.body as { name?: string } | undefined)?.name;
   return {
     id: w.id, view: w.template, title: w.title, ...(design ? { design } : {}),
-    settings: Object.fromEntries(Object.entries(all).filter(([k, v]) => Object.hasOwn(KEYS, k) && v !== undefined && v !== null)),
-    leftOut: Object.keys(all).filter((k) => !Object.hasOwn(KEYS, k) && k !== "design" && all[k] !== null && all[k] !== undefined),
+    settings: { ...Object.fromEntries(Object.entries(all).filter(([k, v]) => Object.hasOwn(KEYS, k) && v !== undefined && v !== null)), ...(analysis ? { analysis } : {}) },
+    leftOut: Object.keys(all).filter((k) => !Object.hasOwn(KEYS, k) && k !== "design" && !(analysis && k === "analysis") && all[k] !== null && all[k] !== undefined),
   };
 };
 
@@ -83,7 +92,8 @@ export async function getWidgetSettingsWithKey(actor: KeyActor, dashboardId: num
   assertScope(actor, "dashboards:read");
   const creator = creatorOf(actor);
   const d = await visible(creator, Number(dashboardId));
-  return read(await seenWidget(creator, d.id, Number(widgetId)));
+  const w = await seenWidget(creator, d.id, Number(widgetId));
+  return read(w, (await seenMetrics(creator)).byId);
 }
 
 /** Adds a Widget with its settings, or changes one (`widget`), on a dashboard the creator may change (scope dashboards:write). */
@@ -93,7 +103,19 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
     const cur = input.widget !== undefined ? await seenWidget(creator, d.id, Number(input.widget)) : null;
     const view = (input.view ?? cur?.template ?? "number") as TemplateId;
     if (!SETTINGS_VIEWS.includes(view) || (cur && !SETTINGS_VIEWS.includes(cur.template))) throw new Unusable(`A key may set these views: ${SETTINGS_VIEWS.join(", ")}. Others are changed in Ziffr.`);
-    const sent = checked(input.settings ?? {});
+    const { analysis: asked, ...plain } = input.settings ?? {};
+    const sent = checked(plain);
+    // A pinned analysis's question names Metrics, so it needs what saving an analysis needs.
+    if (asked !== undefined && view !== "analysis") throw new Unusable("“analysis” is only for the view “analysis”.");
+    if (view === "analysis") {
+      if (input.metrics !== undefined) throw new Unusable("A pinned analysis names its Metrics in “settings.analysis”.");
+      if (!cur && asked === undefined) throw new Unusable("Name the question in “settings.analysis”.");
+      if (asked !== undefined) assertScope(actor, "analyses:write");
+    }
+    const q = asked as Partial<AnalysisQuestion> | null | undefined;
+    if (asked !== undefined && (typeof q?.method !== "string" || !q.slots || typeof q.slots !== "object" || !Object.values(q.slots).every((l) => Array.isArray(l) && l.length <= 50))) throw new Unusable("“settings.analysis” takes method, slots (lists of slugs) and settings.");
+    // Visibility: `recipeOf` refuses a Metric the key's creator may not read through a program.
+    const recipe = asked !== undefined ? await recipeOf(creator, q as AnalysisQuestion) : null;
     // A View Design carries words of its own, so placing or changing one counts as writing them.
     const words = input.design !== undefined || (view === "design" && cur?.template !== "design") || Boolean(input.title) || Object.entries(sent).some(([k, v]) => KEYS[k] === "text" && v);
     await assertMayWriteWords(actor, d.id, words, call);
@@ -105,13 +127,13 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
       design = { id: found.id, body: found.body };
     }
     if (view === "design" && !design && !cur?.settings?.design) throw new Unusable("Name the View Design in “design”.");
-    const settings = { ...(cur && cur.template === view ? cur.settings : TEMPLATES[view].settings), ...sent, ...(design ? { design } : {}) } as Record<string, unknown>;
+    const settings = { ...(cur && cur.template === view ? cur.settings : TEMPLATES[view].settings), ...sent, ...(design ? { design } : {}), ...(recipe ? { analysis: recipe } : {}) } as Record<string, unknown>;
     for (const k of Object.keys(settings)) if (settings[k] === null) delete settings[k];
     const { bySlug } = await seenMetrics(creator);
     const metricIds = input.metrics !== undefined ? idsFor(bySlug, input.metrics) : undefined;
     const confirm = { confirmReveal: input.confirmReveal === true };
     if (!cur) {
-      if (view !== "note" && !metricIds?.length) throw new Unusable("Name at least one Metric.");
+      if (view !== "note" && view !== "analysis" && !metricIds?.length) throw new Unusable("Name at least one Metric.");
       return placeWidget(creator, d.id, { type: "spec", template: view, metricIds: metricIds ?? [], settings: settings as WidgetSettings, ...(input.title ? { title: input.title } : {}) }, undefined, confirm);
     }
     await updateWidget(creator, cur.id, {
@@ -119,9 +141,12 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
       ...(input.settings || design || view !== cur.template ? { settings: settings as WidgetSettings } : {}),
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(metricIds ? { metricIds } : {}),
+      // A new question brings its own Metrics; the list on the widget follows it.
+      ...(recipe ? { metricIds: recipeMetricIds(recipe) } : {}),
     }, confirm);
     return cur.id;
   });
   const creator = creatorOf(actor);
-  return read(await seenWidget(creator, Number(dashboardId), widgetId));
+  const w = await seenWidget(creator, Number(dashboardId), widgetId);
+  return read(w, (await seenMetrics(creator)).byId);
 }
