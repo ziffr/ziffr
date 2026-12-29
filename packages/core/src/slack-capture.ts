@@ -23,7 +23,7 @@ import { slackEscape } from "./connectors/slack";
 import { roundupBlocks } from "./slack-roundup-blocks";
 import { claimKeptMessage, discardKeptMessage, listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
-import { callSlack } from "./slack-api";
+import { callSlack, SlackError } from "./slack-api";
 import type { SlackBot } from "./slack-connection";
 import { senderWorkspaceOf, slackSenderOf } from "./slack-people";
 import { slackIdentityOf } from "./slack-identity";
@@ -60,12 +60,21 @@ async function post(bot: SlackBot, channel: string, user: string, reply: Capture
     const elements: Record<string, unknown>[] = reply.buttons.map((b, i) => ({ type: "button", action_id: `${ACTION}${i}`, text: { type: "plain_text", text: b.label.slice(0, 75) }, value: b.data }));
     // A link button opens a page in Ziffr; it carries no data and a press of it changes nothing (Slack only opens the address).
     if (reply.link && /^https:\/\//.test(reply.link.url)) elements.push({ type: "button", action_id: "ziffr_open_link", text: { type: "plain_text", text: reply.link.label.slice(0, 75) }, url: reply.link.url.slice(0, 3000) });
-    const sent = await callSlack("chat.postMessage", {
-      channel, ...(await slackIdentityOf(bot.workspaceId, bot.scopes)),
+    const identity = await slackIdentityOf(bot.workspaceId, bot.scopes);
+    const send = (body: Record<string, unknown>[]) => callSlack("chat.postMessage", {
+      channel, ...identity,
       text: slackEscape(reply.text).slice(0, 3000),
-      blocks: [...(reply.rich?.kind === "roundup" ? roundupBlocks(reply.rich.roundup, reply.rich.language, reply.rich.site) : [words(reply.text)]), ...(elements.length ? [{ type: "actions", block_id: "ziffr", elements }] : [])],
+      blocks: [...body, ...(elements.length ? [{ type: "actions", block_id: "ziffr", elements }] : [])],
       unfurl_links: false, unfurl_media: false,
     }, bot.token);
+    const plain = [words(reply.text)];
+    const rich = reply.rich?.kind === "roundup" ? roundupBlocks(reply.rich.roundup, reply.rich.language, reply.rich.site) : null;
+    // Slack refuses the whole message over one bad block, so the person would get nothing: send the plain text then.
+    // Only on that refusal: after a timeout the first message may have arrived.
+    const sent = await send(rich ?? plain).catch((error) => {
+      if (rich && error instanceof SlackError && error.code === "invalid_blocks") return send(plain);
+      throw error;
+    });
     return typeof sent.ts === "string" && /^\d{1,12}\.\d{1,9}$/.test(sent.ts) ? sent.ts : null;
   } catch {
     // The message itself was handled.
@@ -175,7 +184,13 @@ export async function takeUnaskedSlack(
   bot = { ...bot, workspaceId: ws };
   const actor = await slackSenderOf(ws, bot.teamId, user);
   if (!actor) return null;
-  const said = (reply: CaptureReply): CaptureReply => (where.name ? { ...reply, text: inWorkspace(workspaceNameValue(where.name), reply.text) } : reply);
+  const said = (reply: CaptureReply): CaptureReply => {
+    if (!where.name) return reply;
+    const name = workspaceNameValue(where.name);
+    // The blocks are built from the Round-up and not from the text, so the Workspace's name goes into both.
+    const rich = reply.rich && { ...reply.rich, roundup: { ...reply.rich.roundup, workspace: name } };
+    return { ...reply, text: inWorkspace(name, reply.text), ...(rich ? { rich } : {}) };
+  };
   if (!(await quickAddOf(actor.workspaceId))) return null;
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
