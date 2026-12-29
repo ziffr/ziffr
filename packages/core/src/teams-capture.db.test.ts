@@ -110,6 +110,13 @@ describe("a change waiting for a plain yes lapses on every inbound path, not onl
 });
 
 describe("a value sent to the Teams bot without being asked", () => {
+  it("answers thanks with the fixed words (ticket #3259)", async () => {
+    const s = await setup();
+    await send(s.chat, "thanks");
+    expect(last(s.chat).text).toBe("You are welcome.");
+    expect(await count(s.m.id)).toBe(0);
+  });
+
   it("is recorded once per activity, answered with the total and Undo, and taken back by its sender once", async () => {
     const s = await setup();
     const once = activity(s.chat, { text: "Calories 900" });

@@ -46,14 +46,14 @@
           "name": "Dr. Florian Egger",
           "email": "medical-director@alpenflug-rescue.invalid",
           "role": "admin",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "cp",
           "name": "Bruno Zimmermann",
           "email": "chief-pilot@alpenflug-rescue.invalid",
           "role": "admin",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "ops",
@@ -67,14 +67,14 @@
           "name": "Lukas Huber",
           "email": "base-manager-north@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "bm2",
           "name": "Elena Ferrari",
           "email": "base-manager-south@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "ml",
@@ -116,17 +116,17 @@
           "name": "Jonas Riedi",
           "email": "senior-pilot@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
-          // workaround: WhatsApp is not a stored channel yet; Telegram stands in for pilots, paramedics and base managers
+          // brief: pilots, paramedics and base managers answer in WhatsApp
           "id": "p1",
           "name": "Katharina Moser",
           "email": "pilot-1@alpenflug-rescue.invalid",
           "role": "member",
           "mix": [
             {
-              "source": "telegram",
+              "source": "whatsapp",
               "percent": 100
             }
           ]
@@ -136,7 +136,7 @@
           "name": "David Stalder",
           "email": "pilot-2@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "p3",
@@ -145,7 +145,7 @@
           "role": "member",
           "mix": [
             {
-              "source": "telegram",
+              "source": "whatsapp",
               "percent": 80
             },
             {
@@ -159,21 +159,21 @@
           "name": "Tobias Nigg",
           "email": "paramedic-1@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "pm2",
           "name": "Laura Cavelti",
           "email": "paramedic-2@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "pm3",
           "name": "Marco Ritter",
           "email": "paramedic-3@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "hc1",
@@ -187,7 +187,7 @@
           "name": "Pascal Lenz",
           "email": "hems-crew-2@alpenflug-rescue.invalid",
           "role": "member",
-          "source": "telegram"
+          "source": "whatsapp"
         },
         {
           "id": "disp1",
@@ -617,7 +617,7 @@
             82.8
           ],
           "owner": "cp",
-          "source": "telegram",
+          "source": "whatsapp",
           "submittedBy": "cp",
           "submitters": [
             "cp",
@@ -715,7 +715,7 @@
             11.2
           ],
           "owner": "md",
-          "source": "telegram",
+          "source": "whatsapp",
           "submittedBy": "pm1",
           "submitters": [
             "pm1",
@@ -762,7 +762,7 @@
             15.5
           ],
           "owner": "bm2",
-          "source": "telegram",
+          "source": "whatsapp",
           "submittedBy": "bm2",
           "submitters": [
             "bm2"
@@ -2042,7 +2042,7 @@
             "periodsAgo": 1,
             "askedDaysAfterEnd": 1,
             "answeredAfterDays": 2,
-            "source": "telegram",
+            "source": "whatsapp",
             "reminders": [
               {
                 "afterDays": 1,
@@ -2056,7 +2056,7 @@
             "periodsAgo": 1,
             "askedDaysAfterEnd": 2,
             "answeredAfterDays": 6,
-            "source": "telegram",
+            "source": "whatsapp",
             "reminders": [
               {
                 "afterDays": 2,
@@ -2074,7 +2074,7 @@
             "periodsAgo": 1,
             "askedDaysAfterEnd": 1,
             "answeredAfterDays": 1,
-            "source": "telegram"
+            "source": "whatsapp"
           },
           {
             "metric": "unscheduled-maintenance",
