@@ -263,9 +263,9 @@ describe("thanks and greetings (ticket #3259)", () => {
   it("get their fixed answer, also with several Workspaces and none chosen, while a number still gets the hint", async () => {
     const a = await setup();
     const b = await setup(a.user);
-    expect(await send(text(a.user, "thanks"))).toBe("asked");
+    expect(await send(text(a.user, "thanks"))).toBe("hint");
     expect(last(a.user).text).toBe("You are welcome.");
-    expect(await send(text(a.user, "Hallo"))).toBe("asked");
+    expect(await send(text(a.user, "Hallo"))).toBe("hint");
     expect(last(a.user).text).not.toContain("Send the value in Ziffr");
     expect(last(a.user).text).toContain("What you can send me:");
     expect(await send(text(a.user, "Calories 900"))).toBe("hint");
@@ -276,8 +276,19 @@ describe("thanks and greetings (ticket #3259)", () => {
   it("take no capture turn", async () => {
     const s = await setup();
     for (let i = 0; i < CAPTURE_TURNS_PER_MINUTE; i++) await takeCaptureTurn(s.actor, "telegram");
-    expect(await send(text(s.user, "thanks"))).toBe("asked");
+    expect(await send(text(s.user, "thanks"))).toBe("hint");
     expect(last(s.user).text).toBe("You are welcome.");
+  });
+
+  it.each([1, 2])("fall silent beyond the quiet limit, with %i Workspaces", async (count) => {
+    const s = await setup();
+    if (count === 2) await setup(s.user);
+    for (let i = 0; i < 14; i++) {
+      // Only the limit a minute is under test: earlier updates are moved out of the limit a second.
+      await db().from("telegram_updates").update({ received_at: new Date(Date.now() - 5_000).toISOString() }).eq("telegram_user_id", s.user);
+      await receiveTelegramUpdate(text(s.user, "thanks"), effects);
+    }
+    expect(said(s.user).length).toBe(10);
   });
 });
 

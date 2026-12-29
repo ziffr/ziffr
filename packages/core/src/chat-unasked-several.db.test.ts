@@ -59,9 +59,9 @@ describe("a number sent without being asked, by a person in several Workspaces",
 
   it("answers thanks and a greeting with their fixed words and no hint, naming no Workspace (ticket #3259)", async () => {
     const s = await setup();
-    expect(await take(s, "thanks")).toBe("asked");
+    expect(await take(s, "thanks")).toBe("hint");
     expect(posts(s.channel).at(-1)).toContain("You are welcome.");
-    expect(await take(s, "hello")).toBe("asked");
+    expect(await take(s, "hello")).toBe("hint");
     const said = posts(s.channel).at(-1)!;
     expect(said).not.toContain("send the word workspace");
     expect(said).not.toContain("Alpha");

@@ -180,7 +180,8 @@ export async function takeUnaskedSlack(
   if (where === "several") {
     // Nothing is written; neither answer names a Workspace.
     if (!(await quiet())) await say(bot, channel, user, plainly(talk ?? chooseWorkspaceHint("Reply in the thread of a request.", "slack")));
-    return talk ? "asked" : "hint";
+    // "hint" either way: the quiet limit (slack-inbound.ts) counts it.
+    return "hint";
   }
   const ws = where.ws;
   bot = { ...bot, workspaceId: ws };
@@ -199,7 +200,7 @@ export async function takeUnaskedSlack(
   if (talk) {
     if (await quiet()) return "limited";
     await say(bot, channel, user, plainly(talk));
-    return "asked";
+    return "hint";
   }
   if (!(await takeCaptureTurn(actor, "slack"))) {
     if (!(await quiet())) await say(bot, channel, user, said(plainly(CAPTURE_LIMITED)));

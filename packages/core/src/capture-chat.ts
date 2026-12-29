@@ -298,7 +298,8 @@ export async function takeAmong(
     if (await quiet()) return { outcome: "limited", workspaceId: null };
     for (const a of open) if (!(await mayAnswer(a.workspaceId, chat, destination))) return { outcome: "ignored", workspaceId: null };
     await plainly(open[0], talk ?? from.several);
-    return { outcome: talk ? "asked" : "hint", workspaceId: null };
+    // "hint" also for small talk: the quiet limit of a chat app counts that outcome, so repeats end in silence.
+    return { outcome: "hint", workspaceId: null };
   }
   const [actor] = open;
   const at = (outcome: CaptureTaken["outcome"]) => ({ outcome, workspaceId: actor.workspaceId });
@@ -307,7 +308,7 @@ export async function takeAmong(
   if (talk) {
     if (await quiet()) return at("limited");
     await plainly(actor, talk);
-    return at("asked");
+    return at("hint");
   }
   if (!(await takeCaptureTurn(actor, chat))) {
     if (!(await quiet())) await plainly(actor, CAPTURE_LIMITED);

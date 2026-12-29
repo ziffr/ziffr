@@ -267,6 +267,7 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(one("Parts 5kg", "parts").ok).toBe(false);
     // "m" may be metres or millions: still refused.
     expect(one("Length 5 m", "length").ok).toBe(false);
+    for (const m of ["Parts 5pcs Mio", "Parts 5pcs k", "Parts 5pcs EUR Mio", "Parts 5 pcs Mio", "Parts 5 pcs k"]) expect(one(m, "parts").ok, m).toBe(false);
   });
   it("knows every ISO 4217 code, so a sign before one is not dropped (#3309)", () => {
     for (const m of ["- VND 5", "- TWD 5", "-VND 5", "5 VND -", "(VND 5)", "- ALL 5", "minus KES 5"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);

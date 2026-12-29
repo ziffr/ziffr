@@ -277,7 +277,7 @@ function startsName(rest: string, word: string, metrics: readonly CheckMetric[])
  * unit] [sentence mark], and nothing else: no other dash, no bracket, no trailing sign, no stray letters. The words
  * beside it may not begin or end in a sign or a bracket, nor negate it, so "- 5", "(5)", "5 -" and "5 negative" are
  * not read. Anything else is refused: ask again. */
-function shapeOf(text: string, from: number, to: number, metrics: readonly CheckMetric[]): { state: "ok" | "unreadable" | "dash"; unit?: string } {
+function shapeOf(text: string, from: number, to: number, metrics: readonly CheckMetric[]): { state: "ok" | "unreadable" | "dash"; unit?: string; /** Where the number's unit ends, when it has one. */ unitEnd?: number } {
   const isBlank = (c: string) => /^\s$/u.test(c);
   let ws = from;
   while (ws > 0 && !isBlank(text[ws - 1])) ws--;
@@ -301,7 +301,10 @@ function shapeOf(text: string, from: number, to: number, metrics: readonly Check
     if (SIGN_OR_CLOSE.test(next)) return bad;
     if (NEGATION_WORD.test(bare(next)) && !startsName(text.slice(text.indexOf(next, we)), bare(next), metrics)) return bad;
   }
-  return { state: "ok", unit };
+  // The unit may stand glued ("5pcs") or as the next word ("5 pcs"): what follows it is still this number's.
+  let unitEnd = unit ? we : undefined;
+  if (!unit && next !== null && metrics.some((m) => m.unit && foldText(m.unit) === foldText(next.replace(/[,;.:!?]+$/u, "")))) unitEnd = text.indexOf(next, we) + next.length;
+  return { state: "ok", unit, unitEnd };
 }
 
 /** The text with each Metric's own unit, written right behind digits ("5pcs"), blanked: the number reader takes no
@@ -353,6 +356,9 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     const shape = shapeOf(text, n.from, base.to, ctx.metrics);
     // A scale behind a currency ("5 EUR Mio"), which the text right after the number does not show.
     const behind = wordAfterCurrency(work, base.to) ?? "";
+    // And behind the number's unit ("5pcs Mio", "5 pcs k"), which hides the scale from both looks above.
+    const pastUnit = shape.unitEnd === undefined ? "" : work.slice(shape.unitEnd);
+    const scaleAfterUnit = UNSUPPORTED_SCALE.test(pastUnit) || UNSUPPORTED_SCALE.test(wordAfterCurrency(pastUnit, 0) ?? "");
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (/^\+/u.test(n.text) || shape.state !== "ok") tokens.push({ ...base, state: shape.state === "dash" ? "dash" : "unreadable" });
@@ -363,7 +369,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     } else if (n.value === null) tokens.push({ ...base, state: "unreadable" });
     else if (/\p{N}/u.test(work[n.from - 1] ?? "") || /^\s*\p{N}/u.test(after)) tokens.push({ ...base, state: "unreadable" });
     // The shared reader also knows M and bn; a chat value never takes them (a wrong factor of a million is not undoable by eye).
-    else if (/(?:M|bn)$/u.test(n.text) || UNSUPPORTED_SCALE.test(after) || UNSUPPORTED_SCALE.test(behind)) tokens.push({ ...base, state: "scale_unsupported" });
+    else if (/(?:M|bn)$/u.test(n.text) || UNSUPPORTED_SCALE.test(after) || UNSUPPORTED_SCALE.test(behind) || scaleAfterUnit) tokens.push({ ...base, state: "scale_unsupported" });
     else {
       const amb = ambiguousReading(n.text.replace(/\s?(?:[kKM]|bn)$/u, ""));
       const read: Token = { ...base, unit: shape.unit };
