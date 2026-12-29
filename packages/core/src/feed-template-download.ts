@@ -42,7 +42,7 @@ import { editableMetric } from "./metrics";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
 import { feedCheckLink } from "./template-steps";
 import type { TemplateSteps } from "./template-steps";
-import { checkedSheet, figuresOf, missingSheet, sheetFieldsOf, templatePeriod, type TemplateFigure, type TemplateSheet } from "./feed-template-slots";
+import { checkedCells, checkedSheet, figuresOf, missingSheet, sheetFieldsOf, templatePeriod, type MetricCells, type TemplateFigure, type TemplateSheet } from "./feed-template-slots";
 import type { Period } from "./types";
 import { db } from "./db";
 import { feedScheduleOf } from "./feed-schedule";
@@ -131,7 +131,7 @@ export function startHereText(credential: string, keyInFile = false): string {
 }
 
 /** The most Metrics one download names. */
-export const DOWNLOAD_METRICS_MAX = 50;
+export const DOWNLOAD_METRICS_MAX = 200;
 
 /** The templates a person may pick, from the list this repository ships. */
 export function feedTemplates(): FeedTemplateInfo[] {
@@ -181,7 +181,8 @@ export type TemplateDownloadInput = {
   /** For a template that asks about figures: each Metric id and the Settings field it fills. Left out, the Settings stay as shipped. */
   figures?: Record<string, string>;
   /** For a template that reads a sheet: its id (or Google link), its tab and for Excel the table, when the person typed them; a line left empty keeps what the Feed already holds. n8n only. */
-  sheet?: TemplateSheet;
+  /** `cells`, by Metric id: single cells or ranges to read instead of a table (checked by `checkedCells`). Written into the file, kept nowhere else. */
+  sheet?: TemplateSheet & { cells?: Record<number, MetricCells> };
 };
 
 /** What was made. `key` is the secret, shown once, or null. */
@@ -422,6 +423,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const slotOf = await checkedFigures(actor, info, input.figures, checked);
   const fields = sheetFieldsOf(template.id);
   const typed = checkedSheet(template.id, input.sheet);
+  const cells = checkedCells(template.id, input.sheet?.cells, checked);
   const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id, checked);
   const where = await rememberSheet(actor, feed.id, template.id, typed);
 
@@ -444,6 +446,17 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (fields && where.id) set(fields.id, where.id);
   if (fields && where.tab) set(fields.tab, where.tab);
   if (fields?.table && where.table) set(fields.table, where.table);
+  // Cells instead of a table: one Settings line per Metric ("cell:<slug>", or "dates:<slug>" and "values:<slug>"), only
+  // for the Metrics of this file, from checked cell addresses. A Metric without a line is named among what is still open.
+  const inCells = metrics.filter((m) => Object.hasOwn(cells, m.slug));
+  const assignments = file.nodes.find((n) => n.name === "Settings")!.parameters.assignments!.assignments;
+  for (const m of inCells) {
+    for (const [kind, value] of Object.entries(cells[m.slug])) assignments.push({ ...url, name: `${kind}:${m.slug}`, id: `${kind}-${m.slug}`, value } as typeof url);
+  }
+  // Cells name their own tab, so only the file itself can then still be open.
+  const open = inCells.length
+    ? [...missingSheet(template.id, { id: where.id, tab: "-", table: "-" }), ...metrics.filter((m) => !Object.hasOwn(cells, m.slug)).map((m) => `Cells for ${m.name}`)]
+    : missingSheet(template.id, where);
   // The credential slot: a named, empty one on each node that talks to Ziffr (id null: n8n asks the person to create it).
   // The Metric list is not in the file: the flow asks Ziffr which Metrics the Feed fills.
   const credential = feedCredentialName(feed.name);
@@ -466,10 +479,10 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const schedule = template.usesFeedSchedule === true ? await feedScheduleOf(actor, feed.id) : null;
   if (schedule) setSchedule(file, schedule);
 
-  const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
+  const startSheet = template.rows === true && !inCells.length ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
   const fileName = downloadFileName("n8n", template.id);
-  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: missingSheet(template.id, where), changeAddress };
+  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: open, changeAddress };
 }
 
 /**

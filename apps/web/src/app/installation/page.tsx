@@ -87,7 +87,7 @@ export default async function InstallationPage() {
         <LegacyAnchor targets={targets} />
         {!(await atAdminAddress()) && <DesktopOnly path="/installation" />}
         <div className="layout-reading space-y-10 text-sm">
-          {market.noticeDue && <MarketplaceNotice words={MARKETPLACE_CONNECTION_WORDS} on={market.on} fixed={market.fixed} />}
+          {market.noticeDue && <MarketplaceNotice words={MARKETPLACE_CONNECTION_WORDS} on={market.on} waiting={market.waiting} fixed={market.fixed} />}
           <section aria-labelledby="needs-heading" className="space-y-3">
             <h2 id="needs-heading" className="text-lg font-medium">Needs you</h2>
             {needs.length ? (

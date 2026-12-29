@@ -28,7 +28,7 @@ Checked on 2026-11-26 against `main` at `ee5d1ae2`.
 
 - **No service.** `marketplace.ziffr.net`, the default address, does not resolve (`NXDOMAIN`). `https://ziffr.net/marketplace` and `/packs` answer 404.
 - **No service repository found.** None under the `ziffr` GitHub account, as far as the access used for the check can list, is named or described as a Marketplace or as Ziffr Cloud. A search of that account's code finds the address only in this repository. Code kept elsewhere would not show.
-- **No key.** `MARKETPLACE_PUBLIC_KEYS` is empty, so no signature was ever accepted from Ziffr's Marketplace. Unless a server names a key of its own, every file from a Marketplace is refused.
+- **No key.** `MARKETPLACE_PUBLIC_KEYS` is empty, so no signature was ever accepted from Ziffr's Marketplace. Unless a server names a key of its own, every file from a Marketplace is refused. (Since 2026-12-29 the releases ship Ziffr's signing and reserve keys.)
 - **No withdrawal.** Spec 0030 says a taken-down Pack's Workspaces are told why. Nothing in the code reads or shows that.
 - **Updates are asked for only when someone looks.** The once-a-day question starts when an Owner or Admin opens the Packs page; no job asks.
 - Also not built: a way to report a Pack, a signature recognised on an uploaded file, browsing before a search (the core accepts an empty search; the page shows nothing until one is made), an update badge outside the Packs page, publishing, "works with Ziffr" listings, paid Packs.

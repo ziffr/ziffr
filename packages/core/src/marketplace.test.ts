@@ -36,14 +36,18 @@ describe("the connection's settings", () => {
 });
 
 describe("trusted keys", () => {
-  it("ships none yet, so nothing is trusted unless the server names a key", () => {
-    expect(MARKETPLACE_PUBLIC_KEYS).toEqual([]);
-    expect(trustedKeys({})).toEqual({ signing: [], reserve: [] });
+  const [signing, reserve] = [MARKETPLACE_PUBLIC_KEYS.filter((k) => k.part === "signing"), MARKETPLACE_PUBLIC_KEYS.filter((k) => k.part === "reserve")].map((of) => of.map((k) => k.key));
+  it("ships Ziffr's signing and reserve key, two different raw Ed25519 public keys", () => {
+    expect([signing.length, reserve.length]).toEqual([1, 1]);
+    expect(MARKETPLACE_PUBLIC_KEYS.map((k) => Buffer.from(k.key, "base64").length)).toEqual([32, 32]);
+    expect(signing[0]).not.toBe(reserve[0]);
+    expect(trustedKeys({})).toEqual({ signing, reserve });
+    expect(marketplaceKeyProblem({})).toBeNull();
   });
   it("reads the server's keys by their part, a key alone being a signing key", () => {
-    expect(trustedKeys({ ZIFFR_MARKETPLACE_PUBLIC_KEY: " aaa , signing:bbb, reserve:ccc ,," })).toEqual({ signing: ["aaa", "bbb"], reserve: ["ccc"] });
+    expect(trustedKeys({ ZIFFR_MARKETPLACE_PUBLIC_KEY: " aaa , signing:bbb, reserve:ccc ,," })).toEqual({ signing: [...signing, "aaa", "bbb"], reserve: [...reserve, "ccc"] });
     // An unknown part is not a part: the whole entry is a key that no signature holds for.
-    expect(trustedKeys({ ZIFFR_MARKETPLACE_PUBLIC_KEY: "root:ddd" })).toEqual({ signing: ["root:ddd"], reserve: [] });
+    expect(trustedKeys({ ZIFFR_MARKETPLACE_PUBLIC_KEY: "root:ddd" })).toEqual({ signing: [...signing, "root:ddd"], reserve });
   });
 });
 

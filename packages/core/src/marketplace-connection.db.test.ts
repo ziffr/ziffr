@@ -137,6 +137,26 @@ describe("the answers of an Installation Admin", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("says a choice was saved when only noting the finished step fails", async () => {
+    delete process.env.ZIFFR_MARKETPLACE;
+    await db().from("marketplace_connection").update({ setup_finished_at: null }).eq("singleton", true);
+    const client = db();
+    const from = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((table: string) => {
+      const builder = from(table as never);
+      if (table === "marketplace_connection") Object.assign(builder, { update: () => ({ eq: async () => ({ error: { message: "disk full" } }) }) });
+      return builder;
+    }) as never);
+    try {
+      await expect(finishMarketplaceSetup(admin, false)).rejects.toThrow(/choice is saved/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await saved()).toBe("off");
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_MARKETPLACE").throwOnError();
+    forgetStoredSettings();
+  });
+
   it("keeps an off chosen at set-up when it cannot be saved: set-up stays unfinished and nothing is sent", async () => {
     delete process.env.ZIFFR_MARKETPLACE;
     await db().from("marketplace_connection").update({ setup_finished_at: null }).eq("singleton", true);

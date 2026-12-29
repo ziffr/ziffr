@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { noteMarketplaceNotice, setMarketplaceConnection } from "@/app/installation-actions";
 
 /** Shows the connection's words with "Keep it on" and "Turn it off"; where the server decides, only "OK". */
-export function MarketplaceNotice({ words, on, fixed }: { words: string; on: boolean; fixed: boolean }) {
+export function MarketplaceNotice({ words, on, waiting, fixed }: { words: string; on: boolean; waiting: boolean; fixed: boolean }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const answer = (change: boolean) => start(async () => {
@@ -18,7 +18,7 @@ export function MarketplaceNotice({ words, on, fixed }: { words: string; on: boo
   });
   return (
     <section aria-labelledby="marketplace-notice" className="space-y-3 rounded-[var(--radius-card)] border border-input p-3">
-      <h2 id="marketplace-notice" className="text-lg font-medium">Connection to the Marketplace: {on ? "on" : "off"}</h2>
+      <h2 id="marketplace-notice" className="text-lg font-medium">Connection to the Marketplace: {waiting ? "on once set-up is finished" : on ? "on" : "off"}</h2>
       <p>{words}</p>
       {fixed && <p className="text-muted-foreground">This server&apos;s <code className="break-words">ZIFFR_MARKETPLACE</code> setting decides it.</p>}
       <div className="flex flex-wrap gap-2">

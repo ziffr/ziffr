@@ -53,9 +53,12 @@ export const MARKETPLACE_DEFAULT_URL = "https://marketplace.ziffr.net";
 export type MarketplaceKeyPart = "signing" | "reserve";
 
 /** The Marketplace's public keys this Ziffr ships, each as base64 of the raw 32-byte Ed25519 key with its part.
- * PROTOTYPE: empty until Ziffr's Marketplace has keys (spec 0059, a later ticket ships them); the server may add its
- * own with ZIFFR_MARKETPLACE_PUBLIC_KEY, a self-hoster running their own Marketplace. Never set from a page. */
-export const MARKETPLACE_PUBLIC_KEYS: readonly { part: MarketplaceKeyPart; key: string }[] = [];
+ * These are Ziffr's own (spec 0059); only the public halves are here. A release replaces them after an incident. The
+ * server may add its own with ZIFFR_MARKETPLACE_PUBLIC_KEY, a self-hoster running their own Marketplace. Never set from a page. */
+export const MARKETPLACE_PUBLIC_KEYS: readonly { part: MarketplaceKeyPart; key: string }[] = [
+  { part: "signing", key: "mBgt/kid3Q5RnPkG9munuLbanCJYk1fZQ/emb6qOWQQ=" },
+  { part: "reserve", key: "c5t/6nMP2VCnQHQNWLJp9RDCr9UqoBj9BBraSpJzxBA=" },
+];
 
 /** How long one request to the Marketplace may take; every other limit is the contract's (MARKETPLACE_CONTRACT). */
 export const MARKETPLACE_TIMEOUT_MS = 10_000;
@@ -174,7 +177,7 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
 // The contract's own schemas, so Ziffr holds an answer to exactly what a service is checked against.
 const LISTING = MARKETPLACE_SCHEMAS.packs.properties!.packs.items!;
 // What spec 0072 added is read on its own, so that one part a reader does not take never hides the Pack.
-const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured", "price", "priceDescription", "trialDays", "contains", "worksWith", "partner", "published", "installs", "favourites", "ratingCount", "ratingAverage", "commentCount"];
+const ADDED = ["description", "audience", "tags", "firstSteps", "topics", "featured", "price", "priceDescription", "trialDays", "contains", "worksWith", "partner", "published", "installs", "favourites", "ratingCount", "ratingAverage", "commentCount", "icon", "screenshots"];
 const BASE_LISTING = { ...LISTING, properties: Object.fromEntries(Object.entries(LISTING.properties!).filter(([name]) => !ADDED.includes(name))) };
 const NAMED_VERSION = MARKETPLACE_SCHEMAS.updates.properties!.updates.items!;
 

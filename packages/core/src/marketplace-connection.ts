@@ -84,6 +84,8 @@ export async function sendInstallationMessage(now: Date = new Date()): Promise<b
 /** What an Installation Admin sees of the connection. */
 export type MarketplaceConnectionView = {
   on: boolean;
+  /** On, but nothing is sent yet: the set-up step is not finished. */
+  waiting: boolean;
   /** Set on the server (or by Ziffr Cloud), where the page's switch has no say. */
   fixed: boolean;
   problem: string | null;
@@ -112,7 +114,7 @@ export async function marketplaceConnectionView(actor: InstallationActor): Promi
   // Where the set-up step's choice could not be saved, the connection is shown as it is: off until an Admin chooses.
   const on = config.on && (finished || fixed || serverAdminAddresses().length > 0);
   return {
-    on, fixed, problem: config.problem, noticeDue: !state.notice_seen_at, countNumber: countNumber(id, state.count_key),
+    on, waiting: on && !finished, fixed, problem: config.problem, noticeDue: !state.notice_seen_at, countNumber: countNumber(id, state.count_key),
     sentAt: state.sent_at, sentText: state.sent_text, answeredAt: state.answered_at, failedAt: state.failed_at, failure: state.failure,
   };
 }
@@ -128,8 +130,15 @@ async function saveSwitch(actor: InstallationActor, connect: boolean, more: { se
     forgetStoredSettings();
     await recordInstallationEvent(actor.personId, "setting.set", SETTING);
   }
-  await noteConnection({ notice_seen_at: now, ...more });
+  try {
+    await noteConnection({ notice_seen_at: now, ...more });
+  } catch {
+    throw new NotNoted(NOT_SAVED);
+  }
 }
+
+// The second write failed: the switch itself, where the page decides it, is saved already.
+class NotNoted extends Error {}
 
 const NOT_SAVED = "The switch could not be saved. Try again.";
 
@@ -143,8 +152,12 @@ export async function finishMarketplaceSetup(actor: InstallationActor, connect: 
   await assertInstallationAdmin(actor);
   try {
     await saveSwitch(actor, connect, { setup_finished_at: new Date().toISOString() });
-  } catch {
-    throw new Error("You run this Installation now, but the Marketplace switch could not be saved. The connection stays off until you choose under Feature access.");
+  } catch (e) {
+    // A choice saved on the page counts as finished set-up (marketplace-set-up.ts), so it applies already.
+    const kept = e instanceof NotNoted && !(await marketplaceSwitchFixed());
+    throw new Error(`You run this Installation now, but ${kept
+      ? "Ziffr could not note that set-up is finished. Your Marketplace choice is saved and applies."
+      : "the Marketplace switch could not be saved. The connection stays off until you choose under Feature access."}`);
   }
 }
 

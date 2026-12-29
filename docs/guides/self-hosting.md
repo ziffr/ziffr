@@ -59,7 +59,7 @@ docker compose up -d
 2. Open http://localhost. Enter your address under **Work email** and click **Email me a link**.
 3. Without a mail server the link lands in Mailpit, at http://localhost:8025. Click it.
 4. Under **Set up your Workspace**, enter a **Workspace name**, such as `Northwind`, and click **Create Workspace**. You are its Owner.
-5. To run the Installation from the page too, open `/installation`, enter the **Setup code** from `docker compose logs app` and click **Claim**. See [Installation settings](#installation-settings).
+5. To run the Installation from the page too, open `/installation`, enter the **Setup code** (in the folder with `compose.yml`, run `docker compose logs app`) and click **Claim**. See [Installation settings](#installation-settings).
 
 **On a server,** point a domain at it, open ports 80 and 443, and put `ZIFFR_DOMAIN=ziffr.example.com` in a `.env` file next to `compose.yml`. Ziffr is then at `https://ziffr.example.com` with a certificate from Let's Encrypt. Your mail server goes in the same file as `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM`.
 
@@ -316,7 +316,7 @@ Here you set up what your Installation talks to, and its limits, on a page inste
 
 While there is none, Ziffr writes a one-time setup code to its log at every start, and when someone opens `/installation`.
 
-1. Read the code. With Docker: `docker compose logs app | grep "setup code"`.
+1. Read the code. With Docker, in the folder with `compose.yml`: `docker compose logs app | grep "setup code"`.
 2. Sign in and open `/installation`.
 3. Enter it under **Setup code** and click **Claim**. It works once. The page then opens on **Overview**.
 
@@ -378,7 +378,7 @@ A value that is not an address (a path, no `https://`) or that names the same ho
 
 ### A Marketplace key of your own
 
-Ziffr takes a Starter Kit from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself:
+Ziffr takes a Starter Kit from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). Ziffr ships the public keys of its own Marketplace. For a Marketplace you run yourself, whose keys are trusted besides them:
 
 1. Name its public keys, each the base64 of the raw 32-byte Ed25519 key, separated by commas, and restart Ziffr:
 

@@ -40,7 +40,7 @@ Example: Northwind adds "Bookings" in €, one value per month, added up from th
 
 Only Submitters send values, so a new Hierarchy has nobody who can. Owners and Admins name them on many items at once.
 
-1. Open the Hierarchy and find **Who submits** (it shows once there is a number).
+1. Open the Hierarchy and find **Who submits** (it shows once there is a number). Under **People**, **Select all** ticks up to 20 at once and **Select none** clears them.
 2. Choose **Add people** or **Remove people**.
 3. Choose **Item and everything below it** and a **Number**, or **All numbers**.
 4. Tick up to 20 people: Members, Guests or Contacts, yourself included.

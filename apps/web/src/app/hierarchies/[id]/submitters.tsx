@@ -2,10 +2,10 @@
 // Who submits for an item and everything below it (spec 0131; GLOSSARY: Submitter). Shows how many numbers would change
 // before anything does. The core decides who may; this only offers the form.
 import { useState } from "react";
+import { matching, TickAll } from "@/components/tick-all";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changeSubmitters, previewSubmitters } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON } from "@/app/setup/phone";
@@ -30,7 +30,7 @@ export function SubmittersCard({ hierarchyId, items, numbers, people, canAdd }: 
   const request = { hierarchyId, itemId, numberId: numberId || null, personIds: picked, remove };
   // A changed choice makes the count shown untrue.
   const change = <T,>(set: (v: T) => void) => (v: T) => { set(v); setFound(null); };
-  const shown = people.filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase()));
+  const shown = matching(people, find);
   const toggle = (id: string, on: boolean) => change(setPicked)(on ? [...picked, id] : picked.filter((x) => x !== id));
   return (
     <Card id="who-submits">
@@ -42,7 +42,7 @@ export function SubmittersCard({ hierarchyId, items, numbers, people, canAdd }: 
         <Choice id="submit-number" label="Number" value={numberId} set={change(setNumberId)} options={[["", "All numbers"], ...numbers.map((n): [string, string] => [n.id, n.name])]} />
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">People ({picked.length} of at most {MOST})</legend>
-          {people.length > 8 && <Input aria-label="Find a person" placeholder="Find a person" value={find} onChange={(e) => setFind(e.target.value)} />}
+          <TickAll items={people} ticked={picked} onChange={change(setPicked)} find={find} onFind={setFind} findLabel="Find a person" max={MOST} />
           <ul className="max-h-64 overflow-y-auto rounded-md border px-2">
             {shown.map((p) => (
               <li key={p.id}>

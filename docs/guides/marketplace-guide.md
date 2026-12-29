@@ -62,7 +62,7 @@ A Starter Kit that the Marketplace [withdraws](../user-guide/23-starter-kits.md#
 
 ## Contribute
 
-Publishing on the Marketplace is not open to other people yet. You can still do the following.
+You can publish a Starter Kit of your own, share it as a file, or help with those that come with Ziffr.
 
 ### Share a file
 
@@ -99,7 +99,7 @@ node packages/pack/dist/cli.js check packs/<file>
 
 ### Publishing from Ziffr
 
-Where it is open to you, you publish from the **Publish** step of a draft under My Starter Kits, with your email address and an authenticator app. It works only while the Marketplace connection is on, and never in a Nordwind Workspace. See [Publish](../user-guide/23-starter-kits.md#publish).
+You publish from the **Publish** step of a draft under My Starter Kits, with your email address and an authenticator app. It works only while the Marketplace connection is on, and never in a Nordwind Workspace. See [Publish](../user-guide/23-starter-kits.md#publish).
 
 ## Showcases
 

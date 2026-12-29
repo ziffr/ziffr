@@ -54,6 +54,10 @@ curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh
 
 You need Docker with Compose 2.24 or newer, `curl`, and about 2 GB of free memory. No Node and no clone. It asks a few questions and leads you to the first sign-in. More: [A developer stack](docker/README.md#a-developer-stack).
 
+### Starter Kits and the Marketplace
+
+A Starter Kit is a ready-made setup in one file: Metrics, dashboards, decks and Workflows, with no code. You can browse the [Marketplace](https://marketplace.ziffr.net) without an account. To publish your own, make a draft under **My Starter Kits** and choose **Publish**, on the developer stack or on app.ziffr.net. You need an email address and an authenticator app; the Marketplace mails its code to you itself, so it does not arrive in the developer stack's mail inbox. More: [Marketplace guide](docs/guides/marketplace-guide.md).
+
 ### Run it for real
 
 ```sh skip="installs Ziffr with Docker"
