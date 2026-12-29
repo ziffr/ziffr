@@ -3,7 +3,7 @@
 import type { MissingShown } from "./missing-rules";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { withWorkspaceDay } from "./workspace-clock";
-import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
+import { visibleToPrograms, getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
@@ -142,7 +142,9 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const sent = description.slides.filter((s) => (role !== "viewer" && opts.mailTo === undefined) || !s.hidden);
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { cells: [...listed], seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
-  const seen = new Set(full.metrics.map((m) => m.id));
+  // A key or an assistant reads of the own Metrics only what a program may (no calculation closed to programs); an Offered one as `beyond` below.
+  const forProgram = actor.viaKey ? await visibleToPrograms(actor.workspaceId, actor.personId, full.metrics) : null;
+  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !forProgram || forProgram.has(m)));
   // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
   // (or never reached this person) the slide is left out whole, as for a Metric they do not see.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.

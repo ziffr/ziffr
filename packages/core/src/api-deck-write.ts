@@ -3,6 +3,7 @@
 // Visibility: a change to a deck that others can see (shared, invited to, on a View Link, or waiting in a Deck Mail) shows to
 // them, so it is refused to an assistant and needs "shares:write" from a program, as sharing does. A deck made here belongs to
 // the creator alone and holds only Metrics they see.
+import { visibleToPrograms } from "./access";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isAssistants, type AppearanceCall } from "./api-appearance";
 import { auditedAsActor } from "./audit-log";
@@ -72,6 +73,13 @@ async function assertMayChange(actor: KeyActor, person: Actor, id: number, call:
   return true;
 }
 
+/** The Metrics a program may read as the creator: slugs are looked up and written from these alone. */
+async function programMetrics(person: Actor) {
+  const metrics = await getMetrics(person.workspaceId);
+  const seen = await visibleToPrograms(person.workspaceId, person.personId, metrics);
+  return metrics.filter((m) => seen.has(m.id));
+}
+
 /** Makes a deck, owned by the key's creator alone. Answers its id and, for a template, what Ziffr says of slides it left out. */
 export async function createDeckWithKey(actor: KeyActor, input: NewDeck): Promise<{ id: number; notes?: unknown[] }> {
   const person = creatorFor(actor);
@@ -80,7 +88,7 @@ export async function createDeckWithKey(actor: KeyActor, input: NewDeck): Promis
     if (input.from === "widget") return { id: await makeDeckFromWidget(person, input.widget_id) };
     if (input.from === "snapshot") return { id: await makeMadeDeckFromSnapshot(person, input.snapshot_id, { leaveOut: input.leave_out }) };
     if (input.from === "deck") return { id: await makeDeckAgain(person, input.deck_id) };
-    const metrics = await getMetrics(person.workspaceId);
+    const metrics = await programMetrics(person);
     // A slug that is not one becomes an id nothing has: refused like a Metric the creator does not see.
     const fills = input.fills.map((f) => f.map((slug) => metrics.find((m) => m.slug === slug)?.id ?? -1));
     return makeDeckFromTemplate(person, { template: input.template_id, name: input.name, fills });
@@ -122,7 +130,7 @@ export async function deleteDeckWithKey(actor: KeyActor, id: number, call: Appea
 export async function deckDefinitionWithKey(actor: KeyActor, id: number) {
   const person = creatorFor(actor);
   const { description, sees } = await writableDeck(person, id);
-  const slugs = new Map((await getMetrics(person.workspaceId)).map((m) => [m.id, m.slug]));
+  const slugs = new Map((await programMetrics(person)).map((m) => [m.id, m.slug]));
   return {
     id,
     design: description.design,

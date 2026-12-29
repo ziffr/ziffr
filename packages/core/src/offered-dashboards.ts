@@ -57,7 +57,7 @@ export async function assertSeesMetricsOrOffered(actor: Actor, ids: number[]): P
   const foreign = await notOwn(actor.workspaceId, ids);
   await assertSeesMetrics(actor, ids.filter((id) => !foreign.includes(id)));
   if (!foreign.length) return;
-  if (actor.key !== undefined || actor.role === "guest") throw new Forbidden();
+  if (actor.key !== undefined || actor.viaKey || actor.role === "guest") throw new Forbidden();
   const read = await readOfferedMetrics(actor, foreign, "member");
   if (!foreign.every((id) => read[id])) throw new Forbidden();
 }
