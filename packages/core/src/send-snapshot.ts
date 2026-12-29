@@ -58,7 +58,7 @@ const MAX_PERIODS_BACK = 12;
 const NOTE_DAYS = 3;
 
 /** What came of an attempt to send a period: sent, or why not. */
-export type SendOutcome = "sent" | "before" | "setup" | "no_period" | "not_over" | "late" | "waiting" | "already" | "blocked" | "lost" | "draft" | "failed";
+export type SendOutcome = "sent" | "before" | "setup" | "no_period" | "not_over" | "late" | "waiting" | "already" | "blocked" | "lost" | "draft" | "failed" | "archived";
 
 /** The Send Snapshot step of a Workflow, if it has one. */
 export const sendStep = (config: WorkflowConfig | undefined): Step | null => (config?.steps ?? []).find((s): s is Step => s.type === "send_snapshot") ?? null;
@@ -148,6 +148,10 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
   const step = sendStep(wf.config);
   // A step with no dashboard yet (a template's) and one whose Publish does not lock send nothing.
   if (!step || !step.dashboardId || !locks(wf.config)) return "setup";
+  // An Archived Dashboard sends nothing, and nobody is told a period waits for it. Brought back, it goes at the next run.
+  const { data: board, error: noBoard } = await db().from("dashboards").select("archived_at").eq("id", step.dashboardId).eq("workspace_id", ws).maybeSingle();
+  if (noBoard) throw new Error("The dashboard could not be read.");
+  if (board?.archived_at) return "archived";
   const { data: metrics } = await db().from("metrics").select("period, formula, archived_at").eq("workspace_id", ws).eq("workflow_id", wf.id);
   const yearStart = await yearStartOf(ws);
   const when = workflowPeriod((metrics ?? []) as Metric[], today, yearStart);

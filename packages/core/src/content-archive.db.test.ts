@@ -10,7 +10,7 @@ import { createDeck } from "./decks";
 import { db } from "./db";
 import { homeDashboard } from "./home";
 import { pinDashboard, pinnedDashboards } from "./pinned-dashboards";
-import { auditRowsOf, workspace } from "./test/db-fixtures";
+import { auditRowsOf, opened, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -75,5 +75,24 @@ describe("archiveContent", () => {
     await expect(archiveContent(t.a.sara, { items: [{ kind: "metric", id: 1 }], archived: true })).rejects.toThrow();
     await expect(archiveContent(t.a.sara, { items: [], archived: true })).rejects.toThrow();
     await expect(archiveContent(t.a.sara, { ...one, fromPersonId: t.ben })).rejects.toThrow();
+  });
+
+  it("tells the person once, with the number and no name, when someone else archives everything of theirs", async () => {
+    const { w, ada, ben, a } = await team();
+    const told = async () => {
+      const { data } = await db().from("deliveries").select("id, subject, body").eq("workspace_id", w.id).eq("recipient_id", ben).eq("kind", "notice");
+      return opened("deliveries", w.id, data ?? []);
+    };
+    const done = await archiveContent(a.ada, { fromPersonId: ben, archived: true });
+    expect(done).toMatchObject({ done: 2, failed: 0 });
+    const [note, ...more] = await told();
+    expect(more).toEqual([]);
+    expect(note.subject).toBe("2 of your items were archived");
+    expect(note.body).toContain("/content");
+    // A run that changes nothing says nothing, and neither does bringing back.
+    await archiveContent(a.ada, { fromPersonId: ben, archived: true });
+    await archiveContent(a.ada, { fromPersonId: ben, archived: false });
+    expect(await told()).toHaveLength(1);
+    expect(await archiveContent(a.ada, { fromPersonId: ada, archived: true })).toMatchObject({ failed: 0 });
   });
 });

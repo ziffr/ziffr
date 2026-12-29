@@ -164,7 +164,7 @@ A Metric kept with its description, values and history that asks for nothing and
 _Avoid_: Deleted metric, inactive metric; for a Metric left out of lists but still in use, see Hidden Metric
 
 **Archived Dashboard**:
-A Dashboard or Deck left out of lists, still opening by its address and View Links.
+A Dashboard or Deck left out of lists, still opening by its address and View Links. It takes and sends no Snapshot by itself.
 _Avoid_: Deleted or hidden dashboard
 
 **Hidden Metric**:

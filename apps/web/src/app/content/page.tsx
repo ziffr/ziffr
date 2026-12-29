@@ -52,6 +52,8 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
     ...(filters.unchangedDays ? [{ key: "days", label: `Not changed for ${filters.unchangedDays} days`, removeHref: href(sp, { days: "" }) }] : []),
     ...(filters.hasViewLink ? [{ key: "link", label: "Has a View Link", removeHref: href(sp, { link: "" }) }] : []),
   ];
+  // Everyone else who owns a Dashboard or Deck, for "everything of" them; an Admin leaves an Owner's things alone, as the core does.
+  const others = list.owners.filter((o) => !list.privateCounts.some((c) => c.ownerId === o.ownerId) && (actor.role === "owner" || people.find((p) => p.id === o.ownerId)?.role !== "owner"));
   const last = Math.max(1, Math.ceil(list.total / list.pageSize));
   const narrowed = chips.length > 0 || kinds.length > 0;
   return (
@@ -75,6 +77,15 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
               {list.privateCounts.map((c) => <PrivateRow key={c.ownerId} ownerId={c.ownerId} name={ownerName(c.ownerId)} count={c.count} takers={takers} />)}
             </ul>
           </section>
+        )}
+
+        {wide && others.length > 0 && (
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-2">Everything of one person</summary>
+            <ul className="space-y-0.5 text-sm text-muted-foreground">
+              {others.map((o) => <PrivateRow key={o.ownerId} ownerId={o.ownerId} name={name(o.ownerId)} count={o.count} takers={takers} hidden={false} />)}
+            </ul>
+          </details>
         )}
 
         {list.truncated && <p role="status" className="text-sm text-muted-foreground">This Workspace has more than the list can read at once, so it may be incomplete. Narrow it with a search or a filter.</p>}

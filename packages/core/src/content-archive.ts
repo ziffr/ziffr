@@ -8,6 +8,8 @@ import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { CONTENT_BULK_MAX } from "./content-bulk";
 import { ownersAmong } from "./content-handover";
+import { deliverNotice } from "./deliveries";
+import { mailName } from "./mail-links";
 import { refuseInDemo } from "./demo";
 
 /** Kinds of Content that can be archived. */
@@ -99,6 +101,13 @@ export async function archiveContent(actor: Actor, input: { items?: unknown; fro
       }
       after = (data[data.length - 1] as { id: number }).id;
     }
+  }
+  // The person is told once, by their Delivery Preference, as a new owner is after a hand-over: a count, never a name of a thing.
+  if (archived && done > 0 && from !== me) {
+    const { data: mine } = await db().from("memberships").select("profiles(name)").eq("workspace_id", ws).eq("user_id", me).maybeSingle();
+    const by = mailName((mine?.profiles as unknown as { name: string } | null)?.name ?? "An Admin");
+    const one = done === 1;
+    await deliverNotice(ws, { recipientId: from, senderId: me, subject: `${done} of your items ${one ? "was" : "were"} archived`, text: `${by} archived ${done} of your ${one ? "Dashboards or Decks" : "Dashboards and Decks"}. Nothing is deleted: find ${one ? "it" : "them"} under Content, where you can bring ${one ? "it" : "them"} back.`, link: "/content", quiet: true }).catch(() => {});
   }
   return { mode: "person", done, failed, results: [] };
 }

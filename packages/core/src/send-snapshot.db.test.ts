@@ -89,6 +89,16 @@ async function setup(opts: { metrics?: number; annSees?: number; steps?: Workflo
 }
 
 describe("a finished period", () => {
+  it("sends nothing of an Archived Dashboard", async () => {
+    const { w, sara, ann, dash, flow, lockAll } = await setup();
+    await db().from("dashboards").update({ archived_at: new Date().toISOString() }).eq("id", dash);
+    await lockAll();
+    expect(await messages(w, ann)).toHaveLength(0);
+    expect(await notices(w, sara)).toHaveLength(0);
+    expect(await snapshotsOf(dash)).toHaveLength(0);
+    expect(await runsOf(flow, "send_snapshot")).toEqual([]);
+  });
+
   it("sends a link, once the last value locks, to who may open the dashboard, and tells only the owner who could not", async () => {
     const { w, sara, ann, bob, dash, flow, metrics } = await setup();
     await setLock(w.id, metrics[0].id, LAST, true, sara);

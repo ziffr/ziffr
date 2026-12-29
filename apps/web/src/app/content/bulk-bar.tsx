@@ -113,6 +113,7 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
           </span>
           {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 sm:min-h-9 md:hidden" onClick={() => tickAll(false)}>Clear</Button>}
         </div>
+        {canHand && !mixed && archivedPicked < items.length && items.some((i) => i.kind === "dashboard") && <p className="text-xs text-muted-foreground md:order-last md:w-full">An archived Dashboard takes and sends no Snapshots.</p>}
         {/* Each button shows only when something it applies to is ticked, so none sits grey without a reason. Two to a row on a phone. */}
         <div className="grid grid-cols-2 gap-2 md:ml-auto md:flex md:flex-wrap md:items-center md:gap-x-3 max-md:[&>button:last-child:nth-child(odd)]:col-span-2">
           {picked > 0 && <Button type="button" variant="ghost" className="hidden min-h-9 md:inline-flex" onClick={() => tickAll(false)}>Clear</Button>}

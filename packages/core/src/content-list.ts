@@ -74,7 +74,7 @@ export type ContentRow = ContentItem & {
 export type PrivateCount = { ownerId: string; count: number };
 /** One page of the list. `total` counts the rows after the search, filters and kinds. `truncated` is true when a read hit
  * the server's cap, so the list may be incomplete (fail closed: said, not hidden). */
-export type ContentPage = { items: ContentRow[]; counts: ContentCounts; privateCounts: PrivateCount[]; total: number; page: number; pageSize: number; truncated: boolean };
+export type ContentPage = { items: ContentRow[]; counts: ContentCounts; privateCounts: PrivateCount[]; /** For Owners and Admins: everyone who owns a Dashboard or Deck here, with how many (a number only). */ owners: PrivateCount[]; total: number; page: number; pageSize: number; truncated: boolean };
 
 type Raw = { kind: ContentKind; id: number; name: string; ownerId: string; changedAt: string; createdOnly?: boolean; archived?: boolean; parent?: ContentItem["parent"]; link?: ContentItem["link"]; seen: boolean };
 
@@ -282,5 +282,8 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
 
   // The counts of hidden things follow the kinds asked for but not the search or filters, so a row never says less than the whole of what is hidden.
   const privateCounts = [...privateByOwner.entries()].map(([ownerId, count]) => ({ ownerId, count })).sort((a, b) => b.count - a.count || a.ownerId.localeCompare(b.ownerId));
-  return { items, counts, privateCounts, total: rows.length, page: req.page, pageSize: req.pageSize, truncated };
+  const owned = new Map<string, number>();
+  if (wide) for (const r of raw) if (r.kind === "dashboard" || r.kind === "deck") owned.set(r.ownerId, (owned.get(r.ownerId) ?? 0) + 1);
+  const owners = [...owned.entries()].map(([ownerId, count]) => ({ ownerId, count })).sort((a, b) => a.ownerId.localeCompare(b.ownerId));
+  return { items, counts, privateCounts, owners, total: rows.length, page: req.page, pageSize: req.pageSize, truncated };
 }
