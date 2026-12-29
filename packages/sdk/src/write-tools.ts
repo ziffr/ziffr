@@ -269,6 +269,8 @@ export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException
   update_workspace_settings: never("access_or_settings", settings),
   save_theme: never("access_or_settings", settings),
   save_view_design: never("access_or_settings", settings),
+  create_hierarchy: never("access_or_settings", settings),
+  change_hierarchy: never("access_or_settings", settings),
   delete_workflow: never("destructive", deletes),
   delete_alert: never("destructive", deletes),
   delete_feed: never("destructive", deletes),

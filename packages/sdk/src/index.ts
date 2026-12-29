@@ -974,6 +974,33 @@ export type HierarchyItemView = {
   below: HierarchyRow[];
 };
 
+/** A Hierarchy's whole definition: items with where they sat by month, and numbers with their settings. Names are the Workspace's words. */
+export type HierarchyDefinition = {
+  id: string;
+  name: string;
+  version: number;
+  items: { id: string; name: string; ownerName: string | null; places: { parentId: string | null; from: string; last: string | null }[] }[];
+  numbers: { id: string; name: string; rule: string; kind: string; period: string; aggregation: string; format: string; unit: string; unitPosition: string; polarity: string; decimals: number; scale?: unknown; tellLeads: boolean; rollUps: { fromPeriod: string; ownCounts: boolean }[] }[];
+  removedNumbers: { id: string; name: string }[];
+};
+
+/** What a new Hierarchy is made from: a tree file (CSV: Item, Parent, Owner email). Without `previewKey` nothing is written. */
+export type NewHierarchy = { name: string; from: string; file: string; previewKey?: string };
+
+/** The answer to `createHierarchy`: the new id, or what would be made. */
+export type WrittenHierarchy = { id: string | null; preview: { name: string; from: string; items: { name: string; parent: string | null; ownerName: string; level: number }[]; notes: string[]; previewKey: string } | null };
+
+/** One change to a Hierarchy. A month is "2026-04"; ids are those of the definition. */
+export type HierarchyChange =
+  | { change: "add_item"; version: number; from: string; name: string; parentId: string | null; ownerEmail?: string }
+  | { change: "move_item"; version: number; from: string; itemId: string; parentId: string | null }
+  | { change: "end_item"; version: number; from: string; itemId: string }
+  | { change: "add_number"; name: string; rule: "added_up" | "own"; kind?: "number" | "rating"; period?: string; aggregation?: string; format?: string; unit?: string; unitPosition?: string; polarity?: string; decimals?: number; scale?: Record<string, unknown> }
+  | { change: "edit_number"; numberId: string; name?: string; rule?: "added_up" | "own"; unit?: string; period?: string }
+  | { change: "remove_number" | "restore_number"; numberId: string }
+  | { change: "set_roll_up"; numberId: string; ownCounts: boolean; from: string }
+  | { change: "set_tell_leads"; numberId: string; on: boolean };
+
 export class ZiffrError extends Error {
   /** The HTTP status; 0 when Ziffr could not be reached. */
   readonly status: number;
@@ -1320,6 +1347,15 @@ export class Ziffr {
    * (scope metrics:read). Each row's `metric` is the slug to send that item's own figure to. */
   hierarchyItem = async (itemId: string, ask: { number?: string; period?: string } = {}): Promise<HierarchyItemView> =>
     this.get<HierarchyItemView>(`/hierarchies/items/${encodeURIComponent(itemId)}`, ask);
+
+  /** A Hierarchy's definition (scope metrics:read; Owners and Admins). */
+  hierarchy = async (id: string): Promise<HierarchyDefinition> => this.get<HierarchyDefinition>(`/hierarchies/${encodeURIComponent(id)}`);
+
+  /** Previews a tree file, or with the preview's `previewKey` makes the Hierarchy (scope workspace:write; Owners and Admins). */
+  createHierarchy = async (hierarchy: NewHierarchy): Promise<WrittenHierarchy> => (await this.request<WrittenHierarchy>("POST", "/hierarchies", undefined, hierarchy)).body;
+
+  /** One change to a Hierarchy's items or numbers (scope workspace:write; Owners and Admins). Item Access stays in Ziffr. */
+  changeHierarchy = async (id: string, change: HierarchyChange): Promise<{ id: string | null }> => (await this.request<{ id: string | null }>("POST", `/hierarchies/${encodeURIComponent(id)}/changes`, undefined, change)).body;
 
   /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
    * a Tag is done in Ziffr by an Owner or Admin, not through the API. */

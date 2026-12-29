@@ -1,0 +1,78 @@
+// Hierarchy definitions through a key, against the database (spec 0142; GLOSSARY: Hierarchy): an Owner's or Admin's key with
+// the scope makes and changes them, everyone else is refused, and Item Access stays out of reach.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Forbidden, hierarchyDefinerOf, type Actor, type KeyActor, type Scope } from "@ziffr/core/actor";
+import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
+import { logCalls, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
+import { changeHierarchyWithKey, createHierarchyWithKey, HIERARCHY_WRITES_PER_DAY, readHierarchyDefinitionWithKey } from "./api";
+import { getHierarchy } from "./hierarchies";
+import { readHierarchiesWithKey } from "./table";
+
+type Ws = Awaited<ReturnType<typeof workspace>>;
+let ws: Ws, other: Ws, owner: Actor, member: Actor, otherOwner: Actor;
+// A real key for the Audit and Access Logs' rows; the other actors read only the id and the scopes.
+let keyId: number;
+const key = (a: Actor, ...scopes: Scope[]): KeyActor => ({ ...a, key: { id: String(keyId), scopes } });
+const writes = (a: Actor) => key(a, "metrics:read", "workspace:write");
+const tree = { name: "Sales", from: "2026-01", file: "Item,Parent,Owner email\nGroup,,\nDACH,Group,\n" };
+
+beforeAll(async () => {
+  ws = await workspace("hierarchy-key");
+  other = await workspace("hierarchy-key-other");
+  owner = ws.actor(await ws.person("owner"), "owner");
+  member = ws.actor(await ws.person("member"), "member");
+  otherOwner = other.actor(await other.person("owner"), "owner");
+  const { secret } = await createAccessKey(owner, { name: "Agent", scopes: ["metrics:read", "workspace:write"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
+  keyId = Number(((await actorForKey(secret)) as KeyActor).key.id);
+});
+afterAll(async () => {
+  await ws.cleanup();
+  await other.cleanup();
+});
+
+describe("Hierarchy definitions through a key", () => {
+  it("previews, creates, changes items and numbers, and reads the definition back", async () => {
+    const preview = await createHierarchyWithKey(writes(owner), tree);
+    expect(preview.id).toBeNull();
+    expect(await readHierarchiesWithKey(writes(owner))).toEqual([]);
+    const { id } = await createHierarchyWithKey(writes(owner), { ...tree, previewKey: preview.preview!.previewKey });
+    expect((await readHierarchiesWithKey(writes(owner))).map((h) => h.id)).toEqual([id]);
+
+    const added = await changeHierarchyWithKey(writes(owner), id!, { change: "add_number", name: "Revenue", rule: "added_up", unit: "EUR" });
+    let def = await readHierarchyDefinitionWithKey(writes(owner), id!);
+    const group = def.items.find((i) => i.name === "Group")!.id;
+    await changeHierarchyWithKey(writes(owner), id!, { change: "add_item", version: def.version, from: "2026-02", name: "Nordics", parentId: group });
+    await changeHierarchyWithKey(writes(owner), id!, { change: "edit_number", numberId: added.id!, name: "Sales" });
+    await changeHierarchyWithKey(writes(owner), id!, { change: "set_roll_up", numberId: added.id!, ownCounts: true, from: "2026-03" });
+    def = await readHierarchyDefinitionWithKey(writes(owner), id!);
+    expect(def.items.map((i) => i.name)).toEqual(["DACH", "Group", "Nordics"]);
+    expect(def.numbers).toMatchObject([{ name: "Sales", unit: "EUR", rule: "added_up", polarity: "higher", rollUps: [{ fromPeriod: "2026-03-01", ownCounts: true }] }]);
+    expect(await rowsOf("metrics", { hierarchy_number_id: added.id! })).toHaveLength(3);
+
+    const nordics = def.items.find((i) => i.name === "Nordics")!.id;
+    await changeHierarchyWithKey(writes(owner), id!, { change: "end_item", version: def.version, from: "2026-05", itemId: nordics });
+    await changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! });
+    def = await readHierarchyDefinitionWithKey(writes(owner), id!);
+    expect([def.numbers, def.removedNumbers.map((n) => n.name)]).toEqual([[], ["Sales"]]);
+    // Every change is named as the key's in the Audit Log.
+    const events = await rowsOf("audit_events", { workspace_id: ws.id, kind: "hierarchy.item_added" });
+    expect(events.map((e) => e.access_key_id)).toEqual([keyId]);
+
+    await expect(changeHierarchyWithKey(writes(owner), id!, { change: "set_tell_leads", numberId: added.id!, on: true }, { assistant: true })).rejects.toThrow("An assistant does not");
+    await expect(readHierarchyDefinitionWithKey(writes(otherOwner), id!)).rejects.toThrow("not found");
+    await expect(changeHierarchyWithKey(writes(otherOwner), id!, { change: "remove_number", numberId: added.id! })).rejects.toThrow("not found");
+  });
+
+  it("refuses a key without the scope, a Member's key, and a key on the screens' own functions", async () => {
+    await expect(createHierarchyWithKey(key(owner, "metrics:read", "metrics:write"), tree)).rejects.toBeInstanceOf(Forbidden);
+    await expect(createHierarchyWithKey(writes(member), tree)).rejects.toBeInstanceOf(Forbidden);
+    // The held role is not taken on trust: a Member's Actor that claims to be an Owner is read again.
+    await expect(getHierarchy(hierarchyDefinerOf(writes({ ...member, role: "owner" })), "x")).rejects.toBeInstanceOf(Forbidden);
+    await expect(getHierarchy({ ...owner, viaKey: true }, "x")).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("stops after the day's writes", async () => {
+    await logCalls(keyId, HIERARCHY_WRITES_PER_DAY, { method: "POST", route: "/api/v1/hierarchies", status: 200 });
+    await expect(createHierarchyWithKey(writes(owner), { ...tree, name: "Second", previewKey: "x" })).rejects.toThrow("Try again later");
+  });
+});

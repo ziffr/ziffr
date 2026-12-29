@@ -35,6 +35,18 @@ const ENDPOINTS: Endpoint[] = [
     summary: "List Hierarchies", description: "The Hierarchies the key's creator may open (GLOSSARY: Hierarchy; a Business feature), each with the items where their view starts. Owners and Admins see every Hierarchy; anyone else only what Item Access or their own cells give them. A Hierarchy and an item are never named to someone who may not see them.",
   },
   {
+    method: "post", path: "/hierarchies", scope: "workspace:write", body: S.PostHierarchy, ok: { status: 200, name: "HierarchyWritten", schema: S.WrittenHierarchy },
+    summary: "Make a Hierarchy", description: "From a tree file, in two calls: without `previewKey` nothing is written and the answer says what would be made; with it, exactly that is made. Only an Owner's or Admin's key (403), on a plan with Hierarchies. At most 300 Hierarchy writes per key in 24 hours.",
+  },
+  {
+    method: "get", path: "/hierarchies/{hierarchyId}", scope: "metrics:read", ok: { status: 200, name: "HierarchyDefinition", schema: S.HierarchyDefinition },
+    summary: "Read a Hierarchy's definition", description: "Its items with where they sat by month, and its numbers with their settings. Only an Owner's or Admin's key (403), on a plan with Hierarchies. Who sees what (Item Access) is not part of it.",
+  },
+  {
+    method: "post", path: "/hierarchies/{hierarchyId}/changes", scope: "workspace:write", body: S.PostHierarchyChange, ok: { status: 200, name: "HierarchyChanged", schema: S.ChangedHierarchy },
+    summary: "Change a Hierarchy", description: "One change to its items (from a month on) or its numbers. Only an Owner's or Admin's key (403), on a plan with Hierarchies. Item Access cannot be changed here.",
+  },
+  {
     method: "get", path: "/hierarchies/items/{itemId}", scope: "metrics:read", query: S.hierarchyItemQuery, ok: { status: 200, name: "HierarchyItemView", schema: S.HierarchyItemView },
     summary: "Read a Hierarchy Item and what is below it",
     description: "One item and the items directly below it, for one number and period, with the added-up figure, how many parts are in, each item's own figure, Target and gap: exactly what the key's creator sees in Ziffr. Access on an item covers that item and everything below, nothing above or beside; an added-up figure is left out (null) unless every part of it is visible. Each row's `metric` is the slug of the cell to send that item's own figure to.",
@@ -964,6 +976,7 @@ const ENDPOINTS: Endpoint[] = [
 
 /** Path parameters by name. */
 const PATH_PARAMS: Record<string, { description: string; schema: z.ZodType }> = {
+  hierarchyId: { description: "A Hierarchy's id, from GET /hierarchies.", schema: z.string().max(64) },
   itemId: { description: "A Hierarchy Item's id, from GET /hierarchies.", schema: z.string().max(64) },
   slug: { description: "The Metric's slug.", schema: S.slugParam },
   id: { description: "The dashboard's id.", schema: S.idParam },

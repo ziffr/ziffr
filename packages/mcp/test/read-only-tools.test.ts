@@ -40,6 +40,7 @@ const PINNED: string[] = [
   "preview_promotion",
   "list_snapshots",
   "list_submitters",
+  "get_hierarchy",
   "list_hierarchies",
   "get_hierarchy_item",
   "list_tags",

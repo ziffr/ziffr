@@ -47,6 +47,8 @@ import * as feed1 from "@/app/api/v1/feeds/[id]/route";
 import * as groups from "@/app/api/v1/groups/route";
 import * as hierarchies from "@/app/api/v1/hierarchies/route";
 import * as hierarchyItem from "@/app/api/v1/hierarchies/items/[itemId]/route";
+import * as hierarchyDefinition from "@/app/api/v1/hierarchies/[hierarchyId]/route";
+import * as hierarchyChanges from "@/app/api/v1/hierarchies/[hierarchyId]/changes/route";
 import * as tags from "@/app/api/v1/tags/route";
 import * as dashboardViewLinks from "@/app/api/v1/dashboards/[id]/view-links/route";
 import * as viewLink from "@/app/api/v1/view-links/[id]/route";
@@ -138,6 +140,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["groups", groups],
   ["hierarchies", hierarchies],
   ["hierarchies/items/[itemId]", hierarchyItem],
+  ["hierarchies/[hierarchyId]", hierarchyDefinition],
+  ["hierarchies/[hierarchyId]/changes", hierarchyChanges],
   ["tags", tags],
   // View Links: only listing and revoking are reachable from inside (spec 0082); making one (POST, which carries a secret) is not.
   ["dashboards/[id]/view-links", { GET: dashboardViewLinks.GET }],
