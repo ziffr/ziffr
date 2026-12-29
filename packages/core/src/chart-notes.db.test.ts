@@ -47,7 +47,7 @@ describe("chart notes", () => {
     await expect(writeValueNote(s.as(s.ben), { metricId: s.m.id, period: P, words: "From a reply" })).rejects.toThrow();
   });
 
-  it("puts no note into a View Link or a Snapshot of a line Widget", async () => {
+  it("puts no note into a View Link without Show notes, and keeps it in a Snapshot of a line Widget", async () => {
     const s = await setup();
     const owner = s.as(s.sara);
     const dash = await createDashboard(owner, "Fairs");
@@ -60,6 +60,7 @@ describe("chart notes", () => {
       expect(view).toBeTruthy();
       expect(JSON.stringify(view)).not.toContain("Two fairs");
     }
-    expect(JSON.stringify(await openSnapshot(owner, id))).not.toContain("Two fairs");
+    // A Snapshot keeps the Value Notes of what it shows (spec 0064).
+    expect(JSON.stringify(await openSnapshot(owner, id))).toContain("Two fairs");
   });
 });

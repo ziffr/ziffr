@@ -282,6 +282,15 @@ function askFeed(node) {
   node.onError = "continueRegularOutput";
   return node;
 }
+/** The body of "Send to Ziffr": the items, and what started the run so the Feed can show it. `webhook` names the node a change in the source starts. */
+const feedBody = (webhook) => `={{ JSON.stringify({ items: $json.items, trigger: ${webhook ? `$('${webhook}').isExecuted ? 'change' : 'schedule'` : "'schedule'"} }) }}`;
+/** Makes "Send to Ziffr" say when the change path started the run (a template that has one). */
+function sayTrigger(w, webhook) {
+  const params = w.nodes.find((n) => n.name === "Send to Ziffr").parameters;
+  const at = Object.keys(params).find((k) => params[k] === feedBody());
+  if (!at) throw new Error("Send to Ziffr no longer holds the body feedBody() makes");
+  params[at] = feedBody(webhook);
+}
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
 /** The "Read me" of a sheet template: what it does and how to change it, for a table or for single cells. */
 const cellReadMe = (label, table, nodes, fileId, sys) => `${label} to Ziffr: values
@@ -329,7 +338,7 @@ function feedFlow(s, reads) {
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
   w.code("Shape values", finishFor(s.system, s.sendPast), x + 220, 300);
-  const send = w.http("Send to Ziffr", "POST", FEED_URL, FEED_CRED, x + 440, 300, { headers: [["Idempotency-Key", "={{ $json.key }}"]], body: "={{ JSON.stringify({ items: $json.items }) }}" });
+  const send = w.http("Send to Ziffr", "POST", FEED_URL, FEED_CRED, x + 440, 300, { headers: [["Idempotency-Key", "={{ $json.key }}"]], body: feedBody() });
   // Keep the whole answer and never fail on a status: "What now" reads it. A refused connection stays an item too, so it is waited out like a 503.
   send.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 60000 };
   send.onError = "continueRegularOutput";
@@ -439,6 +448,7 @@ function airtableChanges(w) {
   const note = (name, text, x, y, width, height) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, x, y);
   note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for its time, Every day at 9 as shipped) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
   note("Check the ping", "Check the ping\n\nOnly a ping signed with this webhook's MAC secret goes on; a forged, unsigned or foreign ping stops here and nothing happens. Fill in Webhook settings and give Airtable pings a long random path.", 430, 1180, 440, 130);
+  sayTrigger(w, "Airtable pings");
   w.link("Airtable pings", "Webhook settings");
   w.link("Keep the webhook alive", "Webhook settings");
   w.link("Webhook settings", "Check the ping");
@@ -1042,7 +1052,7 @@ function attioFanOut(w) {
 const attioForecast = () => {
   const s = ATTIO_FORECAST;
   const figures = fill(code("attio-figures"), { READ: code("attio-read").trimEnd() });
-  return feedFlow({ ...s, key: s.id, pagedReader: true, figures, schedule: DAILY_AT_6, sendPast: true, extend: (w) => { attioFanOut(w); attioWebhook(w); },
+  return feedFlow({ ...s, key: s.id, pagedReader: true, figures, schedule: DAILY_AT_6, sendPast: true, extend: (w) => { attioFanOut(w); attioWebhook(w); sayTrigger(w, "Attio update"); },
     settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...s.own, ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...ATTIO_FIGURES.map((f) => [`${f}Metric`, ATTIO_SLUGS[f]])],
   }, (w, x, y) => {
     w.code("Owners", code("attio-owners"), x, y);

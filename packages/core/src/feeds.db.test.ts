@@ -108,7 +108,8 @@ describe("making Feeds and their keys", () => {
     const { w, sara, feedId, feed } = await withFeed();
     expect((await listFeeds(w.actor(sara))).find((f) => f.id === feedId)!.last_call_outcome).toBeNull();
     const c = await claimFeedBatch(feed, 1);
-    await finishFeedBatch(feed, (c as { batchId: number }).batchId, 1, "unchanged");
+    await finishFeedBatch(feed, (c as { batchId: number }).batchId, 1, "unchanged", "change");
+    expect((await listFeeds(w.actor(sara))).find((f) => f.id === feedId)!.last_call_trigger).toBe("change");
     expect((await listFeeds(w.actor(sara))).find((f) => f.id === feedId)!.last_call_outcome).toBe("unchanged");
   });
 

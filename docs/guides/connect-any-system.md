@@ -6,6 +6,7 @@ Here you let a CRM, shop, database, help desk, spreadsheet or script send its nu
 
 | Your system | Use |
 |---|---|
+| is a Google Sheet or an Excel workbook | [Send numbers from a spreadsheet](spreadsheets.md) |
 | has a ready [Automation Template](../automations/README.md) (spreadsheets, billing, CRMs, warehouses) | [n8n](#n8n), with **Fill from n8n** |
 | can be read by a workflow tool you have | [n8n](#n8n), [Zapier](#zapier), [Make](#make) or [Power Automate](#power-automate) |
 | is a database or has an API, and you can run a script | [a scheduled script](#a-scheduled-script-cron) |

@@ -11,7 +11,7 @@ export const GUIDE_PAGES: Readonly<Record<string, readonly [string, string]>> = 
   "showcase-service": ["packs-and-themes", "showcase-service"], "showcase-self-hosted": ["packs-and-themes", "showcase-self-hosted"],
   "self-hosting": ["self-hosting", "self-hosting"], email: ["self-hosting", "email"], jobs: ["self-hosting", "jobs"],
   usage: ["self-hosting", "usage"],
-  api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], "github-feed": ["feeds", "github-feed"], zapier: ["feeds", "zapier"],
+  api: ["api", "guide"], mcp: ["mcp", "guide"], feeds: ["feeds", "guide"], "connect-any-system": ["feeds", "connect-any-system"], spreadsheets: ["feeds", "spreadsheets"], "github-feed": ["feeds", "github-feed"], zapier: ["feeds", "zapier"],
   "scheduled-exports": ["ways", "scheduled-exports"],
   webhooks: ["webhooks", "webhooks"], packs: ["packs-and-themes", "packs"], "powerpoint-to-pack": ["packs-and-themes", "powerpoint-to-pack"], "add-a-role": ["packs-and-themes", "add-a-role"], themes: ["packs-and-themes", "themes"],
   showcases: ["packs-and-themes", "showcases"], "view-designs": ["packs-and-themes", "view-designs"], "analysis-recipes": ["packs-and-themes", "analysis-recipes"],

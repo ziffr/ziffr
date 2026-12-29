@@ -6,30 +6,31 @@ The **GitHub Feed** is a [Feed](feeds.md) (`@ziffr/feed-github`, MIT) that runs 
 
 ## Set it up with the Starter Kit
 
-The Starter Kit creates 31 Metrics, a dashboard, a slide deck and a Workflow. The Free plan holds 10 Metrics, so you need a plan with room for them.
+Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**. One page, **Connect your GitHub repository**, has three steps. Owners and Admins only.
 
-1. Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**.
-2. Under **Who provides these numbers?** choose **Nobody for now** and press **Continue**.
-3. Under **Where do the numbers come from?** choose **From our system or a spreadsheet** and press **Continue**.
-4. Press **Set it up**. You see "GitHub repository is set up", the steps to finish and the workflow file.
-5. Press **Create my Feed Key** and copy the key; it is shown once.
-6. In your repository, under Settings, Secrets and variables, Actions, add the secret `ZIFFR_FEED_KEY` (the key) and the variable `ZIFFR_URL`. Set `ZIFFR_URL` to the address of your Ziffr only, such as `https://app.ziffr.net`, with nothing after it.
-7. Save the workflow file ([`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml)) as `.github/workflows/ziffr-github-feed.yml`. It pins the Feed's version `0.34.0`; change that number for a newer one.
-8. In Actions, choose "Ziffr GitHub Feed", press **Run workflow** and enter 52 as the history. The dashboard fills.
+1. **Your repository.** Write it as `owner/name`. Ziffr creates a Workspace with that name: one Workspace per repository. If your plan allows no further Workspace, the page says so and offers to use the one you are in.
+2. **Your numbers.** Tick the numbers you want. Ten are ticked already. The counter shows how many Metrics your plan holds; only ticked numbers are created, and the dashboards and the deck show only those.
+3. **Connect GitHub.** Press **Create key** and add it to the repository as the secret `ZIFFR_FEED_KEY`. Then press **Add file on GitHub** and commit the file GitHub opens: your Ziffr's address is already in it. The commit starts the first run, which sends up to 52 weeks of history. The page changes when the first numbers arrive.
 
-## Add traffic figures
+You can open the page again at any time (`/connect-github`, or from the Home page notice) to add numbers, add the visitor token or create a new key.
 
-GitHub shows visits and clones only to people who can push, and the token every Action gets cannot read them.
+## Add visitor numbers
 
-1. In GitHub, under Settings, Developer settings, make a fine-grained token for this one repository with read access to Administration and nothing else.
-2. Store it as the Actions secret `ZIFFR_TRAFFIC_TOKEN`.
-3. Run the workflow again. Without the token, one line says why and every other figure still arrives.
+GitHub shows views, visitors, clones, top referrers and top pages only to people who can push, and the token every Action gets cannot read them. When you tick one of these, step 3 also has:
+
+1. **Create the token** opens GitHub's form for a fine-grained token, filled in (read access to Administration, 365 days). Choose the repository by hand. You need admin rights on it, and your organisation may have to approve the token.
+2. Add it to the repository as the secret `ZIFFR_TRAFFIC_TOKEN`. The token stays in GitHub; Ziffr never sees it.
+
+Without the token every other number still arrives. When visitor numbers never arrive or stop, Ziffr says **Add your GitHub token** or **Renew your GitHub token**. GitHub keeps these numbers only 14 days, so older days are lost.
+
+The workflow file is [`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml). It pins the Feed's version `0.58.0`; change that number for a newer one. A number you did not tick is skipped by the sender and does not fail the run.
 
 ## Set it up without the Starter Kit
 
 1. Open [Connections → Coming in → Feeds](https://app.ziffr.net/settings/feeds) and create a Feed named "GitHub" with a key ([Set up a Feed](feeds.md#set-up-a-feed)).
 2. Create the Metrics you want from the table below (start with stars, forks, watchers, downloads and releases published), with exactly those slugs and the period day or week, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
-3. Continue with steps 6 to 8 above.
+3. In your repository, under Settings, Secrets and variables, Actions, add the secret `ZIFFR_FEED_KEY` (the key) and the variable `ZIFFR_URL`, the address of your Ziffr only, such as `https://app.ziffr.net`.
+4. Save the workflow file as `.github/workflows/ziffr-github-feed.yml` and commit it.
 
 ## Try it on your own computer
 

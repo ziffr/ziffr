@@ -31,6 +31,8 @@ export function listedData(slide: SlideSource, data: CanvasData): Listed | null 
       breakdowns: only(data.breakdowns, ids),
       condensed: data.condensed && only(data.condensed, ids),
       totalLists: data.totalLists && only(data.totalLists, ids),
+      // Notes of the slide's own Metrics only.
+      notes: data.notes && only(data.notes, ids),
     },
   };
 }
