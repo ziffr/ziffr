@@ -16,7 +16,7 @@ import { NOT_THERE } from "./listed";
 import { questions } from "./questions";
 import { summary } from "./summary";
 import { table } from "./table";
-import { data, DECK, filled, metric, refused, slide, text } from "./test-slides";
+import { data, DECK, filled, metric, refused, slide, text , SEP } from "./test-slides";
 
 const LONG = "Customer acquisition cost of the enterprise segment in German-speaking countries";
 const revenue = metric(1, "Revenue", { unit: "€", target_min: 20 });
@@ -329,5 +329,18 @@ describe("a kicker design's worded headline", () => {
   it("says nothing of any Metric where one the slide lists is not there", () => {
     expect(made([1, 9])).toContain("This slide cannot be shown");
     expect(made([1, 9])).not.toMatch(/Sales of|15|Revenue/);
+  });
+});
+
+describe("a table slide's column of what is behind the numbers", () => {
+  const notes = { 1: { [SEP]: [{ id: 0, words: "A trade fair brought the visitors.", author: "", correctedBy: null, at: "", addedLater: false, writtenWhenItShowed: null }] } };
+  const from = data([metric(1, "Visits")], { 1: [10, 14] }, { notes });
+  const drawn = (options: Record<string, unknown>) => JSON.stringify(deckOf([slide("table", [1], options)], from).slides[0]!.objects);
+
+  it("draws the newest period's note under its heading, and nothing of it with the column off", () => {
+    expect(drawn({ notes: true })).toContain("What is behind it");
+    expect(drawn({ notes: true })).toContain("trade fair");
+    expect(drawn({})).not.toContain("trade fair");
+    expect(drawn({})).not.toContain("What is behind it");
   });
 });

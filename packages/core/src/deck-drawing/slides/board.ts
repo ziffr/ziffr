@@ -12,7 +12,7 @@ import { drawChart, type ChartSeries } from "../chart";
 import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
 import type { Role } from "../theme";
-import { aimsOf, averageSeries, changeBracket, historyOf, ownSummary, periodCount, targetSeries } from "./figures";
+import { aimsOf, averageSeries, changeBracket, historyOf, ownSummary, periodCount, pointsChange, targetSeries } from "./figures";
 import { nameOf, unitWords } from "./listed";
 
 /** How a number is shortened, as every slide does it (`slide-figures`): billions and millions with two decimals,
@@ -53,7 +53,7 @@ export function standingOf(metric: Metric, data: CanvasData): Standing | null {
   // A change is written in the value's own millions or billions, unless it would read 0 there; a small change of a
   // value in thousands is written in full.
   const own = whole.by >= 1e6 ? (abs === 0 || Math.abs(abs) >= whole.by / 200 ? whole : scaleOf(Math.abs(abs))) : Math.abs(abs) >= 1000 ? whole : scaleOf(0);
-  const delta = metric.unit === "%" ? writeNumber(abs, metric.decimals, data.numberStyle, { unit: "pts", side: "after", change: true }) : scaled(metric, data, abs, own, true);
+  const delta = metric.unit === "%" ? pointsChange(metric, data, abs) : scaled(metric, data, abs, own, true);
   const size =
     metric.unit !== "%" && typeof prev?.pct === "number"
       ? percent(writeNumber(Math.abs(prev.pct), 1, data.numberStyle, { unit: "%", side: "after" }))
@@ -196,7 +196,7 @@ export function boardTable(region: Region, box: Box, rows: BoardRow[], period: s
       ...(look.fill ? { fill: look.fill } : {}),
     };
   };
-  const headings = ["Metric", `This ${period}`, `Last ${period}`, "Change", `${periods} ${period}s`, "Target"];
+  const headings = ["Metric", period ? `This ${period}` : "Latest", period ? `Last ${period}` : "Before", "Change", period ? `${periods} ${period}s` : `Last ${periods}`, "Target"];
   const table: Row[] = [
     { h: HEAD, header: true, cells: headings.map((words, i) => cell(words, i, { header: true })) },
     ...rows.map((r) => {

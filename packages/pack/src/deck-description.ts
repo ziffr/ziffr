@@ -63,7 +63,7 @@ export type SummarySlideOptions = { periods?: number; target?: boolean; form?: S
  * the last `reads` Metrics are not shown: a card's formula reads them. */
 export type ChartSlideOptions = { periods?: number; target?: boolean; form?: SlideChartForm; part?: boolean; reference?: boolean; side?: number; lead?: boolean; rest?: string; ask?: string; reads?: number; leadLast?: boolean; bridge?: boolean };
 /** `table`: how many periods each trend shows. With `cards`, the first so many Metrics are figure cards over it. */
-export type TableSlideOptions = { periods?: number; cards?: number; repeat?: "first" | "last"; ask?: string };
+export type TableSlideOptions = { notes?: boolean; periods?: number; cards?: number; repeat?: "first" | "last"; ask?: string };
 /** `review`: the headings of its two columns and of the band under them. */
 export type ReviewSlideOptions = { left?: string; right?: string; next?: string };
 /** `gap-table`: with `total`, the first Metric is a Total and the others are its parts; else two Breakdowns. */
@@ -170,7 +170,7 @@ const TYPES: Record<SlideType, SlideTypeRule> = {
     },
   },
   table: { description: "One row per Metric: latest, before, change, trend, on or off target.", metrics: [1, L.metrics], answers: 1,
-    options: {
+    options: { notes: flag("A column “What is behind it”: the newest note of each row's period."),
       periods, cards: count(L.cards, "The first so many Metrics are figure cards over the table."),
       repeat: { enum: ["first", "last"], description: "The Metrics of the cards have a row too, before or after the others." },
       ask: label("The heading over the question under a table with cards."),

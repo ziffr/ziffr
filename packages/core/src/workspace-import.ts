@@ -54,6 +54,8 @@ import { dashboardTemplateFromFile, templateSlots } from "./dashboard-template-f
 import { deckTemplateFromFile } from "./deck-template-file";
 import { workflowTemplateFromFile } from "./workflow-template-file";
 import { fromWorkflowTemplate } from "./team-templates";
+import { makeDeckFromTemplate } from "./deck-write";
+import { deckMetricIds } from "./visibility";
 import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { restoreKits } from "./workspace-export-kits";
@@ -155,6 +157,8 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "looks" | "peopl
   tagsLeftOut?: number;
   /** Allowed ranges a file carried that were not kept (a range its own targets lie outside of). */
   rangesLeftOut?: number;
+  /** Metrics of a deck that the slides Ziffr made do not show, because a deck has a largest size. */
+  deckMetricsLeftOut?: number;
   /** Restored values that lie outside their Metric's Allowed range: reported, never held or changed (a restore puts back what was exported; spec 0107). */
   valuesOutsideRange?: number;
   /** Version 4 (spec 0111): what was brought in, and what a rule left out. Notes, Locks, Alerts (always paused) and Contacts (a name and an address). */
@@ -978,8 +982,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         return bump("dashboards");
       }
       case "deck": {
-        // A deck's slides are laid out by the editor from today's values, as for any Deck Template: the deck is made
-        // empty with the template and its fills beside it, and its first opening lays it out.
+        // A deck that shows Metrics arrives as a deck Ziffr makes, about those Metrics, as "Make the slides again" would:
+        // the file's typed words and layout are not carried over. One with no Slot filled has nothing to make slides of,
+        // so it keeps the old form: empty, with the template beside it, laid out on its first opening.
         const themeId = r.theme === undefined ? null : themes.need(r.theme);
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
         // As a dashboard's Slots, a deck's take no Rating until the Goal tile exists (rating-widget-guard.ts).
@@ -988,10 +993,24 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const body = { ...deckTemplateFromFile(r.deck, new Map(), themeId), ...(fonts ? { fontSet: fonts } : {}) };
         const { data: tpl, error } = await db().from("team_templates").insert({ name: r.deck.name.slice(0, 80), description: "", kind: "deck", view: "deck", slots: templateSlots(r.deck.slots), body, w: 0, h: 0, owner_id: personId, workspace_id: workspaceId }).select("id").single();
         if (error || !tpl) throw new Error("A deck could not be kept.");
-        const deckId = await createDeck(actor, r.deck.name);
-        if (themeId !== null) await setDeckTheme(actor, deckId, themeId);
-        if (fonts) await setDeckFontSet(actor, deckId, fonts);
-        await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
+        let deckId: number;
+        if (fills.some((list) => list.length)) {
+          // Theme and fonts come from the template's body; the template itself was only the way in.
+          deckId = (await makeDeckFromTemplate(actor, { template: tpl.id, name: r.deck.name, fills })).id;
+          const { error: leftOver } = await db().from("team_templates").delete().eq("id", tpl.id).eq("workspace_id", workspaceId);
+          if (leftOver) throw new Error("A deck's template could not be removed.");
+          // A made deck has a largest size: the Metrics that did not fit are counted, never dropped silently.
+          const { data: made, error: unread } = await db().from("decks").select("document, made").eq("id", deckId).eq("workspace_id", workspaceId).single();
+          if (unread || !made) throw new Error("A deck could not be kept.");
+          const shown = new Set(deckMetricIds(made.document, made.made));
+          const missing = new Set(fills.flat().filter((m) => !shown.has(m))).size;
+          if (missing) bump("deckMetricsLeftOut", missing);
+        } else {
+          deckId = await createDeck(actor, r.deck.name);
+          if (themeId !== null) await setDeckTheme(actor, deckId, themeId);
+          if (fonts) await setDeckFontSet(actor, deckId, fonts);
+          await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
+        }
         decks.set(r.id, deckId);
         await keepLineage("decks", workspaceId, deckId, salt, r.lineage);
         return bump("decks");

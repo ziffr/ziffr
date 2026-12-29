@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
+import { GITHUB_KIT, isGithubKitInstall } from "@ziffr/core/github-connect";
 import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { feedChoices } from "@ziffr/core/feeds";
 import { marketplaceOn, MarketplaceUnavailable } from "@ziffr/core/marketplace";
@@ -35,6 +36,8 @@ export default async function UsePackPage({ params }: { params: Promise<{ ref: s
   // An ended trial has only the screen that says so, which the app around Home draws.
   if (await trialEnded(actor.workspaceId)) redirect("/");
   if (actor.role !== "owner" && actor.role !== "admin") return <AskAnOwner />;
+  // The GitHub repository Starter Kit has a page of its own (spec 0144).
+  if (("included" in ref && ref.included === GITHUB_KIT) || ("marketplace" in ref && ref.marketplace === GITHUB_KIT) || ("install" in ref && (await isGithubKitInstall(actor, ref.install)))) redirect("/connect-github");
   // A Pack that is not here, or not of this Workspace, is not found; one the Marketplace cannot give says why.
   const screen = await startScreen(actor, ref).catch((e: unknown) => {
     if (e instanceof Forbidden) notFound();

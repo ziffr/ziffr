@@ -44,7 +44,8 @@ describe("the executor of Chat Proposals", () => {
     expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([42]);
     const r = await row(id);
     expect(r.state).toBe("confirmed");
-    expect(JSON.stringify(r.result)).not.toContain("42");
+    // The exact shape, so no value is kept; a text search for "42" also hit slugs and ids.
+    expect(r.result).toEqual({ recorded: 1, waiting: 0, refused: 0, items: [{ metric: m.slug, status: expect.any(String), period: expect.any(String) }] });
     expect((await auditRowsOf(w.id, "ask_ziffr.proposal_confirmed")).length).toBe(1);
   });
 

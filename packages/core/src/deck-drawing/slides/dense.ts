@@ -61,7 +61,7 @@ export function chartDetail(metric: Metric, data: CanvasData, count: number, tar
       return `${v > aim ? "+" : ""}${bare(metric, data, v - aim)}`;
     };
     rows.push({ label: "Target", cells: aims.map((a) => a?.words ?? "–") });
-    rows.push({ label: metric.unit === "%" ? "Gap, pts" : "Gap to target", cells: values.map((v, i) => gap(v, aims[i]?.value)) });
+    rows.push({ label: metric.unit === "%" ? "Gap, points" : "Gap to target", cells: values.map((v, i) => gap(v, aims[i]?.value)) });
   }
   /** The change from an earlier value to the newest. */
   const since = (from: { period: string; value: number }): Fact => ({

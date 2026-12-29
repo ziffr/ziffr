@@ -11,7 +11,7 @@ const FEED_ENV = ["ZIFFR_GITHUB_FEED_KEY", "ZIFFR_GITHUB_FEED_URL", "ZIFFR_GITHU
 describe("the workflow file", () => {
   it("is plain YAML with the three triggers and read-only permissions", () => {
     const doc = parse(text);
-    expect(Object.keys(doc.on).sort()).toEqual(["release", "schedule", "workflow_dispatch"]);
+    expect(Object.keys(doc.on).sort()).toEqual(["push", "release", "schedule", "workflow_dispatch"]);
     expect(doc.on.workflow_dispatch.inputs.backfill).toBeTruthy();
     expect(doc.permissions).toEqual({ contents: "read" });
   });
