@@ -80,12 +80,15 @@ describe("an assistant", () => {
     expect(await footerOf(id)).toBe("Confidential");
   });
 
-  it("adds a View Design but does not change one", async () => {
+  it("changes a View Design only when an assistant says replace, and answers how it was", async () => {
     const { owner, key } = await setup();
     const k = await key(owner, "owner", ["dashboards:read", "workspace:write"]);
     const design = { format: "ziffr.view/1", name: "Big number", kind: "metric", slots: [{ label: "Metric", metrics: "one" }], size: { w: 6, h: 6 }, options: {}, parts: [{ mark: "text", content: ["Latest ", { show: "latest.period" }] }] };
     expect((await saveViewDesignWithKey(k, design, { assistant: true })).created).toBe(true);
     await expect(saveViewDesignWithKey(k, { ...design, name: "big number" }, { assistant: true })).rejects.toThrow("Use another name");
+    const changed = await saveViewDesignWithKey(k, { ...design, size: { w: 4, h: 4 } }, { assistant: true, replace: true });
+    expect(changed).toMatchObject({ created: false, previous: { size: { w: 6, h: 6 } } });
+    expect((await listViewDesignsWithKey(k))[0].file).toMatchObject({ size: { w: 4, h: 4 } });
     expect((await saveViewDesignWithKey(k, design)).created).toBe(false);
   });
 });

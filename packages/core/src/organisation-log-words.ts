@@ -3,7 +3,9 @@
 import type { OrganisationLogKind } from "./organisation-log";
 
 /** What a shown line holds that the words need: names already resolved, details already cut to counts, a role and flags. */
-export type OrganisationLogWords = { kind: OrganisationLogKind; actor: string | null; subject: string | null; workspace: string | null; workspaces?: number; addresses?: number; invited?: number; failed?: number; role?: string; note?: boolean; removed?: boolean };
+export type OrganisationLogWords = { kind: OrganisationLogKind; actor: string | null; subject: string | null; workspace: string | null; workspaces?: number; addresses?: number; invited?: number; failed?: number; role?: string; note?: boolean; removed?: boolean;
+  /** "Plan changed": the plan's name, whether one is paid for, and a coming change ("" as its plan: the Plan ends). */
+  plan?: string; paid?: boolean; comingPlan?: string; comingOn?: string; withdrawn?: boolean };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const inWorkspace = (w: string | null) => (w ? ` in ${w}` : "");
@@ -34,6 +36,12 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
     case "Billing default changed": return `${whom} no longer holds billing; the first Organisation Admin does.`;
     case "Billing taken by first buyer": return `${who} became the Billing Owner by buying the Plan.`;
     case "Where used structure viewed": return `${who} looked at the structure of where a Metric is used, without any names.`;
+    case "Plan changed": {
+      if (l.comingOn) return l.comingPlan ? `The Plan changes to ${l.comingPlan} on ${l.comingOn}.` : `The Plan ends on ${l.comingOn}.`;
+      if (l.withdrawn) return "The coming change of the Plan was withdrawn.";
+      if (l.plan) return `The Plan is now ${l.plan}.`;
+      return l.paid ? "The Organisation now has a paid Plan." : "The Organisation no longer has a Plan.";
+    }
     default: return `${who}: ${l.kind}.`;
   }
 }

@@ -1,5 +1,6 @@
 // Hierarchies (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131): made from a tree file after a preview, and changed from a
-// month on so that earlier months keep their place. Only Owners and Admins, as persons, see or change them (others see their items' numbers through Item Access); an Access Key or Connection never does. Names are sealed with the Workspace Key.
+// month on so that earlier months keep their place. Only Owners and Admins, as persons, see or change them (others see their items' numbers through Item Access); an Access Key or Connection never does, except an
+// Owner's or Admin's own key on the definition routes of api.ts (spec 0142). Names are sealed with the Workspace Key.
 // Ziffr Business License, see ../../LICENSE.
 import { createHash, randomUUID } from "node:crypto";
 import { Forbidden, Refused, can, type Actor } from "@ziffr/core/actor";
@@ -29,7 +30,7 @@ export type Hierarchy = { id: string; name: string; version: number; items: Hier
 
 /** Whether this person may open Hierarchies: an Owner or Admin, as a person. Offers the screens; it grants nothing. */
 export function mayUseHierarchies(actor: Actor): boolean {
-  return !actor.key && !actor.viaKey && Boolean(actor.personId && actor.workspaceId) && (actor.role === "owner" || actor.role === "admin") && can(actor, "create");
+  return !actor.key && (!actor.viaKey || Boolean(actor.keyDefinesHierarchies)) && Boolean(actor.personId && actor.workspaceId) && (actor.role === "owner" || actor.role === "admin") && can(actor, "create");
 }
 
 /** Reads the membership again: the role the caller holds is not taken on trust. */

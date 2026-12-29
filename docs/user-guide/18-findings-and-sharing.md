@@ -62,7 +62,7 @@ They see the dashboard once they accept. Until then they are listed under **Invi
 
 ### Who can see this
 
-Anyone who can open the dashboard chooses **Who can see this** in the **⋯** menu. Each person is listed with the reason: "owner", "shared as Viewer", "Editor through Management" or "No access". A Guest sees only their own line, under "How this is shared with you.", and reads other people's names as "Someone" elsewhere, such as on a Snapshot.
+Anyone who can open the dashboard chooses **Who can see this** in the **⋯** menu. Each person is listed with the reason: "owner", "shared as Viewer", "Editor through Management" or "No access". A Guest sees only their own line, under "How this is shared with you.", and reads other people's names as "Someone" elsewhere, such as on a Snapshot. On a Metric, only its Metric Owner and the Workspace Owners can open this list; it also shows Guests, Alerts, Release List Recipients and the Workspaces the Metric is offered to (see [Metrics](10-metrics.md)).
 
 ### Ask for access
 

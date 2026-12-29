@@ -243,6 +243,7 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
             {v.alert && <NativeSelect aria-label="Tell me by" className="w-full" value={v.delivery} onChange={(e) => set({ delivery: e.target.value })}>
               {Object.entries(DELIVERY_WORDS).map(([d, words]) => <option key={d} value={d}>{words}</option>)}
             </NativeSelect>}
+            {v.alert && <p className="text-xs text-muted-foreground">The Metric Owner and Workspace Owners who see the Metric can see that you have an Alert on it, not its condition.</p>}
           </div>
         )}
       </>)}
