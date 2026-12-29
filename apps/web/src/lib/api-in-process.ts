@@ -80,6 +80,7 @@ import * as awayRoute from "@/app/api/v1/away/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
 import * as templates from "@/app/api/v1/templates/route";
 import * as themes from "@/app/api/v1/themes/route";
+import * as themePictures from "@/app/api/v1/themes/[id]/pictures/route";
 import * as metricTotal from "@/app/api/v1/metrics/[slug]/total/route";
 import * as totals from "@/app/api/v1/totals/route";
 import * as viewDesigns from "@/app/api/v1/view-designs/route";
@@ -188,6 +189,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["templates", templates],
   // Spec 0142: called through runFromMcp like all of these, so the routes keep an assistant from a Theme's footer and from changing a View Design.
   ["themes", themes],
+  // Reading only: setting or removing a Theme's pictures (POST) is not an assistant's, and the core refuses it too.
+  ["themes/[id]/pictures", { GET: themePictures.GET }],
   ["view-designs", viewDesigns],
   // Spec 0142: the routes and the core keep an assistant off a deck others see, and from changing or removing a Recipe.
   ["decks/[id]/definition", deckDefinition],
